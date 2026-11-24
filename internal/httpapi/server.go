@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"reflect"
 
 	protocol "github.com/akonwi/kit/api/contract"
 )
@@ -21,7 +22,25 @@ type Health struct {
 	MachineID string `json:"machineId"`
 	// Home is the server user's home directory, used to present server paths.
 	Home string `json:"home"`
+	// Activity counts the sessions a restart would stop. A server that
+	// omits it may be busy.
+	Activity *ServerActivity `json:"activity,omitempty"`
+	// EnvironmentWarning says why the server couldn't read its user's
+	// login-shell environment, so its tools may not find the programs a
+	// terminal does. It is empty when the server read it or doesn't try.
+	EnvironmentWarning string `json:"environmentWarning,omitempty"`
 }
+
+// ServerActivity counts a server's sessions that are working and those
+// waiting on their user. Temporary sessions with work running count as
+// working, as do sessions whose queued prompts will start a turn.
+type ServerActivity struct {
+	Working int `json:"working"`
+	Waiting int `json:"waiting"`
+}
+
+// MaxEnvironmentWarningBytes bounds Health.EnvironmentWarning.
+const MaxEnvironmentWarningBytes = 1024
 
 type ShutdownResult struct {
 	Stopping bool `json:"stopping"`
@@ -53,8 +72,15 @@ var (
 	// RevokeDevice revokes a device's token and ends its open requests.
 	RevokeDevice = Operation[DevicePath, NoBody, NoBody]{ID: "revokeDevice", Tag: "server", Method: http.MethodDelete, Path: "/v1/devices/{deviceID}", Success: http.StatusNoContent, Errors: deviceErrors(404), NoProtocol: true}
 
-	GetHealth     = Operation[ServerPath, NoBody, Health]{ID: "getHealth", Tag: "server", Method: http.MethodGet, Path: "/v1/health", Success: http.StatusOK, Errors: serverErrors(), NoProtocol: true, OptionalInstance: true}
-	Shutdown      = Operation[ServerPath, NoBody, ShutdownResult]{ID: "shutdown", Tag: "server", Method: http.MethodPost, Path: "/v1/shutdown", Success: http.StatusAccepted, Errors: serverErrors(), NoProtocol: true}
-	ListModels    = Operation[ServerPath, NoBody, protocol.ModelCatalog]{ID: "listModels", Tag: "server", Method: http.MethodGet, Path: "/v1/models", Success: http.StatusOK, Errors: serverErrors()}
-	RefreshModels = Operation[ServerPath, NoBody, protocol.ModelCatalog]{ID: "refreshModels", Tag: "server", Method: http.MethodPost, Path: "/v1/models/refresh", Success: http.StatusOK, Errors: serverErrors()}
+	GetHealth = Operation[ServerPath, NoBody, Health]{ID: "getHealth", Tag: "server", Method: http.MethodGet, Path: "/v1/health", Success: http.StatusOK, Errors: serverErrors(), NoProtocol: true, OptionalInstance: true}
+	Shutdown  = Operation[ServerPath, NoBody, ShutdownResult]{ID: "shutdown", Tag: "server", Method: http.MethodPost, Path: "/v1/shutdown", Success: http.StatusAccepted, Errors: serverErrors(), NoProtocol: true}
+	// ShutdownIfIdle stops the server only when no session is working or
+	// waiting on its user. Checking and stopping are one step, and the
+	// server refuses new work once it stops. A busy server keeps running
+	// and answers with a conflict whose details count what is busy. It is
+	// a separate operation, not an argument of Shutdown, so a server that
+	// predates it refuses the request rather than stopping regardless.
+	ShutdownIfIdle = Operation[ServerPath, NoBody, ShutdownResult]{ID: "shutdownIfIdle", Tag: "server", Method: http.MethodPost, Path: "/v1/shutdown/if-idle", Success: http.StatusAccepted, Errors: append(serverErrors(), ErrorResponse{Status: http.StatusConflict, Codes: []ErrorCode{ErrorConflict}, Details: map[ErrorCode]reflect.Type{ErrorConflict: reflect.TypeOf(ServerActivity{})}}), NoProtocol: true}
+	ListModels     = Operation[ServerPath, NoBody, protocol.ModelCatalog]{ID: "listModels", Tag: "server", Method: http.MethodGet, Path: "/v1/models", Success: http.StatusOK, Errors: serverErrors()}
+	RefreshModels  = Operation[ServerPath, NoBody, protocol.ModelCatalog]{ID: "refreshModels", Tag: "server", Method: http.MethodPost, Path: "/v1/models/refresh", Success: http.StatusOK, Errors: serverErrors()}
 )

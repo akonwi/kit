@@ -187,19 +187,26 @@ Kit Server and the waiting-version rules above apply.
 
 ### Stopping only when idle
 
-The server's shutdown operation takes `ifIdle`. A server is idle when no
-session is working or waiting on the user, which is the condition the
-session activity operation reports, and no client-started command is
-running. The check and the stop happen in one step under the session
-manager's lock, and a turn submitted while the server is stopping is
-refused. A server that isn't idle keeps running and answers with a conflict
-that says what is busy.
+The server has a shutdown-if-idle operation (`POST /v1/shutdown/if-idle`)
+beside its shutdown operation. A server is idle when no session is working
+or waiting on the user, which is the condition the session activity
+operation reports, and nothing else a stop would lose is running: a turn or
+command in a temporary session, or queued prompts that will start a turn.
+The check and the stop happen in one step: new prompts, commands, and
+plugin messages wait while the server checks, a turn that starts meanwhile
+makes it busy, and once it stops it refuses new work. A server that isn't
+idle keeps running and answers with a conflict whose details count the
+working and waiting sessions.
 
-The authenticated health operation reports the count of working and waiting
-sessions. Health is read before compatibility is known, so an app can show
-the count for a server with another protocol. A server without the count is
-shown as possibly busy. Both additions are optional fields and an optional
-argument, so they don't change the session protocol.
+It is a separate operation rather than an argument of shutdown, so a server
+that predates it refuses the request instead of stopping regardless.
+
+The authenticated health operation reports the same count, and a warning
+when the server couldn't read the login-shell environment. Health is read
+before compatibility is known, so an app can show the count for a server
+with another protocol. A server without the count is shown as possibly
+busy. The additions are optional fields and a new operation, so they don't
+change the session protocol.
 
 ### The `kit` command
 
@@ -345,5 +352,6 @@ and it never installs, starts, stops, or restarts a server.
 - Packaging the app requires the CLI toolchain and a published CLI release
   that speaks the app's protocol. The two keep independent versions and
   release cadences.
-- The session API gains `ifIdle` shutdown and an activity count in health.
+- The session API gains a shutdown-if-idle operation, and an activity count
+  and environment warning in health.
 - Intel Macs and Linux keep the formula and tarballs.

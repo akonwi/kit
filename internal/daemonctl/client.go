@@ -80,3 +80,10 @@ func (c *Client) ProbeCompatible(ctx context.Context) (localdiscovery.Registry, 
 func (c *Client) Stop(ctx context.Context) error {
 	return c.transport.RequestShutdown(ctx)
 }
+
+// StopIfIdle requests graceful shutdown from the published local daemon
+// only when no session is working or waiting on its user. A busy daemon
+// keeps running and the error is a *clienttransport.ServerBusyError.
+func (c *Client) StopIfIdle(ctx context.Context) error {
+	return c.transport.RequestShutdownIfIdle(ctx)
+}

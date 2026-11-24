@@ -417,10 +417,11 @@ func runInternalServer(ctx context.Context, args []string, stderr io.Writer) int
 		return 1
 	}
 	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	var environmentWarning string
 	if runtime.GOOS == "darwin" {
-		useLoginShellEnvironment(ctx, logger)
+		environmentWarning = useLoginShellEnvironment(ctx, logger)
 	}
-	if err := kitserver.Run(ctx, kitserver.RunOptions{Paths: paths, Logger: logger, Listen: *listen, RefreshModelCatalog: true}); err != nil {
+	if err := kitserver.Run(ctx, kitserver.RunOptions{Paths: paths, Logger: logger, Listen: *listen, RefreshModelCatalog: true, EnvironmentWarning: environmentWarning}); err != nil {
 		if errors.Is(err, kitserver.ErrAlreadyRunning) {
 			fmt.Fprintln(stderr, "kit: local daemon is already running")
 			return 2
@@ -434,17 +435,22 @@ func runInternalServer(ctx context.Context, args []string, stderr io.Writer) int
 // useLoginShellEnvironment gives the daemon the user's login-shell
 // environment, which its tools, shell commands, and MCP servers inherit,
 // whoever started it (ADR 0076). When the shell can't be read, the daemon
-// runs with what it inherited plus Homebrew's directories on PATH.
-func useLoginShellEnvironment(ctx context.Context, logger *slog.Logger) {
+// runs with what it inherited plus Homebrew's directories on PATH, and the
+// reason is returned for clients to show.
+func useLoginShellEnvironment(ctx context.Context, logger *slog.Logger) string {
+	var warning string
 	environment, err := shellenv.Resolve(ctx, os.Environ())
 	if err != nil {
 		logger.Warn("couldn't read the login-shell environment; using the inherited one with Homebrew on PATH", "error", err)
+		warning = fmt.Sprintf("couldn't read the login shell's environment, so tools may be missing from PATH: %v", err)
 	} else {
 		logger.Info("using the login-shell environment", "path", lookupEnvironment(environment, "PATH"))
 	}
 	if err := shellenv.Replace(environment); err != nil {
 		logger.Warn("couldn't apply the login-shell environment", "error", err)
+		warning = fmt.Sprintf("couldn't apply the login shell's environment: %v", err)
 	}
+	return warning
 }
 
 // lookupEnvironment returns the last value of name in environment.
@@ -609,6 +615,12 @@ func writeServerStatus(output io.Writer, registry localdiscovery.Registry, healt
 	} else {
 		fmt.Fprintln(output, "database: not ready")
 	}
+	if activity := health.Activity; activity != nil {
+		fmt.Fprintf(output, "sessions: %d working, %d waiting on you\n", activity.Working, activity.Waiting)
+	}
+	if health.EnvironmentWarning != "" {
+		fmt.Fprintf(output, "environment: %s\n", health.EnvironmentWarning)
+	}
 	if err := clienttransport.CheckCompatibility(registry.ProtocolVersion, registry.KitVersion); err != nil {
 		fmt.Fprintf(output, "compatibility: %v\n", err)
 	} else {
@@ -638,7 +650,7 @@ func writeServerStatusJSON(stdout, stderr io.Writer, paths apphome.Paths, regist
 		Home: paths.Home, PID: registry.PID, URL: registry.URL,
 		KitVersion: registry.KitVersion, ProtocolVersion: registry.ProtocolVersion, InstanceID: registry.InstanceID,
 		DatabaseReady: health.DatabaseReady, Token: connection.Token,
-		WaitingVersion: waitingVersion(paths),
+		WaitingVersion: waitingVersion(paths), EnvironmentWarning: health.EnvironmentWarning,
 	}
 	encoded, err := json.Marshal(report)
 	if err != nil {

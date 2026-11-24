@@ -42,6 +42,9 @@ type Report struct {
 	// WaitingVersion is the version of a newer Kit Server that Kit for Mac
 	// installed and a restart runs, or empty (ADR 0076).
 	WaitingVersion string `json:"waitingVersion,omitempty"`
+	// EnvironmentWarning says why the server couldn't read its user's
+	// login-shell environment, or is empty (ADR 0076).
+	EnvironmentWarning string `json:"environmentWarning,omitempty"`
 }
 
 // Decode reads one report and validates it.
@@ -71,6 +74,8 @@ func (r Report) Validate() error {
 		return errors.New("server status report has an invalid token")
 	case !printable(r.Home, 4096):
 		return errors.New("server status report has an invalid home")
+	case !printable(r.EnvironmentWarning, 1024):
+		return errors.New("server status report has an invalid environment warning")
 	}
 	if _, _, err := r.Address(); err != nil {
 		return err

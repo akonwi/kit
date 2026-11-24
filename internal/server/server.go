@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/akonwi/kit/droids"
 	kitannotation "github.com/akonwi/kit/internal/annotation"
@@ -85,6 +87,27 @@ type RunOptions struct {
 	// background when the daemon starts and daily while it runs. Startup never
 	// waits for it, and a failure keeps the current catalog.
 	RefreshModelCatalog bool
+	// EnvironmentWarning, when set, says why the server couldn't read its
+	// user's login-shell environment. Health reports it.
+	EnvironmentWarning string
+}
+
+// environmentWarning makes a warning one printable line no longer than
+// health reports.
+func environmentWarning(warning string) string {
+	warning = strings.ToValidUTF8(warning, "")
+	warning = strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return ' '
+		}
+		return r
+	}, warning)
+	warning = strings.Join(strings.Fields(warning), " ")
+	for len(warning) > httpapi.MaxEnvironmentWarningBytes {
+		_, size := utf8.DecodeLastRuneInString(warning)
+		warning = warning[:len(warning)-size]
+	}
+	return warning
 }
 
 // Run serves the authenticated local daemon until cancellation or shutdown.
@@ -452,6 +475,8 @@ func Run(ctx context.Context, options RunOptions) error {
 		},
 		attachments: runtimeAttachmentService{manager: sessionManager, store: attachmentStore},
 		providers:   providerAvailability,
+		activity:    sessionManager.ActivityCount, stopIfIdle: sessionManager.StopIfIdle,
+		environmentWarning: environmentWarning(options.EnvironmentWarning),
 		requestStop: func() {
 			select {
 			case stop <- struct{}{}:
@@ -558,12 +583,32 @@ type localHandlerOptions struct {
 	// settingsAccess serves the server's settings; nil omits them.
 	settingsAccess *settingsAccess
 	requestStop    func()
+	// activity counts the sessions a restart would stop, and stopIfIdle
+	// stops admitting work when there are none (see session.Manager). Nil
+	// omits the count and treats the server as idle.
+	activity   func(context.Context) (kitsession.ActivityCount, error)
+	stopIfIdle func(context.Context) (kitsession.ActivityCount, error)
+	// environmentWarning is reported in health.
+	environmentWarning string
 	// streamShutdown ends open event streams when it is done.
 	streamShutdown context.Context
 	// logger receives causes of failed requests; nil disables reporting.
 	logger *slog.Logger
 	// highlights serves highlightCode; nil uses the shared highlighter.
 	highlights *codehighlight.Service
+}
+
+// serverActivity counts the sessions a restart would stop, or returns nil
+// when it can't.
+func serverActivity(ctx context.Context, activity func(context.Context) (kitsession.ActivityCount, error)) *httpapi.ServerActivity {
+	if activity == nil {
+		return nil
+	}
+	count, err := activity(ctx)
+	if err != nil {
+		return nil
+	}
+	return &httpapi.ServerActivity{Working: count.Working, Waiting: count.Waiting}
 }
 
 func newHandler(options localHandlerOptions) http.Handler {
@@ -583,9 +628,27 @@ func newHandler(options localHandlerOptions) http.Handler {
 			KitVersion: options.registry.KitVersion, ProtocolVersion: options.registry.ProtocolVersion,
 			DatabaseReady: options.store.Ready(ctx) == nil, Providers: options.providers(ctx),
 			ServerID: options.identity.serverID, MachineID: options.identity.machineID, Home: options.identity.home,
+			Activity: serverActivity(ctx, options.activity), EnvironmentWarning: options.environmentWarning,
 		}, nil
 	})
 	httpapi.Handle(mux, lifecycleOptions, httpapi.Shutdown, func(context.Context, httpapi.ServerPath, httpapi.NoBody) (httpapi.ShutdownResult, error) {
+		options.requestStop()
+		return httpapi.ShutdownResult{Stopping: true}, nil
+	})
+	httpapi.Handle(mux, lifecycleOptions, httpapi.ShutdownIfIdle, func(ctx context.Context, _ httpapi.ServerPath, _ httpapi.NoBody) (httpapi.ShutdownResult, error) {
+		if options.stopIfIdle != nil {
+			count, err := options.stopIfIdle(ctx)
+			if errors.Is(err, kitsession.ErrClosed) {
+				// The server is already stopping.
+				return httpapi.ShutdownResult{Stopping: true}, nil
+			}
+			if err != nil {
+				return httpapi.ShutdownResult{}, httpapi.NewAPIError(http.StatusInternalServerError, httpapi.ErrorInternal, "internal error", nil)
+			}
+			if !count.Idle() {
+				return httpapi.ShutdownResult{}, httpapi.NewAPIError(http.StatusConflict, httpapi.ErrorConflict, "sessions are working or waiting on their user", httpapi.ServerActivity{Working: count.Working, Waiting: count.Waiting})
+			}
+		}
 		options.requestStop()
 		return httpapi.ShutdownResult{Stopping: true}, nil
 	})

@@ -301,6 +301,62 @@ func (c *Client) RequestShutdown(ctx context.Context) error {
 	return nil
 }
 
+// ServerBusyError reports that a server asked to stop only when idle has
+// sessions working or waiting on their user, and keeps running.
+type ServerBusyError struct {
+	Activity httpapi.ServerActivity
+}
+
+func (e *ServerBusyError) Error() string {
+	return fmt.Sprintf("the server has %d sessions working and %d waiting on their user", e.Activity.Working, e.Activity.Waiting)
+}
+
+// RequestShutdownIfIdle asks the connected server to stop only when no
+// session is working or waiting on its user. A busy server keeps running and
+// the error is a *ServerBusyError. A server that predates the operation
+// keeps running and the error is httpapi.ErrOperationNotServed.
+func (c *Client) RequestShutdownIfIdle(ctx context.Context) error {
+	connection, err := c.connection(ctx)
+	if err != nil {
+		return err
+	}
+	request, err := http.NewRequestWithContext(ctx, httpapi.ShutdownIfIdle.Method, connection.URL+httpapi.ShutdownIfIdle.Path, nil)
+	if err != nil {
+		return fmt.Errorf("create shutdown request: %w", err)
+	}
+	request.Header.Set("Authorization", "Bearer "+connection.Token)
+	request.Header.Set(httpapi.InstanceHeader, connection.InstanceID)
+	response, err := c.http.Do(request)
+	if err != nil {
+		return transportError("request server shutdown", err)
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(response.Body, 4<<10))
+	if err != nil {
+		return transportError("read server shutdown", err)
+	}
+	if response.StatusCode == httpapi.ShutdownIfIdle.Success {
+		var result httpapi.ShutdownResult
+		if err := json.Unmarshal(body, &result); err != nil || !result.Stopping {
+			return protocolErrorf("server shutdown returned an invalid result")
+		}
+		return nil
+	}
+	if response.StatusCode == http.StatusNotFound && !json.Valid(body) {
+		// A server that predates the operation routes no handler for it.
+		return httpapi.ErrOperationNotServed
+	}
+	err = httpapi.DecodeOperationError(httpapi.ShutdownIfIdle, response.StatusCode, body)
+	var declared *APIError
+	if errors.As(err, &declared) && declared.Code == string(httpapi.ErrorConflict) {
+		if activity, ok := declared.TypedDetails.(httpapi.ServerActivity); ok && activity.Working >= 0 && activity.Waiting >= 0 {
+			return &ServerBusyError{Activity: activity}
+		}
+		return protocolErrorf("server shutdown returned invalid activity")
+	}
+	return err
+}
+
 // CloseIdleConnections closes idle HTTP connections owned by the transport.
 func (c *Client) CloseIdleConnections() {
 	if c == nil {

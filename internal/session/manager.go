@@ -233,6 +233,14 @@ type Manager struct {
 	peerWorkers       map[string]*mailboxReactionWorker
 	peerStarted       bool
 
+	// stopping refuses admissions once StopIfIdle found the server idle.
+	stopping bool
+	// admissionGate, while StopIfIdle checks for activity, makes admissions
+	// wait until it closes.
+	admissionGate chan struct{}
+	// launches counts the turns Kit has started following.
+	launches uint64
+
 	// follows tracks the goroutines that follow turns droids start from their
 	// queues; followClosed stops new ones once shutdown has closed the droids.
 	followMu     sync.Mutex
@@ -2016,6 +2024,11 @@ func (m *Manager) launchAdmittedRunLocked(loaded *runtime, sessionID string, han
 		loaded.admissionMu.Unlock()
 	}
 	turnID := string(handle.TurnID())
+	// Callers hold loaded.mu, and runtime locks may be held while taking
+	// Manager.mu. StopIfIdle compares the count.
+	m.mu.Lock()
+	m.launches++
+	m.mu.Unlock()
 	if err := loaded.events.reset(); err != nil {
 		subscription.Close()
 		abortAbandonedPluginTurn(loaded, turnID)
@@ -2934,13 +2947,23 @@ func pruneRuns(runs map[string]*liveRun, limit int) {
 }
 
 func (m *Manager) beginAdmission() error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.closed {
-		return ErrClosed
+	for {
+		m.mu.Lock()
+		if m.closed || m.stopping {
+			m.mu.Unlock()
+			return ErrClosed
+		}
+		// StopIfIdle's check is brief, and admission resumes or is refused
+		// when it ends.
+		if gate := m.admissionGate; gate != nil {
+			m.mu.Unlock()
+			<-gate
+			continue
+		}
+		m.admissions.Add(1)
+		m.mu.Unlock()
+		return nil
 	}
-	m.admissions.Add(1)
-	return nil
 }
 
 func (m *Manager) beginOperation() error {
