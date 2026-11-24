@@ -233,17 +233,14 @@ type Manager struct {
 	peerWorkers       map[string]*mailboxReactionWorker
 	peerStarted       bool
 
-	// stopping refuses admissions once StopIfIdle found the server idle.
+	// stopping refuses new work once StopIfIdle found the server idle.
 	stopping bool
-	// admissionGate, while StopIfIdle checks for activity, makes admissions
-	// wait until it closes.
-	admissionGate chan struct{}
-	// launches counts the turns Kit has started following.
-	launches uint64
-	// admitting counts the admissions in progress. admissionsSettled, when
-	// set, closes when it reaches zero.
-	admitting         int
-	admissionsSettled chan struct{}
+	// workEpoch changes whenever an admission begins or ends, a turn
+	// starts, or a transition begins, so StopIfIdle can tell that work
+	// started while it counted.
+	workEpoch uint64
+	// admitting counts the admissions in progress.
+	admitting int
 	// transitioning counts the configurations, compactions, and reloads in
 	// progress by session.
 	transitioning map[string]int
@@ -1867,7 +1864,7 @@ func validatePromptCommand(name, args string) error {
 }
 
 func (m *Manager) startPrompt(ctx context.Context, sessionID string, input PromptInput, commandName, commandArgs string) (RunReservation, error) {
-	if err := m.beginAdmission(ctx); err != nil {
+	if err := m.beginAdmission(); err != nil {
 		return RunReservation{}, err
 	}
 	defer m.endAdmission()
@@ -2032,8 +2029,7 @@ func (m *Manager) launchAdmittedRunLocked(loaded *runtime, sessionID string, han
 	}
 	turnID := string(handle.TurnID())
 	// Callers hold loaded.mu, and runtime locks may be held while taking
-	// Manager.mu. StopIfIdle compares the count, and once it stops the
-	// server no turn starts.
+	// Manager.mu. Once StopIfIdle stops the server no turn starts.
 	m.mu.Lock()
 	if m.stopping {
 		m.mu.Unlock()
@@ -2042,7 +2038,7 @@ func (m *Manager) launchAdmittedRunLocked(loaded *runtime, sessionID string, han
 		release()
 		return RunReservation{}, ErrClosed
 	}
-	m.launches++
+	m.workEpoch++
 	m.mu.Unlock()
 	if err := loaded.events.reset(); err != nil {
 		subscription.Close()
@@ -2962,42 +2958,25 @@ func pruneRuns(runs map[string]*liveRun, limit int) {
 }
 
 // beginAdmission admits a prompt, bash command, or plugin message, which
-// calls endAdmission when it has started or failed. While StopIfIdle checks
-// for activity it waits, and it is refused once the server stops.
-func (m *Manager) beginAdmission(ctx context.Context) error {
-	if ctx == nil {
-		ctx = context.Background()
+// calls endAdmission when it has started or failed. It is refused once the
+// server stops.
+func (m *Manager) beginAdmission() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed || m.stopping {
+		return ErrClosed
 	}
-	for {
-		m.mu.Lock()
-		if m.closed || m.stopping {
-			m.mu.Unlock()
-			return ErrClosed
-		}
-		if gate := m.admissionGate; gate != nil {
-			m.mu.Unlock()
-			select {
-			case <-gate:
-				continue
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		}
-		m.admissions.Add(1)
-		m.admitting++
-		m.mu.Unlock()
-		return nil
-	}
+	m.admissions.Add(1)
+	m.admitting++
+	m.workEpoch++
+	return nil
 }
 
 // endAdmission ends an admission beginAdmission began.
 func (m *Manager) endAdmission() {
 	m.mu.Lock()
 	m.admitting--
-	if m.admitting == 0 && m.admissionsSettled != nil {
-		close(m.admissionsSettled)
-		m.admissionsSettled = nil
-	}
+	m.workEpoch++
 	m.mu.Unlock()
 	m.admissions.Done()
 }
@@ -3012,6 +2991,7 @@ func (m *Manager) beginTransition(sessionID string) error {
 		return ErrClosed
 	}
 	m.ops.Add(1)
+	m.workEpoch++
 	if m.transitioning == nil {
 		m.transitioning = make(map[string]int)
 	}

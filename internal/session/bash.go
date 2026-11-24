@@ -73,7 +73,7 @@ type activeBashExecution struct {
 }
 
 func (m *Manager) StartBash(ctx context.Context, sessionID, executionID, command string, exclude bool) (BashExecution, error) {
-	if err := m.beginAdmission(ctx); err != nil {
+	if err := m.beginAdmission(); err != nil {
 		return BashExecution{}, err
 	}
 	defer m.endAdmission()

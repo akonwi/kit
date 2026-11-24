@@ -192,9 +192,10 @@ beside its shutdown operation. A server is idle when no session is working
 or waiting on the user, which is the condition the session activity
 operation reports, and nothing else a stop would lose is running: a turn or
 command in a temporary session, or queued prompts that will start a turn.
-The check and the stop happen in one step: new prompts, commands, and
-plugin messages wait while the server checks, a turn that starts meanwhile
-makes it busy, and once it stops it refuses new work. A server that isn't
+The check and the stop happen in one step: work that starts while the
+server checks makes it check again, a server where work keeps starting is
+busy, and once it stops it refuses new work. Checking never makes other
+work wait. A server that isn't
 idle keeps running and answers with a conflict whose details count the
 working and waiting sessions.
 
