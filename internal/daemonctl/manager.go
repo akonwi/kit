@@ -34,6 +34,13 @@ const LaunchTimeout = 10 * time.Second
 // EnsureTimeout is the longest Ensure takes to start a daemon.
 const EnsureTimeout = LaunchTimeout + StartTimeout
 
+// StopTimeout is the longest Stop takes: the daemon's shutdown, then
+// removing its launcher's job.
+const StopTimeout = 10*time.Second + LaunchTimeout
+
+// RestartTimeout is the longest a restart takes.
+const RestartTimeout = StopTimeout + EnsureTimeout
+
 // Manager discovers, starts, inspects, and stops the local daemon.
 type Manager struct {
 	paths  apphome.Paths

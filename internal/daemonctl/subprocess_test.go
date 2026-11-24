@@ -120,7 +120,7 @@ func withEnvironment(environment []string, entries ...string) []string {
 
 // subprocessTimeout bounds one kit command a test runs: a restart stops a
 // daemon and waits for a new one to become ready.
-const subprocessTimeout = EnsureTimeout + 20*time.Second
+const subprocessTimeout = RestartTimeout + 10*time.Second
 
 func buildKitBinary(t *testing.T, root, output, buildVersion string) {
 	t.Helper()

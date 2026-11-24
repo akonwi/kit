@@ -439,7 +439,7 @@ func registryPort(published string) int {
 // settings changed or it listens elsewhere.
 func ensureServer(ctx context.Context, paths apphome.Paths, address serverlisten.Address, changed bool) error {
 	manager := daemonctl.NewManager(paths, daemonctl.WithListen(address))
-	operation, cancel := context.WithTimeout(ctx, daemonctl.EnsureTimeout+12*time.Second)
+	operation, cancel := context.WithTimeout(ctx, daemonctl.RestartTimeout+2*time.Second)
 	defer cancel()
 	if changed {
 		if err := manager.Stop(operation); err != nil {
@@ -462,7 +462,7 @@ func ensureServer(ctx context.Context, paths apphome.Paths, address serverlisten
 // restartIfRunning restarts this home's server when one is running.
 func restartIfRunning(ctx context.Context, paths apphome.Paths) error {
 	manager := daemonctl.NewManager(paths)
-	operation, cancel := context.WithTimeout(ctx, daemonctl.EnsureTimeout+12*time.Second)
+	operation, cancel := context.WithTimeout(ctx, daemonctl.RestartTimeout+2*time.Second)
 	defer cancel()
 	if _, _, err := manager.Status(operation); err != nil {
 		return nil

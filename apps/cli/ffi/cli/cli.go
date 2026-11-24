@@ -434,10 +434,22 @@ func useLoginShellEnvironment(ctx context.Context, logger *slog.Logger) {
 	environment, err := shellenv.Resolve(ctx, os.Environ())
 	if err != nil {
 		logger.Warn("couldn't read the login-shell environment; using the inherited one with Homebrew on PATH", "error", err)
+	} else {
+		logger.Info("using the login-shell environment", "path", lookupEnvironment(environment, "PATH"))
 	}
 	if err := shellenv.Replace(environment); err != nil {
 		logger.Warn("couldn't apply the login-shell environment", "error", err)
 	}
+}
+
+// lookupEnvironment returns the last value of name in environment.
+func lookupEnvironment(environment []string, name string) string {
+	for i := len(environment) - 1; i >= 0; i-- {
+		if key, value, ok := strings.Cut(environment[i], "="); ok && key == name {
+			return value
+		}
+	}
+	return ""
 }
 
 // errForegroundRestart explains why Kit does not restart a foreground server.
@@ -540,7 +552,7 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		if len(args) != 1 {
 			return serverUsage(stderr)
 		}
-		operationContext, cancel := context.WithTimeout(ctx, 10*time.Second)
+		operationContext, cancel := context.WithTimeout(ctx, daemonctl.StopTimeout)
 		defer cancel()
 		if err := manager.Stop(operationContext); err != nil {
 			fmt.Fprintf(stderr, "kit: stop server: %v\n", err)
@@ -552,7 +564,7 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		if len(args) != 1 {
 			return serverUsage(stderr)
 		}
-		operationContext, cancel := context.WithTimeout(ctx, daemonctl.EnsureTimeout+12*time.Second)
+		operationContext, cancel := context.WithTimeout(ctx, daemonctl.RestartTimeout+2*time.Second)
 		defer cancel()
 		if runningInForeground(operationContext, paths) {
 			fmt.Fprintln(stderr, "kit: "+errForegroundRestart)
