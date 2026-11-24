@@ -56,6 +56,9 @@ type Spec struct {
 	TerminateGrace time.Duration
 	// StderrLimit overrides MaxStderrBytes when positive.
 	StderrLimit int
+	// NewSession starts the child in a new session with no controlling
+	// terminal, which also makes it the leader of its own process group.
+	NewSession bool
 }
 
 // Process is a single supervised child process. Its owner must cancel the
@@ -100,7 +103,11 @@ func Start(ctx context.Context, spec Spec) (*Process, error) {
 	command := exec.Command(spec.Path, spec.Args...)
 	command.Dir = spec.Dir
 	command.Env = spec.Env
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if spec.NewSession {
+		command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	} else {
+		command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	}
 	// Explicit pipes avoid exec.Wait waiting forever for inherited stderr writers.
 	// The supervisor owns all parent ends and bounds stderr drain after exit.
 	stdinRead, stdinWrite, err := os.Pipe()

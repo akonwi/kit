@@ -77,32 +77,74 @@ func TestReadKillsAShellThatHangsAtItsTimeout(t *testing.T) {
 	if elapsed := time.Since(started); elapsed > 6*time.Second {
 		t.Errorf("a hanging shell took %s to give up on", elapsed)
 	}
-	pid, err := os.ReadFile(pidFile)
-	if err != nil {
-		t.Fatal(err)
-	}
 	// The process group is killed, so the shell's background child is gone.
-	deadline := time.Now().Add(2 * time.Second)
-	for exec.Command("/bin/kill", "-0", strings.TrimSpace(string(pid))).Run() == nil {
-		if time.Now().After(deadline) {
-			t.Fatalf("the hanging shell's child %s is still running", strings.TrimSpace(string(pid)))
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	waitForExit(t, pidFile)
 }
 
-func TestReadDoesNotWaitForBackgroundProcessesHoldingItsOutput(t *testing.T) {
-	shell := fakeShell(t, "sleep 30 &")
+func TestReadEndsWhatTheShellLeftRunning(t *testing.T) {
+	directory := t.TempDir()
+	pidFile := filepath.Join(directory, "background.pid")
+	shell := fakeShell(t, "sleep 30 &\necho $! > "+pidFile)
 	started := time.Now()
-	environment, err := Reader{Shell: shell, Dir: t.TempDir(), Environment: []string{"PATH=/usr/bin:/bin", "A=1"}, Timeout: 10 * time.Second}.Read(context.Background())
+	environment, err := Reader{Shell: shell, Dir: directory, Environment: []string{"PATH=/usr/bin:/bin", "A=1"}}.Read(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(environment, "A=1") {
 		t.Errorf("environment = %q, want A=1", environment)
 	}
-	if elapsed := time.Since(started); elapsed > 4*time.Second {
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
 		t.Errorf("a background process held Read for %s", elapsed)
+	}
+	waitForExit(t, pidFile)
+}
+
+func TestReadRejectsAnEnvironmentFromAShellThatFailed(t *testing.T) {
+	// The environment is printed, then the shell fails.
+	shell := fakeShell(t, `/bin/sh -c "$4"; exit 4`)
+	_, err := Reader{Shell: shell, Dir: t.TempDir(), Environment: []string{"PATH=/usr/bin:/bin"}}.Read(context.Background())
+	if err == nil || err.Error() != shell+" exit status 4" {
+		t.Fatalf("Read error = %v, want exit status 4", err)
+	}
+}
+
+func TestReadIgnoresWhatRCFilesPrint(t *testing.T) {
+	shell := fakeShell(t, `printf 'banner\0NOT=ENV\0'; echo "warning" >&2`)
+	environment, err := Reader{Shell: shell, Dir: t.TempDir(), Environment: []string{"PATH=/usr/bin:/bin", "A=1"}}.Read(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"A=1", "PATH=/usr/bin:/bin"}; !slices.Equal(slices.Sorted(slices.Values(withoutShellVariables(environment))), want) {
+		t.Errorf("environment = %q, want %q", environment, want)
+	}
+}
+
+// withoutShellVariables drops what sh itself adds to the environment.
+func withoutShellVariables(environment []string) []string {
+	var kept []string
+	for _, entry := range environment {
+		key, _, _ := strings.Cut(entry, "=")
+		if key == "PWD" || key == "SHLVL" || key == "OLDPWD" || key == "_" {
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	return kept
+}
+
+// waitForExit waits for the process whose pid is in pidFile to be gone.
+func waitForExit(t *testing.T, pidFile string) {
+	t.Helper()
+	pid, err := os.ReadFile(pidFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for exec.Command("/bin/kill", "-0", strings.TrimSpace(string(pid))).Run() == nil {
+		if time.Now().After(deadline) {
+			t.Fatalf("process %s is still running", strings.TrimSpace(string(pid)))
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 
@@ -141,41 +183,40 @@ func TestReadUsesInteractiveLoginZshFiles(t *testing.T) {
 	}
 }
 
-func TestParseIgnoresWhatRCFilesPrintAroundTheEnvironment(t *testing.T) {
-	marker := "KITENVabc"
-	output := "banner " + marker + "A=1\x00B=x=y\x00" + marker + " goodbye"
-	environment, err := parse([]byte(output), marker)
+func TestParseSplitsTheEnvironment(t *testing.T) {
+	environment, err := parse([]byte("A=1\x00B=x=y\x00C=two\nlines\x00"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"A=1", "B=x=y"}; !slices.Equal(environment, want) {
+	if want := []string{"A=1", "B=x=y", "C=two\nlines"}; !slices.Equal(environment, want) {
 		t.Errorf("environment = %q, want %q", environment, want)
 	}
-	if _, err := parse([]byte("no markers"), marker); err == nil || err.Error() != "printed no environment" {
-		t.Errorf("parse without markers = %v", err)
+	if _, err := parse(nil); err == nil || err.Error() != "printed an empty environment" {
+		t.Errorf("parse(nil) = %v", err)
+	}
+	if _, err := parse([]byte("=1\x00")); err == nil || err.Error() != `printed an invalid environment entry "=1"` {
+		t.Errorf("parse without a name = %v", err)
 	}
 }
 
-func TestMergeKeepsKitAndSessionVariables(t *testing.T) {
+func TestMergeLaysTheShellOverWhatTheServerInherited(t *testing.T) {
 	inherited := []string{
 		"PATH=/usr/bin:/bin",
 		"SSH_AUTH_SOCK=/launchd/Listeners",
-		"TMPDIR=/var/folders/x/T/",
 		"KIT_HOME=/Users/me/.kit",
-		"XPC_SERVICE_NAME=com.akonwi.kit.server.abc",
+		"OPENAI_API_KEY=exported-in-a-terminal",
 	}
 	shell := []string{
 		"PATH=/opt/homebrew/bin:/usr/bin:/bin",
-		"TMPDIR=/tmp/mine/",
 		"KIT_HOME=/elsewhere",
 		"EDITOR=vim",
 	}
 	want := []string{
 		"PATH=/opt/homebrew/bin:/usr/bin:/bin",
-		"TMPDIR=/tmp/mine/",
-		"EDITOR=vim",
 		"SSH_AUTH_SOCK=/launchd/Listeners",
 		"KIT_HOME=/Users/me/.kit",
+		"OPENAI_API_KEY=exported-in-a-terminal",
+		"EDITOR=vim",
 	}
 	if got := Merge(inherited, shell); !slices.Equal(got, want) {
 		t.Errorf("Merge = %q, want %q", got, want)

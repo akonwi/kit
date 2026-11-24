@@ -83,13 +83,14 @@ func runReleaseGate(t *testing.T, root string, labels [2]string) {
 			workspace := t.TempDir()
 			// The dummy credential exposes a local model catalog; this test never
 			// sends a model request or connects to a remote provider.
-			env := protocolSubprocessEnv(apphome.EnvHome+"="+paths.Home, "OPENAI_API_KEY=protocol-test-only")
+			// The daemon reads the login shell of an empty HOME.
+			env := protocolSubprocessEnv(apphome.EnvHome+"="+paths.Home, "OPENAI_API_KEY=protocol-test-only", "HOME="+t.TempDir())
 			daemon := filepath.Join(binDir, "kit-"+daemonLabel)
 			run := func(binary string, args ...string) (string, error) {
 				t.Helper()
 				// Cleanup runs after t.Context is canceled; use an independent
 				// bounded context so the test daemon is actually stopped.
-				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+				ctx, cancel := context.WithTimeout(context.Background(), subprocessTimeout)
 				defer cancel()
 				cmd := exec.CommandContext(ctx, binary, args...)
 				cmd.Dir = root

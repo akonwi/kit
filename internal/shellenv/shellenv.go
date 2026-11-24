@@ -8,41 +8,28 @@ package shellenv
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
+
+	"github.com/akonwi/kit/internal/childproc"
 )
 
 // Timeout is how long a login shell has to print its environment.
 const Timeout = 10 * time.Second
 
-// outputLimit bounds what a shell may print before its environment is
-// discarded.
+// outputLimit bounds the environment a shell may print.
 const outputLimit = 4 << 20
-
-// pipeWait is how long reading continues after the shell exits, for
-// background processes its rc files started that still hold its output.
-const pipeWait = time.Second
 
 // homebrewPaths are added to PATH when the login shell can't be read, so
 // the commonest tools are still found.
 var homebrewPaths = []string{"/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"}
-
-// kept are variables of the inherited environment that a session provides,
-// kept when the shell doesn't set them.
-var kept = map[string]bool{
-	"SSH_AUTH_SOCK":           true,
-	"TMPDIR":                  true,
-	"__CF_USER_TEXT_ENCODING": true,
-}
 
 // Reader runs a login shell and reads the environment it prints.
 type Reader struct {
@@ -58,53 +45,92 @@ type Reader struct {
 
 // Read runs the shell as an interactive login shell and returns the
 // environment it prints. The shell runs in a new session with no
-// controlling terminal and input from /dev/null, so an rc file that prompts
-// reads end-of-file instead of waiting. When the shell outlives its timeout,
-// its whole process group is killed.
+// controlling terminal and its input closed, so an rc file that prompts
+// reads end-of-file instead of waiting. Its whole process group is killed
+// once it exits or outlives its timeout, so nothing its rc files started
+// is left behind. A shell that exits unsuccessfully reports an error even
+// when it printed an environment.
 func (r Reader) Read(ctx context.Context) ([]string, error) {
 	timeout := r.Timeout
 	if timeout <= 0 {
 		timeout = Timeout
 	}
-	marker, err := newMarker()
+	// The shell writes its environment to a file of its own, so nothing its
+	// rc files print can be mistaken for it, and it is complete once the
+	// shell exits.
+	directory, err := os.MkdirTemp("", "kit-shellenv-")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("create environment directory: %w", err)
+	}
+	defer os.RemoveAll(directory)
+	target := filepath.Join(directory, "environment")
+	if strings.ContainsAny(target, "'\n") {
+		return nil, fmt.Errorf("temporary directory %q can't be quoted for a shell", directory)
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	// Plain words and separators, so every common shell, fish included, runs
-	// it the same way.
-	script := "printf '%s' " + marker + "; /usr/bin/env -0; printf '%s' " + marker
-	command := exec.CommandContext(ctx, r.Shell, "-l", "-i", "-c", script)
-	command.Dir = r.Dir
-	command.Env = r.Environment
-	command.Stdin = nil // /dev/null
-	output := &limitedBuffer{limit: outputLimit}
-	diagnostics := &limitedBuffer{limit: 64 << 10}
-	command.Stdout = output
-	command.Stderr = diagnostics
-	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	command.Cancel = func() error {
-		// A new session leads its own process group.
-		return syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
+	// Plain words and a redirection, so every common shell, fish included,
+	// runs it the same way. The file doesn't exist yet, so a shell set not
+	// to clobber files still writes it.
+	script := "/usr/bin/env -0 > '" + target + "'"
+	environment := r.Environment
+	if environment == nil {
+		environment = []string{}
 	}
-	command.WaitDelay = pipeWait
-	runErr := command.Run()
+	process, err := childproc.Start(ctx, childproc.Spec{
+		Path:       r.Shell,
+		Args:       []string{"-l", "-i", "-c", script},
+		Dir:        r.Dir,
+		Env:        environment,
+		NewSession: true,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("start %s: %w", r.Shell, err)
+	}
+	_ = process.Input().Close()
+	drained := make(chan struct{})
+	go func() {
+		defer close(drained)
+		// What rc files print is drained so they never block on a full
+		// pipe. The supervisor closes it once the group is gone.
+		_, _ = io.Copy(io.Discard, process.Output())
+	}()
+	<-process.Done()
+	<-drained
+	runErr := process.Wait(context.Background())
 	if ctx.Err() != nil {
 		return nil, fmt.Errorf("%s didn't print its environment within %s", r.Shell, timeout)
 	}
-	environment, parseErr := parse(output.Bytes(), marker)
-	if parseErr == nil && !output.truncated {
-		return environment, nil
+	if runErr != nil {
+		return nil, fmt.Errorf("%s %v%s", r.Shell, firstError(runErr), lastLine([]byte(process.Stderr())))
 	}
-	if runErr != nil && !errors.Is(runErr, exec.ErrWaitDelay) {
-		return nil, fmt.Errorf("%s %v%s", r.Shell, runErr, lastLine(diagnostics.Bytes()))
+	info, err := os.Stat(target)
+	if err != nil {
+		return nil, fmt.Errorf("%s printed no environment%s", r.Shell, lastLine([]byte(process.Stderr())))
 	}
-	if output.truncated {
+	if info.Size() > outputLimit {
 		return nil, fmt.Errorf("%s printed more than %d bytes", r.Shell, outputLimit)
 	}
-	return nil, fmt.Errorf("%s: %w%s", r.Shell, parseErr, lastLine(diagnostics.Bytes()))
+	printed, err := os.ReadFile(target)
+	if err != nil {
+		return nil, fmt.Errorf("read the environment %s printed: %w", r.Shell, err)
+	}
+	parsed, err := parse(printed)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", r.Shell, err)
+	}
+	return parsed, nil
+}
+
+// firstError is the leader's own exit error from a joined supervision error.
+func firstError(err error) error {
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		if errs := joined.Unwrap(); len(errs) > 0 && errs[0] != nil {
+			return errs[0]
+		}
+	}
+	return err
 }
 
 // Resolve reads the login-shell environment of the user's shell and merges it
@@ -159,32 +185,31 @@ func accountShell(ctx context.Context) string {
 	return shell
 }
 
-// Merge returns shell, the environment a login shell printed, with
-// variables of inherited that must survive: Kit's own variables, which win,
-// and those a session provides, kept when the shell doesn't set them.
+// Merge lays shell, the environment a login shell printed, over inherited,
+// the environment the server was started with. The shell's values win, so
+// every server finds the same tools; variables only the starter set, such
+// as an API key exported in one terminal, still reach the server. Kit's own
+// variables keep their inherited values, because they describe this server.
 func Merge(inherited, shell []string) []string {
-	merged := make([]string, 0, len(shell)+4)
-	set := make(map[string]bool, len(shell))
-	own := map[string]string{}
-	for _, entry := range inherited {
+	merged := make([]string, 0, len(inherited)+len(shell))
+	index := map[string]int{}
+	set := func(entry string, overwrite bool) {
 		key, _, _ := strings.Cut(entry, "=")
-		if strings.HasPrefix(key, "KIT_") {
-			own[key] = entry
+		if position, ok := index[key]; ok {
+			if overwrite {
+				merged[position] = entry
+			}
+			return
 		}
-	}
-	for _, entry := range shell {
-		key, _, _ := strings.Cut(entry, "=")
-		if _, ok := own[key]; ok {
-			continue
-		}
-		set[key] = true
+		index[key] = len(merged)
 		merged = append(merged, entry)
 	}
 	for _, entry := range inherited {
+		set(entry, true)
+	}
+	for _, entry := range shell {
 		key, _, _ := strings.Cut(entry, "=")
-		if _, ok := own[key]; ok || (kept[key] && !set[key]) {
-			merged = append(merged, entry)
-		}
+		set(entry, !strings.HasPrefix(key, "KIT_"))
 	}
 	return merged
 }
@@ -241,17 +266,10 @@ func Replace(environment []string) error {
 	return nil
 }
 
-// parse extracts the NUL-separated environment printed between two markers.
-// Anything rc files print before or after is ignored.
-func parse(output []byte, marker string) ([]string, error) {
-	start := bytes.Index(output, []byte(marker))
-	end := bytes.LastIndex(output, []byte(marker))
-	if start < 0 || end <= start {
-		return nil, errors.New("printed no environment")
-	}
-	body := output[start+len(marker) : end]
+// parse splits a NUL-separated environment.
+func parse(printed []byte) ([]string, error) {
 	var environment []string
-	for _, entry := range bytes.Split(body, []byte{0}) {
+	for _, entry := range bytes.Split(printed, []byte{0}) {
 		if len(entry) == 0 {
 			continue
 		}
@@ -276,14 +294,6 @@ func lookup(environment []string, name string) string {
 	return ""
 }
 
-func newMarker() (string, error) {
-	random := make([]byte, 16)
-	if _, err := rand.Read(random); err != nil {
-		return "", fmt.Errorf("create environment marker: %w", err)
-	}
-	return "KITENV" + hex.EncodeToString(random), nil
-}
-
 // lastLine returns the last non-empty line of output as ": line", or "".
 func lastLine(output []byte) string {
 	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
@@ -301,27 +311,3 @@ func truncate(text string, limit int) string {
 	}
 	return string(runes[:limit]) + "…"
 }
-
-// limitedBuffer keeps the first limit bytes written to it.
-type limitedBuffer struct {
-	buffer    bytes.Buffer
-	limit     int
-	truncated bool
-}
-
-func (b *limitedBuffer) Write(data []byte) (int, error) {
-	room := b.limit - b.buffer.Len()
-	if room <= 0 {
-		b.truncated = b.truncated || len(data) > 0
-		return len(data), nil
-	}
-	if len(data) > room {
-		b.buffer.Write(data[:room])
-		b.truncated = true
-		return len(data), nil
-	}
-	b.buffer.Write(data)
-	return len(data), nil
-}
-
-func (b *limitedBuffer) Bytes() []byte { return b.buffer.Bytes() }

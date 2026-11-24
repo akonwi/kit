@@ -33,13 +33,15 @@ func TestSubprocessRestartReplacesOlderDaemon(t *testing.T) {
 	buildKitBinary(t, root, newBinary, "bootstrap-new")
 
 	paths := apphome.FromHome(filepath.Join(t.TempDir(), "home"))
+	// The daemon reads the login shell of this HOME, which has no rc files.
+	userHome := t.TempDir()
 	runKit := func(binary string, args ...string) string {
 		t.Helper()
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), subprocessTimeout)
 		defer cancel()
 		command := exec.CommandContext(ctx, binary, args...)
 		command.Dir = root
-		command.Env = append(os.Environ(), apphome.EnvHome+"="+paths.Home)
+		command.Env = append(os.Environ(), apphome.EnvHome+"="+paths.Home, "HOME="+userHome)
 		output, err := command.CombinedOutput()
 		if err != nil {
 			t.Fatalf("%s %s: %v\n%s", binary, strings.Join(args, " "), err, output)
@@ -51,7 +53,7 @@ func TestSubprocessRestartReplacesOlderDaemon(t *testing.T) {
 		defer cancel()
 		for _, binary := range []string{newBinary, oldBinary} {
 			command := exec.CommandContext(ctx, binary, "server", "stop")
-			command.Env = append(os.Environ(), apphome.EnvHome+"="+paths.Home)
+			command.Env = append(os.Environ(), apphome.EnvHome+"="+paths.Home, "HOME="+userHome)
 			_ = command.Run()
 		}
 	})
@@ -99,6 +101,10 @@ func TestSubprocessRestartReplacesOlderDaemon(t *testing.T) {
 // buildKitBinary builds a Kit executable labeled buildVersion from the source
 // tree at root. It builds the headless command line in apps/cli, which runs
 // every command but the interactive ones without the Ard toolchain.
+// subprocessTimeout bounds one kit command a test runs: a restart stops a
+// daemon and waits for a new one to become ready.
+const subprocessTimeout = StartTimeout + 20*time.Second
+
 func buildKitBinary(t *testing.T, root, output, buildVersion string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

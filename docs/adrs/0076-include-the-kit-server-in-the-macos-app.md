@@ -115,7 +115,8 @@ process, and the server still reads the login-shell environment.
   runs from the moment something starts it until it is stopped.
 - Its program is `Current`'s `kit` (or the staged executable outside an
   installed home) with `__server --home <home>`. Its output goes to the
-  home's server log.
+  home's server log. It is given the starter's environment, except the
+  starting command's session identifier.
 - The existing startup and lifetime locks still serialize starts, so the
   app and any number of terminal clients can race to start one server.
 
@@ -129,23 +130,24 @@ before it serves anything, whoever started it:
 
 - It runs the user's login shell (the account's shell, else `$SHELL`, else
   `/bin/zsh`) as `-l -i -c`, so both profile and rc files apply, with a
-  command that prints the environment NUL-separated (`/usr/bin/env -0`)
-  between markers. The shell runs in the user's home directory in a new
-  session with no controlling terminal and input from `/dev/null`, so an
-  rc file that prompts reads end-of-file instead of waiting.
-- The result replaces the inherited environment, except that variables
-  launchd provides for the session (such as `SSH_AUTH_SOCK`) and Kit's own
-  variables keep their values when the shell doesn't set them.
+  command that writes the environment NUL-separated (`/usr/bin/env -0`) to
+  a private file, so nothing rc files print is mistaken for it. The shell
+  runs in the user's home directory in a new session with no controlling
+  terminal and its input closed, so an rc file that prompts reads
+  end-of-file instead of waiting. Its process group is killed when it
+  exits, so nothing its rc files started is left running.
+- The result is laid over the environment the server was started with. The
+  shell's values win, so every server finds the same tools; variables only
+  the starter set, such as an API key exported in one terminal, still reach
+  the server. Kit's own variables keep the values they were started with.
 - The shell has 10 seconds. If it times out, exits non-zero, or prints no
-  environment, the process group is killed. The server then starts with
+  environment, it is killed. The server then starts with
   launchd's environment, with `/opt/homebrew/bin`, `/opt/homebrew/sbin`, and
   `/usr/local/bin` added to `PATH`. It records the failure in its log and
   reports it in server status, and clients show it as a server warning. The
   next start tries again.
 
-Variables a user exports only in one interactive terminal aren't part of
-the server's environment. A server has one environment for all its
-sessions.
+A server has one environment for all its sessions.
 
 ### Kit.app starts and replaces its own server
 
