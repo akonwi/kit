@@ -107,7 +107,7 @@ func TestRunStopsWhenIdleAndReportsItsEnvironmentWarning(t *testing.T) {
 	go func() {
 		result <- Run(context.Background(), RunOptions{
 			Paths: paths, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-			EnvironmentWarning: "zsh didn't print its environment\x1b[31m within 10s\n",
+			EnvironmentWarning: "Kit couldn't read\x1b[31m your login shell\n",
 		})
 	}()
 	client := daemonctl.NewClient(paths)
@@ -128,7 +128,7 @@ func TestRunStopsWhenIdleAndReportsItsEnvironmentWarning(t *testing.T) {
 	if health.Activity == nil || *health.Activity != (httpapi.ServerActivity{}) {
 		t.Fatalf("health activity = %+v, want none working or waiting", health.Activity)
 	}
-	if health.EnvironmentWarning != "zsh didn't print its environment [31m within 10s" {
+	if health.EnvironmentWarning != "Kit couldn't read [31m your login shell" {
 		t.Fatalf("health environment warning = %q", health.EnvironmentWarning)
 	}
 	if err := client.StopIfIdle(t.Context()); err != nil {

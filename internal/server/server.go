@@ -598,6 +598,10 @@ type localHandlerOptions struct {
 	highlights *codehighlight.Service
 }
 
+// stopIfIdleTimeout bounds how long a shutdown-if-idle request waits for
+// prompts and commands being admitted to start.
+const stopIfIdleTimeout = 5 * time.Second
+
 // serverActivity counts the sessions a restart would stop, or returns nil
 // when it can't.
 func serverActivity(ctx context.Context, activity func(context.Context) (kitsession.ActivityCount, error)) *httpapi.ServerActivity {
@@ -637,6 +641,9 @@ func newHandler(options localHandlerOptions) http.Handler {
 	})
 	httpapi.Handle(mux, lifecycleOptions, httpapi.ShutdownIfIdle, func(ctx context.Context, _ httpapi.ServerPath, _ httpapi.NoBody) (httpapi.ShutdownResult, error) {
 		if options.stopIfIdle != nil {
+			// Work being admitted when this ends counts as busy.
+			ctx, cancel := context.WithTimeout(ctx, stopIfIdleTimeout)
+			defer cancel()
 			count, err := options.stopIfIdle(ctx)
 			if errors.Is(err, kitsession.ErrClosed) {
 				// The server is already stopping.

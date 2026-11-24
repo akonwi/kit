@@ -316,6 +316,11 @@ func (m *Manager) deliverSubagentMailboxAutonomously(ctx context.Context, loaded
 		release()
 		return ErrDeleteBusy
 	}
+	// A stopping server leaves the item for the next one to deliver.
+	if m.refusesWork() {
+		release()
+		return ErrClosed
+	}
 	snapshot, err = loaded.droid.Snapshot(ctx, droids.SnapshotOptions{RecentMessageLimit: 1})
 	if err != nil {
 		release()

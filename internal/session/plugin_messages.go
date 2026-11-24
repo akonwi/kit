@@ -115,10 +115,10 @@ func replayPluginMessage(ctx context.Context, droid *droids.Droid, boundary droi
 // immediately. Recording the message and starting its turn are atomic; a
 // rejected submission records nothing.
 func (m *Manager) submitPluginMessage(ctx context.Context, loaded *runtime, sessionID string, input PluginMessageInput, current func() bool) (PluginMessageResult, error) {
-	if err := m.beginAdmission(); err != nil {
+	if err := m.beginAdmission(ctx); err != nil {
 		return PluginMessageResult{}, err
 	}
-	defer m.admissions.Done()
+	defer m.endAdmission()
 	if err := validatePluginMessage(input); err != nil {
 		return PluginMessageResult{}, err
 	}

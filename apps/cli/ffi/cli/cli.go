@@ -435,23 +435,28 @@ func runInternalServer(ctx context.Context, args []string, stderr io.Writer) int
 // useLoginShellEnvironment gives the daemon the user's login-shell
 // environment, which its tools, shell commands, and MCP servers inherit,
 // whoever started it (ADR 0076). When the shell can't be read, the daemon
-// runs with what it inherited plus Homebrew's directories on PATH, and the
-// reason is returned for clients to show.
+// runs with what it inherited plus Homebrew's directories on PATH, and
+// returns a warning for clients to show. The warning names no detail, which
+// may include what the user's shell printed; the server log has it.
 func useLoginShellEnvironment(ctx context.Context, logger *slog.Logger) string {
 	var warning string
 	environment, err := shellenv.Resolve(ctx, os.Environ())
 	if err != nil {
 		logger.Warn("couldn't read the login-shell environment; using the inherited one with Homebrew on PATH", "error", err)
-		warning = fmt.Sprintf("couldn't read the login shell's environment, so tools may be missing from PATH: %v", err)
+		warning = loginShellWarning
 	} else {
 		logger.Info("using the login-shell environment", "path", lookupEnvironment(environment, "PATH"))
 	}
 	if err := shellenv.Replace(environment); err != nil {
 		logger.Warn("couldn't apply the login-shell environment", "error", err)
-		warning = fmt.Sprintf("couldn't apply the login shell's environment: %v", err)
+		warning = loginShellWarning
 	}
 	return warning
 }
+
+// loginShellWarning tells clients the server runs without the login-shell
+// environment.
+const loginShellWarning = "Kit couldn't read your login shell's environment, so commands may not find programs your terminal does. The server log says why."
 
 // lookupEnvironment returns the last value of name in environment.
 func lookupEnvironment(environment []string, name string) string {
@@ -651,6 +656,9 @@ func writeServerStatusJSON(stdout, stderr io.Writer, paths apphome.Paths, regist
 		KitVersion: registry.KitVersion, ProtocolVersion: registry.ProtocolVersion, InstanceID: registry.InstanceID,
 		DatabaseReady: health.DatabaseReady, Token: connection.Token,
 		WaitingVersion: waitingVersion(paths), EnvironmentWarning: health.EnvironmentWarning,
+	}
+	if activity := health.Activity; activity != nil {
+		report.Activity = &serverstatus.Activity{Working: activity.Working, Waiting: activity.Waiting}
 	}
 	encoded, err := json.Marshal(report)
 	if err != nil {

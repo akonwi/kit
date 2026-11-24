@@ -35,19 +35,22 @@ func (m *Manager) ActivityCount(ctx context.Context) (ActivityCount, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return m.busy(ctx)
+	count, _, err := m.busy(ctx)
+	return count, err
 }
 
 // StopIfIdle stops admitting work when no session is working or waiting on
 // its user, and otherwise reports what is busy. A session is busy when
-// Activity reports it, or when it has queued prompts that will start once
-// its turn ends.
+// Activity reports it, when it is temporary and runs a turn or command, when
+// it is being configured, compacted, or reloaded, or when it has queued
+// prompts that will start once its turn ends.
 //
 // The check and the stop are one step: new prompts, bash commands, and
-// plugin messages wait while it runs, and a turn started by anything else
-// meanwhile makes the server busy. When it returns an idle count, every
-// later admission fails with ErrClosed, as after Shutdown, which the caller
-// then calls. When it returns a busy count, admission resumes.
+// plugin messages wait while it runs, and work that starts any other way
+// meanwhile makes the server busy. When it returns an idle count, all later
+// work is refused with ErrClosed, as after Shutdown, which the caller then
+// calls. When it returns a busy count, admission resumes. An admission that
+// doesn't finish before ctx ends counts as working.
 func (m *Manager) StopIfIdle(ctx context.Context) (ActivityCount, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -67,29 +70,51 @@ func (m *Manager) StopIfIdle(ctx context.Context) (ActivityCount, error) {
 		close(gate)
 	}()
 
-	// Admissions already in flight finish, and set their session's
-	// activity, before it is read. They are bounded by their own requests.
-	m.admissions.Wait()
+	// Admissions in progress finish, and set their session's activity,
+	// before it is read.
+	m.mu.Lock()
+	var settled chan struct{}
+	if m.admitting > 0 {
+		settled = make(chan struct{})
+		m.admissionsSettled = settled
+	}
+	m.mu.Unlock()
+	if settled != nil {
+		select {
+		case <-settled:
+		case <-ctx.Done():
+			m.mu.Lock()
+			count := ActivityCount{Working: max(m.admitting, 1)}
+			m.admissionsSettled = nil
+			m.mu.Unlock()
+			return count, nil
+		}
+	}
 	m.mu.Lock()
 	launches := m.launches
 	m.mu.Unlock()
 
-	count, err := m.busy(ctx)
+	count, counted, err := m.busy(ctx)
 	if err != nil {
 		return ActivityCount{}, err
 	}
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	if m.closed {
-		m.mu.Unlock()
 		return ActivityCount{}, ErrClosed
 	}
+	// A turn or transition that started after the count was taken, such as
+	// a subagent's result or a peer's query arriving.
 	if m.launches != launches {
-		// A turn started after the count was taken, such as a subagent's
-		// result or a peer's query arriving.
 		count.Working++
 	}
+	for id := range m.transitioning {
+		if _, ok := counted[id]; !ok {
+			counted[id] = struct{}{}
+			count.Working++
+		}
+	}
 	stopped = count.Idle()
-	m.mu.Unlock()
 	return count, nil
 }
 
@@ -120,11 +145,13 @@ func (m *Manager) holdAdmissions(ctx context.Context) (chan struct{}, error) {
 
 // busy counts the sessions Activity reports, and the others that would lose
 // work if the server stopped: temporary sessions with a turn or bash command
-// running, and loaded sessions whose queued prompts will start a turn.
-func (m *Manager) busy(ctx context.Context) (ActivityCount, error) {
+// running, sessions being configured, compacted, or reloaded, and loaded
+// sessions whose queued prompts will start a turn. It returns the sessions
+// it counted.
+func (m *Manager) busy(ctx context.Context) (ActivityCount, map[string]struct{}, error) {
 	activity, err := m.Activity(ctx)
 	if err != nil {
-		return ActivityCount{}, err
+		return ActivityCount{}, nil, err
 	}
 	count := CountActivity(activity)
 	counted := make(map[string]struct{}, len(activity))
@@ -144,7 +171,14 @@ func (m *Manager) busy(ctx context.Context) (ActivityCount, error) {
 	for id, candidate := range m.runtimes {
 		loaded[id] = candidate
 	}
+	transitioning := make([]string, 0, len(m.transitioning))
+	for id := range m.transitioning {
+		transitioning = append(transitioning, id)
+	}
 	m.mu.Unlock()
+	for _, id := range transitioning {
+		working(id)
+	}
 	for id, candidate := range loaded {
 		candidate.mu.Lock()
 		// A queue whose first prompt couldn't start waits on its user to
@@ -161,5 +195,5 @@ func (m *Manager) busy(ctx context.Context) (ActivityCount, error) {
 		working(id)
 	}
 	m.bashMu.Unlock()
-	return count, nil
+	return count, counted, nil
 }

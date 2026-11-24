@@ -137,6 +137,11 @@ func (m *Manager) processOnePeerQuery(ctx context.Context, recipient string) err
 		release()
 		return ErrDeleteBusy
 	}
+	// A stopping server leaves the query queued for the next one.
+	if m.refusesWork() {
+		release()
+		return ErrClosed
+	}
 	snapshot, err := loaded.droid.Snapshot(ctx, droids.SnapshotOptions{RecentMessageLimit: 1})
 	if err != nil {
 		release()

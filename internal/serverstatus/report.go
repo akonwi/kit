@@ -45,6 +45,16 @@ type Report struct {
 	// EnvironmentWarning says why the server couldn't read its user's
 	// login-shell environment, or is empty (ADR 0076).
 	EnvironmentWarning string `json:"environmentWarning,omitempty"`
+	// Activity counts the sessions a restart would stop, or is nil when the
+	// server doesn't report them (ADR 0076).
+	Activity *Activity `json:"activity,omitempty"`
+}
+
+// Activity counts a server's sessions that are working and those waiting on
+// their user.
+type Activity struct {
+	Working int `json:"working"`
+	Waiting int `json:"waiting"`
 }
 
 // Decode reads one report and validates it.
@@ -76,6 +86,8 @@ func (r Report) Validate() error {
 		return errors.New("server status report has an invalid home")
 	case !printable(r.EnvironmentWarning, 1024):
 		return errors.New("server status report has an invalid environment warning")
+	case r.Activity != nil && (r.Activity.Working < 0 || r.Activity.Waiting < 0):
+		return errors.New("server status report has invalid activity")
 	}
 	if _, _, err := r.Address(); err != nil {
 		return err

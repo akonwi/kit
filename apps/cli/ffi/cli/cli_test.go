@@ -13,6 +13,7 @@ import (
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/clienttransport"
 	"github.com/akonwi/kit/internal/daemonctl"
+	"github.com/akonwi/kit/internal/httpapi"
 	"github.com/akonwi/kit/internal/localdiscovery"
 	"github.com/akonwi/kit/internal/serverstatus"
 	"github.com/akonwi/kit/internal/version"
@@ -68,6 +69,31 @@ func TestServerStatusJSONIsTheReportProgramsRead(t *testing.T) {
 	}
 	if _, err := serverstatus.Decode(stdout.Bytes()); err != nil {
 		t.Fatalf("the report does not decode: %v", err)
+	}
+}
+
+func TestServerStatusReportsActivityAndAnEnvironmentWarning(t *testing.T) {
+	t.Setenv("KIT_HOME", t.TempDir())
+	registry := localdiscovery.Registry{PID: 42, URL: "http://127.0.0.1:2345", KitVersion: version.Version, ProtocolVersion: version.SessionProtocolVersion, InstanceID: "instance_1"}
+	health := daemonctl.Health{DatabaseReady: true, Activity: &httpapi.ServerActivity{Working: 2, Waiting: 1}, EnvironmentWarning: loginShellWarning}
+	var output bytes.Buffer
+	writeServerStatus(&output, registry, health)
+	want := "database: ready\n" +
+		"sessions: 2 working, 1 waiting on you\n" +
+		"environment: " + loginShellWarning + "\n" +
+		"compatibility: compatible\n"
+	if !strings.HasSuffix(output.String(), want) {
+		t.Fatalf("status = %q, want it to end %q", output.String(), want)
+	}
+
+	var stdout bytes.Buffer
+	code := writeServerStatusJSON(&stdout, io.Discard, apphome.Paths{Home: "/home/me/.kit"}, registry, clienttransport.Connection{Token: "secret"}, health)
+	report, err := serverstatus.Decode(stdout.Bytes())
+	if code != 0 || err != nil {
+		t.Fatalf("exit %d, %v: %q", code, err, stdout.String())
+	}
+	if report.Activity == nil || *report.Activity != (serverstatus.Activity{Working: 2, Waiting: 1}) || report.EnvironmentWarning != loginShellWarning {
+		t.Fatalf("report = %+v, activity %+v", report, report.Activity)
 	}
 }
 

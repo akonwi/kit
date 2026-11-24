@@ -240,6 +240,13 @@ type Manager struct {
 	admissionGate chan struct{}
 	// launches counts the turns Kit has started following.
 	launches uint64
+	// admitting counts the admissions in progress. admissionsSettled, when
+	// set, closes when it reaches zero.
+	admitting         int
+	admissionsSettled chan struct{}
+	// transitioning counts the configurations, compactions, and reloads in
+	// progress by session.
+	transitioning map[string]int
 
 	// follows tracks the goroutines that follow turns droids start from their
 	// queues; followClosed stops new ones once shutdown has closed the droids.
@@ -1860,10 +1867,10 @@ func validatePromptCommand(name, args string) error {
 }
 
 func (m *Manager) startPrompt(ctx context.Context, sessionID string, input PromptInput, commandName, commandArgs string) (RunReservation, error) {
-	if err := m.beginAdmission(); err != nil {
+	if err := m.beginAdmission(ctx); err != nil {
 		return RunReservation{}, err
 	}
-	defer m.admissions.Done()
+	defer m.endAdmission()
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -2025,8 +2032,16 @@ func (m *Manager) launchAdmittedRunLocked(loaded *runtime, sessionID string, han
 	}
 	turnID := string(handle.TurnID())
 	// Callers hold loaded.mu, and runtime locks may be held while taking
-	// Manager.mu. StopIfIdle compares the count.
+	// Manager.mu. StopIfIdle compares the count, and once it stops the
+	// server no turn starts.
 	m.mu.Lock()
+	if m.stopping {
+		m.mu.Unlock()
+		subscription.Close()
+		abortAbandonedPluginTurn(loaded, turnID)
+		release()
+		return RunReservation{}, ErrClosed
+	}
 	m.launches++
 	m.mu.Unlock()
 	if err := loaded.events.reset(); err != nil {
@@ -2946,24 +2961,79 @@ func pruneRuns(runs map[string]*liveRun, limit int) {
 	}
 }
 
-func (m *Manager) beginAdmission() error {
+// beginAdmission admits a prompt, bash command, or plugin message, which
+// calls endAdmission when it has started or failed. While StopIfIdle checks
+// for activity it waits, and it is refused once the server stops.
+func (m *Manager) beginAdmission(ctx context.Context) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	for {
 		m.mu.Lock()
 		if m.closed || m.stopping {
 			m.mu.Unlock()
 			return ErrClosed
 		}
-		// StopIfIdle's check is brief, and admission resumes or is refused
-		// when it ends.
 		if gate := m.admissionGate; gate != nil {
 			m.mu.Unlock()
-			<-gate
-			continue
+			select {
+			case <-gate:
+				continue
+			case <-ctx.Done():
+				return ctx.Err()
+			}
 		}
 		m.admissions.Add(1)
+		m.admitting++
 		m.mu.Unlock()
 		return nil
 	}
+}
+
+// endAdmission ends an admission beginAdmission began.
+func (m *Manager) endAdmission() {
+	m.mu.Lock()
+	m.admitting--
+	if m.admitting == 0 && m.admissionsSettled != nil {
+		close(m.admissionsSettled)
+		m.admissionsSettled = nil
+	}
+	m.mu.Unlock()
+	m.admissions.Done()
+}
+
+// beginTransition begins configuring, compacting, or reloading sessionID,
+// which calls endTransition when done. StopIfIdle counts the session as
+// working meanwhile, and it is refused once the server stops.
+func (m *Manager) beginTransition(sessionID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed || m.stopping {
+		return ErrClosed
+	}
+	m.ops.Add(1)
+	if m.transitioning == nil {
+		m.transitioning = make(map[string]int)
+	}
+	m.transitioning[sessionID]++
+	return nil
+}
+
+// endTransition ends a transition beginTransition began.
+func (m *Manager) endTransition(sessionID string) {
+	m.mu.Lock()
+	if m.transitioning[sessionID]--; m.transitioning[sessionID] <= 0 {
+		delete(m.transitioning, sessionID)
+	}
+	m.mu.Unlock()
+	m.ops.Done()
+}
+
+// refusesWork reports whether StopIfIdle stopped the server.
+func (m *Manager) refusesWork() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.stopping
 }
 
 func (m *Manager) beginOperation() error {

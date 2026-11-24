@@ -129,10 +129,10 @@ type CompactSessionResult struct {
 // thinking-only change reconfigures the live droid; model changes require a
 // quiescent session and compact droid context first when required.
 func (m *Manager) ConfigureSession(ctx context.Context, sessionID string, input ConfigureSessionInput) (ConfigureSessionResult, error) {
-	if err := m.beginOperation(); err != nil {
+	if err := m.beginTransition(sessionID); err != nil {
 		return ConfigureSessionResult{}, err
 	}
-	defer m.ops.Done()
+	defer m.endTransition(sessionID)
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -358,10 +358,10 @@ func (m *Manager) configureLiveThinking(ctx context.Context, sessionID string, l
 // persisted model and thinking configuration, independent of automatic pressure
 // thresholds.
 func (m *Manager) CompactSession(ctx context.Context, sessionID, operationID string) (CompactSessionResult, error) {
-	if err := m.beginOperation(); err != nil {
+	if err := m.beginTransition(sessionID); err != nil {
 		return CompactSessionResult{}, err
 	}
-	defer m.ops.Done()
+	defer m.endTransition(sessionID)
 	if ctx == nil {
 		ctx = context.Background()
 	}

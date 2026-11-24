@@ -24,10 +24,10 @@ type ReloadResult struct {
 // ReloadSession rebuilds and atomically applies a session's prompt and tools.
 // The authoritative droid Store and conversation history are preserved.
 func (m *Manager) ReloadSession(ctx context.Context, sessionID string) (ReloadResult, error) {
-	if err := m.beginOperation(); err != nil {
+	if err := m.beginTransition(sessionID); err != nil {
 		return ReloadResult{}, err
 	}
-	defer m.ops.Done()
+	defer m.endTransition(sessionID)
 	if ctx == nil {
 		ctx = context.Background()
 	}
