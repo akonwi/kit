@@ -54,7 +54,7 @@ func bootstrapLocalClientWith(
 	ensure func(context.Context) error,
 	connect func(context.Context) (*kit.Client, error),
 ) (*kit.Client, error) {
-	startContext, startCancel := context.WithTimeout(ctx, daemonctl.StartTimeout+2*time.Second)
+	startContext, startCancel := context.WithTimeout(ctx, daemonctl.EnsureTimeout+2*time.Second)
 	err := ensure(startContext)
 	startCancel()
 	if err != nil {
@@ -510,7 +510,7 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		if len(args) != 1 {
 			return serverUsage(stderr)
 		}
-		operationContext, cancel := context.WithTimeout(ctx, daemonctl.StartTimeout+2*time.Second)
+		operationContext, cancel := context.WithTimeout(ctx, daemonctl.EnsureTimeout+2*time.Second)
 		defer cancel()
 		registry, err := manager.Ensure(operationContext)
 		if err != nil {
@@ -552,7 +552,7 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		if len(args) != 1 {
 			return serverUsage(stderr)
 		}
-		operationContext, cancel := context.WithTimeout(ctx, daemonctl.StartTimeout+12*time.Second)
+		operationContext, cancel := context.WithTimeout(ctx, daemonctl.EnsureTimeout+12*time.Second)
 		defer cancel()
 		if runningInForeground(operationContext, paths) {
 			fmt.Fprintln(stderr, "kit: "+errForegroundRestart)

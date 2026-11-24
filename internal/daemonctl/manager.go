@@ -27,6 +27,13 @@ var ErrListenMismatch = errors.New("running daemon does not listen on the reques
 // the database.
 const StartTimeout = 25 * time.Second
 
+// LaunchTimeout bounds handing a daemon to its launcher, such as launchd on
+// macOS, before StartTimeout begins.
+const LaunchTimeout = 10 * time.Second
+
+// EnsureTimeout is the longest Ensure takes to start a daemon.
+const EnsureTimeout = LaunchTimeout + StartTimeout
+
 // Manager discovers, starts, inspects, and stops the local daemon.
 type Manager struct {
 	paths  apphome.Paths

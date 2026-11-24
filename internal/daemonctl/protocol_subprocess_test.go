@@ -84,7 +84,7 @@ func runReleaseGate(t *testing.T, root string, labels [2]string) {
 			// The dummy credential exposes a local model catalog; this test never
 			// sends a model request or connects to a remote provider.
 			// The daemon reads the login shell of an empty HOME.
-			env := protocolSubprocessEnv(apphome.EnvHome+"="+paths.Home, "OPENAI_API_KEY=protocol-test-only", "HOME="+t.TempDir())
+			env := withEnvironment(protocolSubprocessEnv(apphome.EnvHome+"="+paths.Home, "OPENAI_API_KEY=protocol-test-only"), "HOME="+t.TempDir())
 			daemon := filepath.Join(binDir, "kit-"+daemonLabel)
 			run := func(binary string, args ...string) (string, error) {
 				t.Helper()
@@ -98,10 +98,9 @@ func runReleaseGate(t *testing.T, root string, labels [2]string) {
 				out, err := cmd.CombinedOutput()
 				return string(out), err
 			}
-			if out, err := run(daemon, "server", "start"); err != nil {
-				t.Fatalf("start daemon: %v\n%s", err, out)
-			}
 			var before localdiscovery.Registry
+			// Registered before starting, so a start that fails after
+			// launchd accepted the job still stops and removes it.
 			t.Cleanup(func() {
 				if out, stopErr := run(daemon, "server", "stop"); stopErr != nil {
 					t.Errorf("stop test daemon: %v\n%s", stopErr, out)
@@ -150,6 +149,9 @@ func runReleaseGate(t *testing.T, root string, labels [2]string) {
 					time.Sleep(25 * time.Millisecond)
 				}
 			})
+			if out, err := run(daemon, "server", "start"); err != nil {
+				t.Fatalf("start daemon: %v\n%s", err, out)
+			}
 			before, err := localdiscovery.Load(paths)
 			if err != nil || before.KitVersion != daemonLabel || before.ProtocolVersion != version.SessionProtocolVersion {
 				t.Fatalf("daemon registry = %+v, %v", before, err)

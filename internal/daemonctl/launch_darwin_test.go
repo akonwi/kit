@@ -19,9 +19,11 @@ import (
 // fakeLaunchctl records launchctl commands. Targets in loaded answer print;
 // anything else isn't loaded. bootstrap records the job it was given.
 type fakeLaunchctl struct {
-	mu        sync.Mutex
-	calls     []string
-	noDomain  bool
+	mu       sync.Mutex
+	calls    []string
+	noDomain bool
+	// failing makes every command fail without launchd's not-found answer.
+	failing   bool
 	loaded    map[string]bool
 	submitted string
 }
@@ -30,6 +32,9 @@ func (f *fakeLaunchctl) run(_ context.Context, arguments ...string) ([]byte, err
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, strings.Join(arguments, " "))
+	if f.failing {
+		return []byte("Bootstrap failed: 5: Input/output error"), errors.New("exit status 5")
+	}
 	switch arguments[0] {
 	case "print":
 		if !strings.Contains(arguments[1], "/") || strings.Count(arguments[1], "/") == 1 {
@@ -195,5 +200,17 @@ func TestRemovingAJobTouchesOnlyItsHomesLabel(t *testing.T) {
 	want := []string{"print gui/501", "print " + own, "bootout " + own}
 	if !slices.Equal(fake.calls, want) {
 		t.Fatalf("launchctl calls = %q, want %q", fake.calls, want)
+	}
+}
+
+func TestLauncherReportsLaunchdFailuresInsteadOfStartingDetached(t *testing.T) {
+	spec := testSpec(t, t.TempDir())
+	fake := &fakeLaunchctl{failing: true}
+	err := testLauncher(fake, nil, nil).start(context.Background(), spec)
+	if err == nil || err.Error() != "launchctl print gui/501: exit status 5: Bootstrap failed: 5: Input/output error" {
+		t.Fatalf("start error = %v", err)
+	}
+	if err := testLauncher(fake, nil, nil).remove(context.Background(), spec.Paths); err == nil {
+		t.Fatal("remove reported success though launchd failed")
 	}
 }

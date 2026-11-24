@@ -16,16 +16,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/akonwi/kit/internal/apphome"
 )
 
 // launchdLabelPrefix begins the label of every home's server agent.
 const launchdLabelPrefix = "com.akonwi.kit.server."
-
-// launchctlTimeout bounds one launchctl command.
-const launchctlTimeout = 10 * time.Second
 
 // launchctlFunc runs launchctl with arguments and returns its combined
 // output. Tests replace it.
@@ -64,11 +60,14 @@ func removeLauncherJob(ctx context.Context, paths apphome.Paths) error {
 }
 
 func (l launcher) start(ctx context.Context, spec daemonSpec) error {
+	ctx, cancel := context.WithTimeout(ctx, LaunchTimeout)
+	defer cancel()
 	domain := l.domain()
-	if _, err := l.launchctl(ctx, "print", domain); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
+	present, err := l.loaded(ctx, domain)
+	if err != nil {
+		return err
+	}
+	if !present {
 		return l.detached(ctx, spec)
 	}
 	label := launchdLabel(spec.Paths)
@@ -94,11 +93,11 @@ func (l launcher) start(ctx context.Context, spec daemonSpec) error {
 }
 
 func (l launcher) remove(ctx context.Context, paths apphome.Paths) error {
-	if _, err := l.launchctl(ctx, "print", l.domain()); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return nil
+	ctx, cancel := context.WithTimeout(ctx, LaunchTimeout)
+	defer cancel()
+	present, err := l.loaded(ctx, l.domain())
+	if err != nil || !present {
+		return err
 	}
 	return l.bootout(ctx, launchdLabel(paths))
 }
@@ -107,16 +106,31 @@ func (l launcher) remove(ctx context.Context, paths apphome.Paths) error {
 // already removed.
 func (l launcher) bootout(ctx context.Context, label string) error {
 	target := l.domain() + "/" + label
-	if _, err := l.launchctl(ctx, "print", target); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return nil
+	present, err := l.loaded(ctx, target)
+	if err != nil || !present {
+		return err
 	}
 	if output, err := l.launchctl(ctx, "bootout", target); err != nil {
 		return fmt.Errorf("launchctl bootout %s: %w%s", label, err, outputSuffix(output))
 	}
 	return nil
+}
+
+// loaded reports whether launchd has target, a domain or a service. Only
+// launchd's answer that it can't find target means it isn't there; any
+// other failure is an error.
+func (l launcher) loaded(ctx context.Context, target string) (bool, error) {
+	output, err := l.launchctl(ctx, "print", target)
+	switch {
+	case err == nil:
+		return true, nil
+	case ctx.Err() != nil:
+		return false, fmt.Errorf("launchctl print %s: %w", target, ctx.Err())
+	case bytes.Contains(output, []byte("Could not find")):
+		return false, nil
+	default:
+		return false, fmt.Errorf("launchctl print %s: %w%s", target, err, outputSuffix(output))
+	}
 }
 
 func (l launcher) domain() string { return "gui/" + strconv.Itoa(l.uid) }
@@ -231,14 +245,7 @@ func launchdJob(label string, spec daemonSpec, environment map[string]string) ([
 }
 
 func runLaunchctl(ctx context.Context, arguments ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, launchctlTimeout)
-	defer cancel()
-	command := exec.CommandContext(ctx, "/bin/launchctl", arguments...)
-	output, err := command.CombinedOutput()
-	if err != nil && ctx.Err() != nil {
-		return output, fmt.Errorf("launchctl %s: %w", strings.Join(arguments, " "), ctx.Err())
-	}
-	return output, err
+	return exec.CommandContext(ctx, "/bin/launchctl", arguments...).CombinedOutput()
 }
 
 func outputSuffix(output []byte) string {

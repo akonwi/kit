@@ -41,7 +41,7 @@ func TestSubprocessRestartReplacesOlderDaemon(t *testing.T) {
 		defer cancel()
 		command := exec.CommandContext(ctx, binary, args...)
 		command.Dir = root
-		command.Env = append(os.Environ(), apphome.EnvHome+"="+paths.Home, "HOME="+userHome)
+		command.Env = withEnvironment(os.Environ(), apphome.EnvHome+"="+paths.Home, "HOME="+userHome)
 		output, err := command.CombinedOutput()
 		if err != nil {
 			t.Fatalf("%s %s: %v\n%s", binary, strings.Join(args, " "), err, output)
@@ -53,7 +53,7 @@ func TestSubprocessRestartReplacesOlderDaemon(t *testing.T) {
 		defer cancel()
 		for _, binary := range []string{newBinary, oldBinary} {
 			command := exec.CommandContext(ctx, binary, "server", "stop")
-			command.Env = append(os.Environ(), apphome.EnvHome+"="+paths.Home, "HOME="+userHome)
+			command.Env = withEnvironment(os.Environ(), apphome.EnvHome+"="+paths.Home, "HOME="+userHome)
 			_ = command.Run()
 		}
 	})
@@ -101,9 +101,26 @@ func TestSubprocessRestartReplacesOlderDaemon(t *testing.T) {
 // buildKitBinary builds a Kit executable labeled buildVersion from the source
 // tree at root. It builds the headless command line in apps/cli, which runs
 // every command but the interactive ones without the Ard toolchain.
+// withEnvironment is environment with entries set, replacing any values it
+// had for them.
+func withEnvironment(environment []string, entries ...string) []string {
+	replaced := map[string]bool{}
+	for _, entry := range entries {
+		key, _, _ := strings.Cut(entry, "=")
+		replaced[key] = true
+	}
+	result := make([]string, 0, len(environment)+len(entries))
+	for _, entry := range environment {
+		if key, _, _ := strings.Cut(entry, "="); !replaced[key] {
+			result = append(result, entry)
+		}
+	}
+	return append(result, entries...)
+}
+
 // subprocessTimeout bounds one kit command a test runs: a restart stops a
 // daemon and waits for a new one to become ready.
-const subprocessTimeout = StartTimeout + 20*time.Second
+const subprocessTimeout = EnsureTimeout + 20*time.Second
 
 func buildKitBinary(t *testing.T, root, output, buildVersion string) {
 	t.Helper()
