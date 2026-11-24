@@ -143,8 +143,10 @@ func (m *Manager) Stop(ctx context.Context) error {
 			return fmt.Errorf("another daemon replaced instance %s while stopping", registry.InstanceID)
 		}
 	}
-	// The startup and lifetime locks prove no process can own any remaining files.
-	return localdiscovery.Clear(m.paths)
+	// The startup and lifetime locks prove no process can own any remaining
+	// files, and that the launcher's job has nothing left to run. A job left
+	// behind is removed again before the next start.
+	return errors.Join(localdiscovery.Clear(m.paths), removeLauncherJob(ctx, m.paths))
 }
 
 func (m *Manager) launch(ctx context.Context) error {
@@ -162,26 +164,54 @@ func (m *Manager) launch(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("stage daemon executable: %w", err)
 	}
+	// The log is created here, private, so a launcher that opens it by path
+	// appends to a file only the user can read.
 	logFile, err := os.OpenFile(m.paths.ServerLog, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("open daemon log: %w", err)
 	}
-	defer logFile.Close()
+	_ = logFile.Close()
 	if err := securefs.ProtectFile(m.paths.ServerLog); err != nil {
 		return fmt.Errorf("protect daemon log: %w", err)
 	}
+
+	arguments := []string{"__server", "--home", m.paths.Home}
+	if m.listen != nil {
+		arguments = append(arguments, "--listen", m.listen.String())
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return startDaemon(ctx, daemonSpec{
+		Paths:      m.paths,
+		Executable: daemonExecutable,
+		Arguments:  arguments,
+	})
+}
+
+// daemonSpec is the daemon process a launcher starts.
+type daemonSpec struct {
+	Paths      apphome.Paths
+	Executable string
+	Arguments  []string
+}
+
+// startDetached starts spec as a detached process in its own session, with
+// output appended to the home's server log.
+func startDetached(ctx context.Context, spec daemonSpec) error {
+	logFile, err := os.OpenFile(spec.Paths.ServerLog, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("open daemon log: %w", err)
+	}
+	defer logFile.Close()
 	input, err := os.Open(os.DevNull)
 	if err != nil {
 		return fmt.Errorf("open null input: %w", err)
 	}
 	defer input.Close()
 
-	arguments := []string{"__server", "--home", m.paths.Home}
-	if m.listen != nil {
-		arguments = append(arguments, "--listen", m.listen.String())
-	}
-	command := exec.Command(daemonExecutable, arguments...)
-	command.Dir = m.paths.Home
+	command := exec.Command(spec.Executable, spec.Arguments...)
+	command.Dir = spec.Paths.Home
 	command.Stdin = input
 	command.Stdout = logFile
 	command.Stderr = logFile
