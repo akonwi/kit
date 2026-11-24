@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 	kitserver "github.com/akonwi/kit/internal/server"
 	"github.com/akonwi/kit/internal/serverlisten"
 	"github.com/akonwi/kit/internal/serverstatus"
+	"github.com/akonwi/kit/internal/shellenv"
 	"github.com/akonwi/kit/internal/version"
 )
 
@@ -52,7 +54,7 @@ func bootstrapLocalClientWith(
 	ensure func(context.Context) error,
 	connect func(context.Context) (*kit.Client, error),
 ) (*kit.Client, error) {
-	startContext, startCancel := context.WithTimeout(ctx, 12*time.Second)
+	startContext, startCancel := context.WithTimeout(ctx, daemonctl.StartTimeout+2*time.Second)
 	err := ensure(startContext)
 	startCancel()
 	if err != nil {
@@ -410,6 +412,9 @@ func runInternalServer(ctx context.Context, args []string, stderr io.Writer) int
 		return 1
 	}
 	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	if runtime.GOOS == "darwin" {
+		useLoginShellEnvironment(ctx, logger)
+	}
 	if err := kitserver.Run(ctx, kitserver.RunOptions{Paths: paths, Logger: logger, Listen: *listen, RefreshModelCatalog: true}); err != nil {
 		if errors.Is(err, kitserver.ErrAlreadyRunning) {
 			fmt.Fprintln(stderr, "kit: local daemon is already running")
@@ -419,6 +424,20 @@ func runInternalServer(ctx context.Context, args []string, stderr io.Writer) int
 		return 1
 	}
 	return 0
+}
+
+// useLoginShellEnvironment gives the daemon the user's login-shell
+// environment, which its tools, shell commands, and MCP servers inherit,
+// whoever started it (ADR 0076). When the shell can't be read, the daemon
+// runs with what it inherited plus Homebrew's directories on PATH.
+func useLoginShellEnvironment(ctx context.Context, logger *slog.Logger) {
+	environment, err := shellenv.Resolve(ctx, os.Environ())
+	if err != nil {
+		logger.Warn("couldn't read the login-shell environment; using the inherited one with Homebrew on PATH", "error", err)
+	}
+	if err := shellenv.Replace(environment); err != nil {
+		logger.Warn("couldn't apply the login-shell environment", "error", err)
+	}
 }
 
 // errForegroundRestart explains why Kit does not restart a foreground server.
@@ -491,7 +510,7 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		if len(args) != 1 {
 			return serverUsage(stderr)
 		}
-		operationContext, cancel := context.WithTimeout(ctx, 12*time.Second)
+		operationContext, cancel := context.WithTimeout(ctx, daemonctl.StartTimeout+2*time.Second)
 		defer cancel()
 		registry, err := manager.Ensure(operationContext)
 		if err != nil {
@@ -533,7 +552,7 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		if len(args) != 1 {
 			return serverUsage(stderr)
 		}
-		operationContext, cancel := context.WithTimeout(ctx, 20*time.Second)
+		operationContext, cancel := context.WithTimeout(ctx, daemonctl.StartTimeout+12*time.Second)
 		defer cancel()
 		if runningInForeground(operationContext, paths) {
 			fmt.Fprintln(stderr, "kit: "+errForegroundRestart)

@@ -22,6 +22,11 @@ import (
 // requested address.
 var ErrListenMismatch = errors.New("running daemon does not listen on the requested address")
 
+// StartTimeout is how long a launched daemon has to become ready. It covers
+// reading the login-shell environment on macOS (shellenv.Timeout) and opening
+// the database.
+const StartTimeout = 25 * time.Second
+
 // Manager discovers, starts, inspects, and stops the local daemon.
 type Manager struct {
 	paths  apphome.Paths
@@ -54,7 +59,7 @@ func (m *Manager) Ensure(ctx context.Context) (localdiscovery.Registry, error) {
 		Probe:        m.client.ProbeCompatible,
 		Launch:       m.launch,
 		PollInterval: 50 * time.Millisecond,
-		StartTimeout: 10 * time.Second,
+		StartTimeout: StartTimeout,
 	}
 	registry, err := coordinator.Ensure(ctx)
 	if err != nil {

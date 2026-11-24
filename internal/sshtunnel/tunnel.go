@@ -35,8 +35,10 @@ var ErrNotRunning = errors.New("no Kit server is running")
 var ErrClosed = errors.New("the SSH tunnel is closed")
 
 const (
-	// queryTimeout bounds a non-interactive status query.
-	queryTimeout = 30 * time.Second
+	// queryTimeout bounds a non-interactive status query. It covers the host
+	// starting its server, which on macOS first reads the login-shell
+	// environment.
+	queryTimeout = 45 * time.Second
 	// forwardTimeout bounds a non-interactive forward becoming ready, and
 	// any forward carrying its first response once ssh holds the port.
 	forwardTimeout = 15 * time.Second
