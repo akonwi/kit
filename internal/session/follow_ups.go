@@ -191,6 +191,12 @@ func (m *Manager) SubmitPromptInput(ctx context.Context, sessionID string, promp
 		}
 		return PromptSubmission{Reservation: reservation}, nil
 	}
+	// Queueing is admitted like starting, so StopIfIdle sees the queued
+	// prompt and a stopping server refuses it.
+	if err := m.beginAdmission(ctx); err != nil {
+		return PromptSubmission{}, err
+	}
+	defer m.endAdmission()
 	return m.queueFollowUp(ctx, loaded, sessionID, prompt)
 }
 

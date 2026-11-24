@@ -59,13 +59,9 @@ func (m *Manager) StopIfIdle(ctx context.Context) (ActivityCount, error) {
 	if err != nil {
 		return ActivityCount{}, err
 	}
-	stopped := false
 	defer func() {
 		m.mu.Lock()
 		m.admissionGate = nil
-		if stopped {
-			m.stopping = true
-		}
 		m.mu.Unlock()
 		close(gate)
 	}()
@@ -84,38 +80,60 @@ func (m *Manager) StopIfIdle(ctx context.Context) (ActivityCount, error) {
 		case <-settled:
 		case <-ctx.Done():
 			m.mu.Lock()
-			count := ActivityCount{Working: max(m.admitting, 1)}
 			m.admissionsSettled = nil
 			m.mu.Unlock()
+			// Admitted work is starting in some session, though which isn't
+			// known.
+			count, _, err := m.busy(context.WithoutCancel(ctx))
+			if err != nil {
+				return ActivityCount{}, err
+			}
+			if count.Idle() {
+				count.Working = 1
+			}
 			return count, nil
 		}
 	}
-	m.mu.Lock()
-	launches := m.launches
-	m.mu.Unlock()
 
-	count, counted, err := m.busy(ctx)
-	if err != nil {
-		return ActivityCount{}, err
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.closed {
-		return ActivityCount{}, ErrClosed
-	}
-	// A turn or transition that started after the count was taken, such as
-	// a subagent's result or a peer's query arriving.
-	if m.launches != launches {
-		count.Working++
-	}
-	for id := range m.transitioning {
-		if _, ok := counted[id]; !ok {
-			counted[id] = struct{}{}
-			count.Working++
+	// A turn that starts while sessions are counted, such as a subagent's
+	// result or a peer's query arriving, is counted again.
+	for attempt := 0; ; attempt++ {
+		m.mu.Lock()
+		launches := m.launches
+		m.mu.Unlock()
+		count, counted, err := m.busy(ctx)
+		if err != nil {
+			return ActivityCount{}, err
 		}
+		m.mu.Lock()
+		if m.closed {
+			m.mu.Unlock()
+			return ActivityCount{}, ErrClosed
+		}
+		if m.launches != launches {
+			m.mu.Unlock()
+			if attempt < 3 {
+				continue
+			}
+			// Work keeps starting, so the server is busy.
+			if count.Idle() {
+				count.Working = 1
+			}
+			return count, nil
+		}
+		// A transition that started after the count was taken.
+		for id := range m.transitioning {
+			if _, ok := counted[id]; !ok {
+				counted[id] = struct{}{}
+				count.Working++
+			}
+		}
+		// Deciding and stopping are one step under m.mu, which every start
+		// of work checks.
+		m.stopping = count.Idle()
+		m.mu.Unlock()
+		return count, nil
 	}
-	stopped = count.Idle()
-	return count, nil
 }
 
 // holdAdmissions makes new admissions wait until the returned gate closes.
