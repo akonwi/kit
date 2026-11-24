@@ -50,6 +50,8 @@ type Bundle struct {
 	Version string
 	// Build is CFBundleVersion, which tells development builds apart.
 	Build string
+	// Commit is the source commit of its kit, KitSourceCommit, or empty.
+	Commit string
 }
 
 // Executable is the bundle's kit executable.
@@ -92,7 +94,7 @@ func Read(path string) (Bundle, error) {
 	if info["CFBundleIdentifier"] != Identifier {
 		return Bundle{}, fmt.Errorf("%s isn't a Kit Server bundle", path)
 	}
-	bundle := Bundle{Path: path, Version: info["CFBundleShortVersionString"], Build: info["CFBundleVersion"]}
+	bundle := Bundle{Path: path, Version: info["CFBundleShortVersionString"], Build: info["CFBundleVersion"], Commit: info["KitSourceCommit"]}
 	if bundle.Version == "" {
 		return Bundle{}, fmt.Errorf("%s has no version", path)
 	}
@@ -290,7 +292,7 @@ func Activate(ctx context.Context, paths apphome.Paths) (Bundle, error) {
 		}
 	}
 	current := filepath.Join(paths.ServerVersions, next.directory(), InstalledName)
-	return Bundle{Path: current, Version: next.Version, Build: next.Build}, nil
+	return Bundle{Path: current, Version: next.Version, Build: next.Build, Commit: next.Commit}, nil
 }
 
 // DeveloperIDRequirement is the code requirement of Kit Server release

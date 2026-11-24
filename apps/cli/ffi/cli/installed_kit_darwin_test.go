@@ -46,7 +46,7 @@ func TestAnInstalledKitThatAStartReplacedRunsTheCurrentOne(t *testing.T) {
 	if _, err := serverbundle.Activate(ctx, paths); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := currentKit(paths, "0.68.0"); ok {
+	if _, ok := currentKit(paths, "0.68.0", "unknown"); ok {
 		t.Fatal("the current kit runs another in its place")
 	}
 	if _, err := (serverbundle.Installer{}).Install(ctx, paths, writeIncludedServer(t, "0.69.0")); err != nil {
@@ -55,8 +55,12 @@ func TestAnInstalledKitThatAStartReplacedRunsTheCurrentOne(t *testing.T) {
 	if _, err := serverbundle.Activate(ctx, paths); err != nil {
 		t.Fatal(err)
 	}
-	executable, ok := currentKit(paths, "0.68.0")
+	// Its own version is gone, but its build identifies it.
+	executable, ok := currentKit(paths, "0.68.0", "unknown")
 	if want := filepath.Join(paths.ServerVersions, "0.69.0", serverbundle.InstalledName, "Contents", "MacOS", "kit"); !ok || executable != want {
 		t.Fatalf("currentKit = %q, %v; want %s", executable, ok, want)
+	}
+	if _, ok := currentKit(paths, "0.69.0", "unknown"); ok {
+		t.Fatal("the new current kit runs another in its place")
 	}
 }

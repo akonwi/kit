@@ -10,6 +10,7 @@ import (
 
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/serverbundle"
+	"github.com/akonwi/kit/internal/version"
 )
 
 // forwardToInstalledKit runs this home's installed kit in place of the kit
@@ -31,7 +32,11 @@ func forwardToInstalledKit(ctx context.Context, stderr io.Writer) {
 		return
 	}
 	paths, err := apphome.Resolve("")
-	if err != nil || serverbundle.InHome(bundle, paths) {
+	if err != nil {
+		return
+	}
+	if serverbundle.InHome(bundle, paths) {
+		startedInstalled = true
 		return
 	}
 	installer := serverbundle.Installer{Verify: serverbundle.VerifyDeveloperID}
@@ -54,40 +59,35 @@ func forwardToInstalledKit(ctx context.Context, stderr io.Writer) {
 	runInstead(target.Executable(), stderr)
 }
 
-// installedVersion returns the version of paths this kit is installed as,
-// or false when it isn't an installed version. Take it before a start: a
-// start that activates another version removes this one.
-func installedVersion(paths apphome.Paths) (string, bool) {
-	executable, err := os.Executable()
-	if err != nil {
-		return "", false
-	}
-	own, ok := serverbundle.Enclosing(executable)
-	if !ok {
-		return "", false
-	}
-	return serverbundle.VersionDirectory(paths, own)
-}
+// startedInstalled records whether this process started as a version
+// installed in its Kit home. It is decided when the process starts, while
+// its version is certainly present: a start by another client may remove it.
+var startedInstalled bool
 
-// currentKit returns the current kit of paths when it isn't the version
-// named own, which this kit was installed as before a start.
-func currentKit(paths apphome.Paths, own string) (string, bool) {
+// currentKit returns the current kit of paths when it is another build than
+// this one, identified by version and source commit.
+func currentKit(paths apphome.Paths, ownVersion, ownCommit string) (string, bool) {
 	installed, err := serverbundle.Inspect(paths)
 	if err != nil || installed.Current == nil {
 		return "", false
 	}
-	current, ok := serverbundle.VersionDirectory(paths, *installed.Current)
-	if !ok || current == own {
+	current := installed.Current
+	same := current.Version == ownVersion && (current.Commit == "" || ownCommit == "" || current.Commit == ownCommit)
+	if same {
 		return "", false
 	}
-	return installed.Current.Executable(), true
+	return current.Executable(), true
 }
 
 // runCurrentKit runs this home's current kit in place of this one when this
-// kit, installed as version own, is no longer current after a start, so a
-// client never stays attached to a server it doesn't match.
-func runCurrentKit(paths apphome.Paths, own string, stderr io.Writer) {
-	if executable, ok := currentKit(paths, own); ok {
+// kit started as an installed version and a start since made another
+// version current, so a client never stays attached to a server it doesn't
+// match.
+func runCurrentKit(paths apphome.Paths, stderr io.Writer) {
+	if !startedInstalled {
+		return
+	}
+	if executable, ok := currentKit(paths, version.Version, version.Commit); ok {
 		runInstead(executable, stderr)
 	}
 }

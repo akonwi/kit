@@ -37,14 +37,11 @@ import (
 func bootstrapLocalClient(ctx context.Context, paths apphome.Paths) (*kit.Client, error) {
 	client, err := bootstrapLocalClientWith(ctx,
 		func(startContext context.Context) error {
-			own, installed := installedVersion(paths)
 			if _, err := daemonctl.NewManager(paths).Ensure(startContext); err != nil {
 				return err
 			}
 			// A start may have made a newer installed version current.
-			if installed {
-				runCurrentKit(paths, own, os.Stderr)
-			}
+			runCurrentKit(paths, os.Stderr)
 			return nil
 		},
 		func(connectContext context.Context) (*kit.Client, error) {
