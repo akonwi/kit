@@ -251,6 +251,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/shutdown`.
     /// - Remark: Generated from `#/paths//v1/shutdown/post(shutdown)`.
     func shutdown(_ input: Operations.Shutdown.Input) async throws -> Operations.Shutdown.Output
+    /// - Remark: HTTP `POST /v1/shutdown/if-idle`.
+    /// - Remark: Generated from `#/paths//v1/shutdown/if-idle/post(shutdownIfIdle)`.
+    func shutdownIfIdle(_ input: Operations.ShutdownIfIdle.Input) async throws -> Operations.ShutdownIfIdle.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -1166,6 +1169,11 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/shutdown/post(shutdown)`.
     public func shutdown(headers: Operations.Shutdown.Input.Headers) async throws -> Operations.Shutdown.Output {
         try await shutdown(Operations.Shutdown.Input(headers: headers))
+    }
+    /// - Remark: HTTP `POST /v1/shutdown/if-idle`.
+    /// - Remark: Generated from `#/paths//v1/shutdown/if-idle/post(shutdownIfIdle)`.
+    public func shutdownIfIdle(headers: Operations.ShutdownIfIdle.Input.Headers) async throws -> Operations.ShutdownIfIdle.Output {
+        try await shutdownIfIdle(Operations.ShutdownIfIdle.Input(headers: headers))
     }
 }
 

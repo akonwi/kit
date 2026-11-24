@@ -6548,8 +6548,12 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/Health`.
         public struct Health: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Health/activity`.
+            public var activity: Components.Schemas.ServerActivity?
             /// - Remark: Generated from `#/components/schemas/Health/databaseReady`.
             public var databaseReady: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Health/environmentWarning`.
+            public var environmentWarning: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Health/home`.
             public var home: Swift.String
             /// - Remark: Generated from `#/components/schemas/Health/instanceId`.
@@ -6569,7 +6573,9 @@ extension Components {
             /// Creates a new `Health`.
             ///
             /// - Parameters:
+            ///   - activity:
             ///   - databaseReady:
+            ///   - environmentWarning:
             ///   - home:
             ///   - instanceId:
             ///   - kitVersion:
@@ -6579,7 +6585,9 @@ extension Components {
             ///   - providers:
             ///   - serverId:
             public init(
+                activity: Components.Schemas.ServerActivity? = nil,
                 databaseReady: Swift.Bool,
+                environmentWarning: Swift.String? = nil,
                 home: Swift.String,
                 instanceId: Swift.String,
                 kitVersion: Swift.String,
@@ -6589,7 +6597,9 @@ extension Components {
                 providers: [Swift.String],
                 serverId: Swift.String
             ) {
+                self.activity = activity
                 self.databaseReady = databaseReady
+                self.environmentWarning = environmentWarning
                 self.home = home
                 self.instanceId = instanceId
                 self.kitVersion = kitVersion
@@ -6600,7 +6610,9 @@ extension Components {
                 self.serverId = serverId
             }
             public enum CodingKeys: String, CodingKey {
+                case activity
                 case databaseReady
+                case environmentWarning
                 case home
                 case instanceId
                 case kitVersion
@@ -6612,9 +6624,17 @@ extension Components {
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.activity = try container.decodeIfPresent(
+                    Components.Schemas.ServerActivity.self,
+                    forKey: .activity
+                )
                 self.databaseReady = try container.decode(
                     Swift.Bool.self,
                     forKey: .databaseReady
+                )
+                self.environmentWarning = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .environmentWarning
                 )
                 self.home = try container.decode(
                     Swift.String.self,
@@ -6649,7 +6669,9 @@ extension Components {
                     forKey: .serverId
                 )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "activity",
                     "databaseReady",
+                    "environmentWarning",
                     "home",
                     "instanceId",
                     "kitVersion",
@@ -11826,6 +11848,97 @@ extension Components {
                 )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "code",
+                    "message"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ServerActivity`.
+        public struct ServerActivity: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ServerActivity/waiting`.
+            public var waiting: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/ServerActivity/working`.
+            public var working: Swift.Int
+            /// Creates a new `ServerActivity`.
+            ///
+            /// - Parameters:
+            ///   - waiting:
+            ///   - working:
+            public init(
+                waiting: Swift.Int,
+                working: Swift.Int
+            ) {
+                self.waiting = waiting
+                self.working = working
+            }
+            public enum CodingKeys: String, CodingKey {
+                case waiting
+                case working
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.waiting = try container.decode(
+                    Swift.Int.self,
+                    forKey: .waiting
+                )
+                self.working = try container.decode(
+                    Swift.Int.self,
+                    forKey: .working
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "waiting",
+                    "working"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ServerConflictError`.
+        public struct ServerConflictError: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ServerConflictError/code`.
+            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case conflict = "conflict"
+            }
+            /// - Remark: Generated from `#/components/schemas/ServerConflictError/code`.
+            public var code: Components.Schemas.ServerConflictError.CodePayload
+            /// - Remark: Generated from `#/components/schemas/ServerConflictError/details`.
+            public var details: Components.Schemas.ServerActivity
+            /// - Remark: Generated from `#/components/schemas/ServerConflictError/message`.
+            public var message: Swift.String
+            /// Creates a new `ServerConflictError`.
+            ///
+            /// - Parameters:
+            ///   - code:
+            ///   - details:
+            ///   - message:
+            public init(
+                code: Components.Schemas.ServerConflictError.CodePayload,
+                details: Components.Schemas.ServerActivity,
+                message: Swift.String
+            ) {
+                self.code = code
+                self.details = details
+                self.message = message
+            }
+            public enum CodingKeys: String, CodingKey {
+                case code
+                case details
+                case message
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.code = try container.decode(
+                    Components.Schemas.ServerConflictError.CodePayload.self,
+                    forKey: .code
+                )
+                self.details = try container.decode(
+                    Components.Schemas.ServerActivity.self,
+                    forKey: .details
+                )
+                self.message = try container.decode(
+                    Swift.String.self,
+                    forKey: .message
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "code",
+                    "details",
                     "message"
                 ])
             }
