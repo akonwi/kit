@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -251,10 +252,13 @@ func (in Installer) Install(ctx context.Context, paths apphome.Paths, source Bun
 	if err := os.Rename(staging, destination); err != nil {
 		return false, fmt.Errorf("install Kit Server %s: %w", source.Version, err)
 	}
-	// The version this one replaces as waiting is no longer needed.
-	if installed.Waiting != nil && installed.Waiting.directory() != source.directory() {
-		removeVersion(paths, *installed.Waiting)
+	// Only the running version and this one are kept, whatever an
+	// interrupted install or activation left behind.
+	keep := []string{source.directory()}
+	if installed.Current != nil {
+		keep = append(keep, installed.Current.directory())
 	}
+	prune(paths, keep...)
 	return true, nil
 }
 
@@ -285,12 +289,12 @@ func Activate(ctx context.Context, paths apphome.Paths) (Bundle, error) {
 			_ = os.Remove(link)
 			return Bundle{}, fmt.Errorf("make Kit Server %s current: %w", next.Version, err)
 		}
-		// The replaced version doesn't run: no server runs while a start
-		// activates. A client still running its kit keeps its open file.
-		if installed.Current != nil {
-			removeVersion(paths, *installed.Current)
-		}
 	}
+	// Every other version goes: the replaced one doesn't run, since no server
+	// runs while a start activates, and a client still running its kit keeps
+	// its open file. A home therefore never holds more than the running
+	// version and one waiting version.
+	prune(paths, next.directory())
 	current := filepath.Join(paths.ServerVersions, next.directory(), InstalledName)
 	return Bundle{Path: current, Version: next.Version, Build: next.Build, Commit: next.Commit}, nil
 }
@@ -314,27 +318,19 @@ func VerifyDeveloperID(ctx context.Context, path string) error {
 	return nil
 }
 
-// VersionDirectory names the version of Versions that bundle is installed
-// in, or returns false when bundle isn't installed directly in a version of
-// paths. It reads only the bundle's path, so it still answers once the
-// version is removed.
-func VersionDirectory(paths apphome.Paths, bundle Bundle) (string, bool) {
-	directory := filepath.Dir(bundle.Path)
-	versions := filepath.Clean(paths.ServerVersions)
-	resolved, err := filepath.EvalSymlinks(versions)
+// prune removes every version directory in Versions but keep, and copies
+// abandoned more than staleStaging ago.
+func prune(paths apphome.Paths, keep ...string) {
+	entries, err := os.ReadDir(paths.ServerVersions)
 	if err != nil {
-		resolved = versions
+		return
 	}
-	if parent := filepath.Dir(directory); filepath.Base(bundle.Path) != InstalledName || (parent != versions && parent != resolved) {
-		return "", false
-	}
-	name := filepath.Base(directory)
-	return name, safeComponent(name)
-}
-
-// removeVersion removes the version directory bundle is installed in.
-func removeVersion(paths apphome.Paths, bundle Bundle) {
-	if name, ok := VersionDirectory(paths, bundle); ok {
+	removeStaleStaging(paths.ServerVersions, time.Now())
+	for _, entry := range entries {
+		name := entry.Name()
+		if !safeComponent(name) || slices.Contains(keep, name) {
+			continue
+		}
 		_ = os.RemoveAll(filepath.Join(paths.ServerVersions, name))
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/akonwi/kit/internal/apphome"
@@ -244,36 +245,6 @@ func TestACurrentLinkOutsideVersionsIsRefused(t *testing.T) {
 	}
 }
 
-func TestVersionDirectoryNamesARemovedVersionByItsPath(t *testing.T) {
-	ctx := context.Background()
-	paths := testHome(t)
-	if _, err := (Installer{}).Install(ctx, paths, includedBundle(t, "0.68.0", "1")); err != nil {
-		t.Fatal(err)
-	}
-	current, err := Activate(ctx, paths)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolved, err := filepath.EvalSymlinks(current.Path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := (Installer{}).Install(ctx, paths, includedBundle(t, "0.69.0", "1")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Activate(ctx, paths); err != nil {
-		t.Fatal(err)
-	}
-	for _, path := range []string{current.Path, resolved} {
-		if name, ok := VersionDirectory(paths, Bundle{Path: path}); !ok || name != "0.68.0" {
-			t.Errorf("VersionDirectory(%s) = %q, %v", path, name, ok)
-		}
-	}
-	if _, ok := VersionDirectory(paths, includedBundle(t, "0.70.0", "1")); ok {
-		t.Error("an included bundle has a version directory")
-	}
-}
-
 func TestTheDefaultHomeInAnotherCaseIsStillTheDefaultHome(t *testing.T) {
 	user := t.TempDir()
 	t.Setenv("HOME", user)
@@ -283,5 +254,48 @@ func TestTheDefaultHomeInAnotherCaseIsStillTheDefaultHome(t *testing.T) {
 	paths := apphome.FromHome(filepath.Join(user, ".KIT"))
 	if installed, err := (Installer{}).Install(context.Background(), paths, includedBundle(t, "dev", "a")); err == nil || installed {
 		t.Fatalf("a development build entered %s: %v, %v", paths.Home, installed, err)
+	}
+}
+
+func TestAHomeNeverKeepsMoreThanTwoVersions(t *testing.T) {
+	ctx := context.Background()
+	paths := testHome(t)
+	if _, err := (Installer{}).Install(ctx, paths, includedBundle(t, "0.68.0", "1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Activate(ctx, paths); err != nil {
+		t.Fatal(err)
+	}
+	// What interrupted installs and activations could leave behind.
+	for _, leftover := range []string{"0.60.0", "0.66.0", "dev-x"} {
+		makeBundle(t, filepath.Join(paths.ServerVersions, leftover, InstalledName), Identifier, "0.60.0", "1")
+	}
+	if _, err := (Installer{}).Install(ctx, paths, includedBundle(t, "0.69.0", "1")); err != nil {
+		t.Fatal(err)
+	}
+	if got := versionDirectories(t, paths); !slices.Equal(got, []string{"0.68.0", "0.69.0"}) {
+		t.Fatalf("after installing: %q, want the running and the waiting versions", got)
+	}
+	makeBundle(t, filepath.Join(paths.ServerVersions, "0.61.0", InstalledName), Identifier, "0.61.0", "1")
+	if _, err := Activate(ctx, paths); err != nil {
+		t.Fatal(err)
+	}
+	if got := versionDirectories(t, paths); !slices.Equal(got, []string{"0.69.0"}) {
+		t.Fatalf("after activating: %q, want only the current version", got)
+	}
+	// Twenty updates later, still at most two.
+	for minor := 70; minor < 90; minor++ {
+		version := "0." + strconv.Itoa(minor) + ".0"
+		if _, err := (Installer{}).Install(ctx, paths, includedBundle(t, version, "1")); err != nil {
+			t.Fatal(err)
+		}
+		if got := versionDirectories(t, paths); len(got) > 2 {
+			t.Fatalf("after installing %s: %q", version, got)
+		}
+		if minor%3 == 0 {
+			if _, err := Activate(ctx, paths); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }
