@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"runtime"
 	"syscall"
 
@@ -55,28 +54,42 @@ func forwardToInstalledKit(ctx context.Context, stderr io.Writer) {
 	runInstead(target.Executable(), stderr)
 }
 
-// runCurrentKit runs this home's current kit in place of this one when this
-// kit is an installed version that a server start just replaced, so a client
-// never stays attached to a server it doesn't match. It returns when this
-// kit is current or isn't an installed version.
-func runCurrentKit(paths apphome.Paths, stderr io.Writer) {
+// installedVersion returns the version of paths this kit is installed as,
+// or false when it isn't an installed version. Take it before a start: a
+// start that activates another version removes this one.
+func installedVersion(paths apphome.Paths) (string, bool) {
 	executable, err := os.Executable()
 	if err != nil {
-		return
+		return "", false
 	}
 	own, ok := serverbundle.Enclosing(executable)
-	if !ok || !serverbundle.InHome(own, paths) {
-		return
+	if !ok {
+		return "", false
 	}
+	return serverbundle.VersionDirectory(paths, own)
+}
+
+// currentKit returns the current kit of paths when it isn't the version
+// named own, which this kit was installed as before a start.
+func currentKit(paths apphome.Paths, own string) (string, bool) {
 	installed, err := serverbundle.Inspect(paths)
 	if err != nil || installed.Current == nil {
-		return
+		return "", false
 	}
-	current, err := filepath.EvalSymlinks(installed.Current.Path)
-	if err != nil || current == own.Path {
-		return
+	current, ok := serverbundle.VersionDirectory(paths, *installed.Current)
+	if !ok || current == own {
+		return "", false
 	}
-	runInstead(installed.Current.Executable(), stderr)
+	return installed.Current.Executable(), true
+}
+
+// runCurrentKit runs this home's current kit in place of this one when this
+// kit, installed as version own, is no longer current after a start, so a
+// client never stays attached to a server it doesn't match.
+func runCurrentKit(paths apphome.Paths, own string, stderr io.Writer) {
+	if executable, ok := currentKit(paths, own); ok {
+		runInstead(executable, stderr)
+	}
 }
 
 // runInstead replaces this process with executable, given this process's

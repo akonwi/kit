@@ -214,3 +214,74 @@ func TestInstallKeepsNothingAReleaseCheckRejects(t *testing.T) {
 		t.Fatalf("a rejected copy was left: %q", got)
 	}
 }
+
+func TestACurrentLinkOutsideVersionsIsRefused(t *testing.T) {
+	ctx := context.Background()
+	for _, target := range []string{"..", "Versions/..", "Versions/../..", "/tmp", "Versions/.install-x", "Other/0.68.0"} {
+		t.Run(target, func(t *testing.T) {
+			paths := testHome(t)
+			if _, err := (Installer{}).Install(ctx, paths, includedBundle(t, "0.68.0", "1")); err != nil {
+				t.Fatal(err)
+			}
+			// A valid bundle where the link points, so only the link is wrong.
+			makeBundle(t, filepath.Join(paths.Server, InstalledName), Identifier, "0.67.0", "1")
+			if err := os.Symlink(target, paths.ServerCurrent); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Inspect(paths); err == nil {
+				t.Fatalf("Inspect accepted Current -> %s", target)
+			}
+			if _, err := Activate(ctx, paths); err == nil {
+				t.Fatalf("Activate accepted Current -> %s", target)
+			}
+			if got := versionDirectories(t, paths); !slices.Equal(got, []string{"0.68.0"}) {
+				t.Fatalf("versions = %q", got)
+			}
+			if _, err := os.Stat(filepath.Join(paths.Server, InstalledName)); err != nil {
+				t.Fatalf("activation removed what Current pointed at: %v", err)
+			}
+		})
+	}
+}
+
+func TestVersionDirectoryNamesARemovedVersionByItsPath(t *testing.T) {
+	ctx := context.Background()
+	paths := testHome(t)
+	if _, err := (Installer{}).Install(ctx, paths, includedBundle(t, "0.68.0", "1")); err != nil {
+		t.Fatal(err)
+	}
+	current, err := Activate(ctx, paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := filepath.EvalSymlinks(current.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (Installer{}).Install(ctx, paths, includedBundle(t, "0.69.0", "1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Activate(ctx, paths); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{current.Path, resolved} {
+		if name, ok := VersionDirectory(paths, Bundle{Path: path}); !ok || name != "0.68.0" {
+			t.Errorf("VersionDirectory(%s) = %q, %v", path, name, ok)
+		}
+	}
+	if _, ok := VersionDirectory(paths, includedBundle(t, "0.70.0", "1")); ok {
+		t.Error("an included bundle has a version directory")
+	}
+}
+
+func TestTheDefaultHomeInAnotherCaseIsStillTheDefaultHome(t *testing.T) {
+	user := t.TempDir()
+	t.Setenv("HOME", user)
+	if err := os.Mkdir(filepath.Join(user, apphome.DefaultDirectory), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	paths := apphome.FromHome(filepath.Join(user, ".KIT"))
+	if installed, err := (Installer{}).Install(context.Background(), paths, includedBundle(t, "dev", "a")); err == nil || installed {
+		t.Fatalf("a development build entered %s: %v, %v", paths.Home, installed, err)
+	}
+}

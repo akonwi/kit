@@ -154,7 +154,11 @@ func Inspect(paths apphome.Paths) (Installed, error) {
 	var installed Installed
 	currentDirectory := ""
 	if target, err := os.Readlink(paths.ServerCurrent); err == nil {
-		currentDirectory = filepath.Base(target)
+		directory, ok := versionLink(target)
+		if !ok {
+			return Installed{}, fmt.Errorf("%s links %q, not a version in Versions", paths.ServerCurrent, target)
+		}
+		currentDirectory = directory
 		bundle, err := Read(filepath.Join(paths.ServerVersions, currentDirectory, InstalledName))
 		if err != nil {
 			return Installed{}, fmt.Errorf("read the current Kit Server: %w", err)
@@ -172,7 +176,7 @@ func Inspect(paths apphome.Paths) (Installed, error) {
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		if !entry.IsDir() || name == currentDirectory || strings.HasPrefix(name, ".") {
+		if !entry.IsDir() || name == currentDirectory || !safeComponent(name) {
 			continue
 		}
 		bundle, err := Read(filepath.Join(paths.ServerVersions, name, InstalledName))
@@ -247,7 +251,7 @@ func (in Installer) Install(ctx context.Context, paths apphome.Paths, source Bun
 	}
 	// The version this one replaces as waiting is no longer needed.
 	if installed.Waiting != nil && installed.Waiting.directory() != source.directory() {
-		_ = os.RemoveAll(filepath.Dir(installed.Waiting.Path))
+		removeVersion(paths, *installed.Waiting)
 	}
 	return true, nil
 }
@@ -282,7 +286,7 @@ func Activate(ctx context.Context, paths apphome.Paths) (Bundle, error) {
 		// The replaced version doesn't run: no server runs while a start
 		// activates. A client still running its kit keeps its open file.
 		if installed.Current != nil {
-			_ = os.RemoveAll(filepath.Dir(installed.Current.Path))
+			removeVersion(paths, *installed.Current)
 		}
 	}
 	current := filepath.Join(paths.ServerVersions, next.directory(), InstalledName)
@@ -306,6 +310,47 @@ func VerifyDeveloperID(ctx context.Context, path string) error {
 		return fmt.Errorf("%s isn't signed by Kit's Developer ID: %s", path, strings.TrimSpace(string(output)))
 	}
 	return nil
+}
+
+// VersionDirectory names the version of Versions that bundle is installed
+// in, or returns false when bundle isn't installed directly in a version of
+// paths. It reads only the bundle's path, so it still answers once the
+// version is removed.
+func VersionDirectory(paths apphome.Paths, bundle Bundle) (string, bool) {
+	directory := filepath.Dir(bundle.Path)
+	versions := filepath.Clean(paths.ServerVersions)
+	resolved, err := filepath.EvalSymlinks(versions)
+	if err != nil {
+		resolved = versions
+	}
+	if parent := filepath.Dir(directory); filepath.Base(bundle.Path) != InstalledName || (parent != versions && parent != resolved) {
+		return "", false
+	}
+	name := filepath.Base(directory)
+	return name, safeComponent(name)
+}
+
+// removeVersion removes the version directory bundle is installed in.
+func removeVersion(paths apphome.Paths, bundle Bundle) {
+	if name, ok := VersionDirectory(paths, bundle); ok {
+		_ = os.RemoveAll(filepath.Join(paths.ServerVersions, name))
+	}
+}
+
+// versionLink returns the version a Current link names, which must be
+// exactly Versions/<version>.
+func versionLink(target string) (string, bool) {
+	parent, name := filepath.Split(target)
+	if filepath.Clean(parent) != "Versions" || !safeComponent(name) {
+		return "", false
+	}
+	return name, true
+}
+
+// safeComponent reports whether name is a version directory's name: one
+// path component that isn't hidden, which also excludes "." and "..".
+func safeComponent(name string) bool {
+	return name != "" && !strings.HasPrefix(name, ".") && !strings.ContainsAny(name, `/\`) && name == sanitize(name)
 }
 
 // lock takes the home's install lock, creating the server directory.
@@ -349,20 +394,32 @@ func removeStaleStaging(versions string, now time.Time) {
 	}
 }
 
-// isDefaultHome reports whether home is ~/.kit.
+// isDefaultHome reports whether home is ~/.kit. On macOS's usual
+// case-insensitive volumes, a home that differs only in case is the same
+// directory, so it counts as ~/.kit too.
 func isDefaultHome(home string) bool {
 	user, err := os.UserHomeDir()
-	return err == nil && sameDirectory(home, filepath.Join(user, apphome.DefaultDirectory))
+	if err != nil {
+		return true
+	}
+	production := filepath.Join(user, apphome.DefaultDirectory)
+	homeInfo, homeErr := os.Stat(home)
+	productionInfo, productionErr := os.Stat(production)
+	if homeErr == nil && productionErr == nil {
+		return os.SameFile(homeInfo, productionInfo)
+	}
+	return strings.EqualFold(canonical(home), canonical(production))
 }
 
-func sameDirectory(a, b string) bool {
-	clean := func(path string) string {
-		if resolved, err := filepath.EvalSymlinks(path); err == nil {
-			return resolved
-		}
-		return filepath.Clean(path)
+// canonical resolves path's links where it exists, or cleans it.
+func canonical(path string) string {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		return resolved
 	}
-	return clean(a) == clean(b)
+	if absolute, err := filepath.Abs(path); err == nil {
+		return absolute
+	}
+	return filepath.Clean(path)
 }
 
 // sanitize keeps a version or build usable as one directory name.
