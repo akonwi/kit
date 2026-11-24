@@ -158,3 +158,154 @@ func freePort(t *testing.T) int {
 	defer listener.Close()
 	return listener.Addr().(*net.TCPAddr).Port
 }
+
+// TestSubprocessIncludedKitInstallsAndUpgradesItsServer runs the kit that
+// Kit.app carries as a user's terminal would: it installs its Kit Server into
+// the home and runs the installed version, a newer Kit.app's kit waits
+// until a restart, and the restart makes it current.
+func TestSubprocessIncludedKitInstallsAndUpgradesItsServer(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping subprocess build in short mode")
+	}
+	_, sourceFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("resolve test source path")
+	}
+	root := filepath.Clean(filepath.Join(filepath.Dir(sourceFile), "..", ".."))
+	builds := t.TempDir()
+	const firstCommit, secondCommit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	buildCommit := func(commit string) string {
+		t.Helper()
+		output := filepath.Join(builds, commit[:1])
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		command := exec.CommandContext(ctx, "go", "build", "-ldflags", "-X github.com/akonwi/kit/internal/version.Commit="+commit, "-o", output, "./ffi/cli/testdata/kit")
+		command.Dir = filepath.Join(root, "apps", "cli")
+		command.Env = append(os.Environ(), "GOTOOLCHAIN=auto")
+		if result, err := command.CombinedOutput(); err != nil {
+			t.Fatalf("build kit: %v\n%s", err, result)
+		}
+		return output
+	}
+	first, second := buildCommit(firstCommit), buildCommit(secondCommit)
+
+	app := filepath.Join(t.TempDir(), "Kit.app")
+	included := filepath.Join(app, "Contents", "Helpers", "Server.kit")
+	includedKit := filepath.Join(included, "Contents", "MacOS", "kit")
+	// include puts a Kit Server built from binary into Kit.app, as an update
+	// of Kit.app replaces it.
+	include := func(binary, build string) {
+		t.Helper()
+		if err := os.RemoveAll(app); err != nil {
+			t.Fatal(err)
+		}
+		writeServerBundle(t, included, "dev")
+		info := filepath.Join(included, "Contents", "Info.plist")
+		data, err := os.ReadFile(info)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(info, []byte(strings.Replace(string(data), "<string>1</string>", "<string>"+build+"</string>", 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		data, err = os.ReadFile(binary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(includedKit, data, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	paths := apphome.FromHome(filepath.Join(t.TempDir(), "home"))
+	environment := []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), apphome.EnvHome + "=" + paths.Home}
+	runKit := func(args ...string) string {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), subprocessTimeout)
+		defer cancel()
+		command := exec.CommandContext(ctx, includedKit, args...)
+		command.Env = environment
+		output, err := command.CombinedOutput()
+		if err != nil {
+			t.Fatalf("kit %s: %v\n%s", strings.Join(args, " "), err, output)
+		}
+		return string(output)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), StopTimeout)
+		defer cancel()
+		command := exec.CommandContext(ctx, includedKit, "server", "stop")
+		command.Env = environment
+		_ = command.Run()
+	})
+	versions := func() string {
+		t.Helper()
+		entries, err := os.ReadDir(paths.ServerVersions)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, entry := range entries {
+			names = append(names, entry.Name())
+		}
+		target, _ := os.Readlink(paths.ServerCurrent)
+		return strings.Join(names, ",") + " current=" + target
+	}
+	running := func() localdiscovery.Registry {
+		t.Helper()
+		registry, err := localdiscovery.Load(paths)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return registry
+	}
+	program := func() string {
+		t.Helper()
+		job, err := exec.Command("/bin/launchctl", "print", "gui/"+strconv.Itoa(os.Getuid())+"/"+launchdLabel(paths)).CombinedOutput()
+		if err != nil {
+			t.Fatalf("no launchd agent: %v\n%s", err, job)
+		}
+		match := regexp.MustCompile(`(?m)^\s*program = (.*)$`).FindSubmatch(job)
+		if match == nil {
+			t.Fatalf("launchd agent has no program:\n%s", job)
+		}
+		return string(match[1])
+	}
+
+	include(first, "a")
+	runKit("server", "start")
+	if got := versions(); got != "dev-a current=Versions/dev-a" {
+		t.Fatalf("after the first start: %s", got)
+	}
+	if got := running().Commit; got != firstCommit {
+		t.Fatalf("the server runs commit %s, want %s", got, firstCommit)
+	}
+	if want := filepath.Join(paths.ServerVersions, "dev-a", "Kit Server.app", "Contents", "MacOS", "kit"); program() != want {
+		t.Fatalf("launchd runs %s, want %s", program(), want)
+	}
+
+	include(second, "b")
+	if got := runKit("version"); !strings.HasPrefix(got, "kit dev ("+firstCommit+")") {
+		t.Fatalf("with a newer version waiting, kit is %q, want the running server's", got)
+	}
+	if got := versions(); got != "dev-a,dev-b current=Versions/dev-a" {
+		t.Fatalf("with a newer version waiting: %s", got)
+	}
+	if got := running().Commit; got != firstCommit {
+		t.Fatal("installing a newer version disturbed the running server")
+	}
+	if status := runKit("server", "status", "--json"); !strings.Contains(status, `"waitingVersion":"dev"`) {
+		t.Fatalf("status doesn't report the waiting version: %s", status)
+	}
+
+	runKit("server", "restart")
+	if got := versions(); got != "dev-b current=Versions/dev-b" {
+		t.Fatalf("after the restart: %s", got)
+	}
+	if got := running().Commit; got != secondCommit {
+		t.Fatalf("after the restart the server runs commit %s, want %s", got, secondCommit)
+	}
+	if got := runKit("version"); !strings.HasPrefix(got, "kit dev ("+secondCommit+")") {
+		t.Fatalf("after the restart kit is %q", got)
+	}
+}

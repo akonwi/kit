@@ -442,12 +442,18 @@ func ensureServer(ctx context.Context, paths apphome.Paths, address serverlisten
 	operation, cancel := context.WithTimeout(ctx, daemonctl.RestartTimeout+2*time.Second)
 	defer cancel()
 	if changed {
+		if err := manager.CheckStart(); err != nil {
+			return fmt.Errorf("restart server: %w", err)
+		}
 		if err := manager.Stop(operation); err != nil {
 			return fmt.Errorf("stop server: %w", err)
 		}
 	}
 	_, err := manager.Ensure(operation)
 	if errors.Is(err, daemonctl.ErrListenMismatch) {
+		if err := manager.CheckStart(); err != nil {
+			return fmt.Errorf("restart server: %w", err)
+		}
 		if err := manager.Stop(operation); err != nil {
 			return fmt.Errorf("stop server: %w", err)
 		}

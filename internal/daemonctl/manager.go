@@ -14,7 +14,10 @@ import (
 	"github.com/akonwi/kit/internal/clienttransport"
 	"github.com/akonwi/kit/internal/localdiscovery"
 	"github.com/akonwi/kit/internal/securefs"
+	"github.com/akonwi/kit/internal/selfupdate"
+	"github.com/akonwi/kit/internal/serverbundle"
 	"github.com/akonwi/kit/internal/serverlisten"
+	"github.com/akonwi/kit/internal/version"
 	"github.com/gofrs/flock"
 )
 
@@ -99,6 +102,9 @@ func (m *Manager) StatusConnection(ctx context.Context) (localdiscovery.Registry
 
 // Restart reloads daemon-owned provider configuration from its durable sources.
 func (m *Manager) Restart(ctx context.Context) error {
+	if err := m.CheckStart(); err != nil {
+		return err
+	}
 	if err := m.Stop(ctx); err != nil {
 		return err
 	}
@@ -174,9 +180,9 @@ func (m *Manager) launch(ctx context.Context) error {
 	if err := m.paths.Ensure(); err != nil {
 		return err
 	}
-	daemonExecutable, err := stageDaemonExecutable(executable, m.paths.ServerExecutable)
+	daemonExecutable, err := m.daemonExecutable(ctx, executable)
 	if err != nil {
-		return fmt.Errorf("stage daemon executable: %w", err)
+		return err
 	}
 	// The log is created here, private, so a launcher that opens it by path
 	// appends to a file only the user can read.
@@ -201,6 +207,76 @@ func (m *Manager) launch(ctx context.Context) error {
 		Executable: daemonExecutable,
 		Arguments:  arguments,
 	})
+}
+
+// ErrInstalledServerOlder reports a kit newer than the Kit Server that Kit for
+// Mac installed in its home, which it never replaces (ADR 0076).
+var ErrInstalledServerOlder = errors.New("this Kit home's server is older than this kit")
+
+// daemonExecutable returns what a start runs. In a home with installed Kit
+// Server versions, that is the version a start activates, unless this kit
+// is a release newer than it: an older server never replaces a newer one,
+// so this kit refuses to start one. A development build outside the
+// installed versions runs itself, as does any kit in a home with none.
+func (m *Manager) daemonExecutable(ctx context.Context, executable string) (string, error) {
+	installsCurrent, err := m.startsInstalled(executable)
+	if err != nil {
+		return "", err
+	}
+	if !installsCurrent {
+		return m.stage(executable)
+	}
+	current, err := serverbundle.Activate(ctx, m.paths)
+	if err != nil {
+		return "", fmt.Errorf("activate Kit Server: %w", err)
+	}
+	return current.Executable(), nil
+}
+
+// CheckStart reports whether this kit may start this home's server, without
+// starting it, so a restart never stops a server it can't replace.
+func (m *Manager) CheckStart() error {
+	executable, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("resolve Kit executable: %w", err)
+	}
+	_, err = m.startsInstalled(executable)
+	return err
+}
+
+// startsInstalled reports whether a start by executable runs an installed
+// Kit Server version, or why executable may not start one.
+func (m *Manager) startsInstalled(executable string) (bool, error) {
+	installed, err := serverbundle.Inspect(m.paths)
+	if err != nil {
+		return false, err
+	}
+	next := installed.Next()
+	if next == nil {
+		return false, nil
+	}
+	own, bundled := serverbundle.Enclosing(executable)
+	if bundled && serverbundle.InHome(own, m.paths) {
+		return true, nil
+	}
+	ownRelease, release := selfupdate.ParseVersion(version.Version)
+	theirs, theirRelease := next.Release()
+	switch {
+	case release && theirRelease && ownRelease.Compare(theirs) > 0:
+		return false, fmt.Errorf("%w: Kit for Mac installed Kit Server %s in %s, and this is kit %s; update Kit for Mac, or start this kit's server in another Kit home",
+			ErrInstalledServerOlder, theirs, m.paths.Home, ownRelease)
+	case !release && !bundled:
+		return false, nil
+	}
+	return true, nil
+}
+
+func (m *Manager) stage(executable string) (string, error) {
+	daemonExecutable, err := stageDaemonExecutable(executable, m.paths.ServerExecutable)
+	if err != nil {
+		return "", fmt.Errorf("stage daemon executable: %w", err)
+	}
+	return daemonExecutable, nil
 }
 
 // daemonSpec is the daemon process a launcher starts.

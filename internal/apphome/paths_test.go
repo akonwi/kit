@@ -101,6 +101,8 @@ func TestFromHomeBuildsLayout(t *testing.T) {
 		"machine id": filepath.Join(home, "machine-id"),
 		"servers":    filepath.Join(home, "servers.json"),
 		"tokens":     filepath.Join(home, "server-tokens.json"),
+		"versions":   filepath.Join(home, "server", "Versions"),
+		"current":    filepath.Join(home, "server", "Current"),
 	}
 	actual := map[string]string{
 		"database":   paths.Database,
@@ -117,6 +119,8 @@ func TestFromHomeBuildsLayout(t *testing.T) {
 		"machine id": paths.MachineID,
 		"servers":    paths.SavedServers,
 		"tokens":     paths.ServerTokens,
+		"versions":   paths.ServerVersions,
+		"current":    paths.ServerCurrent,
 	}
 	for name, want := range checks {
 		if got := actual[name]; got != want {

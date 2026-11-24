@@ -49,6 +49,7 @@ func (i Invocation) Servers() []ServerChoice { return i.servers }
 // (print, auth, server, version) run here and report their exit code; the
 // interactive commands are returned for the entry point to run.
 func Parse(ctx context.Context, args []string, stdout, stderr io.Writer) Invocation {
+	forwardToInstalledKit(ctx, stderr)
 	invocation := Invocation{Kind: InvocationExit}
 	deps := defaultCommandDependencies()
 	deps.interactive = func(_ context.Context, options interactiveOptions, _, _ io.Writer) int {

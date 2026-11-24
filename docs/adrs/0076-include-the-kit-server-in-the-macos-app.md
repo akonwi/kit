@@ -97,7 +97,8 @@ staging a copy of itself as the home's daemon executable, as it does today.
 In a home that has installed versions, such a `kit` starts the newest
 installed version when it is at least its own version, and otherwise
 refuses to start a server and says to update Kit for Mac. In either
-direction, an older `kit` never replaces a newer server.
+direction, an older `kit` never replaces a newer server. A development
+build outside the installed versions starts itself, as development needs.
 
 ### The server runs under launchd on macOS
 

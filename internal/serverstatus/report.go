@@ -39,6 +39,9 @@ type Report struct {
 	DatabaseReady bool `json:"databaseReady"`
 	// Token is the server's local access token.
 	Token string `json:"token"`
+	// WaitingVersion is the version of a newer Kit Server that Kit for Mac
+	// installed and a restart runs, or empty (ADR 0076).
+	WaitingVersion string `json:"waitingVersion,omitempty"`
 }
 
 // Decode reads one report and validates it.

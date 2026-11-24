@@ -27,6 +27,7 @@ import (
 	"github.com/akonwi/kit/internal/identifier"
 	"github.com/akonwi/kit/internal/localdiscovery"
 	kitserver "github.com/akonwi/kit/internal/server"
+	"github.com/akonwi/kit/internal/serverbundle"
 	"github.com/akonwi/kit/internal/serverlisten"
 	"github.com/akonwi/kit/internal/serverstatus"
 	"github.com/akonwi/kit/internal/shellenv"
@@ -36,8 +37,12 @@ import (
 func bootstrapLocalClient(ctx context.Context, paths apphome.Paths) (*kit.Client, error) {
 	client, err := bootstrapLocalClientWith(ctx,
 		func(startContext context.Context) error {
-			_, err := daemonctl.NewManager(paths).Ensure(startContext)
-			return err
+			if _, err := daemonctl.NewManager(paths).Ensure(startContext); err != nil {
+				return err
+			}
+			// A start may have made a newer installed version current.
+			runCurrentKit(paths, os.Stderr)
+			return nil
 		},
 		func(connectContext context.Context) (*kit.Client, error) {
 			return kit.Connect(connectContext, kit.Local())
@@ -570,6 +575,10 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 			fmt.Fprintln(stderr, "kit: "+errForegroundRestart)
 			return 1
 		}
+		if err := manager.CheckStart(); err != nil {
+			fmt.Fprintf(stderr, "kit: restart server: %v\n", err)
+			return 1
+		}
 		if err := manager.Stop(operationContext); err != nil {
 			fmt.Fprintf(stderr, "kit: stop server: %v\n", err)
 			return 1
@@ -602,9 +611,24 @@ func writeServerStatus(output io.Writer, registry localdiscovery.Registry, healt
 	}
 	if err := clienttransport.CheckCompatibility(registry.ProtocolVersion, registry.KitVersion); err != nil {
 		fmt.Fprintf(output, "compatibility: %v\n", err)
-		return
+	} else {
+		fmt.Fprintln(output, "compatibility: compatible")
 	}
-	fmt.Fprintln(output, "compatibility: compatible")
+	if paths, err := apphome.Resolve(""); err == nil {
+		if waiting := waitingVersion(paths); waiting != "" {
+			fmt.Fprintf(output, "waiting: Kit Server %s, which `kit server restart` runs\n", waiting)
+		}
+	}
+}
+
+// waitingVersion is the version of a newer Kit Server waiting for this
+// home's server to restart, or empty.
+func waitingVersion(paths apphome.Paths) string {
+	installed, err := serverbundle.Inspect(paths)
+	if err != nil || installed.Waiting == nil {
+		return ""
+	}
+	return installed.Waiting.Version
 }
 
 // writeServerStatusJSON prints the status report programs read, such as the
@@ -614,6 +638,7 @@ func writeServerStatusJSON(stdout, stderr io.Writer, paths apphome.Paths, regist
 		Home: paths.Home, PID: registry.PID, URL: registry.URL,
 		KitVersion: registry.KitVersion, ProtocolVersion: registry.ProtocolVersion, InstanceID: registry.InstanceID,
 		DatabaseReady: health.DatabaseReady, Token: connection.Token,
+		WaitingVersion: waitingVersion(paths),
 	}
 	encoded, err := json.Marshal(report)
 	if err != nil {
