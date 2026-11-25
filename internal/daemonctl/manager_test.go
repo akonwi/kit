@@ -200,7 +200,7 @@ func TestManagerLaunchHonorsCanceledContext(t *testing.T) {
 	paths := apphome.FromHome(filepath.Join(t.TempDir(), "kit"))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := NewManager(paths).launch(ctx); !errors.Is(err, context.Canceled) {
+	if _, err := NewManager(paths).launch(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("launch() error = %v, want context.Canceled", err)
 	}
 	if _, err := os.Stat(paths.ServerRegistry); !os.IsNotExist(err) {

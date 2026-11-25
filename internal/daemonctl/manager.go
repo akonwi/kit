@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/akonwi/kit/internal/apphome"
@@ -37,9 +38,13 @@ const LaunchTimeout = 10 * time.Second
 // EnsureTimeout is the longest Ensure takes to start a daemon.
 const EnsureTimeout = LaunchTimeout + StartTimeout
 
-// StopTimeout is the longest Stop takes: the daemon's shutdown, then
-// removing its launcher's job.
-const StopTimeout = 10*time.Second + LaunchTimeout
+// StopTimeout is the longest Stop takes: waiting for a starting daemon to
+// publish itself, the daemon's shutdown, then removing its launcher's job.
+const StopTimeout = StartTimeout + 10*time.Second + LaunchTimeout
+
+// abandonTimeout bounds stopping a daemon that didn't start in time and
+// waiting for it to exit.
+const abandonTimeout = LaunchTimeout + 10*time.Second
 
 // RestartTimeout is the longest a restart takes.
 const RestartTimeout = StopTimeout + EnsureTimeout
@@ -49,6 +54,12 @@ type Manager struct {
 	paths  apphome.Paths
 	client *Client
 	listen *serverlisten.Address
+	// startTimeout is how long a started daemon has to publish itself.
+	startTimeout time.Duration
+	// removeJob removes the home's launcher job, which stops its process.
+	removeJob func(context.Context, apphome.Paths) error
+	// start hands a daemon to its launcher.
+	start func(context.Context, daemonSpec) (stopLaunched, error)
 }
 
 // Option configures a Manager.
@@ -62,7 +73,7 @@ func WithListen(address serverlisten.Address) Option {
 
 // NewManager creates a daemon lifecycle manager.
 func NewManager(paths apphome.Paths, options ...Option) *Manager {
-	manager := &Manager{paths: paths, client: NewClient(paths)}
+	manager := &Manager{paths: paths, client: NewClient(paths), startTimeout: StartTimeout, removeJob: removeLauncherJob, start: startDaemon}
 	for _, option := range options {
 		option(manager)
 	}
@@ -70,13 +81,28 @@ func NewManager(paths apphome.Paths, options ...Option) *Manager {
 }
 
 // Ensure returns a compatible local daemon, starting one if needed.
+//
+// A daemon it starts that doesn't publish itself in time is stopped before
+// Ensure fails, so a failed start never leaves one starting.
 func (m *Manager) Ensure(ctx context.Context) (localdiscovery.Registry, error) {
+	// Each Ensure stops only what it launched.
+	var stop stopLaunched
 	coordinator := Coordinator{
-		Paths:        m.paths,
-		Probe:        m.client.ProbeCompatible,
-		Launch:       m.launch,
+		Paths: m.paths,
+		Probe: m.client.ProbeCompatible,
+		Launch: func(ctx context.Context) error {
+			var err error
+			stop, err = m.launch(ctx)
+			return err
+		},
+		Abandon: func(ctx context.Context) error {
+			if stop == nil {
+				return nil
+			}
+			return m.abandon(ctx, stop)
+		},
 		PollInterval: 50 * time.Millisecond,
-		StartTimeout: StartTimeout,
+		StartTimeout: m.startTimeout,
 	}
 	registry, err := coordinator.Ensure(ctx)
 	if err != nil {
@@ -178,7 +204,27 @@ func (m *Manager) stop(ctx context.Context, request func(context.Context) error,
 	if conditions.PID > 0 && (registryErr != nil || registry.PID != conditions.PID) {
 		return fmt.Errorf("%w %d", ErrServerReplaced, conditions.PID)
 	}
+	lifetimeLock := flock.New(m.paths.ServerLock)
+	stalled := false
+	if registryErr != nil {
+		// No daemon is published, but one may be starting: it holds the
+		// lifetime lock before it publishes itself.
+		published, err := m.awaitPublished(ctx, lifetimeLock)
+		switch {
+		case err == nil:
+			registry, registryErr = published, nil
+		case errors.Is(err, errDaemonStalled):
+			stalled = true
+		case !errors.Is(err, errNoDaemon):
+			return err
+		}
+	}
 	var lifecycleErr error
+	if stalled {
+		// A daemon that never publishes itself is stopped through its
+		// launcher; a detached one is left to its own timeout.
+		lifecycleErr = m.removeJob(ctx, m.paths)
+	}
 	if registryErr == nil {
 		_, _, healthErr := m.client.ProbeLifecycle(ctx)
 		shutdownErr := request(ctx)
@@ -195,7 +241,6 @@ func (m *Manager) stop(ctx context.Context, request func(context.Context) error,
 
 	// Whether shutdown was acknowledged or the process died independently, this
 	// lock becomes available only after daemon-owned resources are closed.
-	lifetimeLock := flock.New(m.paths.ServerLock)
 	locked, waitErr := lifetimeLock.TryLockContext(ctx, 50*time.Millisecond)
 	if waitErr != nil {
 		if lifecycleErr != nil {
@@ -217,33 +262,84 @@ func (m *Manager) stop(ctx context.Context, request func(context.Context) error,
 	// The startup and lifetime locks prove no process can own any remaining
 	// files, and that the launcher's job has nothing left to run. A job left
 	// behind is removed again before the next start.
-	return errors.Join(localdiscovery.Clear(m.paths), removeLauncherJob(ctx, m.paths))
+	return errors.Join(localdiscovery.Clear(m.paths), m.removeJob(ctx, m.paths))
 }
 
-func (m *Manager) launch(ctx context.Context) error {
+var (
+	errNoDaemon      = errors.New("no daemon is running")
+	errDaemonStalled = errors.New("the daemon didn't publish itself in time")
+)
+
+// awaitPublished waits, while no daemon is published, for the one that
+// holds the lifetime lock to publish itself, and returns its registry. A
+// daemon holds the lock from before it publishes itself until after it
+// unpublishes, so it is starting or stopping. The error is errNoDaemon,
+// with lifetimeLock held, once the lock is free, or errDaemonStalled when
+// nothing is published within the start timeout.
+func (m *Manager) awaitPublished(ctx context.Context, lifetimeLock *flock.Flock) (localdiscovery.Registry, error) {
+	deadline := time.Now().Add(m.startTimeout)
+	ticker := time.NewTicker(50 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		locked, err := lifetimeLock.TryLock()
+		if err != nil {
+			return localdiscovery.Registry{}, fmt.Errorf("check daemon lifetime lock: %w", err)
+		}
+		if locked {
+			return localdiscovery.Registry{}, errNoDaemon
+		}
+		if registry, err := localdiscovery.Load(m.paths); err == nil {
+			return registry, nil
+		}
+		if time.Now().After(deadline) {
+			return localdiscovery.Registry{}, errDaemonStalled
+		}
+		select {
+		case <-ctx.Done():
+			return localdiscovery.Registry{}, fmt.Errorf("wait for the starting daemon to publish itself: %w", ctx.Err())
+		case <-ticker.C:
+		}
+	}
+}
+
+// abandon stops a daemon this manager launched that didn't publish itself
+// in time, waits for it to exit, and removes what it left. The caller holds
+// the startup lock.
+func (m *Manager) abandon(ctx context.Context, stop stopLaunched) error {
+	stopErr := stop(ctx)
+	lifetimeLock := flock.New(m.paths.ServerLock)
+	locked, err := lifetimeLock.TryLockContext(ctx, 50*time.Millisecond)
+	if err != nil || !locked {
+		return errors.Join(stopErr, fmt.Errorf("wait for the starting daemon to exit: %w", err))
+	}
+	defer lifetimeLock.Unlock()
+	return errors.Join(localdiscovery.Clear(m.paths), m.removeJob(ctx, m.paths))
+}
+
+func (m *Manager) launch(ctx context.Context) (stopLaunched, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
 	executable, err := os.Executable()
 	if err != nil {
-		return fmt.Errorf("resolve Kit executable: %w", err)
+		return nil, fmt.Errorf("resolve Kit executable: %w", err)
 	}
 	if err := m.paths.Ensure(); err != nil {
-		return err
+		return nil, err
 	}
 	daemonExecutable, err := m.daemonExecutable(ctx, executable)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// The log is created here, private, so a launcher that opens it by path
 	// appends to a file only the user can read.
 	logFile, err := os.OpenFile(m.paths.ServerLog, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return fmt.Errorf("open daemon log: %w", err)
+		return nil, fmt.Errorf("open daemon log: %w", err)
 	}
 	_ = logFile.Close()
 	if err := securefs.ProtectFile(m.paths.ServerLog); err != nil {
-		return fmt.Errorf("protect daemon log: %w", err)
+		return nil, fmt.Errorf("protect daemon log: %w", err)
 	}
 
 	arguments := []string{"__server", "--home", m.paths.Home}
@@ -251,9 +347,9 @@ func (m *Manager) launch(ctx context.Context) error {
 		arguments = append(arguments, "--listen", m.listen.String())
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
-	return startDaemon(ctx, daemonSpec{
+	return m.start(ctx, daemonSpec{
 		Paths:      m.paths,
 		Executable: daemonExecutable,
 		Arguments:  arguments,
@@ -339,15 +435,18 @@ type daemonSpec struct {
 
 // startDetached starts spec as a detached process in its own session, with
 // output appended to the home's server log.
-func startDetached(ctx context.Context, spec daemonSpec) error {
+// stopLaunched stops a daemon process a launch started.
+type stopLaunched func(context.Context) error
+
+func startDetached(ctx context.Context, spec daemonSpec) (stopLaunched, error) {
 	logFile, err := os.OpenFile(spec.Paths.ServerLog, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return fmt.Errorf("open daemon log: %w", err)
+		return nil, fmt.Errorf("open daemon log: %w", err)
 	}
 	defer logFile.Close()
 	input, err := os.Open(os.DevNull)
 	if err != nil {
-		return fmt.Errorf("open null input: %w", err)
+		return nil, fmt.Errorf("open null input: %w", err)
 	}
 	defer input.Close()
 
@@ -358,15 +457,21 @@ func startDetached(ctx context.Context, spec daemonSpec) error {
 	command.Stderr = logFile
 	configureDetached(command)
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
 	if err := command.Start(); err != nil {
-		return fmt.Errorf("start daemon process: %w", err)
+		return nil, fmt.Errorf("start daemon process: %w", err)
 	}
 	// Reap an early daemon exit while this client remains alive. If the client
 	// exits first, the detached session is adopted by the platform's process reaper.
 	go func() { _ = command.Wait() }()
-	return nil
+	process := command.Process
+	return func(context.Context) error {
+		if err := process.Signal(syscall.SIGTERM); err != nil && !errors.Is(err, os.ErrProcessDone) {
+			return fmt.Errorf("stop daemon process %d: %w", process.Pid, err)
+		}
+		return nil
+	}, nil
 }
 
 func stageDaemonExecutable(source, destination string) (string, error) {

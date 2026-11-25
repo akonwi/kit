@@ -34,7 +34,7 @@ type launcher struct {
 	// environment is the starter's environment, which the agent is given.
 	environment []string
 	// detached starts a daemon when there is no GUI domain.
-	detached func(context.Context, daemonSpec) error
+	detached func(context.Context, daemonSpec) (stopLaunched, error)
 }
 
 func defaultLauncher() launcher {
@@ -49,7 +49,7 @@ func defaultLauncher() launcher {
 // startDaemon starts spec as a per-user launchd agent in the user's GUI
 // domain, or as a detached process where there is none, such as on a Mac
 // reached over SSH that nobody is logged in to (ADR 0076).
-func startDaemon(ctx context.Context, spec daemonSpec) error {
+func startDaemon(ctx context.Context, spec daemonSpec) (stopLaunched, error) {
 	return defaultLauncher().start(ctx, spec)
 }
 
@@ -59,13 +59,13 @@ func removeLauncherJob(ctx context.Context, paths apphome.Paths) error {
 	return defaultLauncher().remove(ctx, paths)
 }
 
-func (l launcher) start(ctx context.Context, spec daemonSpec) error {
+func (l launcher) start(ctx context.Context, spec daemonSpec) (stopLaunched, error) {
 	ctx, cancel := context.WithTimeout(ctx, LaunchTimeout)
 	defer cancel()
 	domain := l.domain()
 	present, err := l.loaded(ctx, domain)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !present {
 		return l.detached(ctx, spec)
@@ -74,22 +74,27 @@ func (l launcher) start(ctx context.Context, spec daemonSpec) error {
 	// The coordinator launches only when no server holds the home's lifetime
 	// lock, so a job still loaded under this label has nothing running.
 	if err := l.bootout(ctx, label); err != nil {
-		return err
+		return nil, err
 	}
 	description, err := launchdJob(label, spec, l.agentEnvironment())
 	if err != nil {
-		return err
+		return nil, err
 	}
 	jobPath := filepath.Join(spec.Paths.Run, label+".plist")
 	if err := os.WriteFile(jobPath, description, 0o600); err != nil {
-		return fmt.Errorf("write launchd job: %w", err)
+		return nil, fmt.Errorf("write launchd job: %w", err)
 	}
 	// launchd reads the description while bootstrapping, so it isn't kept.
 	defer os.Remove(jobPath)
 	if output, err := l.launchctl(ctx, "bootstrap", domain, jobPath); err != nil {
-		return fmt.Errorf("launchctl bootstrap %s: %w%s", label, err, outputSuffix(output))
+		return nil, fmt.Errorf("launchctl bootstrap %s: %w%s", label, err, outputSuffix(output))
 	}
-	return nil
+	// Removing the job stops its process.
+	return func(ctx context.Context) error {
+		ctx, cancel := context.WithTimeout(ctx, LaunchTimeout)
+		defer cancel()
+		return l.bootout(ctx, label)
+	}, nil
 }
 
 func (l launcher) remove(ctx context.Context, paths apphome.Paths) error {

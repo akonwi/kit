@@ -20,9 +20,13 @@ type LaunchFunc func(context.Context) error
 
 // Coordinator serializes discovery and startup across concurrent Kit clients.
 type Coordinator struct {
-	Paths        apphome.Paths
-	Probe        ProbeFunc
-	Launch       LaunchFunc
+	Paths  apphome.Paths
+	Probe  ProbeFunc
+	Launch LaunchFunc
+	// Abandon, when set, stops what Launch started once the daemon fails to
+	// become ready in time or the caller gives up, so a failed Ensure never
+	// leaves a daemon starting. It runs under the startup lock.
+	Abandon      func(context.Context) error
 	PollInterval time.Duration
 	StartTimeout time.Duration
 }
@@ -106,8 +110,24 @@ func (c Coordinator) Ensure(ctx context.Context) (localdiscovery.Registry, error
 		lastErr = err
 		select {
 		case <-waitContext.Done():
-			return localdiscovery.Registry{}, fmt.Errorf("wait for local daemon readiness: %w (last probe: %v)", waitContext.Err(), lastErr)
+			err := fmt.Errorf("wait for local daemon readiness: %w (last probe: %v)", waitContext.Err(), lastErr)
+			return localdiscovery.Registry{}, c.abandon(ctx, err)
 		case <-ticker.C:
 		}
 	}
+}
+
+// abandon stops the daemon Launch started, reporting it with err, the
+// reason Ensure fails. Stopping gets its own time: the caller's context may
+// be what ended.
+func (c Coordinator) abandon(ctx context.Context, err error) error {
+	if c.Abandon == nil {
+		return err
+	}
+	stopContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), abandonTimeout)
+	defer cancel()
+	if stopErr := c.Abandon(stopContext); stopErr != nil {
+		return fmt.Errorf("%w; stopping the daemon that was starting also failed: %v", err, stopErr)
+	}
+	return fmt.Errorf("%w; the daemon that was starting was stopped", err)
 }

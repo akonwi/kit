@@ -9,7 +9,7 @@ import (
 )
 
 // startDaemon starts a detached daemon.
-func startDaemon(ctx context.Context, spec daemonSpec) error {
+func startDaemon(ctx context.Context, spec daemonSpec) (stopLaunched, error) {
 	return startDetached(ctx, spec)
 }
 

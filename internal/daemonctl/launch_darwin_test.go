@@ -57,9 +57,11 @@ func (f *fakeLaunchctl) run(_ context.Context, arguments ...string) ([]byte, err
 	return nil, nil
 }
 
-func testLauncher(fake *fakeLaunchctl, environment []string, detached func(context.Context, daemonSpec) error) launcher {
+func testLauncher(fake *fakeLaunchctl, environment []string, detached func(context.Context, daemonSpec) (stopLaunched, error)) launcher {
 	if detached == nil {
-		detached = func(context.Context, daemonSpec) error { return errors.New("unexpected detached start") }
+		detached = func(context.Context, daemonSpec) (stopLaunched, error) {
+			return nil, errors.New("unexpected detached start")
+		}
 	}
 	return launcher{launchctl: fake.run, uid: 501, environment: environment, detached: detached}
 }
@@ -105,7 +107,7 @@ func TestLauncherSubmitsTheHomesAgent(t *testing.T) {
 		"KIT_HOME=" + home, "KIT_SESSION_ID=session_123", "OPENAI_API_KEY=exported", "PATH=/opt/homebrew/bin:/usr/bin",
 		"PWD=/Users/me/project", "SHLVL=2", "XPC_SERVICE_NAME=0",
 	}
-	if err := testLauncher(fake, environment, nil).start(context.Background(), spec); err != nil {
+	if _, err := testLauncher(fake, environment, nil).start(context.Background(), spec); err != nil {
 		t.Fatal(err)
 	}
 	jobPath := filepath.Join(spec.Paths.Run, label+".plist")
@@ -154,7 +156,7 @@ func TestLauncherRemovesAStaleJobBeforeSubmitting(t *testing.T) {
 	spec := testSpec(t, t.TempDir())
 	label := launchdLabel(spec.Paths)
 	fake := &fakeLaunchctl{loaded: map[string]bool{"gui/501/" + label: true}}
-	if err := testLauncher(fake, nil, nil).start(context.Background(), spec); err != nil {
+	if _, err := testLauncher(fake, nil, nil).start(context.Background(), spec); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
@@ -170,11 +172,11 @@ func TestLauncherStartsADetachedServerWithoutAGUIDomain(t *testing.T) {
 	spec := testSpec(t, t.TempDir())
 	fake := &fakeLaunchctl{noDomain: true}
 	var detached []daemonSpec
-	start := func(_ context.Context, spec daemonSpec) error {
+	start := func(_ context.Context, spec daemonSpec) (stopLaunched, error) {
 		detached = append(detached, spec)
-		return nil
+		return func(context.Context) error { return nil }, nil
 	}
-	if err := testLauncher(fake, nil, start).start(context.Background(), spec); err != nil {
+	if _, err := testLauncher(fake, nil, start).start(context.Background(), spec); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(fake.calls, []string{"print gui/501"}) {
@@ -206,7 +208,7 @@ func TestRemovingAJobTouchesOnlyItsHomesLabel(t *testing.T) {
 func TestLauncherReportsLaunchdFailuresInsteadOfStartingDetached(t *testing.T) {
 	spec := testSpec(t, t.TempDir())
 	fake := &fakeLaunchctl{failing: true}
-	err := testLauncher(fake, nil, nil).start(context.Background(), spec)
+	_, err := testLauncher(fake, nil, nil).start(context.Background(), spec)
 	if err == nil || err.Error() != "launchctl print gui/501: exit status 5: Bootstrap failed: 5: Input/output error" {
 		t.Fatalf("start error = %v", err)
 	}
