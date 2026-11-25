@@ -35,8 +35,9 @@ const StartTimeout = 25 * time.Second
 // macOS, before StartTimeout begins.
 const LaunchTimeout = 10 * time.Second
 
-// EnsureTimeout is the longest Ensure takes to start a daemon.
-const EnsureTimeout = LaunchTimeout + StartTimeout
+// EnsureTimeout is the longest Ensure takes to start a daemon, including
+// stopping one that didn't start in time.
+const EnsureTimeout = LaunchTimeout + StartTimeout + abandonTimeout
 
 // StopTimeout is the longest Stop takes: waiting for a starting daemon to
 // publish itself, the daemon's shutdown, then removing its launcher's job.
@@ -464,15 +465,36 @@ func startDetached(ctx context.Context, spec daemonSpec) (stopLaunched, error) {
 	}
 	// Reap an early daemon exit while this client remains alive. If the client
 	// exits first, the detached session is adopted by the platform's process reaper.
-	go func() { _ = command.Wait() }()
+	exited := make(chan struct{})
+	go func() {
+		_ = command.Wait()
+		close(exited)
+	}()
 	process := command.Process
-	return func(context.Context) error {
+	// The daemon is asked to stop, then killed if it hasn't after a grace
+	// period.
+	return func(ctx context.Context) error {
 		if err := process.Signal(syscall.SIGTERM); err != nil && !errors.Is(err, os.ErrProcessDone) {
 			return fmt.Errorf("stop daemon process %d: %w", process.Pid, err)
+		}
+		grace := time.NewTimer(detachedStopGrace)
+		defer grace.Stop()
+		select {
+		case <-exited:
+			return nil
+		case <-grace.C:
+		case <-ctx.Done():
+		}
+		if err := process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+			return fmt.Errorf("kill daemon process %d: %w", process.Pid, err)
 		}
 		return nil
 	}, nil
 }
+
+// detachedStopGrace is how long a detached daemon that didn't start in time
+// has to exit after SIGTERM before it is killed.
+var detachedStopGrace = 5 * time.Second
 
 func stageDaemonExecutable(source, destination string) (string, error) {
 	if filepath.Clean(source) == filepath.Clean(destination) {

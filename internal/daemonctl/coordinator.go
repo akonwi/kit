@@ -104,6 +104,9 @@ func (c Coordinator) Ensure(ctx context.Context) (localdiscovery.Registry, error
 		if err == nil {
 			return registry, nil
 		}
+		// A daemon that answers as incompatible has started: it serves the
+		// clients that speak its protocol, so it keeps running and the error
+		// reports it.
 		if errors.Is(err, clienttransport.ErrIncompatibleServer) {
 			return localdiscovery.Registry{}, err
 		}

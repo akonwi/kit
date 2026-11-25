@@ -7,9 +7,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -176,5 +178,46 @@ func TestAStartThatGivesUpStopsTheDaemonItLaunched(t *testing.T) {
 	}
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Ensure() = %v, want the start timeout", err)
+	}
+}
+
+// A detached daemon that doesn't stop when asked is killed.
+func TestStoppingADetachedDaemonKillsOneThatIgnoresSIGTERM(t *testing.T) {
+	grace := detachedStopGrace
+	detachedStopGrace = 200 * time.Millisecond
+	t.Cleanup(func() { detachedStopGrace = grace })
+	paths := apphome.FromHome(filepath.Join(t.TempDir(), "kit"))
+	if err := paths.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(t.TempDir(), "ready")
+	stop, err := startDetached(t.Context(), daemonSpec{
+		Paths: paths, Executable: "/bin/sh",
+		Arguments: []string{"-c", "trap '' TERM; echo $$ > " + marker + ".tmp; mv " + marker + ".tmp " + marker + "; while :; do sleep 1; done"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pid int
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if data, err := os.ReadFile(marker); err == nil {
+			pid, _ = strconv.Atoi(strings.TrimSpace(string(data)))
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the daemon didn't start")
+		}
+	}
+	started := time.Now()
+	if err := stop(t.Context()); err != nil {
+		t.Fatalf("stop() = %v", err)
+	}
+	if elapsed := time.Since(started); elapsed > 3*time.Second {
+		t.Fatalf("stopping took %v", elapsed)
+	}
+	for deadline := time.Now().Add(2 * time.Second); syscall.Kill(pid, 0) == nil; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("daemon process %d still runs", pid)
+		}
 	}
 }
