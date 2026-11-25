@@ -120,7 +120,14 @@ func clientPluginDaemon(t *testing.T, providers *clientPluginProviders) (*client
 // resyncs every new turn causes, reopening from a fresh snapshot as clients
 // do, and forwards each event. instanceID binds the stream when not empty.
 // The returned channel closes when the first stream is open.
-func followClientPluginEvents(t *testing.T, client *clienttransport.Client, sessionID, instanceID string) (<-chan protocol.SessionEvent, <-chan struct{}) {
+//
+// Binding republishes pending calls (ADR 0051), so a stream that rebinds
+// after a call was published sees its request again; like a client, the
+// follower forwards each call's request once. Nothing republishes a call to
+// an unbound stream, and its events are ephemeral, so fromStart reads each
+// stream from its first event: a follower that reopens after a call was
+// published still sees it.
+func followClientPluginEvents(t *testing.T, client *clienttransport.Client, sessionID, instanceID string, fromStart bool) (<-chan protocol.SessionEvent, <-chan struct{}) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -128,12 +135,17 @@ func followClientPluginEvents(t *testing.T, client *clienttransport.Client, sess
 	opened := make(chan struct{})
 	go func() {
 		first := true
+		requested := make(map[string]bool)
 		for ctx.Err() == nil {
 			snapshot, err := client.GetSessionSnapshot(ctx, sessionID)
 			if err != nil {
 				return
 			}
-			body, err := client.StreamClientPluginSessionEvents(ctx, sessionID, snapshot.EventStreamID, snapshot.EventCursor, instanceID)
+			cursor := snapshot.EventCursor
+			if fromStart {
+				cursor = 0
+			}
+			body, err := client.StreamClientPluginSessionEvents(ctx, sessionID, snapshot.EventStreamID, cursor, instanceID)
 			if err != nil {
 				return
 			}
@@ -143,6 +155,12 @@ func followClientPluginEvents(t *testing.T, client *clienttransport.Client, sess
 			}
 			_ = clienttransport.ReadSessionEvents(body, func(_, _ string, batch protocol.SessionEventBatch) error {
 				for _, event := range batch.Events {
+					if request, ok := event.Payload.(protocol.ClientPluginCallRequestedEvent); ok {
+						if requested[request.ClientPluginCallID] {
+							continue
+						}
+						requested[request.ClientPluginCallID] = true
+					}
 					select {
 					case events <- event:
 					case <-ctx.Done():
@@ -189,8 +207,8 @@ func TestClientPluginToolCallRoundTripsThroughTheBoundStream(t *testing.T) {
 	if err := client.AttachClientPlugin(t.Context(), sessionID, testClientPluginInstance, protocol.AttachClientPluginInput{PluginID: "browser", Tools: []protocol.ClientPluginToolDeclaration{testSnapshotTool}}); err != nil {
 		t.Fatal(err)
 	}
-	bound, boundOpen := followClientPluginEvents(t, client, sessionID, testClientPluginInstance)
-	other, otherOpen := followClientPluginEvents(t, client, sessionID, "")
+	bound, boundOpen := followClientPluginEvents(t, client, sessionID, testClientPluginInstance, false)
+	other, otherOpen := followClientPluginEvents(t, client, sessionID, "", true)
 	<-boundOpen
 	<-otherOpen
 
@@ -251,6 +269,52 @@ func TestClientPluginToolCallRoundTripsThroughTheBoundStream(t *testing.T) {
 	var apiErr *clienttransport.APIError
 	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusConflict {
 		t.Fatalf("late result error = %v", err)
+	}
+}
+
+// A client that reconnects while a call is pending receives it again on its
+// new stream (ADR 0051).
+func TestAStreamThatBindsWhileACallIsPendingReceivesIt(t *testing.T) {
+	providers := &clientPluginProviders{}
+	client, sessionID := clientPluginDaemon(t, providers)
+	if err := client.AttachClientPlugin(t.Context(), sessionID, testClientPluginInstance, protocol.AttachClientPluginInput{PluginID: "browser", Tools: []protocol.ClientPluginToolDeclaration{testSnapshotTool}}); err != nil {
+		t.Fatal(err)
+	}
+	first, firstOpen := followClientPluginEvents(t, client, sessionID, testClientPluginInstance, false)
+	<-firstOpen
+
+	providers.toolMu.Lock()
+	providers.execute = true
+	providers.toolMu.Unlock()
+	prompted := make(chan error, 1)
+	go func() {
+		_, err := client.Prompt(t.Context(), sessionID, "snapshot the tab")
+		prompted <- err
+	}()
+	requested, ok := nextClientPluginEvent(t, first).(protocol.ClientPluginCallRequestedEvent)
+	if !ok || requested.ClientPluginCall == nil {
+		t.Fatalf("first stream request = %#v", requested)
+	}
+
+	// It opens after the call was published, so only republishing reaches it.
+	reconnected, reconnectedOpen := followClientPluginEvents(t, client, sessionID, testClientPluginInstance, false)
+	<-reconnectedOpen
+	again, ok := nextClientPluginEvent(t, reconnected).(protocol.ClientPluginCallRequestedEvent)
+	if !ok || again.ClientPluginCallID != requested.ClientPluginCallID || again.ClientPluginCall == nil || string(again.ClientPluginCall.Input) != `{"tab":"t1"}` {
+		t.Fatalf("reconnected stream request = %#v", again)
+	}
+
+	if err := client.CompleteClientPluginCall(t.Context(), sessionID, testClientPluginInstance, again.ClientPluginCallID, protocol.CompleteClientPluginCallInput{Content: []protocol.ClientPluginContent{{Type: "text", Text: "outline of t1"}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, events := range []<-chan protocol.SessionEvent{first, reconnected} {
+		resolved, ok := nextClientPluginEvent(t, events).(protocol.ClientPluginCallResolvedEvent)
+		if !ok || resolved.ClientPluginCallID != requested.ClientPluginCallID || resolved.ClientPluginCallResolution != protocol.ClientPluginCallCompleted {
+			t.Fatalf("resolution = %#v", resolved)
+		}
+	}
+	if err := <-prompted; err != nil {
+		t.Fatal(err)
 	}
 }
 
