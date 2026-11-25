@@ -22,8 +22,20 @@ private actor ScriptedKitServer: KitServerCommands {
         self.startFailure = startFailure
     }
 
+    /// The next status read waits for `release()`.
+    private var holdNext = false
+    private var held: CheckedContinuation<Void, Never>?
+
+    func holdNextStatus() { holdNext = true }
+    func release() { held?.resume(); held = nil }
+    var holding: Bool { held != nil }
+
     func status() async throws -> KitServerStatus? {
         calls.append(.status)
+        if holdNext {
+            holdNext = false
+            await withCheckedContinuation { held = $0 }
+        }
         return statuses.count > 1 ? statuses.removeFirst() : statuses[0]
     }
 
@@ -185,6 +197,35 @@ struct KitServerModelTests {
         #expect(!model.waitsForIdle)
     }
 
+    @Test func aServerAnotherKitStartedIsNeverRestartedAutomatically() async {
+        let detached = KitServerStatus(kitVersion: "0.68.0", protocolVersion: 51, waitingVersion: "0.69.0",
+                                       activity: .init(working: 0, waiting: 0), installed: false)
+        let commands = ScriptedKitServer(statuses: [detached])
+        let model = model(commands, restartsWhenIdle: true)
+
+        await model.launch()
+        await model.refresh()
+
+        #expect(await commands.restarts.isEmpty)
+        #expect(!model.waitsForIdle)
+    }
+
+    @Test func aRestartConfirmedWhileTheServerIsReadRunsAfterward() async throws {
+        let commands = ScriptedKitServer(statuses: [Self.waiting], statusAfterRestart: Self.current)
+        let model = model(commands)
+        await commands.holdNextStatus()
+        let reading = Task { await model.refresh() }
+        for _ in 0..<200 where await !commands.holding { try await Task.sleep(for: .milliseconds(5)) }
+
+        await model.restart()
+        #expect(await commands.restarts.isEmpty)
+        await commands.release()
+        await reading.value
+
+        #expect(await commands.restarts == [.restart(ifIdle: false)])
+        #expect(model.status == Self.current)
+    }
+
     @Test func turningTheSettingOnRestartsAnIdleServer() async throws {
         let commands = ScriptedKitServer(statuses: [Self.waiting], statusAfterRestart: Self.current)
         let model = model(commands)
@@ -195,6 +236,67 @@ struct KitServerModelTests {
         for _ in 0..<100 where await commands.restarts.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
 
         #expect(await commands.restarts == [.restart(ifIdle: true)])
+    }
+}
+
+struct LiveKitServerCommandsTests {
+    /// A Kit home with `script` installed as a version's kit.
+    private func server(_ script: String) throws -> IncludedKitServer {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("LiveKitServerCommandsTests-\(UUID().uuidString)")
+        let macOS = home.appendingPathComponent("server/Versions/0.69.0/Kit Server.app/Contents/MacOS")
+        try FileManager.default.createDirectory(at: macOS, withIntermediateDirectories: true)
+        let kit = macOS.appendingPathComponent("kit")
+        try Data(("#!/bin/sh\n" + script).utf8).write(to: kit)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: kit.path)
+        return IncludedKitServer(executable: kit, version: "0.69.0", channel: nil, home: home)
+    }
+
+    @Test func readsTheStatus() async throws {
+        let server = try server(#"echo "{\"kitVersion\":\"0.69.0\",\"protocolVersion\":52,\"pid\":$$,\"waitingVersion\":\"0.70.0\",\"activity\":{\"working\":1,\"waiting\":0}}""#)
+        let status = try #require(try await LiveKitServerCommands(server: server).status())
+        #expect(status.kitVersion == "0.69.0")
+        #expect(status.waitingVersion == "0.70.0")
+        #expect(status.activity == .init(working: 1, waiting: 0))
+    }
+
+    @Test func aProcessIsInsideTheDirectoryItsExecutableIsIn() throws {
+        let executable = try #require(executablePath(of: getpid()))
+        let directory = executable.deletingLastPathComponent().deletingLastPathComponent()
+        #expect(isInside(executable, directory))
+        let link = FileManager.default.temporaryDirectory.appendingPathComponent("LiveKitServerCommandsTests-\(UUID().uuidString)")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: directory)
+        #expect(isInside(executable, link))
+        #expect(!isInside(executable, FileManager.default.temporaryDirectory))
+        #expect(!isInside(executable, URL(fileURLWithPath: directory.path + "-other")))
+        #expect(executablePath(of: 0) == nil)
+    }
+
+    @Test func aServerOutsideTheInstalledVersionsIsAnotherKits() async throws {
+        let server = try server(#"echo "{\"kitVersion\":\"0.67.0\",\"protocolVersion\":51,\"pid\":$PPID}""#)
+        let status = try #require(try await LiveKitServerCommands(server: server).status())
+        #expect(!status.installed)
+    }
+
+    @Test func noServerRunningReadsAsNone() async throws {
+        let server = try server(#"echo "server unavailable: no daemon" >&2; exit 1"#)
+        #expect(try await LiveKitServerCommands(server: server).status() == nil)
+    }
+
+    @Test func aBusyIdleRestartIsTold() async throws {
+        let server = try server(#"echo "kit: the server keeps running: 1 sessions are working and 0 are waiting on you" >&2; exit 3"#)
+        #expect(await LiveKitServerCommands(server: server).restart(ifIdle: true) == .busy)
+        #expect(await LiveKitServerCommands(server: server).restart(ifIdle: false)
+            == .failed("the server keeps running: 1 sessions are working and 0 are waiting on you"))
+    }
+
+    @Test func aKitThatIgnoresStoppingAndLeavesItsPipesOpenStillEnds() async throws {
+        // It ignores SIGTERM, and a child keeps its pipes open after SIGKILL.
+        let server = try server("trap '' TERM\nsleep 30 &\nwhile true; do sleep 1; done")
+        // The deadline leaves the shell time to start and ignore SIGTERM.
+        let commands = LiveKitServerCommands(server: server, timeouts: .init(status: 1.5, start: 1.5, restart: 1.5, grace: 0.3))
+        let started = ContinuousClock.now
+        await #expect(throws: KitServerCommandError(message: "kit didn’t finish in time")) { try await commands.status() }
+        #expect(ContinuousClock.now - started < .seconds(6))
     }
 }
 
@@ -231,6 +333,18 @@ struct IncludedKitServerTests {
         #expect(IncludedKitServer.find(app: channel, home: defaultHome, defaultHome: defaultHome) == nil)
         let releaseNumbered = try app(version: "0.69.0", channel: "macos")
         #expect(IncludedKitServer.find(app: releaseNumbered, home: defaultHome, defaultHome: defaultHome) == nil)
+    }
+
+    @Test func aChannelBuildNeverServesTheDefaultHomeThroughASymlinkOrAnotherCase() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("IncludedKitServerTests-\(UUID().uuidString)")
+        let real = root.appendingPathComponent("user/.kit")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        let link = root.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        let channel = try app(version: "dev", channel: "macos")
+        #expect(IncludedKitServer.find(app: channel, home: link, defaultHome: real) == nil)
+        let upper = URL(fileURLWithPath: real.path.replacingOccurrences(of: "/user/.kit", with: "/USER/.KIT"))
+        #expect(IncludedKitServer.find(app: channel, home: upper, defaultHome: real) == nil)
     }
 
     @Test func anAppWithoutAKitServerHasNone() throws {
@@ -301,6 +415,17 @@ struct KitServerPanelPresentationTests {
         #expect(presentation.title == "Kit Server isn’t running")
         #expect(presentation.detail == "Tabs on this Mac wait until it runs.")
         #expect(presentation.actions == [.start])
+    }
+
+    @Test func aServerAnotherKitStartedSaysItRestartsOnlyWhenAsked() {
+        let detached = KitServerStatus(kitVersion: "0.67.0", protocolVersion: 51, waitingVersion: "0.69.0",
+                                       activity: .init(working: 0, waiting: 0), installed: false)
+        let presentation = KitServerPanelPresentation(included: included, status: detached, running: true, phase: .idle,
+                                                      waitsForIdle: false, restartsWhenIdle: true)
+        #expect(presentation.title == "Kit Server 0.69.0 is ready: restart to use it")
+        #expect(presentation.detail
+            == "This Mac’s server runs 0.67.0, which another kit started, so it restarts only when you ask. Restarting stops work running there.")
+        #expect(presentation.actions == [.restart(primary: true)])
     }
 
     @Test func theEnvironmentWarningIsShown() {

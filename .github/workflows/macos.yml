@@ -105,6 +105,11 @@ jobs:
           # Its own home takes it.
           env -u KIT_HOME HOME="$user" "$kit" version
           test -d "$user/.local/state/kit/ci/home/server/Versions/dev-1"
-          # ~/.kit never does, even when named explicitly.
-          HOME="$user" KIT_HOME="$user/.kit" "$kit" version
+          # ~/.kit never does, even when named explicitly, and the refused
+          # kit runs nothing there.
+          if HOME="$user" KIT_HOME="$user/.kit" "$kit" server start; then
+            echo "A channel's Kit Server ran a command in ~/.kit" >&2
+            exit 1
+          fi
           test ! -e "$user/.kit/server"
+          test ! -e "$user/.kit/run"

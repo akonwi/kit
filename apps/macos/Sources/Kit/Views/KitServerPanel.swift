@@ -21,8 +21,10 @@ struct KitServerPanelPresentation: Equatable {
     /// Why the server couldn't read the login shell's environment.
     let environmentWarning: String?
 
+    /// `restartsWhenIdle` is the automatic setting; `waitsForIdle` whether
+    /// it applies to the running server.
     init(included: IncludedKitServer, status: KitServerStatus?, running: Bool?, phase: KitServerModel.Phase,
-         waitsForIdle: Bool) {
+         waitsForIdle: Bool, restartsWhenIdle: Bool = false) {
         environmentWarning = status?.environmentWarning
         switch phase {
         case .starting:
@@ -68,7 +70,9 @@ struct KitServerPanelPresentation: Equatable {
                 actions = [.restart(primary: false)]
             } else {
                 title = "Kit Server \(waiting) is ready: restart to use it"
-                detail = "This Mac’s server runs \(status.kitVersion). Restarting stops work running there."
+                detail = restartsWhenIdle && !status.installed
+                    ? "This Mac’s server runs \(status.kitVersion), which another kit started, so it restarts only when you ask. Restarting stops work running there."
+                    : "This Mac’s server runs \(status.kitVersion). Restarting stops work running there."
                 actions = [.restart(primary: true)]
             }
         } else {
@@ -118,7 +122,8 @@ struct KitServerPanel: View {
 
     var body: some View {
         let presentation = KitServerPanelPresentation(included: included, status: model.status, running: model.running,
-                                                      phase: model.phase, waitsForIdle: model.waitsForIdle)
+                                                      phase: model.phase, waitsForIdle: model.waitsForIdle,
+                                                      restartsWhenIdle: model.restartsWhenIdle)
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {

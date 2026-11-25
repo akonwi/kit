@@ -28,9 +28,23 @@ struct IncludedKitServer: Equatable, Sendable {
               let version = info["CFBundleShortVersionString"] as? String, !version.isEmpty else { return nil }
         let channel = (info["KitChannel"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let release = ReleaseVersion(version) != nil && channel == nil
-        if !release, home.standardizedFileURL.path == defaultHome.standardizedFileURL.path { return nil }
+        if !release, sameDirectory(home, defaultHome) { return nil }
         return IncludedKitServer(executable: executable, version: version, channel: channel, home: home)
     }
+
+    /// Whether `a` and `b` name one directory, through symlinks and in any
+    /// case, as on a case-insensitive volume, or as the same file.
+    static func sameDirectory(_ a: URL, _ b: URL) -> Bool {
+        let first = a.standardizedFileURL.resolvingSymlinksInPath(), second = b.standardizedFileURL.resolvingSymlinksInPath()
+        if first.path.lowercased() == second.path.lowercased() { return true }
+        let key = URLResourceKey.fileResourceIdentifierKey
+        guard let one = try? first.resourceValues(forKeys: [key]).fileResourceIdentifier,
+              let other = try? second.resourceValues(forKeys: [key]).fileResourceIdentifier else { return false }
+        return one.isEqual(other)
+    }
+
+    /// The installed versions, whose servers the app started.
+    var versions: URL { home.appendingPathComponent("server/Versions", isDirectory: true) }
 
     /// The server's log, which launchd writes.
     var log: URL { home.appendingPathComponent("logs/server.log") }
@@ -54,15 +68,42 @@ struct KitServerStatus: Equatable, Sendable, Decodable {
     let environmentWarning: String?
     /// Nil for a server too old to report it, which may be busy.
     let activity: Activity?
+    /// The server's process.
+    let pid: Int32
+    /// Whether the server runs a Kit Server version installed in its home,
+    /// which a start by Kit for Mac or its kit runs. A server another kit
+    /// started, such as Homebrew's, is never restarted automatically.
+    var installed = false
+
+    private enum CodingKeys: String, CodingKey {
+        case kitVersion, protocolVersion, waitingVersion, environmentWarning, activity, pid
+    }
 
     init(kitVersion: String, protocolVersion: Int, waitingVersion: String? = nil,
-         environmentWarning: String? = nil, activity: Activity? = nil) {
+         environmentWarning: String? = nil, activity: Activity? = nil, pid: Int32 = 0, installed: Bool = true) {
         self.kitVersion = kitVersion
         self.protocolVersion = protocolVersion
         self.waitingVersion = waitingVersion
         self.environmentWarning = environmentWarning
         self.activity = activity
+        self.pid = pid
+        self.installed = installed
     }
+}
+
+/// The executable process `pid` runs, or nil when it can't be read.
+func executablePath(of pid: Int32) -> URL? {
+    guard pid > 0 else { return nil }
+    var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+    guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+    return URL(fileURLWithPath: String(cString: buffer))
+}
+
+/// Whether `executable` is inside `directory`, through symlinks.
+func isInside(_ executable: URL, _ directory: URL) -> Bool {
+    let path = executable.resolvingSymlinksInPath().path
+    let root = directory.resolvingSymlinksInPath().path
+    return path.hasPrefix(root.hasSuffix("/") ? root : root + "/")
 }
 
 /// How a restart ended.
@@ -93,29 +134,42 @@ struct KitServerCommandError: Error, Equatable, LocalizedError {
 
 /// Runs the included `kit` with its Kit home named explicitly.
 struct LiveKitServerCommands: KitServerCommands {
+    /// How long each command may take before `kit` is stopped, and how long
+    /// stopping may take.
+    struct Timeouts: Sendable {
+        var status: TimeInterval = 60
+        var start: TimeInterval = 90
+        var restart: TimeInterval = 120
+        var grace: TimeInterval = 5
+    }
+
     let server: IncludedKitServer
+    var timeouts = Timeouts()
 
     func status() async throws -> KitServerStatus? {
-        let result = try await run(["server", "status", "--json"], timeout: 60)
+        let result = try await run(["server", "status", "--json"], timeout: timeouts.status)
         guard result.status == 0 else {
             if result.stderr.hasPrefix("server unavailable") { return nil }
             throw KitServerCommandError(message: result.lastLine)
         }
+        var status: KitServerStatus
         do {
-            return try JSONDecoder().decode(KitServerStatus.self, from: Data(result.stdout.utf8))
+            status = try JSONDecoder().decode(KitServerStatus.self, from: Data(result.stdout.utf8))
         } catch {
             throw KitServerCommandError(message: "kit server status printed an unreadable report")
         }
+        status.installed = executablePath(of: status.pid).map { isInside($0, server.versions) } ?? false
+        return status
     }
 
     func start() async throws {
-        let result = try await run(["server", "start"], timeout: 90)
+        let result = try await run(["server", "start"], timeout: timeouts.start)
         guard result.status == 0 else { throw KitServerCommandError(message: result.lastLine) }
     }
 
     func restart(ifIdle: Bool) async -> KitServerRestartOutcome {
         do {
-            let result = try await run(["server", "restart"] + (ifIdle ? ["--if-idle"] : []), timeout: 120)
+            let result = try await run(["server", "restart"] + (ifIdle ? ["--if-idle"] : []), timeout: timeouts.restart)
             switch result.status {
             case 0: return .restarted
             // kit's serverBusyExit: the server keeps running.
@@ -140,8 +194,11 @@ struct LiveKitServerCommands: KitServerCommands {
         }
     }
 
-    /// Runs `kit` with `arguments`, ending it after `timeout` seconds. It
-    /// waits on dispatch threads, never on Swift's cooperative pool.
+    /// Runs `kit` with `arguments`. After `timeout` seconds it is asked to
+    /// stop, then killed; a run that still hasn't ended, such as one whose
+    /// pipes a child holds open, ends without its output soon after.
+    /// Cancelling the task stops `kit` the same way. Nothing waits on Swift's
+    /// cooperative pool.
     private func run(_ arguments: [String], timeout: TimeInterval) async throws -> Result {
         let process = Process()
         process.executableURL = server.executable
@@ -153,38 +210,104 @@ struct LiveKitServerCommands: KitServerCommands {
         let stdout = Pipe(), stderr = Pipe()
         process.standardOutput = stdout
         process.standardError = stderr
-        return try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try process.run()
-                } catch {
-                    continuation.resume(throwing: error)
-                    return
-                }
-                let deadline = DispatchWorkItem { if process.isRunning { process.terminate() } }
-                DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: deadline)
-                // Both pipes are read to their ends before waiting, so a
-                // full pipe never blocks kit.
-                let errors = DispatchQueue(label: "com.akonwi.kit.kit-server-stderr")
-                let errorData = ReadData()
-                let group = DispatchGroup()
-                errors.async(group: group) { errorData.data = stderr.fileHandleForReading.readDataToEndOfFile() }
-                let outputData = stdout.fileHandleForReading.readDataToEndOfFile()
-                group.wait()
-                process.waitUntilExit()
-                deadline.cancel()
-                continuation.resume(returning: Result(status: process.terminationStatus,
-                                                      stdout: String(decoding: outputData, as: UTF8.self),
-                                                      stderr: String(decoding: errorData.data, as: UTF8.self)))
+        let run = ProcessRun(process: process, stdout: stdout, stderr: stderr, grace: timeouts.grace)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                run.start(timeout: timeout, continuation: continuation)
             }
+        } onCancel: {
+            run.stop()
         }
     }
 }
 
-/// Data one queue reads and another takes after a dispatch group's wait,
-/// which orders the two.
-private final class ReadData: @unchecked Sendable {
-    var data = Data()
+/// One run of `kit`: it collects output and resumes its continuation
+/// exactly once, when the process has exited and both pipes have ended, or
+/// when stopping it has taken too long.
+private final class ProcessRun: @unchecked Sendable {
+    private let lock = NSLock()
+    private let process: Process
+    private let stdout: Pipe
+    private let stderr: Pipe
+    private var output = Data(), errors = Data()
+    private var outputEnded = false, errorsEnded = false, exited = false, stopping = false
+    private var continuation: CheckedContinuation<LiveKitServerCommands.Result, Error>?
+
+    /// How long `kit` has to stop after being asked before it is killed, and
+    /// the run to end after that.
+    private let grace: TimeInterval
+
+    init(process: Process, stdout: Pipe, stderr: Pipe, grace: TimeInterval) {
+        (self.process, self.stdout, self.stderr, self.grace) = (process, stdout, stderr, grace)
+    }
+
+    func start(timeout: TimeInterval, continuation: CheckedContinuation<LiveKitServerCommands.Result, Error>) {
+        lock.withLock { self.continuation = continuation }
+        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in self?.read(handle, errors: false) }
+        stderr.fileHandleForReading.readabilityHandler = { [weak self] handle in self?.read(handle, errors: true) }
+        process.terminationHandler = { [weak self] _ in self?.update { $0.exited = true } }
+        do {
+            try process.run()
+        } catch {
+            finish(.failure(error))
+            return
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in self?.stop() }
+    }
+
+    /// Asks `kit` to stop, kills it after the grace period, and ends the run
+    /// after another.
+    func stop() {
+        let first = lock.withLock { () -> Bool in
+            defer { stopping = true }
+            return !stopping && continuation != nil
+        }
+        guard first else { return }
+        if process.isRunning { process.terminate() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + self.grace) { [weak self] in
+            guard let self else { return }
+            if self.process.isRunning { kill(self.process.processIdentifier, SIGKILL) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + self.grace) { [weak self] in
+                self?.finish(.failure(KitServerCommandError(message: "kit didn’t finish in time")))
+            }
+        }
+    }
+
+    private func read(_ handle: FileHandle, errors isErrors: Bool) {
+        let data = handle.availableData
+        if data.isEmpty { handle.readabilityHandler = nil }
+        update {
+            if data.isEmpty {
+                if isErrors { $0.errorsEnded = true } else { $0.outputEnded = true }
+            } else if isErrors {
+                $0.errors.append(data)
+            } else {
+                $0.output.append(data)
+            }
+        }
+    }
+
+    /// Changes the run's state, then finishes it once everything has ended.
+    private func update(_ change: (ProcessRun) -> Void) {
+        let done = lock.withLock { () -> Bool in
+            change(self)
+            return exited && outputEnded && errorsEnded
+        }
+        guard done else { return }
+        finish(.success(LiveKitServerCommands.Result(status: process.terminationStatus,
+                                                     stdout: lock.withLock { String(decoding: output, as: UTF8.self) },
+                                                     stderr: lock.withLock { String(decoding: errors, as: UTF8.self) })))
+    }
+
+    private func finish(_ result: Result<LiveKitServerCommands.Result, Error>) {
+        guard let continuation = lock.withLock({ () -> CheckedContinuation<LiveKitServerCommands.Result, Error>? in
+            defer { self.continuation = nil }
+            return self.continuation
+        }) else { return }
+        stdout.fileHandleForReading.readabilityHandler = nil
+        stderr.fileHandleForReading.readabilityHandler = nil
+        continuation.resume(with: result)
+    }
 }
 
 /// This Mac's Kit Server, which the app installs and starts, and restarts
@@ -238,11 +361,13 @@ final class KitServerModel {
     @ObservationIgnored private var busy = false
     /// A start asked for while another command ran.
     @ObservationIgnored private var pendingStart = false
+    /// A restart the user confirmed while another command ran.
+    @ObservationIgnored private var pendingRestart = false
 
     init(included: IncludedKitServer? = IncludedKitServer.find(), commands: (any KitServerCommands)? = nil,
          defaults: UserDefaults = .standard, idleCheckInterval: Duration = .seconds(30)) {
         self.included = included
-        self.commands = commands ?? included.map(LiveKitServerCommands.init(server:))
+        self.commands = commands ?? included.map { LiveKitServerCommands(server: $0) }
         self.defaults = defaults
         self.idleCheckInterval = idleCheckInterval
     }
@@ -281,6 +406,11 @@ final class KitServerModel {
             if phase == .idle || phase == .starting { phase = .failed(version: nil, reason: error.localizedDescription) }
         }
         busy = false
+        if pendingRestart {
+            pendingRestart = false
+            await restart(ifIdle: false)
+            return
+        }
         if pendingStart {
             pendingStart = false
             await refresh(startIfStopped: true)
@@ -295,9 +425,13 @@ final class KitServerModel {
         await refresh(startIfStopped: true)
     }
 
-    /// Restarts the server now, as the user asked. It stops what is
-    /// running there.
+    /// Restarts the server now, as the user asked, once a command already
+    /// running ends. It stops what is running there.
     func restart() async {
+        guard !busy else {
+            pendingRestart = true
+            return
+        }
         await restart(ifIdle: false)
     }
 
@@ -340,14 +474,15 @@ final class KitServerModel {
 
     /// Whether the automatic setting would restart the server now.
     var waitsForIdle: Bool {
-        guard restartsWhenIdle, phase == .idle, let status, let waiting = status.waitingVersion,
+        guard restartsWhenIdle, phase == .idle, let status, status.installed, let waiting = status.waitingVersion,
               status.activity != nil, waiting != abandonedVersion else { return false }
         return true
     }
 
     /// Asks the server to stop only when idle, when the setting is on and a
-    /// version waits. A server too old to stop only when idle, which reports
-    /// no activity, is never restarted automatically.
+    /// version waits. A server another kit started, or one too old to stop
+    /// only when idle, which reports no activity, is never restarted
+    /// automatically.
     private func considerIdleRestart() async {
         guard waitsForIdle, let activity = status?.activity, activity.idle else { return }
         await restart(ifIdle: true)

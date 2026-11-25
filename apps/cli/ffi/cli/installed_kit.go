@@ -17,46 +17,52 @@ import (
 // inside Kit.app (ADR 0076). The kit that Kit.app carries first installs its
 // Kit Server into this home when it is newer, then runs the home's current
 // version, which matches the running server, or the waiting one when no
-// version is current yet. It returns only when there is nothing to run in
-// its place, or when installing or running fails, which it reports.
-func forwardToInstalledKit(ctx context.Context, stderr io.Writer) {
+// version is current yet. It returns true when this kit should run the
+// command itself: it isn't inside Kit.app, or it is the installed version.
+// It fails closed: when installing or running the installed version fails,
+// which it reports, it returns false, so a Kit Server the home refused, such
+// as a development build named at ~/.kit, never runs a command there.
+func forwardToInstalledKit(ctx context.Context, stderr io.Writer) bool {
 	if runtime.GOOS != "darwin" {
-		return
+		return true
 	}
 	executable, err := os.Executable()
 	if err != nil {
-		return
+		return true
 	}
 	bundle, ok := serverbundle.Enclosing(executable)
 	if !ok {
-		return
+		return true
 	}
 	paths, err := apphome.Resolve("")
 	if err != nil {
-		return
+		fmt.Fprintf(stderr, "kit: %v\n", err)
+		return false
 	}
 	if serverbundle.InHome(bundle, paths) {
 		startedInstalled = true
-		return
+		return true
 	}
 	installer := serverbundle.Installer{Verify: serverbundle.VerifyDeveloperID}
 	if _, err := installer.Install(ctx, paths, bundle); err != nil {
 		fmt.Fprintf(stderr, "kit: install Kit Server %s: %v\n", bundle.Version, err)
-		return
+		return false
 	}
 	installed, err := serverbundle.Inspect(paths)
 	if err != nil {
 		fmt.Fprintf(stderr, "kit: %v\n", err)
-		return
+		return false
 	}
 	target := installed.Current
 	if target == nil {
 		target = installed.Next()
 	}
 	if target == nil {
-		return
+		fmt.Fprintf(stderr, "kit: no Kit Server is installed in %s\n", paths.Home)
+		return false
 	}
 	runInstead(target.Executable(), stderr)
+	return false
 }
 
 // startedInstalled records whether this process started as a version
