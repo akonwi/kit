@@ -41,8 +41,8 @@ is also the server. This decision follows its model.
 
 `Kit.app/Contents/Helpers/Server.kit` is a helper bundle:
 
-- `Contents/MacOS/kit` is the release `kit` executable, the same build of
-  `apps/cli` that the CLI release publishes for `darwin_arm64`.
+- `Contents/MacOS/kit` is the `kit` executable the CLI release publishes
+  for `darwin_arm64`, unchanged except for its signature.
 - Its `Info.plist` names the bundle identifier `com.akonwi.kit.server`, the
   name **Kit Server**, `LSUIElement`, the release version and source commit,
   and the privacy usage descriptions that programs run by sessions can
@@ -307,20 +307,26 @@ newest `vX.Y.Z` tag at or before the app's release commit. That is usually
 the CLI release cut from the same commit. An app release without a new CLI
 release includes the same `kit` as the app release before it.
 
-Packaging builds Kit Server from that tag's commit, in a checkout of its
-own, with the same Ard, Go, Bun, and CGO toolchain as the release workflow,
-targeting macOS 15. The included `kit` therefore has the version and commit
-of the published CLI release. Server.kit's `Info.plist` carries that version
-and commit, and Kit.app's carries the included version as
-`KitServerVersion`. App release notes name the included Kit version.
+Packaging downloads that release's `kit_vX.Y.Z_darwin_arm64.tar.gz` and
+checks it against the SHA-256 digest GitHub reports for the asset. It fails
+when GitHub can't be reached or the asset is missing, and never builds `kit`
+itself, so the app includes exactly the `kit` that every other installation
+of that release runs. It then signs the executable again with Kit's Developer
+ID, the hardened runtime, and Kit Server's entitlements. Server.kit's
+`Info.plist` carries that version and commit, and Kit.app's carries the
+included version as `KitServerVersion`. App release notes name the included
+Kit version.
 Packaging refuses to build unless all of these hold:
 
+- the CLI release includes Kit Server support, so its `kit` installs and
+  runs itself as Kit Server;
 - the included `kit` reports `kit X.Y.Z (<tag commit>)` and names no channel;
 - the included `kit` speaks the app's session protocol, so an app never
   ships a server it can't use: a protocol change reaches the app only after
   a CLI release carries it;
 - the nested bundle and the app verify with Kit's Developer ID, hardened
-  runtime, and the expected entitlements.
+  runtime, and the expected entitlements, and after notarization Gatekeeper
+  accepts both the nested bundle and a quarantined copy of it.
 
 The app still carries no other nested code.
 
@@ -333,7 +339,9 @@ formula in any order while they move over.
 A Kit Dev bundled to a channel includes a Kit Server built for the same
 channel. It installs and starts that server in the channel's home, under
 that home's own launchd label. An unchanneled Kit Dev includes no Kit Server,
-and it never installs, starts, stops, or restarts a server.
+and it never installs, starts, stops, or restarts a server. A Kit Server
+that names a channel is never installed into `~/.kit`, whatever version it
+reports.
 
 ## Consequences
 
@@ -350,7 +358,7 @@ and it never installs, starts, stops, or restarts a server.
   so tool behavior no longer depends on which terminal started the server.
 - Kit.app grows by about 65 MB. Each installed home keeps one or two server
   versions of about 65 MB each.
-- Packaging the app requires the CLI toolchain and a published CLI release
+- Packaging the app requires a published CLI release
   that speaks the app's protocol. The two keep independent versions and
   release cadences.
 - The session API gains a shutdown-if-idle operation, and an activity count

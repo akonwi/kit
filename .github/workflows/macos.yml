@@ -1,7 +1,7 @@
 name: macOS
 on:
   pull_request:
-    paths: ['apps/macos/**', 'apps/apple/**', 'api/kit-session.openapi.json', 'api/contract/**', 'internal/version/**', 'assets/kit/**', 'testdata/mermaid/**', '.github/workflows/macos.yml', '.github/actions/setup-ghostty/**']
+    paths: ['apps/macos/**', 'apps/apple/**', 'api/kit-session.openapi.json', 'api/contract/**', 'internal/version/**', 'internal/serverbundle/**', 'internal/apphome/**', 'apps/cli/ffi/cli/**', 'assets/kit/**', 'testdata/mermaid/**', '.github/workflows/macos.yml', '.github/actions/setup-ghostty/**']
 # The checks are independent, so they run as parallel jobs. Each restores
 # libghostty itself; after a pin change, each builds it until one saves it.
 jobs:
@@ -22,7 +22,7 @@ jobs:
         run: xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath .build/xcode -skipPackagePluginValidation test
       - name: Validate app packaging scripts
         run: |
-          for script in build_and_run build_ghosttykit check_terminal_bundle package_app; do
+          for script in build_and_run build_ghosttykit check_included_kit check_terminal_bundle include_kit package_app; do
             bash -n "apps/macos/script/$script.sh"
           done
 
@@ -49,6 +49,11 @@ jobs:
           KIT_MACOS_RELEASE_BUILD: '1'
           KIT_MACOS_APP_VERSION: 0.4.0
           KIT_MACOS_SOURCE_COMMIT: ${{ github.sha }}
+          # Includes the newest CLI release merged into this commit (ADR 0076).
+          # Staging only warns when that release predates Kit Server or speaks
+          # another protocol; package_app.sh refuses both.
+          KIT_MACOS_STAGING_KIT: '1'
+          GH_TOKEN: ${{ github.token }}
         run: |
           KIT_MACOS_APP_BUILD="$(git rev-list --count HEAD)" apps/macos/script/build_and_run.sh --build
           test "$(lipo -archs "$KIT_MACOS_APP_BUNDLE/Contents/MacOS/Kit")" = arm64
@@ -61,3 +66,45 @@ jobs:
           test ! -e "$KIT_MACOS_APP_BUNDLE/Contents/Resources/KitDev.icns"
           apps/macos/script/check_terminal_bundle.sh "$KIT_MACOS_APP_BUNDLE" \
             apps/macos/.build/xcode/Build/Products/Release/Kit.dSYM
+          # Kit Server is the published kit of the release it names, and serves.
+          server="$KIT_MACOS_APP_BUNDLE/Contents/Helpers/Server.kit"
+          version="$(/usr/libexec/PlistBuddy -c 'Print :KitServerVersion' "$KIT_MACOS_APP_BUNDLE/Contents/Info.plist")"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$server/Contents/Info.plist")" = "$version"
+          protocol="$(git show "v$version:api/kit-session.openapi.json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["info"]["version"])')"
+          apps/macos/script/check_included_kit.sh "$KIT_MACOS_APP_BUNDLE" "kit $version ($(git rev-parse "v$version^{commit}"))" "$protocol"
+          signature="$(codesign --display --verbose=4 "$server" 2>&1)"
+          [[ "$signature" == *'flags=0x10002(adhoc,runtime)'* ]]
+          codesign --verify --deep --strict "$KIT_MACOS_APP_BUNDLE"
+
+  # A channel's Kit Dev includes kit built for that channel, which installs
+  # only in the channel's home and never into ~/.kit (ADR 0076).
+  channel-bundle:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/cli/go.mod
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            apps/cli/go.sum
+      - uses: ./.github/actions/setup-ard
+      - uses: ./.github/actions/setup-web
+      - name: Include and check a channel's Kit Server
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Kit Dev.app"
+          mkdir -p "$app/Contents"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleIdentifier string com.akonwi.kit.dev' "$app/Contents/Info.plist"
+          apps/macos/script/include_kit.sh --channel "$app" ci 1
+          kit="$app/Contents/Helpers/Server.kit/Contents/MacOS/kit"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :KitChannel' "$app/Contents/Helpers/Server.kit/Contents/Info.plist")" = ci
+          user="$RUNNER_TEMP/user"
+          mkdir -p "$user"
+          # Its own home takes it.
+          env -u KIT_HOME HOME="$user" "$kit" version
+          test -d "$user/.local/state/kit/ci/home/server/Versions/dev-1"
+          # ~/.kit never does, even when named explicitly.
+          HOME="$user" KIT_HOME="$user/.kit" "$kit" version
+          test ! -e "$user/.kit/server"

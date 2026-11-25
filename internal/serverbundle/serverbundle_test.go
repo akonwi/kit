@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/akonwi/kit/internal/apphome"
@@ -194,6 +195,37 @@ func TestADevelopmentBuildReplacesAnotherButNeverEntersTheDefaultHome(t *testing
 	}
 	if _, err := os.Stat(production.Server); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the refused install touched %s: %v", production.Server, err)
+	}
+}
+
+func TestAChannelBuildNeverEntersTheDefaultHomeWhateverItsVersion(t *testing.T) {
+	ctx := context.Background()
+	user := t.TempDir()
+	t.Setenv("HOME", user)
+	production := apphome.FromHome(filepath.Join(user, apphome.DefaultDirectory))
+	// A channel bundle stamped with a release-looking version.
+	path := filepath.Join(t.TempDir(), "Kit Dev.app", "Contents", "Helpers", "Server.kit")
+	makeBundle(t, path, Identifier, "0.99.0", "1")
+	info := filepath.Join(path, "Contents", "Info.plist")
+	data, err := os.ReadFile(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(info, []byte(strings.Replace(string(data), "<dict>\n", "<dict>\n<key>KitChannel</key><string>ci</string>\n", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := Read(path)
+	if err != nil || bundle.Channel != "ci" {
+		t.Fatalf("Read() = %+v, %v; want channel ci", bundle, err)
+	}
+	if installed, err := (Installer{}).Install(ctx, production, bundle); err == nil || installed {
+		t.Fatalf("a channel build entered the default home: %v, %v", installed, err)
+	}
+	if _, err := os.Stat(production.Server); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the refused install touched %s: %v", production.Server, err)
+	}
+	if installed, err := (Installer{}).Install(ctx, testHome(t), bundle); err != nil || !installed {
+		t.Fatalf("a channel build in its own home = %v, %v", installed, err)
 	}
 }
 

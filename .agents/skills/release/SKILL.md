@@ -172,8 +172,11 @@ stable steps, including Homebrew.
 
 ## Native macOS app release (`macos-vX.Y.Z`)
 
-The app is a regular Apple Silicon, macOS 15+ release with a separate external
-Kit server. Follow [ADR 0029](../../../docs/adrs/0029-distribute-native-macos-app-separately.md)
+The app is a regular Apple Silicon, macOS 15+ release that includes Kit
+Server: the published `kit` of one CLI release, in
+`Kit.app/Contents/Helpers/Server.kit`. Follow
+[ADR 0029](../../../docs/adrs/0029-distribute-native-macos-app-separately.md),
+[ADR 0076](../../../docs/adrs/0076-include-the-kit-server-in-the-macos-app.md),
 and [`apps/macos/README.md`](../../../apps/macos/README.md). The app release is **manual**:
 `.github/workflows/macos.yml` builds a non-distributable PR staging app; it
 does not sign, notarize, tag, or publish an app.
@@ -182,13 +185,18 @@ does not sign, notarize, tag, or publish an app.
    releases. Release only from reviewed, committed `main`. Choose the app's own
    `X.Y.Z` version (starting at `0.1.0`), not the CLI version. Review app changes
    since the previous `macos-v*` tag and ensure the source-derived
-   `CFBundleVersion` build number increases. Check the generated wire protocol
-   against the server's session protocol; any server on the same protocol is
-   compatible, so do not require one exact CLI release. Changes to the protocol
-   or compatibility policy require explicit review.
+   `CFBundleVersion` build number increases. Identify the included CLI
+   release: the newest stable `vX.Y.Z` tag merged into the release commit. It
+   must be published, at least `MIN_KIT` in `apps/macos/script/include_kit.sh`
+   (the first CLI release with Kit Server support), and speak the app's
+   session protocol. The app includes exactly that CLI release. When main
+   carries CLI changes or a protocol change that no CLI release has, release
+   the CLI first; the first app release that includes Kit Server must follow
+   the CLI release that reaches `MIN_KIT`. Changes to the protocol or
+   compatibility policy require explicit review.
 2. Prepare curated, version-matched app notes for the reviewed release commit
    before tagging. Include its full source SHA, supported macOS/architecture,
-   external-server requirement, protocol compatibility, manual
+   the included Kit version, protocol compatibility, manual
    install/update path, Cask status, and material limitations or skipped checks.
    The app release is manual: supply the finalized notes to `gh release create`
    with `--notes-file`; no workflow reads a tracked app notes file. If committing
@@ -203,8 +211,10 @@ does not sign, notarize, tag, or publish an app.
      -derivedDataPath .build/xcode -skipPackagePluginValidation test
    ```
    Run the arm64 Release staging build and check its architecture, bundle
-   version/build, source commit, client-release identity, and fixture exclusion
-   as in `.github/workflows/macos.yml`. This staging app is ad-hoc signed and
+   version/build, source commit, client-release identity, fixture exclusion,
+   and included Kit Server (`KitServerVersion`, `check_included_kit.sh` with
+   the protocol) as in `.github/workflows/macos.yml`, without
+   `KIT_MACOS_STAGING_KIT`, so it refuses what a release would. This staging app is ad-hoc signed and
    must **not** be published. Do not start, replace, or restart a production
    daemon to run compatibility checks; use an isolated `KIT_HOME` when a
    development server or database is needed.
@@ -216,14 +226,23 @@ does not sign, notarize, tag, or publish an app.
      KIT_NOTARY_KEYCHAIN_PROFILE=kit \
      apps/macos/script/package_app.sh macos-vX.Y.Z
    ```
-   The script builds arm64 Release, signs with hardened runtime, notarizes,
-   staples, assesses Gatekeeper, and creates
+   The script needs GitHub access: it downloads the included CLI release's
+   `kit_vX.Y.Z_darwin_arm64.tar.gz` and checks it against the digest GitHub
+   reports, and fails rather than building `kit` when it can't. It builds
+   arm64 Release, signs Kit Server and then the app with hardened runtime,
+   runs the included server in a temporary Kit home to check its protocol,
+   notarizes, staples, assesses Gatekeeper for the app, Kit Server, and a
+   quarantined copy of Kit Server, prints the included Kit version, and
+   creates
    `apps/macos/dist/releases/kit_macos-vX.Y.Z_darwin_arm64.zip` and `.sha256`.
    It refuses dirty or untagged source; never publish the ad-hoc development
    bundle or expose keychain credentials in notes or logs.
 5. Verify the ZIP checksum, extract it outside the checkout, and inspect the
    app's architecture, source commit, bundle version/build,
-   Developer ID signature, stapled ticket, and Gatekeeper assessment. Exercise
+   Developer ID signature, stapled ticket, and Gatekeeper assessment. Inspect
+   `Contents/Helpers/Server.kit` too: its Developer ID signature, hardened
+   runtime and entitlements, `spctl` assessment, and that its `kit version`
+   under a temporary `KIT_HOME` names the included CLI release and commit. Exercise
    the installed artifact against a compatible running server and check
    incompatible-server recovery without altering that server. For upgrades,
    verify retained settings, drafts, and window restoration. Do not claim

@@ -55,6 +55,9 @@ type Bundle struct {
 	Build string
 	// Commit is the source commit of its kit, KitSourceCommit, or empty.
 	Commit string
+	// Channel is the Kit home channel its kit is bound to, KitChannel, or
+	// empty for a release.
+	Channel string
 }
 
 // Executable is the bundle's kit executable.
@@ -126,7 +129,7 @@ func Read(path string) (Bundle, error) {
 	if info["CFBundleIdentifier"] != Identifier {
 		return Bundle{}, fmt.Errorf("%s isn't a Kit Server bundle", path)
 	}
-	bundle := Bundle{Path: path, Version: info["CFBundleShortVersionString"], Build: info["CFBundleVersion"], Commit: info["KitSourceCommit"]}
+	bundle := Bundle{Path: path, Version: info["CFBundleShortVersionString"], Build: info["CFBundleVersion"], Commit: info["KitSourceCommit"], Channel: info["KitChannel"]}
 	if bundle.Version == "" {
 		return Bundle{}, fmt.Errorf("%s has no version", path)
 	}
@@ -243,7 +246,7 @@ func (in Installer) Install(ctx context.Context, paths apphome.Paths, source Bun
 	if runtime.GOOS != "darwin" {
 		return false, errors.New("Kit Server bundles are installed only on macOS")
 	}
-	if _, release := source.Release(); !release && isDefaultHome(paths.Home) {
+	if _, release := source.Release(); (!release || source.Channel != "") && isDefaultHome(paths.Home) {
 		return false, fmt.Errorf("a development Kit Server (%s) is never installed into %s", source.Version, paths.Home)
 	}
 	unlock, err := lock(ctx, paths)

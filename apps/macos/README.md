@@ -46,7 +46,11 @@ KIT_MACOS_CHANNEL=dev apps/macos/script/build_and_run.sh --verify
 
 The bundle then uses `~/.local/state/kit/dev/home` instead of `~/.kit`
 ([ADR 0047](../../docs/adrs/0047-give-development-builds-an-isolated-kit-home.md)),
-and needs a daemon running in that home. Without a channel it uses `~/.kit`. It never starts a daemon or reads a separate legacy home. There is
+and needs a daemon running in that home. A channel's bundle also includes Kit
+Server in `Contents/Helpers/Server.kit`: `kit` built from this checkout for
+that channel, which installs only in the channel's home and never in `~/.kit`
+([ADR 0076](../../docs/adrs/0076-include-the-kit-server-in-the-macos-app.md)).
+Building it needs Go, the pinned Ard on `PATH`, and Bun, as `apps/cli` does. Without a channel it uses `~/.kit`. It never starts a daemon or reads a separate legacy home. There is
 no demo launch mode or packaged private transcript data.
 
 ## Apple Silicon app release
@@ -85,8 +89,11 @@ apps/macos/script/package_app.sh macos-vX.Y.Z
 
 Run it only from a clean checkout at the reviewed `macos-vX.Y.Z` tag; the
 initial app version was `0.1.0`. The script builds arm64 Release, stamps app
-version, source-derived build number, and source commit; signs with
-hardened runtime; notarizes and staples the app; checks Gatekeeper; and writes
+version, source-derived build number, and source commit; includes Kit Server,
+the published `kit` of the newest CLI release merged into that commit
+(`script/include_kit.sh`, checked against GitHub's digest for the asset);
+signs Kit Server and then the app with hardened runtime; notarizes and
+staples the app; checks Gatekeeper for the app and Kit Server; and writes
 `apps/macos/dist/releases/kit_macos-vX.Y.Z_darwin_arm64.zip` plus its SHA-256
 file. It fails if required credentials are missing. The development
 `build_and_run.sh` remains ad-hoc signed by default; **never publish its output**.

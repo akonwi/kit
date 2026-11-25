@@ -130,8 +130,23 @@ $dev_home_entry
 <key>NSSpeechRecognitionUsageDescription</key><string>Kit turns what you dictate into text on this Mac, and a program running in a Kit terminal may ask to use speech recognition.</string>
 </dict></plist>
 PLIST
-# Seal the assembled development bundle after replacing its executable/resources.
-codesign --force --deep --sign - "$APP_BUNDLE"
+# Kit Server (ADR 0076): a release includes the published CLI release merged
+# into its commit, a channel build includes kit built for its channel, and an
+# unchanneled Kit Dev includes none, so it never installs or starts a server.
+rm -rf "$APP_BUNDLE/Contents/Helpers"
+if [[ "${KIT_MACOS_RELEASE_BUILD:-0}" == 1 ]]; then
+  "$APP_ROOT/script/include_kit.sh" --release "$APP_BUNDLE" "${APP_COMMIT:-$(git -C "$APP_ROOT" rev-parse HEAD)}" "$APP_BUILD" >/dev/null
+elif [[ -n "$CHANNEL" ]]; then
+  "$APP_ROOT/script/include_kit.sh" --channel "$APP_BUNDLE" "$CHANNEL" "$APP_BUILD" >/dev/null
+fi
+# Seal the assembled development bundle after replacing its executable and
+# resources, inside out; include_kit.sh signed Kit Server with its own
+# entitlements and the hardened runtime, which --deep would drop.
+for resource in "$APP_BUNDLE/Contents/Resources/"*.bundle; do
+  [[ -d "$resource" ]] && codesign --force --sign - "$resource"
+done
+codesign --force --sign - "$APP_BUNDLE"
+codesign --verify --deep --strict "$APP_BUNDLE"
 if [[ -n "$DEV_HOME" ]]; then echo "Kit home: $DEV_HOME (channel $CHANNEL)" >&2; fi
 if [[ "$MODE" == --build ]]; then echo "$APP_BUNDLE"; exit; fi
 /usr/bin/open -n "$APP_BUNDLE"
