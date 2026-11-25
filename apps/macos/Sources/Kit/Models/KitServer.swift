@@ -224,9 +224,12 @@ struct LiveKitServerCommands: KitServerCommands {
 /// seconds it is asked to stop, then killed; a run that still hasn't ended,
 /// such as one whose pipes a child holds open, ends without its output soon
 /// after. Cancelling the task stops it the same way. `output` receives what
-/// it prints, as it prints it. Nothing waits on Swift's cooperative pool.
+/// it prints, as it prints it. With `outputFile`, what it prints goes to
+/// that file instead, and the run ends when it exits, even while a process
+/// it started keeps the file open. Nothing waits on Swift's cooperative pool.
 func runProcess(_ executable: URL, _ arguments: [String], environment: [String: String],
                 directory: URL? = nil, timeout: TimeInterval, grace: TimeInterval = 5,
+                outputFile: URL? = nil,
                 output: (@Sendable (String) -> Void)? = nil) async throws -> LiveKitServerCommands.Result {
     let process = Process()
     process.executableURL = executable
@@ -234,10 +237,21 @@ func runProcess(_ executable: URL, _ arguments: [String], environment: [String: 
     process.environment = environment
     if let directory { process.currentDirectoryURL = directory }
     process.standardInput = FileHandle.nullDevice
-    let stdout = Pipe(), stderr = Pipe()
-    process.standardOutput = stdout
-    process.standardError = stderr
-    let run = ProcessRun(process: process, stdout: stdout, stderr: stderr, grace: grace, printed: output)
+    let run: ProcessRun
+    if let outputFile {
+        guard FileManager.default.createFile(atPath: outputFile.path, contents: nil),
+              let file = try? FileHandle(forWritingTo: outputFile) else {
+            throw KitServerCommandError(message: "Kit couldn’t create \(outputFile.path)")
+        }
+        process.standardOutput = file
+        process.standardError = file
+        run = ProcessRun(process: process, stdout: nil, stderr: nil, grace: grace, printed: nil)
+    } else {
+        let stdout = Pipe(), stderr = Pipe()
+        process.standardOutput = stdout
+        process.standardError = stderr
+        run = ProcessRun(process: process, stdout: stdout, stderr: stderr, grace: grace, printed: output)
+    }
     return try await withTaskCancellationHandler {
         try await withCheckedThrowingContinuation { continuation in
             run.start(timeout: timeout, continuation: continuation)
@@ -248,13 +262,13 @@ func runProcess(_ executable: URL, _ arguments: [String], environment: [String: 
 }
 
 /// One run of a process: it collects output and resumes its continuation
-/// exactly once, when the process has exited and both pipes have ended, or
-/// when stopping it has taken too long.
+/// exactly once, when the process has exited and its pipes, if any, have
+/// ended, or when stopping it has taken too long.
 private final class ProcessRun: @unchecked Sendable {
     private let lock = NSLock()
     private let process: Process
-    private let stdout: Pipe
-    private let stderr: Pipe
+    private let stdout: Pipe?
+    private let stderr: Pipe?
     private var output = Data(), errors = Data()
     private var outputEnded = false, errorsEnded = false, exited = false, stopping = false
     private var continuation: CheckedContinuation<LiveKitServerCommands.Result, Error>?
@@ -264,8 +278,9 @@ private final class ProcessRun: @unchecked Sendable {
     private let grace: TimeInterval
     private let printed: (@Sendable (String) -> Void)?
 
-    init(process: Process, stdout: Pipe, stderr: Pipe, grace: TimeInterval, printed: (@Sendable (String) -> Void)?) {
+    init(process: Process, stdout: Pipe?, stderr: Pipe?, grace: TimeInterval, printed: (@Sendable (String) -> Void)?) {
         (self.process, self.stdout, self.stderr, self.grace, self.printed) = (process, stdout, stderr, grace, printed)
+        (outputEnded, errorsEnded) = (stdout == nil, stderr == nil)
     }
 
     func start(timeout: TimeInterval, continuation: CheckedContinuation<LiveKitServerCommands.Result, Error>) {
@@ -278,8 +293,8 @@ private final class ProcessRun: @unchecked Sendable {
             finish(.failure(CancellationError()))
             return
         }
-        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in self?.read(handle, errors: false) }
-        stderr.fileHandleForReading.readabilityHandler = { [weak self] handle in self?.read(handle, errors: true) }
+        stdout?.fileHandleForReading.readabilityHandler = { [weak self] handle in self?.read(handle, errors: false) }
+        stderr?.fileHandleForReading.readabilityHandler = { [weak self] handle in self?.read(handle, errors: true) }
         process.terminationHandler = { [weak self] _ in self?.update { $0.exited = true } }
         do {
             try process.run()
@@ -304,7 +319,9 @@ private final class ProcessRun: @unchecked Sendable {
             guard let self else { return }
             if self.process.isRunning { kill(self.process.processIdentifier, SIGKILL) }
             DispatchQueue.global().asyncAfter(deadline: .now() + self.grace) { [weak self] in
-                self?.finish(.failure(KitServerCommandError(message: "kit didn’t finish in time")))
+                guard let self else { return }
+                let name = self.process.executableURL?.lastPathComponent ?? "kit"
+                self.finish(.failure(KitServerCommandError(message: "\(name) didn’t finish in time")))
             }
         }
     }
@@ -340,8 +357,8 @@ private final class ProcessRun: @unchecked Sendable {
             defer { self.continuation = nil }
             return self.continuation
         }) else { return }
-        stdout.fileHandleForReading.readabilityHandler = nil
-        stderr.fileHandleForReading.readabilityHandler = nil
+        stdout?.fileHandleForReading.readabilityHandler = nil
+        stderr?.fileHandleForReading.readabilityHandler = nil
         continuation.resume(with: result)
     }
 }

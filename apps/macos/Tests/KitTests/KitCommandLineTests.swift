@@ -153,6 +153,32 @@ struct KitCommandFindingTests {
     }
 }
 
+extension KitCommandFindingTests {
+    @Test func aProcessAnRcFileLeavesRunningDoesntHoldUpTheCheck() async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let shell = mac.root.appendingPathComponent("fake-shell")
+        try FakeMac.executable(shell, "#!/bin/sh\n(sleep 4) &\nPATH=/fake/bin; export PATH\neval \"$4\"\n")
+        let started = Date()
+
+        let environment = try await LoginShell(shell: shell, directory: mac.userHome, environment: [:], timeout: 10).read()
+
+        #expect(environment["PATH"] == "/fake/bin")
+        #expect(Date().timeIntervalSince(started) < 3)
+    }
+
+    @Test func aShellThatFailsSaysHowWithTheLastLineItPrinted() async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let shell = mac.root.appendingPathComponent("zsh")
+        try FakeMac.executable(shell, "#!/bin/sh\necho 'zsh: no such file: ~/.zshrc.local' >&2\nexit 1\n")
+
+        await #expect(throws: KitServerCommandError(message: "zsh exited with status 1: zsh: no such file: ~/.zshrc.local")) {
+            try await LoginShell(shell: shell, directory: mac.userHome, environment: [:]).read()
+        }
+    }
+}
+
 struct KitCommandPlanTests {
     private let zsh = URL(fileURLWithPath: "/bin/zsh")
 

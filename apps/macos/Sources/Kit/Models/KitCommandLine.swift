@@ -481,10 +481,15 @@ struct LoginShell: Sendable {
         guard !target.path.contains("'"), !target.path.contains("\n") else {
             throw KitServerCommandError(message: "\(folder.path) can’t be quoted for a shell")
         }
+        // What rc files print goes to a file, so a process one starts
+        // that keeps it open doesn't keep the check waiting.
+        let printed = folder.appendingPathComponent("printed")
         let result = try await runProcess(shell, ["-l", "-i", "-c", "/usr/bin/env -0 > '\(target.path)'"],
-                                          environment: environment, directory: directory, timeout: timeout, grace: 2)
+                                          environment: environment, directory: directory, timeout: timeout, grace: 2,
+                                          outputFile: printed)
         guard result.status == 0 else {
-            let line = result.stderr.split(whereSeparator: \.isNewline).last.map(String.init) ?? ""
+            let output = (try? String(contentsOf: printed, encoding: .utf8)) ?? ""
+            let line = output.split(whereSeparator: \.isNewline).last.map(String.init) ?? ""
             throw KitServerCommandError(message: "\(shell.lastPathComponent) exited with status \(result.status)"
                                         + (line.isEmpty ? "" : ": \(line)"))
         }
