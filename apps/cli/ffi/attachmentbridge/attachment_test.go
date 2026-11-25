@@ -35,6 +35,9 @@ func TestDecodeScalesDownKeepingProportions(t *testing.T) {
 	if pixels.Width != 100 || pixels.Height != 25 || len(pixels.RGBA) != 100*25*4 {
 		t.Fatalf("scaled to %dx%d with %d bytes", pixels.Width, pixels.Height, len(pixels.RGBA))
 	}
+	if pixels.SourceWidth != 400 || pixels.SourceHeight != 100 {
+		t.Fatalf("source = %dx%d, want 400x100", pixels.SourceWidth, pixels.SourceHeight)
+	}
 	if got := pixels.RGBA[:4]; !bytes.Equal(got, []byte{255, 0, 0, 255}) {
 		t.Fatalf("first pixel = %v", got)
 	}

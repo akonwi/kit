@@ -7,7 +7,7 @@ func TestShowsImage(t *testing.T) {
 	details := `{"presentation":"transcript-image","attachmentId":"attachment_1","filename":"home.png",` +
 		`"mediaType":"image/png","width":800,"height":600,"caption":" Home "}`
 	call := Call{Name: "show_image", Arguments: `{"path":"home.png"}`}
-	if got := ShowsImage(call, Result{Succeeded: true, Details: details}); got != (ShownImage{AttachmentID: "attachment_1", Filename: "home.png", Caption: "Home"}) {
+	if got := ShowsImage(call, Result{Succeeded: true, Details: details}); got != (ShownImage{AttachmentID: "attachment_1", Filename: "home.png", Caption: "Home", Width: 800, Height: 600}) {
 		t.Fatalf("ShowsImage() = %+v", got)
 	}
 	for name, test := range map[string]struct {

@@ -8,6 +8,7 @@ use cooper/ui
 use go:kit/ffi/sessionbridge
 use kit/tui/attachments
 use kit/tui/comment_regions
+use kit/tui/image_gallery
 use kit/tui/image_preview
 use kit/tui/theme
 use kit/tui/transcript
@@ -21,12 +22,11 @@ struct Model {
   history: transcript_pane::History,
   // Earlier-page requests the pane made while the owner was idle.
   requests: Int,
-  // The expanded image, its loaded previews, and the images toggled and
-  // opened, in order.
-  expanded: Str,
+  // Loaded images by attachment ID, at any size; the images opened in the
+  // viewer ("id@index") and retried, in order.
   previews: [Str: image_preview::Preview],
-  toggled: [Str],
-  opened: [Str],
+  viewed: [Str],
+  retried: [Str],
   // Bash rows whose output is folded.
   folded: [Str: Bool],
   // Plugin messages shown in full, by turn ID.
@@ -37,7 +37,7 @@ struct Model {
   selected_tool: Str,
   // Tool rows whose output is shown.
   open_output: [Str: Bool],
-  // Images whose previews were requested for showing, in order.
+  // What each holder last showed: "holder size: ids", in order.
   requested: [Str],
   // Whether the conversation has a turn in progress.
   turn_active: Bool,
@@ -92,19 +92,23 @@ impl cui::Component for Host {
         messages: self.model.messages,
         control: self.model.control,
         history: self.model.history,
-        images: transcript_pane::Images{
-          expanded: self.model.expanded,
-          preview: fn(id: Str) image_preview::Preview? {
+        images: image_gallery::Images{
+          preview: fn(id: Str, size: image_preview::Size) image_preview::Preview? {
             self.model.previews.get(id)
           },
-          toggle: fn(id: Str) {
-            self.model.toggled.push(id)
+          show: fn(holder: Str, size: image_preview::Size, ids: [Str]) {
+            let tag = match size {
+              image_preview::Size::preview => "preview",
+              image_preview::Size::tile => "tile",
+              image_preview::Size::full => "full",
+            }
+            self.model.requested.push("{holder} {tag}: {strings::Join(ids, ",")}")
           },
-          open: fn(id: Str) {
-            self.model.opened.push(id)
+          view: fn(items: [image_gallery::Item], index: Int) {
+            self.model.viewed.push("{items.at(index).expect("viewed").attachment_id}@{index}")
           },
-          request: fn(id: Str) {
-            self.model.requested.push(id)
+          retry: fn(id: Str) {
+            self.model.retried.push(id)
           },
         },
         bash: transcript_pane::Bash{
@@ -261,10 +265,9 @@ fn render(count: Int) [Str] {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -295,10 +298,9 @@ test fn an_optimistic_user_message_replaces_the_empty_transcript_immediately() V
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -363,10 +365,9 @@ test fn pending_assistant_prose_is_revealed_only_after_completion() Void!Str {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -439,10 +440,9 @@ test fn virtual_list_updates_report_when_the_latest_message_leaves_view() Void!S
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -496,10 +496,9 @@ test fn a_transcript_at_its_end_follows_new_messages() Void!Str {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -559,10 +558,9 @@ test fn sticky_tail_follows_markdown_height_changes_and_resize() Void!Str {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -625,10 +623,9 @@ test fn scrolled_transcript_preserves_its_keyed_reading_anchor_during_reflow() V
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -693,10 +690,9 @@ test fn markdown_selection_survives_transcript_reflow() Void!Str {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -747,10 +743,9 @@ test fn selected_transcript_row_remains_retained_when_height_growth_moves_it_off
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -814,10 +809,9 @@ test fn the_latest_control_returns_a_scrolled_transcript_to_its_tail() Void!Str 
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -875,10 +869,9 @@ test fn a_new_attachment_scope_remounts_the_transcript_at_its_tail() Void!Str {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -964,10 +957,9 @@ test fn attaching_opens_a_tall_final_reply_at_its_start() Void!Str {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -1005,10 +997,9 @@ test fn a_tall_reply_arriving_at_the_end_opens_at_its_start() Void!Str {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -1050,10 +1041,9 @@ test fn a_reply_that_fits_keeps_following_the_end() Void!Str {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -1095,10 +1085,9 @@ test fn a_tall_reply_arriving_while_scrolled_away_leaves_the_view_alone() Void!S
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -1142,10 +1131,9 @@ test fn a_tall_prompt_follows_the_end() Void!Str {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -1231,10 +1219,9 @@ test fn a_first_page_too_short_to_fill_the_view_loads_earlier_history() Void!Str
     control: transcript_pane::control(),
     history: more_history(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -1278,10 +1265,9 @@ test fn earlier_history_loads_within_forty_rows_of_the_top() Void!Str {
     control: transcript_pane::control(),
     history: more_history(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -1323,10 +1309,9 @@ test fn a_prepended_page_keeps_the_reading_position() Void!Str {
     control: transcript_pane::control(),
     history: more_history(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -1383,10 +1368,9 @@ test fn a_failed_page_pauses_loading_until_retried() Void!Str {
       failure: "connection refused",
     },
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -1424,10 +1408,9 @@ test fn a_page_prepended_at_the_very_top_keeps_the_oldest_message_in_place() Voi
       failure: "",
     },
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -1474,7 +1457,7 @@ test fn a_page_prepended_at_the_very_top_keeps_the_oldest_message_in_place() Voi
   )
 }
 
-test fn user_messages_list_their_attachments_inside_the_wash() Void!Str {
+test fn user_messages_list_their_files_inside_the_wash() Void!Str {
   let terminal = headless::new(30, 11)
   defer terminal.destroy()
   let app = cooper::App{context: terminal.context, root: terminal.root}
@@ -1482,8 +1465,8 @@ test fn user_messages_list_their_attachments_inside_the_wash() Void!Str {
   with_text.attachments = [
     transcript::Attachment{
       id: "attachment-1",
-      image: true,
-      filename: "shot.png",
+      image: false,
+      filename: "shot.log",
     },
     transcript::Attachment{
       id: "attachment-2",
@@ -1505,10 +1488,9 @@ test fn user_messages_list_their_attachments_inside_the_wash() Void!Str {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -1532,7 +1514,7 @@ test fn user_messages_list_their_attachments_inside_the_wash() Void!Str {
       " ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄ │",
       "   look at these             ┃",
       "                             ┃",
-      "   📎 shot.png               ┃",
+      "   📎 shot.log               ┃",
       "   📎 notes.txt              ┃",
       " ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ┃",
       "                             ┃",
@@ -1575,6 +1557,25 @@ fn image_message() transcript::Message {
   message.*
 }
 
+// A solid red image of this many pixels.
+fn red_image(width: Int, height: Int) image_preview::Preview {
+  let bytes = &mut List::new<Byte>()
+  mut index = 0
+  while index < width * height {
+    bytes.push(Byte::from(255))
+    bytes.push(Byte::from(0))
+    bytes.push(Byte::from(0))
+    bytes.push(Byte::from(255))
+    index =+ 1
+  }
+  image_preview::ready(
+    ui::image_rgba(width, height, bytes.*, Maybe::new<ui::Color>()),
+    width,
+    height,
+    width * height * 4,
+  )
+}
+
 fn red_preview() image_preview::Preview {
   let bytes = &mut List::new<Byte>()
   mut index = 0
@@ -1585,90 +1586,42 @@ fn red_preview() image_preview::Preview {
     bytes.push(Byte::from(255))
     index =+ 1
   }
-  image_preview::Preview{
-    stage: image_preview::Stage::ready,
-    image: Maybe::new(ui::image_rgba(8, 4, bytes.*, Maybe::new<ui::Color>())),
-    failure: "",
-  }
+  image_preview::ready(ui::image_rgba(8, 4, bytes.*, Maybe::new<ui::Color>()), 8, 4, 128)
 }
 
-test fn an_expanded_image_shows_its_preview_below_its_row() Void!Str {
-  let terminal = headless::new(40, 18)
+test fn a_message_with_several_images_shows_them_as_a_filmstrip_in_its_wash() Void!Str {
+  let terminal = headless::new(60, 12)
   defer terminal.destroy()
-  let app = cooper::App{context: terminal.context, root: terminal.root}
-  let model = &mut Model{
-    messages: [image_message()],
-    scope_id: 1,
-    control: transcript_pane::control(),
-    history: complete(),
-    requests: 0,
-    expanded: "attachment-1",
-    previews: [:],
-    toggled: [],
-    opened: [],
-    folded: [:],
-    expanded_plugins: [:],
-    open_work: [:],
-    selected_tool: "",
-    open_output: [:],
-    requested: [],
-    turn_active: false,
-  }
-  let renderer = cui::mount(
-    app,
-    cui::child(
-      host,
-      HostProps{model: model, themes: theme::context(theme::store(theme::system()))},
-    ),
-  )
+  let model = bash_model([image_message()])
+  model.previews = ["attachment-1": red_preview()]
+  let renderer = mount_messages(terminal, model)
   defer renderer.destroy()
-  terminal.flush()
+  settle(terminal)
+  // The loaded 2:1 image takes 32 cells; the other, of unknown shape, a
+  // square tile while it loads.
+  let row = "   " + strings::Repeat("▀", 32)
   try expect_rows(
     rows(terminal),
     [
       "",
-      " ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄",
-      "   📎 shot.png",
-      "   loading preview…",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "   📎 other.png",
-      " ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀",
+      " ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄",
+      row,
+      row,
+      row,
+      row,
+      row,
+      row,
+      row,
+      row,
+      " ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀",
       "",
     ],
   )
-
-  renderer.update(fn() {
-    model.previews.set("attachment-1", red_preview())
-  })
-  terminal.flush()
-  let image_rows = rows(terminal)
-  let painted = "   " + strings::Repeat("▀", 33)
-  try testing::assert(
-    image_rows.at(5).or("") == painted and image_rows.at(12).or("") == painted and image_rows.at(4).or("") == "" and image_rows.at(13).or("") == "",
-    "a 2:1 image narrowed to the wash keeps its shape, centred in the reserved rows:\n{strings::Join(image_rows, "|\n")}",
-  )
-  try testing::assert(
-    terminal.frame().text().contains("📎 other.png"),
-    "loading does not move the next row",
-  )
-
-  terminal.click(4, 8)
-  terminal.flush()
-  terminal.click(8, 15)
-  terminal.flush()
+  let colors = theme::context(theme::store(theme::system())).current()
+  let placeholder = terminal.frame().cell(40, 5).expect("loading tile")
   testing::assert(
-    model.opened.size() == 1 and model.opened.at(0).or("") == "attachment-1" and model.toggled.size() == 1 and model.toggled.at(0).or("") == "attachment-2",
-    "clicking the image opens it and clicking a row toggles it",
+    same_color(placeholder.style.background, colors.surface_raised),
+    "the loading tile holds its place",
   )
 }
 
@@ -1694,10 +1647,9 @@ fn bash_model(messages: [transcript::Message]) &mut Model {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -2580,12 +2532,12 @@ test fn a_shown_image_loads_below_its_closed_chip_with_its_caption() Void!Str {
   try expect_rows(rows(terminal), expected.*)
   let requested = strings::Join(&mut model.requested, ",")
   testing::assert(
-    requested == "attachment_home",
+    requested == "lone:work:t1:c0 preview: attachment_home",
     "the preview is requested once shown: {requested}",
   )
 }
 
-test fn a_loaded_shown_image_paints_and_opens_when_clicked() Void!Str {
+test fn a_loaded_shown_image_paints_and_opens_the_viewer_when_clicked() Void!Str {
   let terminal = headless::new(60, 18)
   defer terminal.destroy()
   let model = bash_model(shown_image_run(""))
@@ -2593,18 +2545,150 @@ test fn a_loaded_shown_image_paints_and_opens_when_clicked() Void!Str {
   let renderer = mount_messages(terminal, model)
   defer renderer.destroy()
   settle(terminal)
-  let shown = rows(terminal)
-  // Without a caption, the image ends the run.
-  let painted = "   " + strings::Repeat("▀", 48)
-  try testing::assert(
-    shown.at(3).or("") == " ▸ 1 tool call" and shown.at(4).or("") == "" and shown.at(5).or("") == painted and shown.at(16).or("") == painted and shown.at(17).or("") == "",
-    "the image fills its rows below the chip:\n{strings::Join(shown, "|\n")}",
-  )
+  // Without a caption, the file name is under the image.
+  let expected = &mut List::new<Str>()
+  for row in ["", "", " ▸ 1 tool call", ""] {
+    expected.push(row)
+  }
+  for _ in 0..11 {
+    expected.push("   " + strings::Repeat("▀", 48))
+  }
+  expected.push("   home.png")
+  expected.push("")
+  try expect_rows(rows(terminal), expected.*)
   terminal.click(10, 8)
   settle(terminal)
   testing::assert(
-    model.opened.size() == 1 and model.opened.at(0).or("") == "attachment_home",
-    "clicking the image opens it",
+    strings::Join(model.viewed, ",") == "attachment_home@0",
+    "clicking the image opens it in the viewer: {strings::Join(model.viewed, ",")}",
+  )
+}
+
+// A run whose show_image calls presented images of these sizes, named
+// attachment_0 onward.
+fn shown_images_run(sizes: [[Int]]) [transcript::Message] {
+  let reply = &mut transcript::message("t1-reply", "t1", transcript::Role::assistant)
+  let calls = &mut List::new<transcript::ToolCall>()
+  let messages = &mut List::new<transcript::Message>()
+  for size, index in sizes {
+    let call = &mut transcript::tool_call("c{index}", "show_image")
+    call.arguments = "{{\"path\":\"image-{index}.png\"}}"
+    calls.push(call.*)
+  }
+  reply.tool_calls = calls.*
+  messages.push(reply.*)
+  for size, index in sizes {
+    let result = &mut transcript::message("t1-result-{index}", "t1", transcript::Role::tool)
+    result.tool_call_id = "c{index}"
+    result.tool_name = "show_image"
+    result.tool_state = transcript::ToolState::completed
+    result.text = "Image displayed successfully."
+    result.details = "{{\"presentation\":\"transcript-image\",\"attachmentId\":\"attachment_{index}\",\"filename\":\"image-{index}.png\",\"mediaType\":\"image/png\",\"width\":{size.at(0).or(0)},\"height\":{size.at(1).or(0)}}}"
+    messages.push(result.*)
+  }
+  messages.*
+}
+
+test fn several_shown_images_follow_their_chip_as_a_filmstrip() Void!Str {
+  let terminal = headless::new(96, 12)
+  defer terminal.destroy()
+  // The five images the Mac and iPhone galleries were checked with: a 3:2
+  // photo, a phone screenshot, a panorama, an iPad screenshot and a portrait.
+  let model = bash_model(
+    shown_images_run([[6000, 4000], [1170, 2532], [8000, 1000], [1640, 2360], [1000, 1500]]),
+  )
+  model.previews = ["attachment_0": red_image(6, 4), "attachment_2": red_image(8, 1)]
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+  // Tiles of 24, 8, 40, 12 and 11 cells, a cell apart, from the fourth
+  // cell. The photo fills its tile and the panorama is centred in its own;
+  // the others are still loading. The portrait is cut before the › column.
+  let photo = "   " + strings::Repeat("▀", 24)
+  let panorama = photo + "          " + strings::Repeat("▀", 40)
+  try expect_rows(
+    rows(terminal),
+    [
+      "",
+      " ▸ 5 tool calls",
+      "",
+      photo,
+      photo,
+      photo,
+      panorama,
+      panorama + "                ›",
+      photo,
+      photo,
+      photo,
+      "",
+    ],
+  )
+  let colors = theme::context(theme::store(theme::system())).current()
+  try testing::assert(
+    same_color(terminal.frame().cell(78, 5).expect("iPad").style.background, colors.surface_raised) and same_color(terminal.frame().cell(91, 5).expect("portrait").style.background, colors.surface_raised) and same_color(terminal.frame().cell(93, 5).expect("pager").style.background, colors.surface_hovered),
+    "the loading tiles hold their places up to the pager column",
+  )
+  try testing::assert(
+    strings::Join(model.requested, "|") == "strip:work:t1:c0 tile: attachment_0,attachment_1,attachment_2,attachment_3,attachment_4",
+    "the tiles in view load: {strings::Join(model.requested, "|")}",
+  )
+  terminal.click(50, 6)
+  settle(terminal)
+  testing::assert(
+    strings::Join(model.viewed, ",") == "attachment_2@2",
+    "clicking a tile opens the viewer on it: {strings::Join(model.viewed, ",")}",
+  )
+}
+
+test fn a_message_with_one_image_shows_its_preview_and_name_in_its_wash() Void!Str {
+  let terminal = headless::new(40, 18)
+  defer terminal.destroy()
+  let sent = &mut identified_message("user-1", transcript::Role::user, "", false)
+  sent.attachments = [
+    transcript::Attachment{
+      id: "attachment-1",
+      image: true,
+      filename: "shot.png",
+    },
+    transcript::Attachment{
+      id: "attachment-2",
+      image: false,
+      filename: "notes.txt",
+    },
+  ]
+  let model = bash_model([sent.*])
+  model.previews = ["attachment-1": red_preview()]
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+  // A 2:1 image narrowed to the wash keeps its shape, centred in its rows.
+  let painted = "   " + strings::Repeat("▀", 33)
+  try expect_rows(
+    rows(terminal),
+    [
+      "",
+      " ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄",
+      "",
+      "",
+      painted,
+      painted,
+      painted,
+      painted,
+      painted,
+      painted,
+      painted,
+      painted,
+      "",
+      "",
+      "   shot.png",
+      "   📎 notes.txt",
+      " ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀",
+      "",
+    ],
+  )
+  testing::assert(
+    strings::Join(model.requested, "|") == "lone:message:user-1 preview: attachment-1",
+    "the image loads as a preview: {strings::Join(model.requested, "|")}",
   )
 }
 
@@ -2657,10 +2741,9 @@ test fn sent_annotations_expand_from_one_row() Void!Str {
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],
@@ -2742,10 +2825,9 @@ test fn a_provider_rejection_shows_kits_description_and_the_providers_reason() V
     control: transcript_pane::control(),
     history: complete(),
     requests: 0,
-    expanded: "",
     previews: [:],
-    toggled: [],
-    opened: [],
+    viewed: [],
+    retried: [],
     folded: [:],
     expanded_plugins: [:],
     open_work: [:],

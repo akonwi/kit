@@ -12,7 +12,7 @@ use go:kit/ffi/toolpresentation
 use kit/tui/chrome
 use kit/tui/controls
 use kit/tui/format
-use kit/tui/image_preview
+use kit/tui/image_gallery
 use kit/tui/layout
 use kit/tui/status
 use kit/tui/subagents
@@ -685,15 +685,7 @@ impl Pane {
               loading: self.older_loading,
               failure: self.older_failure,
             },
-            images: transcript_pane::Images{
-              expanded: "",
-              preview: fn(id: Str) image_preview::Preview? {
-                Maybe::new<image_preview::Preview>()
-              },
-              toggle: fn(id: Str) {},
-              open: fn(id: Str) {},
-              request: fn(id: Str) {},
-            },
+            images: image_gallery::unavailable(),
             bash: transcript_pane::Bash{
               folded: self.folded_bash,
               toggle: fn(id: Str) {

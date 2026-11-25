@@ -107,11 +107,8 @@ struct Controller {
   text_notes: [text_notes::Note],
   next_text_note: Int,
   sending_text_notes: [Int],
-  // The attachment ID of the image whose preview is expanded, if any, and
-  // the most recently expanded previews, newest last.
-  expanded_image: Str,
-  previews: [Str: image_preview::Preview],
-  preview_order: [Str],
+  // The transcript's decoded images, at each size they are shown.
+  images: image_preview::Cache,
   messages: [transcript::Message],
   // Earlier transcript pages. The cursor is the oldest loaded message;
   // `history_scope` advances whenever the cursor is replaced so an in-flight
@@ -330,9 +327,7 @@ private fn controller(options: cli::TUIOptions, host: Host, scope_id: Int, locat
     text_notes: [],
     next_text_note: 1,
     sending_text_notes: [],
-    expanded_image: "",
-    previews: [:],
-    preview_order: [],
+    images: image_preview::cache(),
     messages: [],
     history_initialized: false,
     history_cursor: "",
@@ -3504,7 +3499,6 @@ impl Controller {
                   comments,
                 )
                 let optimistic = self.begin_submission(sent_text, staged, sent_notes)
-                self.expand_sent_image(staged)
                 let ctx = lifetime.Context
                 let dispatch = self.host.dispatch
                 async::start(fn() {
@@ -3985,96 +3979,56 @@ impl Controller {
   }
 }
 
-// Previews kept decoded; the expanded one is never evicted.
-let kept_previews = 4
-
 impl Controller {
-  // The preview of an image, once requested.
-  fn preview(attachment_id: Str) image_preview::Preview? {
-    self.previews.get(attachment_id)
+  // An image decoded at a size, once shown.
+  fn image(size: image_preview::Size, attachment_id: Str) image_preview::Preview? {
+    self.images.get(size, attachment_id)
   }
 
-  // Expands an image's preview, collapsing any other, or collapses it when it
-  // is already expanded.
-  fn mut toggle_image(attachment_id: Str) {
-    match self.expanded_image == attachment_id {
-      true => { self.expanded_image = "" },
-      false => {
-        self.expanded_image = attachment_id
-        self.request_preview(attachment_id)
-      },
+  // Records the images a transcript holder, such as a filmstrip or the
+  // viewer, shows at a size, and loads those not yet loaded. Showing none
+  // releases them.
+  fn mut show_images(holder: Str, size: image_preview::Size, attachment_ids: [Str]) {
+    for wanted in self.images.hold(holder, size, attachment_ids) {
+      self.load_image(wanted)
     }
   }
 
-  // A prompt's first image starts expanded; restored history stays collapsed.
-  fn mut expand_sent_image(staged: [attachments::Staged]) {
-    mut first = ""
-    for item in staged {
-      if first == "" and item.sendable() and item.is_image() {
-        first = item.id
-      }
-    }
-    if first != "" {
-      self.expanded_image = first
-      self.request_preview(first)
+  // Loads an image that failed again, wherever it is shown.
+  fn mut retry_image(attachment_id: Str) {
+    for wanted in self.images.retry(attachment_id) {
+      self.load_image(wanted)
     }
   }
 
-  // Loads the preview of an image shown in the transcript, such as by
-  // show_image, unless it is loaded.
-  fn mut request_image(attachment_id: Str) {
-    self.request_preview(attachment_id)
-  }
-
-  private fn mut request_preview(attachment_id: Str) {
-    self.remember_preview(attachment_id)
-    if self.previews.get(attachment_id).is_none() {
-      self.previews.set(attachment_id, image_preview::loading())
-      match self.lifetime {
-        lifetime => {
-          match self.session {
-            session => {
-              let ctx = lifetime.Context
-              let dispatch = self.host.dispatch
-              let matte = (self.host.image_matte)()
-              async::start(fn() {
-                let loaded = image_preview::load(session, ctx, attachment_id, matte)
-                let _ = dispatch(fn() {
-                  if self.active and self.previews.get(attachment_id).is_some() {
-                    self.previews.set(attachment_id, loaded)
-                  }
-                })
+  private fn mut load_image(wanted: image_preview::Wanted) {
+    match self.lifetime {
+      lifetime => {
+        match self.session {
+          session => {
+            let ctx = lifetime.Context
+            let dispatch = self.host.dispatch
+            let matte = (self.host.image_matte)()
+            async::start(fn() {
+              let loaded = image_preview::load(
+                session,
+                ctx,
+                wanted.attachment_id,
+                matte,
+                wanted.size,
+              )
+              let _ = dispatch(fn() {
+                if self.active {
+                  self.images.fill(wanted.size, wanted.attachment_id, loaded)
+                }
               })
-            },
-            _ => (),
-          }
-        },
-        _ => (),
-      }
+            })
+          },
+          _ => (),
+        }
+      },
+      _ => (),
     }
-  }
-
-  // Marks a preview as most recently used and forgets the oldest beyond
-  // `kept_previews`, except the expanded one.
-  fn mut remember_preview(attachment_id: Str) {
-    let order = &mut List::new<Str>()
-    for id in self.preview_order {
-      if id != attachment_id {
-        order.push(id)
-      }
-    }
-    order.push(attachment_id)
-    let kept = &mut List::new<Str>()
-    mut excess = order.size() - kept_previews
-    for id in order.* {
-      if excess > 0 and id != self.expanded_image {
-        self.previews.delete(id)
-        excess = excess - 1
-      } else {
-        kept.push(id)
-      }
-    }
-    self.preview_order = kept.*
   }
 
   // Opens an image in the system's default application from a private
@@ -5483,88 +5437,27 @@ test fn staged_files_block_sending_until_they_can_be_sent() Void!Str {
   testing::assert(blocked(subject) == "", "an unresolved restored file is still sent")
 }
 
-test fn at_most_one_image_preview_is_expanded() Void!Str {
+test fn shown_images_stay_decoded_until_released() Void!Str {
   let effects = &mut Effects{
     toasts: [],
     drafts: [],
     alerts: [],
   }
   let subject = active_controller(effects)
-  subject.toggle_image("attachment-1")
+  subject.show_images("strip:work", image_preview::Size::tile, ["attachment-1", "attachment-2"])
   try testing::assert(
-    subject.expanded_image == "attachment-1" and subject.preview("attachment-1").is_some(),
-    "expanding requests the preview",
+    subject.image(image_preview::Size::tile, "attachment-1").expect("shown").stage == image_preview::Stage::loading,
+    "showing an image loads it",
   )
-  subject.toggle_image("attachment-2")
-  try testing::assert(subject.expanded_image == "attachment-2", "another image replaces it")
-  subject.toggle_image("attachment-2")
-  testing::assert(subject.expanded_image == "", "toggling again collapses it")
-}
-
-test fn a_sent_prompt_expands_its_first_image() Void!Str {
-  let effects = &mut Effects{
-    toasts: [],
-    drafts: [],
-    alerts: [],
-  }
-  let subject = active_controller(effects)
-  let failed = &mut attachments::uploaded(
-    protocol::AttachmentInfo{
-      ID: "attachment-0",
-      Filename: "bad.png",
-      MediaType: "image/png",
-    },
+  try testing::assert(
+    subject.image(image_preview::Size::preview, "attachment-1").is_none(),
+    "at the size it is shown",
   )
-  failed.failure = "too large"
-  subject.expand_sent_image(
-    [
-      attachments::uploaded(
-        protocol::AttachmentInfo{
-          ID: "attachment-1",
-          Filename: "a.txt",
-          MediaType: "text/plain",
-        },
-      ),
-      failed.*,
-      attachments::uploaded(
-        protocol::AttachmentInfo{
-          ID: "attachment-2",
-          Filename: "b.png",
-          MediaType: "image/png",
-        },
-      ),
-      attachments::uploaded(
-        protocol::AttachmentInfo{
-          ID: "attachment-3",
-          Filename: "c.png",
-          MediaType: "image/png",
-        },
-      ),
-    ],
-  )
+  subject.images.fill(image_preview::Size::tile, "attachment-2", image_preview::failed("bad"))
+  subject.retry_image("attachment-2")
   testing::assert(
-    subject.expanded_image == "attachment-2",
-    "the first sent image: {subject.expanded_image}",
-  )
-}
-
-test fn only_recent_previews_stay_decoded() Void!Str {
-  let effects = &mut Effects{
-    toasts: [],
-    drafts: [],
-    alerts: [],
-  }
-  let subject = active_controller(effects)
-  subject.toggle_image("attachment-1")
-  for id in ["attachment-2", "attachment-3", "attachment-4", "attachment-5"] {
-    subject.remember_preview(id)
-    subject.previews.set(id, image_preview::loading())
-  }
-  try testing::assert(subject.preview("attachment-1").is_some(), "the expanded preview is kept")
-  try testing::assert(subject.preview("attachment-2").is_none(), "the oldest other preview is dropped")
-  testing::assert(
-    subject.preview_order.size() == 4,
-    "four previews are kept: {subject.preview_order.size()}",
+    subject.image(image_preview::Size::tile, "attachment-2").expect("retried").stage == image_preview::Stage::loading,
+    "retrying loads it again",
   )
 }
 

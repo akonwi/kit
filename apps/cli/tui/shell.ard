@@ -37,6 +37,7 @@ use kit/tui/diff_pane
 use kit/tui/diff_target_picker
 use kit/tui/file_pane
 use kit/tui/file_picker
+use kit/tui/image_gallery
 use kit/tui/image_preview
 use kit/tui/interaction_dock
 use kit/tui/layout
@@ -123,6 +124,10 @@ struct SubagentThinkingModal {
 }
 // The update dialog: install the available update or finish an installed one.
 struct UpdateModal {}
+// The full-screen image viewer, on an image of a transcript gallery.
+struct ImageViewerModal {
+  viewing: image_gallery::Viewing,
+}
 
 type Modal =
   | NoModal
@@ -143,6 +148,7 @@ type Modal =
   | SubagentModelModal
   | SubagentThinkingModal
   | UpdateModal
+  | ImageViewerModal
   | diff_pane::TargetRequest
   | diagram_comment::Request
   | text_comment::Request
@@ -1276,6 +1282,62 @@ impl Shell {
     )
   }
 
+  // The transcript's images, decoded by the attached session; clicking one
+  // opens the viewer.
+  fn mut transcript_images() image_gallery::Images {
+    image_gallery::Images{
+      preview: fn(id: Str, size: image_preview::Size) image_preview::Preview? {
+        self.attached.image(size, id)
+      },
+      show: fn(holder: Str, size: image_preview::Size, ids: [Str]) {
+        self.dispatch(fn() {
+          self.attached.show_images(holder, size, ids)
+        })
+      },
+      view: fn(items: [image_gallery::Item], index: Int) {
+        self.dispatch(fn() {
+          if self.modal_closed() {
+            self.active_modal = ImageViewerModal{viewing: image_gallery::Viewing{items: items, index: index}}
+          }
+        })
+      },
+      retry: fn(id: Str) {
+        self.dispatch(fn() {
+          self.attached.retry_image(id)
+        })
+      },
+    }
+  }
+
+  // The full-screen image viewer. Stepping stops at either end.
+  fn mut image_viewer_modal(viewing: image_gallery::Viewing) cui::View {
+    image_gallery::viewer(
+      self.props.themes,
+      self.transcript_images(),
+      viewing,
+      image_gallery::ViewerActions{
+        step: fn(by: Int) {
+          self.dispatch(fn() {
+            let next = viewing.index + by
+            if next >= 0 and next < viewing.items.size() {
+              self.active_modal = ImageViewerModal{viewing: image_gallery::Viewing{items: viewing.items, index: next}}
+            }
+          })
+        },
+        close: fn() {
+          self.dispatch(fn() {
+            self.finish_modal()
+          })
+        },
+        open: fn(id: Str) {
+          self.dispatch(fn() {
+            self.attached.open_image(id)
+          })
+        },
+      },
+    )
+  }
+
   fn mut transcript_view() cui::View {
     transcript_pane::pane(
       transcript_pane::Props{
@@ -1287,27 +1349,7 @@ impl Shell {
           loading: self.attached.history_loading,
           failure: self.attached.history_failure,
         },
-        images: transcript_pane::Images{
-          expanded: self.attached.expanded_image,
-          preview: fn(id: Str) image_preview::Preview? {
-            self.attached.preview(id)
-          },
-          toggle: fn(id: Str) {
-            self.dispatch(fn() {
-              self.attached.toggle_image(id)
-            })
-          },
-          open: fn(id: Str) {
-            self.dispatch(fn() {
-              self.attached.open_image(id)
-            })
-          },
-          request: fn(id: Str) {
-            self.dispatch(fn() {
-              self.attached.request_image(id)
-            })
-          },
-        },
+        images: self.transcript_images(),
         bash: transcript_pane::Bash{
           folded: self.attached.folded_bash,
           toggle: fn(id: Str) {
@@ -1936,6 +1978,7 @@ impl cui::Component for Shell {
       SubagentsModal(request) => layers.push(self.subagents_modal(request.confirm)),
       SubagentModelModal(request) => layers.push(self.subagent_model_modal(request.conversation)),
       SubagentThinkingModal(request) => layers.push(self.subagent_thinking_modal(request.conversation)),
+      ImageViewerModal(request) => layers.push(self.image_viewer_modal(request.viewing)),
       UpdateModal => {
         // The dialog closes itself once the update is no longer actionable.
         if self.updates.openable() {
@@ -4523,4 +4566,56 @@ test fn a_comments_chip_reopens_its_box_to_edit_or_delete_it() Void!Str {
     subject.attached.pending_text_notes().size() == 0 and find_text(shell_rows(terminal), "“retries”").y < 0,
     "Delete removes the comment and its chip:\n{shown(terminal)}",
   )
+}
+
+test fn the_image_viewer_takes_over_the_screen_until_escape() Void!Str {
+  let terminal = headless::new(40, 14)
+  defer terminal.destroy()
+  let subject = ready_shell()
+  let renderer = mount_ready(terminal, subject)
+  defer renderer.destroy()
+  terminal.flush()
+  let items = [
+    image_gallery::Item{
+      attachment_id: "attachment-1",
+      filename: "coast.jpg",
+      caption: "",
+      width: 6000,
+      height: 4000,
+    },
+    image_gallery::Item{
+      attachment_id: "attachment-2",
+      filename: "phone.png",
+      caption: "",
+      width: 1170,
+      height: 2532,
+    },
+  ]
+  (subject.transcript_images().view)(items, 0)
+  terminal.flush()
+  terminal.flush()
+  let rule = strings::Repeat("─", 40)
+  let shown = strings::Split(terminal.frame().text(), "\n")
+  try testing::assert(
+    strings::TrimRight(shown.at(0).or(""), " ") == " ‹ 1 of 2 ›  coast.jpg      6000 × 4000" and shown.at(1).or("") == rule and strings::TrimRight(shown.at(13).or(""), " ") == " o open in default app",
+    "the viewer covers the shell:\n{terminal.frame().text()}",
+  )
+  terminal.key(typed_key("right"))
+  terminal.flush()
+  terminal.flush()
+  try testing::assert(
+    strings::TrimRight(strings::Split(terminal.frame().text(), "\n").at(0).or(""), " ") == " ‹ 2 of 2 ›  phone.png      1170 × 2532",
+    "→ steps to the next image:\n{terminal.frame().text()}",
+  )
+  terminal.key(typed_key("right"))
+  terminal.flush()
+  terminal.flush()
+  try testing::assert(
+    strings::Split(terminal.frame().text(), "\n").at(0).or("").contains("2 of 2"),
+    "and stops at the last",
+  )
+  terminal.key(typed_key("escape"))
+  terminal.flush()
+  terminal.flush()
+  testing::assert(subject.modal_closed(), "Escape returns to the transcript")
 }

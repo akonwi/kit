@@ -12,6 +12,10 @@ type ShownImage struct {
 	AttachmentID string
 	Filename     string
 	Caption      string
+	// Width and Height are the image's size in pixels, or zero when the
+	// result doesn't record it.
+	Width  int
+	Height int
 }
 
 // ShowsImage returns the image a finished call presented, if it is a
@@ -25,6 +29,8 @@ func ShowsImage(call Call, result Result) ShownImage {
 		AttachmentID string `json:"attachmentId"`
 		Filename     string `json:"filename"`
 		Caption      string `json:"caption"`
+		Width        int    `json:"width"`
+		Height       int    `json:"height"`
 	}
 	if json.Unmarshal([]byte(result.Details), &details) != nil ||
 		details.Presentation != "transcript-image" || details.AttachmentID == "" {
@@ -34,5 +40,7 @@ func ShowsImage(call Call, result Result) ShownImage {
 		AttachmentID: details.AttachmentID,
 		Filename:     details.Filename,
 		Caption:      strings.TrimSpace(details.Caption),
+		Width:        max(details.Width, 0),
+		Height:       max(details.Height, 0),
 	}
 }

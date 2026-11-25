@@ -1,0 +1,1199 @@
+use ard/testing
+
+use cooper
+use cooper/cui
+use cooper/event
+use cooper/keymap
+use cooper/testing as headless
+use cooper/ui
+use kit/tui/image_preview
+use kit/tui/layout
+use kit/tui/theme
+use go:strings
+
+// Images that arrive together, from one run's show_image calls or attached to
+// one message. One image shows as a 12-row preview with its caption; several
+// show as a filmstrip: one row of tiles, each as wide as its image's shape,
+// cut off at the column's edge with a `›` column to page. Clicking an image
+// opens the full-screen viewer.
+
+// Rows a filmstrip tile occupies.
+let tile_rows = 8
+// The narrowest and widest a tile may be, in cells.
+let narrowest = 5
+let widest = 40
+// The width of a tile whose image's shape isn't known yet: square.
+let unknown_columns = 16
+// A pager column and the cell beside it.
+let pager_columns = 2
+
+// One image in a gallery.
+struct Item {
+  attachment_id: Str,
+  filename: Str,
+  caption: Str,
+  // The image's size in pixels when the transcript records it; zero
+  // otherwise.
+  width: Int,
+  height: Int,
+}
+
+// What a gallery reads and asks of its session.
+struct Images {
+  // An image decoded at a size, once shown.
+  preview: fn(Str, image_preview::Size) image_preview::Preview?,
+  // Shows a holder's images at a size, loading those not yet loaded;
+  // an empty list releases them.
+  show: fn(Str, image_preview::Size, [Str]),
+  // Opens the viewer on an image of a gallery.
+  view: fn([Item], Int),
+  // Loads a failed image again.
+  retry: fn(Str),
+}
+
+// Images that never load, for a transcript that cannot fetch attachments.
+fn unavailable() Images {
+  Images{
+    preview: fn(id: Str, size: image_preview::Size) image_preview::Preview? {
+      Maybe::new<image_preview::Preview>()
+    },
+    show: fn(holder: Str, size: image_preview::Size, ids: [Str]) {},
+    view: fn(items: [Item], index: Int) {},
+    retry: fn(id: Str) {},
+  }
+}
+
+// The cells a tile spans for an image of this size in pixels: its shape at
+// 8 rows of 1:2 cells, between 5 and 40 cells.
+fn tile_columns(width: Int, height: Int) Int {
+  match width <= 0 or height <= 0 {
+    true => unknown_columns,
+    false => {
+      let wanted = (width * tile_rows * 2 + height - 1) / height
+      match {
+        wanted < narrowest => narrowest,
+        wanted > widest => widest,
+        _ => wanted,
+      }
+    },
+  }
+}
+
+// The tiles a filmstrip shows from one tile on.
+struct Fit {
+  // Whether earlier tiles are hidden behind a `‹` column.
+  earlier: Bool,
+  // Whether later tiles, or the end of a cut-off one, are hidden behind a
+  // `›` column.
+  later: Bool,
+  // The cells left for tiles between the pager columns.
+  room: Int,
+  // Indexes of the tiles at least partly shown.
+  shown: [Int],
+  // The first tile of the next and previous pages.
+  next: Int,
+  previous: Int,
+}
+
+// Which tiles of these widths show from `start` in `width` cells, a cell
+// apart. Paging forward starts at the first tile cut off; paging back starts
+// at the earliest tile that lets the current first tile be the last whole one.
+fn fit(widths: [Int], start: Int, width: Int) Fit {
+  let count = widths.size()
+  let first = match {
+    start >= count => count - 1,
+    start < 0 => 0,
+    _ => start,
+  }
+  let earlier = first > 0
+  let leading = match earlier {
+    true => pager_columns,
+    false => 0,
+  }
+  mut total = 0
+  for tile_width, index in widths {
+    if index >= first {
+      if index > first {
+        total =+ 1
+      }
+      total =+ tile_width
+    }
+  }
+  let later = total > width - leading
+  let trailing = match later {
+    true => pager_columns,
+    false => 0,
+  }
+  let room = width - leading - trailing
+  let shown = &mut List::new<Int>()
+  mut next = first
+  mut x = 0
+  for tile_width, index in widths {
+    if index >= first {
+      if x < room {
+        shown.push(index)
+      }
+      if x + tile_width <= room {
+        next = index + 1
+      }
+      x =+ tile_width + 1
+    }
+  }
+  if next == first {
+    next = first + 1
+  }
+  if next >= count {
+    next = count - 1
+  }
+  // Going back, the page before may show both pager columns.
+  let back_room = width - pager_columns * 2
+  mut previous = first
+  mut used = 0
+  mut index = first - 1
+  while index >= 0 {
+    let tile_width = widths.at(index).or(unknown_columns)
+    let gap = match used > 0 {
+      true => 1,
+      false => 0,
+    }
+    let needed = used + tile_width + gap
+    match previous == first or needed <= back_room {
+      true => {
+        used = needed
+        previous = index
+        index = index - 1
+      },
+      false => { index = -1 },
+    }
+  }
+  Fit{
+    earlier: earlier,
+    later: later,
+    room: room,
+    shown: shown.*,
+    next: next,
+    previous: previous,
+  }
+}
+
+// A gallery of images that arrived together. `key` names it uniquely in the
+// transcript; its status text sits on `fill`.
+fn view(themes: theme::Context, images: Images, key: Str, items: [Item], fill: ui::Color) cui::View {
+  match items.size() == 1 {
+    true => {
+      cui::child(
+        new_lone,
+        LoneProps{
+          themes: themes,
+          images: images,
+          holder: "lone:{key}",
+          item: items.at(0).expect("one image"),
+          fill: fill,
+        },
+        key: "lone:{key}",
+      )
+    },
+    false => {
+      cui::child(
+        new_strip,
+        StripProps{
+          themes: themes,
+          images: images,
+          holder: "strip:{key}",
+          items: items,
+          fill: fill,
+        },
+        key: "strip:{key}",
+      )
+    },
+  }
+}
+
+private struct LoneProps {
+  themes: theme::Context,
+  images: Images,
+  holder: Str,
+  item: Item,
+  fill: ui::Color,
+}
+
+// One image: its preview in rows reserved before it loads, and its caption,
+// or its file name without one.
+private struct Lone {
+  props: &mut LoneProps,
+}
+
+private fn new_lone(props: &mut LoneProps) &mut Lone {
+  &mut Lone{props: props}
+}
+
+impl cui::Lifecycle for Lone {
+  fn mut mounted(context: cui::Context) {
+    (self.props.images.show)(
+      self.props.holder,
+      image_preview::Size::preview,
+      [self.props.item.attachment_id],
+    )
+  }
+
+  fn mut unmounting(context: cui::Context) {
+    (self.props.images.show)(self.props.holder, image_preview::Size::preview, [])
+  }
+}
+
+impl cui::Component for Lone {
+  fn mut render() cui::View {
+    let colors = self.props.themes.current()
+    let item = self.props.item
+    let id = item.attachment_id
+    let images = self.props.images
+    let preview = (images.preview)(id, image_preview::Size::preview).or(image_preview::loading())
+    let label = match item.caption == "" {
+      true => item.filename,
+      false => item.caption,
+    }
+    let views = &mut List::new<cui::View>()
+    views.push(
+      image_preview::view(
+        self.props.themes,
+        id,
+        preview,
+        fn() {
+          (images.view)([item], 0)
+        },
+        fn() {
+          (images.retry)(id)
+        },
+        fill: self.props.fill,
+      ),
+    )
+    if label != "" {
+      views.push(
+        layout::line(label, ui::text_style(foreground: colors.muted, background: self.props.fill)),
+      )
+    }
+    cui::box(
+      views.*,
+      styles: ui::style(flex_direction: ui::FlexDirection::column, flex_shrink: 0.0),
+    )
+  }
+}
+
+private struct StripProps {
+  themes: theme::Context,
+  images: Images,
+  holder: Str,
+  items: [Item],
+  fill: ui::Color,
+}
+
+// Several images as one row of tiles. Only the tiles in view are decoded.
+private struct Strip {
+  props: &mut StripProps,
+  frame: &mut cui::BoxRef,
+  // The strip's width as last laid out; zero until then.
+  width: Int,
+  // The first tile shown.
+  start: Int,
+  // The images last shown to the session, joined.
+  shown: Str,
+}
+
+private fn new_strip(props: &mut StripProps) &mut Strip {
+  &mut Strip{
+    props: props,
+    frame: cui::box_ref(),
+    width: 0,
+    start: 0,
+    shown: "",
+  }
+}
+
+impl cui::Lifecycle for Strip {
+  fn mut mounted(context: cui::Context) {
+    let _ = context.internal_layout(fn() Bool {
+      self.measure()
+    })
+  }
+
+  fn mut unmounting(context: cui::Context) {
+    (self.props.images.show)(self.props.holder, image_preview::Size::tile, [])
+  }
+}
+
+impl Strip {
+  // Records the strip's width. Returns whether it changed.
+  private fn mut measure() Bool {
+    match self.frame.current {
+      frame => {
+        let width = frame.layout().local.width
+        let changed = width != self.width
+        self.width = width
+        changed
+      },
+      _ => false,
+    }
+  }
+
+  private fn widths() [Int] {
+    let widths = &mut List::new<Int>()
+    for item in self.props.items {
+      let known = (self.props.images.preview)(
+        item.attachment_id,
+        image_preview::Size::tile,
+      ).or(image_preview::loading())
+      widths.push(
+        match item.width > 0 and item.height > 0 {
+          true => tile_columns(item.width, item.height),
+          false => tile_columns(known.width, known.height),
+        },
+      )
+    }
+    widths.*
+  }
+
+  // Shows the session the images in view, when they change.
+  private fn mut report(shown: [Int]) {
+    let ids = &mut List::new<Str>()
+    for index in shown {
+      ids.push(self.props.items.at(index).expect("shown tile").attachment_id)
+    }
+    let joined = strings::Join(ids.*, "\n")
+    if joined != self.shown {
+      self.shown = joined
+      (self.props.images.show)(self.props.holder, image_preview::Size::tile, ids.*)
+    }
+  }
+
+  private fn mut page(to: Int) {
+    self.start = to
+  }
+
+  private fn tile(index: Int, columns: Int) cui::View {
+    let colors = self.props.themes.current()
+    let images = self.props.images
+    let items = self.props.items
+    let item = items.at(index).expect("tile")
+    let id = item.attachment_id
+    let preview = (images.preview)(id, image_preview::Size::tile).or(image_preview::loading())
+    let size = ui::style(
+      width: ui::cells(columns),
+      height: ui::cells(tile_rows),
+      flex_shrink: 0.0,
+      background: colors.surface_raised,
+    )
+    match preview.stage {
+      image_preview::Stage::ready => {
+        cui::box(
+          [
+            cui::image(
+              preview.image.expect("ready tile"),
+              "tile:{id}",
+              styles: ui::style(width: ui::percent(100.0), height: ui::percent(100.0)),
+            ),
+          ],
+          key: "tile:{id}",
+          styles: ui::style(
+            width: ui::cells(columns),
+            height: ui::cells(tile_rows),
+            flex_shrink: 0.0,
+          ),
+          on_mouse: fn(received: &mut cooper::MouseEvent, ctx: cui::Context) {
+            if received.event_type == cooper::MouseEventType::up and received.button == cooper::MouseButton::left {
+              (images.view)(items, index)
+              received.prevent_default()
+            }
+          },
+        )
+      },
+      image_preview::Stage::failed => {
+        let notice = match columns >= 13 {
+          true => "couldn't load",
+          false => "✗",
+        }
+        cui::box(
+          [
+            layout::line(
+              notice,
+              ui::text_style(foreground: colors.danger_text, background: colors.surface_raised),
+            ),
+            layout::line(
+              "retry",
+              ui::text_style(foreground: colors.primary_text, background: colors.surface_raised),
+            ),
+          ],
+          key: "tile:{id}",
+          styles: ui::style(
+            width: ui::cells(columns),
+            height: ui::cells(tile_rows),
+            flex_shrink: 0.0,
+            flex_direction: ui::FlexDirection::column,
+            justify_content: ui::Justify::center,
+            align_items: ui::Align::center,
+            background: colors.surface_raised,
+          ),
+          on_mouse: fn(received: &mut cooper::MouseEvent, ctx: cui::Context) {
+            if received.event_type == cooper::MouseEventType::up and received.button == cooper::MouseButton::left {
+              (images.retry)(id)
+              received.prevent_default()
+            }
+          },
+        )
+      },
+      _ => cui::box([], key: "tile:{id}", styles: size),
+    }
+  }
+
+  private fn mut pager(glyph: Str, to: Int) cui::View {
+    let colors = self.props.themes.current()
+    cui::box(
+      [
+        layout::line(
+          glyph,
+          ui::text_style(foreground: colors.foreground, background: colors.surface_hovered),
+        ),
+      ],
+      key: "pager:{glyph}",
+      styles: ui::style(
+        width: ui::cells(1),
+        height: ui::cells(tile_rows),
+        flex_shrink: 0.0,
+        flex_direction: ui::FlexDirection::column,
+        justify_content: ui::Justify::center,
+        background: colors.surface_hovered,
+      ),
+      on_mouse: fn(received: &mut cooper::MouseEvent, ctx: cui::Context) {
+        if received.event_type == cooper::MouseEventType::up and received.button == cooper::MouseButton::left {
+          self.page(to)
+          received.prevent_default()
+        }
+      },
+    )
+  }
+}
+
+impl cui::Component for Strip {
+  fn mut render() cui::View {
+    let widths = self.widths()
+    // Until laid out, assume a typical column; the first layout corrects it.
+    let width = match self.width > 0 {
+      true => self.width,
+      false => 96,
+    }
+    if self.start >= widths.size() {
+      self.start = widths.size() - 1
+    }
+    let fitted = fit(widths, self.start, width)
+    // Load only what the laid-out column shows.
+    if self.width > 0 {
+      self.report(fitted.shown)
+    }
+    let row = &mut List::new<cui::View>()
+    if fitted.earlier {
+      row.push(self.pager("‹", fitted.previous))
+      row.push(cui::box([], styles: ui::style(width: ui::cells(1), flex_shrink: 0.0)))
+    }
+    let tiles = &mut List::new<cui::View>()
+    for index in fitted.shown {
+      tiles.push(self.tile(index, widths.at(index).or(unknown_columns)))
+    }
+    row.push(
+      cui::box(
+        tiles.*,
+        key: "tiles",
+        styles: ui::style(
+          width: ui::cells(fitted.room),
+          height: ui::cells(tile_rows),
+          flex_shrink: 0.0,
+          flex_direction: ui::FlexDirection::row,
+          gap: ui::cells(1),
+          overflow: ui::Overflow::hidden,
+        ),
+      ),
+    )
+    if fitted.later {
+      row.push(cui::box([], styles: ui::style(width: ui::cells(1), flex_shrink: 0.0)))
+      row.push(self.pager("›", fitted.next))
+    }
+    let earlier = fitted.previous
+    let later = fitted.next
+    let can_go_back = fitted.earlier
+    let can_go_on = fitted.later
+    cui::box(
+      row.*,
+      ref: self.frame,
+      styles: ui::style(
+        flex_direction: ui::FlexDirection::row,
+        height: ui::cells(tile_rows),
+        flex_shrink: 0.0,
+      ),
+      // Sideways scrolling pages; vertical scrolling scrolls the transcript.
+      on_mouse: fn(received: &mut cooper::MouseEvent, ctx: cui::Context) {
+        if received.event_type == cooper::MouseEventType::scroll and received.scroll_x != 0 {
+          if received.scroll_x > 0 and can_go_on {
+            self.page(later)
+          }
+          if received.scroll_x < 0 and can_go_back {
+            self.page(earlier)
+          }
+          received.prevent_default()
+        }
+      },
+    )
+  }
+}
+
+// The gallery the viewer shows and the image it is on.
+struct Viewing {
+  items: [Item],
+  index: Int,
+}
+
+// What the viewer does.
+struct ViewerActions {
+  // Moves to another image of the gallery.
+  step: fn(Int),
+  close: fn(),
+  // Opens an image in the system's default application.
+  open: fn(Str),
+}
+
+// "668 KB": a size in bytes, in the largest unit that keeps it above one.
+fn byte_size(bytes: Int) Str {
+  match {
+    bytes < 1024 => "{bytes} B",
+    bytes < 1024 * 1024 => "{(bytes + 512) / 1024} KB",
+    _ => {
+      let tenths = (bytes * 10 + 1024 * 512) / (1024 * 1024)
+      "{tenths / 10}.{tenths % 10} MB"
+    },
+  }
+}
+
+// "8000 × 1000 · 668 KB", from what is known of an image.
+fn dimensions(width: Int, height: Int, bytes: Int) Str {
+  let parts = &mut List::new<Str>()
+  if width > 0 and height > 0 {
+    parts.push("{width} × {height}")
+  }
+  if bytes > 0 {
+    parts.push(byte_size(bytes))
+  }
+  strings::Join(parts.*, " · ")
+}
+
+// A full-screen takeover showing one image of a gallery at a time: its
+// place, name and size above it, its caption below. ← and → step, Esc
+// returns, o opens it in the system's default application, and r retries a
+// failed image.
+fn viewer(themes: theme::Context, images: Images, viewing: Viewing, actions: ViewerActions) cui::View {
+  cui::child(
+    new_viewer,
+    ViewerProps{
+      themes: themes,
+      images: images,
+      viewing: viewing,
+      actions: actions,
+    },
+    key: "image-viewer",
+  )
+}
+
+private struct ViewerProps {
+  themes: theme::Context,
+  images: Images,
+  viewing: Viewing,
+  actions: ViewerActions,
+}
+
+private struct Viewer {
+  props: &mut ViewerProps,
+  // The image last shown to the session.
+  shown: Str,
+}
+
+private fn new_viewer(props: &mut ViewerProps) &mut Viewer {
+  &mut Viewer{props: props, shown: ""}
+}
+
+impl cui::Lifecycle for Viewer {
+  fn mut mounted(context: cui::Context) {}
+
+  fn mut unmounting(context: cui::Context) {
+    (self.props.images.show)("viewer", image_preview::Size::full, [])
+  }
+}
+
+impl Viewer {
+  private fn item() Item {
+    let viewing = self.props.viewing
+    viewing.items.at(
+      viewing.index,
+    ).or(
+      Item{
+        attachment_id: "",
+        filename: "",
+        caption: "",
+        width: 0,
+        height: 0,
+      },
+    )
+  }
+
+  private fn header(colors: theme::Theme, item: Item, preview: image_preview::Preview) cui::View {
+    let viewing = self.props.viewing
+    let count = viewing.items.size()
+    let step = self.props.actions.step
+    let left = &mut List::new<cui::View>()
+    if count > 1 {
+      let index = viewing.index
+      let arrow = fn(glyph: Str, enabled: Bool) cui::View {
+        cui::text(
+          glyph,
+          text_style: ui::text_style(
+            foreground: match enabled {
+              true => colors.foreground,
+              false => colors.disabled,
+            },
+          ),
+          wrap: ui::TextWrap::none,
+          styles: ui::style(flex_shrink: 0.0),
+        )
+      }
+      left.push(
+        cui::box(
+          [arrow("‹", index > 0)],
+          styles: ui::style(flex_shrink: 0.0),
+          on_mouse: fn(received: &mut cooper::MouseEvent, ctx: cui::Context) {
+            if received.event_type == cooper::MouseEventType::up and received.button == cooper::MouseButton::left {
+              step(-1)
+              received.prevent_default()
+            }
+          },
+        ),
+      )
+      left.push(
+        cui::text(
+          " {index + 1} of {count} ",
+          text_style: ui::text_style(foreground: colors.foreground),
+          wrap: ui::TextWrap::none,
+          styles: ui::style(flex_shrink: 0.0),
+        ),
+      )
+      left.push(
+        cui::box(
+          [arrow("›", index < count - 1)],
+          styles: ui::style(flex_shrink: 0.0),
+          on_mouse: fn(received: &mut cooper::MouseEvent, ctx: cui::Context) {
+            if received.event_type == cooper::MouseEventType::up and received.button == cooper::MouseButton::left {
+              step(1)
+              received.prevent_default()
+            }
+          },
+        ),
+      )
+      left.push(cui::text("  ", wrap: ui::TextWrap::none, styles: ui::style(flex_shrink: 0.0)))
+    }
+    left.push(
+      cui::text(
+        item.filename,
+        styles: ui::style(flex_grow: 1.0, flex_shrink: 1.0, flex_basis: ui::cells(0)),
+        text_style: ui::text_style(
+          foreground: match count > 1 {
+            true => colors.muted,
+            false => colors.foreground,
+          },
+        ),
+        wrap: ui::TextWrap::none,
+        overflow: ui::TextOverflow::ellipsis,
+      ),
+    )
+    let width = match preview.width > 0 {
+      true => preview.width,
+      false => item.width,
+    }
+    let height = match preview.height > 0 {
+      true => preview.height,
+      false => item.height,
+    }
+    left.push(
+      cui::text(
+        dimensions(width, height, preview.bytes),
+        text_style: ui::text_style(foreground: colors.muted),
+        wrap: ui::TextWrap::none,
+        styles: ui::style(flex_shrink: 0.0),
+      ),
+    )
+    cui::box(
+      left.*,
+      styles: ui::style(
+        flex_direction: ui::FlexDirection::row,
+        height: ui::cells(1),
+        flex_shrink: 0.0,
+        padding: layout::inset(),
+      ),
+    )
+  }
+
+  private fn picture(colors: theme::Theme, item: Item, preview: image_preview::Preview) cui::View {
+    let content = match preview.stage {
+      image_preview::Stage::ready => {
+        cui::image(
+          preview.image.expect("ready image"),
+          "full:{item.attachment_id}",
+          key: "picture",
+          styles: ui::style(width: ui::percent(100.0), height: ui::percent(100.0)),
+        )
+      },
+      image_preview::Stage::failed => {
+        layout::line("couldn't load image", ui::text_style(foreground: colors.danger_text))
+      },
+      _ => layout::line("loading…", ui::text_style(foreground: colors.muted)),
+    }
+    cui::box(
+      [content],
+      styles: ui::style(
+        flex_grow: 1.0,
+        flex_basis: ui::cells(0),
+        flex_direction: ui::FlexDirection::column,
+        justify_content: ui::Justify::center,
+        align_items: ui::Align::center,
+        padding: layout::inset(),
+      ),
+    )
+  }
+}
+
+impl cui::Component for Viewer {
+  fn mut render() cui::View {
+    let colors = self.props.themes.current()
+    let item = self.item()
+    let id = item.attachment_id
+    if id != self.shown {
+      self.shown = id
+      (self.props.images.show)("viewer", image_preview::Size::full, [id])
+    }
+    let preview = (self.props.images.preview)(
+      id,
+      image_preview::Size::full,
+    ).or(image_preview::loading())
+    let actions = self.props.actions
+    let images = self.props.images
+    let failed = preview.stage == image_preview::Stage::failed
+    let commands = &mut List::new<keymap::Command>()
+    let bindings = &mut List::new<keymap::Binding>()
+    let close = keymap::simple_command("image.close", "Close image", fn() Bool {
+      (actions.close)()
+      true
+    })
+    let previous = keymap::simple_command("image.previous", "Previous image", fn() Bool {
+      (actions.step)(-1)
+      true
+    })
+    let next = keymap::simple_command("image.next", "Next image", fn() Bool {
+      (actions.step)(1)
+      true
+    })
+    let open = keymap::simple_command("image.open", "Open in default app", fn() Bool {
+      (actions.open)(id)
+      true
+    })
+    commands.push(close)
+    commands.push(previous)
+    commands.push(next)
+    commands.push(open)
+    bindings.push(keymap::binding(keymap::key("escape"), close.with()))
+    bindings.push(keymap::binding(keymap::key("left"), previous.with()))
+    bindings.push(keymap::binding(keymap::key("right"), next.with()))
+    bindings.push(keymap::binding(keymap::key("o"), open.with()))
+    mut hints = "o open in default app"
+    if failed {
+      let retry = keymap::simple_command("image.retry", "Retry image", fn() Bool {
+        (images.retry)(id)
+        true
+      })
+      commands.push(retry)
+      bindings.push(keymap::binding(keymap::key("r"), retry.with()))
+      hints = hints + " · r retry"
+    }
+    let views = &mut List::new<cui::View>()
+    views.push(self.header(colors, item, preview))
+    views.push(layout::divider(colors.border))
+    views.push(self.picture(colors, item, preview))
+    if item.caption != "" {
+      views.push(
+        cui::box(
+          [layout::line(item.caption, ui::text_style(foreground: colors.muted))],
+          styles: ui::style(
+            height: ui::cells(1),
+            flex_shrink: 0.0,
+            flex_direction: ui::FlexDirection::row,
+            justify_content: ui::Justify::center,
+            padding: layout::inset(),
+          ),
+        ),
+      )
+      views.push(layout::blank())
+    }
+    views.push(layout::divider(colors.border))
+    views.push(
+      cui::box(
+        [layout::line(hints, ui::text_style(foreground: colors.muted))],
+        styles: ui::style(height: ui::cells(1), flex_shrink: 0.0, padding: layout::inset()),
+      ),
+    )
+    cui::box(
+      views.*,
+      key: "image-viewer.surface",
+      autofocus: true,
+      styles: ui::style(
+        position: ui::Position::absolute,
+        top: ui::cells(0),
+        right: ui::cells(0),
+        bottom: ui::cells(0),
+        left: ui::cells(0),
+        z_index: 100,
+        flex_direction: ui::FlexDirection::column,
+        background: colors.background,
+        foreground: colors.foreground,
+      ),
+      on_mouse: fn(received: &mut event::MouseEvent, ctx: cui::Context) {
+        received.prevent_default()
+      },
+      commands: commands.*,
+      bindings: bindings.*,
+      binding_scope: keymap::ScopeMode::application,
+      binding_priority: 100,
+    )
+  }
+}
+
+test fn tiles_take_their_image_s_shape_between_5_and_40_cells() Void!Str {
+  try testing::assert(tile_columns(6000, 4000) == 24, "3:2 photo: {tile_columns(6000, 4000)}")
+  try testing::assert(tile_columns(1170, 2532) == 8, "phone screenshot: {tile_columns(1170, 2532)}")
+  try testing::assert(tile_columns(8000, 1000) == 40, "a panorama stops at 40")
+  try testing::assert(tile_columns(1, 1000) == 5, "a sliver keeps 5")
+  testing::assert(tile_columns(0, 0) == 16, "an unknown shape is square")
+}
+
+private fn shown(fitted: Fit) Str {
+  let named = &mut List::new<Str>()
+  for index in fitted.shown {
+    named.push("{index}")
+  }
+  strings::Join(named.*, ",")
+}
+
+test fn a_filmstrip_pages_from_the_first_tile_cut_off() Void!Str {
+  let widths = [24, 8, 40, 10, 5]
+  let first = fit(widths, 0, 80)
+  try testing::assert(
+    (not first.earlier) and first.later and first.room == 78 and shown(first) == "0,1,2,3" and first.next == 3,
+    "the first page cuts the fourth tile: room {first.room}, shown {shown(first)}, next {first.next}",
+  )
+  let second = fit(widths, 3, 80)
+  try testing::assert(
+    second.earlier and (not second.later) and second.room == 78 and shown(second) == "3,4" and second.previous == 0,
+    "the last page: room {second.room}, shown {shown(second)}, previous {second.previous}",
+  )
+  let narrow = fit([40, 40, 40], 1, 30)
+  testing::assert(
+    narrow.room == 26 and shown(narrow) == "1" and narrow.next == 2 and narrow.previous == 0,
+    "a tile wider than the column still pages one at a time: room {narrow.room}, next {narrow.next}",
+  )
+}
+
+private struct Fixture {
+  previews: [Str: image_preview::Preview],
+  shown: [Str],
+  viewed: [Str],
+  retried: [Str],
+}
+
+private fn fixture() &mut Fixture {
+  &mut Fixture{
+    previews: [:],
+    shown: [],
+    viewed: [],
+    retried: [],
+  }
+}
+
+private fn images_of(fixture: &mut Fixture) Images {
+  Images{
+    preview: fn(id: Str, size: image_preview::Size) image_preview::Preview? {
+      fixture.previews.get(id)
+    },
+    show: fn(holder: Str, size: image_preview::Size, ids: [Str]) {
+      fixture.shown.push("{holder}: {strings::Join(ids, ",")}")
+    },
+    view: fn(items: [Item], index: Int) {
+      fixture.viewed.push("{items.at(index).expect("viewed").attachment_id}@{index}")
+    },
+    retry: fn(id: Str) {
+      fixture.retried.push(id)
+    },
+  }
+}
+
+private fn item(id: Str, width: Int, height: Int, caption: Str) Item {
+  Item{
+    attachment_id: id,
+    filename: "{id}.png",
+    caption: caption,
+    width: width,
+    height: height,
+  }
+}
+
+private fn solid_image(width: Int, height: Int) ui::ImageData {
+  let bytes = &mut List::new<Byte>()
+  mut index = 0
+  while index < width * height {
+    bytes.push(Byte::from(255))
+    bytes.push(Byte::from(0))
+    bytes.push(Byte::from(0))
+    bytes.push(Byte::from(255))
+    index =+ 1
+  }
+  ui::image_rgba(width, height, bytes.*, Maybe::new(ui::rgb(0, 0, 0)))
+}
+
+private fn frame_rows(terminal: headless::TestApp) [Str] {
+  let shown = &mut List::new<Str>()
+  for row in strings::Split(terminal.frame().text(), "\n") {
+    shown.push(strings::TrimRight(row, " "))
+  }
+  shown.*
+}
+
+private fn expect_frame(terminal: headless::TestApp, expected: [Str]) Void!Str {
+  let actual = frame_rows(terminal)
+  let joined = strings::Join(actual, "|\n")
+  try testing::assert(actual.size() == expected.size(), "row count {actual.size()}:\n{joined}|")
+  for want, index in expected {
+    let got = actual.at(index).or("")
+    try testing::assert(got == want, "row {index}: got {got}|, want {want}|\n{joined}|")
+  }
+  testing::pass()
+}
+
+private fn settle_frames(terminal: headless::TestApp) {
+  terminal.flush()
+  terminal.flush()
+  terminal.flush()
+}
+
+test fn a_filmstrip_shows_tiles_in_one_row_and_pages_with_the_pager_columns() Void!Str {
+  let terminal = headless::new(50, 8)
+  defer terminal.destroy()
+  let app = cooper::App{context: terminal.context, root: terminal.root}
+  let themes = theme::context(theme::store(theme::system()))
+  let model = fixture()
+  // A 2:1 image takes 32 cells; an image of unknown shape that failed, 16;
+  // a square one still loading, 16.
+  model.previews.set("wide", image_preview::ready(solid_image(4, 2), 400, 200, 2048))
+  model.previews.set("broken", image_preview::failed("bad"))
+  let items = [item("wide", 400, 200, ""), item("broken", 0, 0, ""), item("square", 100, 100, "")]
+  let renderer = cui::mount(
+    app,
+    view(themes, images_of(model), "k", items, themes.current().background),
+  )
+  defer renderer.destroy()
+  settle_frames(terminal)
+  let painted = strings::Repeat("▀", 32)
+  // The failed tile is cut at the column's edge, before the › column.
+  try expect_frame(
+    terminal,
+    [
+      "{painted}",
+      "{painted}",
+      "{painted}",
+      "{painted}   couldn't load",
+      "{painted}       retry     ›",
+      "{painted}",
+      "{painted}",
+      "{painted}",
+    ],
+  )
+  try testing::assert(
+    strings::Join(model.shown, "|") == "strip:k: wide,broken",
+    "only tiles in view load: {strings::Join(model.shown, "|")}",
+  )
+
+  terminal.click(49, 4)
+  settle_frames(terminal)
+  try expect_frame(terminal, ["", "", "", "    couldn't load", "‹       retry", "", "", ""])
+  try testing::assert(
+    strings::Join(model.shown, "|") == "strip:k: wide,broken|strip:k: broken,square",
+    "paging shows the next tiles: {strings::Join(model.shown, "|")}",
+  )
+
+  terminal.click(8, 4)
+  settle_frames(terminal)
+  try testing::assert(strings::Join(model.retried, ",") == "broken", "clicking a failed tile retries it")
+
+  terminal.scroll(20, 4, 0, delta_x: -1)
+  settle_frames(terminal)
+  try testing::assert(frame_rows(terminal).at(0).or("") == painted, "scrolling left pages back")
+  terminal.click(5, 2)
+  settle_frames(terminal)
+  testing::assert(
+    strings::Join(model.viewed, ",") == "wide@0",
+    "clicking a tile opens the viewer on it",
+  )
+}
+
+test fn a_lone_image_keeps_its_preview_and_caption() Void!Str {
+  let terminal = headless::new(60, 13)
+  defer terminal.destroy()
+  let app = cooper::App{context: terminal.context, root: terminal.root}
+  let themes = theme::context(theme::store(theme::system()))
+  let model = fixture()
+  let renderer = cui::mount(
+    app,
+    view(
+      themes,
+      images_of(model),
+      "k",
+      [item("home", 800, 600, "Home screen")],
+      themes.current().background,
+    ),
+  )
+  defer renderer.destroy()
+  settle_frames(terminal)
+  let expected = &mut List::new<Str>()
+  expected.push("loading preview…")
+  for _ in 1..11 {
+    expected.push("")
+  }
+  expected.push("Home screen")
+  try expect_frame(terminal, expected.*)
+  testing::assert(strings::Join(model.shown, "|") == "lone:k: home", "it loads as a preview")
+}
+
+private fn press(terminal: headless::TestApp, name: Str) {
+  terminal.key(
+    event::key(
+      name,
+      "",
+      event::KeyEventType::press,
+      event::Modifiers{
+        shift: false,
+        ctrl: false,
+        alt: false,
+        super: false,
+      },
+    ),
+  )
+  terminal.flush()
+}
+
+test fn the_viewer_fills_the_screen_with_one_image_and_steps_with_the_arrow_keys() Void!Str {
+  let terminal = headless::new(48, 12)
+  defer terminal.destroy()
+  let app = cooper::App{context: terminal.context, root: terminal.root}
+  let themes = theme::context(theme::store(theme::system()))
+  let model = fixture()
+  model.previews.set("panorama", image_preview::ready(solid_image(8, 1), 8000, 1000, 684032))
+  let steps = &mut List::new<Int>()
+  let opened = &mut List::new<Str>()
+  let closed = &mut List::new<Int>()
+  let renderer = cui::mount(
+    app,
+    viewer(
+      themes,
+      images_of(model),
+      Viewing{
+        items: [item("coast", 0, 0, ""), item("panorama", 8000, 1000, "Panorama"), item("valley", 0, 0, "")],
+        index: 1,
+      },
+      ViewerActions{
+        step: fn(by: Int) {
+          steps.push(by)
+        },
+        close: fn() {
+          closed.push(1)
+        },
+        open: fn(id: Str) {
+          opened.push(id)
+        },
+      },
+    ),
+  )
+  defer renderer.destroy()
+  settle_frames(terminal)
+  let rule = strings::Repeat("─", 48)
+  let image = " " + strings::Repeat("▀", 46)
+  try expect_frame(
+    terminal,
+    [
+      " ‹ 2 of 3 ›  panorama.png  8000 × 1000 · 668 KB",
+      rule,
+      "",
+      "",
+      image,
+      image,
+      "",
+      "",
+      "                    Panorama",
+      "",
+      rule,
+      " o open in default app",
+    ],
+  )
+  try testing::assert(strings::Join(model.shown, "|") == "viewer: panorama", "it loads full size")
+  press(terminal, "right")
+  press(terminal, "left")
+  press(terminal, "o")
+  press(terminal, "escape")
+  try testing::assert(
+    steps.size() == 2 and steps.at(0).or(0) == 1 and steps.at(1).or(0) == -1,
+    "→ and ← step",
+  )
+  try testing::assert(strings::Join(opened.*, ",") == "panorama", "o opens it in the default app")
+  try testing::assert(closed.size() == 1, "Esc returns")
+  terminal.click(10, 0)
+  terminal.flush()
+  testing::assert(steps.size() == 3 and steps.at(2).or(0) == 1, "clicking › steps")
+}
+
+test fn the_viewer_offers_retry_for_an_image_that_failed() Void!Str {
+  let terminal = headless::new(40, 8)
+  defer terminal.destroy()
+  let app = cooper::App{context: terminal.context, root: terminal.root}
+  let themes = theme::context(theme::store(theme::system()))
+  let model = fixture()
+  model.previews.set("coast", image_preview::failed("bad"))
+  let renderer = cui::mount(
+    app,
+    viewer(
+      themes,
+      images_of(model),
+      Viewing{items: [item("coast", 0, 0, "")], index: 0},
+      ViewerActions{
+        step: fn(by: Int) {},
+        close: fn() {},
+        open: fn(id: Str) {},
+      },
+    ),
+  )
+  defer renderer.destroy()
+  settle_frames(terminal)
+  let rule = strings::Repeat("─", 40)
+  try expect_frame(
+    terminal,
+    [
+      " coast.png",
+      rule,
+      "",
+      "",
+      "           couldn't load image",
+      "",
+      rule,
+      " o open in default app · r retry",
+    ],
+  )
+  press(terminal, "r")
+  testing::assert(strings::Join(model.retried, ",") == "coast", "r retries")
+}

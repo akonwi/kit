@@ -39,11 +39,19 @@ func Open(session *kit.Session, ctx context.Context, attachmentID string) (Downl
 	return Download{Info: info, Content: content}, nil
 }
 
-// Pixels is a scaled image as straight-alpha RGBA8 bytes in row-major order.
+// Bytes is the attachment's stored size.
+func (d Download) Bytes() int {
+	return int(d.Info.Size)
+}
+
+// Pixels is a scaled image as straight-alpha RGBA8 bytes in row-major order,
+// with the size of the image it was scaled from.
 type Pixels struct {
-	Width  int
-	Height int
-	RGBA   []byte
+	Width        int
+	Height       int
+	RGBA         []byte
+	SourceWidth  int
+	SourceHeight int
 }
 
 // Decode reads a PNG, JPEG, GIF, or WebP image and scales it down, keeping
@@ -90,7 +98,13 @@ func DecodeBytes(encoded []byte, maxWidth, maxHeight int) (Pixels, error) {
 		// shrunken screenshots stay legible.
 		draw.CatmullRom.Scale(target, target.Bounds(), source, bounds, draw.Src, nil)
 	}
-	return Pixels{Width: width, Height: height, RGBA: target.Pix}, nil
+	return Pixels{
+		Width:        width,
+		Height:       height,
+		RGBA:         target.Pix,
+		SourceWidth:  bounds.Dx(),
+		SourceHeight: bounds.Dy(),
+	}, nil
 }
 
 // fit scales width by height down to fit within the bounds, keeping the
