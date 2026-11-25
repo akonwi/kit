@@ -9,6 +9,7 @@ import {
   For,
   type JSX,
   Match,
+  on,
   onCleanup,
   onMount,
   Show,
@@ -18,7 +19,16 @@ import {
 import { bytes } from "../ui/format";
 import { Icon, Spinner } from "../ui/icons";
 import { Viewer } from "../ui/Viewer";
-import { moreBeyond, pageTarget, position, stepForKey, stepForSwipe, thumbWidth, tileWidth } from "./gallery";
+import {
+  focusAfterStep,
+  moreBeyond,
+  pageTarget,
+  position,
+  stepForKey,
+  stepForSwipe,
+  thumbWidth,
+  tileWidth,
+} from "./gallery";
 import type { AttachmentLibrary } from "./library";
 import type { Attachment } from "./projection";
 
@@ -347,6 +357,19 @@ export function AttachmentViewer(props: {
 }) {
   const current = () => props.viewing?.batch[props.viewing.index];
   const count = () => props.viewing?.batch.length ?? 0;
+  // Every way of stepping goes through here: stepping onto an end disables
+  // its button, so focus moves to the other one.
+  let steps: HTMLElement | undefined;
+  const stepTo = (next: number) => {
+    const focused = document.activeElement;
+    const end =
+      focused instanceof HTMLElement && focused.classList.contains("viewer-step")
+        ? (focused.dataset.end as "back" | "forward")
+        : undefined;
+    props.onStep(next);
+    const target = focusAfterStep(end, next, count());
+    if (target) steps?.querySelector<HTMLButtonElement>(`.viewer-step[data-end="${target}"]`)?.focus();
+  };
   // The keys step wherever focus is, even after the focused control goes
   // away with the image it belonged to.
   const keydown = (event: KeyboardEvent) => {
@@ -356,7 +379,7 @@ export function AttachmentViewer(props: {
     const next = stepForKey(event.key, viewing.index, viewing.batch.length);
     if (next === undefined) return;
     event.preventDefault();
-    if (next !== viewing.index) props.onStep(next);
+    if (next !== viewing.index) stepTo(next);
   };
   document.addEventListener("keydown", keydown);
   onCleanup(() => document.removeEventListener("keydown", keydown));
@@ -370,9 +393,16 @@ export function AttachmentViewer(props: {
         <Show when={props.viewing}>
           {(viewing) => (
             <>
-              <ViewerBody viewing={viewing()} onStep={(index) => props.onStep(index)} onClose={close} />
+              <ViewerBody
+                viewing={viewing()}
+                paneRef={(element) => {
+                  steps = element;
+                }}
+                onStep={stepTo}
+                onClose={close}
+              />
               <Show when={count() > 1}>
-                <ViewerThumbnails viewing={viewing()} onStep={(index) => props.onStep(index)} />
+                <ViewerThumbnails viewing={viewing()} onStep={stepTo} />
               </Show>
             </>
           )}
@@ -421,7 +451,12 @@ function ViewerThumbnails(props: { viewing: Viewing; onStep(index: number): void
   );
 }
 
-function ViewerBody(props: { viewing: Viewing; onStep(index: number): void; onClose(): void }) {
+function ViewerBody(props: {
+  viewing: Viewing;
+  paneRef(element: HTMLElement): void;
+  onStep(index: number): void;
+  onClose(): void;
+}) {
   const context = useAttachments();
   const index = () => props.viewing.index;
   const count = () => props.viewing.batch.length;
@@ -437,15 +472,14 @@ function ViewerBody(props: { viewing: Viewing; onStep(index: number): void; onCl
     return parts.join(" · ");
   };
   const [zoomed, setZoomed] = createSignal(false);
-  // Stepping onto an end disables its button; focus moves to the other.
-  let back: HTMLButtonElement | undefined;
-  let forward: HTMLButtonElement | undefined;
-  const step = (next: number) => {
-    const focused = document.activeElement;
-    props.onStep(next);
-    if (focused === forward && next === count() - 1) back?.focus();
-    else if (focused === back && next === 0) forward?.focus();
-  };
+  // Each image starts unzoomed.
+  createEffect(
+    on(
+      () => attachment().id,
+      () => setZoomed(false),
+      { defer: true },
+    ),
+  );
   // A sideways swipe steps, unless the image is zoomed or two fingers pinch.
   let touch: { x: number; y: number } | undefined;
   const touchStart = (event: TouchEvent) => {
@@ -481,6 +515,7 @@ function ViewerBody(props: { viewing: Viewing; onStep(index: number): void; onCl
         </button>
       </header>
       <div
+        ref={props.paneRef}
         class="viewer-pane"
         data-batch={count() > 1 || undefined}
         onTouchStart={touchStart}
@@ -495,10 +530,9 @@ function ViewerBody(props: { viewing: Viewing; onStep(index: number): void; onCl
             type="button"
             class="viewer-step"
             data-end="back"
-            ref={back}
             aria-label="Previous image"
             disabled={index() === 0}
-            onClick={() => step(index() - 1)}
+            onClick={() => props.onStep(index() - 1)}
           >
             <Icon name="back" size={18} />
           </button>
@@ -506,10 +540,9 @@ function ViewerBody(props: { viewing: Viewing; onStep(index: number): void; onCl
             type="button"
             class="viewer-step"
             data-end="forward"
-            ref={forward}
             aria-label="Next image"
             disabled={index() === count() - 1}
-            onClick={() => step(index() + 1)}
+            onClick={() => props.onStep(index() + 1)}
           >
             <Icon name="chevRight" size={18} />
           </button>
@@ -523,7 +556,6 @@ function ViewerBody(props: { viewing: Viewing; onStep(index: number): void; onCl
 function ViewerStage(props: { attachment: Openable; zoomed: boolean; onZoom(zoomed: boolean): void }) {
   const context = useAttachments();
   const { id, filename, image } = props.attachment;
-  props.onZoom(false);
   const [text] = createResource(
     () => (image ? undefined : id),
     async (value) => (await context.library.blob(value)).text(),

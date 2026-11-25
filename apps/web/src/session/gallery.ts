@@ -80,3 +80,17 @@ export const THUMB_HEIGHT = 56;
 export function thumbWidth(width: number | undefined, height: number | undefined): number {
   return Math.round((tileWidth(width, height) * THUMB_HEIGHT) / TILE_HEIGHT);
 }
+
+/**
+ * Which step button takes focus after a step, when the focused one now sits
+ * at an end and is disabled; undefined to leave focus where it is.
+ */
+export function focusAfterStep(
+  focused: "back" | "forward" | undefined,
+  next: number,
+  count: number,
+): "back" | "forward" | undefined {
+  if (focused === "forward" && next === count - 1) return "back";
+  if (focused === "back" && next === 0) return "forward";
+  return undefined;
+}

@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
-import { moreBeyond, pageTarget, position, stepForKey, stepForSwipe, thumbWidth, tileWidth } from "./gallery";
+import {
+  focusAfterStep,
+  moreBeyond,
+  pageTarget,
+  position,
+  stepForKey,
+  stepForSwipe,
+  thumbWidth,
+  tileWidth,
+} from "./gallery";
 
 test("a tile's width follows its image's shape at 150 px, between 48 and 400", () => {
   // The batch the design shows: coast, phone, panorama, iPad, valley.
@@ -57,4 +66,12 @@ test("the viewer's bar says where it is in a batch, and nothing for one image", 
 test("the viewer's thumbnails keep the tiles' shapes at 56 px", () => {
   expect([thumbWidth(3000, 2000), thumbWidth(1170, 2532), thumbWidth(4000, 1000)]).toEqual([84, 26, 149]);
   expect(thumbWidth(undefined, undefined)).toBe(56);
+});
+
+test("stepping onto an end moves focus from its disabled button to the other", () => {
+  expect(focusAfterStep("forward", 4, 5)).toBe("back");
+  expect(focusAfterStep("back", 0, 5)).toBe("forward");
+  expect(focusAfterStep("forward", 3, 5)).toBeUndefined();
+  expect(focusAfterStep("back", 4, 5)).toBeUndefined();
+  expect(focusAfterStep(undefined, 4, 5)).toBeUndefined();
 });
