@@ -12,6 +12,11 @@ do not force matching product versions or let one release implicitly publish the
 other. Never tag, push, publish, or access signing credentials without
 authorization for the relevant release.
 
+The macOS app includes a published CLI release, so order matters: when `main`
+has CLI or protocol changes that no CLI release has, release the CLI first,
+then the app. The first app release with Kit Server needs a CLI release at
+least `MIN_KIT` (`apps/macos/script/include_kit.sh`).
+
 ## Go CLI release (`vX.Y.Z`)
 
 Publish Kit's executable through GitHub Releases and the `kit` Homebrew
