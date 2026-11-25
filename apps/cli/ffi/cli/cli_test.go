@@ -447,6 +447,11 @@ func TestServerRestartIfIdleForwardsAndKeepsTheBusyExit(t *testing.T) {
 	if code := executeCommand(context.Background(), []string{"server", "restart", "--pid", "4242", "--listen", "127.0.0.1:7777"}, &stdout, &stderr, deps); code != 2 || got != nil {
 		t.Fatalf("server restart --pid --listen: exit = %d, dispatched = %q", code, got)
 	}
+	for _, pid := range []string{"0", "-1"} {
+		if code := executeCommand(context.Background(), []string{"server", "restart", "--pid", pid}, &stdout, &stderr, deps); code != 2 || got != nil {
+			t.Fatalf("server restart --pid %s: exit = %d, dispatched = %q", pid, code, got)
+		}
+	}
 }
 
 func TestParseRestartConditions(t *testing.T) {

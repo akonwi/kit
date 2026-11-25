@@ -408,11 +408,11 @@ func newServerCommand(deps commandDependencies) *cobra.Command {
 					}
 					arguments = append(arguments, "--if-idle")
 				}
-				if pid != 0 {
+				if command.Flags().Changed("pid") {
 					if listen != "" {
 						return usagef("--pid restarts the server with its own address; it doesn't take --listen")
 					}
-					if pid < 0 {
+					if pid < 1 {
 						return usagef("--pid takes a process ID")
 					}
 					arguments = append(arguments, "--pid", strconv.Itoa(pid))
