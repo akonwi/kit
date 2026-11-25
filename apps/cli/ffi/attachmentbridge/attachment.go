@@ -20,8 +20,8 @@ import (
 )
 
 // maxSourcePixels bounds a decoded image so a small file cannot expand into
-// an unbounded allocation.
-const maxSourcePixels = 64 << 20
+// an unbounded allocation. Stored images are no larger.
+const maxSourcePixels = protocol.MaxStoredImagePixels
 
 // Download is an attachment's metadata and content. The caller closes
 // Content.

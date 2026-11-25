@@ -97,7 +97,7 @@ struct Fit {
 
 // Which tiles of these widths show from `start` in `width` cells, a cell
 // apart. Paging forward starts at the first tile cut off; paging back starts
-// at the earliest tile that lets the current first tile be the last whole one.
+// at the earliest tile that keeps the current first tile whole.
 fn fit(widths: [Int], start: Int, width: Int) Fit {
   let count = widths.size()
   let first = match {
@@ -124,7 +124,12 @@ fn fit(widths: [Int], start: Int, width: Int) Fit {
     true => pager_columns,
     false => 0,
   }
-  let room = width - leading - trailing
+  // A column too narrow for the pagers shows no tiles rather than fewer
+  // than none.
+  let room = match width - leading - trailing < 0 {
+    true => 0,
+    false => width - leading - trailing,
+  }
   let shown = &mut List::new<Int>()
   mut next = first
   mut x = 0
@@ -145,18 +150,14 @@ fn fit(widths: [Int], start: Int, width: Int) Fit {
   if next >= count {
     next = count - 1
   }
-  // Going back, the page before may show both pager columns.
+  // Going back, the page before ends with the current first tile whole, and
+  // may show both pager columns.
   let back_room = width - pager_columns * 2
   mut previous = first
-  mut used = 0
+  mut used = widths.at(first).or(unknown_columns)
   mut index = first - 1
   while index >= 0 {
-    let tile_width = widths.at(index).or(unknown_columns)
-    let gap = match used > 0 {
-      true => 1,
-      false => 0,
-    }
-    let needed = used + tile_width + gap
+    let needed = used + 1 + widths.at(index).or(unknown_columns)
     match previous == first or needed <= back_room {
       true => {
         used = needed
@@ -221,20 +222,16 @@ private struct LoneProps {
 // or its file name without one.
 private struct Lone {
   props: &mut LoneProps,
+  // The image last shown to the session.
+  shown: Str,
 }
 
 private fn new_lone(props: &mut LoneProps) &mut Lone {
-  &mut Lone{props: props}
+  &mut Lone{props: props, shown: ""}
 }
 
 impl cui::Lifecycle for Lone {
-  fn mut mounted(context: cui::Context) {
-    (self.props.images.show)(
-      self.props.holder,
-      image_preview::Size::preview,
-      [self.props.item.attachment_id],
-    )
-  }
+  fn mut mounted(context: cui::Context) {}
 
   fn mut unmounting(context: cui::Context) {
     (self.props.images.show)(self.props.holder, image_preview::Size::preview, [])
@@ -247,6 +244,10 @@ impl cui::Component for Lone {
     let item = self.props.item
     let id = item.attachment_id
     let images = self.props.images
+    if id != self.shown {
+      self.shown = id
+      (images.show)(self.props.holder, image_preview::Size::preview, [id])
+    }
     let preview = (images.preview)(id, image_preview::Size::preview).or(image_preview::loading())
     let label = match item.caption == "" {
       true => item.filename,
@@ -893,8 +894,18 @@ test fn a_filmstrip_pages_from_the_first_tile_cut_off() Void!Str {
   )
   let second = fit(widths, 3, 80)
   try testing::assert(
-    second.earlier and (not second.later) and second.room == 78 and shown(second) == "3,4" and second.previous == 0,
+    second.earlier and (not second.later) and second.room == 78 and shown(second) == "3,4" and second.previous == 1,
     "the last page: room {second.room}, shown {shown(second)}, previous {second.previous}",
+  )
+  let back = fit(widths, second.previous, 80)
+  try testing::assert(
+    back.earlier and (not back.later) and shown(back) == "1,2,3,4",
+    "paging back keeps the tile paged from whole: shown {shown(back)}, later {back.later}",
+  )
+  let cramped = fit(widths, 2, 3)
+  try testing::assert(
+    cramped.room == 0 and shown(cramped) == "",
+    "a column narrower than the pagers shows no tiles",
   )
   let narrow = fit([40, 40, 40], 1, 30)
   testing::assert(
@@ -1196,4 +1207,63 @@ test fn the_viewer_offers_retry_for_an_image_that_failed() Void!Str {
   )
   press(terminal, "r")
   testing::assert(strings::Join(model.retried, ",") == "coast", "r retries")
+}
+
+private struct SwapProps {
+  themes: theme::Context,
+  images: Images,
+  // The lone image shown, which the test replaces.
+  item: &mut Item,
+}
+
+private struct Swap {
+  props: &mut SwapProps,
+}
+
+private fn new_swap(props: &mut SwapProps) &mut Swap {
+  &mut Swap{props: props}
+}
+
+impl cui::Component for Swap {
+  fn mut render() cui::View {
+    view(
+      self.props.themes,
+      self.props.images,
+      "k",
+      [self.props.item.*],
+      self.props.themes.current().background,
+    )
+  }
+}
+
+test fn a_lone_gallery_given_another_image_shows_that_one() Void!Str {
+  let terminal = headless::new(40, 13)
+  defer terminal.destroy()
+  let app = cooper::App{context: terminal.context, root: terminal.root}
+  let themes = theme::context(theme::store(theme::system()))
+  let model = fixture()
+  let shown = &mut item("first", 0, 0, "First")
+  let renderer = cui::mount(
+    app,
+    cui::child(
+      new_swap,
+      SwapProps{
+        themes: themes,
+        images: images_of(model),
+        item: shown,
+      },
+    ),
+  )
+  defer renderer.destroy()
+  settle_frames(terminal)
+  renderer.update(fn() {
+    shown.attachment_id = "second"
+    shown.caption = "Second"
+  })
+  settle_frames(terminal)
+  try testing::assert(
+    strings::Join(model.shown, "|") == "lone:k: first|lone:k: second",
+    "the holder follows the image: {strings::Join(model.shown, "|")}",
+  )
+  testing::assert(frame_rows(terminal).at(12).or("") == "Second", "and its caption")
 }
