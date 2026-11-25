@@ -220,8 +220,10 @@ struct GalleryTile: View {
                 guard let loader else { failure = "Image unavailable"; return }
                 if let cached = loader.cachedThumbnail(image, maxPixel: pixels) { picture = cached; return }
                 do { picture = try await loader.thumbnail(image, maxPixel: pixels) }
-                catch is CancellationError {} catch { failure = error.localizedDescription }
+                catch is CancellationError {} catch { if !Task.isCancelled { failure = error.localizedDescription } }
             }
+            // Off screen, the picture is left to the loader's bounded cache.
+            .onDisappear { picture = nil }
     }
 
     private struct Request: Equatable { let id: String; let pixels: Int; let attempt: Int; let store: ObjectIdentifier? }

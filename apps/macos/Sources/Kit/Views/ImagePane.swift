@@ -21,16 +21,20 @@ struct ImagePane: View {
     var body: some View {
         ImageViewer(workspace: state.ui.workspace, pane: pane, image: loaded[shown.id], title: shown.filename,
                     gallery: gallery, caption: shown.caption, failure: error, retry: { attempt += 1 })
-            .task(id: Request(server: state.serverID, session: state.selectedID, image: shown.id, attempt: attempt)) {
+            .task(id: Request(server: state.serverID, session: state.selectedID, image: shown.id,
+                              gallery: gallery.map { ObjectIdentifier($0) }, attempt: attempt)) {
                 await load(shown)
             }
     }
 
-    private struct Request: Equatable { let server: String; let session: String; let image: String; let attempt: Int }
+    private struct Request: Equatable {
+        let server: String; let session: String; let image: String; let gallery: ObjectIdentifier?; let attempt: Int
+    }
 
     private func load(_ image: GalleryImage) async {
         error = nil
-        guard loaded[image.id] == nil else { return }
+        let order = gallery?.images ?? [image]
+        if loaded[image.id] != nil { loaded = Self.keeping(loaded, near: image.id, in: order); return }
         do {
             let data: Data
             if let loader = gallery?.loader {
@@ -46,19 +50,31 @@ struct ImagePane: View {
                 error = "This image can’t be shown."; return
             }
             try Task.checkCancellation()
-            loaded = Self.keeping(loaded.merging([image.id: decoded]) { $1 }, near: image.id, in: gallery?.images ?? [image])
+            loaded = Self.keeping(loaded.merging([image.id: decoded]) { $1 }, near: image.id, in: order)
         } catch is CancellationError {
         } catch {
-            self.error = error.localizedDescription
+            if !Task.isCancelled { self.error = error.localizedDescription }
         }
     }
 
-    /// Keeps decoded images only for `id` and its neighbours, so stepping
-    /// back is instant without the tab holding every image of a gallery.
-    static func keeping(_ images: [String: LoadedImage], near id: String, in order: [GalleryImage]) -> [String: LoadedImage] {
+    /// The bytes of decoded neighbours a tab keeps beside the image it shows.
+    static let neighbourBudget = 128 * 1024 * 1024
+
+    /// Keeps the decoded image for `id`, and its neighbours while they fit
+    /// the budget together, so stepping back is instant without the tab
+    /// holding every image of a gallery.
+    static func keeping(_ images: [String: LoadedImage], near id: String, in order: [GalleryImage],
+                        budget: Int = neighbourBudget) -> [String: LoadedImage] {
         guard let index = order.firstIndex(where: { $0.id == id }) else { return images.filter { $0.key == id } }
-        let nearby = Set(order[max(0, index - 1)...min(order.count - 1, index + 1)].map(\.id))
-        return images.filter { nearby.contains($0.key) }
+        var kept = images.filter { $0.key == id }
+        var spent = 0
+        for neighbour in [index - 1, index + 1] where order.indices.contains(neighbour) {
+            guard let image = images[order[neighbour].id] else { continue }
+            guard spent + image.cost <= budget else { continue }
+            spent += image.cost
+            kept[order[neighbour].id] = image
+        }
+        return kept
     }
 }
 
@@ -239,7 +255,7 @@ struct ImageGalleryStrip: View {
     var body: some View {
         ScrollViewReader { reader in
             KitScrollView(.horizontal) {
-                HStack(spacing: 6) {
+                LazyHStack(spacing: 6) {
                     ForEach(Array(gallery.images.enumerated()), id: \.offset) { index, image in
                         Button { gallery.step(index - gallery.index) } label: {
                             GalleryStripThumbnail(image: image, loader: gallery.loader)
@@ -291,9 +307,10 @@ private struct GalleryStripThumbnail: View {
             }
             .clipped()
             .task(id: image.id) {
-            guard picture == nil, let loader else { return }
-            picture = try? await loader.thumbnail(image, maxPixel: pixels)
-        }
+                guard picture == nil, let loader else { return }
+                picture = try? await loader.thumbnail(image, maxPixel: pixels)
+            }
+            .onDisappear { picture = nil }
     }
 }
 
@@ -307,6 +324,20 @@ struct LoadedImage: @unchecked Sendable {
 
     /// Images larger than this on a side are downsampled for display.
     static let maximumSide = 8192
+    /// Images of more pixels than this are downsampled for display, so one
+    /// decode stays under about 128 MiB.
+    static let maximumPixels = 32 * 1024 * 1024
+
+    /// The bytes it holds: its decode and its file.
+    var cost: Int { cgImage.bytesPerRow * cgImage.height + data.count }
+
+    /// The longer side to decode an image of `width` × `height` pixels at.
+    static func decodeSide(width: Int, height: Int) -> Int {
+        let longer = max(width, height)
+        let area = Double(width) * Double(height)
+        let byArea = area > Double(maximumPixels) ? Int((Double(longer) * (Double(maximumPixels) / area).squareRoot()).rounded(.down)) : longer
+        return max(1, min(longer, maximumSide, byArea))
+    }
 
     init?(data: Data) {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -317,7 +348,7 @@ struct LoadedImage: @unchecked Sendable {
         if let orientation = properties[kCGImagePropertyOrientation] as? Int, orientation >= 5 { swap(&width, &height) }
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: min(max(width, height), Self.maximumSide),
+            kCGImageSourceThumbnailMaxPixelSize: Self.decodeSide(width: width, height: height),
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
         ] as CFDictionary) else { return nil }

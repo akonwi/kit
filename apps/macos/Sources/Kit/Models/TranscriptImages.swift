@@ -11,8 +11,11 @@ import ImageIO
     private var sizes: [String: CGSize] = [:]
     /// File sizes, by attachment ID.
     private var byteCounts: [String: Int64] = [:]
-    /// IDs already asked about, so a size the server doesn't know isn't asked again.
-    private var asked: Set<String> = []
+    /// IDs the server has answered for, so a size it doesn't know isn't asked again.
+    private var answered: Set<String> = []
+    /// Requests under way, by the IDs they ask about, for other callers to
+    /// wait on rather than ask again.
+    private var pending: [String: Task<Void, Never>] = [:]
     private let thumbnails = NSCache<NSString, Thumbnail>()
 
     /// The decoded tiles kept for scrolling back, in bytes of pixels.
@@ -35,15 +38,26 @@ import ImageIO
     /// The image file's size in bytes, once the server has said it.
     func cachedByteCount(_ image: GalleryImage) -> Int64? { byteCounts[image.id] }
 
+    /// Sizes for `images`, asking the server once for those not yet known.
+    /// A request that fails is asked again by the next caller; one under way
+    /// is waited on. The request finishes even if its caller is cancelled.
     func pixelSizes(_ images: [GalleryImage]) async -> [String: CGSize] {
-        let missing = Array(Set(images.map(\.id)).subtracting(asked)).sorted()
+        let ids = Set(images.map(\.id))
+        let missing = ids.subtracting(answered).filter { pending[$0] == nil }.sorted()
         if !missing.isEmpty {
-            asked.formUnion(missing)
-            if let resolved = try? await store.client.resolveAttachments(store.session, ids: missing) {
-                for info in resolved.attachments ?? [] { remember(info) }
+            let request = Task { [weak self, store] in
+                let resolved = try? await store.client.resolveAttachments(store.session, ids: missing)
+                guard let self else { return }
+                if let resolved {
+                    self.answered.formUnion(missing)
+                    for info in resolved.attachments ?? [] { self.remember(info) }
+                }
+                for id in missing { self.pending[id] = nil }
             }
+            for id in missing { pending[id] = request }
         }
-        return sizes.filter { id, _ in images.contains { $0.id == id } }
+        for request in Set(ids.compactMap { pending[$0] }) { await request.value }
+        return sizes.filter { ids.contains($0.key) }
     }
 
     func cachedThumbnail(_ image: GalleryImage, maxPixel: Int) -> CGImage? {

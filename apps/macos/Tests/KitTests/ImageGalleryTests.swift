@@ -121,9 +121,14 @@ import Testing
         #expect(workspace.panes.filter { if case .image = $0 { true } else { false } }.count == 1)
         #expect(workspace.imageGallery(pane)?.current.id == "c")
         #expect(workspace.title(of: pane) == "c.png")
-        // Another gallery starting with the same image takes the tab over.
+        // Another gallery starting with the same image opens its own tab,
+        // named by its first image no other gallery's tab is named by.
         workspace.openImages(ImageGallery(images: Array(images.prefix(2)), index: 0), beside: .conversation)
-        #expect(workspace.imageGallery(pane)?.images.count == 2)
+        let second = WorkspacePane.image(id: "b", filename: "b.png")
+        #expect(workspace.selected == second)
+        #expect(workspace.imageGallery(pane)?.images.count == 3)
+        #expect(workspace.imageGallery(second)?.images.count == 2)
+        #expect(workspace.title(of: second) == "a.png")
         workspace.close(pane)
         #expect(workspace.imageGallery(pane) == nil)
         #expect(workspace.title(of: pane) == "a.png")
@@ -136,6 +141,62 @@ import Testing
         #expect(Set(ImagePane.keeping(all, near: "c", in: order).keys) == ["b", "c", "d"])
         #expect(Set(ImagePane.keeping(all, near: "a", in: order).keys) == ["a", "b"])
         #expect(Set(ImagePane.keeping(all, near: "z", in: order).keys) == [])
+        // Neighbours are kept only while they fit the budget together; the
+        // one shown always is.
+        #expect(Set(ImagePane.keeping(all, near: "c", in: order, budget: pixel.cost).keys) == ["b", "c"])
+        #expect(Set(ImagePane.keeping(all, near: "c", in: order, budget: 0).keys) == ["c"])
+    }
+
+    /// A 24 MP photo decodes whole; a 48 MP one decodes to at most 32 Mi
+    /// pixels, keeping its shape; a long strip stops at 8192 px.
+    @Test func theTabDecodesWithinItsPixelLimits() {
+        #expect(LoadedImage.decodeSide(width: 6000, height: 4000) == 6000)
+        let side = LoadedImage.decodeSide(width: 8000, height: 6000)
+        #expect(side == 6688, "side \(side)")
+        #expect(side * side * 3 / 4 <= LoadedImage.maximumPixels)
+        #expect(LoadedImage.decodeSide(width: 20000, height: 400) == 8192)
+    }
+
+    /// A size request that fails is asked again; callers asking while one
+    /// is under way share it.
+    @Test func sizesThatFailToResolveAreAskedAgain() async {
+        let client = SizeFixtureClient()
+        let images = TranscriptImages(store: TranscriptAttachmentStore(client: client, session: "s"))
+        let gallery = [GalleryImage(id: "a", filename: "a.png")]
+        await client.fail(true)
+        #expect(await images.pixelSizes(gallery).isEmpty)
+        await client.fail(false)
+        async let first = images.pixelSizes(gallery)
+        async let second = images.pixelSizes(gallery)
+        let (one, two) = await (first, second)
+        #expect(one["a"] == CGSize(width: 1440, height: 900) && two["a"] == one["a"])
+        #expect(await client.requests == 2)
+        _ = await images.pixelSizes(gallery)
+        #expect(await client.requests == 2)
+    }
+
+    /// The tab's strip outlines the image shown, and the outline follows a step.
+    @Test func theTabStripOutlinesTheImageShown() async throws {
+        let theme = MicaTheme(dark: true)
+        let loader = FixtureGalleryImages(["a", "b", "c"].map { ($0, Self.screenshot, NSColor.systemGray) })
+        let gallery = ImageGallery(images: ["a", "b", "c"].map { GalleryImage(id: $0, filename: $0 + ".png") }, index: 0, loader: loader)
+        let (view, window) = host(ImageGalleryStrip(gallery: gallery), loader: loader, width: 600, height: 59, theme: theme)
+        defer { window.close() }
+        // The accent as this window draws it, from a swatch.
+        let (swatch, swatchWindow) = host(theme.accent, loader: loader, width: 10, height: 10, theme: theme)
+        defer { swatchWindow.close() }
+        let swatchBitmap = try #require(Self.bitmap(swatch))
+        let accent = try #require(Self.color(swatchBitmap, x: 5, y: 5, view: swatch))
+        // Thumbnails are 56 pt wide with 3 pt of padding, 6 pt apart, from 20 pt in:
+        // the outlines' left edges sit at 20, 88 and 156 pt.
+        func outlined() -> [Bool] {
+            guard let bitmap = Self.bitmap(view) else { return [] }
+            return [20, 88, 156].map { x in Self.color(bitmap, x: CGFloat(x) + 0.5, y: 29, view: view).map { Self.close($0, accent) } ?? false }
+        }
+        try await eventually { outlined() == [true, false, false] }
+        gallery.step(1)
+        try await eventually { outlined() == [false, true, false] }
+        #expect(outlined() == [false, true, false])
     }
 
     static var png: Data {
@@ -260,4 +321,24 @@ import Testing
         return abs(a.redComponent - b.redComponent) < 0.03 && abs(a.greenComponent - b.greenComponent) < 0.03
             && abs(a.blueComponent - b.blueComponent) < 0.03
     }
+}
+
+
+private actor SizeFixtureClient: AttachmentClient {
+    nonisolated let serverID = "sizes"
+    nonisolated let isDemo = false
+    var failing = false
+    var requests = 0
+    func fail(_ value: Bool) { failing = value }
+    func sessions() async throws -> [SessionExcerpt] { [] }
+    func snapshot(_ id: String) async throws -> SessionExcerpt { throw ClientError.missingSession }
+    func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {}
+    func resolveAttachments(_ session: String, ids: [String]) async throws -> WireAttachmentResolution {
+        requests += 1
+        try await Task.sleep(for: .milliseconds(20))
+        if failing { throw ClientError.disconnected }
+        return .init(attachments: ids.map { .init(id: $0, sessionId: session, filename: "\($0).png", mediaType: "image/png",
+            size: 100, sha256: "", createdAt: "now", width: 1440, height: 900) }, missingAttachmentIds: [])
+    }
+    func attachmentContent(_ session: String, info: WireAttachmentInfo) async throws -> Data { Data() }
 }

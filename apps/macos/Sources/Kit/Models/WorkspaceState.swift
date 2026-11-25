@@ -786,16 +786,20 @@ final class WorkspaceState {
     func imageGallery(_ pane: WorkspacePane) -> ImageGallery? { imageGalleries[pane] }
 
     /// Opens a gallery in an image tab beside `anchor`'s tile, showing its
-    /// current image. A gallery has one tab, named by its first image: a tab
-    /// already open for the same images shows this one instead.
+    /// current image. A gallery has one tab: a tab already open for the same
+    /// images shows this one instead. A new gallery's tab is named by the
+    /// first of its images not already naming another gallery's tab, so a
+    /// gallery that shares an image with an open one doesn't take it over.
     func openImages(_ gallery: ImageGallery, beside anchor: WorkspacePane) {
-        let first = gallery.images[0]
-        let pane = WorkspacePane.image(id: first.id, filename: first.filename)
-        if let open = imageGalleries[pane], open.images == gallery.images {
+        let candidates = gallery.images.map { WorkspacePane.image(id: $0.id, filename: $0.filename) }
+        if let pane = candidates.first(where: { imageGalleries[$0]?.images == gallery.images }),
+           let open = imageGalleries[pane] {
             open.step(gallery.index - open.index)
-        } else {
-            imageGalleries[pane] = gallery
+            self.open(pane, beside: anchor)
+            return
         }
+        let pane = candidates.first { imageGalleries[$0] == nil } ?? candidates[0]
+        imageGalleries[pane] = gallery
         open(pane, beside: anchor)
     }
 
