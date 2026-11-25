@@ -106,11 +106,22 @@ func isInside(_ executable: URL, _ directory: URL) -> Bool {
     return path.hasPrefix(root.hasSuffix("/") ? root : root + "/")
 }
 
+/// A restart the app asks for.
+enum KitServerRestart: Equatable, Sendable {
+    /// Restarts whatever server runs, as the user asked.
+    case now
+    /// Restarts the server running as `pid`, once no session is working or
+    /// waiting on the user. Another server, started since `pid` was checked,
+    /// keeps running.
+    case ifIdle(pid: Int32)
+}
+
 /// How a restart ended.
 enum KitServerRestartOutcome: Equatable, Sendable {
     case restarted
-    /// A restart only when idle found work running; the server keeps running.
-    case busy
+    /// A restart only when idle found work running, or another server; the
+    /// server keeps running.
+    case keptRunning
     case failed(String)
 }
 
@@ -121,9 +132,8 @@ protocol KitServerCommands: Sendable {
     func status() async throws -> KitServerStatus?
     /// Starts the server when none runs.
     func start() async throws
-    /// Stops the server and starts the version a start runs, only when idle
-    /// if `ifIdle`.
-    func restart(ifIdle: Bool) async -> KitServerRestartOutcome
+    /// Stops the server and starts the version a start runs.
+    func restart(_ request: KitServerRestart) async -> KitServerRestartOutcome
 }
 
 /// A failed `kit` command, with the line it printed last.
@@ -167,13 +177,15 @@ struct LiveKitServerCommands: KitServerCommands {
         guard result.status == 0 else { throw KitServerCommandError(message: result.lastLine) }
     }
 
-    func restart(ifIdle: Bool) async -> KitServerRestartOutcome {
+    func restart(_ request: KitServerRestart) async -> KitServerRestartOutcome {
+        var arguments = ["server", "restart"]
+        if case .ifIdle(let pid) = request { arguments += ["--if-idle", "--pid", String(pid)] }
         do {
-            let result = try await run(["server", "restart"] + (ifIdle ? ["--if-idle"] : []), timeout: timeouts.restart)
+            let result = try await run(arguments, timeout: timeouts.restart)
             switch result.status {
             case 0: return .restarted
-            // kit's serverBusyExit: the server keeps running.
-            case 3 where ifIdle: return .busy
+            // kit's restartRefusedExit: the server keeps running.
+            case 3 where request != .now: return .keptRunning
             default: return .failed(result.lastLine)
             }
         } catch {
@@ -242,7 +254,15 @@ private final class ProcessRun: @unchecked Sendable {
     }
 
     func start(timeout: TimeInterval, continuation: CheckedContinuation<LiveKitServerCommands.Result, Error>) {
-        lock.withLock { self.continuation = continuation }
+        let cancelled = lock.withLock { () -> Bool in
+            self.continuation = continuation
+            return stopping
+        }
+        // Stopped before it started: kit never runs.
+        if cancelled {
+            finish(.failure(CancellationError()))
+            return
+        }
         stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in self?.read(handle, errors: false) }
         stderr.fileHandleForReading.readabilityHandler = { [weak self] handle in self?.read(handle, errors: true) }
         process.terminationHandler = { [weak self] _ in self?.update { $0.exited = true } }
@@ -256,13 +276,14 @@ private final class ProcessRun: @unchecked Sendable {
     }
 
     /// Asks `kit` to stop, kills it after the grace period, and ends the run
-    /// after another.
+    /// after another. Before `start`, it keeps `kit` from running.
     func stop() {
         let first = lock.withLock { () -> Bool in
             defer { stopping = true }
             return !stopping && continuation != nil
         }
         guard first else { return }
+        // A process not yet launched is killed after the grace period.
         if process.isRunning { process.terminate() }
         DispatchQueue.global().asyncAfter(deadline: .now() + self.grace) { [weak self] in
             guard let self else { return }
@@ -406,17 +427,25 @@ final class KitServerModel {
             if phase == .idle || phase == .starting { phase = .failed(version: nil, reason: error.localizedDescription) }
         }
         busy = false
+        if await runPending() { return }
+        await considerIdleRestart()
+    }
+
+    /// Runs a restart or start asked for while another command ran, and
+    /// tells whether it did.
+    @discardableResult
+    private func runPending() async -> Bool {
         if pendingRestart {
             pendingRestart = false
-            await restart(ifIdle: false)
-            return
+            await restart(.now)
+            return true
         }
         if pendingStart {
             pendingStart = false
             await refresh(startIfStopped: true)
-            return
+            return true
         }
-        await considerIdleRestart()
+        return false
     }
 
     /// Starts the server again after a failure, unless one runs.
@@ -432,25 +461,32 @@ final class KitServerModel {
             pendingRestart = true
             return
         }
-        await restart(ifIdle: false)
+        await restart(.now)
     }
 
-    private func restart(ifIdle: Bool) async {
+    private func restart(_ request: KitServerRestart) async {
         guard let commands, !busy else { return }
         busy = true
-        defer { busy = false }
+        await restartOnce(commands, request)
+        busy = false
+        await runPending()
+    }
+
+    private func restartOnce(_ commands: any KitServerCommands, _ request: KitServerRestart) async {
         let target = status?.waitingVersion
         phase = .restarting(from: status?.kitVersion, to: target)
-        let outcome = await commands.restart(ifIdle: ifIdle)
+        let outcome = await commands.restart(request)
         let after = try? await commands.status()
         record(after)
         switch outcome {
         case .restarted:
+            // A restart the user confirmed meanwhile is done.
+            pendingRestart = false
             phase = .idle
-        case .busy:
+        case .keptRunning:
             phase = .idle
         case .failed(let reason):
-            if ifIdle, let target { abandonedVersion = target }
+            if request != .now, let target { abandonedVersion = target }
             phase = .failed(version: target, reason: reason)
         }
     }
@@ -484,8 +520,8 @@ final class KitServerModel {
     /// only when idle, which reports no activity, is never restarted
     /// automatically.
     private func considerIdleRestart() async {
-        guard waitsForIdle, let activity = status?.activity, activity.idle else { return }
-        await restart(ifIdle: true)
+        guard waitsForIdle, let status, let activity = status.activity, activity.idle else { return }
+        await restart(.ifIdle(pid: status.pid))
     }
 
     /// Reads the server again after `idleCheckInterval` while it waits to

@@ -116,7 +116,7 @@ func (m *Manager) Restart(ctx context.Context) error {
 // resources and its lifetime lock have been released. It is idempotent when no
 // daemon is registered or the registered process exits during the request.
 func (m *Manager) Stop(ctx context.Context) error {
-	return m.stop(ctx, m.client.Stop, false)
+	return m.StopWhen(ctx, StopConditions{})
 }
 
 // StopIfIdle stops the published daemon as Stop does, but only when no
@@ -126,12 +126,39 @@ func (m *Manager) Stop(ctx context.Context) error {
 // httpapi.ErrOperationNotServed. With no daemon running it does what Stop
 // does.
 func (m *Manager) StopIfIdle(ctx context.Context) error {
-	return m.stop(ctx, m.client.StopIfIdle, true)
+	return m.StopWhen(ctx, StopConditions{IfIdle: true})
+}
+
+// StopConditions limits which published daemon a stop stops. A daemon that
+// doesn't meet them keeps running.
+type StopConditions struct {
+	// IfIdle stops the daemon only when no session is working or waiting on
+	// its user, as StopIfIdle does.
+	IfIdle bool
+	// PID, when positive, stops the daemon only while the one published runs
+	// as this process; otherwise the error is ErrServerReplaced. It lets a
+	// caller that checked a daemon stop that daemon and no other.
+	PID int
+}
+
+// ErrServerReplaced reports that the published daemon isn't the process a
+// stop expected, or that none is published. Nothing was stopped.
+var ErrServerReplaced = errors.New("the server no longer runs as the expected process")
+
+// StopWhen stops the published daemon as Stop does, but only when it meets
+// conditions.
+func (m *Manager) StopWhen(ctx context.Context, conditions StopConditions) error {
+	request := m.client.Stop
+	if conditions.IfIdle {
+		request = m.client.StopIfIdle
+	}
+	return m.stop(ctx, request, conditions)
 }
 
 // stop asks the published daemon to stop with request and waits for its
-// resources to close. A refused conditional request leaves it running.
-func (m *Manager) stop(ctx context.Context, request func(context.Context) error, conditional bool) error {
+// resources to close. A daemon that doesn't meet conditions, or refuses a
+// conditional request, keeps running.
+func (m *Manager) stop(ctx context.Context, request func(context.Context) error, conditions StopConditions) error {
 	if err := m.paths.Ensure(); err != nil {
 		return err
 	}
@@ -146,11 +173,16 @@ func (m *Manager) stop(ctx context.Context, request func(context.Context) error,
 	defer startupLock.Unlock()
 
 	registry, registryErr := localdiscovery.Load(m.paths)
+	// The startup lock keeps another start from publishing a daemon until
+	// this stop ends, so the daemon checked here is the one asked to stop.
+	if conditions.PID > 0 && (registryErr != nil || registry.PID != conditions.PID) {
+		return fmt.Errorf("%w %d", ErrServerReplaced, conditions.PID)
+	}
 	var lifecycleErr error
 	if registryErr == nil {
 		_, _, healthErr := m.client.ProbeLifecycle(ctx)
 		shutdownErr := request(ctx)
-		if shutdownErr != nil && conditional {
+		if shutdownErr != nil && (conditions.IfIdle || conditions.PID > 0) {
 			return shutdownErr
 		}
 		if shutdownErr != nil {

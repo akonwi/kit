@@ -170,7 +170,10 @@ A server has one environment for all its sessions.
   idle. It retries when activity ends and never stops a server with work
   running. When a restart doesn't bring up the waiting version, the app
   doesn't retry that version on its own. A server too old to stop only when
-  idle is never restarted automatically.
+  idle is never restarted automatically, nor is one that doesn't run an
+  installed Kit Server version. The app names the server process it
+  checked (`kit server restart --if-idle --pid N`), so a server started
+  since then keeps running.
 - When the waiting version speaks another protocol, the running server
   can't serve this app. Tabs on this Mac's server then show **Kit Server
   needs a restart to finish updating**, with the same count and **Restart
@@ -178,8 +181,9 @@ A server has one environment for all its sessions.
   Sessions on the old server keep running until the user restarts it.
 - A running server that `kit` started as a detached process, such as one
   started before Kit included its server, is treated like any other running
-  server. It keeps running, and it moves to launchd only when it next
-  restarts by one of these paths. Launching the app never stops it.
+  server, except that it never restarts automatically. It keeps running,
+  and it moves to launchd only when the user restarts it. Launching the
+  app never stops it.
 
 The app's own update (ADR 0048) is unchanged: it replaces Kit.app when the
 user relaunches or quits. On the next launch, the new Kit.app installs its

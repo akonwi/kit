@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -578,8 +579,8 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		fmt.Fprintln(stdout, "server stopped")
 		return 0
 	case "restart":
-		ifIdle := len(args) == 2 && args[1] == "--if-idle"
-		if len(args) != 1 && !ifIdle {
+		conditions, ok := parseRestartConditions(args[1:])
+		if !ok {
 			return serverUsage(stderr)
 		}
 		operationContext, cancel := context.WithTimeout(ctx, daemonctl.RestartTimeout+2*time.Second)
@@ -592,16 +593,15 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 			fmt.Fprintf(stderr, "kit: restart server: %v\n", err)
 			return 1
 		}
-		stop := manager.Stop
-		if ifIdle {
-			stop = manager.StopIfIdle
-		}
-		if err := stop(operationContext); err != nil {
+		if err := manager.StopWhen(operationContext, conditions); err != nil {
 			var busy *clienttransport.ServerBusyError
 			switch {
 			case errors.As(err, &busy):
 				fmt.Fprintf(stderr, "kit: the server keeps running: %d sessions are working and %d are waiting on you\n", busy.Activity.Working, busy.Activity.Waiting)
-				return serverBusyExit
+				return restartRefusedExit
+			case errors.Is(err, daemonctl.ErrServerReplaced):
+				fmt.Fprintf(stderr, "kit: nothing was restarted: %v\n", err)
+				return restartRefusedExit
 			case errors.Is(err, httpapi.ErrOperationNotServed):
 				fmt.Fprintln(stderr, "kit: the server keeps running: it is too old to restart only when idle; restart it with `kit server restart`")
 				return 1
@@ -685,11 +685,32 @@ func writeServerStatusJSON(stdout, stderr io.Writer, paths apphome.Paths, regist
 }
 
 func serverUsage(output io.Writer) int {
-	fmt.Fprintln(output, "usage: kit server <start|status [--json]|stop|restart [--if-idle]|run> [--listen host:port]")
+	fmt.Fprintln(output, "usage: kit server <start|status [--json]|stop|restart [--if-idle] [--pid N]|run> [--listen host:port]")
 	return 2
 }
 
-// serverBusyExit is how `kit server restart --if-idle` exits when the server
-// has work running and keeps running, so programs such as Kit for Mac can
-// tell it from a failure.
-const serverBusyExit = 3
+// parseRestartConditions reads `kit server restart`'s --if-idle and --pid.
+func parseRestartConditions(args []string) (daemonctl.StopConditions, bool) {
+	var conditions daemonctl.StopConditions
+	for index := 0; index < len(args); index++ {
+		switch {
+		case args[index] == "--if-idle" && !conditions.IfIdle:
+			conditions.IfIdle = true
+		case args[index] == "--pid" && conditions.PID == 0 && index+1 < len(args):
+			pid, err := strconv.Atoi(args[index+1])
+			if err != nil || pid < 1 {
+				return conditions, false
+			}
+			conditions.PID = pid
+			index++
+		default:
+			return conditions, false
+		}
+	}
+	return conditions, true
+}
+
+// restartRefusedExit is how `kit server restart` exits when the server
+// doesn't meet --if-idle or --pid and keeps running, so programs such as Kit
+// for Mac can tell it from a failure.
+const restartRefusedExit = 3

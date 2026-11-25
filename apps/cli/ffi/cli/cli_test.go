@@ -426,11 +426,11 @@ func TestServerRestartIfIdleForwardsAndKeepsTheBusyExit(t *testing.T) {
 	var got []string
 	deps := commandDependencies{server: func(_ context.Context, args []string, _, _ io.Writer) int {
 		got = args
-		return serverBusyExit
+		return restartRefusedExit
 	}}
 	var stdout, stderr bytes.Buffer
 	code := executeCommand(context.Background(), []string{"server", "restart", "--if-idle"}, &stdout, &stderr, deps)
-	if code != serverBusyExit || strings.Join(got, " ") != "restart --if-idle" {
+	if code != restartRefusedExit || strings.Join(got, " ") != "restart --if-idle" {
 		t.Fatalf("server restart --if-idle: exit = %d, dispatched = %q, stderr = %q", code, got, stderr.String())
 	}
 	got = nil
@@ -439,6 +439,37 @@ func TestServerRestartIfIdleForwardsAndKeepsTheBusyExit(t *testing.T) {
 	}
 	if code := executeCommand(context.Background(), []string{"server", "stop", "--if-idle"}, &stdout, &stderr, deps); code == 0 {
 		t.Fatal("server stop accepted --if-idle")
+	}
+	if code := executeCommand(context.Background(), []string{"server", "restart", "--if-idle", "--pid", "4242"}, &stdout, &stderr, deps); code != restartRefusedExit || strings.Join(got, " ") != "restart --if-idle --pid 4242" {
+		t.Fatalf("server restart --if-idle --pid: exit = %d, dispatched = %q", code, got)
+	}
+	got = nil
+	if code := executeCommand(context.Background(), []string{"server", "restart", "--pid", "4242", "--listen", "127.0.0.1:7777"}, &stdout, &stderr, deps); code != 2 || got != nil {
+		t.Fatalf("server restart --pid --listen: exit = %d, dispatched = %q", code, got)
+	}
+}
+
+func TestParseRestartConditions(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		args []string
+		want daemonctl.StopConditions
+		ok   bool
+	}{
+		{args: nil, ok: true},
+		{args: []string{"--if-idle"}, want: daemonctl.StopConditions{IfIdle: true}, ok: true},
+		{args: []string{"--if-idle", "--pid", "42"}, want: daemonctl.StopConditions{IfIdle: true, PID: 42}, ok: true},
+		{args: []string{"--pid", "42", "--if-idle"}, want: daemonctl.StopConditions{IfIdle: true, PID: 42}, ok: true},
+		{args: []string{"--pid"}},
+		{args: []string{"--pid", "0"}},
+		{args: []string{"--pid", "x"}},
+		{args: []string{"--if-idle", "--if-idle"}},
+		{args: []string{"--json"}},
+	} {
+		got, ok := parseRestartConditions(test.args)
+		if ok != test.ok || (ok && got != test.want) {
+			t.Errorf("parseRestartConditions(%q) = %+v, %v; want %+v, %v", test.args, got, ok, test.want, test.ok)
+		}
 	}
 }
 

@@ -89,11 +89,21 @@ func TestStopIfIdleLeavesABusyOrOlderServerRunning(t *testing.T) {
 	}
 
 	answer.Store(http.StatusAccepted)
+	if err := manager.StopWhen(ctx, StopConditions{IfIdle: true, PID: os.Getpid() + 1}); !errors.Is(err, ErrServerReplaced) {
+		t.Fatalf("StopWhen() for another process = %v, want ErrServerReplaced", err)
+	}
+	if _, err := localdiscovery.Load(paths); err != nil {
+		t.Fatalf("a stop for another process cleared the registry: %v", err)
+	}
+
 	_ = lifetime.Unlock()
-	if err := manager.StopIfIdle(ctx); err != nil {
-		t.Fatalf("StopIfIdle() on an idle server = %v", err)
+	if err := manager.StopWhen(ctx, StopConditions{IfIdle: true, PID: os.Getpid()}); err != nil {
+		t.Fatalf("StopWhen() on the expected idle server = %v", err)
 	}
 	if _, err := localdiscovery.Load(paths); err == nil {
 		t.Fatal("an idle server's registry remains after it stopped")
+	}
+	if err := manager.StopWhen(ctx, StopConditions{IfIdle: true, PID: os.Getpid()}); !errors.Is(err, ErrServerReplaced) {
+		t.Fatalf("StopWhen() for a process with no server published = %v, want ErrServerReplaced", err)
 	}
 }

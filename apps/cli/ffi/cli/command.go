@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	protocol "github.com/akonwi/kit/api/contract"
@@ -390,6 +391,7 @@ func newServerCommand(deps commandDependencies) *cobra.Command {
 		action := action
 		var listen string
 		var asJSON, ifIdle bool
+		var pid int
 		subcommand := &cobra.Command{
 			Use: action.name, Short: action.description, Args: cobra.NoArgs,
 			RunE: func(command *cobra.Command, _ []string) error {
@@ -406,6 +408,15 @@ func newServerCommand(deps commandDependencies) *cobra.Command {
 					}
 					arguments = append(arguments, "--if-idle")
 				}
+				if pid != 0 {
+					if listen != "" {
+						return usagef("--pid restarts the server with its own address; it doesn't take --listen")
+					}
+					if pid < 0 {
+						return usagef("--pid takes a process ID")
+					}
+					arguments = append(arguments, "--pid", strconv.Itoa(pid))
+				}
 				return resultForCode(deps.server(command.Context(), arguments, command.OutOrStdout(), command.ErrOrStderr()))
 			},
 		}
@@ -414,6 +425,7 @@ func newServerCommand(deps commandDependencies) *cobra.Command {
 		}
 		if action.ifIdle {
 			subcommand.Flags().BoolVar(&ifIdle, "if-idle", false, "restart only when no session is working or waiting on you; exit 3 and keep it running otherwise")
+			subcommand.Flags().IntVar(&pid, "pid", 0, "restart only the server running as this process; exit 3 and leave any other running")
 		}
 		if action.json {
 			subcommand.Flags().BoolVar(&asJSON, "json", false, "print the status as JSON for programs, including the server's local token")

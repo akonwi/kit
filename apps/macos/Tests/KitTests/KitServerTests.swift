@@ -5,7 +5,7 @@ import Testing
 
 /// What the app ran with its included `kit`.
 private actor ScriptedKitServer: KitServerCommands {
-    enum Call: Equatable { case status, start, restart(ifIdle: Bool) }
+    enum Call: Equatable { case status, start, restart(KitServerRestart) }
 
     private(set) var calls: [Call] = []
     /// Returned by each status read; the last one repeats.
@@ -26,7 +26,11 @@ private actor ScriptedKitServer: KitServerCommands {
     private var holdNext = false
     private var held: CheckedContinuation<Void, Never>?
 
+    /// The next restart waits for `release()`.
+    private var holdNextRestart = false
+
     func holdNextStatus() { holdNext = true }
+    func holdTheNextRestart() { holdNextRestart = true }
     func release() { held?.resume(); held = nil }
     var holding: Bool { held != nil }
 
@@ -44,8 +48,12 @@ private actor ScriptedKitServer: KitServerCommands {
         if let startFailure { throw KitServerCommandError(message: startFailure) }
     }
 
-    func restart(ifIdle: Bool) async -> KitServerRestartOutcome {
-        calls.append(.restart(ifIdle: ifIdle))
+    func restart(_ request: KitServerRestart) async -> KitServerRestartOutcome {
+        calls.append(.restart(request))
+        if holdNextRestart {
+            holdNextRestart = false
+            await withCheckedContinuation { held = $0 }
+        }
         if restartOutcome == .restarted { statuses = [statusAfterRestart] }
         return restartOutcome
     }
@@ -66,9 +74,9 @@ struct KitServerModelTests {
     }
 
     private static let waiting = KitServerStatus(kitVersion: "0.68.0", protocolVersion: 51, waitingVersion: "0.69.0",
-                                                 activity: .init(working: 0, waiting: 0))
+                                                 activity: .init(working: 0, waiting: 0), pid: 4242)
     private static let busy = KitServerStatus(kitVersion: "0.68.0", protocolVersion: 51, waitingVersion: "0.69.0",
-                                              activity: .init(working: 2, waiting: 1))
+                                              activity: .init(working: 2, waiting: 1), pid: 4242)
     private static let current = KitServerStatus(kitVersion: "0.69.0", protocolVersion: 52, activity: .init(working: 0, waiting: 0))
 
     @Test func launchingKeepsARunningServerWithAVersionWaitingRunning() async {
@@ -123,7 +131,7 @@ struct KitServerModelTests {
 
         await model.restart()
 
-        #expect(await commands.restarts == [.restart(ifIdle: false)])
+        #expect(await commands.restarts == [.restart(.now)])
         #expect(model.status == Self.current)
         #expect(model.phase == .idle)
     }
@@ -147,7 +155,7 @@ struct KitServerModelTests {
         let on = ScriptedKitServer(statuses: [Self.waiting], statusAfterRestart: Self.current)
         let model = model(on, restartsWhenIdle: true)
         await model.launch()
-        #expect(await on.restarts == [.restart(ifIdle: true)])
+        #expect(await on.restarts == [.restart(.ifIdle(pid: 4242))])
         #expect(model.status == Self.current)
     }
 
@@ -163,12 +171,12 @@ struct KitServerModelTests {
     }
 
     @Test func aServerThatTurnsBusyWhileAskedKeepsRunningAndWaitsAgain() async {
-        let commands = ScriptedKitServer(statuses: [Self.waiting, Self.busy], restart: .busy)
+        let commands = ScriptedKitServer(statuses: [Self.waiting, Self.busy], restart: .keptRunning)
         let model = model(commands, restartsWhenIdle: true)
 
         await model.launch()
 
-        #expect(await commands.restarts == [.restart(ifIdle: true)])
+        #expect(await commands.restarts == [.restart(.ifIdle(pid: 4242))])
         #expect(model.phase == .idle)
         #expect(model.status == Self.busy)
         #expect(model.waitsForIdle)
@@ -193,7 +201,7 @@ struct KitServerModelTests {
         await model.tryAgain()
         await model.refresh()
 
-        #expect(await commands.restarts == [.restart(ifIdle: true)])
+        #expect(await commands.restarts == [.restart(.ifIdle(pid: 4242))])
         #expect(!model.waitsForIdle)
     }
 
@@ -222,7 +230,36 @@ struct KitServerModelTests {
         await commands.release()
         await reading.value
 
-        #expect(await commands.restarts == [.restart(ifIdle: false)])
+        #expect(await commands.restarts == [.restart(.now)])
+        #expect(model.status == Self.current)
+    }
+
+    @Test func aRestartConfirmedDuringAnIdleRestartThatKeptTheServerRunsAfterward() async throws {
+        let commands = ScriptedKitServer(statuses: [Self.waiting], restart: .keptRunning)
+        let model = model(commands, restartsWhenIdle: true)
+        await commands.holdTheNextRestart()
+        let launching = Task { await model.launch() }
+        for _ in 0..<200 where await !commands.holding { try await Task.sleep(for: .milliseconds(5)) }
+
+        await model.restart()
+        await commands.release()
+        await launching.value
+
+        #expect(await commands.restarts == [.restart(.ifIdle(pid: 4242)), .restart(.now)])
+    }
+
+    @Test func aRestartConfirmedDuringAnIdleRestartThatSucceededIsDone() async throws {
+        let commands = ScriptedKitServer(statuses: [Self.waiting], statusAfterRestart: Self.current)
+        let model = model(commands, restartsWhenIdle: true)
+        await commands.holdTheNextRestart()
+        let launching = Task { await model.launch() }
+        for _ in 0..<200 where await !commands.holding { try await Task.sleep(for: .milliseconds(5)) }
+
+        await model.restart()
+        await commands.release()
+        await launching.value
+
+        #expect(await commands.restarts == [.restart(.ifIdle(pid: 4242))])
         #expect(model.status == Self.current)
     }
 
@@ -235,7 +272,7 @@ struct KitServerModelTests {
         model.restartsWhenIdle = true
         for _ in 0..<100 where await commands.restarts.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
 
-        #expect(await commands.restarts == [.restart(ifIdle: true)])
+        #expect(await commands.restarts == [.restart(.ifIdle(pid: 4242))])
     }
 }
 
@@ -284,9 +321,30 @@ struct LiveKitServerCommandsTests {
 
     @Test func aBusyIdleRestartIsTold() async throws {
         let server = try server(#"echo "kit: the server keeps running: 1 sessions are working and 0 are waiting on you" >&2; exit 3"#)
-        #expect(await LiveKitServerCommands(server: server).restart(ifIdle: true) == .busy)
-        #expect(await LiveKitServerCommands(server: server).restart(ifIdle: false)
+        #expect(await LiveKitServerCommands(server: server).restart(.ifIdle(pid: 4242)) == .keptRunning)
+        #expect(await LiveKitServerCommands(server: server).restart(.now)
             == .failed("the server keeps running: 1 sessions are working and 0 are waiting on you"))
+    }
+
+    @Test func anIdleRestartNamesTheServerItChecked() async throws {
+        let server = try server(#"echo "$*" >&2; exit 1"#)
+        #expect(await LiveKitServerCommands(server: server).restart(.ifIdle(pid: 4242))
+            == .failed("server restart --if-idle --pid 4242"))
+        #expect(await LiveKitServerCommands(server: server).restart(.now) == .failed("server restart"))
+    }
+
+    @Test func aCommandCancelledBeforeKitRunsNeverRunsIt() async throws {
+        let marker = FileManager.default.temporaryDirectory.appendingPathComponent("LiveKitServerCommandsTests-\(UUID().uuidString)")
+        let server = try server("touch '\(marker.path)'\nsleep 30")
+        let commands = LiveKitServerCommands(server: server, timeouts: .init(status: 60, start: 60, restart: 60, grace: 0.3))
+        let started = ContinuousClock.now
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await commands.status()
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(ContinuousClock.now - started < .seconds(5))
+        #expect(!FileManager.default.fileExists(atPath: marker.path))
     }
 
     @Test func aKitThatIgnoresStoppingAndLeavesItsPipesOpenStillEnds() async throws {
