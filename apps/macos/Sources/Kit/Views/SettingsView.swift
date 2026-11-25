@@ -106,6 +106,8 @@ struct SettingsView: View {
                     RenameServerDialog(servers: servers, name: name, close: close)
                 case .remove(let name):
                     RemoveServerDialog(servers: servers, name: name, close: close)
+                case .restartKitServer:
+                    RestartKitServerDialog(model: .shared, close: close)
                 }
             }
         }

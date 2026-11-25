@@ -130,7 +130,9 @@ struct AppUpdateSheet: View {
     private func available(_ release: KitRelease, current: ReleaseVersion) -> some View {
         let releases = releases(release)
         let shown = releases.first { $0.tag == selected } ?? releases[0]
-        let server = ServerRowPresentation.thisMacUpdate(servers?.local, newest: updater.newestCLI?.version)
+        // An app that includes its Kit Server updates it itself.
+        let server = KitServerModel.shared.included == nil
+            ? ServerRowPresentation.thisMacUpdate(servers?.local, newest: updater.newestCLI?.version) : nil
         return VStack(alignment: .leading, spacing: 0) {
             AppUpdateHeader(title: "Kit \(release.version) is available",
                             subtitle: releases.count == 1 ? "You have \(current).\(Self.released(release))" : "You have \(current).")

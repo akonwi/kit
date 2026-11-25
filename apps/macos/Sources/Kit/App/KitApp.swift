@@ -41,6 +41,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Saved servers connect when Kit opens, whether or not a tab uses them.
         sessionWindows.servers.start()
         let windows = sessionWindows
+        // The included Kit Server is installed, and started when no server
+        // runs. A running server keeps running (ADR 0076).
+        Task {
+            await KitServerModel.shared.launch()
+            windows.servers.refresh()
+        }
         AppUpdater.shared.frontWindow = { windows.frontmost()?.window }
         AppUpdater.shared.start()
         // Downloaded files from a run that didn't quit cleanly go now.
@@ -49,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         sessionWindows.servers.refresh()
+        Task { await KitServerModel.shared.refresh() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -29,6 +29,8 @@ enum ServersDialog: Identifiable, Equatable {
     case pairAgain(String)
     case rename(String)
     case remove(String)
+    /// Restarts this Mac's Kit Server (ADR 0076).
+    case restartKitServer
 
     var id: String {
         switch self {
@@ -37,6 +39,7 @@ enum ServersDialog: Identifiable, Equatable {
         case .pairAgain(let name): "pair-again:" + name
         case .rename(let name): "rename:" + name
         case .remove(let name): "remove:" + name
+        case .restartKitServer: "restart-kit-server"
         }
     }
 }
@@ -150,6 +153,7 @@ struct ServersSettingsView: View {
     /// Asks an SSH host's questions in the Settings window.
     let signIn: SSHSignIn
     var updater: AppUpdater = .shared
+    var kitServer: KitServerModel = .shared
     @State private var problem: KitUpdateTerminal.Problem?
 
     var body: some View {
@@ -157,6 +161,9 @@ struct ServersSettingsView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Servers").font(.kit(size: 23, weight: .semibold))
                 Text("Session tabs can come from any of these. The kit command uses the same list.").foregroundStyle(theme.muted)
+            }
+            if let included = kitServer.included {
+                KitServerPanel(model: kitServer, included: included) { dialog = .restartKitServer }
             }
             if let servers {
                 VStack(spacing: 0) {
@@ -186,8 +193,11 @@ struct ServersSettingsView: View {
     private var updateAvailable: Bool { servers?.connections.contains { presentation($0).available != nil } ?? false }
 
     private func presentation(_ connection: ServerConnection) -> ServerRowPresentation {
-        ServerRowPresentation(name: connection.name, connector: connection.connector, status: connection.status,
-                              newest: updater.newestCLI?.version, thisMac: connection.isThisMac)
+        // Kit for Mac updates the Kit Server it includes; this Mac's server
+        // isn't updated with kit update then.
+        let newest = connection.isLocal && kitServer.included != nil ? nil : updater.newestCLI?.version
+        return ServerRowPresentation(name: connection.name, connector: connection.connector, status: connection.status,
+                                     newest: newest, thisMac: connection.isThisMac)
     }
 
     private func row(_ connection: ServerConnection) -> some View {

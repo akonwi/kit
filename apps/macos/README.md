@@ -46,12 +46,19 @@ KIT_MACOS_CHANNEL=dev apps/macos/script/build_and_run.sh --verify
 
 The bundle then uses `~/.local/state/kit/dev/home` instead of `~/.kit`
 ([ADR 0047](../../docs/adrs/0047-give-development-builds-an-isolated-kit-home.md)),
-and needs a daemon running in that home. A channel's bundle also includes Kit
-Server in `Contents/Helpers/Server.kit`: `kit` built from this checkout for
-that channel, which installs only in the channel's home and never in `~/.kit`
+A channel's bundle also includes Kit Server in `Contents/Helpers/Server.kit`:
+`kit` built from this checkout for that channel, which installs only in the
+channel's home and never in `~/.kit`
 ([ADR 0076](../../docs/adrs/0076-include-the-kit-server-in-the-macos-app.md)).
-Building it needs Go, the pinned Ard on `PATH`, and Bun, as `apps/cli` does. Without a channel it uses `~/.kit`. It never starts a daemon or reads a separate legacy home. There is
-no demo launch mode or packaged private transcript data.
+On launch the bundle installs it there and starts that home's server under
+launchd when none runs; Settings › Servers restarts it. Building it needs Go,
+the pinned Ard on `PATH`, and Bun, as `apps/cli` does. To remove the server
+afterwards, run `kit server stop` with the channel's `KIT_HOME`.
+
+Without a channel the bundle uses `~/.kit` and includes no Kit Server, so it
+never installs, starts, or restarts a server; it connects to the one already
+running there. It never reads a separate legacy home. There is no demo launch
+mode or packaged private transcript data.
 
 ## Apple Silicon app release
 

@@ -13,6 +13,9 @@ struct ServerStatePresentation: Equatable {
         case restart(command: String, prompt: String)
         /// The user installs a newer app.
         case update
+        /// The user restarts this Mac's Kit Server, whose waiting version
+        /// serves this app, after reading what it stops (ADR 0076).
+        case restartKitServer(count: String?)
         /// The user removes an SSH host's old key with `command` in
         /// Terminal, then tries again (S10).
         case removeHostKey(command: String, prompt: String)
@@ -50,8 +53,9 @@ struct ServerStatePresentation: Equatable {
     }
 
     /// `thisMac` is whether the server last verified as running on this Mac.
+    /// `kitServer` is this Mac's Kit Server when the app includes it.
     init(name: String, connector: ServerConnector, status: ServerStatus, sessionTab: Bool, thisMac: Bool? = nil,
-         appVersion: String = Self.appVersion) {
+         kitServer: KitServerStatus? = nil, appVersion: String = Self.appVersion) {
         let local = name == ServerClient.localID
         // The local server is the app's own, so it goes unnamed.
         let server = local ? "The Kit server on this Mac" : name
@@ -65,11 +69,22 @@ struct ServerStatePresentation: Equatable {
             let serverVersion = "Kit \(mismatch.serverKitVersion) · protocol \(mismatch.serverProtocol)"
             let subject = local ? "The server" : name
             let versionsLine = "\(subject) runs Kit \(mismatch.serverKitVersion), protocol \(mismatch.serverProtocol); this app speaks protocol \(mismatch.appProtocol)."
-            versions = [
+            let both = [
                 Version(label: "This app", value: "\(appVersion) · protocol \(mismatch.appProtocol)", outdated: !mismatch.serverIsOlder),
                 Version(label: local ? "Server" : name, value: serverVersion, outdated: mismatch.serverIsOlder),
             ]
-            if mismatch.serverIsOlder {
+            if mismatch.serverIsOlder, local, let waiting = kitServer?.waitingVersion {
+                title = "Kit Server needs a restart to finish updating"
+                message = "Kit Server \(waiting) is installed, but this Mac’s server still runs \(mismatch.serverKitVersion), which this app can’t use. Restarting stops work running there."
+                versions = [
+                    Version(label: "This app", value: "\(appVersion) · protocol \(mismatch.appProtocol)", outdated: false),
+                    Version(label: "Server", value: serverVersion, outdated: true),
+                    Version(label: "Installed", value: "Kit Server \(waiting) · protocol \(mismatch.appProtocol)", outdated: false),
+                ]
+                summary = "Kit Server \(waiting) is installed; this Mac’s server still runs Kit \(mismatch.serverKitVersion)."
+                action = .restartKitServer(count: kitServer?.activity.map(KitServerPanelPresentation.sentence))
+            } else if mismatch.serverIsOlder {
+                versions = both
                 title = local ? "The Kit server needs a newer Kit" : "\(name) needs a newer Kit"
                 message = "\(server) runs an older Kit than this app can use. Update kit, then restart the server. Restarting stops work running there, so Kit leaves it to you."
                 summary = versionsLine
@@ -77,6 +92,7 @@ struct ServerStatePresentation: Equatable {
                                   prompt: Self.runsHere(connector: connector, thisMac: thisMac)
                                       ? "After updating kit, run:" : "After updating kit on \(name), run there:")
             } else {
+                versions = both
                 title = local ? "Update Kit for Mac" : "Update Kit to use \(name)"
                 message = local
                     ? "The Kit server on this Mac runs a newer Kit than this app. Install the latest Kit for Mac; the server and its work keep running."
@@ -199,7 +215,8 @@ struct ServerStateView: View {
     var body: some View {
         let presentation = ServerStatePresentation(name: connection.name, connector: connection.connector,
                                                    status: connection.status, sessionTab: sessionTab,
-                                                   thisMac: connection.isThisMac)
+                                                   thisMac: connection.isThisMac,
+                                                   kitServer: connection.isLocal ? KitServerModel.shared.status : nil)
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
@@ -342,6 +359,15 @@ struct ServerStateView: View {
                     .keyboardShortcut(.defaultAction)
                 Text("Opens the releases page.").font(.kit(size: 12)).foregroundStyle(theme.muted)
             }
+        case .restartKitServer(let count):
+            VStack(alignment: .leading, spacing: 8) {
+                if let count { Text(count).font(.kit(size: 12)).foregroundStyle(theme.muted) }
+                Button("Restart Server…") {
+                    SettingsSection.servers.open(with: openSettings, server: connection.name, dialog: .restartKitServer)
+                }
+                .buttonStyle(FormButtonStyle(fill: .primary))
+                .keyboardShortcut(.defaultAction)
+            }
         }
     }
 }
@@ -363,7 +389,8 @@ struct ServerStateBanner: View {
     var body: some View {
         let presentation = ServerStatePresentation(name: connection.name, connector: connection.connector,
                                                    status: connection.status, sessionTab: true,
-                                                   thisMac: connection.isThisMac)
+                                                   thisMac: connection.isThisMac,
+                                                   kitServer: connection.isLocal ? KitServerModel.shared.status : nil)
         let hostKey = if case .hostKeyChanged = connection.status { true } else { false }
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -403,8 +430,13 @@ struct ServerStateBanner: View {
         case .needsPairing:
             Text(Self.pairingSummary(name: connection.name)).font(.kit(size: 12))
         case .incompatible(let mismatch) where mismatch.serverIsOlder:
-            if case .restart(_, let prompt) = presentation.action {
+            switch presentation.action {
+            case .restart(_, let prompt):
                 Text(presentation.summary + " " + prompt).font(.kit(size: 12))
+            case .restartKitServer(let count):
+                Text([presentation.summary, count].compactMap { $0 }.joined(separator: " ")).font(.kit(size: 12))
+            default:
+                Text(presentation.summary).font(.kit(size: 12))
             }
         default:
             Text(presentation.summary).font(.kit(size: 12))
@@ -480,6 +512,11 @@ struct ServerStateBanner: View {
             Button("Get the Latest Kit") { openURL(ServerStatePresentation.releasesURL) }
                 .buttonStyle(FormButtonStyle(fill: .primary))
                 .help("Opens the releases page.")
+        case .restartKitServer:
+            Button("Restart Server…") {
+                SettingsSection.servers.open(with: openSettings, server: connection.name, dialog: .restartKitServer)
+            }
+            .buttonStyle(FormButtonStyle(fill: .primary))
         }
     }
 
