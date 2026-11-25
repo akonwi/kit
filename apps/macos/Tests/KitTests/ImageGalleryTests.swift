@@ -129,9 +129,30 @@ import Testing
         #expect(workspace.imageGallery(pane)?.images.count == 3)
         #expect(workspace.imageGallery(second)?.images.count == 2)
         #expect(workspace.title(of: second) == "a.png")
+        // A gallery whose every image names another gallery's tab replaces
+        // the gallery in its first image's tab, rather than opening a tab
+        // named by no attachment.
+        workspace.openImages(ImageGallery(images: [images[1], images[0]], index: 1), beside: .conversation)
+        #expect(workspace.selected == second)
+        #expect(workspace.imageGallery(second)?.images.map(\.id) == ["b", "a"])
+        #expect(workspace.title(of: second) == "a.png")
         workspace.close(pane)
         #expect(workspace.imageGallery(pane) == nil)
         #expect(workspace.title(of: pane) == "a.png")
+    }
+
+    /// A restored tab showing one image becomes the tab of a gallery
+    /// opened with that image first.
+    @Test func aRestoredImageTabTakesItsGallery() {
+        let workspace = WorkspaceState()
+        let pane = WorkspacePane.image(id: "a", filename: "a.png")
+        workspace.open(pane, beside: .conversation)
+        workspace.select(.conversation)
+        let images = ["a", "b"].map { GalleryImage(id: $0, filename: $0 + ".png") }
+        workspace.openImages(ImageGallery(images: images, index: 1), beside: .conversation)
+        #expect(workspace.selected == pane)
+        #expect(workspace.panes.filter { if case .image = $0 { true } else { false } }.count == 1)
+        #expect(workspace.title(of: pane) == "b.png")
     }
 
     @Test func theTabKeepsOnlyTheShownImageAndItsNeighboursDecoded() throws {

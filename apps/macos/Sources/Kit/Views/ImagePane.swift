@@ -42,14 +42,14 @@ struct ImagePane: View {
             } else {
                 guard let client = state.attachmentClient else { error = "Image unavailable"; return }
                 let resolved = try await client.resolveAttachments(state.selectedID, ids: [image.id])
+                try Task.checkCancellation()
                 guard let info = resolved.attachments?.first(where: { $0.id == image.id }) else { error = "Image unavailable"; return }
                 data = try await client.attachmentContent(state.selectedID, info: info)
             }
             try Task.checkCancellation()
-            guard let decoded = await Task.detached(priority: .userInitiated, operation: { LoadedImage(data: data) }).value else {
-                error = "This image can’t be shown."; return
-            }
+            let decoded = await Task.detached(priority: .userInitiated, operation: { LoadedImage(data: data) }).value
             try Task.checkCancellation()
+            guard let decoded else { error = "This image can’t be shown."; return }
             loaded = Self.keeping(loaded.merging([image.id: decoded]) { $1 }, near: image.id, in: order)
         } catch is CancellationError {
         } catch {
@@ -308,7 +308,8 @@ private struct GalleryStripThumbnail: View {
             .clipped()
             .task(id: image.id) {
                 guard picture == nil, let loader else { return }
-                picture = try? await loader.thumbnail(image, maxPixel: pixels)
+                let decoded = try? await loader.thumbnail(image, maxPixel: pixels)
+                if !Task.isCancelled { picture = decoded }
             }
             .onDisappear { picture = nil }
     }

@@ -790,9 +790,14 @@ final class WorkspaceState {
     /// images shows this one instead. A new gallery's tab is named by the
     /// first of its images not already naming another gallery's tab, so a
     /// gallery that shares an image with an open one doesn't take it over.
+    /// A restored tab showing one of its images becomes its tab. Only when
+    /// every one of its images names another gallery's tab does it replace
+    /// the gallery in its first image's tab: a tab's identity is an
+    /// attachment, which it shows again when restored.
     func openImages(_ gallery: ImageGallery, beside anchor: WorkspacePane) {
         let candidates = gallery.images.map { WorkspacePane.image(id: $0.id, filename: $0.filename) }
-        if let pane = candidates.first(where: { imageGalleries[$0]?.images == gallery.images }),
+        let ids = gallery.images.map(\.id)
+        if let pane = candidates.first(where: { imageGalleries[$0]?.images.map(\.id) == ids }),
            let open = imageGalleries[pane] {
             open.step(gallery.index - open.index)
             self.open(pane, beside: anchor)

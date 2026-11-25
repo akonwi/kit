@@ -92,7 +92,8 @@ struct TranscriptSingleImage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .task(id: image.id) {
             guard size == nil, let loader else { return }
-            size = await loader.pixelSizes([image])[image.id]
+            let known = await loader.pixelSizes([image])[image.id]
+            if !Task.isCancelled { size = known }
         }
     }
 }
@@ -151,7 +152,8 @@ struct TranscriptFilmstrip: View {
         .accessibilityLabel("\(images.count) images")
         .task(id: images) {
             guard let loader else { return }
-            sizes = await loader.pixelSizes(images)
+            let known = await loader.pixelSizes(images)
+            if !Task.isCancelled { sizes = known }
         }
     }
 
@@ -219,7 +221,10 @@ struct GalleryTile: View {
                 failure = nil
                 guard let loader else { failure = "Image unavailable"; return }
                 if let cached = loader.cachedThumbnail(image, maxPixel: pixels) { picture = cached; return }
-                do { picture = try await loader.thumbnail(image, maxPixel: pixels) }
+                do {
+                    let decoded = try await loader.thumbnail(image, maxPixel: pixels)
+                    if !Task.isCancelled { picture = decoded }
+                }
                 catch is CancellationError {} catch { if !Task.isCancelled { failure = error.localizedDescription } }
             }
             // Off screen, the picture is left to the loader's bounded cache.
