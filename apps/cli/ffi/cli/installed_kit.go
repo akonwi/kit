@@ -10,7 +10,6 @@ import (
 
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/serverbundle"
-	"github.com/akonwi/kit/internal/version"
 )
 
 // forwardToInstalledKit runs this home's installed kit in place of the kit
@@ -40,7 +39,11 @@ func forwardToInstalledKit(ctx context.Context, stderr io.Writer) bool {
 		return false
 	}
 	if serverbundle.InHome(bundle, paths) {
-		startedInstalled = true
+		// The file this process runs stays as it is while it runs, even
+		// when a start removes or replaces its version.
+		if info, err := os.Stat(executable); err == nil {
+			startedAs = info
+		}
 		return true
 	}
 	installer := serverbundle.Installer{Verify: serverbundle.VerifyDeveloperID}
@@ -65,24 +68,26 @@ func forwardToInstalledKit(ctx context.Context, stderr io.Writer) bool {
 	return false
 }
 
-// startedInstalled records whether this process started as a version
-// installed in its Kit home. It is decided when the process starts, while
-// its version is certainly present: a start by another client may remove it.
-var startedInstalled bool
+// startedAs is the executable this process started from when it started
+// as a version installed in its Kit home, and nil otherwise. It is read when
+// the process starts, while its version is certainly present: a start by
+// another client may remove it.
+var startedAs os.FileInfo
 
-// currentKit returns the current kit of paths when it is another build than
-// this one, identified by version and source commit.
-func currentKit(paths apphome.Paths, ownVersion, ownCommit string) (string, bool) {
+// currentKit returns the current kit of paths when it is another file than
+// own, the executable a kit started from. Files, not versions, tell builds
+// apart: development builds share a version and may carry no source commit.
+func currentKit(paths apphome.Paths, own os.FileInfo) (string, bool) {
 	installed, err := serverbundle.Inspect(paths)
 	if err != nil || installed.Current == nil {
 		return "", false
 	}
-	current := installed.Current
-	same := current.Version == ownVersion && (current.Commit == "" || ownCommit == "" || current.Commit == ownCommit)
-	if same {
+	executable := installed.Current.Executable()
+	current, err := os.Stat(executable)
+	if err != nil || os.SameFile(current, own) {
 		return "", false
 	}
-	return current.Executable(), true
+	return executable, true
 }
 
 // runCurrentKit runs this home's current kit in place of this one when this
@@ -90,10 +95,10 @@ func currentKit(paths apphome.Paths, ownVersion, ownCommit string) (string, bool
 // version current, so a client never stays attached to a server it doesn't
 // match.
 func runCurrentKit(paths apphome.Paths, stderr io.Writer) {
-	if !startedInstalled {
+	if startedAs == nil {
 		return
 	}
-	if executable, ok := currentKit(paths, version.Version, version.Commit); ok {
+	if executable, ok := currentKit(paths, startedAs); ok {
 		runInstead(executable, stderr)
 	}
 }
