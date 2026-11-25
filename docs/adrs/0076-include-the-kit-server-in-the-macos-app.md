@@ -267,23 +267,30 @@ machine.
 
 Kit.app checks two things on launch: this Mac's server runs its installed
 Kit Server under launchd, and the login shell's `kit` is Kit.app's. When
-either isn't true, the app shows a **Set up Kit** checklist once. It stays
-in Settings › Servers until both are true. Each item shows what it found,
-the one action that fixes it, and what that action will do. Nothing runs
-without the user's confirmation, and a failed step says what failed and
-how to recover.
+either isn't true, the app shows a **Set up Kit** checklist once per
+installation, as a sheet over the main window after restored windows have
+settled; quitting before dismissing it shows it again on the next launch.
+It stays in a Set up Kit section of Settings › Servers until both are
+true. Each item shows what it found, the one action that fixes it, and
+what that action will do. Nothing runs without the user's confirmation,
+nothing runs on launch or when Settings opens, and a failed step says what
+failed and how to recover. Development and channel builds of Kit.app don't
+offer the checklist or **Install kit Command**, so they never change the
+user's `kit`, shell profile, Homebrew installation, or Trash.
 
 **Server.** The item names the running server's version and how it was
 started, such as *Kit 0.67.0, started by Homebrew's kit*.
 
-- **Restart Now** confirms with the count of working and waiting sessions.
-- **Restart When Idle** arms a one-time idle restart, whether or not the
-  automatic setting is on.
-- If the server refuses to stop, the item names what is busy. If the new
-  server fails to start, the item shows the launchd or startup error, with
-  **Open Server Log** and **Try Again**.
+- **Restart Now** confirms inside the item with the count of working and
+  waiting sessions.
+- If the new server fails to start, the item shows the launchd or startup
+  error, with **Open Server Log** and **Try Again**.
+- While this item is open, Settings › Servers shows it in place of the Kit
+  Server panel.
 
-**Command line.** The item names the `kit` the login shell finds.
+**Command line.** The item names the `kit` the login shell finds. Each
+action confirms in an alert that lists the command it runs, the link it
+makes, and the line it adds to which profile.
 
 - **Homebrew's formula.** **Switch to Kit's kit** confirms, then runs
   `brew uninstall akonwi/tap/kit` with the login-shell environment, with
@@ -291,7 +298,8 @@ started, such as *Kit 0.67.0, started by Homebrew's kit*.
   `~/.local/bin` isn't on the login shell's `PATH`, it adds
   `export PATH="$HOME/.local/bin:$PATH"` to the shell's login profile
   (`~/.zprofile` for zsh, `~/.bash_profile` for bash), naming that file in
-  the confirmation. When `brew` fails, the item shows its last lines of
+  the confirmation. The line is appended once, marked as Kit's, and
+  written atomically; the rest of the profile is unchanged. When `brew` fails, the item shows its last lines of
   output and the command to run in a terminal.
 - **Another file**, such as a release tarball's executable. **Use Kit's
   kit** confirms, moves that file to the Trash, and links Kit's `kit` in its
