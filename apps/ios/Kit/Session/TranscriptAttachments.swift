@@ -1,3 +1,4 @@
+import ImageIO
 import KitClient
 import SwiftUI
 import UIKit
@@ -5,17 +6,23 @@ import UIKit
 extension EnvironmentValues {
     /// The open session's attachment downloads, shared by its transcript.
     @Entry var transcriptAttachments: TranscriptAttachmentStore? = nil
+    /// The open session's images for its galleries, through its downloads.
+    @Entry var transcriptImages: (any GalleryImageLoading)? = nil
 }
 
-/// A message's or tool call's attachments: images as previews that open
-/// full screen, other files as cards to share.
+/// A message's or tool call's attachments: its images as a gallery, then
+/// its other files as cards to share.
 struct TranscriptAttachments: View {
     let attachments: [TranscriptAttachment]
+    /// How far a filmstrip may run past the column, to the screen's edge.
+    var bleed: CGFloat = 0
 
     var body: some View {
+        let parts = TranscriptGalleries.split(attachments)
         if !attachments.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(attachments.enumerated()), id: \.offset) { _, reference in
+                if !parts.images.isEmpty { TranscriptGallery(images: parts.images, bleed: bleed) }
+                ForEach(Array(parts.others.enumerated()), id: \.offset) { _, reference in
                     AttachmentCard(reference: reference)
                 }
             }
@@ -23,7 +30,186 @@ struct TranscriptAttachments: View {
     }
 }
 
-/// One attachment, downloaded when it appears.
+/// Images shown together: one on its own with a caption, or several in a
+/// filmstrip. A tap opens the viewer on that image, which swipes through
+/// the rest.
+struct TranscriptGallery: View {
+    @Environment(\.transcriptImages) private var loader
+    let images: [GalleryImage]
+    /// How far the filmstrip may run past the column, to the screen's edge.
+    var bleed: CGFloat = 0
+    @State private var viewing: Viewing?
+    @Namespace private var zoom
+
+    private struct Viewing: Identifiable { let index: Int; var id: Int { index } }
+
+    var body: some View {
+        Group {
+            if images.count == 1 {
+                TranscriptSingleImage(image: images[0], zoom: zoom) { viewing = Viewing(index: 0) }
+            } else if images.count > 1 {
+                TranscriptFilmstrip(images: images, bleed: bleed, zoom: zoom) { viewing = Viewing(index: $0) }
+            }
+        }
+        .fullScreenCover(item: $viewing) { viewing in
+            ImageViewer(gallery: ImageGallery(images: images, index: viewing.index), loader: loader, zoom: zoom)
+        }
+    }
+}
+
+/// A lone image, up to 320 pt tall and never past its pixels, with its
+/// caption, or its name and size, under it.
+struct TranscriptSingleImage: View {
+    @Environment(\.transcriptImages) private var loader
+    let image: GalleryImage
+    let zoom: Namespace.ID
+    let open: () -> Void
+    @State private var size: CGSize?
+
+    var body: some View {
+        let shown = FilmstripLayout.singleSize(for: size ?? loader?.cachedPixelSize(image), width: .greatestFiniteMagnitude)
+        VStack(alignment: .leading, spacing: 6) {
+            GalleryTile(image: image, label: "Image, \(image.filename)", decodePoints: max(shown.width, shown.height), open: open)
+                .matchedTransitionSource(id: image.id, in: zoom)
+                .aspectRatio(shown.width / shown.height, contentMode: .fit)
+                .frame(maxWidth: shown.width, maxHeight: shown.height)
+            Text(Self.caption(image, bytes: loader?.cachedByteCount(image)))
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(2)
+                .truncationMode(.middle)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: image.id) {
+            guard size == nil, let loader else { return }
+            let known = await loader.pixelSizes([image])[image.id]
+            if !Task.isCancelled { size = known }
+        }
+    }
+
+    /// The show_image caption, otherwise the image's name and size.
+    static func caption(_ image: GalleryImage, bytes: Int64?) -> String {
+        image.caption ?? ([image.filename] + [bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }]
+            .compactMap { $0 }).joined(separator: " · ")
+    }
+}
+
+/// Several images in one row 150 pt tall, each as wide as its shape, that
+/// scrolls sideways. A tile cut by the edge says there's more.
+struct TranscriptFilmstrip: View {
+    @Environment(\.transcriptImages) private var loader
+    let images: [GalleryImage]
+    /// How far the row runs past the column on each side, to the screen's
+    /// edge; its first tile still lines up with the column.
+    var bleed: CGFloat = 0
+    let zoom: Namespace.ID
+    let open: (Int) -> Void
+    @State private var sizes: [String: CGSize] = [:]
+
+    private func width(_ image: GalleryImage) -> CGFloat {
+        FilmstripLayout.tileWidth(for: sizes[image.id] ?? loader?.cachedPixelSize(image))
+    }
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: FilmstripLayout.spacing) {
+                ForEach(Array(images.enumerated()), id: \.offset) { index, image in
+                    let width = width(image)
+                    GalleryTile(image: image, label: "Image \(index + 1) of \(images.count), \(image.filename)",
+                                decodePoints: max(width, FilmstripLayout.height)) { open(index) }
+                        .matchedTransitionSource(id: image.id, in: zoom)
+                        .frame(width: width, height: FilmstripLayout.height)
+                }
+            }
+        }
+        .scrollIndicators(.never)
+        .contentMargins(.horizontal, bleed, for: .scrollContent)
+        .frame(height: FilmstripLayout.height)
+        .padding(.horizontal, -bleed)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(images.count) images")
+        .accessibilityIdentifier("image-filmstrip")
+        .task(id: images) {
+            guard let loader else { return }
+            let known = await loader.pixelSizes(images)
+            if !Task.isCancelled { sizes = known }
+        }
+    }
+}
+
+/// One image in a gallery: its picture, filling the frame it's given, or a
+/// placeholder of that size while it loads, or the reason it didn't with
+/// Retry. A tap opens the viewer at this image.
+struct GalleryTile: View {
+    @Environment(\.displayScale) private var scale
+    @Environment(\.transcriptImages) private var loader
+    let image: GalleryImage
+    let label: String
+    /// The tile's longer side in points, which sets the decode's size.
+    let decodePoints: CGFloat
+    let open: () -> Void
+    @State private var picture: CGImage?
+    @State private var failure: String?
+    @State private var attempt = 0
+
+    private var pixels: Int { FilmstripLayout.decodePixels(points: decodePoints, scale: scale) }
+    private var shown: CGImage? { picture ?? loader?.cachedThumbnail(image, maxPixel: pixels) }
+
+    var body: some View {
+        Button {
+            if failure != nil { picture = nil; attempt += 1 } else if shown != nil { open() }
+        } label: {
+            content
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityValue(image.caption ?? "")
+        .accessibilityHint(failure != nil ? "Tries loading the image again" : "Opens the image full screen")
+        .accessibilityIdentifier("attachment-image")
+        .task(id: Request(id: image.id, pixels: pixels, attempt: attempt, store: loader.map { ObjectIdentifier($0) })) {
+            failure = nil
+            guard let loader else { failure = "Image unavailable"; return }
+            if let cached = loader.cachedThumbnail(image, maxPixel: pixels) { picture = cached; return }
+            do {
+                let decoded = try await loader.thumbnail(image, maxPixel: pixels)
+                if !Task.isCancelled { picture = decoded }
+            } catch is CancellationError {
+            } catch {
+                if !Task.isCancelled { failure = error.localizedDescription }
+            }
+        }
+        // Off screen, the picture is left to the loader's bounded cache.
+        .onDisappear { picture = nil }
+    }
+
+    private struct Request: Equatable { let id: String; let pixels: Int; let attempt: Int; let store: ObjectIdentifier? }
+
+    /// The raised fill sizes the tile to its frame; the picture fills it
+    /// and is cut to it.
+    private var content: some View {
+        Theme.raised
+            .overlay {
+                if let shown {
+                    Image(decorative: shown, scale: 1).resizable().aspectRatio(contentMode: .fill)
+                } else if let failure {
+                    VStack(spacing: 6) {
+                        Image(systemName: "photo").foregroundStyle(Theme.muted)
+                        Text(failure).font(.system(size: 12)).foregroundStyle(Theme.muted)
+                            .multilineTextAlignment(.center).lineLimit(2)
+                        if loader != nil { Text("Retry").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent) }
+                    }
+                    .padding(8)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
+            .overlay { RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.border, lineWidth: 0.5) }
+            .contentShape(Rectangle())
+    }
+}
+
+/// One file attachment, downloaded when it appears, as a card to share.
 private struct AttachmentCard: View {
     @Environment(\.transcriptAttachments) private var store
     let reference: TranscriptAttachment
@@ -32,48 +218,25 @@ private struct AttachmentCard: View {
     @State private var file: URL?
     @State private var error: String?
     @State private var attempt = 0
-    @State private var viewing = false
 
     private var filename: String { content?.info.filename ?? reference.filename }
     private var isImage: Bool { reference.isImage || reference.mediaType?.hasPrefix("image/") == true }
 
     var body: some View {
-        Group {
-            if let image = content?.image {
-                Button { viewing = true } label: {
-                    Image(decorative: image, scale: 1)
-                        .resizable()
-                        .scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.border, lineWidth: 0.5)
-                        }
-                        .frame(maxHeight: 320, alignment: .leading)
+        card
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .task(id: Request(reference: reference, session: store?.session, attempt: attempt)) {
+                content = nil; file = nil; error = nil
+                guard let store else { error = "Attachment unavailable"; return }
+                do {
+                    let loaded = try await store.load(reference)
+                    content = loaded
+                    file = await GalleryFiles.write(loaded.data, id: loaded.info.id, filename: loaded.info.filename)
+                } catch is CancellationError {
+                } catch {
+                    if !Task.isCancelled { self.error = error.localizedDescription }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Image: \(filename)")
-                .accessibilityHint("Opens the image full screen")
-                .accessibilityIdentifier("attachment-image")
-            } else {
-                card
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .fullScreenCover(isPresented: $viewing) {
-            if let content { ImageViewer(content: content, file: file) }
-        }
-        .task(id: Request(reference: reference, session: store?.session, attempt: attempt)) {
-            content = nil; file = nil; error = nil
-            guard let store else { error = "Attachment unavailable"; return }
-            do {
-                let loaded = try await store.load(reference)
-                content = loaded
-                file = await Self.write(loaded)
-            } catch is CancellationError {
-            } catch {
-                self.error = error.localizedDescription
-            }
-        }
     }
 
     /// A file's name, size, and preview, or the download's progress or failure.
@@ -131,16 +294,19 @@ private struct AttachmentCard: View {
         let session: String?
         let attempt: Int
     }
+}
 
-    /// Writes an attachment to a temporary file named as it was attached.
-    private static func write(_ content: TranscriptAttachmentStore.Content) async -> URL? {
-        let info = content.info, data = content.data
-        return await Task.detached(priority: .utility) {
+/// Temporary copies of attachments, to share.
+enum GalleryFiles {
+    /// Writes an attachment to a temporary file named as it was attached,
+    /// in a folder of its own so two files with one name don't collide.
+    static func write(_ data: Data, id: String, filename: String) async -> URL? {
+        await Task.detached(priority: .utility) {
             let folder = FileManager.default.temporaryDirectory
                 .appendingPathComponent("attachments", isDirectory: true)
-                .appendingPathComponent(info.id, isDirectory: true)
-            let name = URL(fileURLWithPath: info.filename).lastPathComponent
-            let url = folder.appendingPathComponent(name.isEmpty ? info.id : name)
+                .appendingPathComponent(id, isDirectory: true)
+            let name = URL(fileURLWithPath: filename).lastPathComponent
+            let url = folder.appendingPathComponent(name.isEmpty ? id : name)
             if FileManager.default.fileExists(atPath: url.path) { return url }
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -153,51 +319,268 @@ private struct AttachmentCard: View {
     }
 }
 
-/// An image full screen: pinch or double-tap to zoom, drag to pan, and
-/// share the original file.
-private struct ImageViewer: View {
-    let content: TranscriptAttachmentStore.Content
-    let file: URL?
+/// A gallery full screen: swipe sideways through its images, pinch or
+/// double-tap to zoom one, and share the one shown. It zooms from and back
+/// to the tile, and a swipe down closes it.
+struct ImageViewer: View {
+    @State var gallery: ImageGallery
+    let loader: (any GalleryImageLoading)?
+    let zoom: Namespace.ID
     @Environment(\.dismiss) private var dismiss
-    @State private var image: UIImage?
+    @State private var position: Int?
+    @State private var zoomed = false
+    /// The shown images' files, to share, by image ID.
+    @State private var files: [String: URL] = [:]
 
     var body: some View {
         NavigationStack {
-            GeometryReader { _ in
-                if let image {
-                    ZoomableImage(image: Image(uiImage: image))
-                } else if let preview = content.image {
-                    ZoomableImage(image: Image(decorative: preview, scale: 1))
-                }
+            VStack(spacing: 0) {
+                pager
+                ViewerFooter(gallery: gallery, loader: loader) { position = $0 }
             }
             .background(.black)
-            .ignoresSafeArea(edges: .bottom)
-            .navigationTitle(content.info.filename)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
+                ToolbarItem(placement: .principal) { title }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", role: .confirm) { dismiss() }
                 }
-                if let file {
-                    ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
+                    if let file = files[gallery.current.id] {
                         ShareLink(item: file) { Image(systemName: "square.and.arrow.up") }
                             .accessibilityLabel("Share image")
                     }
                 }
             }
         }
+        .navigationTransition(.zoom(sourceID: gallery.current.id, in: zoom))
+        .interactiveDismissDisabled(zoomed)
         .accessibilityIdentifier("image-viewer")
-        .task {
-            let data = content.data
-            image = await Task.detached(priority: .userInitiated) { UIImage(data: data) }.value
+        .onAppear { position = gallery.index }
+        .onChange(of: position) { _, index in
+            if let index { gallery.select(index); zoomed = false }
+        }
+    }
+
+    /// "2 of 4" over the file name, or the name alone for one image.
+    private var title: some View {
+        VStack(spacing: 1) {
+            if gallery.images.count > 1 {
+                Text("\(gallery.index + 1) of \(gallery.images.count)")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Text(gallery.current.filename)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1).truncationMode(.middle)
+            } else {
+                Text(gallery.current.filename)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1).truncationMode(.middle)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// One page per image; paging stops while the shown one is zoomed in.
+    private var pager: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(Array(gallery.images.enumerated()), id: \.offset) { index, image in
+                    ViewerPage(image: image, loader: loader, zoomed: index == gallery.index ? $zoomed : .constant(false),
+                               place: gallery.images.count > 1 ? "\(index + 1) of \(gallery.images.count)" : nil,
+                               adjust: gallery.images.count > 1 ? { step($0) } as (AccessibilityAdjustmentDirection) -> Void : nil) { url in
+                        files[image.id] = url
+                    }
+                    .containerRelativeFrame([.horizontal, .vertical])
+                    .id(index)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $position)
+        .scrollDisabled(zoomed || gallery.images.count < 2)
+        .scrollIndicators(.never)
+    }
+
+    /// VoiceOver's swipe up or down on the shown image moves to the next or previous one.
+    private func step(_ direction: AccessibilityAdjustmentDirection) {
+        switch direction {
+        case .increment: position = min(gallery.images.count - 1, gallery.index + 1)
+        case .decrement: position = max(0, gallery.index - 1)
+        @unknown default: break
         }
     }
 }
 
+/// One image in the viewer, decoded when its page comes near and released
+/// when it goes, at most 4096 pixels on its longer side.
+struct ViewerPage: View {
+    let image: GalleryImage
+    let loader: (any GalleryImageLoading)?
+    @Binding var zoomed: Bool
+    /// "2 of 4" in a gallery, read by VoiceOver after the image's name.
+    var place: String? = nil
+    /// Moves through the gallery when VoiceOver adjusts the image.
+    var adjust: ((AccessibilityAdjustmentDirection) -> Void)? = nil
+    /// Reports the image's file once written, to share.
+    let shared: (URL) -> Void
+    @State private var picture: UIImage?
+    @State private var failure: String?
+    @State private var attempt = 0
+
+    /// The longest side the viewer decodes: sharp when zoomed on a phone,
+    /// and about 64 MB at most however large the file.
+    nonisolated static let maximumSide = 4096
+
+    var body: some View {
+        Group {
+            if let picture {
+                let shown = ZoomableImage(image: Image(uiImage: picture), zoomed: $zoomed)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(image.caption.map { "\(image.filename), \($0)" } ?? image.filename)
+                    .accessibilityValue(place ?? "")
+                    .accessibilityAddTraits(.isImage)
+                if let adjust { shown.accessibilityAdjustableAction(adjust) } else { shown }
+            } else if let failure {
+                VStack(spacing: 10) {
+                    Text(failure).foregroundStyle(.white.opacity(0.7))
+                    Button("Retry") { attempt += 1 }
+                }
+            } else if let preview = loader?.cachedThumbnail(image, maxPixel: 1) {
+                Image(decorative: preview, scale: 1).resizable().scaledToFit()
+                    .overlay { ProgressView().tint(.white) }
+            } else {
+                ProgressView().tint(.white)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: attempt) {
+            failure = nil
+            guard picture == nil, let loader else { if loader == nil { failure = "Image unavailable" }; return }
+            do {
+                let data = try await loader.data(image)
+                try Task.checkCancellation()
+                let decoded = await Task.detached(priority: .userInitiated) { Self.decode(data) }.value
+                try Task.checkCancellation()
+                guard let decoded else { failure = "This image can’t be shown."; return }
+                picture = decoded
+                if let url = await GalleryFiles.write(data, id: image.id, filename: image.filename), !Task.isCancelled { shared(url) }
+            } catch is CancellationError {
+            } catch {
+                if !Task.isCancelled { failure = error.localizedDescription }
+            }
+        }
+        .onDisappear { picture = nil }
+    }
+
+    /// Decodes upright, downsampled to at most `maximumSide`.
+    nonisolated static func decode(_ data: Data) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceThumbnailMaxPixelSize: maximumSide,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceShouldCacheImmediately: true,
+              ] as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
+    }
+}
+
+/// Under the viewer's image: its caption, and for a gallery a strip of
+/// thumbnails as wide as their shapes, the shown one ringed, to jump to.
+struct ViewerFooter: View {
+    let gallery: ImageGallery
+    let loader: (any GalleryImageLoading)?
+    let select: (Int) -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if let caption = gallery.current.caption {
+                Text(caption)
+                    .font(.system(size: 15))
+                    .foregroundStyle(Color(white: 0.78))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .padding(.horizontal, 20)
+            }
+            if gallery.images.count > 1 {
+                ScrollViewReader { reader in
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 6) {
+                            ForEach(Array(gallery.images.enumerated()), id: \.offset) { index, image in
+                                ViewerThumbnail(image: image, loader: loader, selected: index == gallery.index)
+                                    .onTapGesture { select(index) }
+                                    .accessibilityLabel("Image \(index + 1) of \(gallery.images.count), \(image.filename)")
+                                    .accessibilityAddTraits(index == gallery.index ? [.isButton, .isSelected] : .isButton)
+                                    .id(index)
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 3)
+                    }
+                    .scrollIndicators(.never)
+                    // A few thumbnails sit centred under the image.
+                    .defaultScrollAnchor(.center, for: .alignment)
+                    .onChange(of: gallery.index, initial: true) { _, index in
+                        withAnimation(.snappy) { reader.scrollTo(index, anchor: .center) }
+                    }
+                }
+                .frame(height: FilmstripLayout.thumbnailHeight + 6)
+            }
+        }
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+    }
+}
+
+/// One thumbnail in the viewer's strip.
+private struct ViewerThumbnail: View {
+    @Environment(\.displayScale) private var scale
+    let image: GalleryImage
+    let loader: (any GalleryImageLoading)?
+    let selected: Bool
+    @State private var picture: CGImage?
+
+    private var width: CGFloat { FilmstripLayout.thumbnailWidth(for: loader?.cachedPixelSize(image)) }
+    private var pixels: Int { FilmstripLayout.decodePixels(points: max(width, FilmstripLayout.thumbnailHeight), scale: scale) }
+
+    var body: some View {
+        Color(white: 0.2)
+            .overlay {
+                if let picture = picture ?? loader?.cachedThumbnail(image, maxPixel: pixels) {
+                    Image(decorative: picture, scale: 1).resizable().aspectRatio(contentMode: .fill)
+                }
+            }
+            .frame(width: width, height: FilmstripLayout.thumbnailHeight)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
+            .opacity(selected ? 1 : 0.7)
+            .overlay {
+                if selected {
+                    RoundedRectangle(cornerRadius: Theme.controlRadius + 2).strokeBorder(.white, lineWidth: 2).padding(-3)
+                }
+            }
+            .contentShape(Rectangle())
+            .task(id: image.id) {
+                guard picture == nil, let loader else { return }
+                let decoded = try? await loader.thumbnail(image, maxPixel: pixels)
+                if !Task.isCancelled { picture = decoded }
+            }
+            .onDisappear { picture = nil }
+    }
+}
+
 /// An image fitted to its space: pinch or double-tap to zoom, drag to pan.
+/// Dragging pans only while zoomed in, so at its fitted size a drag reaches
+/// what's beneath it, such as the viewer's paging.
 struct ZoomableImage: View {
     let image: Image
+    /// Whether it's zoomed in, for a viewer that pages between images.
+    var zoomed: Binding<Bool>? = nil
     @State private var scale: CGFloat = 1
     @State private var settledScale: CGFloat = 1
     @State private var offset: CGSize = .zero
@@ -209,13 +592,21 @@ struct ZoomableImage: View {
             .offset(offset)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
-            .gesture(zoom.simultaneously(with: pan))
+            .gesture(zoom)
+            .gesture(pan, including: scale > 1 ? .all : .subviews)
             .onTapGesture(count: 2) {
                 withAnimation(.snappy) {
                     scale = scale > 1 ? 1 : 2.5
                     settledScale = scale
                     offset = .zero
                     settledOffset = .zero
+                }
+            }
+            .onChange(of: scale > 1) { _, isZoomed in zoomed?.wrappedValue = isZoomed }
+            .onChange(of: zoomed?.wrappedValue) { _, isZoomed in
+                // The viewer moved on: show this one fitted again.
+                if isZoomed == false, scale > 1 {
+                    scale = 1; settledScale = 1; offset = .zero; settledOffset = .zero
                 }
             }
     }

@@ -28,10 +28,9 @@ struct TranscriptRow: View {
         } else if message.role == "tools" {
             VStack(alignment: .leading, spacing: 12) {
                 ToolBatch(tools: message.tools, live: live)
-                // Shown images stay in view, as on the Mac.
-                ForEach(message.tools.filter { $0.name == "show_image" }) { tool in
-                    TranscriptAttachments(attachments: (tool.attachments ?? []).filter(\.isImage))
-                }
+                // The images the batch's show_image calls presented stay in
+                // view as one gallery, as on the Mac.
+                TranscriptGallery(images: TranscriptGalleries.shownImages(message.tools), bleed: 20)
             }
         } else if message.role == "user" {
             // Diagram comments, then comments on selected text, ride after
@@ -52,7 +51,7 @@ struct TranscriptRow: View {
         } else if !message.text.isEmpty || !(message.attachments ?? []).isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 if !message.text.isEmpty { MarkdownBlocks(source: message.text) }
-                TranscriptAttachments(attachments: message.attachments ?? [])
+                TranscriptAttachments(attachments: message.attachments ?? [], bleed: 20)
             }
             .modifier(MessageMenu(text: message.text))
         }

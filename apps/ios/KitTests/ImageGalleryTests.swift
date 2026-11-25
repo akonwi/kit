@@ -1,0 +1,282 @@
+import KitClient
+import KitTranscript
+import SwiftUI
+import Testing
+import UIKit
+@testable import Kit
+
+/// Fixed images for galleries: each a solid colour, at a known size.
+@MainActor final class FixtureGalleryImages: GalleryImageLoading {
+    var sizes: [String: CGSize]
+    var colors: [String: UIColor]
+    var failing: Set<String> = []
+    private(set) var thumbnailRequests: [String: Int] = [:]
+
+    init(_ images: [(id: String, size: CGSize, color: UIColor)]) {
+        sizes = Dictionary(uniqueKeysWithValues: images.map { ($0.id, $0.size) })
+        colors = Dictionary(uniqueKeysWithValues: images.map { ($0.id, $0.color) })
+    }
+
+    func pixelSizes(_ images: [GalleryImage]) async -> [String: CGSize] { sizes.filter { id, _ in images.contains { $0.id == id } } }
+    func cachedPixelSize(_ image: GalleryImage) -> CGSize? { sizes[image.id] }
+    func cachedByteCount(_ image: GalleryImage) -> Int64? { 412_000 }
+    func cachedThumbnail(_ image: GalleryImage, maxPixel: Int) -> CGImage? { nil }
+    func thumbnail(_ image: GalleryImage, maxPixel: Int) async throws -> CGImage {
+        thumbnailRequests[image.id] = max(thumbnailRequests[image.id] ?? 0, maxPixel)
+        if failing.contains(image.id) { throw TranscriptAttachmentStore.Failure.notLoaded(image: true) }
+        return Self.solid(colors[image.id] ?? .gray, size: CGSize(width: 8, height: 8))
+    }
+    func data(_ image: GalleryImage) async throws -> Data {
+        let size = sizes[image.id].map { CGSize(width: ($0.width / 8).rounded(), height: ($0.height / 8).rounded()) } ?? CGSize(width: 8, height: 8)
+        return UIImage(cgImage: Self.solid(colors[image.id] ?? .gray, size: size)).pngData() ?? Data()
+    }
+
+    static func solid(_ color: UIColor, size: CGSize) -> CGImage {
+        let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(color.cgColor)
+        context.fill(CGRect(origin: .zero, size: size))
+        return context.makeImage()!
+    }
+}
+
+/// Several images in a message or a batch of tool calls show as one
+/// filmstrip, one image shows larger with its caption, and the viewer
+/// swipes through them with a strip of thumbnails.
+@MainActor struct ImageGalleryTests {
+    static let screenshot = CGSize(width: 1440, height: 900)
+    static let phone = CGSize(width: 1170, height: 2532)
+
+    // MARK: Layout
+
+    /// Tiles are 150 pt tall and as wide as their shape, from 48 to 400 pt;
+    /// thumbnails 44 pt tall, from 30 to 88 pt wide.
+    @Test func tilesTakeTheirImagesShapeWithinBounds() {
+        #expect(FilmstripLayout.tileWidth(for: Self.screenshot) == 240)
+        #expect(FilmstripLayout.tileWidth(for: Self.phone) == 69)
+        #expect(FilmstripLayout.tileWidth(for: CGSize(width: 100, height: 2000)) == 48)
+        #expect(FilmstripLayout.tileWidth(for: CGSize(width: 4000, height: 500)) == 400)
+        #expect(FilmstripLayout.tileWidth(for: nil) == 240)
+        #expect(FilmstripLayout.thumbnailWidth(for: Self.phone) == 30)
+        #expect(FilmstripLayout.thumbnailWidth(for: Self.screenshot) == 70)
+        #expect(FilmstripLayout.thumbnailWidth(for: CGSize(width: 4000, height: 500)) == 88)
+    }
+
+    /// A lone phone screenshot shows 148 × 320 pt; a small image at its own size.
+    @Test func aLoneImageFitsWithin320PointsAndItsPixels() {
+        #expect(FilmstripLayout.singleSize(for: Self.phone, width: 353) == CGSize(width: 148, height: 320))
+        #expect(FilmstripLayout.singleSize(for: Self.screenshot, width: 353) == CGSize(width: 353, height: 221))
+        #expect(FilmstripLayout.singleSize(for: CGSize(width: 64, height: 64), width: 353) == CGSize(width: 64, height: 64))
+    }
+
+    @Test func aMessagesLoadableImagesFormItsGalleryAndOtherFilesKeepCards() {
+        let parts = TranscriptGalleries.split([
+            TranscriptAttachment(id: "a", filename: "a.png", mediaType: "image/png", isImage: true),
+            TranscriptAttachment(id: "log", filename: "crash.log", mediaType: "text/plain", isImage: false),
+            TranscriptAttachment(id: nil, filename: "lost.png", mediaType: "image/png", isImage: true),
+            TranscriptAttachment(id: "b", filename: "b.jpg", mediaType: "image/jpeg", isImage: false),
+        ])
+        #expect(parts.images.map(\.id) == ["a", "b"])
+        #expect(parts.others.map(\.filename) == ["crash.log", "lost.png"])
+    }
+
+    /// A batch's show_image calls form one gallery in call order, each image
+    /// with its call's caption; other tools' images stay with their calls.
+    @Test func aBatchsShownImagesFormOneGalleryWithTheirCaptions() {
+        func shown(_ id: String, caption: String?) -> ToolActivity {
+            ToolActivity(id: id, name: "show_image", summary: "", output: "",
+                         arguments: caption.map { #"{"path":"/tmp/x.png","caption":"\#($0)"}"# } ?? #"{"path":"/tmp/x.png"}"#,
+                         failed: false, status: "Completed",
+                         attachments: [TranscriptAttachment(id: "img-" + id, filename: id + ".png", mediaType: "image/png", isImage: true)])
+        }
+        let screenshot = ToolActivity(id: "s", name: "browser__screenshot", summary: "", output: "", arguments: "{}", failed: false,
+                                      status: "Completed",
+                                      attachments: [TranscriptAttachment(id: "img-s", filename: "s.png", mediaType: "image/png", isImage: true)])
+        let images = TranscriptGalleries.shownImages([shown("one", caption: "Empty state"), screenshot, shown("two", caption: "  ")])
+        #expect(images.map(\.id) == ["img-one", "img-two"])
+        #expect(images.map(\.caption) == ["Empty state", nil])
+    }
+
+    @Test func aGalleryStepsWithinItsEnds() {
+        let gallery = ImageGallery(images: ["a", "b", "c"].map { GalleryImage(id: $0, filename: $0) }, index: 1)
+        gallery.step(1)
+        #expect(gallery.current.id == "c" && !gallery.hasNext)
+        gallery.step(5)
+        #expect(gallery.index == 2)
+        gallery.select(-3)
+        #expect(gallery.current.id == "a" && !gallery.hasPrevious)
+    }
+
+    /// The viewer decodes a 24 MP photo at 4096 px on its longer side, and a
+    /// small image whole.
+    @Test func theViewerDecodesWithinItsSize() throws {
+        let photo = try #require(UIImage(cgImage: FixtureGalleryImages.solid(.red, size: CGSize(width: 6000, height: 4000))).jpegData(compressionQuality: 0.5))
+        let decoded = try #require(ViewerPage.decode(photo))
+        #expect(decoded.size == CGSize(width: 4096, height: 2731))
+        let small = try #require(UIImage(cgImage: FixtureGalleryImages.solid(.red, size: CGSize(width: 40, height: 30))).pngData())
+        #expect(try #require(ViewerPage.decode(small)).size == CGSize(width: 40, height: 30))
+    }
+
+    /// A size request that fails is asked again; callers asking while one
+    /// is under way share it.
+    @Test func sizesThatFailToResolveAreAskedAgain() async {
+        let client = SizeFixtureClient()
+        let images = TranscriptImages(store: TranscriptAttachmentStore(client: client, session: "s"))
+        let gallery = [GalleryImage(id: "a", filename: "a.png")]
+        await client.fail(true)
+        #expect(await images.pixelSizes(gallery).isEmpty)
+        await client.fail(false)
+        async let first = images.pixelSizes(gallery)
+        async let second = images.pixelSizes(gallery)
+        let (one, two) = await (first, second)
+        #expect(one["a"] == CGSize(width: 1440, height: 900) && two["a"] == one["a"])
+        #expect(await client.requests == 2)
+        _ = await images.pixelSizes(gallery)
+        #expect(await client.requests == 2)
+    }
+
+    // MARK: Presentation
+
+    private func render(_ view: some View, loader: FixtureGalleryImages, size: CGSize) async throws -> UIImage {
+        try await AskRowLayoutTests.render(view.environment(\.transcriptImages, loader)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).ignoresSafeArea(), size: size)
+    }
+
+    /// Waits for the tiles to load, rendering until `done` holds.
+    private func rendered(_ view: some View, loader: FixtureGalleryImages, size: CGSize,
+                          until done: (UIImage) -> Bool) async throws -> UIImage {
+        var image = try await render(view, loader: loader, size: size)
+        for _ in 0..<10 where !done(image) { image = try await render(view, loader: loader, size: size) }
+        return image
+    }
+
+    /// A screenshot, a phone screenshot and a screenshot in a 353 pt column:
+    /// 240, 69 and the rest of the column, 6 pt apart, all 150 pt tall.
+    @Test func aFilmstripLaysTilesOutByShape() async throws {
+        @Namespace var zoom
+        let loader = FixtureGalleryImages([("a", Self.screenshot, .systemRed), ("b", Self.phone, .systemGreen),
+                                           ("c", Self.screenshot, .systemBlue)])
+        let images = ["a", "b", "c"].map { GalleryImage(id: $0, filename: $0 + ".png") }
+        let image = try await rendered(TranscriptFilmstrip(images: images, zoom: zoom) { _ in }.frame(width: 353),
+                                       loader: loader, size: CGSize(width: 353, height: 200)) { AskRowLayoutTests.runs($0, y: 75).count == 3 }
+        let runs = AskRowLayoutTests.runs(image, y: 75)
+        #expect(runs.count == 3, "runs \(runs)")
+        let expected: [ClosedRange<CGFloat>] = [0...240, 246...315, 321...353]
+        for (run, want) in zip(runs, expected) {
+            #expect(abs(run.lowerBound - want.lowerBound) <= 1 && abs(run.upperBound - want.upperBound) <= 1, "runs \(runs)")
+        }
+        // Nothing is painted below the strip's 150 pt.
+        #expect(AskRowLayoutTests.runs(image, y: 155).isEmpty)
+        // Tiles decode at their size on a 2× or 3× screen, not 1200 px.
+        #expect(loader.thumbnailRequests["a"].map { $0 <= 720 } == true, "\(loader.thumbnailRequests)")
+    }
+
+    /// Under a batch the strip runs from the column's start to the screen's
+    /// right edge, where the next tile is cut.
+    @Test func aBatchsFilmstripRunsToTheScreensEdge() async throws {
+        @Namespace var zoom
+        let loader = FixtureGalleryImages(["a", "b", "c"].map { ($0, Self.screenshot, UIColor.black) })
+        let images = ["a", "b", "c"].map { GalleryImage(id: $0, filename: $0 + ".png") }
+        let image = try await rendered(TranscriptFilmstrip(images: images, bleed: 20, zoom: zoom) { _ in }
+                                        .padding(.horizontal, 20).frame(width: 393),
+                                       loader: loader, size: CGSize(width: 393, height: 200)) { AskRowLayoutTests.runs($0, y: 75).count == 2 }
+        let runs = AskRowLayoutTests.runs(image, y: 75)
+        #expect(runs.count == 2, "runs \(runs)")
+        #expect(abs((runs.first?.lowerBound ?? 0) - 20) <= 1 && abs((runs.first?.upperBound ?? 0) - 260) <= 1, "runs \(runs)")
+        #expect(abs((runs.last?.lowerBound ?? 0) - 266) <= 1 && abs((runs.last?.upperBound ?? 0) - 393) <= 1, "runs \(runs)")
+    }
+
+    /// A lone phone screenshot shows 148 × 320 pt, with its caption 6 pt under it.
+    @Test func aLoneImageShowsLargerWithItsCaption() async throws {
+        @Namespace var zoom
+        let loader = FixtureGalleryImages([("a", Self.phone, .systemRed)])
+        let view = TranscriptSingleImage(image: GalleryImage(id: "a", filename: "sheet.png", caption: "Dark appearance"), zoom: zoom) {}
+            .frame(width: 353)
+        let image = try await rendered(view, loader: loader, size: CGSize(width: 353, height: 400)) {
+            AskRowLayoutTests.runs($0, y: 160).count == 1
+        }
+        let tile = try #require(AskRowLayoutTests.runs(image, y: 160).first)
+        #expect(abs(tile.lowerBound) <= 1 && abs(tile.upperBound - 148) <= 1, "tile \(tile)")
+        #expect(AskRowLayoutTests.runs(image, y: 318).first.map { $0.upperBound >= 147 } == true)
+        // The caption's line sits under the image, as wide as its text.
+        let caption = AskRowLayoutTests.runs(image, y: 334)
+        let width = ceil(("Dark appearance" as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 13)]).width)
+        #expect(!caption.isEmpty && abs(caption.last!.upperBound - width) <= 3, "caption \(caption), width \(width)")
+    }
+
+    /// A tile that fails keeps its 240 pt and says so with Retry; the next
+    /// tile starts after the gap.
+    @Test func aFailedTileKeepsItsSizeAndOffersRetry() async throws {
+        @Namespace var zoom
+        let loader = FixtureGalleryImages([("a", Self.screenshot, .systemRed), ("b", Self.screenshot, .black)])
+        loader.failing = ["a"]
+        let images = ["a", "b"].map { GalleryImage(id: $0, filename: $0 + ".png") }
+        let image = try await rendered(TranscriptFilmstrip(images: images, zoom: zoom) { _ in }.frame(width: 353),
+                                       loader: loader, size: CGSize(width: 353, height: 200)) {
+            Self.pixel($0, x: 300, y: 5).map { $0.brightness < 0.1 } == true
+        }
+        // The failed tile's raised fill spans its 240 pt; the black tile follows.
+        let fill = try #require(Self.pixel(image, x: 230, y: 5))
+        #expect(fill.brightness > 0.9 && fill.brightness < 0.99, "fill \(fill)")
+        #expect(try #require(Self.pixel(image, x: 250, y: 5)).brightness < 0.1)
+        // Its message, then Retry in the accent, sit in the middle of the tile.
+        #expect(stride(from: 40, through: 200, by: 1).contains { Self.pixel(image, x: CGFloat($0), y: 76).map { $0.brightness < 0.6 } == true })
+        #expect(stride(from: 100, through: 140, by: 1).contains { x in
+            Self.pixel(image, x: CGFloat(x), y: 97).map { pixel in
+                var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+                pixel.color.getRed(&red, green: &green, blue: &blue, alpha: nil)
+                return blue > 0.7 && red < 0.4
+            } == true
+        })
+    }
+
+    /// The viewer's strip rings the image shown with white, and the ring
+    /// follows a swipe to the next.
+    @Test func theViewerRingsTheImageShown() async throws {
+        let loader = FixtureGalleryImages([("a", Self.phone, .darkGray), ("b", Self.phone, .darkGray), ("c", Self.screenshot, .darkGray)])
+        let gallery = ImageGallery(images: ["a", "b", "c"].map { GalleryImage(id: $0, filename: $0 + ".png") }, index: 0)
+        let view = ViewerFooter(gallery: gallery, loader: loader) { _ in }.background(.black).frame(width: 393)
+        // Thumbnails 30, 30 and 70 pt wide, 6 pt apart: 142 pt centred in
+        // 393, so they start at 125.5; each ring sits 3 pt outside its thumbnail.
+        func ringed(_ image: UIImage) -> [Bool] {
+            [125.5, 161.5, 197.5].map { x in Self.pixel(image, x: x - 2, y: 12 + 25).map { $0.brightness > 0.95 } ?? false }
+        }
+        var image = try await render(view, loader: loader, size: CGSize(width: 393, height: 80))
+        #expect(ringed(image) == [true, false, false], "rings \(ringed(image))")
+        gallery.select(1)
+        image = try await render(view, loader: loader, size: CGSize(width: 393, height: 80))
+        #expect(ringed(image) == [false, true, false], "rings \(ringed(image))")
+    }
+
+    static func pixel(_ image: UIImage, x: CGFloat, y: CGFloat) -> (brightness: CGFloat, color: UIColor)? {
+        guard let cg = image.cgImage else { return nil }
+        let scale = CGFloat(cg.width) / image.size.width
+        let px = Int(x * scale), py = Int(y * scale)
+        guard px >= 0, py >= 0, px < cg.width, py < cg.height else { return nil }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(cg, in: CGRect(x: -px, y: py - cg.height + 1, width: cg.width, height: cg.height))
+        let color = UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+        return ((CGFloat(pixel[0]) + CGFloat(pixel[1]) + CGFloat(pixel[2])) / 765, color)
+    }
+}
+
+private actor SizeFixtureClient: AttachmentClient {
+    nonisolated let serverID = "sizes"
+    nonisolated let isDemo = false
+    var failing = false
+    var requests = 0
+    func fail(_ value: Bool) { failing = value }
+    func sessions() async throws -> [SessionExcerpt] { [] }
+    func snapshot(_ id: String) async throws -> SessionExcerpt { throw ClientError.missingSession }
+    func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {}
+    func resolveAttachments(_ session: String, ids: [String]) async throws -> WireAttachmentResolution {
+        requests += 1
+        try await Task.sleep(for: .milliseconds(20))
+        if failing { throw ClientError.disconnected }
+        return .init(attachments: ids.map { .init(id: $0, sessionId: session, filename: "\($0).png", mediaType: "image/png",
+            size: 100, sha256: "", createdAt: "now", width: 1440, height: 900) }, missingAttachmentIds: [])
+    }
+    func attachmentContent(_ session: String, info: WireAttachmentInfo) async throws -> Data { Data() }
+}
