@@ -150,6 +150,13 @@ private fn spare_limit(size: Size) Int {
   }
 }
 
+// Images decoded at once, whatever their size, of which at most one is
+// full-screen. Decoding a large image takes a lot of memory, so the rest wait
+// their turn.
+private fn decode_limit() Int {
+  2
+}
+
 private fn tag(size: Size) Str {
   match size {
     Size::preview => "preview",
@@ -171,13 +178,19 @@ struct Wanted {
 
 // The decoded images of a session's transcript. Holders, such as a filmstrip
 // or the viewer, name the images they show; those are kept, and a few spare
-// ones per size, most recently released last.
+// ones per size, most recently released last. Two images decode at a time,
+// the full-screen one first; the rest wait, and those no longer shown when
+// their turn comes are dropped.
 struct Cache {
   entries: [Str: Preview],
   // The cache keys each holder shows.
   holders: [Str: [Str]],
   // Keys no holder shows, oldest first, by size.
   spare: [Str: [Str]],
+  // The images being decoded, by cache key.
+  decoding: [Str: Wanted],
+  // The images waiting to decode, oldest first.
+  waiting: [Wanted],
 }
 
 fn cache() Cache {
@@ -185,6 +198,8 @@ fn cache() Cache {
     entries: [:],
     holders: [:],
     spare: [:],
+    decoding: [:],
+    waiting: [],
   }
 }
 
@@ -195,8 +210,8 @@ impl Cache {
   }
 
   // Records the images a holder shows at a size, replacing what it showed
-  // before; empty releases them. Returns the images to load, which are
-  // marked loading.
+  // before; empty releases them. Returns the images to start loading; those
+  // not yet decoded are marked loading.
   fn mut hold(holder: Str, size: Size, attachment_ids: [Str]) [Wanted] {
     let before = self.holders.get(holder).or([])
     let keys = &mut List::new<Str>()
@@ -219,15 +234,18 @@ impl Cache {
         self.release(size, key)
       }
     }
-    wanted.*
+    self.queue(wanted.*)
   }
 
-  // Stores a loaded image if it is still wanted.
-  fn mut fill(size: Size, attachment_id: Str, preview: Preview) {
+  // Stores a loaded image if it is still wanted. Returns the images to start
+  // loading in its place.
+  fn mut fill(size: Size, attachment_id: Str, preview: Preview) [Wanted] {
     let key = cache_key(size, attachment_id)
+    self.decoding.delete(key)
     if self.entries.has(key) {
       self.entries.set(key, preview)
     }
+    self.next()
   }
 
   // Marks an image that failed to load as loading again at every size a
@@ -254,7 +272,81 @@ impl Cache {
         _ => (),
       }
     }
-    wanted.*
+    self.queue(wanted.*)
+  }
+
+  // Adds images to the waiting line, unless they are already decoding or
+  // waiting. Returns those to start now.
+  private fn mut queue(wanted: [Wanted]) [Wanted] {
+    for item in wanted {
+      let key = cache_key(item.size, item.attachment_id)
+      mut waiting = self.decoding.has(key)
+      for queued in self.waiting {
+        if cache_key(queued.size, queued.attachment_id) == key {
+          waiting = true
+        }
+      }
+      if not waiting {
+        self.waiting.push(item)
+      }
+    }
+    self.next()
+  }
+
+  // Takes the waiting images that may decode now, the full-screen one first
+  // and the rest in order, and drops those no longer shown.
+  private fn mut next() [Wanted] {
+    let ordered = &mut List::new<Wanted>()
+    for item in self.waiting {
+      if item.size == Size::full {
+        ordered.push(item)
+      }
+    }
+    for item in self.waiting {
+      if item.size != Size::full {
+        ordered.push(item)
+      }
+    }
+    let start = &mut List::new<Wanted>()
+    let kept = &mut List::new<Wanted>()
+    for item in ordered.* {
+      let key = cache_key(item.size, item.attachment_id)
+      let loading = match self.entries.get(key) {
+        entry => entry.stage == Stage::loading,
+        _ => false,
+      }
+      match loading and self.held(key) {
+        true => {
+          let room = self.decoding.keys().size() < decode_limit()
+          match room and (item.size != Size::full or (not self.decoding_full())) {
+            true => {
+              self.decoding.set(key, item)
+              start.push(item)
+            },
+            false => kept.push(item),
+          }
+        },
+        false => {
+          // Forget a spare that never loaded, so showing it again loads it.
+          if loading {
+            self.entries.delete(key)
+            self.unspare(item.size, key)
+          }
+        },
+      }
+    }
+    self.waiting = kept.*
+    start.*
+  }
+
+  private fn decoding_full() Bool {
+    mut found = false
+    for key in self.decoding.keys() {
+      if self.decoding.get(key).expect("decoding").size == Size::full {
+        found = true
+      }
+    }
+    found
   }
 
   private fn held(key: Str) Bool {
@@ -545,12 +637,12 @@ test fn the_cache_loads_each_held_image_once_and_keeps_what_is_shown() Void!Str 
   try testing::assert(keys(first) == "tile:a,tile:b", "both load: {keys(first)}")
   let again = images.hold("viewer", Size::tile, ["a"])
   try testing::assert(keys(again) == "", "a held image isn't loaded twice: {keys(again)}")
-  images.fill(Size::tile, "a", failed("bad"))
+  let _ = images.fill(Size::tile, "a", failed("bad"))
   try testing::assert(images.get(Size::tile, "a").expect("a").stage == Stage::failed, "filled")
   // Releasing the strip keeps a: the viewer still shows it.
   let _ = images.hold("strip", Size::tile, [])
   try testing::assert(images.get(Size::tile, "a").is_some(), "still shown")
-  images.fill(Size::tile, "c", failed("unwanted"))
+  let _ = images.fill(Size::tile, "c", failed("unwanted"))
   testing::assert(images.get(Size::tile, "c").is_none(), "an image nothing asked for isn't stored")
 }
 
@@ -558,7 +650,9 @@ test fn released_images_are_kept_up_to_a_spare_limit() Void!Str {
   let images = &mut cache()
   // The full-screen viewer keeps one spare image.
   let _ = images.hold("viewer", Size::full, ["a"])
+  let _ = images.fill(Size::full, "a", failed("decoded"))
   let _ = images.hold("viewer", Size::full, ["b"])
+  let _ = images.fill(Size::full, "b", failed("decoded"))
   try testing::assert(images.get(Size::full, "a").is_some(), "one spare: a")
   let _ = images.hold("viewer", Size::full, ["c"])
   try testing::assert(
@@ -573,11 +667,59 @@ test fn retrying_reloads_a_failed_image_where_it_is_shown() Void!Str {
   let images = &mut cache()
   let _ = images.hold("strip", Size::tile, ["a"])
   let _ = images.hold("lone", Size::preview, ["a"])
-  images.fill(Size::tile, "a", failed("bad"))
-  images.fill(Size::preview, "a", failed("bad"))
+  let _ = images.fill(Size::tile, "a", failed("bad"))
+  let _ = images.fill(Size::preview, "a", failed("bad"))
   let _ = images.hold("lone", Size::preview, [])
   let reloaded = images.retry("a")
   try testing::assert(keys(reloaded) == "tile:a", "only where shown: {keys(reloaded)}")
   try testing::assert(images.get(Size::tile, "a").expect("a").stage == Stage::loading, "loading again")
   testing::assert(images.get(Size::preview, "a").is_none(), "an unshown failure is forgotten")
+}
+
+test fn a_strip_decodes_two_tiles_at_a_time_in_order() Void!Str {
+  let images = &mut cache()
+  let first = images.hold("strip", Size::tile, ["a", "b", "c", "d"])
+  try testing::assert(keys(first) == "tile:a,tile:b", "two start: {keys(first)}")
+  try testing::assert(
+    images.get(Size::tile, "d").expect("d").stage == Stage::loading,
+    "the rest wait, loading",
+  )
+  let after_a = images.fill(Size::tile, "a", failed("bad"))
+  try testing::assert(keys(after_a) == "tile:c", "the next starts: {keys(after_a)}")
+  let after_b = images.fill(Size::tile, "b", failed("bad"))
+  testing::assert(keys(after_b) == "tile:d", "then the last: {keys(after_b)}")
+}
+
+test fn stepping_the_viewer_faster_than_it_decodes_loads_only_the_image_shown() Void!Str {
+  let images = &mut cache()
+  let opened = images.hold("viewer", Size::full, ["a"])
+  try testing::assert(keys(opened) == "full:a", "the first starts: {keys(opened)}")
+  for id in ["b", "c", "d"] {
+    let stepped = images.hold("viewer", Size::full, [id])
+    try testing::assert(keys(stepped) == "", "{id} waits for a: {keys(stepped)}")
+  }
+  try testing::assert(images.get(Size::full, "d").expect("d").stage == Stage::loading, "d shows loading")
+  let after_a = images.fill(Size::full, "a", failed("bad"))
+  try testing::assert(keys(after_a) == "full:d", "only the image shown starts: {keys(after_a)}")
+  try testing::assert(
+    images.get(Size::full, "b").is_none() and images.get(Size::full, "c").is_none(),
+    "skipped images are forgotten",
+  )
+  let _ = images.fill(Size::full, "d", failed("bad"))
+  let back = images.hold("viewer", Size::full, ["c"])
+  testing::assert(keys(back) == "full:c", "a skipped image loads when shown again: {keys(back)}")
+}
+
+test fn two_images_decode_at_once_across_sizes_and_the_full_screen_one_goes_first() Void!Str {
+  let images = &mut cache()
+  let strip = images.hold("strip", Size::tile, ["a", "b", "c"])
+  try testing::assert(keys(strip) == "tile:a,tile:b", "two start: {keys(strip)}")
+  let lone = images.hold("lone", Size::preview, ["d"])
+  try testing::assert(keys(lone) == "", "a preview waits too: {keys(lone)}")
+  let viewer = images.hold("viewer", Size::full, ["a"])
+  try testing::assert(keys(viewer) == "", "so does the viewer: {keys(viewer)}")
+  let after_a = images.fill(Size::tile, "a", failed("bad"))
+  try testing::assert(keys(after_a) == "full:a", "the viewer's image is next: {keys(after_a)}")
+  let after_b = images.fill(Size::tile, "b", failed("bad"))
+  testing::assert(keys(after_b) == "tile:c", "then the strip, in order: {keys(after_b)}")
 }

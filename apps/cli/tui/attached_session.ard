@@ -4019,7 +4019,9 @@ impl Controller {
               )
               let _ = dispatch(fn() {
                 if self.active {
-                  self.images.fill(wanted.size, wanted.attachment_id, loaded)
+                  for next in self.images.fill(wanted.size, wanted.attachment_id, loaded) {
+                    self.load_image(next)
+                  }
                 }
               })
             })
@@ -5453,7 +5455,11 @@ test fn shown_images_stay_decoded_until_released() Void!Str {
     subject.image(image_preview::Size::preview, "attachment-1").is_none(),
     "at the size it is shown",
   )
-  subject.images.fill(image_preview::Size::tile, "attachment-2", image_preview::failed("bad"))
+  let _ = subject.images.fill(
+    image_preview::Size::tile,
+    "attachment-2",
+    image_preview::failed("bad"),
+  )
   subject.retry_image("attachment-2")
   testing::assert(
     subject.image(image_preview::Size::tile, "attachment-2").expect("retried").stage == image_preview::Stage::loading,
