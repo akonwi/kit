@@ -43,9 +43,13 @@ private struct FakeMac {
 
     /// Homebrew's formula: `bin/kit` links into the Cellar, and a fake
     /// `brew` records its arguments and uninstalls it, or fails.
-    func installFormula(brewFails: Bool = false) throws -> (kit: URL, brew: URL, log: URL) {
+    func installFormula(brewFails: Bool = false, tap: String? = "akonwi/tap") throws -> (kit: URL, brew: URL, log: URL) {
         let cellar = brewPrefix.appendingPathComponent("Cellar/kit/0.67.0/bin/kit")
         try Self.executable(cellar, "#!/bin/sh\necho kit 0.67.0\n")
+        if let tap {
+            try Data(#"{"source":{"tap":"\#(tap)","path":"x"}}"#.utf8)
+                .write(to: brewPrefix.appendingPathComponent("Cellar/kit/0.67.0/INSTALL_RECEIPT.json"))
+        }
         let kit = brewPrefix.appendingPathComponent("bin/kit")
         try FileManager.default.createDirectory(at: kit.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: kit, withDestinationURL: cellar)
@@ -121,6 +125,17 @@ struct KitCommandFindingTests {
                                       places: mac.places)
 
         #expect(report.command == .homebrew(formula.kit, brew: formula.brew))
+    }
+
+    @Test func aCellarKitWithoutKitsTapsReceiptIsAnotherFile() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let unreceipted = try mac.installFormula(tap: nil)
+        #expect(KitCommand.classify(unreceipted.kit, places: mac.places) == .other(unreceipted.kit))
+
+        try Data(#"{"source":{"tap":"someone/else"}}"#.utf8)
+            .write(to: mac.brewPrefix.appendingPathComponent("Cellar/kit/0.67.0/INSTALL_RECEIPT.json"))
+        #expect(KitCommand.classify(unreceipted.kit, places: mac.places) == .other(unreceipted.kit))
     }
 
     @Test func theFirstKitOnThePathWinsAndNoneIsFoundWithoutOne() throws {
@@ -214,7 +229,7 @@ struct KitCommandPlanTests {
 
         let plan = try #require(KitCommandPlan.make(for: report, places: mac.places, shell: zsh))
 
-        #expect(plan.steps == [.replace(other)])
+        #expect(plan.steps == [.replace(other, try #require(FileIdentity(other)))])
         #expect(plan.confirmationMessage(mac.places) == "Kit moves this kit to the Trash and links Kit for Mac’s kit in its place.")
         #expect(plan.confirmationLines(mac.places) == ["\(other.path) → Trash", "\(other.path) → ~/.kit/server/Current/…/kit"])
     }
@@ -325,10 +340,44 @@ struct KitCommandInstallerTests {
         let other = mac.root.appendingPathComponent("usr-local/bin/kit")
         try FakeMac.executable(other, "#!/bin/sh\necho tarball\n")
 
-        try mac.installer().replace(other)
+        try mac.installer().replace(other, identity: try #require(FileIdentity(other)))
 
         #expect(mac.read(mac.trash.appendingPathComponent("kit")) == "#!/bin/sh\necho tarball\n")
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: other.path) == mac.places.target.path)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: other.deletingLastPathComponent().path) == ["kit"])
+    }
+
+    @Test func aKitThatChangedSinceTheUserConfirmedIsLeftAlone() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
+        try FakeMac.executable(other, "#!/bin/sh\necho tarball\n")
+        let confirmed = try #require(FileIdentity(other))
+        try FileManager.default.removeItem(at: other)
+        try FakeMac.executable(other, "#!/bin/sh\necho newer\n")
+
+        #expect(throws: KitCommandError.failed("\(other.path) changed since you confirmed. Check again.")) {
+            try mac.installer().replace(other, identity: confirmed)
+        }
+
+        #expect(mac.read(other) == "#!/bin/sh\necho newer\n")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: mac.trash.path).isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: other.deletingLastPathComponent().path) == ["kit"])
+    }
+
+    @Test func aKitTheTrashRefusesGoesBackWhereItWas() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
+        try FakeMac.executable(other, "#!/bin/sh\necho tarball\n")
+        var system = mac.system
+        system.trash = { _ in throw CocoaError(.fileWriteNoPermission) }
+        let installer = KitCommandInstaller(allowed: true, places: mac.places, system: system)
+
+        #expect(throws: KitCommandError.self) { try installer.replace(other, identity: try #require(FileIdentity(other))) }
+
+        #expect(mac.read(other) == "#!/bin/sh\necho tarball\n")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: other.deletingLastPathComponent().path) == ["kit"])
     }
 
     @Test func theLinkReplacesOnlyALinkKitMade() throws {
@@ -366,6 +415,9 @@ struct KitCommandInstallerTests {
     @Test func thePathLineKeepsWindowsLineEndingsAndAnEmptyFileGetsOnlyTheLine() {
         #expect(KitCommandInstaller.appendingPathLine(to: Data("a\r\nb\r\n".utf8)) == Data("a\r\nb\r\n\(line)\r\n".utf8))
         #expect(KitCommandInstaller.appendingPathLine(to: Data()) == Data("\(line)\n".utf8))
+        // The last line's ending wins in a file that mixes them.
+        #expect(KitCommandInstaller.appendingPathLine(to: Data("a\r\nb\nc".utf8)) == Data("a\r\nb\nc\n\(line)\n".utf8))
+        #expect(KitCommandInstaller.appendingPathLine(to: Data("a\nb\r\nc".utf8)) == Data("a\nb\r\nc\r\n\(line)\r\n".utf8))
         #expect(KitCommandInstaller.appendingPathLine(to: Data("x\n  \(line)\n".utf8)) == nil)
     }
 
@@ -401,7 +453,7 @@ struct KitCommandInstallerTests {
             try await installer.uninstallFormula(formula.brew, environment: report.environment, printed: { _ in })
         }
         #expect(throws: KitCommandError.notAllowed) { try installer.link(mac.places.link) }
-        #expect(throws: KitCommandError.notAllowed) { try installer.replace(other) }
+        #expect(throws: KitCommandError.notAllowed) { try installer.replace(other, identity: try #require(FileIdentity(other))) }
         #expect(throws: KitCommandError.notAllowed) { try installer.addPath(to: profile) }
 
         #expect(!FileManager.default.fileExists(atPath: formula.log.path))

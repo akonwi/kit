@@ -234,8 +234,7 @@ struct SetUpKitPresenter: ViewModifier {
                 .onDisappear { model.sheetClosed() }
             }
             .onChange(of: model.sheetPending && windowSettled && activeState == .key, initial: true) { _, ready in
-                guard ready, !shown else { return }
-                model.sheetShown()
+                guard ready, !shown, model.claimSheet() else { return }
                 shown = true
             }
     }

@@ -309,7 +309,13 @@ final class SetUpKitModel {
             && !defaults.bool(forKey: Self.sheetDismissedKey)
     }
 
-    func sheetShown() { sheetShowing = true }
+    /// Claims the sheet for one window: true only for the first window to
+    /// ask while it is pending.
+    func claimSheet() -> Bool {
+        guard sheetPending else { return false }
+        sheetShowing = true
+        return true
+    }
 
     /// The user closed the sheet with Later or Done; it doesn't show again.
     func sheetDismissed() {
@@ -365,6 +371,7 @@ final class SetUpKitModel {
 
     /// Restarts the server, as the user confirmed inside the Server item.
     func restartServer() async {
+        guard allowed else { return }
         confirmingRestart = false
         serverWasOpen = true
         await server.restart()

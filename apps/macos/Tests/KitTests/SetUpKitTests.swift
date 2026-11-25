@@ -80,7 +80,8 @@ struct SetUpKitModelTests {
         let first = await model(Self.homebrews, defaults: defaults)
         first.windowsRestored = true
         await first.check()
-        first.sheetShown()
+        #expect(first.claimSheet())
+        #expect(!first.claimSheet())
         #expect(!first.sheetPending)
         first.sheetDismissed()
 
@@ -97,7 +98,7 @@ struct SetUpKitModelTests {
         let first = await model(Self.homebrews, defaults: defaults)
         first.windowsRestored = true
         await first.check()
-        first.sheetShown()
+        #expect(first.claimSheet())
         first.sheetClosed()
 
         let relaunched = await model(Self.homebrews, defaults: defaults)
@@ -203,14 +204,26 @@ struct SetUpKitRestorationTests {
     @Test func theRegistrySaysWhenTheWindowsSavedAtQuitHaveOpened() async throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("windows-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: url) }
-        let registry = SessionWindowRegistry(restoration: WindowRestorationStore(url: url))
+        let saved = UUID()
+        let session = SessionIdentity(server: "local", session: "s1")
+        WindowRestorationStore(url: url).update(.init(id: saved, sessions: [session], selected: session))
+        let registry = SessionWindowRegistry(restoration: WindowRestorationStore(url: url),
+                                             sidebarDefaults: SessionSidebarDefaults(defaults: TestDefaults.make()))
         var restored = false
+        var requested: [SessionWindowRequest] = []
         registry.onRestored = { restored = true }
 
-        registry.restoreRemaining { _ in }
+        registry.restoreRemaining { requested.append($0) }
+        for _ in 0..<20 where requested.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+        try #require(requested == [SessionWindowRequest(windowID: saved)])
+        // The window asked for hasn't opened yet.
+        try await Task.sleep(for: .milliseconds(300))
         #expect(!restored)
-        for _ in 0..<40 where !restored { try await Task.sleep(for: .milliseconds(50)) }
+
+        let window = registry.model(for: requested[0])
+        for _ in 0..<20 where !restored { try await Task.sleep(for: .milliseconds(50)) }
 
         #expect(restored)
+        _ = window
     }
 }

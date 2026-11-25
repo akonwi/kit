@@ -102,8 +102,12 @@ final class SessionWindowRegistry: NSObject {
             try? await Task.sleep(for: .milliseconds(300))
             guard !terminating else { return }
             let live = Set(liveModels.map(\.id))
-            for window in restoration.windows where !live.contains(window.id) {
-                open(SessionWindowRequest(windowID: window.id))
+            let requested = restoration.windows.map(\.id).filter { !live.contains($0) }
+            for id in requested { open(SessionWindowRequest(windowID: id)) }
+            // Restoration is done once the windows asked for have their
+            // models, or after a few seconds for one that never opens.
+            for _ in 0..<50 where !Set(requested).isSubset(of: liveModels.map(\.id)) {
+                try? await Task.sleep(for: .milliseconds(100))
             }
             onRestored?()
         }
