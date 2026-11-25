@@ -24,6 +24,7 @@ import (
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/clienttransport"
 	"github.com/akonwi/kit/internal/daemonctl"
+	"github.com/akonwi/kit/internal/httpapi"
 	"github.com/akonwi/kit/internal/identifier"
 	"github.com/akonwi/kit/internal/localdiscovery"
 	kitserver "github.com/akonwi/kit/internal/server"
@@ -577,7 +578,8 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		fmt.Fprintln(stdout, "server stopped")
 		return 0
 	case "restart":
-		if len(args) != 1 {
+		ifIdle := len(args) == 2 && args[1] == "--if-idle"
+		if len(args) != 1 && !ifIdle {
 			return serverUsage(stderr)
 		}
 		operationContext, cancel := context.WithTimeout(ctx, daemonctl.RestartTimeout+2*time.Second)
@@ -590,7 +592,20 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 			fmt.Fprintf(stderr, "kit: restart server: %v\n", err)
 			return 1
 		}
-		if err := manager.Stop(operationContext); err != nil {
+		stop := manager.Stop
+		if ifIdle {
+			stop = manager.StopIfIdle
+		}
+		if err := stop(operationContext); err != nil {
+			var busy *clienttransport.ServerBusyError
+			switch {
+			case errors.As(err, &busy):
+				fmt.Fprintf(stderr, "kit: the server keeps running: %d sessions are working and %d are waiting on you\n", busy.Activity.Working, busy.Activity.Waiting)
+				return serverBusyExit
+			case errors.Is(err, httpapi.ErrOperationNotServed):
+				fmt.Fprintln(stderr, "kit: the server keeps running: it is too old to restart only when idle; restart it with `kit server restart`")
+				return 1
+			}
 			fmt.Fprintf(stderr, "kit: stop server: %v\n", err)
 			return 1
 		}
@@ -670,6 +685,11 @@ func writeServerStatusJSON(stdout, stderr io.Writer, paths apphome.Paths, regist
 }
 
 func serverUsage(output io.Writer) int {
-	fmt.Fprintln(output, "usage: kit server <start|status [--json]|stop|restart|run> [--listen host:port]")
+	fmt.Fprintln(output, "usage: kit server <start|status [--json]|stop|restart [--if-idle]|run> [--listen host:port]")
 	return 2
 }
+
+// serverBusyExit is how `kit server restart --if-idle` exits when the server
+// has work running and keeps running, so programs such as Kit for Mac can
+// tell it from a failure.
+const serverBusyExit = 3

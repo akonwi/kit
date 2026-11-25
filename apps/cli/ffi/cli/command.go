@@ -378,18 +378,18 @@ func newServerCommand(deps commandDependencies) *cobra.Command {
 		RunE: func(command *cobra.Command, _ []string) error { return command.Help() },
 	}
 	for _, action := range []struct {
-		name, description string
-		listen, json      bool
+		name, description    string
+		listen, json, ifIdle bool
 	}{
 		{name: "start", description: "Start or discover the server", listen: true},
 		{name: "status", description: "Inspect server status", json: true},
 		{name: "stop", description: "Stop the server"},
-		{name: "restart", description: "Restart the server", listen: true},
+		{name: "restart", description: "Restart the server", listen: true, ifIdle: true},
 		{name: "run", description: "Run the server in the foreground, logging to stderr", listen: true},
 	} {
 		action := action
 		var listen string
-		var asJSON bool
+		var asJSON, ifIdle bool
 		subcommand := &cobra.Command{
 			Use: action.name, Short: action.description, Args: cobra.NoArgs,
 			RunE: func(command *cobra.Command, _ []string) error {
@@ -400,11 +400,20 @@ func newServerCommand(deps commandDependencies) *cobra.Command {
 				if asJSON {
 					arguments = append(arguments, "--json")
 				}
+				if ifIdle {
+					if listen != "" {
+						return usagef("--if-idle restarts the server with its own address; it doesn't take --listen")
+					}
+					arguments = append(arguments, "--if-idle")
+				}
 				return resultForCode(deps.server(command.Context(), arguments, command.OutOrStdout(), command.ErrOrStderr()))
 			},
 		}
 		if action.listen {
 			subcommand.Flags().StringVar(&listen, "listen", "", "listen on host:port instead of the server.listen setting")
+		}
+		if action.ifIdle {
+			subcommand.Flags().BoolVar(&ifIdle, "if-idle", false, "restart only when no session is working or waiting on you; exit 3 and keep it running otherwise")
 		}
 		if action.json {
 			subcommand.Flags().BoolVar(&asJSON, "json", false, "print the status as JSON for programs, including the server's local token")

@@ -421,6 +421,27 @@ func TestServerCommandsDispatchLifecycleActions(t *testing.T) {
 	}
 }
 
+func TestServerRestartIfIdleForwardsAndKeepsTheBusyExit(t *testing.T) {
+	t.Parallel()
+	var got []string
+	deps := commandDependencies{server: func(_ context.Context, args []string, _, _ io.Writer) int {
+		got = args
+		return serverBusyExit
+	}}
+	var stdout, stderr bytes.Buffer
+	code := executeCommand(context.Background(), []string{"server", "restart", "--if-idle"}, &stdout, &stderr, deps)
+	if code != serverBusyExit || strings.Join(got, " ") != "restart --if-idle" {
+		t.Fatalf("server restart --if-idle: exit = %d, dispatched = %q, stderr = %q", code, got, stderr.String())
+	}
+	got = nil
+	if code := executeCommand(context.Background(), []string{"server", "restart", "--if-idle", "--listen", "127.0.0.1:7777"}, &stdout, &stderr, deps); code != 2 || got != nil {
+		t.Fatalf("server restart --if-idle --listen: exit = %d, dispatched = %q", code, got)
+	}
+	if code := executeCommand(context.Background(), []string{"server", "stop", "--if-idle"}, &stdout, &stderr, deps); code == 0 {
+		t.Fatal("server stop accepted --if-idle")
+	}
+}
+
 func TestServerStartAndRestartForwardListen(t *testing.T) {
 	t.Parallel()
 	for _, action := range []string{"start", "restart"} {

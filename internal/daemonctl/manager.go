@@ -116,6 +116,22 @@ func (m *Manager) Restart(ctx context.Context) error {
 // resources and its lifetime lock have been released. It is idempotent when no
 // daemon is registered or the registered process exits during the request.
 func (m *Manager) Stop(ctx context.Context) error {
+	return m.stop(ctx, m.client.Stop, false)
+}
+
+// StopIfIdle stops the published daemon as Stop does, but only when no
+// session is working or waiting on its user (ADR 0076). A busy daemon keeps
+// running and the error is a *clienttransport.ServerBusyError; a daemon that
+// predates stopping only when idle keeps running and the error is
+// httpapi.ErrOperationNotServed. With no daemon running it does what Stop
+// does.
+func (m *Manager) StopIfIdle(ctx context.Context) error {
+	return m.stop(ctx, m.client.StopIfIdle, true)
+}
+
+// stop asks the published daemon to stop with request and waits for its
+// resources to close. A refused conditional request leaves it running.
+func (m *Manager) stop(ctx context.Context, request func(context.Context) error, conditional bool) error {
 	if err := m.paths.Ensure(); err != nil {
 		return err
 	}
@@ -133,7 +149,10 @@ func (m *Manager) Stop(ctx context.Context) error {
 	var lifecycleErr error
 	if registryErr == nil {
 		_, _, healthErr := m.client.ProbeLifecycle(ctx)
-		shutdownErr := m.client.Stop(ctx)
+		shutdownErr := request(ctx)
+		if shutdownErr != nil && conditional {
+			return shutdownErr
+		}
 		if shutdownErr != nil {
 			lifecycleErr = shutdownErr
 			if healthErr != nil {
