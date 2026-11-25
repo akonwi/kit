@@ -42,7 +42,7 @@ fn max_width(size: Size) Int {
   match size {
     Size::preview => 960,
     Size::tile => 640,
-    Size::full => 1920,
+    Size::full => 2880,
   }
 }
 
@@ -50,7 +50,7 @@ fn max_height(size: Size) Int {
   match size {
     Size::preview => 320,
     Size::tile => 224,
-    Size::full => 1200,
+    Size::full => 1800,
   }
 }
 
