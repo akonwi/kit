@@ -1,26 +1,331 @@
 import AppKit
 import SwiftUI
 
-private struct TranscriptAttachmentsKey: EnvironmentKey {
-    static let defaultValue: TranscriptAttachmentStore? = nil
-}
-extension EnvironmentValues {
-    var transcriptAttachments: TranscriptAttachmentStore? {
-        get { self[TranscriptAttachmentsKey.self] }
-        set { self[TranscriptAttachmentsKey.self] = newValue }
-    }
-    /// Opens a transcript image in the image viewer, when the transcript sits
-    /// in a workspace.
-    @Entry var openTranscriptImage: (@MainActor (TranscriptAttachment) -> Void)? = nil
-    /// Opens a Mermaid diagram, by its source, in a diagram tab, when the
-    /// transcript sits in a workspace.
-    @Entry var openMermaidDiagram: (@MainActor (String) -> Void)? = nil
+/// What a transcript does with its images: opens them in the image tab and
+/// reports what went wrong copying or saving one.
+struct TranscriptImageActions {
+    var open: @MainActor (_ images: [GalleryImage], _ index: Int) -> Void
+    var fail: @MainActor (_ message: String) -> Void
 }
 
+extension EnvironmentValues {
+    /// The transcript's images, when it can load them.
+    @Entry var transcriptImages: (any GalleryImageLoading)? = nil
+    /// Opening and reporting, when the transcript sits in a workspace.
+    @Entry var transcriptImageActions: TranscriptImageActions? = nil
+}
+
+/// Which images form a gallery, from what the transcript holds.
+enum TranscriptGalleries {
+    /// A message's image attachments that can be loaded, in order, and the
+    /// attachments that keep their cards.
+    static func split(_ attachments: [TranscriptAttachment]) -> (images: [GalleryImage], others: [TranscriptAttachment]) {
+        var images: [GalleryImage] = [], others: [TranscriptAttachment] = []
+        for attachment in attachments {
+            let image = attachment.isImage || attachment.mediaType?.hasPrefix("image/") == true
+            if image, let id = attachment.id, !id.isEmpty {
+                images.append(GalleryImage(id: id, filename: attachment.filename, mediaType: attachment.mediaType))
+            } else {
+                others.append(attachment)
+            }
+        }
+        return (images, others)
+    }
+
+    /// The images a run's show_image calls presented, in call order, each
+    /// with the call's caption.
+    static func shownImages(_ tools: [ToolActivity]) -> [GalleryImage] {
+        tools.filter { $0.name == "show_image" }.flatMap { tool in
+            let caption = Self.caption(tool.arguments)
+            return (tool.attachments ?? []).filter(\.isImage).compactMap { attachment -> GalleryImage? in
+                guard let id = attachment.id, !id.isEmpty else { return nil }
+                return GalleryImage(id: id, filename: attachment.filename, mediaType: attachment.mediaType, caption: caption)
+            }
+        }
+    }
+
+    /// show_image's caption argument, when it has a non-empty one.
+    static func caption(_ arguments: String?) -> String? {
+        guard let data = arguments?.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let caption = (object["caption"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !caption.isEmpty else { return nil }
+        return caption
+    }
+}
+
+/// Images shown together: one on its own with a caption, or several in a
+/// filmstrip.
+struct TranscriptGallery: View {
+    let images: [GalleryImage]
+
+    var body: some View {
+        if images.count == 1 {
+            TranscriptSingleImage(image: images[0])
+        } else if images.count > 1 {
+            TranscriptFilmstrip(images: images)
+        }
+    }
+}
+
+/// A lone image, up to 240 pt tall and never past its pixels, with its
+/// caption, or its name and size, under it.
+struct TranscriptSingleImage: View {
+    @Environment(\.mica) private var theme
+    @Environment(\.transcriptImages) private var loader
+    let image: GalleryImage
+    @State private var size: CGSize?
+
+    private var byteCount: Int64? { loader?.cachedByteCount(image) }
+
+    var body: some View {
+        let shown = FilmstripLayout.singleSize(for: size ?? loader?.cachedPixelSize(image), width: .greatestFiniteMagnitude)
+        VStack(alignment: .leading, spacing: 6) {
+            GalleryTile(images: [image], index: 0, decodePoints: max(shown.width, shown.height))
+                .aspectRatio(shown.width / shown.height, contentMode: .fit)
+                .frame(maxWidth: shown.width, maxHeight: shown.height)
+            Text(image.caption ?? ([image.filename] + [byteCount.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }].compactMap { $0 }).joined(separator: " · "))
+                .font(.kit(size: 11)).foregroundStyle(theme.muted)
+                .lineLimit(2).truncationMode(.middle)
+                .textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task(id: image.id) {
+            guard size == nil, let loader else { return }
+            size = await loader.pixelSizes([image])[image.id]
+        }
+    }
+}
+
+/// Several images in one row 150 pt tall, each as wide as its shape, that
+/// scrolls sideways. ‹ and › over an edge page toward more beyond it.
+struct TranscriptFilmstrip: View {
+    @Environment(\.transcriptImages) private var loader
+    let images: [GalleryImage]
+    @State private var sizes: [String: CGSize] = [:]
+    @State private var position = ScrollPosition(edge: .leading)
+    @State private var extent = Extent()
+
+    struct Extent: Equatable {
+        var offset: CGFloat = 0, content: CGFloat = 0, viewport: CGFloat = 0
+        var before: Bool { offset > 1 }
+        var after: Bool { offset + viewport < content - 1 }
+    }
+
+    private func width(_ image: GalleryImage) -> CGFloat {
+        FilmstripLayout.tileWidth(for: sizes[image.id] ?? loader?.cachedPixelSize(image))
+    }
+
+    var body: some View {
+        KitScrollView(.horizontal) {
+            LazyHStack(spacing: FilmstripLayout.spacing) {
+                ForEach(Array(images.enumerated()), id: \.offset) { index, image in
+                    let width = width(image)
+                    GalleryTile(images: images, index: index, decodePoints: max(width, FilmstripLayout.height))
+                        .frame(width: width, height: FilmstripLayout.height)
+                }
+            }
+        }
+        .scrollIndicators(.never)
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: Extent.self) {
+            Extent(offset: $0.contentOffset.x, content: $0.contentSize.width, viewport: $0.containerSize.width)
+        } action: { _, value in extent = value }
+        .frame(height: FilmstripLayout.height)
+        .mask {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: extent.before ? 48 : 0)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: extent.after ? 48 : 0)
+            }
+        }
+        .overlay(alignment: .leading) {
+            if extent.before { FilmstripPageButton(forward: false) { page(-1) }.padding(.leading, 6) }
+        }
+        .overlay(alignment: .trailing) {
+            if extent.after { FilmstripPageButton(forward: true) { page(1) }.padding(.trailing, 6) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(images.count) images")
+        .task(id: images) {
+            guard let loader else { return }
+            sizes = await loader.pixelSizes(images)
+        }
+    }
+
+    /// Scrolls by most of the strip's width.
+    private func page(_ direction: CGFloat) {
+        let target = min(max(0, extent.offset + direction * max(1, extent.viewport - 48)), max(0, extent.content - extent.viewport))
+        withAnimation(.easeOut(duration: 0.2)) { position.scrollTo(x: target) }
+    }
+}
+
+/// ‹ or › over the filmstrip's edge.
+private struct FilmstripPageButton: View {
+    @Environment(\.mica) private var theme
+    let forward: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            IconView(forward ? .caretRight : .caretLeft, size: 12)
+                .foregroundStyle(theme.text)
+                .frame(width: 28, height: 28)
+                .background(theme.raised, in: Circle())
+                .overlay { Circle().strokeBorder(theme.border, lineWidth: 1) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(forward ? "Show more images" : "Show earlier images")
+        .accessibilityLabel(forward ? "Next images" : "Previous images")
+    }
+}
+
+/// One image in a gallery: its picture, filling the frame it's given, or a
+/// placeholder of that size while it loads, or the reason it didn't with
+/// Retry. A click opens the gallery at this image.
+struct GalleryTile: View {
+    @Environment(\.mica) private var theme
+    @Environment(\.displayScale) private var scale
+    @Environment(\.transcriptImages) private var loader
+    @Environment(\.transcriptImageActions) private var actions
+    /// The gallery, which the viewer steps through.
+    let images: [GalleryImage]
+    let index: Int
+    /// The tile's longer side in points, which sets the decode's size.
+    let decodePoints: CGFloat
+    @State private var picture: CGImage?
+    @State private var failure: String?
+    @State private var attempt = 0
+    @State private var hovering = false
+
+    private var image: GalleryImage { images[index] }
+    private var pixels: Int { FilmstripLayout.decodePixels(points: decodePoints, scale: scale) }
+    private var shown: CGImage? { picture ?? loader?.cachedThumbnail(image, maxPixel: pixels) }
+
+    var body: some View {
+        Button(action: activate) { content }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            .pointerStyle(shown != nil && actions != nil ? TranscriptClickable.imagePreview.pointerStyle : nil)
+            .help(image.filename)
+            .contextMenu { if shown != nil { menu } }
+            .accessibilityLabel(images.count > 1 ? "Image \(index + 1) of \(images.count), \(image.filename)" : "Image, \(image.filename)")
+            .accessibilityValue(image.caption ?? "")
+            .accessibilityHint(failure != nil ? "Tries loading the image again" : "Opens the image in a viewer beside the transcript")
+            .task(id: Request(id: image.id, pixels: pixels, attempt: attempt, store: loader.map { ObjectIdentifier($0) })) {
+                failure = nil
+                guard let loader else { failure = "Image unavailable"; return }
+                if let cached = loader.cachedThumbnail(image, maxPixel: pixels) { picture = cached; return }
+                do { picture = try await loader.thumbnail(image, maxPixel: pixels) }
+                catch is CancellationError {} catch { failure = error.localizedDescription }
+            }
+    }
+
+    private struct Request: Equatable { let id: String; let pixels: Int; let attempt: Int; let store: ObjectIdentifier? }
+
+    /// The raised fill sizes the tile to its frame; the picture fills it
+    /// and is cut to it.
+    private var content: some View {
+        theme.raised
+            .overlay {
+                if let shown {
+                    Image(decorative: shown, scale: 1).resizable().aspectRatio(contentMode: .fill)
+                } else if let failure {
+                    VStack(spacing: 6) {
+                        IconView(.image, size: 16).foregroundStyle(theme.muted)
+                        Text(failure).font(.kit(size: 11)).foregroundStyle(theme.muted)
+                            .multilineTextAlignment(.center).lineLimit(2)
+                        if loader != nil { Text("Retry").font(.kit(size: 11)).foregroundStyle(theme.accent) }
+                    }
+                    .padding(8)
+                } else {
+                    KitSpinner().foregroundStyle(theme.muted)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .overlay {
+                if hovering && shown != nil && actions != nil {
+                    RoundedRectangle(cornerRadius: 3).strokeBorder(theme.accent, lineWidth: 1)
+                }
+            }
+            .contentShape(Rectangle())
+    }
+
+    private func activate() {
+        if failure != nil { picture = nil; attempt += 1; return }
+        guard shown != nil else { return }
+        actions?.open(images, index)
+    }
+
+    @ViewBuilder private var menu: some View {
+        if actions != nil { Button("Open Image") { actions?.open(images, index) } }
+        Button("Copy Image") { withData { data in
+            guard let picture = NSImage(data: data) else { throw TranscriptAttachmentStore.Failure.invalidImage }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.writeObjects([picture])
+        } }
+        Button("Save Image As…") { save() }
+        Divider()
+        Button("Open in Preview") { withData { data in try GalleryFiles.openInPreview(data, image: image) } }
+    }
+
+    private func withData(_ use: @escaping @MainActor (Data) throws -> Void) {
+        guard let loader else { return }
+        let image = image, actions = actions
+        Task {
+            do { try use(try await loader.data(image)) }
+            catch is CancellationError {}
+            catch { actions?.fail("Couldn’t use \(image.filename): " + error.localizedDescription) }
+        }
+    }
+
+    private func save() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = URL(fileURLWithPath: image.filename).lastPathComponent
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            withData { data in try data.write(to: url, options: .atomic) }
+        }
+    }
+}
+
+/// Temporary copies of transcript images, for other apps to open.
+enum GalleryFiles {
+    /// Writes the image under its own name in a folder of its own, so two
+    /// images with one name don't overwrite each other.
+    static func temporaryCopy(_ data: Data, image: GalleryImage) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Kit Images", isDirectory: true)
+            .appendingPathComponent(image.id, isDirectory: true)
+        let name = URL(fileURLWithPath: image.filename).lastPathComponent
+        let url = folder.appendingPathComponent(name.isEmpty ? image.id : name)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+
+    @MainActor static func openInPreview(_ data: Data, image: GalleryImage) throws {
+        let url = try temporaryCopy(data, image: image)
+        let configuration = NSWorkspace.OpenConfiguration()
+        if let preview = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Preview") {
+            NSWorkspace.shared.open([url], withApplicationAt: preview, configuration: configuration)
+        } else {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}
+
+/// A message's or tool call's attachments: its images as a gallery, then
+/// its other files as cards.
 struct TranscriptAttachments: View {
     let attachments: [TranscriptAttachment]
     var body: some View {
-        ForEach(Array(attachments.enumerated()), id: \.offset) { _, reference in
+        let parts = TranscriptGalleries.split(attachments)
+        if !parts.images.isEmpty { TranscriptGallery(images: parts.images) }
+        ForEach(Array(parts.others.enumerated()), id: \.offset) { _, reference in
             TranscriptAttachmentCard(reference: reference)
         }
     }
@@ -29,9 +334,7 @@ struct TranscriptAttachments: View {
 private struct TranscriptAttachmentCard: View {
     @Environment(\.mica) private var theme
     @Environment(\.transcriptAttachments) private var store
-    @Environment(\.openTranscriptImage) private var openImage
     let reference: TranscriptAttachment
-    @State private var hovering = false
     @State private var content: TranscriptAttachmentStore.Content?
     @State private var error: String?
     @State private var attempt = 0
@@ -49,25 +352,9 @@ private struct TranscriptAttachmentCard: View {
                 }
             }.font(.kit(size: 12))
             if let image = content?.image {
-                let preview = Image(decorative: image, scale: 1).resizable().scaledToFit().frame(maxHeight: 240)
+                Image(decorative: image, scale: 1).resizable().scaledToFit().frame(maxHeight: 240)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityLabel("Image preview: " + (content?.info.filename ?? reference.filename))
-                Group {
-                    if let openImage {
-                        Button { openImage(reference) } label: {
-                            preview
-                                .overlay { if hovering { RoundedRectangle(cornerRadius: 2).strokeBorder(theme.accent) } }
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .onHover { hovering = $0 }
-                        .pointerStyle(TranscriptClickable.imagePreview.pointerStyle)
-                        .help("Open in viewer")
-                        .accessibilityHint("Opens the image in a viewer beside the transcript")
-                    } else {
-                        preview
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
             } else if let text = content?.text {
                 KitScrollView {
                     Text(text).font(.kit(size: 11, design: .monospaced)).textSelection(.enabled)
@@ -105,4 +392,17 @@ private struct TranscriptAttachmentCard: View {
             catch { self.error = "Couldn’t save attachment: " + error.localizedDescription }
         }
     }
+}
+
+private struct TranscriptAttachmentsKey: EnvironmentKey {
+    static let defaultValue: TranscriptAttachmentStore? = nil
+}
+extension EnvironmentValues {
+    var transcriptAttachments: TranscriptAttachmentStore? {
+        get { self[TranscriptAttachmentsKey.self] }
+        set { self[TranscriptAttachmentsKey.self] = newValue }
+    }
+    /// Opens a Mermaid diagram, by its source, in a diagram tab, when the
+    /// transcript sits in a workspace.
+    @Entry var openMermaidDiagram: (@MainActor (String) -> Void)? = nil
 }

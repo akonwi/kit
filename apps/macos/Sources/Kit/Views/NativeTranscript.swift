@@ -48,7 +48,11 @@ struct NativeTranscript: NSViewRepresentable {
     private var input: NativeTranscript
     private(set) var messages: [TranscriptMessage] = []
     private var liveGroups: Set<String> = []
-    private var attachments: TranscriptAttachmentStore?
+    private var attachments: TranscriptAttachmentStore? {
+        didSet { images = attachments.map(TranscriptImages.init(store:)) }
+    }
+    /// The galleries' sizes and tiles, over the attachment store.
+    private var images: TranscriptImages?
     private var heights: [String: CGFloat] = [:]
     private var heightOrder: [String] = []
     private var stopped = false
@@ -78,7 +82,9 @@ struct NativeTranscript: NSViewRepresentable {
         self.input = input
         linkHover = TextLinkHover(color: NSColor(input.theme.accent))
         linkHover.linkActions = Self.linkActions(input)
-        attachments = input.attachmentClient.map { TranscriptAttachmentStore(client: $0, session: input.attachmentSession) }
+        let store = input.attachmentClient.map { TranscriptAttachmentStore(client: $0, session: input.attachmentSession) }
+        attachments = store
+        images = store.map(TranscriptImages.init(store:))
         super.init()
         scroll.hasVerticalScroller = true
         scroll.useKitScrollers(input.theme)
@@ -195,10 +201,15 @@ struct NativeTranscript: NSViewRepresentable {
             .transaction { $0.animation = nil; $0.disablesAnimations = true }
             .id(message.id).environment(\.mica, input.theme)
             .environment(\.transcriptAttachments, attachments)
-            .environment(\.openTranscriptImage, { [workspace = input.workspace, pane = input.pane] image in
-                guard let id = image.id, !id.isEmpty else { return }
-                workspace.open(.image(id: id, filename: image.filename), beside: pane)
-            })
+            .environment(\.transcriptImages, images)
+            .environment(\.transcriptImageActions, TranscriptImageActions(
+                open: { [workspace = input.workspace, pane = input.pane, images] gallery, index in
+                    guard !gallery.isEmpty else { return }
+                    workspace.openImages(ImageGallery(images: gallery, index: index, loader: images), beside: pane)
+                },
+                fail: { [workspace = input.workspace] message in
+                    workspace.feedback?.show(title: message, tone: .error, persistent: true)
+                }))
             .environment(\.openMermaidDiagram, { [workspace = input.workspace, pane = input.pane] source in
                 workspace.openDiagram(source, beside: pane)
             })
@@ -838,9 +849,8 @@ private struct NativeMessageRow: View {
             VStack(alignment: .leading, spacing: 12) {
                 ToolActivityView(tools: message.tools, workspace: workspace,
                                  state: presentation.drawer(for: String(message.id.dropFirst("message:".count))), inProgress: inProgress, onExpand: onExpand)
-                ForEach(message.tools.filter { $0.name == "show_image" }) { tool in
-                    TranscriptAttachments(attachments: (tool.attachments ?? []).filter(\.isImage))
-                }
+                // The images the run's show_image calls presented, as one gallery.
+                TranscriptGallery(images: TranscriptGalleries.shownImages(message.tools))
             }
         } else {
                                 VStack(alignment: .leading, spacing: 12) {

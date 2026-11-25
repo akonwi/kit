@@ -159,6 +159,9 @@ final class WorkspaceState {
     private(set) var terminals: [UUID: TerminalTab] = [:]
     /// Open diagram tabs' Mermaid sources, by pane.
     private(set) var diagrams: [UUID: String] = [:]
+    /// The galleries image tabs opened from the transcript step through, by
+    /// pane. A restored image tab has none and shows the one image it names.
+    private(set) var imageGalleries: [WorkspacePane: ImageGallery] = [:]
     /// Open Markdown file tabs showing their source; the rest show rendered.
     private(set) var markdownSources: Set<WorkspacePane> = []
     /// Lines file tabs are to show, until their views show them.
@@ -304,6 +307,7 @@ final class WorkspaceState {
         }
         if case .terminal(let id) = pane { terminals.removeValue(forKey: id)?.close() }
         if case .diagram(let id) = pane { diagrams.removeValue(forKey: id) }
+        if case .image = pane { imageGalleries.removeValue(forKey: pane) }
         markdownSources.remove(pane)
         lineReveals.removeValue(forKey: pane)
         finds.removeValue(forKey: pane)
@@ -481,6 +485,7 @@ final class WorkspaceState {
         for tab in terminals.values { tab.close() }
         terminals = [:]
         diagrams = [:]
+        imageGalleries = [:]
         for pane in panes {
             guard case .terminal(let id) = pane else { continue }
             // A terminal starts a new shell in its last directory, or in the
@@ -633,6 +638,7 @@ final class WorkspaceState {
     func title(of pane: WorkspacePane) -> String {
         if case .browser(let id) = pane, let tab = browsers[id] { return tab.title }
         if case .terminal(let id) = pane, let tab = terminals[id] { return tab.title }
+        if case .image = pane, let gallery = imageGalleries[pane] { return gallery.current.filename }
         return pane.title
     }
 
@@ -772,6 +778,25 @@ final class WorkspaceState {
         let id = UUID()
         diagrams[id] = source
         self.open(.diagram(id), beside: anchor)
+    }
+
+    // MARK: Image tabs
+
+    /// The gallery an image tab steps through, when it was opened from one.
+    func imageGallery(_ pane: WorkspacePane) -> ImageGallery? { imageGalleries[pane] }
+
+    /// Opens a gallery in an image tab beside `anchor`'s tile, showing its
+    /// current image. A gallery has one tab, named by its first image: a tab
+    /// already open for the same images shows this one instead.
+    func openImages(_ gallery: ImageGallery, beside anchor: WorkspacePane) {
+        let first = gallery.images[0]
+        let pane = WorkspacePane.image(id: first.id, filename: first.filename)
+        if let open = imageGalleries[pane], open.images == gallery.images {
+            open.step(gallery.index - open.index)
+        } else {
+            imageGalleries[pane] = gallery
+        }
+        open(pane, beside: anchor)
     }
 
     // MARK: Terminal tabs

@@ -3,87 +3,98 @@ import ImageIO
 import SwiftUI
 
 /// A transcript image at full size, loaded from its attachment and shown in
-/// an `ImageViewer`.
+/// an `ImageViewer`. A tab opened from a gallery steps through its images;
+/// a restored tab shows the one image its identity names.
 struct ImagePane: View {
-    @Environment(\.mica) private var theme
     let state: SessionStore
     let id: String
     let filename: String
-    @State private var image: LoadedImage?
+    /// Decoded images by attachment ID: the one shown and those beside it.
+    @State private var loaded: [String: LoadedImage] = [:]
     @State private var error: String?
     @State private var attempt = 0
 
     private var pane: WorkspacePane { .image(id: id, filename: filename) }
+    private var gallery: ImageGallery? { state.ui.workspace.imageGallery(pane) }
+    private var shown: GalleryImage { gallery?.current ?? GalleryImage(id: id, filename: filename) }
 
     var body: some View {
-        Group {
-            if let image {
-                ImageViewer(workspace: state.ui.workspace, pane: pane, image: image, title: filename)
-            } else {
-                VStack(spacing: 0) {
-                    HStack { Text(filename).font(.kit(size: 11, design: .monospaced)).lineLimit(1).truncationMode(.middle); Spacer() }
-                        .foregroundStyle(theme.text).padding(.horizontal, 20).frame(height: 38)
-                    Rule()
-                    if let error {
-                        VStack(spacing: 10) {
-                            Text(error).foregroundStyle(theme.muted)
-                            Button("Retry") { attempt += 1 }.buttonStyle(FormButtonStyle())
-                        }
-                        .font(.kit(size: 12))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else {
-                        KitSpinner("Loading image…").font(.kit(size: 12)).foregroundStyle(theme.muted)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                }
+        ImageViewer(workspace: state.ui.workspace, pane: pane, image: loaded[shown.id], title: shown.filename,
+                    gallery: gallery, caption: shown.caption, failure: error, retry: { attempt += 1 })
+            .task(id: Request(server: state.serverID, session: state.selectedID, image: shown.id, attempt: attempt)) {
+                await load(shown)
             }
-        }
-        .task(id: Request(server: state.serverID, session: state.selectedID, attempt: attempt)) { await load() }
     }
 
-    private struct Request: Equatable { let server: String; let session: String; let attempt: Int }
+    private struct Request: Equatable { let server: String; let session: String; let image: String; let attempt: Int }
 
-    private func load() async {
+    private func load(_ image: GalleryImage) async {
         error = nil
-        guard let client = state.attachmentClient else { error = "Image unavailable"; return }
+        guard loaded[image.id] == nil else { return }
         do {
-            let resolved = try await client.resolveAttachments(state.selectedID, ids: [id])
-            guard let info = resolved.attachments?.first(where: { $0.id == id }) else { error = "Image unavailable"; return }
-            let data = try await client.attachmentContent(state.selectedID, info: info)
+            let data: Data
+            if let loader = gallery?.loader {
+                data = try await loader.data(image)
+            } else {
+                guard let client = state.attachmentClient else { error = "Image unavailable"; return }
+                let resolved = try await client.resolveAttachments(state.selectedID, ids: [image.id])
+                guard let info = resolved.attachments?.first(where: { $0.id == image.id }) else { error = "Image unavailable"; return }
+                data = try await client.attachmentContent(state.selectedID, info: info)
+            }
             try Task.checkCancellation()
-            guard let loaded = await Task.detached(priority: .userInitiated, operation: { LoadedImage(data: data) }).value else {
+            guard let decoded = await Task.detached(priority: .userInitiated, operation: { LoadedImage(data: data) }).value else {
                 error = "This image can’t be shown."; return
             }
-            image = loaded
+            try Task.checkCancellation()
+            loaded = Self.keeping(loaded.merging([image.id: decoded]) { $1 }, near: image.id, in: gallery?.images ?? [image])
         } catch is CancellationError {
         } catch {
             self.error = error.localizedDescription
         }
     }
+
+    /// Keeps decoded images only for `id` and its neighbours, so stepping
+    /// back is instant without the tab holding every image of a gallery.
+    static func keeping(_ images: [String: LoadedImage], near id: String, in order: [GalleryImage]) -> [String: LoadedImage] {
+        guard let index = order.firstIndex(where: { $0.id == id }) else { return images.filter { $0.key == id } }
+        let nearby = Set(order[max(0, index - 1)...min(order.count - 1, index + 1)].map(\.id))
+        return images.filter { nearby.contains($0.key) }
+    }
 }
 
 /// A decoded image fitted to its pane, zoomable, and pannable, with its
 /// size, Copy, and Save As in the header. `leading` labels where the image
-/// came from, such as a file's machine.
+/// came from, such as a file's machine. With a gallery, ‹ › and ← → step
+/// through its images and a strip of them runs along the bottom.
 struct ImageViewer<Leading: View>: View {
     @Environment(\.mica) private var theme
     let workspace: WorkspaceState
     let pane: WorkspacePane
-    let image: LoadedImage
+    /// The image, or nil while it loads or when it failed.
+    let image: LoadedImage?
     let title: String
     /// Said after the image's size, such as that it changed while it loaded.
     var note: String?
+    var gallery: ImageGallery?
+    /// Shown under the image, such as a show_image caption.
+    var caption: String?
+    /// Why the image isn't shown, with Retry.
+    var failure: String?
+    var retry: (() -> Void)?
     @ViewBuilder var leading: () -> Leading
     @State private var zoom = ImageZoom()
     @State private var error: String?
 
-    init(workspace: WorkspaceState, pane: WorkspacePane, image: LoadedImage, title: String, note: String? = nil,
+    init(workspace: WorkspaceState, pane: WorkspacePane, image: LoadedImage?, title: String, note: String? = nil,
+         gallery: ImageGallery? = nil, caption: String? = nil, failure: String? = nil, retry: (() -> Void)? = nil,
          @ViewBuilder leading: @escaping () -> Leading = { EmptyView() }) {
-        self.workspace = workspace; self.pane = pane; self.image = image; self.title = title; self.note = note; self.leading = leading
+        self.workspace = workspace; self.pane = pane; self.image = image; self.title = title; self.note = note
+        self.gallery = gallery; self.caption = caption; self.failure = failure; self.retry = retry; self.leading = leading
     }
 
-    /// Zoom shortcuts apply only to the image in the focused tile.
+    /// Zoom and step shortcuts apply only to the image in the focused tile.
     private var focused: Bool { workspace.selected == pane && workspace.isVisible(pane) }
+    private var stepping: ImageGallery? { gallery.flatMap { $0.images.count > 1 ? $0 : nil } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -93,37 +104,88 @@ struct ImageViewer<Leading: View>: View {
                 Text(error).font(.kit(size: 11)).foregroundStyle(theme.muted).padding(12)
                 Rule()
             }
+            stage
+            if let caption, !caption.isEmpty {
+                Text(caption).font(.kit(size: 12)).foregroundStyle(theme.muted)
+                    .multilineTextAlignment(.center).lineLimit(3)
+                    .frame(maxWidth: .infinity).padding(.horizontal, 20).padding(.vertical, 10)
+                    .textSelection(.enabled)
+            }
+            if let stepping {
+                Rule()
+                ImageGalleryStrip(gallery: stepping)
+            }
+        }
+        .background {
+            if focused {
+                ZoomShortcuts(zoom: zoom)
+                if let stepping { StepShortcuts(gallery: stepping) }
+            }
+        }
+        // Each image starts fitted.
+        .onChange(of: gallery?.index) { zoom.fit() }
+    }
+
+    @ViewBuilder private var stage: some View {
+        if let image {
             ImageCanvas(image: image.cgImage, size: CGSize(width: image.cgImage.width, height: image.cgImage.height),
                         zoom: zoom, checker: (theme.raised, theme.surface))
                 .accessibilityLabel("Image: " + title)
+        } else if let failure {
+            VStack(spacing: 10) {
+                Text(failure).foregroundStyle(theme.muted)
+                if let retry { Button("Retry", action: retry).buttonStyle(FormButtonStyle()) }
+            }
+            .font(.kit(size: 12))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            KitSpinner("Loading image…").font(.kit(size: 12)).foregroundStyle(theme.muted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background { if focused { ZoomShortcuts(zoom: zoom) } }
     }
 
     private var header: some View {
         HStack(spacing: 12) {
             leading()
+            if let stepping {
+                HStack(spacing: 2) {
+                    StepButton(icon: .caretLeft, label: "Previous image", enabled: stepping.hasPrevious) { stepping.step(-1) }
+                    StepButton(icon: .caretRight, label: "Next image", enabled: stepping.hasNext) { stepping.step(1) }
+                }
+            }
             Text(title).font(.kit(size: 11, design: .monospaced)).lineLimit(1).truncationMode(.middle)
-            Text("\(image.width) × \(image.height) · " + ByteCountFormatter.string(fromByteCount: Int64(image.data.count), countStyle: .file) +
-                 (note.map { " · " + $0 } ?? ""))
-                .font(.kit(size: 11)).foregroundStyle(theme.muted).lineLimit(1)
+            Text(details).font(.kit(size: 11)).foregroundStyle(theme.muted).lineLimit(1)
             Spacer(minLength: 8)
-            ZoomControls(zoom: zoom)
-            Button(action: copy) { IconView(.copy, size: 12) }
-                .buttonStyle(.plain).foregroundStyle(theme.muted)
-                .help("Copy image").accessibilityLabel("Copy image")
-            Button("Save As…", action: save).buttonStyle(.plain).font(.kit(size: 11))
+            if let image {
+                ZoomControls(zoom: zoom)
+                Button { copy(image) } label: { IconView(.copy, size: 12) }
+                    .buttonStyle(.plain).foregroundStyle(theme.muted)
+                    .help("Copy image").accessibilityLabel("Copy image")
+                Button("Save As…") { save(image) }.buttonStyle(.plain).font(.kit(size: 11))
+            }
         }
         .foregroundStyle(theme.text)
         .padding(.horizontal, 20).frame(height: 38)
     }
 
-    private func copy() {
+    /// “2 of 4”, the pixel and file size, and the note, as far as they're known.
+    private var details: String {
+        var parts: [String] = []
+        if let stepping { parts.append("\(stepping.index + 1) of \(stepping.images.count)") }
+        if let image {
+            parts.append("\(image.width) × \(image.height)")
+            parts.append(ByteCountFormatter.string(fromByteCount: Int64(image.data.count), countStyle: .file))
+        }
+        if let note { parts.append(note) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func copy(_ image: LoadedImage) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.writeObjects([NSImage(cgImage: image.cgImage, size: .zero)])
     }
 
-    private func save() {
+    private func save(_ image: LoadedImage) {
         let data = image.data
         let panel = NSSavePanel()
         panel.nameFieldStringValue = URL(fileURLWithPath: title).lastPathComponent
@@ -131,6 +193,106 @@ struct ImageViewer<Leading: View>: View {
             guard response == .OK, let url = panel.url else { return }
             do { try data.write(to: url, options: .atomic) }
             catch { self.error = "Couldn’t save the image: " + error.localizedDescription }
+        }
+    }
+}
+
+/// ‹ or › in the image tab's header.
+private struct StepButton: View {
+    @Environment(\.mica) private var theme
+    let icon: Icon
+    let label: String
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            IconView(icon, size: 12).frame(width: 22, height: 22).contentShape(Rectangle())
+        }
+        .buttonStyle(HoverFillButtonStyle())
+        .foregroundStyle(enabled ? theme.text : theme.muted.opacity(0.5))
+        .disabled(!enabled)
+        .help(label + (icon == .caretLeft ? " (←)" : " (→)"))
+        .accessibilityLabel(label)
+    }
+}
+
+/// ← and → step through the gallery while its tile has focus.
+private struct StepShortcuts: View {
+    let gallery: ImageGallery
+
+    var body: some View {
+        Group {
+            Button("") { gallery.step(-1) }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("") { gallery.step(1) }.keyboardShortcut(.rightArrow, modifiers: [])
+        }
+        .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+    }
+}
+
+/// The gallery's images along the bottom of its tab, the shown one ringed.
+struct ImageGalleryStrip: View {
+    @Environment(\.mica) private var theme
+    let gallery: ImageGallery
+    static let thumbnail = CGSize(width: 56, height: 35)
+
+    var body: some View {
+        ScrollViewReader { reader in
+            KitScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(Array(gallery.images.enumerated()), id: \.offset) { index, image in
+                        Button { gallery.step(index - gallery.index) } label: {
+                            GalleryStripThumbnail(image: image, loader: gallery.loader)
+                                .frame(width: Self.thumbnail.width, height: Self.thumbnail.height)
+                                .clipShape(RoundedRectangle(cornerRadius: 3))
+                                .padding(3)
+                                .overlay {
+                                    if index == gallery.index {
+                                        RoundedRectangle(cornerRadius: 5).strokeBorder(theme.accent, lineWidth: 1)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(image.filename)
+                        .accessibilityLabel("Image \(index + 1) of \(gallery.images.count), \(image.filename)")
+                        .accessibilityAddTraits(index == gallery.index ? .isSelected : [])
+                        .id(index)
+                    }
+                }
+                .padding(.horizontal, 20).padding(.vertical, 6)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollIndicators(.never)
+            .onChange(of: gallery.index, initial: true) { reader.scrollTo(gallery.index, anchor: .center) }
+        }
+        .frame(height: Self.thumbnail.height + 24)
+    }
+}
+
+/// One small picture in the image tab's strip.
+private struct GalleryStripThumbnail: View {
+    @Environment(\.mica) private var theme
+    @Environment(\.displayScale) private var scale
+    let image: GalleryImage
+    let loader: (any GalleryImageLoading)?
+    @State private var picture: CGImage?
+
+    private var pixels: Int { FilmstripLayout.decodePixels(points: ImageGalleryStrip.thumbnail.width, scale: scale) }
+
+    var body: some View {
+        theme.raised
+            .overlay {
+                if let picture = picture ?? loader?.cachedThumbnail(image, maxPixel: pixels) {
+                    Image(decorative: picture, scale: 1).resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    IconView(.image, size: 12).foregroundStyle(theme.muted)
+                }
+            }
+            .clipped()
+            .task(id: image.id) {
+            guard picture == nil, let loader else { return }
+            picture = try? await loader.thumbnail(image, maxPixel: pixels)
         }
     }
 }
