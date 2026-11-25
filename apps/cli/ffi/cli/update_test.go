@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/akonwi/kit/internal/selfupdate"
+	"github.com/akonwi/kit/internal/serverbundle"
 )
 
 // fakeUpdate records what `kit update` did with replaced effects.
@@ -20,6 +21,9 @@ type fakeUpdate struct {
 	server     localServer
 	running    bool
 	restarted  bool
+	// managed is the Kit Server bundle the kit runs from, when set.
+	managed *serverbundle.Bundle
+	opened  string
 }
 
 func (f *fakeUpdate) updater(current, stdin string, interactive bool) updater {
@@ -47,6 +51,16 @@ func (f *fakeUpdate) updater(current, stdin string, interactive bool) updater {
 		restart: func(_ context.Context, launcher string, stdout, _ io.Writer) error {
 			f.restarted = launcher == "/brew/bin/kit"
 			io.WriteString(stdout, "server restarted\n")
+			return nil
+		},
+		managed: func() (serverbundle.Bundle, bool) {
+			if f.managed == nil {
+				return serverbundle.Bundle{}, false
+			}
+			return *f.managed, true
+		},
+		openApp: func(_ context.Context, bundle serverbundle.Bundle) error {
+			f.opened = bundle.Path
 			return nil
 		},
 	}
@@ -77,6 +91,22 @@ func TestUpdateInstallsAndOffersToRestartAnOlderLocalServer(t *testing.T) {
 	}
 	if !fake.installed || !fake.restarted {
 		t.Fatalf("installed %v, restarted %v", fake.installed, fake.restarted)
+	}
+}
+
+func TestUpdateOfAKitThatKitForMacUpdatesOpensKitForMac(t *testing.T) {
+	bundle := serverbundle.Bundle{Path: "/Users/me/.kit/server/Versions/0.48.0/Kit Server.app", Version: "0.48.0"}
+	fake := &fakeUpdate{latest: release049, running: true, server: localServer{Version: "0.48.0"}, managed: &bundle}
+	var stdout, stderr bytes.Buffer
+	code := fake.updater("0.48.0", "", false).run(context.Background(), updateOptions{Yes: true}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr.String())
+	}
+	if stdout.String() != "Kit for Mac updates this kit. Opening Kit for Mac…\n" {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	if fake.opened != bundle.Path || fake.installed || fake.restarted {
+		t.Fatalf("opened %q, installed %v, restarted %v; want only Kit for Mac opened", fake.opened, fake.installed, fake.restarted)
 	}
 }
 

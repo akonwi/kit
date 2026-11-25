@@ -579,7 +579,8 @@ func newUpdateCommand(deps commandDependencies) *cobra.Command {
 		Short: "Update Kit to the newest release",
 		Long: "Install the newest Kit release: with Homebrew when Kit was installed with it, otherwise\n" +
 			"from the release archive, checked against its digest on GitHub. Then offer to restart\n" +
-			"this home's server when it runs an older Kit. Servers on other machines are not changed.",
+			"this home's server when it runs an older Kit. Servers on other machines are not changed.\n" +
+			"Kit for Mac updates the kit it includes, so for that kit this opens Kit for Mac instead.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			return resultForCode(deps.update(command.Context(), options, command.OutOrStdout(), command.ErrOrStderr()))

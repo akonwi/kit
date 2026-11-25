@@ -299,3 +299,16 @@ func TestAHomeNeverKeepsMoreThanTwoVersions(t *testing.T) {
 		}
 	}
 }
+
+func TestAppIsTheAppThatCarriesABundle(t *testing.T) {
+	for path, want := range map[string]string{
+		"/Applications/Kit.app/Contents/Helpers/Server.kit":    "/Applications/Kit.app",
+		"/Users/me/.kit/server/Versions/0.68.0/Kit Server.app": "",
+		"/Applications/Kit.app/Contents/Resources/Server.kit":  "",
+		"/Users/me/Kit/Contents/Helpers/Server.kit":            "",
+	} {
+		if got := (Bundle{Path: path}).App(); got != want {
+			t.Errorf("App() of %s = %q, want %q", path, got, want)
+		}
+	}
+}

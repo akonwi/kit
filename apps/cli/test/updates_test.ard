@@ -85,6 +85,7 @@ fn release() updatebridge::Update {
 struct Calls {
   checks: Int,
   installs: Int,
+  opens: Int,
 }
 
 // subject builds an updater whose work runs synchronously: each check finds
@@ -109,6 +110,10 @@ fn subject(update: updatebridge::Update, failure: Str, finish: updates::Finish, 
             }
           },
         }
+      },
+      open_app: fn(chosen: updatebridge::Update) Void!Error {
+        calls.opens =+ 1
+        Result::ok(())
       },
       inspect: fn(ctx: context::Context, installed: Str) updates::Finish {
         finish
@@ -137,7 +142,11 @@ fn local_finish(active: Int) updates::Finish {
 }
 
 test fn a_newer_release_is_offered_and_installed() Void!Str {
-  let calls = &mut Calls{checks: 0, installs: 0}
+  let calls = &mut Calls{
+    checks: 0,
+    installs: 0,
+    opens: 0,
+  }
   let updater = subject(release(), "", local_finish(2), calls)
   updater.bind(immediate, lifetime())
   try testing::assert(calls.checks == 1, "checks {calls.checks}")
@@ -153,7 +162,11 @@ test fn a_newer_release_is_offered_and_installed() Void!Str {
 }
 
 test fn an_up_to_date_or_development_build_offers_nothing() Void!Str {
-  let calls = &mut Calls{checks: 0, installs: 0}
+  let calls = &mut Calls{
+    checks: 0,
+    installs: 0,
+    opens: 0,
+  }
   let current = subject(updatebridge::Update{}, "", local_finish(0), calls)
   current.bind(immediate, lifetime())
   try testing::assert(current.stage == updates::Stage::idle and not current.shown(), "up to date")
@@ -164,6 +177,9 @@ test fn an_up_to_date_or_development_build_offers_nothing() Void!Str {
         Result::ok(release())
       },
       install: fn(ctx: context::Context, chosen: updatebridge::Update, progress: fn(Int)) Void!Error {
+        Result::ok(())
+      },
+      open_app: fn(chosen: updatebridge::Update) Void!Error {
         Result::ok(())
       },
       inspect: fn(ctx: context::Context, installed: Str) updates::Finish {
@@ -186,7 +202,11 @@ test fn an_up_to_date_or_development_build_offers_nothing() Void!Str {
 }
 
 test fn a_failed_install_can_be_retried() Void!Str {
-  let calls = &mut Calls{checks: 0, installs: 0}
+  let calls = &mut Calls{
+    checks: 0,
+    installs: 0,
+    opens: 0,
+  }
   let updater = subject(release(), "brew upgrade failed: no space left", local_finish(0), calls)
   updater.bind(immediate, lifetime())
   updater.install()
@@ -215,6 +235,9 @@ test fn opening_the_restart_dialog_counts_sessions_again() Void!Str {
         Result::ok(release())
       },
       install: fn(ctx: context::Context, chosen: updatebridge::Update, progress: fn(Int)) Void!Error {
+        Result::ok(())
+      },
+      open_app: fn(chosen: updatebridge::Update) Void!Error {
         Result::ok(())
       },
       inspect: fn(ctx: context::Context, installed: Str) updates::Finish {
@@ -279,7 +302,11 @@ test fn opening_the_restart_dialog_counts_sessions_again() Void!Str {
 }
 
 test fn the_footer_item_follows_the_update() Void!Str {
-  let calls = &mut Calls{checks: 0, installs: 0}
+  let calls = &mut Calls{
+    checks: 0,
+    installs: 0,
+    opens: 0,
+  }
   let updater = subject(release(), "", local_finish(0), calls)
   updater.bind(immediate, lifetime())
   let item = fn() cui::View {
@@ -348,7 +375,11 @@ test fn the_footer_item_follows_the_update() Void!Str {
 }
 
 test fn the_dialog_asks_to_update_and_then_to_restart() Void!Str {
-  let calls = &mut Calls{checks: 0, installs: 0}
+  let calls = &mut Calls{
+    checks: 0,
+    installs: 0,
+    opens: 0,
+  }
   let updater = subject(release(), "", local_finish(1), calls)
   updater.bind(immediate, lifetime())
   let actions = updates::Actions{
@@ -408,6 +439,60 @@ test fn the_dialog_asks_to_update_and_then_to_restart() Void!Str {
       "      │                             Later   Restart  │",
       "      └──────────────────────────────────────────────┘",
     ],
+  )
+}
+
+test fn a_kit_that_kit_for_mac_updates_offers_to_open_it() Void!Str {
+  let calls = &mut Calls{
+    checks: 0,
+    installs: 0,
+    opens: 0,
+  }
+  let update = updatebridge::Update{
+    Available: true,
+    Current: "0.48.0",
+    Version: "0.49.0",
+    Summary: "Kit tells you when an update is out.",
+    URL: "https://github.com/akonwi/kit/releases/tag/v0.49.0",
+    Install: "Kit for Mac",
+    ByApp: true,
+  }
+  let updater = subject(update, "", local_finish(0), calls)
+  updater.bind(immediate, lifetime())
+  let actions = updates::Actions{
+    later: noop("later"),
+    confirm: noop("confirm"),
+    open_release: noop("open"),
+  }
+  try expect_rows(
+    render(60, 20, updates::dialog(themes(), updater.*, actions)),
+    [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "      ┌──────────────────────────────────────────────┐",
+      "      │ Update Kit                   0.48.0 → 0.49.0 │",
+      "      ├──────────────────────────────────────────────┤",
+      "      │                                              │",
+      "      │ Kit tells you when an update is out.         │",
+      "      │                                              │",
+      "      │ Kit updates with                             │",
+      "      │   Kit for Mac                                │",
+      "      │                                              │",
+      "      ├──────────────────────────────────────────────┤",
+      "      │ o open on GitHub   Later   Open Kit for Mac  │",
+      "      └──────────────────────────────────────────────┘",
+      "",
+    ],
+  )
+  try updater.open_app()
+  testing::assert(
+    calls.opens == 1 and calls.installs == 0 and updater.stage == updates::Stage::available,
+    "Kit for Mac opened, nothing installed",
   )
 }
 

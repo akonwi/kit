@@ -164,3 +164,52 @@ func tarball(t *testing.T, executable string) []byte {
 	}
 	return buffer.Bytes()
 }
+
+func TestAKitThatKitForMacUpdatesOffersToOpenIt(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/repos/akonwi/kit/releases" {
+			http.NotFound(writer, request)
+			return
+		}
+		_ = json.NewEncoder(writer).Encode([]map[string]any{{
+			"tag_name": "v0.49.0",
+			"body":     "# Kit 0.49.0\n\nKit tells you when an update is out.\n",
+			"html_url": "https://github.com/akonwi/kit/releases/tag/v0.49.0",
+			"assets":   []map[string]any{},
+		}})
+	}))
+	defer server.Close()
+	bundle := filepath.Join(t.TempDir(), "Kit.app", "Contents", "Helpers", "Server.kit")
+	if err := os.MkdirAll(filepath.Join(bundle, "Contents", "MacOS"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	info := `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.akonwi.kit.server</string>
+<key>CFBundleShortVersionString</key><string>0.48.0</string>
+<key>CFBundleVersion</key><string>1</string>
+</dict></plist>
+`
+	if err := os.WriteFile(filepath.Join(bundle, "Contents", "Info.plist"), []byte(info), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	executable := filepath.Join(bundle, "Contents", "MacOS", "kit")
+	const original = "#!/bin/sh\necho 'kit 0.48.0'\n"
+	if err := os.WriteFile(executable, []byte(original), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	update, err := check(context.Background(), selfupdate.Checker{APIURL: server.URL}, "0.48.0", func() (string, error) { return executable, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !update.Available || !update.ByApp || update.Version != "0.49.0" || update.Install != "Kit for Mac" {
+		t.Fatalf("check() = %+v; want 0.49.0 from Kit for Mac", update)
+	}
+	if err := install(context.Background(), selfupdate.Installer{}, update, nil); err == nil {
+		t.Fatal("install() replaced a kit that Kit for Mac updates")
+	}
+	if data, _ := os.ReadFile(executable); string(data) != original {
+		t.Fatalf("the kit inside Kit.app changed: %q", data)
+	}
+}

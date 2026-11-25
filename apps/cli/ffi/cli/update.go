@@ -16,6 +16,7 @@ import (
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/daemonctl"
 	"github.com/akonwi/kit/internal/selfupdate"
+	"github.com/akonwi/kit/internal/serverbundle"
 	"github.com/akonwi/kit/internal/version"
 )
 
@@ -50,6 +51,11 @@ type updater struct {
 	server func(context.Context) (localServer, bool)
 	// restart restarts this home's server with the Kit at a launcher path.
 	restart func(context.Context, string, io.Writer, io.Writer) error
+	// managed returns the Kit Server bundle this kit runs from, which Kit
+	// for Mac updates, or false (ADR 0076).
+	managed func() (serverbundle.Bundle, bool)
+	// openApp opens the Kit for Mac that updates a bundle.
+	openApp func(context.Context, serverbundle.Bundle) error
 }
 
 func defaultUpdater() updater {
@@ -74,6 +80,14 @@ func defaultUpdater() updater {
 		},
 		server:  inspectLocalServer,
 		restart: restartLocalServer,
+		managed: func() (serverbundle.Bundle, bool) {
+			executable, err := os.Executable()
+			if err != nil {
+				return serverbundle.Bundle{}, false
+			}
+			return serverbundle.Enclosing(executable)
+		},
+		openApp: serverbundle.OpenApp,
 	}
 }
 
@@ -86,6 +100,16 @@ func (u updater) run(ctx context.Context, options updateOptions, stdout, stderr 
 	if err != nil {
 		fmt.Fprintf(stderr, "kit: this is a development build (%s); kit update updates release builds\n", u.describeBuild())
 		return 1
+	}
+	// Kit for Mac updates the kit it carries and the versions it installs,
+	// and none of them writes over another.
+	if bundle, ok := u.managed(); ok {
+		fmt.Fprintln(stdout, "Kit for Mac updates this kit. Opening Kit for Mac…")
+		if err := u.openApp(ctx, bundle); err != nil {
+			fmt.Fprintf(stderr, "kit: %v\n", err)
+			return 1
+		}
+		return 0
 	}
 	installation, err := u.locate()
 	if err != nil {

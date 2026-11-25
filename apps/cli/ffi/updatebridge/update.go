@@ -9,8 +9,10 @@ import (
 	"io"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/akonwi/kit/internal/selfupdate"
+	"github.com/akonwi/kit/internal/serverbundle"
 	"github.com/akonwi/kit/internal/version"
 )
 
@@ -34,9 +36,14 @@ type Update struct {
 	Install string
 	// Launcher runs the installed Kit once the update is installed.
 	Launcher string
+	// ByApp reports that Kit for Mac updates this kit, which runs from a
+	// Kit Server bundle, so it opens Kit for Mac instead of installing
+	// (ADR 0076).
+	ByApp bool
 
 	release      selfupdate.Release
 	installation selfupdate.Installation
+	bundle       serverbundle.Bundle
 }
 
 // Checks reports whether this build checks for updates at all: only a
@@ -64,6 +71,18 @@ func check(ctx context.Context, checker selfupdate.Checker, current string, exec
 	path, err := executable()
 	if err != nil {
 		return Update{}, fmt.Errorf("resolve Kit executable: %w", err)
+	}
+	if bundle, ok := serverbundle.Enclosing(path); ok {
+		return Update{
+			Available: true,
+			Current:   running.String(),
+			Version:   release.Version.String(),
+			Summary:   release.Summary(),
+			URL:       release.URL,
+			Install:   "Kit for Mac",
+			ByApp:     true,
+			bundle:    bundle,
+		}, nil
 	}
 	installation, err := selfupdate.Locate(path)
 	if err != nil {
@@ -142,7 +161,20 @@ func Restarts(serverVersion, installed string) bool {
 	return ok && server.Compare(target) < 0
 }
 
+// OpenApp opens the Kit for Mac that updates update's kit.
+func OpenApp(update Update) error {
+	if !update.ByApp {
+		return errors.New("Kit for Mac doesn't update this kit")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return serverbundle.OpenApp(ctx, update.bundle)
+}
+
 func install(ctx context.Context, installer selfupdate.Installer, update Update, progress func(int)) error {
+	if update.ByApp {
+		return errors.New("Kit for Mac updates this kit")
+	}
 	if update.installation.Method == "" {
 		return errors.New("no update to install")
 	}

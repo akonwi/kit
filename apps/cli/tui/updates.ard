@@ -42,6 +42,8 @@ struct Finish {
 struct Effects {
   check: fn(context::Context) updatebridge::Update!Error,
   install: fn(context::Context, updatebridge::Update, fn(Int)) Void!Error,
+  // open_app opens Kit for Mac, which updates a kit it carries (ADR 0076).
+  open_app: fn(updatebridge::Update) Void!Error,
   // inspect learns, after an install, what finishing it restarts.
   inspect: fn(context::Context, Str) Finish,
   // wait blocks for milliseconds and reports whether they elapsed before the
@@ -75,6 +77,9 @@ fn updater(client: &mut api::Client, local: Bool) &mut Updater {
       },
       install: fn(ctx: context::Context, update: updatebridge::Update, progress: fn(Int)) Void!Error {
         updatebridge::Install(ctx, update, progress)
+      },
+      open_app: fn(update: updatebridge::Update) Void!Error {
+        updatebridge::OpenApp(update)
       },
       inspect: fn(ctx: context::Context, installed: Str) Finish {
         inspect(client, local, ctx, installed)
@@ -214,6 +219,15 @@ impl Updater {
   // Whether the update dialog can open: to install, retry, or finish.
   fn openable() Bool {
     self.stage == Stage::available or self.stage == Stage::failed or self.stage == Stage::installed
+  }
+
+  // open_app opens Kit for Mac to install the available update of a kit it
+  // updates. The update stays available.
+  fn open_app() Void!Str {
+    match (self.effects.open_app)(self.update) {
+      ok => Result::ok(()),
+      err(failure) => Result::err(failure.error()),
+    }
   }
 
   // install installs the available update in the background.
@@ -457,6 +471,9 @@ fn dialog(themes: theme::Context, subject: Updater, actions: Actions) cui::View 
       }
       body.push(cui::text("Kit updates with", text_style: ui::text_style(foreground: colors.muted)))
       body.push(cui::text("  {update.Install}"))
+      if update.ByApp {
+        confirm = "Open Kit for Mac"
+      }
       if subject.failure != "" {
         body.push(cui::text(" "))
         body.push(

@@ -522,8 +522,19 @@ impl Shell {
               }
             },
             false => {
-              self.updates.install()
-              self.finish_modal()
+              match update.ByApp {
+                true => {
+                  self.finish_modal()
+                  match self.updates.open_app() {
+                    ok => (),
+                    err(failure) => self.notify("Could not open Kit for Mac", failure, toast::Variant::warning, false),
+                  }
+                },
+                false => {
+                  self.updates.install()
+                  self.finish_modal()
+                },
+              }
             },
           }
         }),
