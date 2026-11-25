@@ -31,6 +31,13 @@ final class SessionTab: Identifiable {
     }
 
     var isLauncher: Bool { identity.session.isEmpty }
+    /// Whether the tab is still opening its session, as a tab restored at
+    /// launch does, on a server that can serve it.
+    var opening: Bool {
+        guard !isLauncher, serverIssue == nil else { return false }
+        guard let store else { return true }
+        return store.opening == .loading
+    }
     /// The connection to the server the tab is bound to, while that server is known.
     var connection: ServerConnection? { servers?.connection(named: identity.server) }
     /// The server's name when it isn't this app's own, to label the tab.

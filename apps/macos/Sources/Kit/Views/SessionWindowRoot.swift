@@ -36,6 +36,7 @@ struct SessionWindowRoot: View {
         .accessibilityHidden(model.creatingIn != nil)
         .overlay { newSessionForm(model: model, theme: theme) }
         .modifier(ReleaseNotesPresenter(theme: theme))
+        .modifier(SetUpKitPresenter(model: .shared, theme: theme, windowSettled: !firstRun && !tab.opening))
         .modifier(catalogActions(model: model))
         // Any deletion this app makes closes the session's tabs.
         .onReceive(NotificationCenter.default.publisher(for: .kitSessionDeleted)) { notification in

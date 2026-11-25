@@ -74,13 +74,16 @@ struct KitServerStatus: Equatable, Sendable, Decodable {
     /// which a start by Kit for Mac or its kit runs. A server another kit
     /// started, such as Homebrew's, is never restarted automatically.
     var installed = false
+    /// The server's executable, when it could be read.
+    var executable: URL?
 
     private enum CodingKeys: String, CodingKey {
         case kitVersion, protocolVersion, waitingVersion, environmentWarning, activity, pid
     }
 
     init(kitVersion: String, protocolVersion: Int, waitingVersion: String? = nil,
-         environmentWarning: String? = nil, activity: Activity? = nil, pid: Int32 = 0, installed: Bool = true) {
+         environmentWarning: String? = nil, activity: Activity? = nil, pid: Int32 = 0, installed: Bool = true,
+         executable: URL? = nil) {
         self.kitVersion = kitVersion
         self.protocolVersion = protocolVersion
         self.waitingVersion = waitingVersion
@@ -88,6 +91,7 @@ struct KitServerStatus: Equatable, Sendable, Decodable {
         self.activity = activity
         self.pid = pid
         self.installed = installed
+        self.executable = executable
     }
 }
 
@@ -168,7 +172,8 @@ struct LiveKitServerCommands: KitServerCommands {
         } catch {
             throw KitServerCommandError(message: "kit server status printed an unreadable report")
         }
-        status.installed = executablePath(of: status.pid).map { isInside($0, server.versions) } ?? false
+        status.executable = executablePath(of: status.pid)
+        status.installed = status.executable.map { isInside($0, server.versions) } ?? false
         return status
     }
 
@@ -206,34 +211,43 @@ struct LiveKitServerCommands: KitServerCommands {
         }
     }
 
-    /// Runs `kit` with `arguments`. After `timeout` seconds it is asked to
-    /// stop, then killed; a run that still hasn't ended, such as one whose
-    /// pipes a child holds open, ends without its output soon after.
-    /// Cancelling the task stops `kit` the same way. Nothing waits on Swift's
-    /// cooperative pool.
+    /// Runs `kit` with `arguments` and its Kit home, as `runProcess` does.
     private func run(_ arguments: [String], timeout: TimeInterval) async throws -> Result {
-        let process = Process()
-        process.executableURL = server.executable
-        process.arguments = arguments
         var environment = ProcessInfo.processInfo.environment
         environment["KIT_HOME"] = server.home.path
-        process.environment = environment
-        process.standardInput = FileHandle.nullDevice
-        let stdout = Pipe(), stderr = Pipe()
-        process.standardOutput = stdout
-        process.standardError = stderr
-        let run = ProcessRun(process: process, stdout: stdout, stderr: stderr, grace: timeouts.grace)
-        return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                run.start(timeout: timeout, continuation: continuation)
-            }
-        } onCancel: {
-            run.stop()
-        }
+        return try await runProcess(server.executable, arguments, environment: environment, timeout: timeout,
+                                    grace: timeouts.grace)
     }
 }
 
-/// One run of `kit`: it collects output and resumes its continuation
+/// Runs `executable` with `arguments` and its input closed. After `timeout`
+/// seconds it is asked to stop, then killed; a run that still hasn't ended,
+/// such as one whose pipes a child holds open, ends without its output soon
+/// after. Cancelling the task stops it the same way. `output` receives what
+/// it prints, as it prints it. Nothing waits on Swift's cooperative pool.
+func runProcess(_ executable: URL, _ arguments: [String], environment: [String: String],
+                directory: URL? = nil, timeout: TimeInterval, grace: TimeInterval = 5,
+                output: (@Sendable (String) -> Void)? = nil) async throws -> LiveKitServerCommands.Result {
+    let process = Process()
+    process.executableURL = executable
+    process.arguments = arguments
+    process.environment = environment
+    if let directory { process.currentDirectoryURL = directory }
+    process.standardInput = FileHandle.nullDevice
+    let stdout = Pipe(), stderr = Pipe()
+    process.standardOutput = stdout
+    process.standardError = stderr
+    let run = ProcessRun(process: process, stdout: stdout, stderr: stderr, grace: grace, printed: output)
+    return try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { continuation in
+            run.start(timeout: timeout, continuation: continuation)
+        }
+    } onCancel: {
+        run.stop()
+    }
+}
+
+/// One run of a process: it collects output and resumes its continuation
 /// exactly once, when the process has exited and both pipes have ended, or
 /// when stopping it has taken too long.
 private final class ProcessRun: @unchecked Sendable {
@@ -248,9 +262,10 @@ private final class ProcessRun: @unchecked Sendable {
     /// How long `kit` has to stop after being asked before it is killed, and
     /// the run to end after that.
     private let grace: TimeInterval
+    private let printed: (@Sendable (String) -> Void)?
 
-    init(process: Process, stdout: Pipe, stderr: Pipe, grace: TimeInterval) {
-        (self.process, self.stdout, self.stderr, self.grace) = (process, stdout, stderr, grace)
+    init(process: Process, stdout: Pipe, stderr: Pipe, grace: TimeInterval, printed: (@Sendable (String) -> Void)?) {
+        (self.process, self.stdout, self.stderr, self.grace, self.printed) = (process, stdout, stderr, grace, printed)
     }
 
     func start(timeout: TimeInterval, continuation: CheckedContinuation<LiveKitServerCommands.Result, Error>) {
@@ -296,7 +311,7 @@ private final class ProcessRun: @unchecked Sendable {
 
     private func read(_ handle: FileHandle, errors isErrors: Bool) {
         let data = handle.availableData
-        if data.isEmpty { handle.readabilityHandler = nil }
+        if data.isEmpty { handle.readabilityHandler = nil } else { printed?(String(decoding: data, as: UTF8.self)) }
         update {
             if data.isEmpty {
                 if isErrors { $0.errorsEnded = true } else { $0.outputEnded = true }

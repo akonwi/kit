@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let sessionWindows: SessionWindowRegistry
     override init() {
         sessionWindows = SessionWindowRegistry(servers: ServerDirectory())
+        sessionWindows.onRestored = { SetUpKitModel.shared.windowsRestored = true }
         super.init()
         LaunchMetrics.mark(.delegateInit)
     }
@@ -42,10 +43,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sessionWindows.servers.start()
         let windows = sessionWindows
         // The included Kit Server is installed, and started when no server
-        // runs. A running server keeps running (ADR 0076).
+        // runs. A running server keeps running (ADR 0076). The checklist
+        // then reads a login shell to find its kit, which changes nothing.
         Task {
             await KitServerModel.shared.launch()
             windows.servers.refresh()
+            await SetUpKitModel.shared.check()
         }
         AppUpdater.shared.frontWindow = { windows.frontmost()?.window }
         AppUpdater.shared.start()
@@ -133,6 +136,19 @@ private struct UpdateCommands: Commands {
         CommandGroup(after: .appInfo) {
             Button("Check for Updates…") { Task { await AppUpdater.shared.checkFromMenu() } }
             Button("Release Notes") { Task { await AppUpdater.shared.showReleaseNotes { openURL($0) } } }
+            InstallKitCommand(model: .shared)
+        }
+    }
+}
+
+/// Kit › Install kit Command…, while the login shell's kit isn't Kit for
+/// Mac's. It confirms what it changes first (ADR 0076).
+private struct InstallKitCommand: View {
+    let model: SetUpKitModel
+
+    var body: some View {
+        if model.allowed, model.plan != nil {
+            Button("Install kit Command…") { confirmAndPerform(model) }
         }
     }
 }

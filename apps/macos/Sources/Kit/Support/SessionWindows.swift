@@ -23,6 +23,8 @@ final class SessionWindowRegistry: NSObject {
     let sidebarDefaults: SessionSidebarDefaults
     var terminating = false
     private var restored = false
+    /// Called once the windows saved at the last quit have opened.
+    var onRestored: (() -> Void)?
 
     init(restoration: WindowRestorationStore = WindowRestorationStore(), servers: ServerDirectory = .inert(),
          sidebarDefaults: SessionSidebarDefaults = SessionSidebarDefaults()) {
@@ -103,6 +105,7 @@ final class SessionWindowRegistry: NSObject {
             for window in restoration.windows where !live.contains(window.id) {
                 open(SessionWindowRequest(windowID: window.id))
             }
+            onRestored?()
         }
     }
 

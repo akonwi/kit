@@ -154,6 +154,7 @@ struct ServersSettingsView: View {
     let signIn: SSHSignIn
     var updater: AppUpdater = .shared
     var kitServer: KitServerModel = .shared
+    var setUp: SetUpKitModel = .shared
     @State private var problem: KitUpdateTerminal.Problem?
 
     var body: some View {
@@ -162,7 +163,11 @@ struct ServersSettingsView: View {
                 Text("Servers").font(.kit(size: 23, weight: .semibold))
                 Text("Session tabs can come from any of these. The kit command uses the same list.").foregroundStyle(theme.muted)
             }
-            if let included = kitServer.included {
+            if setUp.open {
+                SetUpKitSection(model: setUp)
+            }
+            // The checklist's Server item stands in for the panel while it is open.
+            if let included = kitServer.included, !(setUp.open && setUp.serverOpen) {
                 KitServerPanel(model: kitServer, included: included) { dialog = .restartKitServer }
             }
             if let servers {
@@ -187,6 +192,7 @@ struct ServersSettingsView: View {
             }
         }
         .task { if updater.newestCLI == nil { _ = await updater.check() } }
+        .task { if setUp.commandLine == .unchecked { await setUp.check() } }
         .onChange(of: updateAvailable) { if !updateAvailable { problem = nil } }
     }
 
