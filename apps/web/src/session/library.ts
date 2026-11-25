@@ -46,22 +46,33 @@ export class AttachmentLibrary {
   image(id: string): string | null | undefined {
     let slot = this.images.get(id);
     if (!slot) {
-      const created = createSignal<string | null>();
-      slot = created;
+      slot = createSignal<string | null>();
       this.images.set(id, slot);
-      this.schedule(async () => {
-        try {
-          const blob = await this.blob(id);
-          if (this.disposed) return;
-          const url = this.createURL(blob);
-          this.urls.push(url);
-          created[1](url);
-        } catch {
-          if (!this.disposed) created[1](null);
-        }
-      });
+      this.load(id, slot);
     }
     return slot[0]();
+  }
+
+  /** Loads an image that failed again, wherever it shows. */
+  retryImage(id: string): void {
+    const slot = this.images.get(id);
+    if (!slot || slot[0]() !== null || this.disposed) return;
+    slot[1](undefined);
+    this.load(id, slot);
+  }
+
+  private load(id: string, slot: Slot<string>): void {
+    this.schedule(async () => {
+      try {
+        const blob = await this.blob(id);
+        if (this.disposed) return;
+        const url = this.createURL(blob);
+        this.urls.push(url);
+        slot[1](url);
+      } catch {
+        if (!this.disposed) slot[1](null);
+      }
+    });
   }
 
   /** The attachment's bytes, read once. */

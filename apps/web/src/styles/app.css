@@ -863,6 +863,111 @@ button.link {
   color: var(--color-text-muted);
 }
 
+/* Several of Kit's images: one row of tiles 150px tall, each as wide as its
+   image's shape, scrolling sideways. A mouse pages it with ‹ and ›. */
+.image-strip {
+  position: relative;
+  align-self: stretch;
+  min-inline-size: 0;
+}
+
+.image-strip-row {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  & > li {
+    display: flex;
+    flex-shrink: 0;
+    margin: 0;
+  }
+}
+
+.strip-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  block-size: 9.375rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  &:is(button) {
+    &:hover:not(:disabled) {
+      background: var(--color-surface-raised);
+    }
+    &:disabled {
+      cursor: default;
+      opacity: 1;
+    }
+  }
+  & img {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+  &[data-failed] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    padding: 0.5rem;
+    border-color: transparent;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    text-align: center;
+    & .link {
+      font-size: inherit;
+      line-height: inherit;
+      font-weight: 600;
+    }
+  }
+}
+
+.strip-page {
+  position: absolute;
+  inset-block-start: calc(50% - 1rem);
+  display: none;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.12);
+  &[data-end="back"] {
+    inset-inline-start: 0.5rem;
+  }
+  &[data-end="forward"] {
+    inset-inline-end: 0.5rem;
+  }
+  &:hover:not(:disabled) {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .image-strip:hover > .strip-page {
+    display: grid;
+  }
+}
+
 /* The full-screen viewer. */
 dialog.viewer {
   inline-size: 100vw;
@@ -903,7 +1008,112 @@ dialog.viewer {
   }
 }
 
-dialog.viewer > .viewer-stage {
+/* An attachment's stage, with ‹ and › over its sides in a batch. */
+dialog.viewer > .viewer-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  & > .viewer-stage {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  &[data-batch] > .viewer-stage {
+    padding-block-end: 1rem;
+    & .viewer-zoom:not([data-zoomed]) img {
+      max-block-size: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 10.5rem);
+    }
+  }
+}
+
+.viewer-step {
+  position: absolute;
+  inset-block-start: calc(50% - 1.25rem);
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.12);
+  &[data-end="back"] {
+    inset-inline-start: 0.75rem;
+  }
+  &[data-end="forward"] {
+    inset-inline-end: 0.75rem;
+  }
+  &:hover:not(:disabled) {
+    border-color: var(--color-border-strong);
+    background: var(--color-surface);
+  }
+  /* At an end; kept in place so focus doesn't fall out of the viewer. */
+  &:disabled {
+    visibility: hidden;
+  }
+}
+
+/* The batch along the viewer's bottom; the image in view is ringed. */
+dialog.viewer > .viewer-thumbs {
+  display: block;
+  padding: 0.75rem 0.5rem calc(var(--safe-bottom) + 0.75rem);
+  overflow-x: auto;
+  border-block-start: 1px solid var(--color-border);
+  background: var(--color-frame);
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  & ol {
+    display: flex;
+    justify-content: safe center;
+    gap: 0.625rem;
+    min-inline-size: 100%;
+    inline-size: max-content;
+    margin: 0;
+    padding: 0 0.25rem;
+    list-style: none;
+  }
+  & li {
+    display: flex;
+    margin: 0;
+  }
+  & button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    block-size: 3.5rem;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-raised);
+    color: var(--color-text-muted);
+    &:hover:not(:disabled) {
+      background: var(--color-surface-raised);
+    }
+    &[aria-current] {
+      box-shadow:
+        0 0 0 2px var(--color-frame),
+        0 0 0 4px var(--color-accent);
+    }
+  }
+  & img {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+}
+
+:is(dialog.viewer, .viewer-pane) > .viewer-stage {
   display: grid;
   place-items: center;
   padding: 1rem 1rem calc(var(--safe-bottom) + 1rem);

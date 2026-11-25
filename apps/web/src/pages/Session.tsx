@@ -27,7 +27,7 @@ import { OpenFileSheet } from "../files/OpenFile";
 import { DiagramAnnotationsContext } from "../markdown/annotate/draft";
 import { createHighlighter, HighlightContext } from "../markdown/highlight";
 import { createPadHandle, ScratchpadView } from "../scratchpad/ScratchpadView";
-import { AttachmentsContext, AttachmentViewer, type Openable } from "../session/AttachmentViews";
+import { AttachmentsContext, AttachmentViewer, type Viewing } from "../session/AttachmentViews";
 import { Draft } from "../session/attachments";
 import { Composer } from "../session/Composer";
 import { InteractionDock } from "../session/InteractionDock";
@@ -191,7 +191,7 @@ export function SessionPage(props: { id: string }) {
   const library = new AttachmentLibrary(ready.api, props.id);
   // Code in replies takes the server's colors, asked for a reply at a time.
   const highlighter = createHighlighter((blocks, signal) => ready.api.highlightCode(blocks, signal));
-  const [viewing, setViewing] = createSignal<Openable>();
+  const [viewing, setViewing] = createSignal<Viewing>();
   onCleanup(() => {
     draft.dispose();
     library.dispose();
@@ -366,7 +366,7 @@ export function SessionPage(props: { id: string }) {
   const agentInView = () => agents.focused() !== undefined && !covered();
 
   return (
-    <AttachmentsContext.Provider value={{ library, open: setViewing }}>
+    <AttachmentsContext.Provider value={{ library, open: (batch, index) => setViewing({ batch, index }) }}>
       <DiagramAnnotationsContext.Provider value={draft.diagrams}>
         <HighlightContext.Provider value={highlighter}>
           <FilesContext.Provider value={files}>
@@ -599,7 +599,11 @@ export function SessionPage(props: { id: string }) {
                     <p class="empty">Loading…</p>
                   </Match>
                 </Switch>
-                <AttachmentViewer attachment={viewing()} onClose={() => setViewing(undefined)} />
+                <AttachmentViewer
+                  viewing={viewing()}
+                  onStep={(index) => setViewing((value) => value && { ...value, index })}
+                  onClose={() => setViewing(undefined)}
+                />
               </div>
             </AgentsContext.Provider>
           </FilesContext.Provider>
