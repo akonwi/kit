@@ -65,11 +65,15 @@ struct TranscriptSingleImage: View {
     let zoom: Namespace.ID
     let open: () -> Void
     @State private var size: CGSize?
+    /// The column's width, which a wide image is fitted to.
+    @State private var column: CGFloat?
 
     var body: some View {
-        let shown = FilmstripLayout.singleSize(for: size ?? loader?.cachedPixelSize(image), width: .greatestFiniteMagnitude)
+        let shown = FilmstripLayout.singleSize(for: size ?? loader?.cachedPixelSize(image), width: column ?? .greatestFiniteMagnitude)
         VStack(alignment: .leading, spacing: 6) {
-            GalleryTile(image: image, label: "Image, \(image.filename)", decodePoints: max(shown.width, shown.height), open: open)
+            // The tile waits for the column's width before it decodes.
+            GalleryTile(image: image, label: "Image, \(image.filename)",
+                        decodePoints: column == nil ? 0 : max(shown.width, shown.height), open: open)
                 .matchedTransitionSource(id: image.id, in: zoom)
                 .aspectRatio(shown.width / shown.height, contentMode: .fit)
                 .frame(maxWidth: shown.width, maxHeight: shown.height)
@@ -80,12 +84,15 @@ struct TranscriptSingleImage: View {
                 .truncationMode(.middle)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .task(id: image.id) {
-            guard size == nil, let loader else { return }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { column = $0 > 0 ? $0 : nil }
+        .task(id: SizeRequest(id: image.id, store: loader.map { ObjectIdentifier($0) })) {
+            guard let loader else { size = nil; return }
             let known = await loader.pixelSizes([image])[image.id]
             if !Task.isCancelled { size = known }
         }
     }
+
+    private struct SizeRequest: Equatable { let id: String; let store: ObjectIdentifier? }
 
     /// The show_image caption, otherwise the image's name and size.
     static func caption(_ image: GalleryImage, bytes: Int64?) -> String {
@@ -105,6 +112,8 @@ struct TranscriptFilmstrip: View {
     let zoom: Namespace.ID
     let open: (Int) -> Void
     @State private var sizes: [String: CGSize] = [:]
+
+    private struct SizeRequest: Equatable { let images: [GalleryImage]; let store: ObjectIdentifier? }
 
     private func width(_ image: GalleryImage) -> CGFloat {
         FilmstripLayout.tileWidth(for: sizes[image.id] ?? loader?.cachedPixelSize(image))
@@ -129,8 +138,8 @@ struct TranscriptFilmstrip: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(images.count) images")
         .accessibilityIdentifier("image-filmstrip")
-        .task(id: images) {
-            guard let loader else { return }
+        .task(id: SizeRequest(images: images, store: loader.map { ObjectIdentifier($0) })) {
+            guard let loader else { sizes = [:]; return }
             let known = await loader.pixelSizes(images)
             if !Task.isCancelled { sizes = known }
         }
@@ -145,7 +154,8 @@ struct GalleryTile: View {
     @Environment(\.transcriptImages) private var loader
     let image: GalleryImage
     let label: String
-    /// The tile's longer side in points, which sets the decode's size.
+    /// The tile's longer side in points, which sets the decode's size; 0
+    /// until it is known.
     let decodePoints: CGFloat
     let open: () -> Void
     @State private var picture: CGImage?
@@ -168,6 +178,7 @@ struct GalleryTile: View {
         .accessibilityIdentifier("attachment-image")
         .task(id: Request(id: image.id, pixels: pixels, attempt: attempt, store: loader.map { ObjectIdentifier($0) })) {
             failure = nil
+            guard decodePoints > 0 else { return }
             guard let loader else { failure = "Image unavailable"; return }
             if let cached = loader.cachedThumbnail(image, maxPixel: pixels) { picture = cached; return }
             do {
@@ -230,8 +241,11 @@ private struct AttachmentCard: View {
                 guard let store else { error = "Attachment unavailable"; return }
                 do {
                     let loaded = try await store.load(reference)
+                    // A row given another attachment cancels this load; its results are dropped.
+                    guard !Task.isCancelled else { return }
                     content = loaded
-                    file = await GalleryFiles.write(loaded.data, id: loaded.info.id, filename: loaded.info.filename)
+                    let written = await GalleryFiles.write(loaded.data, id: loaded.info.id, filename: loaded.info.filename)
+                    if !Task.isCancelled { file = written }
                 } catch is CancellationError {
                 } catch {
                     if !Task.isCancelled { self.error = error.localizedDescription }
@@ -307,7 +321,10 @@ enum GalleryFiles {
                 .appendingPathComponent(id, isDirectory: true)
             let name = URL(fileURLWithPath: filename).lastPathComponent
             let url = folder.appendingPathComponent(name.isEmpty ? id : name)
-            if FileManager.default.fileExists(atPath: url.path) { return url }
+            // A copy already written is reused only if it holds these bytes' count.
+            if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int, size == data.count {
+                return url
+            }
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try data.write(to: url, options: .atomic)

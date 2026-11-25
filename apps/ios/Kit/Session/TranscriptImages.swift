@@ -21,6 +21,9 @@ import KitClient
 
     /// The decoded tiles kept for scrolling back, in bytes of pixels.
     static let thumbnailBudget = 32 * 1024 * 1024
+    /// The longest side a tile decodes, about 16 MB at most, whatever size
+    /// it asks for.
+    static let thumbnailMaximumSide = 2048
 
     final class Thumbnail {
         let image: CGImage
@@ -62,11 +65,13 @@ import KitClient
     }
 
     func cachedThumbnail(_ image: GalleryImage, maxPixel: Int) -> CGImage? {
+        let maxPixel = min(maxPixel, Self.thumbnailMaximumSide)
         guard let cached = thumbnails.object(forKey: image.id as NSString) else { return nil }
         return cached.whole || max(cached.image.width, cached.image.height) >= maxPixel ? cached.image : nil
     }
 
     func thumbnail(_ image: GalleryImage, maxPixel: Int) async throws -> CGImage {
+        let maxPixel = min(maxPixel, Self.thumbnailMaximumSide)
         if let cached = cachedThumbnail(image, maxPixel: maxPixel) { return cached }
         let content = try await store.load(reference(image))
         remember(content.info)

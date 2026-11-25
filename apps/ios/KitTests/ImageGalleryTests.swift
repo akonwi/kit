@@ -135,6 +135,18 @@ import UIKit
         #expect(await client.requests == 2)
     }
 
+    /// However large a tile asks for, a thumbnail is decoded at most 2048
+    /// pixels on its longer side.
+    @Test func aThumbnailIsDecodedAt2048PixelsAtMost() async throws {
+        let client = SizeFixtureClient()
+        let panorama = try #require(UIImage(cgImage: FixtureGalleryImages.solid(.red, size: CGSize(width: 8000, height: 1000))).pngData())
+        await client.serve(panorama)
+        let images = TranscriptImages(store: TranscriptAttachmentStore(client: client, session: "s"))
+        let decoded = try await images.thumbnail(GalleryImage(id: "a", filename: "a.png"), maxPixel: 9000)
+        #expect(decoded.width == 2048 && decoded.height == 256)
+        #expect(images.cachedThumbnail(GalleryImage(id: "a", filename: "a.png"), maxPixel: 9000) != nil)
+    }
+
     // MARK: Presentation
 
     private func render(_ view: some View, loader: FixtureGalleryImages, size: CGSize) async throws -> UIImage {
@@ -158,7 +170,9 @@ import UIKit
                                            ("c", Self.screenshot, .systemBlue)])
         let images = ["a", "b", "c"].map { GalleryImage(id: $0, filename: $0 + ".png") }
         let image = try await rendered(TranscriptFilmstrip(images: images, zoom: zoom) { _ in }.frame(width: 353),
-                                       loader: loader, size: CGSize(width: 353, height: 200)) { AskRowLayoutTests.runs($0, y: 75).count == 3 }
+                                       loader: loader, size: CGSize(width: 353, height: 200)) {
+            AskRowLayoutTests.runs($0, y: 75).count == 3 && loader.thumbnailRequests["a"] != nil
+        }
         let runs = AskRowLayoutTests.runs(image, y: 75)
         #expect(runs.count == 3, "runs \(runs)")
         let expected: [ClosedRange<CGFloat>] = [0...240, 246...315, 321...353]
@@ -202,6 +216,24 @@ import UIKit
         let caption = AskRowLayoutTests.runs(image, y: 334)
         let width = ceil(("Dark appearance" as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 13)]).width)
         #expect(!caption.isEmpty && abs(caption.last!.upperBound - width) <= 3, "caption \(caption), width \(width)")
+    }
+
+    /// A lone panorama is fitted to the 353 pt column and decoded at that
+    /// size, not at its height of 320 pt.
+    @Test func aLonePanoramaFitsTheColumn() async throws {
+        @Namespace var zoom
+        let loader = FixtureGalleryImages([("a", CGSize(width: 8000, height: 1000), .black)])
+        let view = TranscriptSingleImage(image: GalleryImage(id: "a", filename: "wide.png"), zoom: zoom) {}
+            .frame(width: 353)
+        let image = try await rendered(view, loader: loader, size: CGSize(width: 353, height: 200)) {
+            Self.pixel($0, x: 100, y: 20).map { $0.brightness < 0.1 } == true
+        }
+        let tile = try #require(AskRowLayoutTests.runs(image, y: 20).first)
+        #expect(abs(tile.lowerBound) <= 1 && abs(tile.upperBound - 353) <= 1, "tile \(tile)")
+        // 353 × 44 pt, so the name sits under it at 50 pt and nothing past.
+        #expect(Self.pixel(image, x: 100, y: 42).map { $0.brightness < 0.1 } == true)
+        #expect(Self.pixel(image, x: 100, y: 46).map { $0.brightness > 0.9 } == true)
+        #expect(loader.thumbnailRequests["a"].map { $0 <= 353 * 3 } == true, "\(loader.thumbnailRequests)")
     }
 
     /// A tile that fails keeps its 240 pt and says so with Retry; the next
@@ -267,7 +299,9 @@ private actor SizeFixtureClient: AttachmentClient {
     nonisolated let isDemo = false
     var failing = false
     var requests = 0
+    var content = Data()
     func fail(_ value: Bool) { failing = value }
+    func serve(_ data: Data) { content = data }
     func sessions() async throws -> [SessionExcerpt] { [] }
     func snapshot(_ id: String) async throws -> SessionExcerpt { throw ClientError.missingSession }
     func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {}
@@ -278,5 +312,5 @@ private actor SizeFixtureClient: AttachmentClient {
         return .init(attachments: ids.map { .init(id: $0, sessionId: session, filename: "\($0).png", mediaType: "image/png",
             size: 100, sha256: "", createdAt: "now", width: 1440, height: 900) }, missingAttachmentIds: [])
     }
-    func attachmentContent(_ session: String, info: WireAttachmentInfo) async throws -> Data { Data() }
+    func attachmentContent(_ session: String, info: WireAttachmentInfo) async throws -> Data { content }
 }
