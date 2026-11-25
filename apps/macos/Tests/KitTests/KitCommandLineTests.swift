@@ -545,3 +545,135 @@ struct SetUpKitCommandLineFlowTests {
         #expect(mac.read(mac.places.link) == "mine")
     }
 }
+
+/// Renames that let a test change files just before a given call, or fail
+/// it, as another process or a full disk might.
+private final class InterferingRenames: @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls = 0
+    private let before: [Int: () -> Void]
+    private let failing: Set<Int>
+
+    init(before: [Int: () -> Void] = [:], failing: Set<Int> = []) {
+        (self.before, self.failing) = (before, failing)
+    }
+
+    func rename(_ from: URL, _ to: URL, _ flags: Int32) -> Bool {
+        let call = lock.withLock { calls += 1; return calls }
+        before[call]?()
+        if failing.contains(call) { errno = EIO; return false }
+        return renamex_np(from.path, to.path, UInt32(flags)) == 0
+    }
+}
+
+struct KitCommandRollbackTests {
+    private func installer(_ mac: FakeMac, _ renames: InterferingRenames,
+                           trash: (@Sendable (URL) throws -> Void)? = nil) -> KitCommandInstaller {
+        var system = mac.system
+        system.rename = { renames.rename($0, $1, $2) }
+        if let trash { system.trash = trash }
+        return KitCommandInstaller(allowed: true, places: mac.places, system: system)
+    }
+
+    private func entries(_ directory: URL) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+    }
+
+    /// `~/.local/bin/kit` as an old Kit link, which a link replaces.
+    private func oldLink(_ mac: FakeMac) throws {
+        try FileManager.default.createDirectory(at: mac.places.localBin, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            atPath: mac.places.link.path,
+            withDestinationPath: mac.kitHome.appendingPathComponent("server/Versions/0.68.0/Kit Server.app/Contents/MacOS/kit").path)
+    }
+
+    private func overwrite(_ url: URL, _ text: String) {
+        try? FileManager.default.removeItem(at: url)
+        try? Data(text.utf8).write(to: url)
+    }
+
+    @Test func aLinkThatChangedBeforeTheSwapGoesBackAndKitsIsRemoved() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        try oldLink(mac)
+        let link = mac.places.link
+        let renames = InterferingRenames(before: [1: { self.overwrite(link, "mine") }])
+
+        #expect(throws: KitCommandError.failed("~/.local/bin/kit changed while Kit was linking it. Nothing changed. Check again.")) {
+            try installer(mac, renames).link(link)
+        }
+
+        #expect(mac.read(link) == "mine")
+        #expect(try entries(mac.places.localBin) == ["kit"])
+    }
+
+    @Test func aSwapBackThatFailsKeepsWhatKitMovedAndSaysWhere() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        try oldLink(mac)
+        let link = mac.places.link
+        let renames = InterferingRenames(before: [1: { self.overwrite(link, "mine") }], failing: [2])
+
+        do {
+            try installer(mac, renames).link(link)
+            Issue.record("the link should have failed")
+        } catch {
+            #expect(error.localizedDescription.hasPrefix("~/.local/bin/kit changed while Kit was linking it. Kit couldn’t put it back, so it is in ~/.local/bin/.kit-link-"))
+        }
+
+        let kept = try entries(mac.places.localBin).filter { $0.hasPrefix(".kit-link-") }
+        #expect(kept.count == 1)
+        #expect(mac.read(mac.places.localBin.appendingPathComponent(kept[0])) == "mine")
+    }
+
+    @Test func aFileThatAppearsDuringTheSwapBackIsKept() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        try oldLink(mac)
+        let link = mac.places.link
+        // The user's file comes out of the first swap; another replaces
+        // Kit's link before the swap back.
+        let renames = InterferingRenames(before: [1: { self.overwrite(link, "mine") }, 2: { self.overwrite(link, "newer") }])
+
+        #expect(throws: KitCommandError.self) { try installer(mac, renames).link(link) }
+
+        #expect(mac.read(link) == "mine")
+        let kept = try entries(mac.places.localBin).filter { $0.hasPrefix(".kit-link-") }
+        #expect(kept.count == 1)
+        #expect(mac.read(mac.places.localBin.appendingPathComponent(kept[0])) == "newer")
+    }
+
+    @Test func aKitTheTrashRefusesThatCantGoBackStaysInTheHoldingFolder() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
+        try FakeMac.executable(other, "#!/bin/sh\necho tarball\n")
+        // 1 swaps in the link, 2 moves the file to its own name, 3 would put it back.
+        let renames = InterferingRenames(failing: [3])
+
+        #expect(throws: KitCommandError.self) {
+            try installer(mac, renames, trash: { _ in throw CocoaError(.fileWriteNoPermission) })
+                .replace(other, identity: try #require(FileIdentity(other)))
+        }
+
+        let holding = try entries(other.deletingLastPathComponent()).filter { $0.hasPrefix(".kit-replace-") }
+        #expect(holding.count == 1)
+        #expect(mac.read(other.deletingLastPathComponent().appendingPathComponent(holding[0]).appendingPathComponent("kit"))
+            == "#!/bin/sh\necho tarball\n")
+    }
+
+    @Test func aProfileEditedDuringTheWriteKeepsTheEdit() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let profile = mac.userHome.appendingPathComponent(".zprofile")
+        try Data("export A=1\n".utf8).write(to: profile)
+        let renames = InterferingRenames(before: [1: { try? Data("export A=2\n".utf8).write(to: profile) }])
+
+        #expect(throws: KitCommandError.failed("~/.zprofile changed while Kit was editing it. Nothing changed. Check again.")) {
+            try installer(mac, renames).addPath(to: profile)
+        }
+
+        #expect(mac.read(profile) == "export A=2\n")
+        #expect(try entries(mac.userHome) == [".kit", ".zprofile"])
+    }
+}

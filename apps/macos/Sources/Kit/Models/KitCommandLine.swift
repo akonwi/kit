@@ -327,6 +327,10 @@ struct KitCommandSystem: Sendable {
                          _ printed: @escaping @Sendable (String) -> Void) async throws -> (status: Int32, output: String)
     /// Moves a file to the Trash.
     var trash: @Sendable (URL) throws -> Void
+    /// `renamex_np` with its flags; true when it succeeded.
+    var rename: @Sendable (_ from: URL, _ to: URL, _ flags: Int32) -> Bool = { from, to, flags in
+        renamex_np(from.path, to.path, UInt32(flags)) == 0
+    }
 
     static let live = KitCommandSystem(
         brew: { brew, arguments, environment, printed in
@@ -379,33 +383,37 @@ struct KitCommandInstaller: Sendable {
     func link(_ url: URL) throws(KitCommandError) {
         guard allowed else { throw .notAllowed }
         let manager = FileManager.default
+        let name = places.abbreviated(url)
         let existing = FileIdentity(url)
-        if existing != nil, !isKitsLink(url) { throw .linkExists(places.abbreviated(url)) }
+        if existing != nil, !isKitsLink(url) { throw .linkExists(name) }
         let directory = url.deletingLastPathComponent()
         do {
             try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         } catch {
             throw .failed("Kit couldn’t create \(places.abbreviated(directory)): \(error.localizedDescription)")
         }
-        let temporary = try temporaryLink(at: directory.appendingPathComponent(".kit-link-\(UUID().uuidString)"))
-        defer { try? manager.removeItem(at: temporary) }
+        let (temporary, ours) = try temporaryLink(at: directory.appendingPathComponent(".kit-link-\(UUID().uuidString)"))
         guard let existing else {
             // Never replaces what appeared since the check.
-            guard renamex_np(temporary.path, url.path, UInt32(RENAME_EXCL)) == 0 else {
-                if errno == EEXIST { throw .linkExists(places.abbreviated(url)) }
-                throw .failed("Kit couldn’t link \(places.abbreviated(url)): \(String(cString: strerror(errno)))")
+            guard system.rename(temporary, url, RENAME_EXCL) else {
+                let code = errno
+                Self.remove(temporary, ifStill: ours)
+                throw code == EEXIST ? .linkExists(name) : .failed("Kit couldn’t link \(name): \(String(cString: strerror(code)))")
             }
             return
         }
-        // Swaps in the new link, then checks that what came out is the
-        // link Kit checked; anything else goes back.
-        guard renamex_np(temporary.path, url.path, UInt32(RENAME_SWAP)) == 0 else {
-            throw .failed("Kit couldn’t link \(places.abbreviated(url)): \(String(cString: strerror(errno)))")
+        // Swaps in the new link, then checks that what came out is the link
+        // Kit checked; anything else goes back.
+        guard system.rename(temporary, url, RENAME_SWAP) else {
+            let reason = String(cString: strerror(errno))
+            Self.remove(temporary, ifStill: ours)
+            throw .failed("Kit couldn’t link \(name): \(reason)")
         }
-        if FileIdentity(temporary) != existing {
-            _ = renamex_np(temporary.path, url.path, UInt32(RENAME_SWAP))
-            throw .failed("\(places.abbreviated(url)) changed while Kit was linking it. Check again.")
+        guard FileIdentity(temporary) == existing else {
+            throw putBack(temporary, at: url, ours: ours,
+                          because: "\(name) changed while Kit was linking it.")
         }
+        Self.remove(temporary, ifStill: existing)
     }
 
     /// Moves the file at `url`, which must still be the one the user
@@ -415,8 +423,7 @@ struct KitCommandInstaller: Sendable {
     func replace(_ url: URL, identity: FileIdentity) throws(KitCommandError) {
         guard allowed else { throw .notAllowed }
         let name = places.abbreviated(url)
-        let changed = KitCommandError.failed("\(name) changed since you confirmed. Check again.")
-        guard FileIdentity(url) == identity else { throw changed }
+        guard FileIdentity(url) == identity else { throw .failed("\(name) changed since you confirmed. Check again.") }
         let manager = FileManager.default
         // A folder beside the file holds it on its way to the Trash, under
         // its own name.
@@ -426,37 +433,42 @@ struct KitCommandInstaller: Sendable {
         } catch {
             throw .failed("Kit can’t write in \(places.abbreviated(url.deletingLastPathComponent())).")
         }
-        defer { try? manager.removeItem(at: holding) }
-        let swapped = try temporaryLink(at: holding.appendingPathComponent("link"))
-        guard renamex_np(swapped.path, url.path, UInt32(RENAME_SWAP)) == 0 else {
-            throw .failed("Kit couldn’t link \(name): \(String(cString: strerror(errno)))")
+        let (swapped, ours) = try temporaryLink(at: holding.appendingPathComponent("link"))
+        guard system.rename(swapped, url, RENAME_SWAP) else {
+            let reason = String(cString: strerror(errno))
+            Self.remove(swapped, ifStill: ours)
+            rmdir(holding.path)
+            throw .failed("Kit couldn’t link \(name): \(reason)")
         }
         guard FileIdentity(swapped) == identity else {
-            _ = renamex_np(swapped.path, url.path, UInt32(RENAME_SWAP))
-            throw changed
+            throw putBack(swapped, at: url, ours: ours, holding: holding,
+                          because: "\(name) changed since you confirmed.")
         }
         let original = holding.appendingPathComponent(url.lastPathComponent)
+        guard system.rename(swapped, original, RENAME_EXCL) else {
+            throw putBack(swapped, at: url, ours: ours, holding: holding,
+                          because: "Kit couldn’t move \(name) to the Trash.")
+        }
         do {
-            try manager.moveItem(at: swapped, to: original)
             try system.trash(original)
         } catch {
-            let current = manager.fileExists(atPath: original.path) ? original : swapped
-            _ = renamex_np(current.path, url.path, UInt32(RENAME_SWAP))
-            throw .failed("Kit couldn’t move \(name) to the Trash: \(error.localizedDescription)")
+            throw putBack(original, at: url, ours: ours, holding: holding,
+                          because: "Kit couldn’t move \(name) to the Trash: \(error.localizedDescription)")
         }
+        rmdir(holding.path)
     }
 
     /// Appends the `PATH` line to `profile` unless it is already there. The
     /// rest of the file, its line ending, and its permissions stay as they
-    /// were. The new file takes the old one's place in one step, and goes
-    /// back if the profile changed while Kit wrote it. A profile that is a
-    /// link, as dotfile managers make, is changed where it leads.
+    /// were. The new file takes the old one's place in one step, and the
+    /// old one goes back if the profile changed while Kit wrote it. A
+    /// profile that is a link, as dotfile managers make, is changed where it
+    /// leads.
     func addPath(to profile: URL) throws(KitCommandError) {
         guard allowed else { throw .notAllowed }
         let file = profile.resolvingSymlinksInPath()
         let manager = FileManager.default
         let name = places.abbreviated(profile)
-        let changed = KitCommandError.failed("\(name) changed while Kit was editing it. Check again.")
         let existing = FileIdentity(file)
         var contents = Data()
         var permissions = 0o644
@@ -470,25 +482,49 @@ struct KitCommandInstaller: Sendable {
         }
         guard let updated = Self.appendingPathLine(to: contents) else { return }
         let temporary = file.deletingLastPathComponent().appendingPathComponent(".\(file.lastPathComponent).kit-\(UUID().uuidString)")
-        guard manager.createFile(atPath: temporary.path, contents: updated, attributes: [.posixPermissions: permissions]) else {
+        guard manager.createFile(atPath: temporary.path, contents: updated, attributes: [.posixPermissions: permissions]),
+              let ours = FileIdentity(temporary) else {
             throw .failed("Kit couldn’t write \(name).")
         }
-        defer { try? manager.removeItem(at: temporary) }
         guard let existing else {
-            guard renamex_np(temporary.path, file.path, UInt32(RENAME_EXCL)) == 0 else {
-                if errno == EEXIST { throw changed }
-                throw .failed("Kit couldn’t write \(name): \(String(cString: strerror(errno)))")
+            guard system.rename(temporary, file, RENAME_EXCL) else {
+                let code = errno
+                Self.remove(temporary, ifStill: ours)
+                throw code == EEXIST ? .failed("\(name) changed while Kit was editing it. Check again.")
+                    : .failed("Kit couldn’t write \(name): \(String(cString: strerror(code)))")
             }
             return
         }
-        guard renamex_np(temporary.path, file.path, UInt32(RENAME_SWAP)) == 0 else {
-            throw .failed("Kit couldn’t write \(name): \(String(cString: strerror(errno)))")
+        guard system.rename(temporary, file, RENAME_SWAP) else {
+            let reason = String(cString: strerror(errno))
+            Self.remove(temporary, ifStill: ours)
+            throw .failed("Kit couldn’t write \(name): \(reason)")
         }
         // What came out must be the file Kit read.
-        if FileIdentity(temporary) != existing || (try? Data(contentsOf: temporary)) != contents {
-            _ = renamex_np(temporary.path, file.path, UInt32(RENAME_SWAP))
-            throw changed
+        guard FileIdentity(temporary) == existing, (try? Data(contentsOf: temporary)) == contents else {
+            throw putBack(temporary, at: file, ours: ours, because: "\(name) changed while Kit was editing it.")
         }
+        Self.remove(temporary, ifStill: existing)
+    }
+
+    /// Swaps `displaced`, what Kit moved out of `url`, back into place,
+    /// then removes Kit's own item, `ours`, and the holding folder, only
+    /// once what came back out is confirmed to be it. Otherwise nothing is
+    /// removed, and the error says where Kit left what it moved.
+    private func putBack(_ displaced: URL, at url: URL, ours: FileIdentity, holding: URL? = nil,
+                         because reason: String) -> KitCommandError {
+        if system.rename(displaced, url, RENAME_SWAP), FileIdentity(displaced) == ours {
+            Self.remove(displaced, ifStill: ours)
+            if let holding { rmdir(holding.path) }
+            return .failed(reason + " Nothing changed. Check again.")
+        }
+        return .failed(reason + " Kit couldn’t put it back, so it is in \(places.abbreviated(holding ?? displaced)).")
+    }
+
+    /// Removes `url` while it is still the item `identity` names.
+    private static func remove(_ url: URL, ifStill identity: FileIdentity) {
+        guard FileIdentity(url) == identity else { return }
+        unlink(url.path)
     }
 
     /// `contents` with the `PATH` line appended, or nil when a line of it
@@ -518,14 +554,17 @@ struct KitCommandInstaller: Sendable {
     }
 
     /// A new link to Kit's `kit` at `temporary`, which a rename moves into
-    /// place.
-    private func temporaryLink(at temporary: URL) throws(KitCommandError) -> URL {
+    /// place, and its identity.
+    private func temporaryLink(at temporary: URL) throws(KitCommandError) -> (URL, FileIdentity) {
         do {
             try FileManager.default.createSymbolicLink(at: temporary, withDestinationURL: places.target)
         } catch {
             throw .failed("Kit can’t write in \(places.abbreviated(temporary.deletingLastPathComponent())).")
         }
-        return temporary
+        guard let identity = FileIdentity(temporary) else {
+            throw .failed("Kit can’t write in \(places.abbreviated(temporary.deletingLastPathComponent())).")
+        }
+        return (temporary, identity)
     }
 }
 
