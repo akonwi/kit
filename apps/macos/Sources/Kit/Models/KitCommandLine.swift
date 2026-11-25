@@ -510,21 +510,28 @@ struct KitCommandInstaller: Sendable {
     /// Swaps `displaced`, what Kit moved out of `url`, back into place,
     /// then removes Kit's own item, `ours`, and the holding folder, only
     /// once what came back out is confirmed to be it. Otherwise nothing is
-    /// removed, and the error says where Kit left what it moved.
+    /// removed, and the error says where Kit left what it moved; a leftover
+    /// Kit couldn't remove is named too.
     private func putBack(_ displaced: URL, at url: URL, ours: FileIdentity, holding: URL? = nil,
                          because reason: String) -> KitCommandError {
-        if system.rename(displaced, url, RENAME_SWAP), FileIdentity(displaced) == ours {
-            Self.remove(displaced, ifStill: ours)
-            if let holding { rmdir(holding.path) }
-            return .failed(reason + " Nothing changed. Check again.")
+        guard system.rename(displaced, url, RENAME_SWAP), FileIdentity(displaced) == ours else {
+            return .failed(reason + " Kit couldn’t put it back, so it is in \(places.abbreviated(holding ?? displaced)).")
         }
-        return .failed(reason + " Kit couldn’t put it back, so it is in \(places.abbreviated(holding ?? displaced)).")
+        var removed = Self.remove(displaced, ifStill: ours)
+        if removed, let holding { removed = rmdir(holding.path) == 0 }
+        guard removed else {
+            return .failed(reason + " Nothing changed, but Kit left \(places.abbreviated(holding ?? displaced)), which you can delete.")
+        }
+        return .failed(reason + " Nothing changed. Check again.")
     }
 
-    /// Removes `url` while it is still the item `identity` names.
-    private static func remove(_ url: URL, ifStill identity: FileIdentity) {
-        guard FileIdentity(url) == identity else { return }
-        unlink(url.path)
+    /// Removes `url` while it is still the item `identity` names, and tells
+    /// whether it is gone. Its name is a fresh UUID in a folder Kit just
+    /// checked, so only a process aiming at it could swap it in between.
+    @discardableResult
+    private static func remove(_ url: URL, ifStill identity: FileIdentity) -> Bool {
+        guard FileIdentity(url) == identity else { return false }
+        return unlink(url.path) == 0
     }
 
     /// `contents` with the `PATH` line appended, or nil when a line of it
