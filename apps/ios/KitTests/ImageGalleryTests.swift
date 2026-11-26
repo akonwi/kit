@@ -11,6 +11,7 @@ import UIKit
     var colors: [String: UIColor]
     var failing: Set<String> = []
     private(set) var thumbnailRequests: [String: Int] = [:]
+    private(set) var dataRequests: [String: Int] = [:]
 
     init(_ images: [(id: String, size: CGSize, color: UIColor)]) {
         sizes = Dictionary(uniqueKeysWithValues: images.map { ($0.id, $0.size) })
@@ -27,6 +28,8 @@ import UIKit
         return Self.solid(colors[image.id] ?? .gray, size: CGSize(width: 8, height: 8))
     }
     func data(_ image: GalleryImage) async throws -> Data {
+        dataRequests[image.id, default: 0] += 1
+        if failing.contains(image.id) { throw TranscriptAttachmentStore.Failure.notLoaded(image: true) }
         let size = sizes[image.id].map { CGSize(width: ($0.width / 8).rounded(), height: ($0.height / 8).rounded()) } ?? CGSize(width: 8, height: 8)
         return UIImage(cgImage: Self.solid(colors[image.id] ?? .gray, size: size)).pngData() ?? Data()
     }
@@ -115,6 +118,73 @@ import UIKit
         #expect(decoded.size == CGSize(width: 4096, height: 2731))
         let small = try #require(UIImage(cgImage: FixtureGalleryImages.solid(.red, size: CGSize(width: 40, height: 30))).pngData())
         #expect(try #require(ViewerPage.decode(small)).size == CGSize(width: 40, height: 30))
+    }
+
+    /// The viewer keeps the shown image and one either side decoded, so a
+    /// swipe lands on a picture already made, and releases the rest.
+    @Test func theViewerKeepsTheShownImageAndItsNeighboursDecoded() async throws {
+        let ids = ["a", "b", "c", "d", "e"]
+        let loader = FixtureGalleryImages(ids.map { ($0, Self.screenshot, UIColor.black) })
+        let images = ids.map { GalleryImage(id: $0, filename: $0 + ".png") }
+        let pages = ViewerPages(images: images, loader: loader)
+        func decoded() -> [String] { images.filter { pages.picture($0).image != nil }.map(\.id) }
+
+        #expect(pages.kept(around: 0) == ["a", "b"])
+        #expect(pages.kept(around: 2) == ["b", "c", "d"])
+        #expect(pages.kept(around: 4) == ["d", "e"])
+
+        pages.keep(around: 0)
+        try await Self.wait { decoded() == ["a", "b"] }
+        #expect(decoded() == ["a", "b"])
+        #expect(pages.picture(images[0]).image?.size == CGSize(width: 180, height: 113))
+
+        // Moving two on decodes c and d beside it, and releases a.
+        pages.keep(around: 2)
+        #expect(decoded() == ["b"])
+        try await Self.wait { decoded() == ["b", "c", "d"] }
+        #expect(decoded() == ["b", "c", "d"])
+        // b was kept, not decoded again.
+        #expect(loader.dataRequests == ["a": 1, "b": 1, "c": 1, "d": 1])
+    }
+
+    /// An image the viewer can't load says why, and Retry loads it again.
+    @Test func aViewerImageThatFailsIsTriedAgain() async throws {
+        let loader = FixtureGalleryImages([("a", Self.screenshot, .black)])
+        loader.failing = ["a"]
+        let image = GalleryImage(id: "a", filename: "a.png")
+        let pages = ViewerPages(images: [image], loader: loader)
+        pages.keep(around: 0)
+        try await Self.wait { pages.picture(image).failure != nil }
+        #expect(pages.picture(image).failure != nil && pages.picture(image).image == nil)
+        // Keeping it again doesn't retry on its own.
+        pages.keep(around: 0)
+        #expect(loader.dataRequests["a"] == 1)
+        loader.failing = []
+        pages.retry(image)
+        try await Self.wait { pages.picture(image).image != nil }
+        #expect(pages.picture(image).failure == nil && pages.picture(image).image != nil)
+    }
+
+    /// Moving to another image redraws only the page that was shown and the
+    /// one now shown: a page is equal to itself until its image, picture or
+    /// whether it's shown changes.
+    @Test func aViewerPageChangesOnlyWithWhatItShows() {
+        let images = ["a", "b"].map { GalleryImage(id: $0, filename: $0 + ".png") }
+        let pages = ViewerPages(images: images, loader: nil)
+        func page(_ index: Int, shown: Bool) -> ViewerPage {
+            ViewerPage(image: images[index], picture: pages.picture(images[index]), shown: shown, pages: pages,
+                       place: "\(index + 1) of 2", adjust: { _ in })
+        }
+        #expect(page(0, shown: true) == page(0, shown: true))
+        #expect(page(0, shown: true) != page(0, shown: false))
+        #expect(page(0, shown: false) != page(1, shown: false))
+        #expect(page(0, shown: true) != ViewerPage(image: images[0], picture: pages.picture(images[0]), shown: true,
+                                                    pages: ViewerPages(images: images, loader: nil), place: "1 of 2", adjust: { _ in }))
+    }
+
+    /// Waits up to two seconds for `done`.
+    static func wait(_ done: () -> Bool) async throws {
+        for _ in 0..<100 where !done() { try await Task.sleep(for: .milliseconds(20)) }
     }
 
     /// A size request that fails is asked again; callers asking while one

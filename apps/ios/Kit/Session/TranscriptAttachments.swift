@@ -340,14 +340,19 @@ enum GalleryFiles {
 /// double-tap to zoom one, and share the one shown. It zooms from and back
 /// to the tile, and a swipe down closes it.
 struct ImageViewer: View {
-    @State var gallery: ImageGallery
+    @State private var gallery: ImageGallery
     let loader: (any GalleryImageLoading)?
     let zoom: Namespace.ID
     @Environment(\.dismiss) private var dismiss
     @State private var position: Int?
-    @State private var zoomed = false
-    /// The shown images' files, to share, by image ID.
-    @State private var files: [String: URL] = [:]
+    @State private var pages: ViewerPages
+
+    init(gallery: ImageGallery, loader: (any GalleryImageLoading)?, zoom: Namespace.ID) {
+        _gallery = State(initialValue: gallery)
+        _pages = State(initialValue: ViewerPages(images: gallery.images, loader: loader))
+        self.loader = loader
+        self.zoom = zoom
+    }
 
     var body: some View {
         NavigationStack {
@@ -364,20 +369,29 @@ struct ImageViewer: View {
                     Button("Done", role: .confirm) { dismiss() }
                 }
                 ToolbarItem(placement: .topBarLeading) {
-                    if let file = files[gallery.current.id] {
-                        ShareLink(item: file) { Image(systemName: "square.and.arrow.up") }
-                            .accessibilityLabel("Share image")
-                    }
+                    ViewerShareButton(gallery: gallery, pages: pages)
                 }
             }
         }
         .navigationTransition(.zoom(sourceID: gallery.current.id, in: zoom))
-        .interactiveDismissDisabled(zoomed)
+        .interactiveDismissDisabled(pages.zoomed)
         .accessibilityIdentifier("image-viewer")
-        .onAppear { position = gallery.index }
-        .onChange(of: position) { _, index in
-            if let index { gallery.select(index); zoomed = false }
+        .onAppear {
+            position = gallery.index
+            pages.keep(around: gallery.index)
         }
+        .onDisappear { pages.stop() }
+        .onChange(of: position) { _, index in
+            // A swipe moves on once it comes to rest, so the title and the
+            // strip don't change under it; a jump moves on at once.
+            if !pages.paging, let index { show(index) }
+        }
+    }
+
+    private func show(_ index: Int) {
+        gallery.select(index)
+        pages.zoomed = false
+        pages.keep(around: gallery.index)
     }
 
     /// "2 of 4" over the file name, or the name alone for one image.
@@ -407,20 +421,25 @@ struct ImageViewer: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(Array(gallery.images.enumerated()), id: \.offset) { index, image in
-                    ViewerPage(image: image, loader: loader, zoomed: index == gallery.index ? $zoomed : .constant(false),
+                    // Equatable, so moving to another image redraws only
+                    // the page that was shown and the one now shown.
+                    ViewerPage(image: image, picture: pages.picture(image), shown: index == gallery.index, pages: pages,
                                place: gallery.images.count > 1 ? "\(index + 1) of \(gallery.images.count)" : nil,
-                               adjust: gallery.images.count > 1 ? { step($0) } as (AccessibilityAdjustmentDirection) -> Void : nil) { url in
-                        files[image.id] = url
-                    }
-                    .containerRelativeFrame([.horizontal, .vertical])
-                    .id(index)
+                               adjust: gallery.images.count > 1 ? { step($0) } as (AccessibilityAdjustmentDirection) -> Void : nil)
+                        .equatable()
+                        .containerRelativeFrame([.horizontal, .vertical])
+                        .id(index)
                 }
             }
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $position)
-        .scrollDisabled(zoomed || gallery.images.count < 2)
+        .onScrollPhaseChange { _, phase in
+            pages.paging = phase != .idle
+            if phase == .idle, let position, position != gallery.index { show(position) }
+        }
+        .scrollDisabled(pages.zoomed || gallery.images.count < 2)
         .scrollIndicators(.never)
     }
 
@@ -434,41 +453,161 @@ struct ImageViewer: View {
     }
 }
 
-/// One image in the viewer, decoded when its page comes near and released
-/// when it goes, at most 4096 pixels on its longer side.
-struct ViewerPage: View {
+/// What the viewer's pages share, kept apart from the viewer so that a
+/// change to it redraws only what reads it: the zoom, the files to share,
+/// and the decoded pictures. It keeps the shown image and those either side
+/// of it decoded, so a swipe lands on a picture already made, and releases
+/// the rest.
+@MainActor @Observable
+final class ViewerPages {
+    /// Whether the shown image is zoomed in.
+    var zoomed = false
+    /// The images' files, to share, by image ID, once written.
+    var files: [String: URL] = [:]
+    /// Whether a swipe is under way, which defers moving on until it ends.
+    @ObservationIgnored var paging = false
+    @ObservationIgnored let images: [GalleryImage]
+    @ObservationIgnored let loader: (any GalleryImageLoading)?
+    /// One per image, made up front so each page watches only its own.
+    @ObservationIgnored private let pictures: [String: ViewerPicture]
+    @ObservationIgnored private var loads: [String: Task<Void, Never>] = [:]
+
+    /// How many images either side of the shown one are kept decoded.
+    nonisolated static let neighbours = 1
+
+    init(images: [GalleryImage], loader: (any GalleryImageLoading)?) {
+        self.images = images
+        self.loader = loader
+        pictures = Dictionary(images.map { ($0.id, ViewerPicture()) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func picture(_ image: GalleryImage) -> ViewerPicture { pictures[image.id] ?? ViewerPicture() }
+
+    /// The IDs decoded with the image at `index` shown.
+    func kept(around index: Int) -> Set<String> {
+        let range = max(0, index - Self.neighbours)...min(images.count - 1, index + Self.neighbours)
+        return images.isEmpty ? [] : Set(images[range].map(\.id))
+    }
+
+    /// Decodes the image at `index` and its neighbours, shown first, and
+    /// releases the others.
+    func keep(around index: Int) {
+        let kept = kept(around: index)
+        for (id, picture) in pictures where !kept.contains(id) {
+            loads.removeValue(forKey: id)?.cancel()
+            picture.release()
+        }
+        guard images.indices.contains(index) else { return }
+        let order = [index] + (1...max(1, Self.neighbours)).flatMap { [index + $0, index - $0] }
+        for image in order.filter(images.indices.contains).map({ images[$0] }) { load(image) }
+    }
+
+    /// Stops decoding, for a viewer that closed.
+    func stop() {
+        for load in loads.values { load.cancel() }
+        loads.removeAll()
+    }
+
+    /// Tries a failed image again.
+    func retry(_ image: GalleryImage) {
+        pictures[image.id]?.failure = nil
+        load(image)
+    }
+
+    private func load(_ image: GalleryImage) {
+        guard let picture = pictures[image.id], picture.image == nil, picture.failure == nil, loads[image.id] == nil else { return }
+        guard let loader else { picture.failure = "Image unavailable"; return }
+        loads[image.id] = Task { [weak self] in
+            defer { if !Task.isCancelled { self?.loads[image.id] = nil } }
+            do {
+                let data = try await loader.data(image)
+                try Task.checkCancellation()
+                let decoded = await Task.detached(priority: .userInitiated) { ViewerPage.decode(data) }.value
+                try Task.checkCancellation()
+                guard let decoded else { picture.failure = "This image can’t be shown."; return }
+                picture.image = decoded
+                if let url = await GalleryFiles.write(data, id: image.id, filename: image.filename), !Task.isCancelled {
+                    self?.files[image.id] = url
+                }
+            } catch is CancellationError {
+            } catch {
+                if !Task.isCancelled { picture.failure = error.localizedDescription }
+            }
+        }
+    }
+}
+
+/// One image's decoded picture in the viewer, or why it couldn't be shown.
+@MainActor @Observable
+final class ViewerPicture {
+    fileprivate(set) var image: UIImage?
+    var failure: String?
+
+    /// Lets the picture go; one that failed is tried again when kept next.
+    func release() {
+        image = nil
+        failure = nil
+    }
+}
+
+/// Shares the shown image's file, once written.
+private struct ViewerShareButton: View {
+    let gallery: ImageGallery
+    let pages: ViewerPages
+
+    var body: some View {
+        if let file = pages.files[gallery.current.id] {
+            ShareLink(item: file) { Image(systemName: "square.and.arrow.up") }
+                .accessibilityLabel("Share image")
+        }
+    }
+}
+
+/// One image in the viewer, at most 4096 pixels on its longer side once
+/// decoded; until then its thumbnail, if one is ready.
+struct ViewerPage: View, Equatable {
     let image: GalleryImage
-    let loader: (any GalleryImageLoading)?
-    @Binding var zoomed: Bool
+    let picture: ViewerPicture
+    /// Whether it's the image the viewer shows, whose zoom the viewer follows.
+    let shown: Bool
+    let pages: ViewerPages
     /// "2 of 4" in a gallery, read by VoiceOver after the image's name.
     var place: String? = nil
-    /// Moves through the gallery when VoiceOver adjusts the image.
+    /// Moves through the gallery when VoiceOver adjusts the image. It reads
+    /// the gallery when called, so pages are equal whatever it captured.
     var adjust: ((AccessibilityAdjustmentDirection) -> Void)? = nil
-    /// Reports the image's file once written, to share.
-    let shared: (URL) -> Void
-    @State private var picture: UIImage?
-    @State private var failure: String?
-    @State private var attempt = 0
 
     /// The longest side the viewer decodes: sharp when zoomed on a phone,
     /// and about 64 MB at most however large the file.
     nonisolated static let maximumSide = 4096
 
+    nonisolated static func == (lhs: ViewerPage, rhs: ViewerPage) -> Bool {
+        lhs.image == rhs.image && lhs.picture === rhs.picture && lhs.shown == rhs.shown && lhs.pages === rhs.pages
+            && lhs.place == rhs.place && (lhs.adjust == nil) == (rhs.adjust == nil)
+    }
+
+    /// The viewer's zoom for the shown image; any other stays fitted.
+    private var zoomed: Binding<Bool> {
+        guard shown else { return .constant(false) }
+        let pages = pages
+        return Binding { pages.zoomed } set: { pages.zoomed = $0 }
+    }
+
     var body: some View {
         Group {
-            if let picture {
-                let shown = ZoomableImage(image: Image(uiImage: picture), zoomed: $zoomed)
+            if let decoded = picture.image {
+                let fitted = ZoomableImage(image: Image(uiImage: decoded), zoomed: zoomed)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(image.caption.map { "\(image.filename), \($0)" } ?? image.filename)
                     .accessibilityValue(place ?? "")
                     .accessibilityAddTraits(.isImage)
-                if let adjust { shown.accessibilityAdjustableAction(adjust) } else { shown }
-            } else if let failure {
+                if let adjust { fitted.accessibilityAdjustableAction(adjust) } else { fitted }
+            } else if let failure = picture.failure {
                 VStack(spacing: 10) {
                     Text(failure).foregroundStyle(.white.opacity(0.7))
-                    Button("Retry") { attempt += 1 }
+                    Button("Retry") { pages.retry(image) }
                 }
-            } else if let preview = loader?.cachedThumbnail(image, maxPixel: 1) {
+            } else if let preview = pages.loader?.cachedThumbnail(image, maxPixel: 1) {
                 Image(decorative: preview, scale: 1).resizable().scaledToFit()
                     .overlay { ProgressView().tint(.white) }
             } else {
@@ -476,23 +615,6 @@ struct ViewerPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: attempt) {
-            failure = nil
-            guard picture == nil, let loader else { if loader == nil { failure = "Image unavailable" }; return }
-            do {
-                let data = try await loader.data(image)
-                try Task.checkCancellation()
-                let decoded = await Task.detached(priority: .userInitiated) { Self.decode(data) }.value
-                try Task.checkCancellation()
-                guard let decoded else { failure = "This image can’t be shown."; return }
-                picture = decoded
-                if let url = await GalleryFiles.write(data, id: image.id, filename: image.filename), !Task.isCancelled { shared(url) }
-            } catch is CancellationError {
-            } catch {
-                if !Task.isCancelled { failure = error.localizedDescription }
-            }
-        }
-        .onDisappear { picture = nil }
     }
 
     /// Decodes upright, downsampled to at most `maximumSide`.
