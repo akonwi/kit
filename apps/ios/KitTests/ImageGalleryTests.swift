@@ -1,5 +1,6 @@
 import KitClient
 import KitTranscript
+import os
 import SwiftUI
 import Testing
 import UIKit
@@ -163,6 +164,34 @@ import UIKit
         pages.retry(image)
         try await Self.wait { pages.picture(image).image != nil }
         #expect(pages.picture(image).failure == nil && pages.picture(image).image != nil)
+    }
+
+    /// Swiping quickly past many images decodes one at a time, skipping
+    /// those passed before their turn, and ends with only the shown image
+    /// and its neighbours decoded.
+    @Test func quickSwipesDecodeOneImageAtATime() async throws {
+        let ids = (0..<8).map { "i\($0)" }
+        let loader = FixtureGalleryImages(ids.map { ($0, Self.screenshot, UIColor.black) })
+        let images = ids.map { GalleryImage(id: $0, filename: $0 + ".png") }
+        let decodes = DecodeCounter()
+        let pages = ViewerPages(images: images, loader: loader) { data in
+            decodes.begin()
+            defer { decodes.end() }
+            Thread.sleep(forTimeInterval: 0.03)
+            return ViewerPage.decode(data)
+        }
+        func decoded() -> [String] { images.filter { pages.picture($0).image != nil }.map(\.id) }
+
+        for index in images.indices {
+            pages.keep(around: index)
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await Self.wait { decoded() == ["i6", "i7"] }
+        #expect(decoded() == ["i6", "i7"])
+        #expect(decodes.most == 1)
+
+        pages.stop()
+        #expect(decoded() == [])
     }
 
     /// Moving to another image redraws only the page that was shown and the
@@ -383,4 +412,13 @@ private actor SizeFixtureClient: AttachmentClient {
             size: 100, sha256: "", createdAt: "now", width: 1440, height: 900) }, missingAttachmentIds: [])
     }
     func attachmentContent(_ session: String, info: WireAttachmentInfo) async throws -> Data { content }
+}
+
+/// Counts decodes under way at once, and the most there were.
+private final class DecodeCounter: Sendable {
+    private let state = OSAllocatedUnfairLock(initialState: (now: 0, most: 0))
+
+    var most: Int { state.withLock { $0.most } }
+    func begin() { state.withLock { $0.now += 1; $0.most = max($0.most, $0.now) } }
+    func end() { state.withLock { $0.now -= 1 } }
 }

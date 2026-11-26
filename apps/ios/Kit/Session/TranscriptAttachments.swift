@@ -471,13 +471,16 @@ final class ViewerPages {
     /// One per image, made up front so each page watches only its own.
     @ObservationIgnored private let pictures: [String: ViewerPicture]
     @ObservationIgnored private var loads: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private let decoder: ViewerDecoder
 
     /// How many images either side of the shown one are kept decoded.
     nonisolated static let neighbours = 1
 
-    init(images: [GalleryImage], loader: (any GalleryImageLoading)?) {
+    init(images: [GalleryImage], loader: (any GalleryImageLoading)?,
+         decode: @escaping @Sendable (Data) -> UIImage? = ViewerPage.decode) {
         self.images = images
         self.loader = loader
+        decoder = ViewerDecoder(decode: decode)
         pictures = Dictionary(images.map { ($0.id, ViewerPicture()) }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -502,10 +505,11 @@ final class ViewerPages {
         for image in order.filter(images.indices.contains).map({ images[$0] }) { load(image) }
     }
 
-    /// Stops decoding, for a viewer that closed.
+    /// Stops decoding and lets every picture go, for a viewer that closed.
     func stop() {
         for load in loads.values { load.cancel() }
         loads.removeAll()
+        for picture in pictures.values { picture.release() }
     }
 
     /// Tries a failed image again.
@@ -517,12 +521,13 @@ final class ViewerPages {
     private func load(_ image: GalleryImage) {
         guard let picture = pictures[image.id], picture.image == nil, picture.failure == nil, loads[image.id] == nil else { return }
         guard let loader else { picture.failure = "Image unavailable"; return }
+        let decoder = decoder
         loads[image.id] = Task { [weak self] in
             defer { if !Task.isCancelled { self?.loads[image.id] = nil } }
             do {
                 let data = try await loader.data(image)
                 try Task.checkCancellation()
-                let decoded = await Task.detached(priority: .userInitiated) { ViewerPage.decode(data) }.value
+                let decoded = await decoder.picture(data)
                 try Task.checkCancellation()
                 guard let decoded else { picture.failure = "This image can’t be shown."; return }
                 picture.image = decoded
@@ -534,6 +539,19 @@ final class ViewerPages {
                 if !Task.isCancelled { picture.failure = error.localizedDescription }
             }
         }
+    }
+}
+
+/// Decodes the viewer's pictures off the main thread one at a time, and
+/// skips any no longer wanted when its turn comes, so swiping quickly past
+/// many large images never has more than one decode under way.
+actor ViewerDecoder {
+    private let decode: @Sendable (Data) -> UIImage?
+
+    init(decode: @escaping @Sendable (Data) -> UIImage?) { self.decode = decode }
+
+    func picture(_ data: Data) -> UIImage? {
+        Task.isCancelled ? nil : decode(data)
     }
 }
 
