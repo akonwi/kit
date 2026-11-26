@@ -610,7 +610,11 @@ struct ZoomableImage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(zoom)
-            .gesture(pan, including: scale > 1 ? .all : .subviews)
+            // Alongside the pinch, not after it: a gesture added after
+            // another on the same view waits for it to fail, and a pinch
+            // doesn't fail until the finger lifts, so the drag arrived all
+            // at once at the end.
+            .simultaneousGesture(pan, including: scale > 1 ? .all : .subviews)
             .onTapGesture(count: 2) {
                 withAnimation(.snappy) {
                     scale = scale > 1 ? 1 : 2.5
