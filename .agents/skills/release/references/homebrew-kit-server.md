@@ -66,46 +66,47 @@ cask "kit-app" do
 
   # Homebrew runs this on upgrade and reinstall too, not only on uninstall,
   # including a plain `brew upgrade` when the app is older than the cask. It
-  # acts only on the default home: when Kit for Mac's installed server runs
-  # there and no session is working or waiting, it stops that server and
-  # removes ~/.kit/server; the rest of ~/.kit stays. A busy server, or one
-  # it can't check, stays with ~/.kit/server. It never fails the uninstall.
+  # acts only on the default home. When Kit for Mac's installed server runs
+  # there and no session is working or waiting, it stops that server. It
+  # then removes ~/.kit/server only when no process runs from it; the rest
+  # of ~/.kit stays. A busy server, or anything it can't check, keeps
+  # ~/.kit/server. It never fails the uninstall.
   uninstall_preflight do
     kit = "#{appdir}/Kit.app/Contents/Helpers/Server.kit/Contents/MacOS/kit"
     home = File.expand_path("~/.kit")
     server = File.join(home, "server")
-    versions = File.join(server, "Versions")
     begin
       next unless File.directory?(server)
 
-      removable = false
+      root = "#{File.realpath(server)}/"
+      # The executables of every process, or nil when ps fails.
+      executables = lambda do
+        listing = system_command("/bin/ps", args: ["-axwwo", "comm="], must_succeed: false)
+        next nil unless listing.success?
+
+        listing.stdout.lines.map(&:strip).reject(&:empty?).map { |path| File.realpath(path) rescue path }
+      end
       if File.executable?(kit)
         env = { "KIT_HOME" => home }
         status = system_command(kit, args: ["server", "status", "--json"], env:, print_stderr: false,
                                      must_succeed: false)
-        if !status.success? && status.stderr.start_with?("server unavailable")
-          # No server runs.
-          removable = true
-        elsif status.success?
-          pid = JSON.parse(status.stdout)["pid"].to_i
-          command = system_command("/bin/ps", args: ["-o", "comm=", "-p", pid.to_s], must_succeed: false).stdout.strip
-          if pid.positive? && !command.empty?
-            if File.realpath(command).start_with?("#{File.realpath(versions)}/")
-              # Stops that process only while it is idle; exits 3 and leaves
-              # it running when it is busy or another server replaced it.
-              stop = system_command(kit, args: ["server", "stop", "--if-idle", "--pid", pid.to_s], env:,
-                                         print_stderr: false, must_succeed: false)
-              removable = stop.success?
-              opoo stop.stderr.sub(/\Akit: /, "").strip if stop.exit_status == 3
-            else
-              # Another kit's server, such as Homebrew's, doesn't run from
-              # ~/.kit/server.
-              removable = true
-            end
-          end
+        pid = status.success? ? JSON.parse(status.stdout)["pid"].to_i : 0
+        command = if pid.positive?
+          probe = system_command("/bin/ps", args: ["-wwo", "comm=", "-p", pid.to_s], must_succeed: false)
+          probe.success? ? probe.stdout.strip : ""
+        else
+          ""
+        end
+        if !command.empty? && (File.realpath(command) rescue command).start_with?(root)
+          # Stops that process only while it is idle; exits 3 and leaves it
+          # running when it is busy or another server replaced it.
+          stop = system_command(kit, args: ["server", "stop", "--if-idle", "--pid", pid.to_s], env:,
+                                     print_stderr: false, must_succeed: false)
+          opoo stop.stderr.sub(/\Akit: /, "").strip unless stop.success?
         end
       end
-      if removable
+      running = executables.call
+      if running && running.none? { |path| path.start_with?(root) }
         FileUtils.rm_rf(server)
       else
         opoo "Kit Server keeps running, and #{server} stays. Stop it with `kit server stop`, then reinstall or uninstall again."
@@ -121,24 +122,30 @@ cask "kit-app" do
     over from Homebrew's kit formula, asking before each change.
 
     Uninstalling, reinstalling, or upgrading this cask stops the Kit Server
-    that Kit for Mac installed and removes ~/.kit/server, but only while no
-    session is working or waiting on you; otherwise both stay. Sessions and
-    settings in ~/.kit stay. A ~/.local/bin/kit link that Set up Kit made then
-    leads nowhere until Kit for Mac runs again.
+    that Kit for Mac installed, but only while no session is working or
+    waiting on you, then removes ~/.kit/server once nothing runs from it;
+    otherwise both stay. Sessions and settings in ~/.kit stay. A
+    ~/.local/bin/kit link that Set up Kit made then leads nowhere until Kit
+    for Mac runs again.
   EOS
 end
 ```
 
 Homebrew runs `uninstall_preflight` before it removes `Kit.app`, so the
-included `kit` is still there. If it isn't, or it fails, the block warns and
-leaves the server and `~/.kit/server` alone. Kit for Mac installs the server
+included `kit` is still there. If it isn't, or it fails, the block stops
+nothing. It removes `~/.kit/server` only when `ps` lists no process running
+from it, which also covers a server another `kit` started, since that one
+runs from elsewhere; when `ps` fails, the folder stays. Kit for Mac installs the server
 again the next time it launches.
 
 The block needs `kit server stop --if-idle --pid N`, which the included `kit`
 has from CLI `v0.68.0`; `MIN_KIT` keeps every app release that includes Kit
 Server at or above it. The PID is checked under the server's startup lock and
 idleness by the server itself, so a server that replaced the checked one, or
-got busy after the status check, is never stopped.
+got busy after the status check, is never stopped. A server that starts from
+`~/.kit/server` between the `ps` check and the removal, as when Kit for Mac
+launches during the uninstall, would fail; the app installs and starts it
+again on its next launch.
 
 ## With the formula and the cask both installed
 

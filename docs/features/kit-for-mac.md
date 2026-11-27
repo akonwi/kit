@@ -103,10 +103,12 @@ link only when it installs or reinstalls the cask, not when the app updates
 itself.
 
 Uninstalling, reinstalling, or upgrading the cask stops the server Kit for
-Mac installed and removes `~/.kit/server`, but only while no session is
-working or waiting on you. When one is, both stay, and Homebrew says to stop
-the server with `kit server stop` first.
+Mac installed, but only while no session is working or waiting on you, then
+removes `~/.kit/server` once nothing runs from it. Otherwise both stay, and
+Homebrew says to stop the server with `kit server stop` first. Sessions and
+settings in `~/.kit` stay, and the app installs its server again when it next
+launches.
+
 Homebrew upgrades the cask with `brew upgrade --greedy`, and with a plain
 `brew upgrade` when the installed app is older than the cask, unless
-`HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` is set. Sessions and settings in `~/.kit` stay, and the app
-installs its server again when it next launches.
+`HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` is set.
