@@ -215,9 +215,9 @@ change the session protocol.
 
 ### The `kit` command
 
-`kit` on `PATH` runs the home's `Current` executable, so a terminal client
-always matches the running server, even after Kit.app updates and before
-the server restarts.
+Every `kit` link Kit makes runs the home's `Current` executable, so once the
+login shell's `kit` is Kit.app's, a terminal client always matches the
+running server, even after Kit.app updates and before the server restarts.
 
 - Kit.app installs the `kit` command with **Install kit Command**, in its
   menu, in Settings › Servers, and in the setup checklist (see
@@ -234,7 +234,8 @@ the server restarts.
   shell's own startup would hold, and Kit doesn't patch its terminal's shell
   integration for that. Until the setup checklist links Kit's `kit`, a tab
   may run another `kit`, which can be too old for the server after an update
-  that changes the protocol; once it does, every terminal runs `Current`.
+  that changes the protocol; once it does, every new login shell runs
+  `Current`.
 - The Homebrew cask links `$(brew --prefix)/bin/kit` to the `kit` inside
   Kit.app. A `kit` inside Kit.app installs its included Kit Server when
   needed, then runs the home's `Current` in its place, with the same
