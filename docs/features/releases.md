@@ -21,6 +21,8 @@ refuses to replace them.
 installing it:
 
 - Installed with Homebrew, it runs `brew upgrade akonwi/tap/kit`.
+- Included in Kit for Mac, it says that Kit for Mac updates this `kit` and
+  opens Kit for Mac. It never writes inside the app or `<home>/server`.
 - Installed from a release archive, it downloads
   `kit_vX.Y.Z_<os>_<arch>.tar.gz`, checks it against the SHA-256 digest GitHub
   publishes, checks that the new executable reports the new version, and
@@ -69,10 +71,17 @@ Kit's Developer ID and notarized. It replaces the app when you click
 **Relaunch to update** or quit Kit. Relaunching restores windows, tabs, and
 drafts, and sessions keep running on their servers.
 
-Settings › Servers shows the version of the server on this Mac. When a newer
-CLI release exists, **Update…** opens a terminal tab in the frontmost session
-window running `kit update`, which asks before restarting the server. The app
-never updates or restarts a server itself.
+Each app release includes a CLI release, so updating the app updates the
+`kit` and Kit Server it includes. The server on this Mac keeps running the
+old version until it restarts. Settings › Servers says when a newer version
+is ready and offers **Restart Server…**, which says how many sessions are
+working or waiting on you before it restarts. **Restart automatically when
+idle**, off by default, restarts it once no session is working or waiting.
+Nothing restarts the server on launch, on an update, or on reconnecting. See
+[Kit for Mac's server and kit command](kit-for-mac.md).
+
+Settings › Servers marks a server on another machine that runs an older
+release. The app never updates it; update Kit on that machine.
 
 ## Release notes
 

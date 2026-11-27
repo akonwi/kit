@@ -51,7 +51,10 @@ A channel's bundle also includes Kit Server in `Contents/Helpers/Server.kit`:
 channel's home and never in `~/.kit`
 ([ADR 0076](../../docs/adrs/0076-include-the-kit-server-in-the-macos-app.md)).
 On launch the bundle installs it there and starts that home's server under
-launchd when none runs; Settings › Servers restarts it. Building it needs Go,
+launchd when none runs; Settings › Servers restarts it. Kit Dev and channel
+builds never offer the Set up Kit checklist or **Install kit Command**, so
+they never change your `kit`, shell profile, Homebrew installation, or Trash;
+only a release build serving `~/.kit` does. Building it needs Go,
 the pinned Ard on `PATH`, and Bun, as `apps/cli` does. To remove the server
 afterwards, run `kit server stop` with the channel's `KIT_HOME`.
 
@@ -108,8 +111,9 @@ file. It fails if required credentials are missing. The development
 Before release, confirm the build number increases over the last app release,
 then run the full macOS tests and prepare curated notes stating the
 source commit, protocol compatibility range, macOS 15+ Apple Silicon support,
-external-server dependency, and install and upgrade steps (the in-app
-updater, manual replacement, and the Cask). Create a **draft** GitHub
+the included Kit version, and install and upgrade steps (the in-app
+updater, manual replacement, and the Cask). Check Set up Kit by hand on a
+separate macOS account or VM, as the release skill describes. Create a **draft** GitHub
 Release for the tag with `--latest=false`, so the CLI stays the Latest release,
 and upload the ZIP and checksum. Freshly download those
 assets outside the checkout; verify `shasum -c`, bundle contents and source

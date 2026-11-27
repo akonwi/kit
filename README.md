@@ -25,26 +25,32 @@ isolated location when developing or testing.
 
 ## Installation
 
-Install the CLI and daemon on macOS or Linux with Homebrew:
-
-```sh
-brew install akonwi/tap/kit
-```
-
-On Apple Silicon Macs running macOS 15 or newer, install the native app
-separately:
+On Apple Silicon Macs running macOS 15 or newer, install Kit for Mac. It
+includes the `kit` command and the Kit server, and keeps them up to date:
 
 ```sh
 brew install --cask akonwi/tap/kit-app
 ```
 
-The app connects to a separately running compatible Kit server; it does not
-install Kit or start a server on this Mac. It starts one on an SSH host only
-when you add that host or choose Start Server, as `kit attach` does. The CLI and app have independent version numbers.
+Or download `kit_macos-vX.Y.Z_darwin_arm64.zip` from the newest `macos-v`
+release. On first launch, its Set up Kit checklist offers to move this Mac's
+server and `kit` command over from Homebrew's formula or another copy, and to
+put `kit` on your shell's `PATH`, asking before each change. See
+[Kit for Mac's server and kit command](docs/features/kit-for-mac.md).
 
-Each one tells you when a newer release is out. `kit update` installs the
-newest CLI, through Homebrew when that is how it was installed, and offers to
-restart the local server; the app updates itself. See
+On Linux, Intel Macs, Macs without the app, and SSH hosts, install the CLI
+and server with Homebrew:
+
+```sh
+brew install akonwi/tap/kit
+```
+
+Kit for Mac starts a server on an SSH host only when you add that host or
+choose Start Server, as `kit attach` does, and never updates it.
+
+Kit for Mac and the CLI have independent version numbers. Each one tells you
+when a newer release is out. Kit for Mac updates itself and the `kit` it
+includes; `kit update` installs the newest CLI everywhere else. See
 [Updates and release notes](docs/features/releases.md).
 
 ## CLI

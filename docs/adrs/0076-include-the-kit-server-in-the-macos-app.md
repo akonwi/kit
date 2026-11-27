@@ -253,11 +253,17 @@ A `kit` inside Kit.app or an installed Kit Server is updated by Kit.app.
 - The `kit` formula remains the installation for Linux, Intel Macs, and
   Macs without the app. On Apple Silicon Macs its caveats recommend the
   `kit-app` cask, which includes `kit`.
-- The cask declares that it conflicts with the formula, because both own
-  `bin/kit`. Moving to the cask means uninstalling the formula, which the
-  setup checklist does with the user's confirmation. The running server
-  keeps running, and the app uses it while its protocol matches. Its next
-  start runs Kit.app's installed version under launchd.
+- Both own `bin/kit`, and Homebrew can't declare a conflict between a cask
+  and a formula. A cask installed beside the formula skips its `bin/kit`
+  link and leaves the formula's. Moving to the cask means uninstalling the
+  formula, which the setup checklist does with the user's confirmation. The
+  running server keeps running, and the app uses it while its protocol
+  matches. Its next start runs Kit.app's installed version under launchd.
+- Removing the cask stops the default home's server when it runs a version
+  Kit.app installed, and removes `<home>/server`; the rest of the home stays.
+  Homebrew does the same on a reinstall or a greedy upgrade, after which the
+  app installs and starts its server again when it launches. A missing or
+  failing `kit` never fails the removal.
 
 Servers on other machines, reached over SSH or by URL, still use the formula
 or the release tarballs. Kit never installs or updates a server on another

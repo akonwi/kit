@@ -15,7 +15,10 @@ authorization for the relevant release.
 The macOS app includes a published CLI release, so order matters: when `main`
 has CLI or protocol changes that no CLI release has, release the CLI first,
 then the app. The first app release with Kit Server needs a CLI release at
-least `MIN_KIT` (`apps/macos/script/include_kit.sh`).
+least `MIN_KIT` (`apps/macos/script/include_kit.sh`): release CLI `v0.68.0`
+with the formula's Apple Silicon caveat, then the app, then the new cask. The
+formula and cask shapes, and what happens when both are installed, are in
+[references/homebrew-kit-server.md](references/homebrew-kit-server.md).
 
 ## Go CLI release (`vX.Y.Z`)
 
@@ -142,7 +145,9 @@ Kit's command line and server); see `apps/cli/README.md`. A release candidate
 7. Update `../homebrew-tap/Formula/kit.rb` using downloaded release assets and
    their SHA-256 hashes. Update version, all four URLs/hashes, install logic
    (the archive now contains only `kit`, no `runtime`), OS requirements, and
-   the version test. Inspect the formula before editing. Commit with subject
+   the version test. Keep the Apple Silicon caveat from
+   [references/homebrew-kit-server.md](references/homebrew-kit-server.md#formula-kit),
+   added with `v0.68.0`. Inspect the formula before editing. Commit with subject
    `kit X.Y.Z` and push with release authorization. Verify:
    ```sh
    brew update && brew upgrade akonwi/tap/kit && brew test kit
@@ -203,6 +208,10 @@ does not sign, notarize, tag, or publish an app.
    before tagging. Include its full source SHA, supported macOS/architecture,
    the included Kit version, protocol compatibility, manual
    install/update path, Cask status, and material limitations or skipped checks.
+   While users may still move over from Homebrew's formula, say what Set up
+   Kit changes and how to undo it: the `~/.local/bin/kit` link, the profile
+   line ending in `# Added by Kit`, a `kit` it moved to the Trash, and
+   `brew install akonwi/tap/kit` to return to the formula.
    The app release is manual: supply the finalized notes to `gh release create`
    with `--notes-file`; no workflow reads a tracked app notes file. If committing
    notes, do so **before** selecting the release commit—do not change or retag
@@ -252,7 +261,29 @@ does not sign, notarize, tag, or publish an app.
    incompatible-server recovery without altering that server. For upgrades,
    verify retained settings, drafts, and window restoration. Do not claim
    cross-version live testing unless it was actually done.
-6. With push/publication authorization, push `main` and the app tag. Create a
+6. Check Set up Kit by hand with the notarized app, on a separate macOS user
+   account or a VM, **never the operator's own account**: only a release
+   build changes anything, so this is its only real run before users. Start
+   with Homebrew's `kit` formula and the published `kit-app` cask both
+   installed and the formula's server running with a session working. Copy
+   the candidate app over the cask's `/Applications/Kit.app`. Then check:
+   - Launching shows the Set up Kit sheet once, after restored windows open.
+     The Server item names Homebrew's kit; the Command line item names
+     Homebrew's formula.
+   - **Restart Now** asks inside the item with the busy count. Restarting
+     brings up the included version, running from
+     `~/.kit/server/Versions` under launchd
+     (`launchctl list | grep com.akonwi.kit.server`).
+   - **Switch to Kit's kit** lists `brew uninstall akonwi/tap/kit`, the
+     `~/.local/bin/kit` link, and the `PATH` line for `~/.zprofile`. Confirming
+     shows brew's output, uninstalls the formula, makes the link, and appends
+     the line once; the rest of `~/.zprofile` is unchanged.
+   - The item turns done from a new login shell, and `kit version` in a new
+     terminal names the included CLI release.
+   - Quitting and relaunching doesn't show the sheet again; the checklist is
+     gone from Settings › Servers.
+   Record the results in the app notes, or record that the check was waived.
+7. With push/publication authorization, push `main` and the app tag. Create a
    **draft** regular GitHub Release using the curated notes, ZIP, and checksum;
    use `--verify-tag --latest=false` so the macOS app does not replace the CLI's
    Latest release. Check tag target, draft body, asset names, sizes, and digests
@@ -261,15 +292,29 @@ does not sign, notarize, tag, or publish an app.
    that it was not performed. Publish the draft only after the agreed checks
    pass (or explicitly waived checks are recorded). There is no Go release
    workflow for `macos-v*` tags.
-7. Update `../homebrew-tap/Casks/kit-app.rb` using the **published** app asset
-   URL and exact SHA-256. Leave `Formula/kit.rb` unchanged. Check macOS 15+
+8. Update `../homebrew-tap/Casks/kit-app.rb` to the shape in
+   [references/homebrew-kit-server.md](references/homebrew-kit-server.md#cask-kit-app),
+   using the **published** app asset URL and exact SHA-256. Leave
+   `Formula/kit.rb` to the CLI release. Check macOS 15+
    and arm64 constraints, run `brew audit --cask --strict akonwi/tap/kit-app`
    and `brew style --cask akonwi/tap/kit-app` from a tap visible to Homebrew,
    and test `brew install --cask akonwi/tap/kit-app` (or `brew upgrade --cask`
    for an existing installation). Verify the installed `/Applications/Kit.app`
-   metadata, signature, Gatekeeper assessment, and launch as appropriate. Push
-   the tap change only with authorization. Installing the app must not install,
-   start, or replace the CLI/server.
-8. Report the app version, full source commit and tag, checksum, validation
+   metadata, signature, Gatekeeper assessment, launch, and that
+   `$(brew --prefix)/bin/kit` leads into the app's `Server.kit` (or that
+   Homebrew skipped the link because the formula's `kit` is there). Installing
+   the cask starts nothing; the app installs and starts its Kit Server when it
+   launches. On the separate account or VM from step 6, before pushing, check
+   the new cask from the local tap change:
+   - `brew install --cask` while the formula is installed warns that it skips
+     linking `bin/kit` and succeeds.
+   - `brew reinstall --cask akonwi/tap/kit-app` stops the server Kit for Mac
+     installed, removes `~/.kit/server` and nothing else in `~/.kit`, links
+     `bin/kit` once the formula is gone, and the relaunched app installs and
+     starts its server again.
+   - With `Kit.app`'s `kit` removed or failing, `brew uninstall --cask` warns,
+     leaves the server alone, and still succeeds.
+   Push the tap change only with authorization.
+9. Report the app version, full source commit and tag, checksum, validation
    (including waived or untested checks), GitHub Release URL, Cask commit and
    installation result. Keep CLI and app release outcomes distinct.
