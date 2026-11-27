@@ -113,6 +113,8 @@ struct SetUpKitCommandItem: Equatable {
     let detail: String
     /// The `kit` it found, in monospace.
     var path: String?
+    /// What that `kit` means for terminals.
+    var note: String?
     /// What a command printed, in monospace.
     var output: String?
     /// A command to run in a terminal.
@@ -158,9 +160,11 @@ struct SetUpKitCommandItem: Equatable {
                 return
             case .homebrew:
                 detail = "kit is Homebrew’s formula"
+                note = Self.terminalsNote
             case .other:
                 detail = plan?.blocked != nil ? "Kit can’t replace this kit: its folder isn’t writable"
                     : "kit is a copy Kit for Mac didn’t install"
+                note = Self.terminalsNote
             case .none:
                 detail = Self.linkedOffPath(report, places: places)
                     ? "kit is linked in ~/.local/bin, which isn’t on your shell’s PATH"
@@ -170,6 +174,10 @@ struct SetUpKitCommandItem: Equatable {
             if let plan { actions = [.perform(plan.actionTitle)] }
         }
     }
+
+    /// Terminals, Kit's own tabs included, run the shell's `kit`, which
+    /// Kit for Mac doesn't update (ADR 0076).
+    static let terminalsNote = "Terminals, including Kit’s, run this kit, which can fall behind Kit Server after an update."
 
     /// Whether Kit's link is in `~/.local/bin` but the shell doesn't look
     /// there, as after adding the `PATH` line to a profile another resets.

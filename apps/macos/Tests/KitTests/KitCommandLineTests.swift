@@ -677,3 +677,22 @@ struct KitCommandRollbackTests {
         #expect(try entries(mac.userHome) == [".kit", ".zprofile"])
     }
 }
+
+struct SetUpKitCommandItemTests {
+    @Test func homebrewsKitSaysTerminalsRunItUntilTheSwitch() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let formula = try mac.installFormula()
+        let report = LoginShellReport(environment: mac.environment([mac.brewPrefix.appendingPathComponent("bin")]),
+                                      places: mac.places)
+        let plan = KitCommandPlan.make(for: report, places: mac.places, shell: URL(fileURLWithPath: "/bin/zsh"))
+
+        let item = SetUpKitCommandItem(.checked(report), places: mac.places, plan: plan)
+
+        #expect(item.mark == .open)
+        #expect(item.detail == "kit is Homebrew’s formula")
+        #expect(item.path == formula.kit.path)
+        #expect(item.note == "Terminals, including Kit’s, run this kit, which can fall behind Kit Server after an update.")
+        #expect(item.actions == [.perform("Switch to Kit’s kit…")])
+    }
+}

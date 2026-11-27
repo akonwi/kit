@@ -227,7 +227,14 @@ the server restarts.
   Homebrew adds an auto-updating cask's links only when it installs the
   cask. It links `~/.local/bin/kit` to the home's `Current` `kit`, and
   replaces only a link it made.
-- Terminal tabs in Kit.app put `Current`'s directory first on `PATH`.
+- Terminal tabs in Kit.app run the login shell's `kit`, as any terminal
+  does. Kit doesn't put `Current` first on their `PATH`: each tab starts a
+  login shell, where `path_helper` and profiles such as `brew shellenv` put
+  their own directories ahead of anything inherited, so only a change to the
+  shell's own startup would hold, and Kit doesn't patch its terminal's shell
+  integration for that. Until the setup checklist links Kit's `kit`, a tab
+  may run another `kit`, which can be too old for the server after an update
+  that changes the protocol; once it does, every terminal runs `Current`.
 - The Homebrew cask links `$(brew --prefix)/bin/kit` to the `kit` inside
   Kit.app. A `kit` inside Kit.app installs its included Kit Server when
   needed, then runs the home's `Current` in its place, with the same

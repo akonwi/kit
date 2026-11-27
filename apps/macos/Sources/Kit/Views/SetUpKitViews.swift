@@ -52,7 +52,7 @@ struct SetUpKitChecklist: View {
     }
 
     private func commandRow(_ item: SetUpKitCommandItem) -> some View {
-        SetUpKitRow(mark: item.mark, title: item.title, detail: item.detail, path: item.path, output: item.output,
+        SetUpKitRow(mark: item.mark, title: item.title, detail: item.detail, note: item.note, path: item.path, output: item.output,
                     command: item.command, actionsBelow: item.actionsBelow) {
             ForEach(item.actions, id: \.self) { action in
                 switch action {
@@ -130,13 +130,13 @@ private struct SetUpKitRow<Actions: View>: View {
                             Text(detail).font(.kit(size: 12)).foregroundStyle(theme.text)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        if let note {
-                            Text(note).font(.kit(size: 12)).foregroundStyle(theme.muted)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
                         if let path {
                             Text(path).font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.muted)
                                 .textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                        }
+                        if let note {
+                            Text(note).font(.kit(size: 12)).foregroundStyle(theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

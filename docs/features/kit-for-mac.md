@@ -77,6 +77,11 @@ shows its last lines of output and the command to run in a terminal.
 After an action, Kit checks again from a new login shell and shows the item
 as done, or why it still isn't.
 
+Terminals, Kit for Mac's terminal tabs included, run your login shell's
+`kit`. Until Set up Kit links Kit's, that is another `kit`, which can be too
+old for Kit Server after an update that changes the protocol. Once it is
+done, every terminal runs the `kit` that matches the server.
+
 Development and channel builds of Kit for Mac never show the checklist or
 change your `kit`, shell profile, Homebrew installation, or Trash.
 
