@@ -260,10 +260,15 @@ A `kit` inside Kit.app or an installed Kit Server is updated by Kit.app.
   running server keeps running, and the app uses it while its protocol
   matches. Its next start runs Kit.app's installed version under launchd.
 - Removing the cask stops the default home's server when it runs a version
-  Kit.app installed, and removes `<home>/server`; the rest of the home stays.
-  Homebrew does the same on a reinstall or a greedy upgrade, after which the
-  app installs and starts its server again when it launches. A missing or
-  failing `kit` never fails the removal.
+  Kit.app installed and no session is working or waiting on the user
+  (`kit server stop --if-idle --pid N`), then removes `<home>/server`; the
+  rest of the home stays. A busy server keeps running with `<home>/server`,
+  and Homebrew says how to stop it. Homebrew runs the same step when it
+  reinstalls or upgrades the cask, including a plain `brew upgrade` while
+  the app is older than the cask, which is common between an app release and
+  the app updating itself, so stopping a busy server there would cut off
+  running work without asking. The app installs and starts its server again
+  when it launches. A missing or failing `kit` never fails the removal.
 
 Servers on other machines, reached over SSH or by URL, still use the formula
 or the release tarballs. Kit never installs or updates a server on another

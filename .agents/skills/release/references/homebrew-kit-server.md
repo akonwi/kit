@@ -64,35 +64,51 @@ cask "kit-app" do
   app "Kit.app"
   binary "#{appdir}/Kit.app/Contents/Helpers/Server.kit/Contents/MacOS/kit"
 
-  # Homebrew runs this on upgrade and reinstall too, not only on uninstall.
-  # It stops the default home's server only when Kit for Mac installed the
-  # version it runs, then removes ~/.kit/server; sessions and settings in
-  # the rest of ~/.kit stay. It never fails the uninstall.
+  # Homebrew runs this on upgrade and reinstall too, not only on uninstall,
+  # including a plain `brew upgrade` when the app is older than the cask. It
+  # acts only on the default home: when Kit for Mac's installed server runs
+  # there and no session is working or waiting, it stops that server and
+  # removes ~/.kit/server; the rest of ~/.kit stays. A busy server, or one
+  # it can't check, stays with ~/.kit/server. It never fails the uninstall.
   uninstall_preflight do
     kit = "#{appdir}/Kit.app/Contents/Helpers/Server.kit/Contents/MacOS/kit"
     home = File.expand_path("~/.kit")
     server = File.join(home, "server")
     versions = File.join(server, "Versions")
     begin
-      stopped = true
-      if File.executable?(kit) && File.directory?(versions)
+      next unless File.directory?(server)
+
+      removable = false
+      if File.executable?(kit)
         env = { "KIT_HOME" => home }
         status = system_command(kit, args: ["server", "status", "--json"], env:, print_stderr: false,
                                      must_succeed: false)
-        pid = status.success? ? JSON.parse(status.stdout)["pid"].to_i : 0
-        if pid.positive?
+        if !status.success? && status.stderr.start_with?("server unavailable")
+          # No server runs.
+          removable = true
+        elsif status.success?
+          pid = JSON.parse(status.stdout)["pid"].to_i
           command = system_command("/bin/ps", args: ["-o", "comm=", "-p", pid.to_s], must_succeed: false).stdout.strip
-          executable = File.realpath(command) rescue command
-          if executable.start_with?("#{File.realpath(versions)}/")
-            stopped = system_command(kit, args: ["server", "stop"], env:, print_stderr: false,
-                                          must_succeed: false).success?
+          if pid.positive? && !command.empty?
+            if File.realpath(command).start_with?("#{File.realpath(versions)}/")
+              # Stops that process only while it is idle; exits 3 and leaves
+              # it running when it is busy or another server replaced it.
+              stop = system_command(kit, args: ["server", "stop", "--if-idle", "--pid", pid.to_s], env:,
+                                         print_stderr: false, must_succeed: false)
+              removable = stop.success?
+              opoo stop.stderr.sub(/\Akit: /, "").strip if stop.exit_status == 3
+            else
+              # Another kit's server, such as Homebrew's, doesn't run from
+              # ~/.kit/server.
+              removable = true
+            end
           end
         end
       end
-      if stopped
+      if removable
         FileUtils.rm_rf(server)
       else
-        opoo "Kit Server didn't stop, so #{server} stays. Stop it with `kit server stop`, then remove that folder."
+        opoo "Kit Server keeps running, and #{server} stays. Stop it with `kit server stop`, then reinstall or uninstall again."
       end
     rescue => e
       opoo "Kit Server was left in place: #{e.message}"
@@ -104,27 +120,37 @@ cask "kit-app" do
     first launch, Set up Kit offers to move this Mac's server and kit command
     over from Homebrew's kit formula, asking before each change.
 
-    Uninstalling or reinstalling this cask, including `brew upgrade --greedy`,
-    stops the Kit Server that Kit for Mac installed, even with sessions
-    running, and removes ~/.kit/server. Sessions and settings in ~/.kit stay.
-    A ~/.local/bin/kit link that Set up Kit made then leads nowhere until Kit
-    for Mac runs again.
+    Uninstalling, reinstalling, or upgrading this cask stops the Kit Server
+    that Kit for Mac installed and removes ~/.kit/server, but only while no
+    session is working or waiting on you; otherwise both stay. Sessions and
+    settings in ~/.kit stay. A ~/.local/bin/kit link that Set up Kit made then
+    leads nowhere until Kit for Mac runs again.
   EOS
 end
 ```
 
 Homebrew runs `uninstall_preflight` before it removes `Kit.app`, so the
 included `kit` is still there. If it isn't, or it fails, the block warns and
-leaves the server alone. Kit for Mac installs the server again the next time
-it launches.
+leaves the server and `~/.kit/server` alone. Kit for Mac installs the server
+again the next time it launches.
+
+The block needs `kit server stop --if-idle --pid N`, which the included `kit`
+has from CLI `v0.68.0`; `MIN_KIT` keeps every app release that includes Kit
+Server at or above it. The PID is checked under the server's startup lock and
+idleness by the server itself, so a server that replaced the checked one, or
+got busy after the status check, is never stopped.
 
 ## With the formula and the cask both installed
 
 Many users have both. What happens:
 
-- **`brew upgrade`** skips the cask, because `auto_updates true`; only
-  `--greedy`, `--greedy-auto-updates`, or `brew reinstall --cask` touch it.
-  The formula upgrades as usual and keeps `$(brew --prefix)/bin/kit`.
+- **`brew upgrade`** upgrades the cask only when the installed app is older
+  than the cask's version, because of `auto_updates true`
+  (`HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` turns that off); `--greedy`,
+  `--greedy-auto-updates`, and `brew reinstall --cask` always do. Each runs
+  the uninstall step, which stops the server Kit for Mac installed when it
+  is idle. The
+  formula upgrades as usual and keeps `$(brew --prefix)/bin/kit`.
 - **Kit for Mac updates itself** outside Homebrew, so Homebrew's record of the
   cask stays at the version it installed, and the `binary` link appears only
   when Homebrew installs or reinstalls the cask.

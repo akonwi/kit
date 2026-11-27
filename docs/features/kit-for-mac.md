@@ -27,7 +27,8 @@ panel:
 - When the server doesn't start, the panel says why and offers **Open Server
   Log** and **Try Again**.
 
-Nothing restarts the server on launch, on an update, or on reconnecting.
+An update, a launch, or reconnecting never restarts the server just because
+a newer version waits; only you or **Restart automatically when idle** do.
 
 ## Set up Kit
 
@@ -101,7 +102,11 @@ formula's link in place, and Set up Kit offers to switch. Homebrew adds the
 link only when it installs or reinstalls the cask, not when the app updates
 itself.
 
-Uninstalling or reinstalling the cask, including `brew upgrade --greedy`,
-stops the server Kit for Mac installed, even with sessions running, and
-removes `~/.kit/server`. Sessions and settings in `~/.kit` stay, and the app
+Uninstalling, reinstalling, or upgrading the cask stops the server Kit for
+Mac installed and removes `~/.kit/server`, but only while no session is
+working or waiting on you. When one is, both stay, and Homebrew says to stop
+the server with `kit server stop` first.
+Homebrew upgrades the cask with `brew upgrade --greedy`, and with a plain
+`brew upgrade` when the installed app is older than the cask, unless
+`HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS` is set. Sessions and settings in `~/.kit` stay, and the app
 installs its server again when it next launches.

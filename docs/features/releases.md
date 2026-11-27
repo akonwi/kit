@@ -77,7 +77,8 @@ old version until it restarts. Settings › Servers says when a newer version
 is ready and offers **Restart Server…**, which says how many sessions are
 working or waiting on you before it restarts. **Restart automatically when
 idle**, off by default, restarts it once no session is working or waiting.
-Nothing restarts the server on launch, on an update, or on reconnecting. See
+An update, a launch, or reconnecting never restarts the server just because
+a newer version waits; only you or the idle setting do. See
 [Kit for Mac's server and kit command](kit-for-mac.md).
 
 Settings › Servers marks a server on another machine that runs an older
