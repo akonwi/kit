@@ -567,19 +567,19 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 		writeServerStatus(stdout, registry, health)
 		return 0
 	case "stop":
-		if len(args) != 1 {
+		conditions, ok := parseStopConditions(args[1:])
+		if !ok {
 			return serverUsage(stderr)
 		}
 		operationContext, cancel := context.WithTimeout(ctx, daemonctl.StopTimeout)
 		defer cancel()
-		if err := manager.Stop(operationContext); err != nil {
-			fmt.Fprintf(stderr, "kit: stop server: %v\n", err)
-			return 1
+		if err := manager.StopWhen(operationContext, conditions); err != nil {
+			return reportRefusedStop(stderr, err, "stop", "stopped")
 		}
 		fmt.Fprintln(stdout, "server stopped")
 		return 0
 	case "restart":
-		conditions, ok := parseRestartConditions(args[1:])
+		conditions, ok := parseStopConditions(args[1:])
 		if !ok {
 			return serverUsage(stderr)
 		}
@@ -594,20 +594,7 @@ func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writ
 			return 1
 		}
 		if err := manager.StopWhen(operationContext, conditions); err != nil {
-			var busy *clienttransport.ServerBusyError
-			switch {
-			case errors.As(err, &busy):
-				fmt.Fprintf(stderr, "kit: the server keeps running: %d sessions are working and %d are waiting on you\n", busy.Activity.Working, busy.Activity.Waiting)
-				return restartRefusedExit
-			case errors.Is(err, daemonctl.ErrServerReplaced):
-				fmt.Fprintf(stderr, "kit: nothing was restarted: %v\n", err)
-				return restartRefusedExit
-			case errors.Is(err, httpapi.ErrOperationNotServed):
-				fmt.Fprintln(stderr, "kit: the server keeps running: it is too old to restart only when idle; restart it with `kit server restart`")
-				return 1
-			}
-			fmt.Fprintf(stderr, "kit: stop server: %v\n", err)
-			return 1
+			return reportRefusedStop(stderr, err, "restart", "restarted")
 		}
 		registry, err := manager.Ensure(operationContext)
 		if err != nil {
@@ -685,12 +672,34 @@ func writeServerStatusJSON(stdout, stderr io.Writer, paths apphome.Paths, regist
 }
 
 func serverUsage(output io.Writer) int {
-	fmt.Fprintln(output, "usage: kit server <start|status [--json]|stop|restart [--if-idle] [--pid N]|run> [--listen host:port]")
+	fmt.Fprintln(output, "usage: kit server <start|status [--json]|stop [--if-idle] [--pid N]|restart [--if-idle] [--pid N]|run> [--listen host:port]")
 	return 2
 }
 
-// parseRestartConditions reads `kit server restart`'s --if-idle and --pid.
-func parseRestartConditions(args []string) (daemonctl.StopConditions, bool) {
+// reportRefusedStop says why the stop of `kit server <verb>` failed, where
+// verb is stop or restart and done its past tense, and returns the exit
+// code: refusedExit when the server didn't meet --if-idle or --pid and keeps
+// running.
+func reportRefusedStop(stderr io.Writer, err error, verb, done string) int {
+	var busy *clienttransport.ServerBusyError
+	switch {
+	case errors.As(err, &busy):
+		fmt.Fprintf(stderr, "kit: the server keeps running: %d sessions are working and %d are waiting on you\n", busy.Activity.Working, busy.Activity.Waiting)
+		return refusedExit
+	case errors.Is(err, daemonctl.ErrServerReplaced):
+		fmt.Fprintf(stderr, "kit: nothing was %s: %v\n", done, err)
+		return refusedExit
+	case errors.Is(err, httpapi.ErrOperationNotServed):
+		fmt.Fprintf(stderr, "kit: the server keeps running: it is too old to %s only when idle; %s it with `kit server %s`\n", verb, verb, verb)
+		return 1
+	}
+	fmt.Fprintf(stderr, "kit: stop server: %v\n", err)
+	return 1
+}
+
+// parseStopConditions reads `kit server stop`'s and `restart`'s --if-idle
+// and --pid.
+func parseStopConditions(args []string) (daemonctl.StopConditions, bool) {
 	var conditions daemonctl.StopConditions
 	for index := 0; index < len(args); index++ {
 		switch {
@@ -710,7 +719,7 @@ func parseRestartConditions(args []string) (daemonctl.StopConditions, bool) {
 	return conditions, true
 }
 
-// restartRefusedExit is how `kit server restart` exits when the server
+// refusedExit is how `kit server stop` and `restart` exit when the server
 // doesn't meet --if-idle or --pid and keeps running, so programs such as Kit
-// for Mac can tell it from a failure.
-const restartRefusedExit = 3
+// for Mac and the Homebrew cask can tell it from a failure.
+const refusedExit = 3

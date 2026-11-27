@@ -384,7 +384,7 @@ func newServerCommand(deps commandDependencies) *cobra.Command {
 	}{
 		{name: "start", description: "Start or discover the server", listen: true},
 		{name: "status", description: "Inspect server status", json: true},
-		{name: "stop", description: "Stop the server"},
+		{name: "stop", description: "Stop the server", ifIdle: true},
 		{name: "restart", description: "Restart the server", listen: true, ifIdle: true},
 		{name: "run", description: "Run the server in the foreground, logging to stderr", listen: true},
 	} {
@@ -424,8 +424,8 @@ func newServerCommand(deps commandDependencies) *cobra.Command {
 			subcommand.Flags().StringVar(&listen, "listen", "", "listen on host:port instead of the server.listen setting")
 		}
 		if action.ifIdle {
-			subcommand.Flags().BoolVar(&ifIdle, "if-idle", false, "restart only when no session is working or waiting on you; exit 3 and keep it running otherwise")
-			subcommand.Flags().IntVar(&pid, "pid", 0, "restart only the server running as this process; exit 3 and leave any other running")
+			subcommand.Flags().BoolVar(&ifIdle, "if-idle", false, action.name+" only when no session is working or waiting on you; exit 3 and keep it running otherwise")
+			subcommand.Flags().IntVar(&pid, "pid", 0, action.name+" only the server running as this process; exit 3 and leave any other running")
 		}
 		if action.json {
 			subcommand.Flags().BoolVar(&asJSON, "json", false, "print the status as JSON for programs, including the server's local token")

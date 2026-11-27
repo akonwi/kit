@@ -426,21 +426,28 @@ func TestServerRestartIfIdleForwardsAndKeepsTheBusyExit(t *testing.T) {
 	var got []string
 	deps := commandDependencies{server: func(_ context.Context, args []string, _, _ io.Writer) int {
 		got = args
-		return restartRefusedExit
+		return refusedExit
 	}}
 	var stdout, stderr bytes.Buffer
 	code := executeCommand(context.Background(), []string{"server", "restart", "--if-idle"}, &stdout, &stderr, deps)
-	if code != restartRefusedExit || strings.Join(got, " ") != "restart --if-idle" {
+	if code != refusedExit || strings.Join(got, " ") != "restart --if-idle" {
 		t.Fatalf("server restart --if-idle: exit = %d, dispatched = %q, stderr = %q", code, got, stderr.String())
 	}
 	got = nil
 	if code := executeCommand(context.Background(), []string{"server", "restart", "--if-idle", "--listen", "127.0.0.1:7777"}, &stdout, &stderr, deps); code != 2 || got != nil {
 		t.Fatalf("server restart --if-idle --listen: exit = %d, dispatched = %q", code, got)
 	}
-	if code := executeCommand(context.Background(), []string{"server", "stop", "--if-idle"}, &stdout, &stderr, deps); code == 0 {
-		t.Fatal("server stop accepted --if-idle")
+	got = nil
+	if code := executeCommand(context.Background(), []string{"server", "stop", "--if-idle", "--pid", "4242"}, &stdout, &stderr, deps); code != refusedExit || strings.Join(got, " ") != "stop --if-idle --pid 4242" {
+		t.Fatalf("server stop --if-idle --pid: exit = %d, dispatched = %q", code, got)
 	}
-	if code := executeCommand(context.Background(), []string{"server", "restart", "--if-idle", "--pid", "4242"}, &stdout, &stderr, deps); code != restartRefusedExit || strings.Join(got, " ") != "restart --if-idle --pid 4242" {
+	got = nil
+	for _, pid := range []string{"0", "-1"} {
+		if code := executeCommand(context.Background(), []string{"server", "stop", "--pid", pid}, &stdout, &stderr, deps); code != 2 || got != nil {
+			t.Fatalf("server stop --pid %s: exit = %d, dispatched = %q", pid, code, got)
+		}
+	}
+	if code := executeCommand(context.Background(), []string{"server", "restart", "--if-idle", "--pid", "4242"}, &stdout, &stderr, deps); code != refusedExit || strings.Join(got, " ") != "restart --if-idle --pid 4242" {
 		t.Fatalf("server restart --if-idle --pid: exit = %d, dispatched = %q", code, got)
 	}
 	got = nil
@@ -454,7 +461,7 @@ func TestServerRestartIfIdleForwardsAndKeepsTheBusyExit(t *testing.T) {
 	}
 }
 
-func TestParseRestartConditions(t *testing.T) {
+func TestParseStopConditions(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		args []string
@@ -471,9 +478,9 @@ func TestParseRestartConditions(t *testing.T) {
 		{args: []string{"--if-idle", "--if-idle"}},
 		{args: []string{"--json"}},
 	} {
-		got, ok := parseRestartConditions(test.args)
+		got, ok := parseStopConditions(test.args)
 		if ok != test.ok || (ok && got != test.want) {
-			t.Errorf("parseRestartConditions(%q) = %+v, %v; want %+v, %v", test.args, got, ok, test.want, test.ok)
+			t.Errorf("parseStopConditions(%q) = %+v, %v; want %+v, %v", test.args, got, ok, test.want, test.ok)
 		}
 	}
 }
