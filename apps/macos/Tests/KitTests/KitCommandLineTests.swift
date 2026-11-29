@@ -272,6 +272,46 @@ struct KitCommandInstallerTests {
         #expect(!FileManager.default.fileExists(atPath: mac.places.link.path))
     }
 
+    @Test func aLinkThatCantBeMadeStopsTheSwitchBeforeBrewRuns() async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let formula = try mac.installFormula()
+        try FileManager.default.createDirectory(at: mac.places.localBin, withIntermediateDirectories: true)
+        try Data("mine".utf8).write(to: mac.places.link)
+        // Homebrew's bin comes first, so the shell runs the formula's kit.
+        let report = LoginShellReport(environment: mac.environment([mac.brewPrefix.appendingPathComponent("bin"), mac.places.localBin]),
+                                      places: mac.places)
+        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places))
+
+        await #expect(throws: KitCommandError.linkExists("~/.local/bin/kit")) {
+            try await mac.installer().run(plan, environment: report.environment)
+        }
+
+        #expect(mac.read(formula.log) == nil)
+        #expect(FileManager.default.fileExists(atPath: formula.kit.path))
+        #expect(mac.read(mac.places.link) == "mine")
+    }
+
+    @Test func aLinkThatFailsAfterBrewSaysTheFormulaIsGoneAndHowToGetItBack() async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let formula = try mac.installFormula()
+        let report = LoginShellReport(environment: mac.environment([mac.brewPrefix.appendingPathComponent("bin")]),
+                                      places: mac.places)
+        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places))
+        var system = mac.system
+        system.rename = { _, _, _ in errno = EIO; return false }
+
+        await #expect(throws: KitCommandError.failed(
+            "Homebrew’s formula is uninstalled, but Kit couldn’t link ~/.local/bin/kit (Input/output error). "
+                + "To use Homebrew’s kit again, run brew install akonwi/tap/kit.")) {
+            try await KitCommandInstaller(allowed: true, places: mac.places, system: system).run(plan, environment: report.environment)
+        }
+
+        #expect(mac.read(formula.log) == "uninstall akonwi/tap/kit\n")
+        #expect(!FileManager.default.fileExists(atPath: mac.places.link.path))
+    }
+
     @Test func theLinkReplacesOnlyALinkKitMade() throws {
         let mac = try FakeMac()
         defer { mac.remove() }

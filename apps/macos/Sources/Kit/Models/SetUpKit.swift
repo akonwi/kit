@@ -295,8 +295,8 @@ final class SetUpKitModel {
     var summary: String {
         switch [serverOpen, commandLineOpen].filter({ $0 }).count {
         case 0: "Kit for Mac runs this Mac’s server and kit command."
-        case 1: "One thing on this Mac still uses another Kit."
-        default: "Two things on this Mac still use another Kit."
+        case 1: "One thing on this Mac still needs setting up."
+        default: "Two things on this Mac still need setting up."
         }
     }
 

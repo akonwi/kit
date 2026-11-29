@@ -222,8 +222,8 @@ running server, even after Kit.app updates and before the server restarts.
 - Kit.app installs the `kit` command with **Install kit Command**, in its
   menu, in Settings › Servers, and in the setup checklist (see
   [Moving to the included server](#moving-to-the-included-server)). It is
-  offered only while the login shell's `kit` isn't Kit.app's. That covers a
-  ZIP install, and a cask install that Kit.app updated in place, since
+  offered only while the login shell runs Homebrew's formula or finds no
+  `kit`. That covers a ZIP install, and a cask install that Kit.app updated in place, since
   Homebrew adds an auto-updating cask's links only when it installs the
   cask. It links `~/.local/bin/kit` to the home's `Current` `kit`, and
   replaces only a link it made.

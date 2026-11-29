@@ -141,8 +141,9 @@ private struct UpdateCommands: Commands {
     }
 }
 
-/// Kit › Install kit Command…, while the login shell's kit isn't Kit for
-/// Mac's. It confirms what it changes first (ADR 0076).
+/// Kit › Install kit Command…, while Set up Kit has an action for the
+/// login shell's kit: Homebrew's formula, or none. It confirms what it
+/// changes first (ADR 0076).
 private struct InstallKitCommand: View {
     let model: SetUpKitModel
 

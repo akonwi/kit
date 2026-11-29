@@ -301,15 +301,40 @@ struct KitCommandInstaller: Sendable {
     var system = KitCommandSystem.live
 
     /// Runs `plan`'s steps in order with the login shell's environment,
-    /// stopping at the first that fails.
+    /// stopping at the first that fails. Each link is checked before
+    /// anything runs, so a link that can't be made stops the plan before
+    /// `brew` uninstalls the formula; a link that fails afterwards says the
+    /// formula is gone and how to get it back.
     func run(_ plan: KitCommandPlan, environment: [String: String],
              printed: @escaping @Sendable (String) -> Void = { _ in }) async throws(KitCommandError) {
         guard allowed else { throw .notAllowed }
+        for case .link(let url) in plan.steps { try checkLink(url) }
+        var uninstalled = false
         for step in plan.steps {
             switch step {
-            case .uninstallFormula(let brew): try await uninstallFormula(brew, environment: environment, printed: printed)
-            case .link(let url): try link(url)
+            case .uninstallFormula(let brew):
+                try await uninstallFormula(brew, environment: environment, printed: printed)
+                uninstalled = true
+            case .link(let url):
+                do {
+                    try link(url)
+                } catch where uninstalled {
+                    throw .failed("Homebrew’s formula is uninstalled, but " + (error.errorDescription ?? "")
+                        + " To use Homebrew’s kit again, run brew install \(KitCommandPlan.formula).")
+                }
             }
+        }
+    }
+
+    /// Whether Kit can link at `url`: nothing is there but a link Kit made,
+    /// and its folder exists and is writable or can be made.
+    func checkLink(_ url: URL) throws(KitCommandError) {
+        if FileIdentity(url) != nil, !isKitsLink(url) { throw .linkExists(places.abbreviated(url)) }
+        let manager = FileManager.default
+        var folder = url.deletingLastPathComponent()
+        while !manager.fileExists(atPath: folder.path), folder.path != "/" { folder.deleteLastPathComponent() }
+        guard manager.isWritableFile(atPath: folder.path) else {
+            throw .failed("Kit can’t write in \(places.abbreviated(folder)).")
         }
     }
 
@@ -341,7 +366,7 @@ struct KitCommandInstaller: Sendable {
         do {
             try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         } catch {
-            throw .failed("Kit couldn’t create \(places.abbreviated(directory)): \(error.localizedDescription)")
+            throw .failed("Kit couldn’t create \(places.abbreviated(directory)). \(error.localizedDescription)")
         }
         let (temporary, ours) = try temporaryLink(at: directory.appendingPathComponent(".kit-link-\(UUID().uuidString)"))
         guard let existing else {
@@ -349,7 +374,7 @@ struct KitCommandInstaller: Sendable {
             guard system.rename(temporary, url, RENAME_EXCL) else {
                 let code = errno
                 Self.remove(temporary, ifStill: ours)
-                throw code == EEXIST ? .linkExists(name) : .failed("Kit couldn’t link \(name): \(String(cString: strerror(code)))")
+                throw code == EEXIST ? .linkExists(name) : .failed("Kit couldn’t link \(name) (\(String(cString: strerror(code)))).")
             }
             return
         }
@@ -358,7 +383,7 @@ struct KitCommandInstaller: Sendable {
         guard system.rename(temporary, url, RENAME_SWAP) else {
             let reason = String(cString: strerror(errno))
             Self.remove(temporary, ifStill: ours)
-            throw .failed("Kit couldn’t link \(name): \(reason)")
+            throw .failed("Kit couldn’t link \(name) (\(reason)).")
         }
         guard FileIdentity(temporary) == existing else {
             throw putBack(temporary, at: url, ours: ours,

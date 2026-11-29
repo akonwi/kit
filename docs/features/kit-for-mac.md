@@ -54,8 +54,8 @@ that lists the command it runs and the link it makes:
 | No `kit` | **Install kit Command…** links `~/.local/bin/kit` |
 | Another copy, such as a release archive's `kit` | Nothing; remove it yourself, then **Check Again** |
 
-**Kit › Install kit Command…** offers the same action while your shell's `kit`
-isn't the app's.
+**Kit › Install kit Command…** offers the same action while your shell runs
+Homebrew's `kit` or finds none.
 
 The link leads to `~/.kit/server/Current/Kit Server.app/Contents/MacOS/kit`,
 so it keeps working as the app updates. Kit replaces only a link it made;

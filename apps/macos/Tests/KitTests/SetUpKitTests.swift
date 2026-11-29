@@ -114,7 +114,7 @@ struct SetUpKitModelTests {
         await model.check()
 
         #expect(!model.serverOpen)
-        #expect(model.summary == "One thing on this Mac still uses another Kit.")
+        #expect(model.summary == "One thing on this Mac still needs setting up.")
     }
 
     @Test func aBuildThatMayNotChangeTheKitCommandHasNoChecklistAndReadsNoShell() async {
