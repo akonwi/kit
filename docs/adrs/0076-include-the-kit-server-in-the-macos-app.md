@@ -296,7 +296,7 @@ what that action will do. Nothing runs without the user's confirmation,
 nothing runs on launch or when Settings opens, and a failed step says what
 failed and how to recover. Development and channel builds of Kit.app don't
 offer the checklist or **Install kit Command**, so they never change the
-user's `kit`, shell profile, Homebrew installation, or Trash.
+user's `kit` or Homebrew installation.
 
 **Server.** The item names the running server's version and how it was
 started, such as *Kit 0.67.0, started by Homebrew's kit*.
@@ -308,25 +308,23 @@ started, such as *Kit 0.67.0, started by Homebrew's kit*.
 - While this item is open, Settings › Servers shows it in place of the Kit
   Server panel.
 
-**Command line.** The item names the `kit` the login shell finds. Each
-action confirms in an alert that lists the command it runs, the link it
-makes, and the line it adds to which profile.
+**Command line.** The item names the `kit` the login shell finds. Kit
+never edits a shell profile and never removes a file it didn't make; its
+only changes are uninstalling Homebrew's formula and linking
+`~/.local/bin/kit`. Each action confirms in an alert that lists the command
+it runs and the link it makes.
 
 - **Homebrew's formula.** **Switch to Kit's kit** confirms, then runs
   `brew uninstall akonwi/tap/kit` with the login-shell environment, with
-  its output shown in the item. It then links `~/.local/bin/kit`. If
-  `~/.local/bin` isn't on the login shell's `PATH`, it adds
-  `export PATH="$HOME/.local/bin:$PATH"` to the shell's login profile
-  (`~/.zprofile` for zsh, `~/.bash_profile` for bash), naming that file in
-  the confirmation. The line is appended once, marked as Kit's, and
-  written atomically; the rest of the profile is unchanged. When `brew` fails, the item shows its last lines of
-  output and the command to run in a terminal.
-- **Another file**, such as a release tarball's executable. **Use Kit's
-  kit** confirms, moves that file to the Trash, and links Kit's `kit` in its
-  place. When its folder isn't writable, the item says so and offers the
-  `~/.local/bin` link instead.
-- **Nothing.** **Install kit Command** links `~/.local/bin/kit` and adds
-  the `PATH` line as above.
+  its output shown in the item, and links `~/.local/bin/kit`. When `brew`
+  fails, the item shows its last lines of output and the command to run in
+  a terminal.
+- **Nothing.** **Install kit Command** links `~/.local/bin/kit`.
+- **Another file**, such as a release tarball's executable. The item names
+  it and asks the user to remove it, then check again.
+- When `~/.local/bin` isn't on the login shell's `PATH`, the confirmation
+  says so, and the item then shows `export PATH="$HOME/.local/bin:$PATH"`
+  to add to the shell's profile, with **Copy Command** and **Check Again**.
 
 The checklist then checks again from a new login shell, and shows each item
 as done or with the reason it still isn't.

@@ -2,14 +2,13 @@ import Foundation
 import Testing
 @testable import Kit
 
-/// A fake user's home, Kit home, Homebrew prefix, and Trash in a temporary
-/// folder. Nothing here touches the real profile, Homebrew, or Trash.
+/// A fake user's home, Kit home, and Homebrew prefix in a temporary folder.
+/// Nothing here touches the real home or Homebrew.
 private struct FakeMac {
     let root: URL
     let userHome: URL
     let kitHome: URL
     let brewPrefix: URL
-    let trash: URL
     let places: KitCommandPlaces
 
     init() throws {
@@ -18,11 +17,10 @@ private struct FakeMac {
         userHome = root.appendingPathComponent("user")
         kitHome = userHome.appendingPathComponent(".kit")
         brewPrefix = root.appendingPathComponent("homebrew")
-        trash = root.appendingPathComponent("Trash")
         let bundle = root.appendingPathComponent("Kit.app/Contents/Helpers/Server.kit")
         places = KitCommandPlaces(userHome: userHome, home: kitHome, includedBundle: bundle)
         let manager = FileManager.default
-        for directory in [userHome, trash, bundle.appendingPathComponent("Contents/MacOS")] {
+        for directory in [userHome, bundle.appendingPathComponent("Contents/MacOS")] {
             try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
         // The home's installed version, which Current leads to.
@@ -68,14 +66,7 @@ private struct FakeMac {
          "FAKE_BREW_LOG": root.appendingPathComponent("brew.log").path]
     }
 
-    var system: KitCommandSystem {
-        let trash = trash
-        var system = KitCommandSystem.live
-        system.trash = { url in
-            try FileManager.default.moveItem(at: url, to: trash.appendingPathComponent(url.lastPathComponent))
-        }
-        return system
-    }
+    var system: KitCommandSystem { .live }
 
     func installer(allowed: Bool = true) -> KitCommandInstaller {
         KitCommandInstaller(allowed: allowed, places: places, system: system)
@@ -195,124 +186,72 @@ extension KitCommandFindingTests {
 }
 
 struct KitCommandPlanTests {
-    private let zsh = URL(fileURLWithPath: "/bin/zsh")
-
-    @Test func switchingFromHomebrewUninstallsLinksAndAddsThePathLineToZprofile() throws {
+    @Test func switchingFromHomebrewUninstallsThenLinks() throws {
         let mac = try FakeMac()
         defer { mac.remove() }
         let formula = try mac.installFormula()
-        let report = LoginShellReport(environment: mac.environment([mac.brewPrefix.appendingPathComponent("bin")]),
+        let report = LoginShellReport(environment: mac.environment([mac.places.localBin, mac.brewPrefix.appendingPathComponent("bin")]),
                                       places: mac.places)
 
-        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places, shell: zsh))
+        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places))
 
-        #expect(plan.steps == [.uninstallFormula(brew: formula.brew), .link(mac.places.link),
-                               .addPath(profile: mac.userHome.appendingPathComponent(".zprofile"))])
+        #expect(plan.steps == [.uninstallFormula(brew: formula.brew), .link(mac.places.link)])
+        #expect(!plan.pathMissing)
         #expect(plan.actionTitle == "Switch to Kit’s kit…")
         #expect(plan.confirmationTitle == "Switch to Kit’s kit?")
         #expect(plan.confirmationButton == "Switch")
         #expect(plan.confirmationMessage(mac.places)
-            == "Kit uninstalls Homebrew’s formula, links Kit for Mac’s kit in your shell, and adds one line to ~/.zprofile.")
+            == "Kit uninstalls Homebrew’s formula and links Kit for Mac’s kit in ~/.local/bin.")
         #expect(plan.confirmationLines(mac.places) == [
             "brew uninstall akonwi/tap/kit",
             "~/.local/bin/kit → ~/.kit/server/Current/…/kit",
-            #"export PATH="$HOME/.local/bin:$PATH" # Added by Kit"#,
         ])
     }
 
-    @Test func anotherKitInAWritableFolderIsReplacedInPlace() throws {
-        let mac = try FakeMac()
-        defer { mac.remove() }
-        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
-        try FakeMac.executable(other, "#!/bin/sh\n")
-        let report = LoginShellReport(environment: mac.environment([other.deletingLastPathComponent()]), places: mac.places)
-
-        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places, shell: zsh))
-
-        #expect(plan.steps == [.replace(other, try #require(FileIdentity(other)))])
-        #expect(plan.confirmationMessage(mac.places) == "Kit moves this kit to the Trash and links Kit for Mac’s kit in its place.")
-        #expect(plan.confirmationLines(mac.places) == ["\(other.path) → Trash", "\(other.path) → ~/.kit/server/Current/…/kit"])
-    }
-
-    @Test func anotherKitInAFolderKitCantWriteOffersTheLocalBinLinkInstead() throws {
-        let mac = try FakeMac()
-        defer { mac.remove() }
-        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
-        try FakeMac.executable(other, "#!/bin/sh\n")
-        let report = LoginShellReport(environment: mac.environment([other.deletingLastPathComponent(), mac.places.localBin]),
-                                      places: mac.places)
-
-        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places, shell: zsh, writable: { _ in false }))
-
-        #expect(plan.kind == .install)
-        #expect(plan.blocked == other)
-        #expect(plan.steps == [.link(mac.places.link)])
-        #expect(plan.confirmationMessage(mac.places) == "Kit links Kit for Mac’s kit in your shell.")
-    }
-
-    @Test func installingWithNoKitAddsThePathLineOnlyWhenLocalBinIsOffThePath() throws {
-        let mac = try FakeMac()
-        defer { mac.remove() }
-        let off = LoginShellReport(environment: mac.environment([]), places: mac.places)
-        let on = LoginShellReport(environment: mac.environment([mac.places.localBin]), places: mac.places)
-
-        let adding = try #require(KitCommandPlan.make(for: off, places: mac.places, shell: zsh))
-        let linking = try #require(KitCommandPlan.make(for: on, places: mac.places, shell: zsh))
-
-        #expect(adding.steps == [.link(mac.places.link), .addPath(profile: mac.userHome.appendingPathComponent(".zprofile"))])
-        #expect(adding.confirmationMessage(mac.places) == "Kit links Kit for Mac’s kit in your shell and adds one line to ~/.zprofile.")
-        #expect(adding.confirmationLines(mac.places) == ["~/.local/bin/kit → ~/.kit/server/Current/…/kit",
-                                                         #"export PATH="$HOME/.local/bin:$PATH" # Added by Kit"#])
-        #expect(linking.steps == [.link(mac.places.link)])
-    }
-
-    @Test func theProfileIsTheOneTheLoginShellReads() {
-        let home = URL(fileURLWithPath: "/Users/someone")
-        let zsh = KitCommandPlan.profile(shell: URL(fileURLWithPath: "/bin/zsh"), environment: ["ZDOTDIR": "/Users/someone/.config/zsh"],
-                                         userHome: home, exists: { _ in false })
-        let bashWithProfile = KitCommandPlan.profile(shell: URL(fileURLWithPath: "/bin/bash"), environment: [:], userHome: home,
-                                                     exists: { $0.lastPathComponent == ".profile" })
-        let bash = KitCommandPlan.profile(shell: URL(fileURLWithPath: "/opt/homebrew/bin/bash"), environment: [:], userHome: home,
-                                          exists: { _ in false })
-        let fish = KitCommandPlan.profile(shell: URL(fileURLWithPath: "/opt/homebrew/bin/fish"), environment: [:], userHome: home)
-
-        #expect(zsh?.path == "/Users/someone/.config/zsh/.zprofile")
-        #expect(bashWithProfile?.path == "/Users/someone/.profile")
-        #expect(bash?.path == "/Users/someone/.bash_profile")
-        #expect(fish == nil)
-    }
-
-    @Test func aShellWithoutAKnownProfileAsksTheUserToAddLocalBin() throws {
+    @Test func aShellThatDoesntLookInLocalBinIsToldItGetsALineToAdd() throws {
         let mac = try FakeMac()
         defer { mac.remove() }
         let report = LoginShellReport(environment: mac.environment([]), places: mac.places)
 
-        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places, shell: URL(fileURLWithPath: "/opt/homebrew/bin/fish")))
+        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places))
 
+        #expect(plan.kind == .install)
         #expect(plan.steps == [.link(mac.places.link)])
-        #expect(plan.confirmationMessage(mac.places)
-            == "Kit links Kit for Mac’s kit in your shell. Then add ~/.local/bin to your shell’s PATH.")
+        #expect(plan.pathMissing)
+        #expect(plan.confirmationMessage(mac.places) == "Kit links Kit for Mac’s kit in ~/.local/bin. "
+            + "Your shell doesn’t look there yet, so Kit then shows the line to add to your shell profile.")
+        #expect(plan.confirmationLines(mac.places) == ["~/.local/bin/kit → ~/.kit/server/Current/…/kit"])
+    }
+
+    @Test func anotherKitOrKitsOwnLinkOffThePathHasNoAction() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
+        try FakeMac.executable(other, "#!/bin/sh\n")
+        let another = LoginShellReport(environment: mac.environment([other.deletingLastPathComponent()]), places: mac.places)
+        try FileManager.default.createDirectory(at: mac.places.localBin, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: mac.places.link, withDestinationURL: mac.places.target)
+        let offPath = LoginShellReport(environment: mac.environment([]), places: mac.places)
+
+        #expect(KitCommandPlan.make(for: another, places: mac.places) == nil)
+        #expect(offPath.command == .none)
+        #expect(KitCommandPlan.make(for: offPath, places: mac.places) == nil)
     }
 }
 
 struct KitCommandInstallerTests {
-    private let line = #"export PATH="$HOME/.local/bin:$PATH" # Added by Kit"#
-
-    @Test func switchingFromHomebrewRunsBrewWithTheLoginEnvironmentThenLinksAndAddsTheLine() async throws {
+    @Test func switchingFromHomebrewRunsBrewWithTheLoginEnvironmentThenLinks() async throws {
         let mac = try FakeMac()
         defer { mac.remove() }
         let formula = try mac.installFormula()
-        let profile = mac.userHome.appendingPathComponent(".zprofile")
-        try Data("eval \"$(/opt/homebrew/bin/brew shellenv)\"\n".utf8).write(to: profile)
         let report = LoginShellReport(environment: mac.environment([mac.brewPrefix.appendingPathComponent("bin")]),
                                       places: mac.places)
-        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places, shell: URL(fileURLWithPath: "/bin/zsh")))
+        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places))
 
         try await mac.installer().run(plan, environment: report.environment)
 
         #expect(mac.read(formula.log) == "uninstall akonwi/tap/kit\n")
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: mac.places.link.path) == mac.places.target.path)
-        #expect(mac.read(profile) == "eval \"$(/opt/homebrew/bin/brew shellenv)\"\n\(line)\n")
         let after = LoginShellReport(environment: mac.environment([mac.places.localBin, mac.brewPrefix.appendingPathComponent("bin")]),
                                      places: mac.places)
         #expect(after.command == .kits(mac.places.link))
@@ -324,60 +263,13 @@ struct KitCommandInstallerTests {
         let formula = try mac.installFormula(brewFails: true)
         let report = LoginShellReport(environment: mac.environment([mac.brewPrefix.appendingPathComponent("bin")]),
                                       places: mac.places)
-        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places, shell: URL(fileURLWithPath: "/bin/zsh")))
+        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places))
 
         await #expect(throws: KitCommandError.brewFailed(output: "Error: Permission denied @ apply2files - \(formula.kit.path)")) {
             try await mac.installer().run(plan, environment: report.environment)
         }
 
         #expect(!FileManager.default.fileExists(atPath: mac.places.link.path))
-        #expect(!FileManager.default.fileExists(atPath: mac.userHome.appendingPathComponent(".zprofile").path))
-    }
-
-    @Test func replacingAnotherKitMovesItToTheTrashAndLinksKitsInItsPlace() async throws {
-        let mac = try FakeMac()
-        defer { mac.remove() }
-        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
-        try FakeMac.executable(other, "#!/bin/sh\necho tarball\n")
-
-        try mac.installer().replace(other, identity: try #require(FileIdentity(other)))
-
-        #expect(mac.read(mac.trash.appendingPathComponent("kit")) == "#!/bin/sh\necho tarball\n")
-        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: other.path) == mac.places.target.path)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: other.deletingLastPathComponent().path) == ["kit"])
-    }
-
-    @Test func aKitThatChangedSinceTheUserConfirmedIsLeftAlone() throws {
-        let mac = try FakeMac()
-        defer { mac.remove() }
-        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
-        try FakeMac.executable(other, "#!/bin/sh\necho tarball\n")
-        let confirmed = try #require(FileIdentity(other))
-        try FileManager.default.removeItem(at: other)
-        try FakeMac.executable(other, "#!/bin/sh\necho newer\n")
-
-        #expect(throws: KitCommandError.failed("\(other.path) changed since you confirmed. Check again.")) {
-            try mac.installer().replace(other, identity: confirmed)
-        }
-
-        #expect(mac.read(other) == "#!/bin/sh\necho newer\n")
-        #expect(try FileManager.default.contentsOfDirectory(atPath: mac.trash.path).isEmpty)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: other.deletingLastPathComponent().path) == ["kit"])
-    }
-
-    @Test func aKitTheTrashRefusesGoesBackWhereItWas() throws {
-        let mac = try FakeMac()
-        defer { mac.remove() }
-        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
-        try FakeMac.executable(other, "#!/bin/sh\necho tarball\n")
-        var system = mac.system
-        system.trash = { _ in throw CocoaError(.fileWriteNoPermission) }
-        let installer = KitCommandInstaller(allowed: true, places: mac.places, system: system)
-
-        #expect(throws: KitCommandError.self) { try installer.replace(other, identity: try #require(FileIdentity(other))) }
-
-        #expect(mac.read(other) == "#!/bin/sh\necho tarball\n")
-        #expect(try FileManager.default.contentsOfDirectory(atPath: other.deletingLastPathComponent().path) == ["kit"])
     }
 
     @Test func theLinkReplacesOnlyALinkKitMade() throws {
@@ -398,70 +290,24 @@ struct KitCommandInstallerTests {
         #expect(mac.read(mac.places.link) == "mine")
     }
 
-    @Test func thePathLineIsAppendedOnceKeepingTheFilesEndingAndPermissions() throws {
-        let mac = try FakeMac()
-        defer { mac.remove() }
-        let profile = mac.userHome.appendingPathComponent(".zprofile")
-        try Data("export A=1".utf8).write(to: profile)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: profile.path)
-
-        try mac.installer().addPath(to: profile)
-        try mac.installer().addPath(to: profile)
-
-        #expect(mac.read(profile) == "export A=1\n\(line)\n")
-        #expect(try FileManager.default.attributesOfItem(atPath: profile.path)[.posixPermissions] as? Int == 0o600)
-    }
-
-    @Test func thePathLineKeepsWindowsLineEndingsAndAnEmptyFileGetsOnlyTheLine() {
-        #expect(KitCommandInstaller.appendingPathLine(to: Data("a\r\nb\r\n".utf8)) == Data("a\r\nb\r\n\(line)\r\n".utf8))
-        #expect(KitCommandInstaller.appendingPathLine(to: Data()) == Data("\(line)\n".utf8))
-        // The last line's ending wins in a file that mixes them.
-        #expect(KitCommandInstaller.appendingPathLine(to: Data("a\r\nb\nc".utf8)) == Data("a\r\nb\nc\n\(line)\n".utf8))
-        #expect(KitCommandInstaller.appendingPathLine(to: Data("a\nb\r\nc".utf8)) == Data("a\nb\r\nc\r\n\(line)\r\n".utf8))
-        #expect(KitCommandInstaller.appendingPathLine(to: Data("x\n  \(line)\n".utf8)) == nil)
-    }
-
-    @Test func aProfileThatIsALinkIsChangedWhereItLeads() throws {
-        let mac = try FakeMac()
-        defer { mac.remove() }
-        let dotfile = mac.root.appendingPathComponent("dotfiles/zprofile")
-        try FileManager.default.createDirectory(at: dotfile.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("export A=1\n".utf8).write(to: dotfile)
-        let profile = mac.userHome.appendingPathComponent(".zprofile")
-        try FileManager.default.createSymbolicLink(at: profile, withDestinationURL: dotfile)
-
-        try mac.installer().addPath(to: profile)
-
-        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: profile.path) == dotfile.path)
-        #expect(mac.read(dotfile) == "export A=1\n\(line)\n")
-    }
-
     @Test func aBuildThatMayNotChangeTheKitCommandChangesNothing() async throws {
         let mac = try FakeMac()
         defer { mac.remove() }
         let formula = try mac.installFormula()
-        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
-        try FakeMac.executable(other, "#!/bin/sh\n")
-        let profile = mac.userHome.appendingPathComponent(".zprofile")
         let installer = mac.installer(allowed: false)
         let report = LoginShellReport(environment: mac.environment([mac.brewPrefix.appendingPathComponent("bin")]),
                                       places: mac.places)
-        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places, shell: URL(fileURLWithPath: "/bin/zsh")))
+        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places))
 
         await #expect(throws: KitCommandError.notAllowed) { try await installer.run(plan, environment: report.environment) }
         await #expect(throws: KitCommandError.notAllowed) {
             try await installer.uninstallFormula(formula.brew, environment: report.environment, printed: { _ in })
         }
         #expect(throws: KitCommandError.notAllowed) { try installer.link(mac.places.link) }
-        #expect(throws: KitCommandError.notAllowed) { try installer.replace(other, identity: try #require(FileIdentity(other))) }
-        #expect(throws: KitCommandError.notAllowed) { try installer.addPath(to: profile) }
 
         #expect(!FileManager.default.fileExists(atPath: formula.log.path))
         #expect(FileManager.default.fileExists(atPath: formula.kit.path))
-        #expect(FileManager.default.fileExists(atPath: other.path))
-        #expect(try FileManager.default.contentsOfDirectory(atPath: mac.trash.path).isEmpty)
         #expect(!FileManager.default.fileExists(atPath: mac.places.localBin.path))
-        #expect(!FileManager.default.fileExists(atPath: profile.path))
     }
 }
 
@@ -501,9 +347,8 @@ struct SetUpKitCommandLineFlowTests {
         let server = KitServerModel(included: included, commands: InstalledKitServer(), defaults: defaults,
                                     idleCheckInterval: .seconds(3600))
         await server.refresh()
-        // Before: no kit, and ~/.local/bin isn't on PATH. After: the profile
-        // line puts it there.
-        let shell = ScriptedShell([mac.environment([]), mac.environment([mac.places.localBin])])
+        // ~/.local/bin is on PATH, but holds no kit until the install.
+        let shell = ScriptedShell([mac.environment([mac.places.localBin])])
         let model = SetUpKitModel(server: server, allowed: true, userHome: mac.userHome, shell: URL(fileURLWithPath: "/bin/zsh"),
                                   readShell: { shell.read() }, system: mac.system, defaults: defaults)
         await model.check()
@@ -516,8 +361,45 @@ struct SetUpKitCommandLineFlowTests {
         #expect(model.commandItem?.detail == "kit is Kit for Mac’s, checked in a new login shell")
         #expect(model.commandItem?.path == "~/.local/bin/kit")
         #expect(!model.open)
-        #expect(mac.read(mac.userHome.appendingPathComponent(".zprofile"))
-            == #"export PATH="$HOME/.local/bin:$PATH" # Added by Kit"# + "\n")
+    }
+
+    @Test func aShellThatDoesntLookInLocalBinGetsTheLineToAddUntilItDoes() async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let defaults = UserDefaults(suiteName: "SetUpKitCommandLineFlowTests-\(UUID().uuidString)")!
+        let included = IncludedKitServer(executable: mac.places.includedBundle.appendingPathComponent("Contents/MacOS/kit"),
+                                         version: "0.69.0", channel: nil, home: mac.kitHome)
+        let server = KitServerModel(included: included, commands: InstalledKitServer(), defaults: defaults,
+                                    idleCheckInterval: .seconds(3600))
+        await server.refresh()
+        // The shell doesn't look in ~/.local/bin before or right after the
+        // install, then does once the user adds the line.
+        let shell = ScriptedShell([mac.environment([]), mac.environment([]), mac.environment([]),
+                                   mac.environment([mac.places.localBin])])
+        let model = SetUpKitModel(server: server, allowed: true, userHome: mac.userHome, shell: URL(fileURLWithPath: "/bin/zsh"),
+                                  readShell: { shell.read() }, system: mac.system, defaults: defaults)
+        await model.check()
+
+        await model.perform(try #require(model.plan))
+
+        let item = try #require(model.commandItem)
+        #expect(item.mark == .open)
+        #expect(item.detail == "kit is linked in ~/.local/bin, which isn’t on your shell’s PATH")
+        #expect(item.path == "~/.local/bin/kit")
+        #expect(item.note == "Add this line to your shell profile, then check again:")
+        #expect(item.command == #"export PATH="$HOME/.local/bin:$PATH""#)
+        #expect(item.actions == [.copyCommand, .checkAgain])
+        #expect(model.plan == nil)
+        #expect(!FileManager.default.fileExists(atPath: mac.userHome.appendingPathComponent(".zprofile").path))
+
+        // Check Again before the line is added: still shown.
+        await model.check()
+        #expect(model.commandItem?.command == #"export PATH="$HOME/.local/bin:$PATH""#)
+
+        // After: done.
+        await model.check()
+        #expect(model.commandItem?.mark == .done)
+        #expect(shell.reads == 4)
     }
 
     @Test func aFailedStepShowsWhyAndChecksAgainWhenAsked() async throws {
@@ -540,7 +422,7 @@ struct SetUpKitCommandLineFlowTests {
 
         #expect(model.commandItem?.mark == .failed)
         #expect(model.commandItem?.title == "Kit couldn’t install the kit command")
-        #expect(model.commandItem?.detail == "~/.local/bin/kit already exists. Move it to the Trash, then check again.")
+        #expect(model.commandItem?.detail == "~/.local/bin/kit already exists. Remove it, then check again.")
         #expect(model.commandItem?.actions == [.checkAgain])
         #expect(mac.read(mac.places.link) == "mine")
     }
@@ -567,11 +449,9 @@ private final class InterferingRenames: @unchecked Sendable {
 }
 
 struct KitCommandRollbackTests {
-    private func installer(_ mac: FakeMac, _ renames: InterferingRenames,
-                           trash: (@Sendable (URL) throws -> Void)? = nil) -> KitCommandInstaller {
+    private func installer(_ mac: FakeMac, _ renames: InterferingRenames) -> KitCommandInstaller {
         var system = mac.system
         system.rename = { renames.rename($0, $1, $2) }
-        if let trash { system.trash = trash }
         return KitCommandInstaller(allowed: true, places: mac.places, system: system)
     }
 
@@ -643,39 +523,6 @@ struct KitCommandRollbackTests {
         #expect(mac.read(mac.places.localBin.appendingPathComponent(kept[0])) == "newer")
     }
 
-    @Test func aKitTheTrashRefusesThatCantGoBackStaysInTheHoldingFolder() throws {
-        let mac = try FakeMac()
-        defer { mac.remove() }
-        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
-        try FakeMac.executable(other, "#!/bin/sh\necho tarball\n")
-        // 1 swaps in the link, 2 moves the file to its own name, 3 would put it back.
-        let renames = InterferingRenames(failing: [3])
-
-        #expect(throws: KitCommandError.self) {
-            try installer(mac, renames, trash: { _ in throw CocoaError(.fileWriteNoPermission) })
-                .replace(other, identity: try #require(FileIdentity(other)))
-        }
-
-        let holding = try entries(other.deletingLastPathComponent()).filter { $0.hasPrefix(".kit-replace-") }
-        #expect(holding.count == 1)
-        #expect(mac.read(other.deletingLastPathComponent().appendingPathComponent(holding[0]).appendingPathComponent("kit"))
-            == "#!/bin/sh\necho tarball\n")
-    }
-
-    @Test func aProfileEditedDuringTheWriteKeepsTheEdit() throws {
-        let mac = try FakeMac()
-        defer { mac.remove() }
-        let profile = mac.userHome.appendingPathComponent(".zprofile")
-        try Data("export A=1\n".utf8).write(to: profile)
-        let renames = InterferingRenames(before: [1: { try? Data("export A=2\n".utf8).write(to: profile) }])
-
-        #expect(throws: KitCommandError.failed("~/.zprofile changed while Kit was editing it. Nothing changed. Check again.")) {
-            try installer(mac, renames).addPath(to: profile)
-        }
-
-        #expect(mac.read(profile) == "export A=2\n")
-        #expect(try entries(mac.userHome) == [".kit", ".zprofile"])
-    }
 }
 
 struct SetUpKitCommandItemTests {
@@ -685,7 +532,7 @@ struct SetUpKitCommandItemTests {
         let formula = try mac.installFormula()
         let report = LoginShellReport(environment: mac.environment([mac.brewPrefix.appendingPathComponent("bin")]),
                                       places: mac.places)
-        let plan = KitCommandPlan.make(for: report, places: mac.places, shell: URL(fileURLWithPath: "/bin/zsh"))
+        let plan = KitCommandPlan.make(for: report, places: mac.places)
 
         let item = SetUpKitCommandItem(.checked(report), places: mac.places, plan: plan)
 
@@ -694,5 +541,21 @@ struct SetUpKitCommandItemTests {
         #expect(item.path == formula.kit.path)
         #expect(item.note == "Terminals, including Kit’s, run this kit, which can fall behind Kit Server after an update.")
         #expect(item.actions == [.perform("Switch to Kit’s kit…")])
+    }
+
+    @Test func anotherKitIsNamedForTheUserToRemove() throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let other = mac.root.appendingPathComponent("usr-local/bin/kit")
+        try FakeMac.executable(other, "#!/bin/sh\n")
+        let report = LoginShellReport(environment: mac.environment([other.deletingLastPathComponent()]), places: mac.places)
+
+        let item = SetUpKitCommandItem(.checked(report), places: mac.places, plan: KitCommandPlan.make(for: report, places: mac.places))
+
+        #expect(item.mark == .open)
+        #expect(item.detail == "kit is a copy Kit for Mac didn’t install")
+        #expect(item.path == other.path)
+        #expect(item.note == "Remove it, then check again. Until then, terminals, including Kit’s, run it.")
+        #expect(item.actions == [.checkAgain])
     }
 }

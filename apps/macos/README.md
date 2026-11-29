@@ -53,7 +53,7 @@ channel's home and never in `~/.kit`
 On launch the bundle installs it there and starts that home's server under
 launchd when none runs; Settings › Servers restarts it. Kit Dev and channel
 builds never offer the Set up Kit checklist or **Install kit Command**, so
-they never change your `kit`, shell profile, Homebrew installation, or Trash;
+they never change your `kit` or Homebrew installation;
 only a release build serving `~/.kit` does. Building it needs Go,
 the pinned Ard on `PATH`, and Bun, as `apps/cli` does. To remove the server
 afterwards, run `kit server stop` with the channel's `KIT_HOME`.

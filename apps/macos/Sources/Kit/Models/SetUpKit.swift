@@ -113,7 +113,7 @@ struct SetUpKitCommandItem: Equatable {
     let detail: String
     /// The `kit` it found, in monospace.
     var path: String?
-    /// What that `kit` means for terminals.
+    /// What that `kit` means for terminals, or what the user does next.
     var note: String?
     /// What a command printed, in monospace.
     var output: String?
@@ -147,7 +147,6 @@ struct SetUpKitCommandItem: Equatable {
             mark = .failed
             title = switch plan.kind {
             case .switchFromHomebrew: "Kit couldn’t switch to its kit"
-            case .replace: "Kit couldn’t use its kit"
             case .install: "Kit couldn’t install the kit command"
             }
             detail = error.localizedDescription
@@ -162,13 +161,19 @@ struct SetUpKitCommandItem: Equatable {
                 detail = "kit is Homebrew’s formula"
                 note = Self.terminalsNote
             case .other:
-                detail = plan?.blocked != nil ? "Kit can’t replace this kit: its folder isn’t writable"
-                    : "kit is a copy Kit for Mac didn’t install"
-                note = Self.terminalsNote
+                detail = "kit is a copy Kit for Mac didn’t install"
+                note = "Remove it, then check again. Until then, terminals, including Kit’s, run it."
+                (actions, actionsBelow) = ([.checkAgain], true)
+            case .none where places.hasLink:
+                // Kit's link is there, but the shell doesn't look in
+                // ~/.local/bin; the user adds it to their profile.
+                path = places.abbreviated(places.link)
+                detail = "kit is linked in ~/.local/bin, which isn’t on your shell’s PATH"
+                note = "Add this line to your shell profile, then check again:"
+                command = KitCommandPlan.pathLine
+                (actions, actionsBelow) = ([.copyCommand, .checkAgain], true)
             case .none:
-                detail = Self.linkedOffPath(report, places: places)
-                    ? "kit is linked in ~/.local/bin, which isn’t on your shell’s PATH"
-                    : "Your shell has no kit command"
+                detail = "Your shell has no kit command"
             }
             (mark, title) = (.open, "Command line")
             if let plan { actions = [.perform(plan.actionTitle)] }
@@ -178,13 +183,6 @@ struct SetUpKitCommandItem: Equatable {
     /// Terminals, Kit's own tabs included, run the shell's `kit`, which
     /// Kit for Mac doesn't update (ADR 0076).
     static let terminalsNote = "Terminals, including Kit’s, run this kit, which can fall behind Kit Server after an update."
-
-    /// Whether Kit's link is in `~/.local/bin` but the shell doesn't look
-    /// there, as after adding the `PATH` line to a profile another resets.
-    private static func linkedOffPath(_ report: LoginShellReport, places: KitCommandPlaces) -> Bool {
-        !report.hasOnPath(places.localBin) && places.isKits(places.link)
-            && FileManager.default.fileExists(atPath: places.link.path)
-    }
 }
 
 /// The Set up Kit checklist: whether this Mac's server and the login
@@ -221,8 +219,6 @@ final class SetUpKitModel {
 
     @ObservationIgnored private let installer: KitCommandInstaller?
     @ObservationIgnored private let readShell: @Sendable () async throws -> [String: String]
-    @ObservationIgnored private let shell: URL
-    @ObservationIgnored private let writable: (URL) -> Bool
     @ObservationIgnored private let defaults: UserDefaults
     /// The Server item was open, so it stays in the checklist as it restarts.
     @ObservationIgnored private var serverWasOpen = false
@@ -232,7 +228,6 @@ final class SetUpKitModel {
     init(server: KitServerModel = .shared, allowed: Bool? = nil,
          userHome: URL = FileManager.default.homeDirectoryForCurrentUser, shell: URL = LoginShell.userShell,
          readShell: (@Sendable () async throws -> [String: String])? = nil, system: KitCommandSystem = .live,
-         writable: @escaping (URL) -> Bool = { FileManager.default.isWritableFile(atPath: $0.path) },
          defaults: UserDefaults = .standard) {
         self.server = server
         let allowed = allowed ?? SetUpKitPermission.allows(server.included)
@@ -242,8 +237,6 @@ final class SetUpKitModel {
         installer = places.map { KitCommandInstaller(allowed: allowed, places: $0, system: system) }
         let directory = userHome
         self.readShell = readShell ?? { try await LoginShell(shell: shell, directory: directory).read() }
-        self.shell = shell
-        self.writable = writable
         self.defaults = defaults
     }
 
@@ -263,7 +256,7 @@ final class SetUpKitModel {
     /// The action the Command line item offers, for what the shell found.
     var plan: KitCommandPlan? {
         guard allowed, let places, case .checked(let report) = commandLine else { return nil }
-        return KitCommandPlan.make(for: report, places: places, shell: shell, writable: writable)
+        return KitCommandPlan.make(for: report, places: places)
     }
 
     /// Whether the server runs Kit for Mac's installed version.

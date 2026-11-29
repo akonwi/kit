@@ -77,8 +77,7 @@ struct SetUpKitChecklist: View {
 }
 
 /// Asks before the Command line item's action, listing the command it
-/// runs, the link it makes, and the line it adds to which profile, then
-/// carries it out.
+/// runs and the link it makes, then carries it out.
 @MainActor
 func confirmAndPerform(_ model: SetUpKitModel) {
     guard let plan = model.plan, let places = model.places else { return }

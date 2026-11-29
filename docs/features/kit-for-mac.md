@@ -43,39 +43,34 @@ next launch.
 0.67.0, started by Homebrew's kit*. **Restart Now…** asks inside the item,
 with the sessions it would stop, then starts the app's version.
 
-**Command line** names the `kit` your shell finds and offers one action.
-Each asks first, in an alert that lists the command it runs, the link it
-makes, and the line it adds to which file:
+**Command line** names the `kit` your shell finds. Kit never edits your
+shell profile and never removes a file it didn't make; it only uninstalls
+Homebrew's formula and links `~/.local/bin/kit`, asking first in an alert
+that lists the command it runs and the link it makes:
 
-| What your shell runs | Action | What it changes |
-| --- | --- | --- |
-| Homebrew's `kit` formula | **Switch to Kit's kit…** | Runs `brew uninstall akonwi/tap/kit`, links `~/.local/bin/kit`, and adds the `PATH` line when needed |
-| Another copy, such as a release archive's `kit` | **Use Kit's kit…** | Moves that file to the Trash and links Kit's `kit` in its place |
-| Another copy in a folder Kit can't write | **Install kit Command…** | Links `~/.local/bin/kit` and adds the `PATH` line when needed |
-| No `kit` | **Install kit Command…** | The same |
+| What your shell runs | What Set up Kit offers |
+| --- | --- |
+| Homebrew's `kit` formula | **Switch to Kit's kit…** runs `brew uninstall akonwi/tap/kit` and links `~/.local/bin/kit` |
+| No `kit` | **Install kit Command…** links `~/.local/bin/kit` |
+| Another copy, such as a release archive's `kit` | Nothing; remove it yourself, then **Check Again** |
 
 **Kit › Install kit Command…** offers the same action while your shell's `kit`
 isn't the app's.
 
-Each link leads to `~/.kit/server/Current/Kit Server.app/Contents/MacOS/kit`,
-so it keeps working as the app updates. At `~/.local/bin/kit`, Kit replaces
-only a link it made. Another file there stays, and the item says so, unless
-it is the `kit` your shell runs and you chose **Use Kit's kit**.
+The link leads to `~/.kit/server/Current/Kit Server.app/Contents/MacOS/kit`,
+so it keeps working as the app updates. Kit replaces only a link it made;
+another file at `~/.local/bin/kit` stays, and the item says so.
 
-When `~/.local/bin` isn't on your login shell's `PATH`, Kit appends this line
-to `~/.zprofile` for zsh, or to the profile bash reads first
-(`~/.bash_profile`, `~/.bash_login`, or `~/.profile`):
+When `~/.local/bin` isn't on your login shell's `PATH`, the item shows this
+line to add to your shell profile, with **Copy Command** and **Check Again**:
 
 ```sh
-export PATH="$HOME/.local/bin:$PATH" # Added by Kit
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-It adds the line once and leaves the rest of the file as it was. For other
-shells, add `~/.local/bin` to `PATH` yourself. When Homebrew fails, the item
-shows its last lines of output and the command to run in a terminal.
-
-After an action, Kit checks again from a new login shell and shows the item
-as done, or why it still isn't.
+When Homebrew fails, the item shows its last lines of output and the command
+to run in a terminal. After an action, Kit checks again from a new login
+shell and shows the item as done, or why it still isn't.
 
 Terminals, Kit for Mac's terminal tabs included, run your login shell's
 `kit`. Until Set up Kit links Kit's, that is another `kit`, which can be too
@@ -83,13 +78,11 @@ old for Kit Server after an update that changes the protocol. Once it is
 done, every new terminal runs the `kit` that matches the server.
 
 Development and channel builds of Kit for Mac never show the checklist or
-change your `kit`, shell profile, Homebrew installation, or Trash.
+change your `kit` or Homebrew installation.
 
 ### Undoing it
 
-- Remove `~/.local/bin/kit`, and the line ending in `# Added by Kit` from
-  your profile.
-- A `kit` that **Use Kit's kit** replaced is in the Trash.
+- Remove `~/.local/bin/kit`, and the `PATH` line if you added it.
 - `brew install akonwi/tap/kit` reinstalls the formula. Remove
   `~/.local/bin/kit` first if it comes earlier on your `PATH`.
 

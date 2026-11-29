@@ -210,8 +210,7 @@ does not sign, notarize, tag, or publish an app.
    the included Kit version, protocol compatibility, manual
    install/update path, Cask status, and material limitations or skipped checks.
    While users may still move over from Homebrew's formula, say what Set up
-   Kit changes and how to undo it: the `~/.local/bin/kit` link, the profile
-   line ending in `# Added by Kit`, a `kit` it moved to the Trash, and
+   Kit changes and how to undo it: remove the `~/.local/bin/kit` link, and
    `brew install akonwi/tap/kit` to return to the formula.
    The app release is manual: supply the finalized notes to `gh release create`
    with `--notes-file`; no workflow reads a tracked app notes file. If committing
@@ -275,10 +274,12 @@ does not sign, notarize, tag, or publish an app.
      brings up the included version, running from
      `~/.kit/server/Versions` under launchd
      (`launchctl list | grep com.akonwi.kit.server`).
-   - **Switch to Kit's kit** lists `brew uninstall akonwi/tap/kit`, the
-     `~/.local/bin/kit` link, and the `PATH` line for `~/.zprofile`. Confirming
-     shows brew's output, uninstalls the formula, makes the link, and appends
-     the line once; the rest of `~/.zprofile` is unchanged.
+   - **Switch to Kit's kit** lists `brew uninstall akonwi/tap/kit` and the
+     `~/.local/bin/kit` link. Confirming shows brew's output, uninstalls the
+     formula, and makes the link; no shell profile changes.
+   - If the account's shell doesn't have `~/.local/bin` on `PATH`, the item
+     shows the `export PATH=…` line with **Copy Command**; after adding it to
+     the profile, **Check Again** turns the item done.
    - The item turns done from a new login shell, and `kit version` in a new
      terminal names the included CLI release.
    - Quitting and relaunching doesn't show the sheet again; the checklist is

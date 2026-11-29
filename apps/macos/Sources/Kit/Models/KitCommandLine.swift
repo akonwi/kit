@@ -1,8 +1,8 @@
 import Darwin
 import Foundation
 
-/// Whether this app may change the user's `kit` command, shell profile,
-/// Homebrew installation, or Trash (ADR 0076). Only a release of Kit for Mac
+/// Whether this app may change the user's `kit` command or Homebrew
+/// installation (ADR 0076). Only a release of Kit for Mac
 /// serving the default Kit home may; Kit Dev and channel builds never do.
 enum SetUpKitPermission {
     /// The release app's bundle identifier.
@@ -18,7 +18,7 @@ enum SetUpKitPermission {
 
 /// Where the `kit` command is installed, and where Kit for Mac's links lead.
 struct KitCommandPlaces: Equatable, Sendable {
-    /// The user's home directory, which holds `.local/bin` and shell profiles.
+    /// The user's home directory, which holds `.local/bin`.
     let userHome: URL
     /// The Kit home whose server `kit` runs.
     let home: URL
@@ -53,6 +53,10 @@ struct KitCommandPlaces: Equatable, Sendable {
 
     /// The link's destination as the confirmation shows it.
     var shortTarget: String { abbreviated(server.appendingPathComponent("Current")) + "/…/kit" }
+
+    /// Whether Kit's link is at `link`, even when the shell doesn't look in
+    /// `~/.local/bin`.
+    var hasLink: Bool { FileManager.default.fileExists(atPath: link.path) && isKits(link) }
 
     /// Whether `url` is Kit's own `kit`: in the home's server or Kit for
     /// Mac's, or a link that leads there.
@@ -139,13 +143,13 @@ struct LoginShellReport: Equatable, Sendable {
 }
 
 /// What one of the checklist's command line actions does, which its
-/// confirmation lists before anything changes.
+/// confirmation lists before anything changes. Kit never edits a shell
+/// profile: when `~/.local/bin` isn't on the shell's `PATH`, the user adds
+/// `pathLine` there.
 struct KitCommandPlan: Equatable, Sendable {
     enum Kind: Equatable, Sendable {
         /// Uninstalls Homebrew's formula, then links Kit's.
         case switchFromHomebrew
-        /// Moves another file to the Trash and links Kit's in its place.
-        case replace
         /// Links `~/.local/bin/kit`.
         case install
     }
@@ -153,70 +157,35 @@ struct KitCommandPlan: Equatable, Sendable {
     enum Step: Equatable, Sendable {
         /// `brew uninstall akonwi/tap/kit`.
         case uninstallFormula(brew: URL)
-        /// Moves the file, which must still be the one found, to the Trash
-        /// and links Kit's `kit` there.
-        case replace(URL, FileIdentity)
         /// Links Kit's `kit` here; the path must hold nothing, or a Kit link.
         case link(URL)
-        /// Appends the `PATH` line to the profile.
-        case addPath(profile: URL)
     }
 
     static let tap = "akonwi/tap"
     static let formula = "akonwi/tap/kit"
-    static let pathLine = #"export PATH="$HOME/.local/bin:$PATH" # Added by Kit"#
+    /// What puts `~/.local/bin` on the shell's `PATH`, for the user's profile.
+    static let pathLine = #"export PATH="$HOME/.local/bin:$PATH""#
 
     let kind: Kind
     let steps: [Step]
-    /// A `kit` this plan can't replace, because its folder isn't writable.
-    var blocked: URL?
-    /// The shell's profile is unknown, so the user adds `~/.local/bin` to
-    /// its `PATH`.
-    var profileUnknown = false
+    /// `~/.local/bin` isn't on the shell's `PATH`, so the user adds it.
+    var pathMissing = false
 
-    /// The plan for what `report` found, or nil when its `kit` is Kit's.
-    /// `writable` tells whether a folder can be changed.
-    static func make(for report: LoginShellReport, places: KitCommandPlaces, shell: URL,
-                     writable: (URL) -> Bool = { FileManager.default.isWritableFile(atPath: $0.path) }) -> KitCommandPlan? {
-        var pathSteps: [Step] = [.link(places.link)]
-        var profileUnknown = false
-        if !report.hasOnPath(places.localBin) {
-            if let profile = profile(shell: shell, environment: report.environment, userHome: places.userHome) {
-                pathSteps.append(.addPath(profile: profile))
-            } else {
-                profileUnknown = true
-            }
-        }
+    /// The plan for what `report` found, or nil when there is nothing Kit
+    /// does: the shell's `kit` is Kit's, is a copy the user removes, or is
+    /// missing only because `~/.local/bin`, where Kit's link is, isn't on
+    /// the shell's `PATH`.
+    static func make(for report: LoginShellReport, places: KitCommandPlaces) -> KitCommandPlan? {
+        let pathMissing = !report.hasOnPath(places.localBin)
         switch report.command {
-        case .kits:
+        case .kits, .other:
             return nil
         case .homebrew(_, let brew):
-            return KitCommandPlan(kind: .switchFromHomebrew, steps: [.uninstallFormula(brew: brew)] + pathSteps,
-                                  profileUnknown: profileUnknown)
-        case .other(let url):
-            if writable(url.deletingLastPathComponent()), let identity = FileIdentity(url) {
-                return KitCommandPlan(kind: .replace, steps: [.replace(url, identity)])
-            }
-            return KitCommandPlan(kind: .install, steps: pathSteps, blocked: url, profileUnknown: profileUnknown)
+            return KitCommandPlan(kind: .switchFromHomebrew, steps: [.uninstallFormula(brew: brew), .link(places.link)],
+                                  pathMissing: pathMissing)
         case .none:
-            return KitCommandPlan(kind: .install, steps: pathSteps, profileUnknown: profileUnknown)
-        }
-    }
-
-    /// The login profile `shell` reads, or nil for a shell other than zsh
-    /// or bash. Bash reads the first of its three profiles that exists, so a
-    /// new `.bash_profile` would hide an existing `.profile`.
-    static func profile(shell: URL, environment: [String: String], userHome: URL,
-                        exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) -> URL? {
-        switch shell.lastPathComponent {
-        case "zsh":
-            let directory = environment["ZDOTDIR"].flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : nil } ?? userHome
-            return directory.appendingPathComponent(".zprofile")
-        case "bash":
-            let profiles = [".bash_profile", ".bash_login", ".profile"].map { userHome.appendingPathComponent($0) }
-            return profiles.first(where: exists) ?? profiles[0]
-        default:
-            return nil
+            if places.hasLink { return nil }
+            return KitCommandPlan(kind: .install, steps: [.link(places.link)], pathMissing: pathMissing)
         }
     }
 
@@ -224,7 +193,6 @@ struct KitCommandPlan: Equatable, Sendable {
     var actionTitle: String {
         switch kind {
         case .switchFromHomebrew: "Switch to Kit’s kit…"
-        case .replace: "Use Kit’s kit…"
         case .install: "Install kit Command…"
         }
     }
@@ -233,7 +201,6 @@ struct KitCommandPlan: Equatable, Sendable {
     var workingTitle: String {
         switch kind {
         case .switchFromHomebrew: "Switching to Kit’s kit…"
-        case .replace: "Using Kit’s kit…"
         case .install: "Installing the kit command…"
         }
     }
@@ -242,7 +209,6 @@ struct KitCommandPlan: Equatable, Sendable {
     var confirmationTitle: String {
         switch kind {
         case .switchFromHomebrew: "Switch to Kit’s kit?"
-        case .replace: "Use Kit’s kit?"
         case .install: "Install kit Command?"
         }
     }
@@ -250,36 +216,26 @@ struct KitCommandPlan: Equatable, Sendable {
     var confirmationButton: String {
         switch kind {
         case .switchFromHomebrew: "Switch"
-        case .replace: "Use Kit’s kit"
         case .install: "Install"
         }
     }
 
     /// What the confirmation says the plan does.
     func confirmationMessage(_ places: KitCommandPlaces) -> String {
-        let profile = steps.lazy.compactMap { step -> URL? in
-            if case .addPath(let profile) = step { return profile }
-            return nil
-        }.first.map(places.abbreviated)
-        let addsLine = profile.map { ", and adds one line to \($0)" } ?? ""
         var message = switch kind {
-        case .switchFromHomebrew: "Kit uninstalls Homebrew’s formula, links Kit for Mac’s kit in your shell\(addsLine)."
-        case .replace: "Kit moves this kit to the Trash and links Kit for Mac’s kit in its place."
-        case .install: profile.map { "Kit links Kit for Mac’s kit in your shell and adds one line to \($0)." }
-            ?? "Kit links Kit for Mac’s kit in your shell."
+        case .switchFromHomebrew: "Kit uninstalls Homebrew’s formula and links Kit for Mac’s kit in ~/.local/bin."
+        case .install: "Kit links Kit for Mac’s kit in ~/.local/bin."
         }
-        if profileUnknown { message += " Then add ~/.local/bin to your shell’s PATH." }
+        if pathMissing { message += " Your shell doesn’t look there yet, so Kit then shows the line to add to your shell profile." }
         return message
     }
 
-    /// The commands, links, and profile line the plan makes, one per line.
+    /// The command and link the plan makes, one per line.
     func confirmationLines(_ places: KitCommandPlaces) -> [String] {
-        steps.flatMap { step -> [String] in
+        steps.map { step in
             switch step {
-            case .uninstallFormula: ["brew uninstall \(Self.formula)"]
-            case .replace(let url, _): ["\(places.abbreviated(url)) → Trash", "\(places.abbreviated(url)) → \(places.shortTarget)"]
-            case .link(let url): ["\(places.abbreviated(url)) → \(places.shortTarget)"]
-            case .addPath: [Self.pathLine]
+            case .uninstallFormula: "brew uninstall \(Self.formula)"
+            case .link(let url): "\(places.abbreviated(url)) → \(places.shortTarget)"
             }
         }
     }
@@ -312,21 +268,19 @@ enum KitCommandError: Error, Equatable, LocalizedError {
         switch self {
         case .notAllowed: "This build of Kit doesn’t change the kit command."
         case .brewFailed(let output): output
-        case .linkExists(let path): "\(path) already exists. Move it to the Trash, then check again."
+        case .linkExists(let path): "\(path) already exists. Remove it, then check again."
         case .failed(let message): message
         }
     }
 }
 
 /// What the actions do outside Kit's own files, so tests can stand in a
-/// fake `brew` and Trash.
+/// fake `brew`.
 struct KitCommandSystem: Sendable {
     /// Runs `brew` with its arguments and the login shell's environment,
     /// passing on what it prints, and returns its status and output.
     var brew: @Sendable (_ brew: URL, _ arguments: [String], _ environment: [String: String],
                          _ printed: @escaping @Sendable (String) -> Void) async throws -> (status: Int32, output: String)
-    /// Moves a file to the Trash.
-    var trash: @Sendable (URL) throws -> Void
     /// `renamex_np` with its flags; true when it succeeded.
     var rename: @Sendable (_ from: URL, _ to: URL, _ flags: Int32) -> Bool = { from, to, flags in
         renamex_np(from.path, to.path, UInt32(flags)) == 0
@@ -336,8 +290,7 @@ struct KitCommandSystem: Sendable {
         brew: { brew, arguments, environment, printed in
             let result = try await runProcess(brew, arguments, environment: environment, timeout: 600, output: printed)
             return (result.status, result.stdout + result.stderr)
-        },
-        trash: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) })
+        })
 }
 
 /// Carries out a confirmed plan. Every change it makes checks the
@@ -355,9 +308,7 @@ struct KitCommandInstaller: Sendable {
         for step in plan.steps {
             switch step {
             case .uninstallFormula(let brew): try await uninstallFormula(brew, environment: environment, printed: printed)
-            case .replace(let url, let identity): try replace(url, identity: identity)
             case .link(let url): try link(url)
-            case .addPath(let profile): try addPath(to: profile)
             }
         }
     }
@@ -416,111 +367,17 @@ struct KitCommandInstaller: Sendable {
         Self.remove(temporary, ifStill: existing)
     }
 
-    /// Moves the file at `url`, which must still be the one the user
-    /// confirmed, to the Trash and links Kit's `kit` in its place. The link
-    /// takes its place in one step, and the file goes back if it can't be
-    /// moved to the Trash.
-    func replace(_ url: URL, identity: FileIdentity) throws(KitCommandError) {
-        guard allowed else { throw .notAllowed }
-        let name = places.abbreviated(url)
-        guard FileIdentity(url) == identity else { throw .failed("\(name) changed since you confirmed. Check again.") }
-        let manager = FileManager.default
-        // A folder beside the file holds it on its way to the Trash, under
-        // its own name.
-        let holding = url.deletingLastPathComponent().appendingPathComponent(".kit-replace-\(UUID().uuidString)")
-        do {
-            try manager.createDirectory(at: holding, withIntermediateDirectories: false)
-        } catch {
-            throw .failed("Kit can’t write in \(places.abbreviated(url.deletingLastPathComponent())).")
-        }
-        let (swapped, ours) = try temporaryLink(at: holding.appendingPathComponent("link"))
-        guard system.rename(swapped, url, RENAME_SWAP) else {
-            let reason = String(cString: strerror(errno))
-            Self.remove(swapped, ifStill: ours)
-            rmdir(holding.path)
-            throw .failed("Kit couldn’t link \(name): \(reason)")
-        }
-        guard FileIdentity(swapped) == identity else {
-            throw putBack(swapped, at: url, ours: ours, holding: holding,
-                          because: "\(name) changed since you confirmed.")
-        }
-        let original = holding.appendingPathComponent(url.lastPathComponent)
-        guard system.rename(swapped, original, RENAME_EXCL) else {
-            throw putBack(swapped, at: url, ours: ours, holding: holding,
-                          because: "Kit couldn’t move \(name) to the Trash.")
-        }
-        do {
-            try system.trash(original)
-        } catch {
-            throw putBack(original, at: url, ours: ours, holding: holding,
-                          because: "Kit couldn’t move \(name) to the Trash: \(error.localizedDescription)")
-        }
-        rmdir(holding.path)
-    }
-
-    /// Appends the `PATH` line to `profile` unless it is already there. The
-    /// rest of the file, its line ending, and its permissions stay as they
-    /// were. The new file takes the old one's place in one step, and the
-    /// old one goes back if the profile changed while Kit wrote it. A
-    /// profile that is a link, as dotfile managers make, is changed where it
-    /// leads.
-    func addPath(to profile: URL) throws(KitCommandError) {
-        guard allowed else { throw .notAllowed }
-        let file = profile.resolvingSymlinksInPath()
-        let manager = FileManager.default
-        let name = places.abbreviated(profile)
-        let existing = FileIdentity(file)
-        var contents = Data()
-        var permissions = 0o644
-        if existing != nil {
-            do {
-                contents = try Data(contentsOf: file)
-                permissions = (try manager.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int) ?? permissions
-            } catch {
-                throw .failed("Kit couldn’t read \(name): \(error.localizedDescription)")
-            }
-        }
-        guard let updated = Self.appendingPathLine(to: contents) else { return }
-        let temporary = file.deletingLastPathComponent().appendingPathComponent(".\(file.lastPathComponent).kit-\(UUID().uuidString)")
-        guard manager.createFile(atPath: temporary.path, contents: updated, attributes: [.posixPermissions: permissions]),
-              let ours = FileIdentity(temporary) else {
-            throw .failed("Kit couldn’t write \(name).")
-        }
-        guard let existing else {
-            guard system.rename(temporary, file, RENAME_EXCL) else {
-                let code = errno
-                Self.remove(temporary, ifStill: ours)
-                throw code == EEXIST ? .failed("\(name) changed while Kit was editing it. Check again.")
-                    : .failed("Kit couldn’t write \(name): \(String(cString: strerror(code)))")
-            }
-            return
-        }
-        guard system.rename(temporary, file, RENAME_SWAP) else {
-            let reason = String(cString: strerror(errno))
-            Self.remove(temporary, ifStill: ours)
-            throw .failed("Kit couldn’t write \(name): \(reason)")
-        }
-        // What came out must be the file Kit read.
-        guard FileIdentity(temporary) == existing, (try? Data(contentsOf: temporary)) == contents else {
-            throw putBack(temporary, at: file, ours: ours, because: "\(name) changed while Kit was editing it.")
-        }
-        Self.remove(temporary, ifStill: existing)
-    }
-
     /// Swaps `displaced`, what Kit moved out of `url`, back into place,
-    /// then removes Kit's own item, `ours`, and the holding folder, only
-    /// once what came back out is confirmed to be it. Otherwise nothing is
-    /// removed, and the error says where Kit left what it moved; a leftover
-    /// Kit couldn't remove is named too.
-    private func putBack(_ displaced: URL, at url: URL, ours: FileIdentity, holding: URL? = nil,
-                         because reason: String) -> KitCommandError {
+    /// then removes Kit's own item, `ours`, only once what came back out is
+    /// confirmed to be it. Otherwise nothing is removed, and the error says
+    /// where Kit left what it moved; a leftover Kit couldn't remove is named
+    /// too.
+    private func putBack(_ displaced: URL, at url: URL, ours: FileIdentity, because reason: String) -> KitCommandError {
         guard system.rename(displaced, url, RENAME_SWAP), FileIdentity(displaced) == ours else {
-            return .failed(reason + " Kit couldn’t put it back, so it is in \(places.abbreviated(holding ?? displaced)).")
+            return .failed(reason + " Kit couldn’t put it back, so it is in \(places.abbreviated(displaced)).")
         }
-        var removed = Self.remove(displaced, ifStill: ours)
-        if removed, let holding { removed = rmdir(holding.path) == 0 }
-        guard removed else {
-            return .failed(reason + " Nothing changed, but Kit left \(places.abbreviated(holding ?? displaced)), which you can delete.")
+        guard Self.remove(displaced, ifStill: ours) else {
+            return .failed(reason + " Nothing changed, but Kit left \(places.abbreviated(displaced)), which you can delete.")
         }
         return .failed(reason + " Nothing changed. Check again.")
     }
@@ -532,22 +389,6 @@ struct KitCommandInstaller: Sendable {
     private static func remove(_ url: URL, ifStill identity: FileIdentity) -> Bool {
         guard FileIdentity(url) == identity else { return false }
         return unlink(url.path) == 0
-    }
-
-    /// `contents` with the `PATH` line appended, or nil when a line of it
-    /// already is. A file that doesn't end its last line gets one first.
-    static func appendingPathLine(to contents: Data) -> Data? {
-        let text = String(decoding: contents, as: UTF8.self)
-        let lines = text.split(omittingEmptySubsequences: true, whereSeparator: \.isNewline)
-        if lines.contains(where: { $0.trimmingCharacters(in: .whitespaces) == KitCommandPlan.pathLine }) { return nil }
-        // The last line break's ending, in bytes: "\r\n" is one Character
-        // in Swift.
-        let newline = UInt8(ascii: "\n")
-        let ending = contents.lastIndex(of: newline).map { $0 > contents.startIndex && contents[$0 - 1] == UInt8(ascii: "\r") }
-            == true ? "\r\n" : "\n"
-        var addition = contents.isEmpty || contents.last == newline ? "" : ending
-        addition += KitCommandPlan.pathLine + ending
-        return contents + Data(addition.utf8)
     }
 
     /// Whether the item at `url` is a link Kit made: one that leads into
