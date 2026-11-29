@@ -327,12 +327,17 @@ struct KitCommandInstaller: Sendable {
     }
 
     /// Whether Kit can link at `url`: nothing is there but a link Kit made,
-    /// and its folder exists and is writable or can be made.
+    /// and its folder exists and is writable or can be made: the nearest
+    /// item on its path that exists is a writable folder.
     func checkLink(_ url: URL) throws(KitCommandError) {
         if FileIdentity(url) != nil, !isKitsLink(url) { throw .linkExists(places.abbreviated(url)) }
         let manager = FileManager.default
         var folder = url.deletingLastPathComponent()
-        while !manager.fileExists(atPath: folder.path), folder.path != "/" { folder.deleteLastPathComponent() }
+        while FileIdentity(folder) == nil, folder.path != "/" { folder.deleteLastPathComponent() }
+        var isFolder: ObjCBool = false
+        guard manager.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
+            throw .failed("Kit can’t make \(places.abbreviated(url.deletingLastPathComponent())), since \(places.abbreviated(folder)) isn’t a folder.")
+        }
         guard manager.isWritableFile(atPath: folder.path) else {
             throw .failed("Kit can’t write in \(places.abbreviated(folder)).")
         }

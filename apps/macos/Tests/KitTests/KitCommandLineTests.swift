@@ -292,6 +292,24 @@ struct KitCommandInstallerTests {
         #expect(mac.read(mac.places.link) == "mine")
     }
 
+    @Test func aLinkWhoseFolderCantBeMadeStopsTheSwitchBeforeBrewRuns() async throws {
+        let mac = try FakeMac()
+        defer { mac.remove() }
+        let formula = try mac.installFormula()
+        // ~/.local is a file, so ~/.local/bin can't be made.
+        try Data("not a folder".utf8).write(to: mac.places.localBin.deletingLastPathComponent())
+        let report = LoginShellReport(environment: mac.environment([mac.brewPrefix.appendingPathComponent("bin")]),
+                                      places: mac.places)
+        let plan = try #require(KitCommandPlan.make(for: report, places: mac.places))
+
+        await #expect(throws: KitCommandError.failed("Kit can’t make ~/.local/bin, since ~/.local isn’t a folder.")) {
+            try await mac.installer().run(plan, environment: report.environment)
+        }
+
+        #expect(mac.read(formula.log) == nil)
+        #expect(FileManager.default.fileExists(atPath: formula.kit.path))
+    }
+
     @Test func aLinkThatFailsAfterBrewSaysTheFormulaIsGoneAndHowToGetItBack() async throws {
         let mac = try FakeMac()
         defer { mac.remove() }
