@@ -100,12 +100,11 @@ formula's link in place, and Set up Kit offers to switch. Homebrew adds the
 link only when it installs or reinstalls the cask, not when the app updates
 itself.
 
-Uninstalling, reinstalling, or upgrading the cask stops the server Kit for
-Mac installed, but only while no session is working or waiting on you, then
-removes `~/.kit/server` once nothing runs from it. Otherwise both stay, and
-Homebrew says to stop the server with `kit server stop` first. Sessions and
-settings in `~/.kit` stay, and the app installs its server again when it next
-launches.
+Upgrading, reinstalling, or uninstalling the cask leaves the running server
+alone. After an uninstall it keeps running from `~/.kit/server`, and the
+`~/.local/bin/kit` link keeps working. To remove them too, run
+`kit server stop`, then `brew uninstall --zap --cask kit-app`, and remove
+`~/.local/bin/kit`. Sessions and settings in `~/.kit` stay.
 
 Homebrew upgrades the cask with `brew upgrade --greedy`, and with a plain
 `brew upgrade` when the installed app is older than the cask, unless

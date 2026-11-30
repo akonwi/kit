@@ -16,8 +16,7 @@ The macOS app includes a published CLI release, so order matters: when `main`
 has CLI or protocol changes that no CLI release has, release the CLI first,
 then the app. The first app release with Kit Server needs a CLI release at
 least `MIN_KIT` (`apps/macos/script/include_kit.sh`): release CLI `v0.68.0`
-with the formula's Apple Silicon caveat, then the app, then the new cask,
-whose uninstall step needs that CLI's `kit server stop --if-idle --pid`. The
+with the formula's Apple Silicon caveat, then the app, then the new cask. The
 formula and cask shapes, and what happens when both are installed, are in
 [references/homebrew-kit-server.md](references/homebrew-kit-server.md).
 
@@ -310,15 +309,11 @@ does not sign, notarize, tag, or publish an app.
    the new cask from the local tap change:
    - `brew install --cask` while the formula is installed warns that it skips
      linking `bin/kit` and succeeds.
-   - `brew reinstall --cask akonwi/tap/kit-app` with a session working warns
-     and leaves the server and `~/.kit/server` running. When idle, it stops
-     the server Kit for Mac installed, removes `~/.kit/server` and nothing
-     else in `~/.kit`, links `bin/kit` once the formula is gone, and the
-     relaunched app installs and starts its server again.
-   - With the installed app older than the cask, a plain `brew upgrade`
-     upgrades the cask and runs the same step.
-   - With `Kit.app`'s `kit` removed or failing, `brew uninstall --cask` warns,
-     leaves the server alone, and still succeeds.
+   - `brew reinstall --cask akonwi/tap/kit-app` leaves the server running,
+     links `bin/kit` once the formula is gone, and the relaunched app keeps
+     using the server.
+   - `brew uninstall --zap --cask akonwi/tap/kit-app`, after `kit server
+     stop`, removes `~/.kit/server` and nothing else in `~/.kit`.
    Push the tap change only with authorization.
 9. Report the app version, full source commit and tag, checksum, validation
    (including waived or untested checks), GitHub Release URL, Cask commit and
