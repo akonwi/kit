@@ -46,9 +46,32 @@ struct SetUpKitModelTests {
         IncludedKitServer(executable: URL(fileURLWithPath: "/Applications/Kit.app/Contents/Helpers/Server.kit/Contents/MacOS/kit"),
                           version: "0.69.0", channel: nil, home: home)
     }
+    /// A Homebrew prefix with Kit's formula installed from its tap, so what
+    /// started the server doesn't depend on this Mac's Homebrew.
+    /// One per test process, so concurrent runs don't rewrite each other's
+    /// files; a setup failure stops the tests.
+    private static let homebrewPrefix: URL = {
+        let prefix = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SetUpKitModelTests-\(ProcessInfo.processInfo.processIdentifier)/homebrew")
+        let keg = prefix.appendingPathComponent("Cellar/kit/0.67.0")
+        let manager = FileManager.default
+        do {
+            try manager.createDirectory(at: keg.appendingPathComponent("bin"), withIntermediateDirectories: true)
+            try manager.createDirectory(at: prefix.appendingPathComponent("bin"), withIntermediateDirectories: true)
+            try Data("#!/bin/sh\n".utf8).write(to: keg.appendingPathComponent("bin/kit"))
+            try Data(#"{"source":{"tap":"akonwi/tap"}}"#.utf8).write(to: keg.appendingPathComponent("INSTALL_RECEIPT.json"))
+            try Data("#!/bin/sh\n".utf8).write(to: prefix.appendingPathComponent("bin/brew"))
+            for executable in [keg.appendingPathComponent("bin/kit"), prefix.appendingPathComponent("bin/brew")] {
+                try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+            }
+        } catch {
+            fatalError("Couldn't make a Homebrew prefix for SetUpKitModelTests: \(error)")
+        }
+        return prefix
+    }()
     private static let homebrews = KitServerStatus(
         kitVersion: "0.67.0", protocolVersion: 50, activity: .init(working: 2, waiting: 0), pid: 4242, installed: false,
-        executable: URL(fileURLWithPath: "/opt/homebrew/Cellar/kit/0.67.0/bin/kit"))
+        executable: homebrewPrefix.appendingPathComponent("Cellar/kit/0.67.0/bin/kit"))
     private static let kits = KitServerStatus(kitVersion: "0.69.0", protocolVersion: 52, activity: .init(working: 0, waiting: 0),
                                               pid: 4343, installed: true)
     /// A shell whose PATH finds no kit.
