@@ -24,7 +24,7 @@ app, and SSH hosts. Add, after `install`:
 
 ```ruby
   def caveats
-    return unless OS.mac? && Hardware::CPU.arm?
+    return if !OS.mac? || !Hardware::CPU.arm?
 
     <<~EOS
       On Apple Silicon Macs, Kit for Mac includes kit and Kit Server and keeps
