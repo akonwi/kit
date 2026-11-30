@@ -2,10 +2,13 @@
 # Sends, queues, and stops in one session in the app on a simulator, follows a
 # sent message and its reply, and holds still while the reader looks back, against
 # the server of an isolated Kit home that the app is already paired with (see
-# test_pairing.sh). This starts real turns, so the session's model must be
-# signed in on that server:
+# test_pairing.sh). This starts turns, so the server plays the stand-in model
+# in script/fixtures/composer_model.py instead of a real one, and the session
+# must use an OpenAI model:
 #
-#   KIT_HOME=/tmp/kit-ios-dev apps/ios/script/test_composer.sh "Survey the demo project" [simulator-udid]
+#   python3 apps/ios/script/fixtures/composer_model.py 60961 &
+#   OPENAI_API_KEY=stand-in OPENAI_BASE_URL=http://127.0.0.1:60961/v1/ kit server run ...
+#   KIT_HOME=/tmp/kit-ios-dev apps/ios/script/test_composer.sh "Composer demo" [simulator-udid]
 #
 # Screenshots of each composer state are kept in the result bundle.
 set -eu

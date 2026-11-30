@@ -2,8 +2,8 @@ import XCTest
 
 /// Sends, queues, and stops in a session on the paired server of an isolated
 /// Kit home; follows a sent message and its reply, and holds still while the
-/// reader looks back. Run by script/test_composer.sh, which names the session; the
-/// session's model must be signed in, since this starts real turns.
+/// reader looks back. Run by script/test_composer.sh, which names the session.
+/// The server plays the stand-in model in script/fixtures/composer_model.py.
 final class ComposerUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -24,12 +24,13 @@ final class ComposerUITests: XCTestCase {
         let composer = app.textFields["composer"].exists ? app.textFields["composer"] : app.textViews["composer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 15))
         let action = app.buttons["composer-action"]
-        XCTAssertTrue(action.waitForExistence(timeout: 15))
-        XCTAssertFalse(action.isEnabled, "Send should be grey with an empty draft")
+        // With nothing to send or stop, the button dictates.
+        XCTAssertTrue(app.buttons["dictate"].waitForExistence(timeout: 15), "Expected the mic with an empty draft")
         attach(app, "Idle")
 
         composer.tap()
         composer.typeText("Use bash to run `sleep 45`, then reply with the single word done.")
+        XCTAssertTrue(waitFor(action, label: "Send", timeout: 5), "Expected Send once there's text")
         XCTAssertTrue(action.isEnabled)
         attach(app, "Typing")
         action.tap()
@@ -53,12 +54,13 @@ final class ComposerUITests: XCTestCase {
         app.buttons["Clear"].tap()
         XCTAssertTrue(waitForAbsence(tray, timeout: 15), "Expected Clear to empty the queue")
         action.tap()
-        XCTAssertTrue(waitFor(action, label: "Send", timeout: 30), "Expected the run to stop")
+        XCTAssertTrue(waitForIdle(app, timeout: 30), "Expected the run to stop")
         attach(app, "Stopped")
     }
 
     /// Sending from partway up the transcript shows the message, and the
-    /// reply stays in view above the composer as it streams.
+    /// reply stays in view above the composer as it streams. The reply fits
+    /// on screen; a taller one shows from its top (see LongReplyUITests).
     @MainActor
     func testSendingShowsTheMessageAndReply() throws {
         guard let title = ProcessInfo.processInfo.environment["KIT_COMPOSER_SESSION"], !title.isEmpty else {
@@ -77,7 +79,7 @@ final class ComposerUITests: XCTestCase {
         attach(app, "Scrolled up")
 
         let mark = String(Int(Date().timeIntervalSince1970) % 100_000)
-        let prompt = "Write a bulleted list of the numbers 1 to 30, then a last line with the word end\(mark). No other text."
+        let prompt = "Write a bulleted list of the numbers 1 to 5, then a last line with the word end\(mark). No other text."
         composer.tap()
         composer.typeText(prompt)
         app.buttons["composer-action"].tap()
@@ -89,7 +91,7 @@ final class ComposerUITests: XCTestCase {
 
         let reply = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS %@", "end" + mark, "Write")).firstMatch
         XCTAssertTrue(reply.waitForExistence(timeout: 90), "Expected the reply")
-        XCTAssertTrue(waitFor(app.buttons["composer-action"], label: "Send", timeout: 60), "Expected the turn to end")
+        XCTAssertTrue(waitForIdle(app, timeout: 60), "Expected the turn to end")
         XCTAssertLessThanOrEqual(reply.frame.maxY, composer.frame.minY, "Expected the reply's end above the composer")
         attach(app, "Replied")
     }
@@ -113,13 +115,20 @@ final class ComposerUITests: XCTestCase {
         let action = app.buttons["composer-action"]
         let mark = String(Int(Date().timeIntervalSince1970) % 100_000)
 
-        // A short reply to read back to.
+        // Enough above it to scroll back through, then a short reply to
+        // read back to.
+        composer.tap()
+        composer.typeText("Write a bulleted list of the numbers 1 to 30.")
+        action.tap()
+        // The mic shows before the send too, so see the turn start first.
+        XCTAssertTrue(waitFor(action, label: "Stop", timeout: 30), "Expected the list's turn to start")
+        XCTAssertTrue(waitForIdle(app, timeout: 60), "Expected the list")
         composer.tap()
         composer.typeText("Reply with the single word anchor\(mark).")
         action.tap()
         let anchor = app.staticTexts.matching(NSPredicate(format: "label == %@", "anchor" + mark)).firstMatch
         XCTAssertTrue(anchor.waitForExistence(timeout: 60), "Expected the short reply")
-        XCTAssertTrue(waitFor(action, label: "Send", timeout: 30), "Expected the first turn to end")
+        XCTAssertTrue(waitForIdle(app, timeout: 30), "Expected the first turn to end")
 
         let prompt = "Use bash to run `sleep 15`, then write a bulleted list of the numbers 1 to 40."
         composer.typeText(prompt)
@@ -136,7 +145,7 @@ final class ComposerUITests: XCTestCase {
         XCTAssertTrue(anchor.isHittable, "Expected the short reply in view")
         let top = anchor.frame.minY
 
-        XCTAssertTrue(waitFor(action, label: "Send", timeout: 90), "Expected the turn to end")
+        XCTAssertTrue(waitForIdle(app, timeout: 90), "Expected the turn to end")
         XCTAssertTrue(anchor.isHittable, "Expected the short reply still in view")
         XCTAssertEqual(anchor.frame.minY, top, accuracy: 2, "Expected the short reply where the reader left it")
         attach(app, "After the reply")
@@ -145,6 +154,12 @@ final class ComposerUITests: XCTestCase {
     private func waitFor(_ element: XCUIElement, label: String, timeout: TimeInterval) -> Bool {
         let predicate = NSPredicate(format: "label == %@", label)
         return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: timeout) == .completed
+    }
+
+    /// Waits for the turn to end with an empty draft, when the button
+    /// dictates again.
+    private func waitForIdle(_ app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        app.buttons["dictate"].waitForExistence(timeout: timeout)
     }
 
     private func waitForAbsence(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
