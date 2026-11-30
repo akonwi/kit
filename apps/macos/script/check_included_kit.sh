@@ -5,6 +5,11 @@
 # "kit 0.68.0 (<commit>)", and answer `kit server --help`. With PROTOCOL, it
 # also runs a server in the foreground in a temporary Kit home and checks the
 # session protocol it reports. Nothing touches ~/.kit or launchd.
+#
+# A release kit inside a bundle installs that bundle into its Kit home first,
+# which only Kit's Developer ID signature passes. So until package_app.sh
+# signs it, an ad hoc signed release Server.kit is checked by running a copy
+# of the same kit outside the bundle; a signed one runs in place.
 set -euo pipefail
 [[ $# -eq 2 || $# -eq 3 ]] || { echo "usage: $0 APP EXPECTED_VERSION_LINE [PROTOCOL]" >&2; exit 2; }
 app="$1" expected="$2" protocol="${3:-}"
@@ -28,8 +33,17 @@ cleanup() {
 }
 trap cleanup EXIT
 export KIT_HOME="$scratch/home"
+run="$kit"
+release_version='^[0-9]+\.[0-9]+\.[0-9]+$'
+if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$server/Contents/Info.plist")" =~ $release_version &&
+      "$(codesign --display --verbose=2 "$server" 2>&1)" == *$'\nSignature=adhoc'* ]]; then
+  mkdir "$scratch/unbundled"
+  run="$scratch/unbundled/kit"
+  cp "$kit" "$run"
+  cmp -s "$kit" "$run" || { echo "Couldn't copy Server.kit's kit" >&2; exit 1; }
+fi
 # Capture the output before taking its first line, so no SIGPIPE ends kit.
-output="$("$kit" version)"
+output="$("$run" version)"
 if [[ "${output%%$'\n'*}" != "$expected" ]]; then
   printf 'Server.kit reports %s; want %s\n' "${output%%$'\n'*}" "$expected" >&2
   exit 1
@@ -39,14 +53,14 @@ if [[ -n "$reported" && "$reported" != "$KIT_HOME" ]]; then
   echo "Server.kit's kit ignores KIT_HOME: $reported" >&2
   exit 1
 fi
-"$kit" server --help >/dev/null
+"$run" server --help >/dev/null
 
 if [[ -n "$protocol" ]]; then
-  "$kit" server run --listen 127.0.0.1:0 >"$scratch/server.log" 2>&1 &
+  "$run" server run --listen 127.0.0.1:0 >"$scratch/server.log" 2>&1 &
   pid=$!
   status=""
   for _ in $(seq 1 120); do
-    if status="$("$kit" server status --json 2>/dev/null)"; then break; fi
+    if status="$("$run" server status --json 2>/dev/null)"; then break; fi
     kill -0 "$pid" 2>/dev/null || { cat "$scratch/server.log" >&2; echo "Server.kit's server exited" >&2; exit 1; }
     status=""
     sleep 0.5
