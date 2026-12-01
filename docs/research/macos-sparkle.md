@@ -36,7 +36,7 @@ signed or published for this page.
   Developer ID, notarized. From then on Sparkle updates it.
 - **Recommendation:** adopt Sparkle with a Kit-styled user driver, the feed at
   a stable HTTPS URL with the enclosure pointing at the existing GitHub Release
-  ZIP, no deltas at first. About 5–7 working days in four stages.
+  ZIP, no deltas at first, in four stages.
 
 ## 1. Kit's updater today
 
@@ -339,15 +339,15 @@ the enclosure on GitHub Releases, no deltas or channels at first. Record it in
 an ADR that amends ADR 0048 (the macOS section) and ADR 0076 (nested code).
 
 ```steps
-1. Spike and ADR (1–1.5 days): SwiftPM Sparkle, embed and sign in dev and package scripts, a local-feed update between two throwaway channel builds, and 0.24.0's updater installing a Sparkle build. Write the ADR.
-2. Kit-styled driver (2–3 days): SPUUserDriver behind AppUpdater's existing state, delete the installer and quit-install path, release-only Info.plist keys and the runtime guard, #228's in-app update for S15, xcodebuild tests.
-3. Release tooling (1–1.5 days): make_appcast.sh, sign_update fetch, package_app.sh allowlist, release skill steps and gates, update test script. The user creates the key.
-4. First Sparkle release (0.5–1 day): ship through GitHub Releases and the feed, verify on a separate account that 0.24.x moves over, then that the next release arrives through Sparkle.
+1. Spike and ADR: SwiftPM Sparkle, embed and sign in dev and package scripts, a local-feed update between two throwaway channel builds, and 0.24.0's updater installing a Sparkle build. Write the ADR.
+2. Kit-styled driver: a Developer ID signing and notarization trial first, then SPUUserDriver behind AppUpdater's existing state, delete the installer and quit-install path, the runtime guard, betas, xcodebuild tests.
+3. Release tooling: release-only Info.plist keys, make_appcast.sh, release skill steps and gates. The user creates the key. Stages 2 and 3 merge together, so releases never lack an updater.
+4. First Sparkle release: ship through GitHub Releases and the feed, verify on a separate account that 0.24.x moves over, then that the next release arrives through Sparkle.
 ```
 
-About 5–7 working days. Sparkle's standard UI instead of a custom driver saves
-1–2 days but brings windows that don't match Kit and loses the
-releases-since list in the update prompt.
+Sparkle's standard UI instead of a custom driver is less work, but it brings
+windows that don't match Kit and loses the releases-since list in the update
+prompt.
 
 ## Spike (2026-12-01)
 
@@ -448,5 +448,11 @@ The user chose:
   and in tag parsing. `CFBundleVersion` stays the commit count, which is what
   Sparkle compares.
 
-This adds about 1–1.5 days, mostly in stages 2 and 3, for a total of about
-6–8.5 working days.
+### Stage 2 decisions (2026-12-01)
+
+- **Background downloads.** Sparkle reports no progress for them, so the
+  chip stays hidden while one runs and appears as *Relaunch to update* when
+  it's ready. *Update available* and *Updating… N%* remain for a check from
+  the menu, and for an update Sparkle can't download on its own.
+- **#228** (S15 offering the in-app update) waits for a later change.
+- **Get beta updates** lives in Settings › General.

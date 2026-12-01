@@ -30,9 +30,11 @@ channel=sparkle-update-test
 home="$HOME/.local/state/kit/$channel/home"
 port=8768
 feed="http://127.0.0.1:$port/appcast.xml"
-# The test never reads or changes another Kit home: agent shells may carry
-# the production KIT_HOME.
-export KIT_HOME="$home"
+# The test never reads or changes another Kit home. Channel-bound builds read
+# KIT_DEV_HOME and ignore KIT_HOME, which agent shells inherit from the
+# production server; it's dropped anyway so nothing here can use it.
+unset KIT_HOME
+export KIT_DEV_HOME="$home"
 [[ ! -e "$home" ]] || { echo "$home exists; remove it (after kit server stop) first" >&2; exit 2; }
 if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then echo "port $port is in use" >&2; exit 2; fi
 
@@ -42,7 +44,7 @@ cleanup() {
   [[ -n "$server_pid" ]] && kill "$server_pid" 2>/dev/null || true
   pkill -f "^$work/.*/Contents/MacOS/Kit\$" 2>/dev/null || true
   local kit="$work/app/Kit Sparkle Test.app/Contents/Helpers/Server.kit/Contents/MacOS/kit"
-  if [[ -d "$home" && -x "$kit" ]]; then KIT_HOME="$home" "$kit" server stop >/dev/null 2>&1 || true; fi
+  if [[ -d "$home" && -x "$kit" ]]; then KIT_DEV_HOME="$home" "$kit" server stop >/dev/null 2>&1 || true; fi
   rm -rf "$home"
   rmdir "$(dirname "$home")" 2>/dev/null || true
   defaults delete "$id" >/dev/null 2>&1 || true
@@ -115,7 +117,7 @@ server_pid=$!
 sleep 1
 
 launch() { # app log
-  open -n -g -a "$1" --env KIT_HOME="$home" --stdout "$2" --stderr "$2"
+  open -n -g -a "$1" --env KIT_DEV_HOME="$home" --stdout "$2" --stderr "$2"
 }
 quit() { # app
   osascript -e "tell application id \"$id\" to quit" >/dev/null 2>&1 || true
@@ -152,7 +154,7 @@ expect "quarantine" none "$(xattr -p com.apple.quarantine "$v1" 2>/dev/null || e
 echo "Launching v2…" >&2
 launch "$v1" "$work/run2.log"
 wait_for "$work/run2.log" "cycle finished" 60 || true
-status="$(KIT_HOME="$home" "$v1/Contents/Helpers/Server.kit/Contents/MacOS/kit" server status --json 2>/dev/null || true)"
+status="$(KIT_DEV_HOME="$home" "$v1/Contents/Helpers/Server.kit/Contents/MacOS/kit" server status --json 2>/dev/null || true)"
 pid="$(sed -n 's/.*"pid": *\([0-9]*\).*/\1/p' <<<"$status")"
 running="$( [[ -n "$pid" ]] && ps -o comm= -p "$pid" || true)"
 expect "Kit Server runs from the home's installed versions" yes "$([[ "$running" == "$home/server/Versions/"* ]] && echo yes || echo "no ($running)")"
