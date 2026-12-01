@@ -1,6 +1,6 @@
 ---
 name: release
-description: Prepare and publish Kit CLI and/or native macOS app releases. Use when asked to release Kit, cut a CLI or macOS app release, publish a new version, or bump the package for release.
+description: Prepare and publish Kit CLI and/or native macOS app releases, and upload the iPhone app to TestFlight. Use when asked to release Kit, cut a CLI or macOS app release, publish a new version, bump the package for release, or push an iPhone build to TestFlight or its testers.
 ---
 
 # Release skill
@@ -19,6 +19,11 @@ least `MIN_KIT` (`apps/macos/script/include_kit.sh`): release CLI `v0.68.0`
 with the formula's Apple Silicon caveat, then the app, then the new cask. The
 formula and cask shapes, and what happens when both are installed, are in
 [references/homebrew-kit-server.md](references/homebrew-kit-server.md).
+
+The iPhone app ships through TestFlight, not GitHub, and has no version tag;
+see [iPhone app on TestFlight](#iphone-app-on-testflight). A build speaks one
+session protocol, so after a protocol change it ships with the CLI release
+that has that protocol, never before it.
 
 ## Go CLI release (`vX.Y.Z`)
 
@@ -324,3 +329,43 @@ does not sign, notarize, tag, or publish an app.
 9. Report the app version, full source commit and tag, checksum, validation
    (including waived or untested checks), GitHub Release URL, Cask commit and
    installation result. Keep CLI and app release outcomes distinct.
+
+## iPhone app on TestFlight
+
+`apps/ios/script/upload_testflight.sh` archives the Release app
+(`com.akonwi.kit.ios`) and uploads it; the build number is the UTC time,
+`YYYYMMDD.HHMM`. App Store Connect IDs, TestFlight groups and signing are in
+`~/.apple-developer/README.md`, and the `apple-developer-credentials` skill
+shows the `asc` commands. Uploading needs authorization; so does adding a
+build to the external group, which submits it for beta review.
+
+1. Pick the commit. Alongside a CLI release, use that release commit R;
+   otherwise, reviewed `main`. Check its `SessionProtocolVersion` against
+   the newest published CLI: if `main` is ahead, wait for the CLI release.
+   List the app changes since the last TestFlight build
+   (`git log <last-build-commit>..R -- apps/ios apps/apple`).
+2. Check the source you'll upload: the unit tests and the essential UI test
+   scripts against an isolated server built from it (`apps/ios/README.md`),
+   the distribution certificate and the "Kit iOS App Store" and "Kit iOS
+   Share App Store" profiles, and the key from `. ~/.apple-developer/env.sh`.
+   Known timing flakes rerun alone. To get ready before R exists, check the
+   candidate R will be made from; then confirm R changes nothing under
+   `apps/ios`, `apps/apple` or the protocol since it
+   (`git diff --stat <candidate> R -- apps/ios apps/apple internal/version`),
+   and rerun the checks if it does.
+3. Upload from a clean detached checkout of R, never a working branch:
+   ```sh
+   git worktree add --detach ../kit-worktrees/ios-release R
+   cd ../kit-worktrees/ios-release && . ~/.apple-developer/env.sh
+   apps/ios/script/upload_testflight.sh
+   ```
+4. Wait for processing (`asc builds list --app 6829863594 --limit 3`; App Store Connect shows
+   `20261130.0358` as `20261130.358`) until it's `VALID`. The internal group
+   gets it automatically.
+5. Set "What to Test" notes: what changed for someone using the app (or
+   "no app changes since <build>"), and the oldest Kit server it works with,
+   plus any feature that needs a newer one.
+6. Only when asked, add it to the external group (Private Testers, public
+   link); that submits it for beta review. Check the review state after.
+7. Remove the release worktree and its `.build` output, and report the build
+   number, processing and review state, the commit, and the groups it's in.
