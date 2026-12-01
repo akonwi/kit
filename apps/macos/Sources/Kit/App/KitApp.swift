@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         AppUpdater.shared.frontWindow = { windows.frontmost()?.window }
         AppUpdater.shared.start()
+        SparkleUpdater.shared.start()
         // Downloaded files from a run that didn't quit cleanly go now.
         Task.detached(priority: .utility) { _ = FileDownloadStore.shared }
     }

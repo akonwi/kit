@@ -75,6 +75,14 @@ for resource in "$BIN_DIR"/*.bundle; do
   rm -rf "$APP_BUNDLE/$(basename "$resource")"
 done
 cp "$BIN_DIR/Kit" "$APP_BUNDLE/Contents/MacOS/Kit"
+# Sparkle, the app's updater, loads from Contents/Frameworks. Kit is arm64
+# only and isn't sandboxed, so the framework is thinned and keeps no XPC
+# services, which only sandboxed apps use.
+rm -rf "$APP_BUNDLE/Contents/Frameworks"
+mkdir -p "$APP_BUNDLE/Contents/Frameworks"
+ditto --arch arm64 "$BIN_DIR/Sparkle.framework" "$APP_BUNDLE/Contents/Frameworks/Sparkle.framework"
+rm -rf "$APP_BUNDLE/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" \
+  "$APP_BUNDLE/Contents/Frameworks/Sparkle.framework/XPCServices"
 # libghostty finds xterm-ghostty and its shell integration in Contents/Resources.
 rm -rf "$APP_BUNDLE/Contents/Resources/terminfo" "$APP_BUNDLE/Contents/Resources/ghostty" "$APP_BUNDLE/Contents/Resources/Licenses"
 ditto "$APP_ROOT/Vendor/Ghostty/Resources" "$APP_BUNDLE/Contents/Resources"
@@ -100,6 +108,22 @@ commit_entry=""
 if [[ -n "$APP_COMMIT" ]]; then commit_entry="<key>KitSourceCommit</key><string>$APP_COMMIT</string>"; fi
 dev_home_entry=""
 if [[ -n "$DEV_HOME" ]]; then dev_home_entry="<key>KitDevHome</key><string>$DEV_HOME</string>"; fi
+# Sparkle reads no feed in Kit Dev or a channel's Kit Dev. Only a bundle with
+# an identity of its own may read a feed on this Mac, to test an update end
+# to end: KIT_MACOS_SPARKLE_FEED (http://127.0.0.1:PORT/appcast.xml) and
+# KIT_MACOS_SPARKLE_PUBLIC_KEY, the test key's public half.
+sparkle_entry=""
+if [[ -n "${KIT_MACOS_SPARKLE_FEED:-}" ]]; then
+  [[ "${KIT_MACOS_RELEASE_BUILD:-0}" != 1 && -n "${KIT_MACOS_BUNDLE_ID:-}" ]] || { echo "Only a test bundle (KIT_MACOS_BUNDLE_ID) reads a test feed" >&2; exit 2; }
+  [[ "$KIT_MACOS_SPARKLE_FEED" =~ ^http://(127\.0\.0\.1|localhost):[0-9]+/[A-Za-z0-9._/-]*$ ]] || { echo "A test feed is served from this Mac" >&2; exit 2; }
+  [[ "${KIT_MACOS_SPARKLE_PUBLIC_KEY:-}" =~ ^[A-Za-z0-9+/]{43}=$ ]] || { echo "KIT_MACOS_SPARKLE_PUBLIC_KEY must be a base64 Ed25519 public key" >&2; exit 2; }
+  sparkle_entry="<key>SUFeedURL</key><string>$KIT_MACOS_SPARKLE_FEED</string>
+<key>SUPublicEDKey</key><string>$KIT_MACOS_SPARKLE_PUBLIC_KEY</string>
+<key>SUEnableAutomaticChecks</key><true/>
+<key>SUAutomaticallyUpdate</key><true/>
+<key>SURequireSignedFeed</key><true/>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>"
+fi
 cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -111,6 +135,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
 <key>CFBundleVersion</key><string>$APP_BUILD</string>
 $commit_entry
 $dev_home_entry
+$sparkle_entry
 <key>CFBundleIconFile</key><string>$ICON_NAME</string>
 <key>CFBundleIconName</key><string>$ICON_NAME</string>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -152,6 +177,10 @@ fi
 # entitlements and the hardened runtime, which --deep would drop.
 for resource in "$APP_BUNDLE/Contents/Resources/"*.bundle; do
   [[ -d "$resource" ]] && codesign --force --sign - "$resource"
+done
+sparkle="$APP_BUNDLE/Contents/Frameworks/Sparkle.framework"
+for code in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"; do
+  codesign --force --sign - "$code"
 done
 codesign --force --sign - "$APP_BUNDLE"
 codesign --verify --deep --strict "$APP_BUNDLE"

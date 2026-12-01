@@ -13,7 +13,8 @@ let package = Package(
         .package(path: "Vendor/CodeEditSourceEditor"),
         .package(url: "https://github.com/CodeEditApp/CodeEditLanguages.git", exact: "0.1.20"),
         .package(url: "https://github.com/apple/swift-openapi-runtime.git", exact: "1.12.1"),
-        .package(url: "https://github.com/apple/swift-http-types.git", exact: "1.8.0")
+        .package(url: "https://github.com/apple/swift-http-types.git", exact: "1.8.0"),
+        .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.10.1")
     ],
     targets: [
         .executableTarget(name: "Kit", dependencies: [
@@ -33,9 +34,12 @@ let package = Package(
             .product(name: "KitTranscript", package: "KitShared"),
             .product(name: "KitHighlighting", package: "KitShared"),
             .product(name: "KitArdGrammar", package: "KitShared"),
-            .product(name: "KitDictation", package: "KitShared")
+            .product(name: "KitDictation", package: "KitShared"),
+            .product(name: "Sparkle", package: "Sparkle")
         ], resources: [.process("Resources")],
         linkerSettings: [
+            // Sparkle.framework is embedded in Contents/Frameworks.
+            .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),
             .linkedFramework("Carbon"),
             .linkedFramework("CoreText"),
             .linkedFramework("CoreVideo"),

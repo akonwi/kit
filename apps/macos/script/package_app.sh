@@ -105,12 +105,24 @@ fi
 [[ "$(ls -A "$app/Contents/Helpers")" == Server.kit ]] || { echo "Contents/Helpers holds more than Server.kit" >&2; exit 1; }
 [[ ! -e "$app/Contents/Resources/fixture.json" && ! -e "$app/Contents/Resources/workspace.json" ]]
 "$APP_ROOT/script/check_terminal_bundle.sh" "$app" "$staging/DerivedData/Build/Products/Release/Kit.dSYM"
-if [[ -n "$(find "$app/Contents" -type d \( -name '*.framework' -o -name '*.appex' -o -name '*.xpc' -o -name '*.app' -o -name '*.plugin' \) -print -quit)" ]]; then
+# Sparkle, the updater, is the only other nested code: its framework, the
+# Autoupdate installer and Updater.app, arm64 only and without XPC services.
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+sparkle_code=("$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle")
+sparkle_executables=("$sparkle/Versions/B/Sparkle" "$sparkle/Versions/B/Autoupdate"
+  "$sparkle/Versions/B/Updater.app/Contents/MacOS/Updater")
+[[ "$(ls -A "$app/Contents/Frameworks")" == Sparkle.framework ]] || { echo "Contents/Frameworks holds more than Sparkle.framework" >&2; exit 1; }
+nested="$(find "$app/Contents" -type d \( -name '*.framework' -o -name '*.appex' -o -name '*.xpc' -o -name '*.app' -o -name '*.plugin' \) -print | sort)"
+if [[ "$nested" != "$(printf '%s\n' "$sparkle" "$sparkle/Versions/B/Updater.app" | sort)" ]]; then
   echo "New nested code bundles require an explicit signing review" >&2
   exit 1
 fi
+for executable in "${sparkle_executables[@]}"; do
+  [[ "$(lipo -archs "$executable")" == arm64 ]] || { echo "Expected arm64 Sparkle code: ${executable#"$app"/}" >&2; exit 1; }
+done
 while IFS= read -r -d '' entry; do
   if [[ "$entry" != "$app/Contents/MacOS/Kit" && "$entry" != "$server/Contents/MacOS/kit" &&
+        " ${sparkle_executables[*]} " != *" $entry "* &&
         "$(file -b "$entry")" == *Mach-O* ]]; then
     echo "Unexpected nested Mach-O executable: ${entry#"$app"/}" >&2
     exit 1
@@ -144,6 +156,17 @@ while IFS= read -r -d '' bundle; do
     exit 1
   }
 done < <(find "$app/Contents/Resources" -type d -name '*.bundle' -print0)
+# Sparkle's code, inside out, with the app's identity and no entitlements.
+for code in "${sparkle_code[@]}"; do
+  codesign --force --options runtime --timestamp --sign "$identity" "$code"
+  codesign --verify --strict "$code"
+  code_signature="$(codesign --display --verbose=4 "$code" 2>&1)"
+  [[ "$code_signature" == *"TeamIdentifier=$expected_team"* && "$code_signature" == *"Authority=$identity"* &&
+     "$code_signature" == *"flags=0x10000(runtime)"* ]] || {
+    echo "Unexpected Sparkle signing identity or missing hardened runtime: ${code#"$app"/}" >&2
+    exit 1
+  }
+done
 codesign --force --options runtime --timestamp --entitlements "$APP_ROOT/Kit.entitlements" --sign "$identity" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 signature="$(codesign --display --verbose=4 "$app" 2>&1)"
