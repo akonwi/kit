@@ -279,16 +279,24 @@ func (result ReloadSessionResult) Validate() error {
 		}
 	}
 	for index, diagnostic := range result.Diagnostics {
-		if diagnostic.Severity != "info" && diagnostic.Severity != "warning" {
-			return fmt.Errorf("reload diagnostic %d has invalid severity %q", index, diagnostic.Severity)
+		if err := diagnostic.Validate(); err != nil {
+			return fmt.Errorf("reload diagnostic %d: %w", index, err)
 		}
-		if !validProtocolText(diagnostic.Code, 128) || strings.TrimSpace(diagnostic.Code) != diagnostic.Code ||
-			!validProtocolText(diagnostic.Message, 4096) || strings.TrimSpace(diagnostic.Message) == "" {
-			return fmt.Errorf("reload diagnostic %d has invalid code or message", index)
-		}
-		if err := diagnostic.Source.validate(); err != nil {
-			return fmt.Errorf("reload diagnostic %d source: %w", index, err)
-		}
+	}
+	return nil
+}
+
+// Validate checks one prompt diagnostic crossing a transport boundary.
+func (diagnostic PromptDiagnostic) Validate() error {
+	if diagnostic.Severity != "info" && diagnostic.Severity != "warning" {
+		return fmt.Errorf("invalid severity %q", diagnostic.Severity)
+	}
+	if !validProtocolText(diagnostic.Code, 128) || strings.TrimSpace(diagnostic.Code) != diagnostic.Code ||
+		!validProtocolText(diagnostic.Message, 4096) || strings.TrimSpace(diagnostic.Message) == "" {
+		return fmt.Errorf("invalid code or message")
+	}
+	if err := diagnostic.Source.validate(); err != nil {
+		return fmt.Errorf("source: %w", err)
 	}
 	return nil
 }

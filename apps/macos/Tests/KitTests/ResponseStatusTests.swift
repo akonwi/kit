@@ -9,6 +9,8 @@ private final class StatusResponse: URLProtocol, @unchecked Sendable {
         let status: Int
         let body: String
         var type = "application/json"
+        /// A request that fails before any response, as when the server can't be reached.
+        static let unreachable = Reply(status: 0, body: "")
     }
     struct Request {
         let line: String
@@ -41,6 +43,10 @@ private final class StatusResponse: URLProtocol, @unchecked Sendable {
         Self.seen[url.port!, default: []].append(Request(line: line, body: body))
         Self.lock.unlock()
         let reply = script?(line) ?? Reply(status: 500, body: #"{"error":{"code":"internal","message":"No script."}}"#)
+        if reply.status == Reply.unreachable.status {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+            return
+        }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil,
             headerFields: ["Content-Type": reply.type])!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(reply.body.utf8))
@@ -98,6 +104,94 @@ struct ResponseStatusTests {
         let activity = await status { _ = try await client.sessionActivity() }
         #expect(sessions == 401)
         #expect(activity == 401)
+    }
+}
+
+/// Every operation reports a status the server refused it with, rather than
+/// a broken answer, so callers can say what happened.
+struct RefusedOperationStatusTests {
+    private let session = "session_test"
+    private let instance = "clientplugin_" + String(repeating: "a", count: 32)
+
+    @Test func everyOperationTheServerRefusesKeepsItsStatus() async throws {
+        let client = try client(19831) { _ in .init(status: 409, body: refusal("conflict")) }
+        let id = session
+        let instance = instance
+        let operations: [(String, () async throws -> Void)] = [
+            ("createPairing", { _ = try await client.createPairing() }),
+            ("annotations", { _ = try await client.annotations(id) }),
+            ("deleteAnnotation", { try await client.deleteAnnotation(id, id: 7) }),
+            ("forkSession", { _ = try await client.forkSession(id, input: .init(name: nil, prompt: nil)) }),
+            ("renameSession", { _ = try await client.renameSession(id, name: "Renamed") }),
+            ("sendSubagent", { _ = try await client.sendSubagent(id, agent: "reviewer", conversation: nil, message: "Review") }),
+            ("startBash", { _ = try await client.startBash(id, input: .init(executionId: "bash_1", command: "ls", excludeFromContext: false)) }),
+            ("bash", { _ = try await client.bash(id, id: "bash_1") }),
+            ("abortBash", { try await client.abortBash(id, id: "bash_1") }),
+            ("submitPromptCommand", { _ = try await client.submitPromptCommand(id, input: .init(name: "review", args: nil)) }),
+            ("compactSession", { _ = try await client.compactSession(id, input: .init(operationId: "compact_1")) }),
+            ("reloadSession", { _ = try await client.reloadSession(id) }),
+            ("models", { _ = try await client.models() }),
+            ("refreshModels", { _ = try await client.refreshModels() }),
+            ("configure", { _ = try await client.configure(id, input: .init(expectedRevision: 1, model: "m", thinkingLevel: nil)) }),
+            ("fileIndex", { _ = try await client.fileIndex(id, refresh: false) }),
+            ("respond", { try await client.respond(id, input: .init(requestId: "interaction_1", cancelled: true, confirmed: nil,
+                                                                     value: nil, selectedOptionId: nil, answers: nil)) }),
+            ("submit", { _ = try await client.submit(id, input: .init(text: "Hello", attachmentIds: [], annotationIds: nil)) }),
+            ("restoreFollowUps", { _ = try await client.restoreFollowUps(id) }),
+            ("promoteFollowUps", { _ = try await client.promoteFollowUps(id) }),
+            ("abort", { try await client.abort(id, turn: "turn_1") }),
+            ("messageHistory", { _ = try await client.messageHistory(id, before: nil) }),
+            ("bashHistory", { _ = try await client.bashHistory(id, before: nil, limit: 10) }),
+            ("attachClientPlugin", { try await client.attachClientPlugin(session: id, instance: instance, input: BrowserAgentPlugin.declaration) }),
+            ("detachClientPlugin", { try await client.detachClientPlugin(session: id, instance: instance) }),
+            ("completeClientPluginCall", { try await client.completeClientPluginCall(session: id, instance: instance,
+                call: "clientcall_" + String(repeating: "b", count: 32), result: .init(content: nil, details: nil, error: "Failed")) }),
+        ]
+        var statuses: [String: Int?] = [:]
+        for (name, operation) in operations { statuses[name] = await status(operation) }
+        #expect(statuses == Dictionary(uniqueKeysWithValues: operations.map { ($0.0, 409) }))
+    }
+}
+
+/// A reload reports why it failed, not a discovery problem.
+@MainActor struct ReloadFailureTests {
+    @Test func aReloadThatNeverReachedTheServerKeepsTheTransportFailure() async throws {
+        let client = try client(19836) { _ in .unreachable }
+        do {
+            _ = try await client.reloadSession("session_test")
+            Issue.record("Expected the transport failure")
+        } catch {
+            // The generated client's error, which this file can't name
+            // beside Kit's ClientError, carries the transport's own error.
+            let underlying = Mirror(reflecting: error).children.first { $0.label == "underlyingError" }?.value
+            #expect((underlying as? URLError)?.code == .cannotConnectToHost)
+        }
+    }
+
+    private func reload(_ port: Int, _ reply: StatusResponse.Reply) async throws -> String? {
+        let client = try client(port) { _ in reply }
+        let operation = SessionReloadOperation()
+        await operation.perform(session: "session_test", client: client) {}
+        return operation.error
+    }
+
+    @Test func aReloadRefusedWhileTheSessionIsBusySaysSo() async throws {
+        #expect(try await reload(19832, .init(status: 409, body: refusal("conflict")))
+                == "The session is busy. Reload again when its current work finishes.")
+    }
+
+    @Test func aReloadTheServerFailedReportsItsStatus() async throws {
+        #expect(try await reload(19833, .init(status: 500, body: refusal("internal"))) == "Server request failed (HTTP 500).")
+    }
+
+    @Test func aReloadRefusedForTheProtocolSaysTheVersionsDiffer() async throws {
+        #expect(try await reload(19834, .init(status: 426, body: refusal("protocol_mismatch")))
+                == "The server runs an incompatible Kit version. Update the app or the server so they match.")
+    }
+
+    @Test func aReloadResultTheAppRejectsSaysTheResponseWasUnexpected() async throws {
+        let empty = #"{"sessionId":"session_test","eventStreamId":"stream_test","sources":[]}"#
+        #expect(try await reload(19835, .init(status: 200, body: empty)) == "The server’s response didn’t match what this app expected.")
     }
 }
 

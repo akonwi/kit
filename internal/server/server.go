@@ -472,6 +472,7 @@ func Run(ctx context.Context, options RunOptions) error {
 		sessions: runtimeSessionService{
 			manager: sessionManager, defaults: defaults, availableProviders: providerAvailability, modelContextWindow: modelContextWindow, fileIndexes: fileIndexes,
 			workspaces: workspaceService, diffs: diffService, annotations: annotationService, annotationCursorKey: []byte(token), subagents: subagents, subagentTools: subagentTools, attachments: attachmentStore,
+			logger: logger,
 		},
 		attachments: runtimeAttachmentService{manager: sessionManager, store: attachmentStore},
 		providers:   providerAvailability,

@@ -34,6 +34,7 @@ public final class SessionReloadOperation {
         result = nil; error = nil; refreshError = nil
         defer { pending = false }
         do { result = try await client.reloadSession(session) }
+        catch ClientError.http(409) { self.error = "The session is busy. Reload again when its current work finishes." }
         catch { self.error = error.localizedDescription }
         await refreshState(refresh)
     }

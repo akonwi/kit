@@ -4,6 +4,8 @@ package session
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -143,6 +145,27 @@ func TestRuntimeBundleReportsMCPConfigurationDiagnostics(t *testing.T) {
 	}
 	if !strings.Contains(found.Message, `set "command" for a stdio server`) {
 		t.Errorf("message = %q, want the loader's actionable text", found.Message)
+	}
+	// MCP diagnostics join the prompt's after composition, so they must
+	// carry their whole source themselves (akonwi/kit#300).
+	path := filepath.Join(cwd, ".mcp.json")
+	digest := sha256.Sum256([]byte(path))
+	want := systemprompt.Source{SectionID: "kit.mcp", ID: "mcp-config:" + hex.EncodeToString(digest[:]), Kind: systemprompt.SectionFeature, Path: path}
+	if found.Source != want {
+		t.Errorf("source = %+v, want %+v", found.Source, want)
+	}
+}
+
+// A setup failure has no configuration file, so it is attributed to the MCP
+// feature, with its message made safe for the wire.
+func TestMCPDiagnosticWithoutAFileNamesTheFeature(t *testing.T) {
+	got := mcpDiagnostic("  launch failed\x00\n", "")
+	want := systemprompt.Diagnostic{
+		Severity: systemprompt.DiagnosticWarning, Code: "mcp.configuration", Message: "launch failed\uFFFD",
+		Source: systemprompt.Source{SectionID: "kit.mcp", ID: "kit.mcp", Kind: systemprompt.SectionFeature},
+	}
+	if got != want {
+		t.Fatalf("diagnostic = %+v, want %+v", got, want)
 	}
 }
 

@@ -359,7 +359,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     /// server says it is served at.
     public func createPairing() async throws -> PairingCode {
         let output = try await generatedOperation { try await api.createPairing(headers: .init(xKitInstanceID: instance)) }
-        guard case .created(let response) = output else { throw ClientError.invalidPayload }
+        guard case .created(let response) = output else { throw Self.statusFailure(output) }
         let code = try response.body.json
         guard PairingLink.validCode(code.code), let expires = PairingCode.date(code.expiresAt) else { throw ClientError.invalidPayload }
         let urls = (code.urls ?? []).filter { SavedServer.canonicalURL($0) != nil }
@@ -637,8 +637,8 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         guard Self.validScratchpadSession(id), let version = Operations.ListAnnotations.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw ClientError.invalidPayload }
         var result: [FileAnnotation] = []; var cursor: String?; var seen = Set<String>()
         repeat {
-            let output = try await api.listAnnotations(path: .init(sessionID: id), query: .init(cursor: cursor, pageSize: 100), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version))
-            guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+            let output = try await generatedOperation { try await api.listAnnotations(path: .init(sessionID: id), query: .init(cursor: cursor, pageSize: 100), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version)) }
+            guard case let .ok(response) = output else { throw Self.statusFailure(output) }
             let page: WireAnnotationPage = try generated(try response.body.json, as: WireAnnotationPage.self)
             guard page.sessionId == id, let entries = page.entries, entries.count <= 100 else { throw ClientError.invalidPayload }
             for entry in entries { let value = try FileAnnotation(entry, session: id); guard value.id > (result.last?.id ?? 0), result.count < 128 else { throw ClientError.invalidPayload }; result.append(value) }
@@ -694,8 +694,8 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
 
     public func deleteAnnotation(_ id: String, id annotationID: UInt64) async throws {
         guard Self.validScratchpadSession(id), annotationID > 0, annotationID <= UInt64(Int.max), let version = Operations.DeleteAnnotation.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw ClientError.invalidPayload }
-        let output = try await api.deleteAnnotation(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(.init(annotationId: Int(annotationID))))
-        guard case .noContent = output else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.deleteAnnotation(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(.init(annotationId: Int(annotationID)))) }
+        guard case .noContent = output else { throw Self.statusFailure(output) }
     }
 
     public func deleteSession(_ id: String) async throws {
@@ -713,8 +713,8 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     public func forkSession(_ id: String, input: WireForkSessionInput) async throws -> ForkedSession {
         guard Self.validScratchpadSession(id), let version = Operations.ForkSession.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw MutationNotSent(reason: "The source session identity is invalid.") }
         let body: Components.Schemas.ForkSessionInput = try generated(input, as: Components.Schemas.ForkSessionInput.self)
-        let output = try await api.forkSession(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(body))
-        guard case let .created(response) = output else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.forkSession(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(body)) }
+        guard case let .created(response) = output else { throw Self.statusFailure(output) }
         let result: WireForkSessionResult = try response.body.json
         let record = result.session
         guard record.id != id, record.parentSessionId == id, record.temporary != true,
@@ -729,8 +729,8 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     public func renameSession(_ id: String, name: String) async throws -> SessionExcerpt {
         guard Self.validScratchpadSession(id), let name = SessionName.normalized(name), let version = Operations.RenameSession.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw MutationNotSent(reason: "Enter a valid session name of at most 256 bytes.") }
         let body: Components.Schemas.RenameSessionInput = try generated(WireRenameSessionInput(name: name), as: Components.Schemas.RenameSessionInput.self)
-        let output = try await api.renameSession(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(body))
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.renameSession(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(body)) }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let record: WireSessionInfo = try generated(try response.body.json, as: WireSessionInfo.self)
         guard record.id == id, record.name == name else { throw ClientError.invalidPayload }
         return try SessionProjection.summary(record)
@@ -827,8 +827,8 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         let input = WireSubagentOperationInput(action: .init(rawValue: conversation == nil ? "start" : "message")!, agent: conversation == nil ? agent : nil,
             message: message, conversationId: conversation, taskId: nil, timeoutMs: nil, generation: nil)
         let body: Components.Schemas.SubagentOperationInput = try generated(input, as: Components.Schemas.SubagentOperationInput.self)
-        let output = try await api.operateSubagent(path: .init(sessionID: session), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52), body: .json(body))
-        guard case let .accepted(response) = output else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.operateSubagent(path: .init(sessionID: session), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52), body: .json(body)) }
+        guard case let .accepted(response) = output else { throw Self.statusFailure(output) }
         let result: WireSubagentOperationResult = try generated(try response.body.json, as: WireSubagentOperationResult.self)
         return try SubagentReceipt(result, agent: agent, conversation: conversation)
     }
@@ -837,23 +837,23 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         guard input.executionId.hasPrefix("bash_"), !input.command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               input.command.utf8.count <= 64 * 1024, !input.command.contains("\0") else { throw MutationNotSent(reason: "Invalid shell command.") }
         let body: Components.Schemas.BashExecutionInput = try generated(input, as: Components.Schemas.BashExecutionInput.self)
-        let output = try await api.startBash(path: .init(sessionID: session), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52), body: .json(body))
-        guard case let .accepted(response) = output else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.startBash(path: .init(sessionID: session), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52), body: .json(body)) }
+        guard case let .accepted(response) = output else { throw Self.statusFailure(output) }
         let wire: WireBashExecution = try generated(try response.body.json, as: WireBashExecution.self)
         guard wire.id == input.executionId, wire.command == input.command,
               (wire.excludeFromContext == true) == (input.excludeFromContext == true) else { throw ClientError.invalidPayload }
         return try BashExecution(wire, session: session)
     }
     public func bash(_ session: String, id: String) async throws -> BashExecution {
-        let output = try await api.getBash(path: .init(sessionID: session, executionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52))
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.getBash(path: .init(sessionID: session, executionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let wire: WireBashExecution = try generated(try response.body.json, as: WireBashExecution.self)
         guard wire.id == id else { throw ClientError.invalidPayload }
         return try BashExecution(wire, session: session)
     }
     public func abortBash(_ session: String, id: String) async throws {
-        let output = try await api.abortBash(path: .init(sessionID: session, executionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52))
-        guard case let .accepted(response) = output else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.abortBash(path: .init(sessionID: session, executionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
+        guard case let .accepted(response) = output else { throw Self.statusFailure(output) }
         let reply: [String: Bool] = try generated(try response.body.json, as: [String: Bool].self)
         guard reply["aborting"] == true else { throw ClientError.invalidPayload }
     }
@@ -1039,7 +1039,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         guard let version = Operations.SubmitPromptCommand.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw ClientError.incompatible }
         let body: Components.Schemas.PromptCommandInput = try generated(input, as: Components.Schemas.PromptCommandInput.self)
         let output = try await generatedOperation { try await api.submitPromptCommand(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(body)) }
-        guard case let .accepted(response) = output else { throw ClientError.invalidPayload }
+        guard case let .accepted(response) = output else { throw Self.statusFailure(output) }
         let result: WirePromptSubmission = try generated(try response.body.json, as: WirePromptSubmission.self)
         _ = try FollowUpState(result.queue)
         guard result.queued ? (result.reservation == nil && result.queue.count > 0) : result.reservation?.sessionId == id,
@@ -1051,11 +1051,11 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     public func compactSession(_ id: String, input: WireCompactSessionInput) async throws -> WireCompactSessionResult {
         guard Self.validScratchpadSession(id), !input.operationId.isEmpty, input.operationId.utf8.count <= 256, let version = Operations.CompactSession.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw ClientError.invalidPayload }
         let body: Components.Schemas.CompactSessionInput = try generated(input, as: Components.Schemas.CompactSessionInput.self)
-        let output = try await api.compactSession(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(body))
+        let output = try await generatedOperation { try await api.compactSession(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(body)) }
         if case let .unprocessableContent(response) = output {
             switch try response.body.json.error { case .compactionFailed(let error): throw CompactionFailed(error.details) }
         }
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let result: WireCompactSessionResult = try generated(try response.body.json, as: WireCompactSessionResult.self)
         guard result.operationId == input.operationId, result.eventStreamId.hasPrefix("stream_"), !result.compacted || !(result.checkpointId ?? "").isEmpty else { throw ClientError.invalidPayload }
         return result
@@ -1063,8 +1063,8 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
 
     public func reloadSession(_ id: String) async throws -> WireReloadSessionResult {
         guard Self.validScratchpadSession(id), let version = Operations.ReloadSession.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw ClientError.invalidPayload }
-        let output = try await api.reloadSession(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version))
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.reloadSession(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version)) }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let result: WireReloadSessionResult = try generated(try response.body.json, as: WireReloadSessionResult.self)
         guard result.sessionId == id, !result.eventStreamId.isEmpty, (1...512).contains(result.sources?.count ?? 0), (result.diagnostics?.count ?? 0) <= 256, (result.warnings?.count ?? 0) <= 8, (result.sources ?? []).allSatisfy({ !$0.id.isEmpty && !$0.sectionId.isEmpty }), (result.diagnostics ?? []).allSatisfy({ ["info", "warning"].contains($0.severity) && !$0.code.isEmpty && !$0.message.isEmpty }) else { throw ClientError.invalidPayload }
         return result
@@ -1119,15 +1119,15 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     }
 
     public func models() async throws -> [WireModelCapability] {
-        let output = try await api.listModels(headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52))
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.listModels(headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let catalog: WireModelCatalog = try generated(try response.body.json, as: WireModelCatalog.self)
         return try validatedModels(catalog)
     }
 
     public func refreshModels() async throws -> [WireModelCapability] {
-        let output = try await api.refreshModels(headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52))
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.refreshModels(headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let catalog: WireModelCatalog = try generated(try response.body.json, as: WireModelCatalog.self)
         return try validatedModels(catalog)
     }
@@ -1142,12 +1142,12 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     public func configure(_ id: String, input: WireConfigureSessionInput) async throws -> WireConfigureSessionResult {
         guard Self.validScratchpadSession(id), let version = Operations.ConfigureSession.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw ClientError.invalidPayload }
         let body: Components.Schemas.ConfigureSessionInput = try generated(input, as: Components.Schemas.ConfigureSessionInput.self)
-        let output = try await api.configureSession(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(body))
+        let output = try await generatedOperation { try await api.configureSession(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(body)) }
         // A model change that needs compaction fails when the compaction does.
         if case let .unprocessableContent(response) = output {
             switch try response.body.json.error { case .compactionFailed(let error): throw CompactionFailed(error.details) }
         }
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let result: WireConfigureSessionResult = try generated(try response.body.json, as: WireConfigureSessionResult.self)
         guard result.session.id == id, result.session.model == input.model, result.session.configurationRevision > input.expectedRevision, !result.eventStreamId.isEmpty else { throw ClientError.invalidPayload }
         _ = try SessionProjection.summary(result.session)
@@ -1162,8 +1162,8 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
 
     public func fileIndex(_ id: String, refresh: Bool) async throws -> FileIndex {
         guard !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { throw ClientError.invalidPayload }
-        let output = try await api.getSessionFileIndex(path: .init(sessionID: id), query: .init(refresh: refresh ? true : nil), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52))
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.getSessionFileIndex(path: .init(sessionID: id), query: .init(refresh: refresh ? true : nil), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let index: WireSessionFileIndex = try generated(try response.body.json, as: WireSessionFileIndex.self)
         guard index.sessionId == id, index.cwd.hasPrefix("/"), let entries = index.entries,
               entries.count <= 4000 else { throw ClientError.invalidPayload }
@@ -1387,7 +1387,8 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         guard input.requestId.hasPrefix("interaction_"), input.requestId.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else { throw ClientError.invalidPayload }
         let body: Components.Schemas.InteractionResponse = try generated(input, as: Components.Schemas.InteractionResponse.self)
         let output = try await generatedOperation { try await api.respondInteraction(path: .init(sessionID: id, interactionID: input.requestId), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52), body: .json(body)) }
-        guard case let .ok(response) = output, try response.body.json.settled else { throw ClientError.invalidPayload }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
+        guard try response.body.json.settled else { throw ClientError.invalidPayload }
     }
 
     public func createSession(_ input: WireCreateSessionInput) async throws -> SessionExcerpt {
@@ -1418,7 +1419,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     public func submit(_ id: String, input: WirePromptInput) async throws -> WirePromptSubmission {
         let body: Components.Schemas.PromptInput = try generated(input, as: Components.Schemas.PromptInput.self)
         let output = try await generatedOperation { try await api.submitPrompt(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52), body: .json(body)) }
-        guard case let .accepted(response) = output else { throw ClientError.invalidPayload }
+        guard case let .accepted(response) = output else { throw Self.statusFailure(output) }
         let result: WirePromptSubmission = try generated(try response.body.json, as: WirePromptSubmission.self)
         _ = try FollowUpState(result.queue)
         guard result.queued ? (result.reservation == nil && result.queue.count > 0) : result.reservation?.sessionId == id,
@@ -1438,7 +1439,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
 
     public func restoreFollowUps(_ id: String) async throws -> WireRestoreFollowUpsResult {
         let output = try await generatedOperation { try await api.restoreTurnFollowUps(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let result: WireRestoreFollowUpsResult = try generated(try response.body.json, as: WireRestoreFollowUpsResult.self)
         _ = try FollowUpState(result.queue)
         guard result.queue.count == 0, (result.messages?.count ?? 0) <= 64,
@@ -1447,7 +1448,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     }
     public func promoteFollowUps(_ id: String) async throws -> WirePromoteFollowUpsResult {
         let output = try await generatedOperation { try await api.promoteTurnFollowUps(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let result: WirePromoteFollowUpsResult = try generated(try response.body.json, as: WirePromoteFollowUpsResult.self)
         _ = try FollowUpState(result.queue)
         guard result.promoted >= 0, result.promoted <= 64, result.queue.count == 0 else { throw ClientError.invalidPayload }
@@ -1456,7 +1457,8 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     public func abort(_ id: String, turn: String) async throws {
         guard !turn.isEmpty, turn.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { throw MutationNotSent(reason: "The turn identity is invalid.") }
         let output = try await generatedOperation { try await api.abortTurn(path: .init(sessionID: id, turnID: turn), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
-        guard case let .accepted(response) = output, try response.body.json.aborting else { throw ClientError.invalidPayload }
+        guard case let .accepted(response) = output else { throw Self.statusFailure(output) }
+        guard try response.body.json.aborting else { throw ClientError.invalidPayload }
     }
 
     public func sessions() async throws -> [SessionExcerpt] {
@@ -1542,7 +1544,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
               before == nil || (before.flatMap(UInt64.init) ?? 0) > 0 else { throw ClientError.invalidPayload }
         let cursor = before.flatMap(Int.init)
         let output = try await generatedOperation { try await api.getMessagePage(path: .init(sessionID: id), query: .init(before: cursor, limit: 100, role: ["user"]), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let page: WireMessageHistoryPage = try generated(try response.body.json, as: WireMessageHistoryPage.self)
         let source = try page.validatedMessages(session: id, before: before)
         let entries = source.compactMap { message -> ComposerMessageHistoryEntry? in
@@ -1556,8 +1558,8 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         guard Self.validHistorySession(id), (1...200).contains(limit),
               before == nil || (before.flatMap(UInt64.init) ?? 0) > 0 else { throw ClientError.invalidPayload }
         do {
-            let output = try await api.getBashHistory(path: .init(sessionID: id), query: .init(before: before.flatMap(Int.init), limit: limit), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52))
-            guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+            let output = try await generatedOperation { try await api.getBashHistory(path: .init(sessionID: id), query: .init(before: before.flatMap(Int.init), limit: limit), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
+            guard case let .ok(response) = output else { throw Self.statusFailure(output) }
             let page: WireBashHistoryPage = try generated(try response.body.json, as: WireBashHistoryPage.self)
             return try ComposerBashHistoryPage(page, session: id, before: before)
         } catch let error as ClientError { throw error }
@@ -1745,7 +1747,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         guard let acceptedID = event.acceptedMessageId, let ids = event.annotationIds,
               !acceptedID.isEmpty, !ids.isEmpty else { throw ClientError.invalidPayload }
         let output = try await generatedOperation { try await api.getMessagePage(path: .init(sessionID: id), query: .init(limit: 100, role: ["user"]), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let page: WireMessageHistoryPage = try generated(try response.body.json, as: WireMessageHistoryPage.self)
         let messages = try page.validatedMessages(session: id, before: nil)
         guard let message = messages.first(where: { $0.id == acceptedID }),
@@ -1758,7 +1760,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     /// latest page of user messages. Nil when it isn't there.
     func storedUserMessage(session id: String, turn: String) async throws -> WireTranscriptMessage? {
         let output = try await generatedOperation { try await api.getMessagePage(path: .init(sessionID: id), query: .init(limit: 20, role: ["user"]), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
-        guard case let .ok(response) = output else { throw ClientError.invalidPayload }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
         let page: WireMessageHistoryPage = try generated(try response.body.json, as: WireMessageHistoryPage.self)
         // Newest first, so the turn's prompt is its last.
         return try page.validatedMessages(session: id, before: nil).last { $0.turnId == turn }
@@ -1979,13 +1981,13 @@ extension HTTPClient {
         guard ClientPluginHosting.validInstanceID(instanceID) else { throw ClientError.invalidPayload }
         let body: Components.Schemas.AttachClientPluginInput = try generated(input, as: Components.Schemas.AttachClientPluginInput.self)
         let output = try await generatedOperation { try await api.attachClientPlugin(path: .init(sessionID: id, instanceID: instanceID), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52), body: .json(body)) }
-        guard case .noContent = output else { throw ClientError.invalidPayload }
+        guard case .noContent = output else { throw Self.statusFailure(output) }
     }
 
     public func detachClientPlugin(session id: String, instance instanceID: String) async throws {
         guard ClientPluginHosting.validInstanceID(instanceID) else { throw ClientError.invalidPayload }
         let output = try await generatedOperation { try await api.detachClientPlugin(path: .init(sessionID: id, instanceID: instanceID), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52)) }
-        guard case .noContent = output else { throw ClientError.invalidPayload }
+        guard case .noContent = output else { throw Self.statusFailure(output) }
     }
 
     public func completeClientPluginCall(session id: String, instance instanceID: String, call: String,
@@ -1993,7 +1995,7 @@ extension HTTPClient {
         guard ClientPluginHosting.validInstanceID(instanceID), ClientPluginHosting.validCallID(call) else { throw ClientError.invalidPayload }
         let body: Components.Schemas.CompleteClientPluginCallInput = try generated(result, as: Components.Schemas.CompleteClientPluginCallInput.self)
         let output = try await generatedOperation { try await api.completeClientPluginCall(path: .init(sessionID: id, instanceID: instanceID, callID: call), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._52), body: .json(body)) }
-        guard case .noContent = output else { throw ClientError.invalidPayload }
+        guard case .noContent = output else { throw Self.statusFailure(output) }
     }
 }
 
@@ -2158,7 +2160,7 @@ extension HTTPClient {
 
     /// The status of each generated error response case, by case name.
     private static let failureStatuses = ["badRequest": 400, "unauthorized": 401, "forbidden": 403, "notFound": 404, "conflict": 409,
-                                          "contentTooLarge": 413, "unsupportedMediaType": 415, "misdirectedRequest": 421,
+                                          "preconditionFailed": 412, "contentTooLarge": 413, "unsupportedMediaType": 415, "rangeNotSatisfiable": 416, "misdirectedRequest": 421,
                                           "unprocessableContent": 422, "upgradeRequired": 426, "tooManyRequests": 429,
                                           "internalServerError": 500, "serviceUnavailable": 503]
 

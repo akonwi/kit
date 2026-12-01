@@ -2,6 +2,8 @@ package session
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -369,9 +371,7 @@ func (b *defaultRuntimeBundleBuilder) buildMCP(ctx context.Context, cwd string) 
 	warnings := make([]string, 0, len(resolved.Diagnostics))
 	for _, diagnostic := range resolved.Diagnostics {
 		warnings = append(warnings, safeMCPDiagnostic(diagnostic))
-		diagnostics = append(diagnostics, systemprompt.Diagnostic{
-			Severity: systemprompt.DiagnosticWarning, Code: "mcp.configuration", Message: diagnostic.Error(),
-		})
+		diagnostics = append(diagnostics, mcpDiagnostic(diagnostic.Error(), diagnostic.Path))
 	}
 	enabled := resolved.Enabled()
 	if len(enabled) == 0 {
@@ -379,17 +379,37 @@ func (b *defaultRuntimeBundleBuilder) buildMCP(ctx context.Context, cwd string) 
 	}
 	launched, err := b.mcpLauncher.Servers(cwd, enabled)
 	if err != nil {
-		return nil, servers, append(warnings, "MCP server setup failed."), append(diagnostics, systemprompt.Diagnostic{
-			Severity: systemprompt.DiagnosticWarning, Code: "mcp.configuration", Message: err.Error(),
-		}), nil
+		return nil, servers, append(warnings, "MCP server setup failed."), append(diagnostics, mcpDiagnostic(err.Error(), "")), nil
 	}
 	manager, err := mcp.NewManager(launched...)
 	if err != nil {
-		return nil, servers, append(warnings, "MCP server setup failed."), append(diagnostics, systemprompt.Diagnostic{
-			Severity: systemprompt.DiagnosticWarning, Code: "mcp.configuration", Message: err.Error(),
-		}), nil
+		return nil, servers, append(warnings, "MCP server setup failed."), append(diagnostics, mcpDiagnostic(err.Error(), "")), nil
 	}
 	return manager, servers, warnings, diagnostics, nil
+}
+
+// mcpSectionID attributes MCP diagnostics, which no composed prompt section
+// carries, to the MCP feature.
+const mcpSectionID = "kit.mcp"
+
+// mcpDiagnostic reports an MCP configuration or setup problem. MCP
+// diagnostics join the prompt's after composition, so each needs a complete
+// source here: the configuration file when path names one, otherwise the MCP
+// feature itself.
+func mcpDiagnostic(message, path string) systemprompt.Diagnostic {
+	message = strings.TrimSpace(boundedReloadWarning(message))
+	if message == "" {
+		message = "MCP configuration is invalid"
+	}
+	source := systemprompt.Source{SectionID: mcpSectionID, ID: mcpSectionID, Kind: systemprompt.SectionFeature}
+	if path != "" && filepath.IsAbs(path) {
+		digest := sha256.Sum256([]byte(path))
+		source.ID = "mcp-config:" + hex.EncodeToString(digest[:])
+		source.Path = path
+	}
+	return systemprompt.Diagnostic{
+		Severity: systemprompt.DiagnosticWarning, Code: "mcp.configuration", Message: message, Source: source,
+	}
 }
 
 func safeMCPDiagnostic(diagnostic mcpconfig.Diagnostic) string {

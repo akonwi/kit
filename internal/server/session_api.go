@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"net/http"
 	"slices"
@@ -183,6 +184,8 @@ type runtimeSessionService struct {
 	subagents           *subagent.Supervisor
 	subagentTools       *subagent.ToolService
 	attachments         attachment.Store
+	// logger records server-side detail that responses omit. It may be nil.
+	logger *slog.Logger
 }
 
 func (s runtimeSessionService) Create(
@@ -1758,13 +1761,50 @@ func (s runtimeSessionService) Reload(ctx context.Context, sessionID string) (pr
 	for _, source := range result.Sources {
 		projected.Sources = append(projected.Sources, projectPromptSource(source))
 	}
-	for _, diagnostic := range result.Diagnostics {
-		projected.Diagnostics = append(projected.Diagnostics, protocol.PromptDiagnostic{
+	projected.Diagnostics = s.projectReloadDiagnostics(sessionID, result.Diagnostics)
+	return projected, nil
+}
+
+// maxReloadDiagnostics is the diagnostic count a reload result may carry.
+const maxReloadDiagnostics = 256
+
+// projectReloadDiagnostics projects an applied reload's diagnostics for the
+// wire. The reload has already taken effect, so a diagnostic that can't be
+// reported, being malformed or past the count limit, is logged and counted
+// in one summary diagnostic instead of failing the whole response.
+func (s runtimeSessionService) projectReloadDiagnostics(sessionID string, diagnostics []systemprompt.Diagnostic) []protocol.PromptDiagnostic {
+	projected := make([]protocol.PromptDiagnostic, 0, min(len(diagnostics), maxReloadDiagnostics))
+	omitted := 0
+	for _, diagnostic := range diagnostics {
+		candidate := protocol.PromptDiagnostic{
 			Severity: string(diagnostic.Severity), Code: diagnostic.Code, Message: diagnostic.Message,
 			Source: projectPromptSource(diagnostic.Source),
-		})
+		}
+		if err := candidate.Validate(); err != nil {
+			omitted++
+			if s.logger != nil {
+				s.logger.Warn("omitted invalid reload diagnostic", "session", sessionID, "code", diagnostic.Code,
+					"section", diagnostic.Source.SectionID, "source", diagnostic.Source.ID, "error", err)
+			}
+			continue
+		}
+		projected = append(projected, candidate)
 	}
-	return projected, nil
+	if omitted == 0 && len(projected) <= maxReloadDiagnostics {
+		return projected
+	}
+	if excess := len(projected) - (maxReloadDiagnostics - 1); excess > 0 {
+		omitted += excess
+		projected = projected[:maxReloadDiagnostics-1]
+		if s.logger != nil {
+			s.logger.Warn("omitted reload diagnostics past the limit", "session", sessionID, "omitted", excess, "limit", maxReloadDiagnostics)
+		}
+	}
+	return append(projected, protocol.PromptDiagnostic{
+		Severity: string(systemprompt.DiagnosticWarning), Code: "reload.diagnostics_omitted",
+		Message: fmt.Sprintf("%d more diagnostics could not be reported. See the server log for details.", omitted),
+		Source:  protocol.PromptSource{SectionID: "kit.core", ID: "kit.core", Kind: protocol.PromptSectionCore},
+	})
 }
 
 func projectPromptSource(source systemprompt.Source) protocol.PromptSource {
@@ -2499,7 +2539,7 @@ func registerSessionRoutesWithStreamShutdown(mux *http.ServeMux, service session
 			return protocol.ReloadSessionResult{}, lifecycleAPIError(err)
 		}
 		if err := result.Validate(); err != nil {
-			return protocol.ReloadSessionResult{}, internalAPIError()
+			return protocol.ReloadSessionResult{}, internalAPIErrorCausedBy(fmt.Errorf("invalid reload result: %w", err))
 		}
 		return result, nil
 	})

@@ -87,9 +87,10 @@ public enum ClientError: LocalizedError {
         case .incompatibleDaemon(let daemon, let appProtocol, let daemonProtocol, let reason):
             "Kit app \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev") (protocol \(appProtocol)) cannot attach to the running server \(daemon) (protocol \(daemonProtocol)): \(reason.rawValue). \(reason.recovery) The server was not changed."
         case .daemonNotReady: "The running Kit server's database is not ready. Retry when it is ready; the server was not changed."
-        case .invalidPayload: "The server identity or response does not match local discovery."
+        case .invalidPayload: "The server’s response didn’t match what this app expected."
         case .missingSession: "This session is no longer available."
         case .http(401), .http(403): "Server authentication failed. Reconnect to refresh credentials."
+        case .http(426): "The server runs an incompatible Kit version. Update the app or the server so they match."
         case .http(let code): "Server request failed (HTTP \(code))."
         case .disconnected: "The server connection closed."
         case .oversized: "The server response exceeded the client limit."
