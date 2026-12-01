@@ -215,11 +215,12 @@ and every archive are signed with Kit's update key,
   gate: never change, commit or push the feed without the user's explicit OK
   for that release, given after the GitHub Release is published and verified.
 - **The key** is passed to `make_appcast.sh` as a path and nothing else. Never
-  print, copy, move or commit it. Never sign anything with it except a
-  notarized release ZIP that GitHub publishes; `make_appcast.sh` refuses
-  anything else. If the key is lost, installed copies can move to a new one
-  only through a release whose enclosure is a disk image signed with Kit's
-  Developer ID, or by a manual install (ADR 0078). Ask the user before either.
+  print, copy, move or commit it. Sign only through `make_appcast.sh`, which
+  signs a random nonce to prove the key is the app's, then only a notarized
+  release ZIP that GitHub publishes and the feed; it refuses anything else.
+  If the key is lost, installed copies can move to a new one only through a
+  release whose enclosure is a disk image signed with Kit's Developer ID, or
+  by a manual install (ADR 0078). Ask the user before either.
   The public key in `apps/macos/script/update_feed.sh` is meant to be
   committed.
 - **Build numbers** are the release commit's `git rev-list --count`; a beta's is
