@@ -405,8 +405,8 @@ merged; stage 2 builds on it. Only this page and the ADR are on `main`.
   - Sparkle accepted ad-hoc signed builds because the EdDSA signature
     matched, so the update test needs no signing identity.
   - The Debug binary carries an absolute rpath to DerivedData's
-    `PackageFrameworks`, as SwiftPM products do. Packaging should check that
-    the release binary carries none, or delete it.
+    `PackageFrameworks`, as SwiftPM products do. The release binary carries
+    none (see the signing trial).
   - The update test needs the pinned Ard (v0.49.1) on `PATH` to build the
     channel's Kit Server.
 
@@ -447,6 +447,32 @@ The user chose:
   `X.Y.Z` today. Betas need a `-beta.N` suffix in `CFBundleShortVersionString`
   and in tag parsing. `CFBundleVersion` stays the commit count, which is what
   Sparkle compares.
+
+### Signing trial (2026-12-01)
+
+`package_app.sh` ran for real in a throwaway clone of `feat/macos-sparkle`,
+with a local tag `macos-v0.99.0` that was never pushed. Nothing was published,
+and the clone was deleted afterwards.
+
+- The app included Kit 0.68.0 (protocol 51). Notarization was Accepted, with
+  no issues in the notary log, and the app was stapled.
+- All of the script's checks passed: Kit Server's checks, Sparkle's
+  allowlist and signatures, and Gatekeeper for the app, Kit Server and a
+  quarantined Kit Server.
+- On the ZIP extracted and quarantined like a download:
+  - Kit.app is `Notarized Developer ID`, and
+    `codesign --verify --deep --strict --all-architectures` passes.
+  - `stapler validate` passes.
+  - `Autoupdate`, `Updater.app` and the framework each carry Kit's
+    Developer ID, team, the hardened runtime and a secure timestamp. Each
+    is accepted as `Notarized Developer ID`; the non-app parts were checked
+    with `-t open --context context:primary-signature`.
+- 0.24.0's updater will accept it: the app satisfies `AppUpdateInstaller`'s
+  code requirement with nested code checked.
+- The release binary's rpaths are `/usr/lib/swift`, `@executable_path/../lib`
+  and `@executable_path/../Frameworks`, with no build-machine path.
+- **Size.** Sparkle adds 1.5 MB to the app and 0.58 MB to the ZIP. The
+  trial ZIP is 52.8 MB, against 52.2 MB for 0.24.0.
 
 ### Stage 2 decisions (2026-12-01)
 
