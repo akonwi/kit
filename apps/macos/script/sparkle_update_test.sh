@@ -130,7 +130,10 @@ wait_for() { # file pattern seconds
 
 echo "Launching v1…" >&2
 launch "$v1" "$work/run1.log"
-wait_for "$work/run1.log" "installs on quit" 90 || echo "FAIL  v1 didn't get the update ready: $(grep 'Kit update' "$work/run1.log" | tail -3)"
+if ! wait_for "$work/run1.log" "installs on quit" 90; then
+  echo "FAIL  v1 didn't get the update ready: $(grep 'Kit update' "$work/run1.log" | tail -3)"
+  fail=1
+fi
 # The included Kit Server is installed and running in the channel's home.
 for _ in $(seq 1 60); do [[ -L "$home/server/Current" ]] && break; sleep 1; done
 expect "v1 installed its Kit Server" yes "$([[ -L "$home/server/Current" ]] && echo yes || echo no)"
@@ -160,10 +163,16 @@ quit "$v1"
 sed -i '' 's/<title>Kit<\/title>/<title>Kit (changed)<\/title>/' "$work/feed/appcast.xml"
 plutil -replace CFBundleVersion -string 1 "$v1/Contents/Info.plist" 2>/dev/null || true
 codesign --force --sign - "$v1"
+requests="$(grep -c 'GET /appcast.xml' "$work/http.log" || true)"
 launch "$v1" "$work/run3.log"
 wait_for "$work/run3.log" "cycle finished" 60 || true
-expect "tampered feed refused" yes "$(grep -q 'installs on quit' "$work/run3.log" && echo no || echo yes)"
-grep "cycle finished" "$work/run3.log" | tail -1 | sed 's/^/      /'
+expect "v1 read the tampered feed" yes \
+  "$([[ "$(grep -c 'GET /appcast.xml' "$work/http.log" || true)" -gt "$requests" ]] && echo yes || echo no)"
+# Sparkle's own refusal: the feed's EdDSA signature doesn't match
+# (SUSparkleErrorDomain 1000, with 3002 beneath it).
+expect "tampered feed refused" yes \
+  "$(grep 'Kit update: cycle finished' "$work/run3.log" | grep -q 'Code=3002 "EdDSA signature does not match' &&
+     ! grep -q 'Kit update: found' "$work/run3.log" && echo yes || echo no)"
 quit "$v1"
 
 exit "$fail"
