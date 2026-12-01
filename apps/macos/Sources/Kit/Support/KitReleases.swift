@@ -1,31 +1,58 @@
 import Foundation
 
 /// A Kit release version, such as 0.5.0, compared numerically (ADR 0048).
-struct ReleaseVersion: Comparable, CustomStringConvertible, Sendable {
+/// An app beta is 0.5.0-beta.2, which comes before 0.5.0 (ADR 0078).
+struct ReleaseVersion: Comparable, Hashable, CustomStringConvertible, Sendable {
     let major: Int
     let minor: Int
     let patch: Int
+    /// N in X.Y.Z-beta.N, or nil for a release.
+    let beta: Int?
 
-    /// Parses "X.Y.Z" with an optional leading "v". Prerelease and build
-    /// suffixes are not release versions.
+    /// Parses "X.Y.Z" with an optional leading "v", and with allowingBeta,
+    /// "X.Y.Z-beta.N". Other prerelease and build suffixes are not release
+    /// versions.
     init?(_ text: String) {
+        self.init(text, allowingBeta: false)
+    }
+
+    init?(_ text: String, allowingBeta: Bool) {
         let trimmed = text.hasPrefix("v") ? String(text.dropFirst()) : text
-        let parts = trimmed.split(separator: ".", omittingEmptySubsequences: false)
+        let pieces = trimmed.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+        let parts = pieces[0].split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3 else { return nil }
         var numbers: [Int] = []
         for part in parts {
-            guard !part.isEmpty, part.allSatisfy({ $0.isASCII && $0.isNumber }),
-                  part == "0" || !part.hasPrefix("0"), let number = Int(part) else { return nil }
+            guard let number = Self.number(part) else { return nil }
             numbers.append(number)
         }
         (major, minor, patch) = (numbers[0], numbers[1], numbers[2])
+        if pieces.count == 2 {
+            guard allowingBeta, pieces[1].hasPrefix("beta."), let number = Self.number(pieces[1].dropFirst(5)),
+                  number > 0 else { return nil }
+            beta = number
+        } else {
+            beta = nil
+        }
+    }
+
+    private static func number(_ part: Substring) -> Int? {
+        guard !part.isEmpty, part.allSatisfy({ $0.isASCII && $0.isNumber }), part == "0" || !part.hasPrefix("0") else { return nil }
+        return Int(part)
     }
 
     static func < (lhs: Self, rhs: Self) -> Bool {
-        (lhs.major, lhs.minor, lhs.patch) < (rhs.major, rhs.minor, rhs.patch)
+        if (lhs.major, lhs.minor, lhs.patch) != (rhs.major, rhs.minor, rhs.patch) {
+            return (lhs.major, lhs.minor, lhs.patch) < (rhs.major, rhs.minor, rhs.patch)
+        }
+        switch (lhs.beta, rhs.beta) {
+        case let (left?, right?): return left < right
+        case (.some, nil): return true
+        default: return false
+        }
     }
 
-    var description: String { "\(major).\(minor).\(patch)" }
+    var description: String { "\(major).\(minor).\(patch)" + (beta.map { "-beta.\($0)" } ?? "") }
 }
 
 /// Kit's independently versioned artifacts, told apart by tag prefix.
@@ -41,7 +68,7 @@ enum ReleaseArtifact: String, Sendable {
         guard tag.hasPrefix(rawValue) else { return nil }
         let rest = tag.dropFirst(rawValue.count)
         guard !rest.hasPrefix("v") else { return nil }
-        return ReleaseVersion(String(rest))
+        return ReleaseVersion(String(rest), allowingBeta: self == .app)
     }
 }
 
@@ -166,10 +193,13 @@ struct KitReleasePage: Sendable {
     }
 
     /// The published releases of artifact on this page, newest first.
-    /// Drafts, prereleases, and other artifacts' tags are skipped.
-    func releases(_ artifact: ReleaseArtifact) -> [KitRelease] {
+    /// Drafts and other artifacts' tags are skipped, and so are
+    /// prereleases, except app betas when betas asks for them. A beta is
+    /// always a prerelease, and a prerelease always a beta.
+    func releases(_ artifact: ReleaseArtifact, betas: Bool = false) -> [KitRelease] {
         listed.compactMap { listed -> KitRelease? in
-            guard !listed.draft, !listed.prerelease, let version = artifact.version(of: listed.tagName) else { return nil }
+            guard !listed.draft, let version = artifact.version(of: listed.tagName),
+                  listed.prerelease == (version.beta != nil), !listed.prerelease || betas else { return nil }
             return KitRelease(
                 tag: listed.tagName, version: version, notes: listed.body ?? "",
                 url: KitReleases.page(tag: listed.tagName), publishedAt: listed.publishedAt,

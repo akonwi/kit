@@ -24,6 +24,7 @@ struct SettingsView: View {
                 section("Servers", icon: .hardDrives, id: "servers", theme: theme)
                 section("Models", icon: .stack, id: "models", theme: theme)
                 section("Providers", icon: .plugsConnected, id: "providers", theme: theme)
+                section("Updates", icon: .arrowClockwise, id: "updates", theme: theme)
                 Spacer()
             }.padding(12).padding(.top, 16).frame(width: 170).background(WindowBackdrop(color: theme.raised))
             Rectangle().fill(theme.border).frame(width: 1)
@@ -41,6 +42,8 @@ struct SettingsView: View {
                         WorkspaceSettingsView()
                     } else if selection == "servers" {
                         ServersSettingsView(dialog: $dialog, windows: windows, signIn: sshSignIn)
+                    } else if selection == "updates" {
+                        UpdatesSettingsView()
                     } else if selection == "providers" {
                         if let connection = settingsServer {
                             ProviderSettingsView(client: connection.client, server: choice(connection)).id(connection.name)

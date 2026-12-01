@@ -481,4 +481,6 @@ and the clone was deleted afterwards.
   it's ready. *Update available* and *Updating… N%* remain for a check from
   the menu, and for an update Sparkle can't download on its own.
 - **#228** (S15 offering the in-app update) waits for a later change.
-- **Get beta updates** lives in Settings › General.
+- **Get beta updates** lives in a new Settings › Updates section, with the
+  version, the update's state and one action. The user approved the
+  rendered UI.

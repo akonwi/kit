@@ -14,7 +14,10 @@
 #      Contents/Helpers/Server.kit intact and identical to v2's;
 #   4. launches v2 and checks its Kit Server still runs from the home's
 #      installed versions;
-#   5. serves a tampered feed to v2 and checks that it's refused.
+#   5. puts v1 back and launches it with KIT_SPARKLE_TEST_RELAUNCH=1, which
+#      runs Relaunch to update as soon as v2 is ready, and checks that v2
+#      replaced it and opened;
+#   6. serves a tampered feed and checks that it's refused.
 #
 # It always stops the channel's server and removes the home, the work folder,
 # and the test identity's preferences, caches and saved state.
@@ -38,7 +41,8 @@ export KIT_DEV_HOME="$home"
 [[ ! -e "$home" ]] || { echo "$home exists; remove it (after kit server stop) first" >&2; exit 2; }
 if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then echo "port $port is in use" >&2; exit 2; fi
 
-work="$(mktemp -d /tmp/kit-sparkle-update.XXXXXX)"
+# The real path: an app Sparkle relaunches runs from it, not from /tmp.
+work="$(cd "$(mktemp -d /tmp/kit-sparkle-update.XXXXXX)" && pwd -P)"
 server_pid=""
 cleanup() {
   [[ -n "$server_pid" ]] && kill "$server_pid" 2>/dev/null || true
@@ -81,6 +85,8 @@ KIT_MACOS_APP_BUNDLE="$v1" KIT_MACOS_BUNDLE_ID="$id" KIT_MACOS_CHANNEL="$channel
   KIT_MACOS_SPARKLE_FEED="$feed" KIT_MACOS_SPARKLE_PUBLIC_KEY="$public_key" \
   "$APP_ROOT/script/build_and_run.sh" --build >"$work/build.log" 2>&1 || { tail -20 "$work/build.log" >&2; exit 1; }
 
+# A copy of v1 to put back for the relaunch run.
+ditto "$v1" "$work/v1-pristine.app"
 # v2: the same build with a higher version and build number.
 v2="$work/v2/Kit Sparkle Test.app"
 ditto "$v1" "$v2"
@@ -116,8 +122,15 @@ XML
 server_pid=$!
 sleep 1
 
-launch() { # app log
-  open -n -g -a "$1" --env KIT_DEV_HOME="$home" --stdout "$2" --stderr "$2"
+launch() { # app log [VAR=value…]
+  local app=$1 log=$2
+  shift 2
+  local extra=()
+  for assignment in "$@"; do extra+=(--env "$assignment"); done
+  # Sparkle checks at launch only when its interval has passed since the
+  # last check, so each run forgets it.
+  defaults delete "$id" SULastCheckTime >/dev/null 2>&1 || true
+  open -n -g -a "$app" --env KIT_DEV_HOME="$home" "${extra[@]}" --stdout "$log" --stderr "$log"
 }
 quit() { # app
   osascript -e "tell application id \"$id\" to quit" >/dev/null 2>&1 || true
@@ -158,7 +171,23 @@ status="$(KIT_DEV_HOME="$home" "$v1/Contents/Helpers/Server.kit/Contents/MacOS/k
 pid="$(sed -n 's/.*"pid": *\([0-9]*\).*/\1/p' <<<"$status")"
 running="$( [[ -n "$pid" ]] && ps -o comm= -p "$pid" || true)"
 expect "Kit Server runs from the home's installed versions" yes "$([[ "$running" == "$home/server/Versions/"* ]] && echo yes || echo "no ($running)")"
-expect "v2 found no newer update" yes "$(grep -q 'Kit update: found' "$work/run2.log" && echo no || echo yes)"
+expect "v2 found no newer update" yes \
+  "$(grep 'Kit update: cycle finished' "$work/run2.log" | grep -q 'Code=1001' && ! grep -q 'Kit update: found' "$work/run2.log" &&
+     echo yes || echo no)"
+quit "$v1"
+
+echo "Relaunching v1 to update…" >&2
+rm -rf "$v1"
+ditto "$work/v1-pristine.app" "$v1"
+launch "$v1" "$work/run-relaunch.log" KIT_SPARKLE_TEST_RELAUNCH=1
+for _ in $(seq 1 90); do
+  [[ "$(plutil -extract CFBundleVersion raw "$v1/Contents/Info.plist" 2>/dev/null)" == 2 ]] &&
+    pgrep -f "^$v1/Contents/MacOS/Kit\$" >/dev/null && break
+  sleep 1
+done
+expect "Relaunch to update installed build" 2 "$(plutil -extract CFBundleVersion raw "$v1/Contents/Info.plist" 2>/dev/null)"
+expect "the updated app opened again" yes "$(pgrep -f "^$v1/Contents/MacOS/Kit\$" >/dev/null && echo yes || echo no)"
+expect "Server.kit after relaunch" valid "$(codesign --verify --strict "$v1/Contents/Helpers/Server.kit" 2>/dev/null && echo valid || echo invalid)"
 quit "$v1"
 
 # A feed changed after signing is refused.

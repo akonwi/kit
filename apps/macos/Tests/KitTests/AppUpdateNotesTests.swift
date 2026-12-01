@@ -125,8 +125,8 @@ struct ReleaseNotesTests {
     private func updater(_ current: String?, pages: ReleasePages) -> AppUpdater {
         var effects = AppUpdater.Effects.fixture(list: Data())
         effects.fetchList = { try pages.fetch($0) }
-        return AppUpdater(current: current.flatMap(ReleaseVersion.init), installed: URL(fileURLWithPath: "/Applications/Kit.app"),
-                          effects: effects, defaults: TestDefaults.make())
+        return AppUpdater(current: current.flatMap(ReleaseVersion.init), readsReleases: true, engine: FakeUpdateEngine(),
+                                 effects: effects, defaults: TestDefaults.make())
     }
 
     @Test func theListIsEveryReleaseSinceYoursNewestFirst() async {
@@ -135,7 +135,7 @@ struct ReleaseNotesTests {
         let updater = updater("0.17.0", pages: pages)
 
         #expect(await updater.check() == true)
-        #expect(updater.state.release?.tag == "macos-v0.19.1")
+        #expect(updater.releasesSince.first?.tag == "macos-v0.19.1")
         #expect(updater.releasesSince.map(\.tag) == ["macos-v0.19.1", "macos-v0.19.0", "macos-v0.18.0"])
         // Your version is on the first page, so one request.
         #expect(pages.requested == [1])
@@ -188,7 +188,7 @@ struct ReleaseNotesTests {
             await gate.pass()
             return try await pages.fetch(number)
         }
-        let updater = AppUpdater(current: ReleaseVersion("0.19.0"), installed: URL(fileURLWithPath: "/Applications/Kit.app"),
+        let updater = AppUpdater(current: ReleaseVersion("0.19.0"), readsReleases: true, engine: FakeUpdateEngine(),
                                  effects: effects, defaults: TestDefaults.make())
 
         let first = Task { await updater.check() }
@@ -201,7 +201,7 @@ struct ReleaseNotesTests {
         #expect(await first.value == true)
         #expect(await second.value == true)
         #expect(pages.requested == [1])
-        #expect(updater.state.release?.tag == "macos-v0.19.1")
+        #expect(updater.releasesSince.first?.tag == "macos-v0.19.1")
     }
 
     @Test func laterChecksDoNotReadThePagesAgainUntilANewerReleaseIsOut() async {
@@ -229,7 +229,7 @@ struct ReleaseNotesTests {
         let updater = updater("0.17.0", pages: pages)
 
         #expect(await updater.check() == true)
-        #expect(updater.state.release?.tag == "macos-v0.19.1")
+        #expect(updater.releasesSince.first?.tag == "macos-v0.19.1")
         #expect(updater.releasesSince.map(\.tag) == ["macos-v0.19.1", "macos-v0.19.0"])
 
         pages.pages[2] = [.init(tag: "macos-v0.18.0"), .init(tag: "macos-v0.17.0")]
@@ -252,30 +252,13 @@ struct ReleaseNotesTests {
         #expect(pages.requested == [1, 2, 3, 4, 5])
         #expect(updater.releasesSince.map(\.tag) == ["macos-v1.9.0", "macos-v1.8.0", "macos-v1.7.0", "macos-v1.6.0", "macos-v1.5.0"])
     }
-
-    @Test func aStartedUpdateKeepsTheListItWasOfferedWith() async throws {
-        let pages = ReleasePages([1: [.init(tag: "macos-v0.19.0"), .init(tag: "macos-v0.18.0")]])
-        var effects = AppUpdater.Effects.fixture(list: Data())
-        effects.fetchList = { try pages.fetch($0) }
-        effects.prepare = { _, _, _ in URL(fileURLWithPath: "/tmp/staged/Kit.app") }
-        let updater = AppUpdater(current: ReleaseVersion("0.18.0"), installed: URL(fileURLWithPath: "/Applications/Kit.app"),
-                                 effects: effects, defaults: TestDefaults.make())
-        await updater.check()
-        await updater.update()?.value
-
-        pages.pages[1] = [.init(tag: "macos-v0.19.1"), .init(tag: "macos-v0.19.0"), .init(tag: "macos-v0.18.0")]
-        await updater.check()
-
-        #expect(updater.state == .ready(try #require(updater.releasesSince.first)))
-        #expect(updater.releasesSince.map(\.tag) == ["macos-v0.19.0"])
-    }
 }
 
 @MainActor struct ReleaseNotesMenuTests {
     private func updater(_ current: String?, fetch: @escaping (Int) throws -> Data, window: NSWindow? = nil) -> AppUpdater {
         var effects = AppUpdater.Effects.fixture(list: Data())
         effects.fetchList = { try fetch($0) }
-        let updater = AppUpdater(current: current.flatMap(ReleaseVersion.init), installed: URL(fileURLWithPath: "/Applications/Kit.app"),
+        let updater = AppUpdater(current: current.flatMap(ReleaseVersion.init), readsReleases: true, engine: FakeUpdateEngine(),
                                  effects: effects, defaults: TestDefaults.make())
         updater.frontWindow = { window }
         return updater

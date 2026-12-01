@@ -99,21 +99,36 @@ Sparkle reads the feed, downloads, verifies, installs and relaunches.
 
 ### Kit's update UI stays
 
-- Kit drives Sparkle with its own `SPUUserDriver`. The update chip and sheet
-  of ADR 0048 keep their looks and states: **Update available**,
-  **Updating… N%**, **Relaunch to update**, **Update failed**.
-- Kit › Check for Updates… asks Sparkle to check.
-- Sparkle checks at launch and every two hours (`SUScheduledCheckInterval`),
-  and there is no setting to turn checks off.
-- **Automatic downloads.** When Sparkle finds an update, it downloads and
-  verifies it in the background, without a click. The chip then reads
-  **Relaunch to update**.
+- Kit drives Sparkle with its own `SPUUserDriver` and delegate. The update
+  chip and sheet of ADR 0048 keep their looks and states: **Update
+  available**, **Updating… N%**, **Relaunch to update**, **Update failed**.
+- **Automatic downloads.** When Sparkle finds an update on its own, it
+  downloads and verifies it in the background, without a click, and
+  reports no progress. The chip stays hidden until the update is ready,
+  then reads **Relaunch to update**.
+- **Update available** and **Updating… N%** appear when Kit › Check for
+  Updates… finds an update, and when Sparkle can't download one on its own,
+  as when installing needs an administrator. The sheet offers **Update**,
+  and once the update is ready, **Relaunch to Update**.
+- Kit › Check for Updates… asks Sparkle to check and shows the sheet for
+  what it finds, or says Kit is up to date. With an update ready, it shows
+  the sheet without checking. While Sparkle is already working in the
+  background, it says so.
+- Sparkle checks every two hours (`SUScheduledCheckInterval`), counted
+  across launches: a launch checks when two hours have passed since the
+  last check. There is no setting to turn checks off.
 - The update installs when the user relaunches or quits Kit, never while it
   runs. Relaunching is an ordinary quit, so busy terminals still ask first.
-- The sheet still lists the notes of every release since the installed one,
-  and Kit › Release Notes still shows the running release's notes. Both read
-  GitHub's release list, as does the newest CLI version shown in Settings ›
-  Servers.
+  When that quit is cancelled, **Relaunch to update** asks again, and the
+  update still installs when Kit quits.
+- The sheet lists the notes of every release since the installed one, up to
+  the offered one, and Kit › Release Notes shows the running release's
+  notes. Both read GitHub's release list, as does the newest CLI version in
+  Settings › Servers. A release GitHub doesn't list yet shows the feed's
+  notes.
+- **Settings › Updates** shows the running version and where its update
+  stands, with one action: **Check Now**, **Update…**, **Relaunch to
+  Update**, or **Try Again**. A build that doesn't update itself says so.
 - Sparkle's system profile stays off.
 
 ### A beta channel
@@ -121,7 +136,8 @@ Sparkle reads the feed, downloads, verifies, installs and relaunches.
 - Betas are tagged `macos-vX.Y.Z-beta.N` and published as GitHub
   prereleases, with the same asset naming. Their feed items carry
   `<sparkle:channel>beta</sparkle:channel>`.
-- **Get beta updates** in Settings, off by default, lets a copy take them.
+- **Get beta updates** in Settings › Updates, off by default, lets a copy
+  take them.
   Turning it off never downgrades: the copy stays on its beta until a stable
   release with a higher build arrives.
 - The cask and the GitHub Releases updater of earlier versions never offer a

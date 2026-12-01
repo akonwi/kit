@@ -3,7 +3,8 @@ import SwiftUI
 
 /// The update chip: at the bottom of the sidebar with side tabs, or before
 /// the tab-placement toggle with top tabs (ADR 0048). It shows nothing while
-/// Kit is up to date.
+/// Kit is up to date, or while Sparkle downloads an update on its own
+/// (ADR 0078).
 struct AppUpdateChip: View {
     @Environment(\.mica) private var theme
     @Environment(\.controlActiveState) private var activeState
@@ -89,8 +90,8 @@ struct AppUpdateChip: View {
 }
 
 /// The sheet the chip opens: every release since this app's beside the
-/// selected one's notes, with Later and Update, or why the update failed
-/// with Try Again.
+/// selected one's notes, with Later and Update, or Relaunch to Update once
+/// it's ready, or why the update failed with Try Again.
 struct AppUpdateSheet: View {
     @Environment(\.mica) private var theme
     @Environment(\.openURL) private var openURL
@@ -119,12 +120,15 @@ struct AppUpdateSheet: View {
         .background(theme.surface)
         .foregroundStyle(theme.text)
         .font(.kit(size: 13))
+        // Closing without a choice is Later.
+        .onDisappear { updater.later() }
     }
 
-    /// The releases the sheet lists: those since this app's, or the
-    /// offered one when no check has listed them.
+    /// The releases the sheet lists: those since this app's up to the
+    /// offered one, or only it when no check has listed them.
     private func releases(_ release: KitRelease) -> [KitRelease] {
-        updater.releasesSince.isEmpty ? [release] : updater.releasesSince
+        let since = updater.releasesSince.filter { $0.version <= release.version }
+        return since.isEmpty ? [release] : since
     }
 
     private func available(_ release: KitRelease, current: ReleaseVersion) -> some View {
@@ -133,8 +137,9 @@ struct AppUpdateSheet: View {
         // An app that includes its Kit Server updates it itself.
         let server = KitServerModel.shared.included == nil
             ? ServerRowPresentation.thisMacUpdate(servers?.local, newest: updater.newestCLI?.version) : nil
+        let ready = if case .ready = updater.state { true } else { false }
         return VStack(alignment: .leading, spacing: 0) {
-            AppUpdateHeader(title: "Kit \(release.version) is available",
+            AppUpdateHeader(title: ready ? "Kit \(release.version) is ready to install" : "Kit \(release.version) is available",
                             subtitle: releases.count == 1 ? "You have \(current).\(Self.released(release))" : "You have \(current).")
             ReleaseNotesBrowser(releases: releases, selected: $selected)
             if let server {
@@ -150,21 +155,26 @@ struct AppUpdateSheet: View {
                 .font(.kit(size: 12))
                 .padding(.top, 16)
             }
-            Text("Kit downloads it in the background while you work, then asks to relaunch. Sessions keep running on their servers, and your tabs, layout and drafts come back.")
+            Text(ready
+                 ? "Kit installs it when you relaunch or quit. Sessions keep running on their servers, and your tabs, layout and drafts come back."
+                 : "Kit downloads it in the background while you work, then asks to relaunch. Sessions keep running on their servers, and your tabs, layout and drafts come back.")
                 .font(.kit(size: 12)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, server == nil ? 20 : 12)
             AppUpdateFooter(link: "View on GitHub", url: shown.url) {
-                Button("Later", action: close).buttonStyle(MicaButtonStyle(compact: true)).keyboardShortcut(.cancelAction)
-                Button("Update") {
-                    updater.update()
+                Button("Later") {
+                    updater.later()
+                    close()
+                }.buttonStyle(MicaButtonStyle(compact: true)).keyboardShortcut(.cancelAction)
+                Button(ready ? "Relaunch to Update" : "Update") {
+                    if ready { updater.relaunch() } else { updater.update() }
                     close()
                 }.buttonStyle(MicaButtonStyle(primary: true, compact: true)).keyboardShortcut(.defaultAction)
             }
         }
     }
 
-    private func failed(_ release: KitRelease, failure: AppUpdateInstaller.Failure, current: ReleaseVersion) -> some View {
+    private func failed(_ release: KitRelease, failure: AppUpdateFailure, current: ReleaseVersion) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             AppUpdateHeader(title: "Kit couldn’t install \(release.version)", subtitle: "Nothing was changed. You’re still on \(current).")
             HStack(alignment: .top, spacing: 10) {

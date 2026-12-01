@@ -52,7 +52,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         AppUpdater.shared.frontWindow = { windows.frontmost()?.window }
         AppUpdater.shared.start()
-        SparkleUpdater.shared.start()
         // Downloaded files from a run that didn't quit cleanly go now.
         Task.detached(priority: .utility) { _ = FileDownloadStore.shared }
     }
@@ -69,8 +68,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // A verified update replaces the app as it quits (ADR 0048).
-        AppUpdater.shared.installOnQuit()
         FileDownloadStore.deleteSharedFiles()
     }
 }
@@ -138,13 +135,13 @@ struct KitApp: App {
     }
 }
 
-/// Kit › Check for Updates… and Kit › Release Notes (ADR 0048).
+/// Kit › Check for Updates… and Kit › Release Notes (ADR 0048, ADR 0078).
 private struct UpdateCommands: Commands {
     @Environment(\.openURL) private var openURL
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            Button("Check for Updates…") { Task { await AppUpdater.shared.checkFromMenu() } }
+            Button("Check for Updates…") { AppUpdater.shared.checkFromMenu() }
             Button("Release Notes") { Task { await AppUpdater.shared.showReleaseNotes { openURL($0) } } }
             InstallKitCommand(model: .shared)
         }

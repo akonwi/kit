@@ -116,9 +116,10 @@ import Testing
         ]])
         var effects = AppUpdater.Effects.fixture(list: Data())
         effects.fetchList = { try pages.fetch($0) }
-        let updater = AppUpdater(current: ReleaseVersion("0.17.0"), installed: URL(fileURLWithPath: "/Applications/Kit.app"),
+        let updater = AppUpdater(current: ReleaseVersion("0.17.0"), readsReleases: true, engine: FakeUpdateEngine(),
                                  effects: effects, defaults: TestDefaults.make())
         await updater.check()
+        updater.found(.init(version: ReleaseVersion("0.19.1")!), reply: { _ in })
         return updater
     }
 
@@ -181,9 +182,10 @@ import Testing
                                       .init(tag: "macos-v0.19.0")]])
         var effects = AppUpdater.Effects.fixture(list: Data())
         effects.fetchList = { try pages.fetch($0) }
-        let updater = AppUpdater(current: ReleaseVersion("0.19.0"), installed: URL(fileURLWithPath: "/Applications/Kit.app"),
+        let updater = AppUpdater(current: ReleaseVersion("0.19.0"), readsReleases: true, engine: FakeUpdateEngine(),
                                  effects: effects, defaults: TestDefaults.make())
         await updater.check()
+        updater.found(.init(version: ReleaseVersion("0.19.1")!), reply: { _ in })
         let sheet = try await RenderedSheet(AppUpdateSheet(updater: updater, servers: nil) {}.environment(\.mica, theme))
         defer { sheet.close() }
 
