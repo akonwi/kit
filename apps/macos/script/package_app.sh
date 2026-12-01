@@ -4,11 +4,13 @@
 set -euo pipefail
 APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tag="${1:-}"
-if [[ ! "$tag" =~ ^macos-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-  echo "usage: $0 macos-vX.Y.Z" >&2
+# A beta is macos-vX.Y.Z-beta.N (ADR 0078).
+if [[ ! "$tag" =~ ^macos-v([0-9]+\.[0-9]+\.[0-9]+)(-beta\.([1-9][0-9]*))?$ ]]; then
+  echo "usage: $0 macos-vX.Y.Z | macos-vX.Y.Z-beta.N" >&2
   exit 2
 fi
 version="${BASH_REMATCH[1]}"
+beta="${BASH_REMATCH[3]}"
 # Require a canonical app version before stamping a bundle.
 python3 - "$version" <<'PYVERSION'
 import sys
@@ -29,8 +31,12 @@ fi
 commit="$(git -C "$repo" rev-parse HEAD)"
 # A positive build number derived from the reviewed commit, increasing on
 # ancestry-based releases; verify monotonicity against the previous app release.
+# Sparkle compares it (ADR 0078): beta N of a commit is COUNT.N, so a later
+# beta of the same commit is newer, and a release, cut from a later commit
+# than its betas, is COUNT, which is newer than any COUNT-1.N.
 build="$(git -C "$repo" rev-list --count "$commit")"
 [[ "$build" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid source-derived build number" >&2; exit 2; }
+if [[ -n "$beta" ]]; then build="$build.$beta"; fi
 if [[ -n "$(git -C "$repo" status --porcelain)" ||
       "$(git -C "$repo" rev-parse -q --verify "refs/tags/$tag^{commit}" 2>/dev/null)" != "$commit" ]]; then
   echo "A clean checkout at the reviewed app release tag is required" >&2
@@ -69,10 +75,12 @@ trap 'rm -rf "$staging"' EXIT
 app="$staging/Kit.app"
 KIT_MACOS_APP_BUNDLE="$app" KIT_MACOS_CONFIGURATION=Release KIT_MACOS_ARCH=arm64 \
   KIT_MACOS_RELEASE_BUILD=1 KIT_MACOS_DERIVED_DATA="$staging/DerivedData" \
-  KIT_MACOS_APP_VERSION="$version" KIT_MACOS_APP_BUILD="$build" KIT_MACOS_SOURCE_COMMIT="$commit" \
+  KIT_MACOS_APP_VERSION="$version${beta:+-beta.$beta}" KIT_MACOS_APP_BUILD="$build" KIT_MACOS_SOURCE_COMMIT="$commit" \
   "$APP_ROOT/script/build_and_run.sh" --build
 
-[[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" == "$version" ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" == "$version${beta:+-beta.$beta}" ]]
+# It reads Kit's feed and trusts Kit's update key (ADR 0078).
+"$APP_ROOT/script/check_update_keys.sh" "$app"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")" == "$build" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :KitSourceCommit' "$app/Contents/Info.plist")" == "$commit" ]]
 # A published app must never resolve an isolated development home: it has to

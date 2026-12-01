@@ -43,7 +43,8 @@ if [[ -n "$CHANNEL" ]]; then
 fi
 [[ -z "$APP_COMMIT" || "$APP_COMMIT" =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid source commit" >&2; exit 2; }
 [[ "$CONFIGURATION" == Debug || "$CONFIGURATION" == Release ]] || { echo "Invalid build configuration" >&2; exit 2; }
-[[ "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$APP_BUILD" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "Invalid app version or build" >&2; exit 2; }
+# An app beta is X.Y.Z-beta.N (ADR 0078).
+[[ "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$ && "$APP_BUILD" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "Invalid app version or build" >&2; exit 2; }
 # Stop only a previous launch of this bundle, never an installed Kit.app.
 if [[ "$MODE" != --build ]]; then pkill -f "^$APP_BUNDLE/Contents/MacOS/Kit\$" 2>/dev/null || true; fi
 cd "$APP_ROOT"
@@ -108,15 +109,29 @@ commit_entry=""
 if [[ -n "$APP_COMMIT" ]]; then commit_entry="<key>KitSourceCommit</key><string>$APP_COMMIT</string>"; fi
 dev_home_entry=""
 if [[ -n "$DEV_HOME" ]]; then dev_home_entry="<key>KitDevHome</key><string>$DEV_HOME</string>"; fi
-# Sparkle reads no feed in Kit Dev or a channel's Kit Dev. Only a bundle with
-# an identity of its own may read a feed on this Mac, to test an update end
-# to end: KIT_MACOS_SPARKLE_FEED (http://127.0.0.1:PORT/appcast.xml) and
+# Updates (ADR 0078): a release reads Kit's feed with Kit's public key,
+# checks every two hours and downloads updates on its own. Sparkle reads no
+# feed in Kit Dev or a channel's Kit Dev. Only a bundle with an identity of
+# its own may read a feed on this Mac, to test an update end to end:
+# KIT_MACOS_SPARKLE_FEED (http://127.0.0.1:PORT/appcast.xml) and
 # KIT_MACOS_SPARKLE_PUBLIC_KEY, the test key's public half.
+# check_update_keys.sh checks the result below.
+source "$APP_ROOT/script/update_feed.sh"
 sparkle_entry=""
-if [[ -n "${KIT_MACOS_SPARKLE_FEED:-}" ]]; then
+if [[ "${KIT_MACOS_RELEASE_BUILD:-0}" == 1 ]]; then
+  [[ -z "${KIT_MACOS_SPARKLE_FEED:-}" ]] || { echo "A release reads Kit's own feed" >&2; exit 2; }
+  sparkle_entry="<key>SUFeedURL</key><string>$KIT_UPDATE_FEED</string>
+<key>SUPublicEDKey</key><string>$KIT_UPDATE_PUBLIC_KEY</string>
+<key>SUEnableAutomaticChecks</key><true/>
+<key>SUAutomaticallyUpdate</key><true/>
+<key>SUScheduledCheckInterval</key><integer>7200</integer>
+<key>SURequireSignedFeed</key><true/>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>"
+elif [[ -n "${KIT_MACOS_SPARKLE_FEED:-}" ]]; then
   [[ "${KIT_MACOS_RELEASE_BUILD:-0}" != 1 && -n "${KIT_MACOS_BUNDLE_ID:-}" ]] || { echo "Only a test bundle (KIT_MACOS_BUNDLE_ID) reads a test feed" >&2; exit 2; }
   [[ "$KIT_MACOS_SPARKLE_FEED" =~ ^http://(127\.0\.0\.1|localhost):[0-9]+/[A-Za-z0-9._/-]*$ ]] || { echo "A test feed is served from this Mac" >&2; exit 2; }
-  [[ "${KIT_MACOS_SPARKLE_PUBLIC_KEY:-}" =~ ^[A-Za-z0-9+/]{43}=$ ]] || { echo "KIT_MACOS_SPARKLE_PUBLIC_KEY must be a base64 Ed25519 public key" >&2; exit 2; }
+  [[ "${KIT_MACOS_SPARKLE_PUBLIC_KEY:-}" =~ ^[A-Za-z0-9+/]{43}=$ && "$KIT_MACOS_SPARKLE_PUBLIC_KEY" != "$KIT_UPDATE_PUBLIC_KEY" ]] || {
+    echo "KIT_MACOS_SPARKLE_PUBLIC_KEY must be a test key's base64 Ed25519 public half" >&2; exit 2; }
   sparkle_entry="<key>SUFeedURL</key><string>$KIT_MACOS_SPARKLE_FEED</string>
 <key>SUPublicEDKey</key><string>$KIT_MACOS_SPARKLE_PUBLIC_KEY</string>
 <key>SUEnableAutomaticChecks</key><true/>
@@ -163,6 +178,7 @@ $sparkle_entry
 <key>NSSpeechRecognitionUsageDescription</key><string>Kit turns what you dictate into text on this Mac, and a program running in a Kit terminal may ask to use speech recognition.</string>
 </dict></plist>
 PLIST
+"$APP_ROOT/script/check_update_keys.sh" "$APP_BUNDLE"
 # Kit Server (ADR 0076): a release includes the published CLI release merged
 # into its commit, a channel build includes kit built for its channel, and an
 # unchanneled Kit Dev includes none, so it never installs or starts a server.
