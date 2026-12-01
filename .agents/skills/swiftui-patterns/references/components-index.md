@@ -9,6 +9,7 @@ Use this file to find scene and component guidance. Each entry lists when to use
 - Commands and menus: `references/commands-menus.md` — Use for menu items, keyboard shortcuts, focused actions, and command routing.
 - Split views and inspectors: `references/split-inspectors.md` — Use for sidebar-detail apps, inspectors, and selection-driven desktop layouts.
 - Menu bar extras: `references/menu-bar-extra.md` — Use when the app belongs primarily in the menu bar.
+- iPhone: `references/iphone.md` — Use for any view, gesture, scrolling or UI-test work in `apps/ios`.
 
 ## Adding entries
 

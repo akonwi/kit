@@ -1,9 +1,14 @@
 ---
 name: swiftui-patterns
-description: Build macOS SwiftUI scenes and components with desktop patterns. Use when shaping windows, commands, toolbars, settings, split views, or inspectors.
+description: Build SwiftUI scenes and components for Kit's apps: desktop patterns for the macOS app, and the iPhone app's gesture, paging, scrolling and UI-test lessons. Use when shaping windows, commands, toolbars, settings, split views, or inspectors, or when changing views, gestures, scrolling or XCUITests in apps/ios, including fixing jank or jittery gestures.
 ---
 
 # SwiftUI Patterns
+
+Most of this skill is about the macOS app's desktop scenes. **For the
+iPhone app (`apps/ios`), read `references/iphone.md`** before changing
+views, gestures, scrolling or UI tests, and skip the desktop-only rules
+below (menus, windows, sidebars, keyboard paths).
 
 ## Quick Start
 
@@ -91,7 +96,25 @@ Use the narrowest state tool that matches the ownership model:
 
 Choose the ownership location first, then the wrapper. Do not turn simple desktop state into a view model by reflex.
 
+## Gestures, Redraws And Async Work (Any Platform)
+
+- Two `.gesture` modifiers on one view run in sequence: the second waits
+  for the first to fail. Use `.simultaneousGesture` for one that must run
+  alongside (a pan beside a pinch), or the second fires only at the end.
+- A `ForEach` that hands each row a fresh `Binding` or closure redraws
+  every row on any parent change. For heavy rows, make the row `Equatable`
+  with `.equatable()` and have it read changing state from a per-item
+  `@Observable` model.
+- Cancelling a task doesn't cancel a `Task.detached` it awaits. Bound
+  heavy off-main work (image decodes) with an actor that runs one job at a
+  time and skips cancelled ones.
+- Find jank with numbers before fixing it: `references/iphone.md`
+  ("Measuring jank") has the probe and log recipe, which works for the Mac
+  too.
+
 ## Cross-Cutting References
+
+- `references/iphone.md`: the iPhone app's gestures, paging, scrolling, concurrency, jank measurement and XCUITest lessons.
 
 - `references/components-index.md`: entry point for scene and component guidance.
 - `references/windowing.md`: choosing between `WindowGroup`, `Window`, `DocumentGroup`, and window-opening patterns.
