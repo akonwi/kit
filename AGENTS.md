@@ -4,9 +4,11 @@ Outstanding work is tracked in [Kit issues](https://github.com/akonwi/kit/issues
 Kit uses `~/.kit` by default. Set `KIT_HOME` to an explicit isolated directory
 for development and tests when production state must not be read or mutated. A
 build bound to a channel with `--define channel=NAME` defaults to
-`~/.local/state/kit/NAME/home` instead
+`~/.local/state/kit/NAME/home` instead and ignores `KIT_HOME`
 ([ADR 0047](docs/adrs/0047-give-development-builds-an-isolated-kit-home.md));
-set `KIT_HOME` when a run needs a particular home.
+set `KIT_DEV_HOME` when a run of such a build needs a particular home. Agent
+shells inherit `KIT_HOME=~/.kit` from the server they run under, so an unbound
+build run from one uses production state unless the run sets `KIT_HOME`.
 
 When working from a development worktree, do not launch a development daemon,
 replace or restart the existing daemon, or open/migrate the production `~/.kit`
