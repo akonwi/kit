@@ -273,7 +273,56 @@ extension AppUpdater {
         updater.checkFromMenu()
 
         #expect(engine.checks == 0)
-        #expect(alerts.shown == ["Kit is checking for updates Kit 0.5.0 shows an update when it’s ready to install."])
+        #expect(alerts.shown == ["Kit is checking for updates Kit 0.5.0 shows what it finds when it’s done."])
+    }
+
+    /// Sparkle takes a second check while the first shows nothing yet and
+    /// drops it, so Kit doesn't ask; while an update downloads, the menu
+    /// says so instead of showing the sheet.
+    @Test func theMenuDoesntCheckTwice() throws {
+        let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 400, height: 300))
+        defer { window.close() }
+        let engine = FakeUpdateEngine()
+        let alerts = ShownAlerts()
+        let updater = AppUpdater.testing("0.5.0", engine: engine, alerts: alerts, readsReleases: false)
+        updater.frontWindow = { [window] in window }
+
+        updater.checkFromMenu()
+        updater.checkFromMenu()
+        #expect(engine.checks == 1)
+        updater.found(found("0.5.1", menu: true), reply: Replies().reply)
+        updater.sheetShown()
+        updater.update()
+        updater.checkFromMenu()
+        updater.showOffer()
+
+        #expect(engine.checks == 1)
+        #expect(!updater.sheetPending)
+        #expect(alerts.shown == ["Kit is checking for updates Kit 0.5.0 shows what it finds when it’s done.",
+                                 "Kit is downloading 0.5.1 Kit asks to relaunch when it’s ready to install.",
+                                 "Kit is downloading 0.5.1 Kit asks to relaunch when it’s ready to install."])
+    }
+
+    /// An update that fails as it installs shows the failure, and Relaunch
+    /// to update no longer answers Sparkle.
+    @Test func aFailedInstallReplacesRelaunch() throws {
+        let engine = FakeUpdateEngine()
+        let updater = AppUpdater.testing("0.5.0", engine: engine, readsReleases: false)
+        let ready = Replies()
+        updater.found(found("0.5.1"), reply: Replies().reply)
+        let release = try #require(updater.state.release)
+        updater.update()
+        updater.readyToRelaunch(reply: ready.reply)
+        updater.relaunch()
+        let failure = AppUpdateFailure(title: "Kit couldn’t install the update.", detail: "")
+
+        updater.failed(failure)
+        updater.sessionEnded()
+        updater.relaunch()
+
+        #expect(updater.state == .failed(release, failure))
+        #expect(ready.choices == [.install])
+        #expect(engine.checks == 0)
     }
 
     /// With an update ready, the menu shows its sheet without checking.

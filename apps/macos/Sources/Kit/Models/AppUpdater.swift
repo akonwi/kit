@@ -306,14 +306,22 @@ final class AppUpdater {
             present()
         case .available where reply != nil:
             present()
+        case .updating(let release, _):
+            downloading(release)
         default:
-            guard engine.canCheck else {
-                effects.alert("Kit is checking for updates", "Kit \(current) shows an update when it’s ready to install.")
+            // Sparkle can take a check while it shows nothing yet, and
+            // drops it.
+            guard engine.canCheck, !menuCheck else {
+                effects.alert("Kit is checking for updates", "Kit \(current) shows what it finds when it’s done.")
                 return
             }
             menuCheck = true
             engine.checkForUpdates()
         }
+    }
+
+    private func downloading(_ release: KitRelease) {
+        effects.alert("Kit is downloading \(release.version)", "Kit asks to relaunch when it’s ready to install.")
     }
 
     /// A session window's chip shows the sheet the menu asked for.
@@ -415,8 +423,11 @@ final class AppUpdater {
         installWanted = false
         let fromMenu = menuCheck
         menuCheck = false
-        if case .ready = state { return }
         if let release = state.release {
+            // A ready update that failed to install can't be relaunched.
+            relaunchNow = nil
+            retryQuit = nil
+            reply = nil
             state = .failed(release, failure)
             if fromMenu { present() }
         } else if fromMenu {
@@ -481,12 +492,17 @@ final class AppUpdater {
     func sessionEnded() {
         reply = nil
         retryQuit = nil
+        menuCheck = false
         if case .updating(let release, _) = state { state = .available(release) }
     }
 
     /// Check for Updates… while Sparkle shows an update: show it.
     func showOffer() {
-        present()
+        if case .updating(let release, _) = state {
+            downloading(release)
+        } else {
+            present()
+        }
     }
 
     /// The release GitHub lists for an update Sparkle found, or one with the

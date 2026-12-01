@@ -112,8 +112,8 @@ Sparkle reads the feed, downloads, verifies, installs and relaunches.
   and once the update is ready, **Relaunch to Update**.
 - Kit › Check for Updates… asks Sparkle to check and shows the sheet for
   what it finds, or says Kit is up to date. With an update ready, it shows
-  the sheet without checking. While Sparkle is already working in the
-  background, it says so.
+  the sheet without checking. While Sparkle is already checking or an
+  update is downloading, it says so instead.
 - Sparkle checks every two hours (`SUScheduledCheckInterval`), counted
   across launches: a launch checks when two hours have passed since the
   last check. There is no setting to turn checks off.
