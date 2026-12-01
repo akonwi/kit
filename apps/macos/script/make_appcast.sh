@@ -18,10 +18,12 @@
 #
 # It refuses:
 #   - a key file another user can read, or one whose public half isn't the
-#     key the app trusts (the archive's signature is checked with the
-#     app's SUPublicEDKey alone);
+#     key the app trusts, checked on a random nonce before anything else is
+#     signed;
+#   - an existing feed this key didn't sign;
 #   - with Kit's key, an app that isn't Developer ID signed by Kit and
-#     notarized, or a ZIP that isn't the asset GitHub publishes for TAG
+#     notarized, or isn't built from TAG's commit (here and on GitHub) with
+#     its build number, or a ZIP that isn't the asset GitHub publishes for TAG
 #     (same SHA-256), or a beta that isn't a GitHub prerelease;
 #   - empty notes, or with Kit's key, notes that aren't the GitHub Release's;
 #   - a build number that isn't above every item already in the feed.
@@ -77,6 +79,22 @@ else
   [[ "$build" != *.* ]] || die "a release's build is the commit count, not $build"
 fi
 
+# The key must be the one the app trusts before it signs anything of the
+# app's: it signs a random nonce, which the app's key must verify. So the
+# key is Kit's exactly when the app trusts Kit's key, and then every gate
+# below runs before the archive is signed.
+cat > "$work/verify.swift" <<'SWIFT'
+import CryptoKit
+import Foundation
+let args = CommandLine.arguments
+guard let publicKey = Data(base64Encoded: args[1]), let signature = Data(base64Encoded: args[2]),
+      let key = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey),
+      let data = FileManager.default.contents(atPath: args[3]), key.isValidSignature(signature, for: data) else { exit(1) }
+SWIFT
+head -c 32 /dev/urandom > "$work/nonce"
+nonce_signature="$("$sign" --ed-key-file "$key" -p "$work/nonce")" || die "sign_update can't use $key"
+swift "$work/verify.swift" "$app_key" "$nonce_signature" "$work/nonce" || die "$key isn't the key the app trusts"
+
 if [[ "$app_key" == "$KIT_UPDATE_PUBLIC_KEY" ]]; then
   [[ "${KIT_APPCAST_OFFLINE:-0}" != 1 ]] || die "Kit's key signs only a published release"
   "$APP_ROOT/script/check_update_keys.sh" "$app"
@@ -86,6 +104,13 @@ if [[ "$app_key" == "$KIT_UPDATE_PUBLIC_KEY" ]]; then
   codesign --verify --deep --strict -R="$requirement" "$app" 2>/dev/null || die "the app isn't signed with Kit's Developer ID"
   xcrun stapler validate "$app" >/dev/null 2>&1 || die "the app has no notarization ticket"
   spctl --assess --type execute "$app" 2>/dev/null || die "Gatekeeper doesn't accept the app"
+  # The app is built from TAG's commit, local and on GitHub, with its build.
+  commit="$(git -C "$repo" rev-parse --verify --quiet "$tag^{commit}")" || die "there's no local tag $tag"
+  remote="$(gh api "repos/akonwi/kit/commits/$tag" --jq .sha)" || die "GitHub has no tag $tag"
+  [[ "$remote" == "$commit" ]] || die "$tag is $remote on GitHub but $commit here"
+  [[ "$(read_key KitSourceCommit)" == "$commit" ]] || die "the app isn't built from $tag's commit $commit"
+  expected="$(git -C "$repo" rev-list --count "$commit")${beta:+.$beta}"
+  [[ "$build" == "$expected" ]] || die "$tag's build is $expected, not $build"
   # The archive is the one GitHub publishes for TAG.
   release="$(gh release view "$tag" -R akonwi/kit --json isDraft,isPrerelease,assets,body)" || die "GitHub has no release $tag"
   python3 - "$release" "$asset" "$(shasum -a 256 "$zip" | awk '{print $1}')" "${beta:+beta}" "$notes" <<'PY' || die "the GitHub release doesn't match"
@@ -106,19 +131,17 @@ fi
 signature="$("$sign" --ed-key-file "$key" -p "$zip")"
 # The app's own key must verify the signature: a feed never offers an
 # update the installed copies would refuse.
-cat > "$work/verify.swift" <<'SWIFT'
-import CryptoKit
-import Foundation
-let args = CommandLine.arguments
-guard let publicKey = Data(base64Encoded: args[1]), let signature = Data(base64Encoded: args[2]),
-      let key = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey),
-      let data = FileManager.default.contents(atPath: args[3]), key.isValidSignature(signature, for: data) else { exit(1) }
-SWIFT
 swift "$work/verify.swift" "$app_key" "$signature" "$zip" || die "$key isn't the key the app trusts"
+
+# The feed keeps items it already has only if this key signed it: a changed
+# item would otherwise be re-signed and offered.
+if [[ -e "$feed" ]]; then
+  "$sign" --verify --ed-key-file "$key" "$feed" >/dev/null 2>&1 || die "$feed isn't signed by $key; restore it from main"
+fi
 
 python3 - "$feed" "$work/appcast.xml" "$notes" "$version" "$build" "$min_os" "$url" "$(stat -f %z "$zip")" \
   "$signature" "${beta:+beta}" <<'PY'
-import email.utils, os, sys, xml.etree.ElementTree as ET
+import email.utils, os, re, sys, xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
 old, out, notes_path, version, build, min_os, url, length, signature, beta = sys.argv[1:]
@@ -130,7 +153,9 @@ def build_key(text):
 items = []
 if os.path.exists(old):
     text = open(old, encoding="utf-8").read()
-    text = text.split("<!-- sparkle-signatures:")[0]
+    text, marker, suffix = text.rpartition("<!-- sparkle-signatures:\n")
+    if not marker or not re.fullmatch(r"edSignature: [A-Za-z0-9+/]+=*\nlength: [0-9]+\n-->\s*", suffix):
+        sys.exit("make_appcast: the feed doesn't end in Sparkle's signature")
     for item in ET.fromstring(text).iter("item"):
         enclosure = item.find("enclosure")
         description = item.find("description")

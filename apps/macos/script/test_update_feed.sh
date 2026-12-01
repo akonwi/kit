@@ -65,7 +65,7 @@ archive() { # tag version build [key]
   ditto -c -k --keepParent "$dir/Kit.app" "$work/kit_$1_darwin_arm64.zip"
   echo "$work/kit_$1_darwin_arm64.zip"
 }
-printf '%s\n' '- Tabs open faster.' '- A <b> & ]]> tricky line.' > "$work/notes.md"
+printf '%s\n' '- Tabs open faster.' '- A <b> & ]]> tricky line.' '- <!-- sparkle-signatures:' > "$work/notes.md"
 feed="$work/appcast.xml"
 appcast() { # tag zip
   KIT_SPARKLE_KEY="$work/key/ed.key" KIT_APPCAST="$feed" KIT_APPCAST_OFFLINE=1 \
@@ -76,7 +76,7 @@ items() {
   python3 - "$feed" <<'PY'
 import sys, xml.etree.ElementTree as ET
 SP = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
-root = ET.fromstring(open(sys.argv[1]).read().split("<!-- sparkle-signatures:")[0])
+root = ET.fromstring(open(sys.argv[1]).read().rpartition("<!-- sparkle-signatures:\n")[0])
 print(" | ".join(f"{i.findtext(SP+'shortVersionString')} {i.findtext(SP+'version')} {i.findtext(SP+'channel') or '-'}"
                  for i in root.iter("item")))
 PY
@@ -110,7 +110,7 @@ refuses "an app that trusts another key" "isn't the key the app trusts" \
 chmod 644 "$work/key/ed.key"
 refuses "a key file others can read" "readable by other users" appcast macos-v0.27.0 "$(archive macos-v0.27.0 0.27.0 3120)"
 chmod 600 "$work/key/ed.key"
-refuses "Kit's key, offline" "Kit's key signs only a published release" \
+refuses "a throwaway key for an app that trusts Kit's" "isn't the key the app trusts" \
   appcast macos-v0.27.0 "$(archive macos-v0.27.0 0.27.0 3120 "$KIT_UPDATE_PUBLIC_KEY")"
 printf '\n  \n' > "$work/empty.md"
 refuses "empty notes" "the feed carries the release's notes" env KIT_SPARKLE_KEY="$work/key/ed.key" KIT_APPCAST="$feed" \
@@ -121,6 +121,10 @@ expect "a refused run leaves the feed" "0.26.0 3111 -" "$(items)"
 # after signing doesn't (sparkle_update_test.sh checks Sparkle refuses it).
 sed -i '' 's/Kit for Mac/Kit for Mac (changed)/' "$feed"
 expect "a changed feed fails verification" failed "$("$sign" --verify --ed-key-file "$work/key/ed.key" "$feed" >/dev/null 2>&1 || echo failed)"
+refuses "adding to a changed feed" "isn't signed by" appcast macos-v0.27.0 "$(archive macos-v0.27.0 0.27.0 3120)"
+sed -i '' '/<!-- sparkle-signatures:$/,$d' "$feed"
+"$sign" --ed-key-file "$work/other/ed.key" "$feed" >/dev/null
+refuses "adding to a feed another key signed" "isn't signed by" appcast macos-v0.27.0 "$(archive macos-v0.27.0 0.27.0 3120)"
 
 # check_update_keys.sh on built Info.plists.
 check() { "$APP_ROOT/script/check_update_keys.sh" "$1"; }
