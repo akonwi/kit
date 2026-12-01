@@ -201,9 +201,43 @@ and [`apps/macos/README.md`](../../../apps/macos/README.md). The app release is 
 `.github/workflows/macos.yml` builds a non-distributable PR staging app; it
 does not sign, notarize, tag, or publish an app.
 
+Installed copies update themselves through Sparkle
+([ADR 0078](../../../docs/adrs/0078-update-kit-for-mac-with-sparkle.md)). They
+read the feed `https://akonwi.io/kit/appcast.xml`, which is
+`website/appcast.xml` on `main`, deployed by `deploy.yml`. Each feed item
+points at the release's ZIP on GitHub Releases and carries its notes. The feed
+and every archive are signed with Kit's update key,
+`~/.apple-developer/keys/kit_sparkle_ed25519.key`.
+
+- **Publishing the feed is publishing the update.** Pushing a change to
+  `website/appcast.xml` reaches every installed copy at its next check (every
+  two hours), and copies download it on their own. It has its own approval
+  gate: never change, commit or push the feed without the user's explicit OK
+  for that release, given after the GitHub Release is published and verified.
+- **The key** is passed to `make_appcast.sh` as a path and nothing else. Never
+  print, copy, move or commit it. Never sign anything with it except a
+  notarized release ZIP that GitHub publishes; `make_appcast.sh` refuses
+  anything else. If the key is lost, installed copies can move to a new one
+  only through a release whose enclosure is a disk image signed with Kit's
+  Developer ID, or by a manual install (ADR 0078). Ask the user before either.
+  The public key in `apps/macos/script/update_feed.sh` is meant to be
+  committed.
+- **Build numbers** are the release commit's `git rev-list --count`; a beta's is
+  `COUNT.N`. Sparkle installs only a higher one, and `make_appcast.sh` refuses a
+  build that isn't above the feed's. A release therefore needs at least one
+  commit after its last beta (its notes commit does it), and `main` is never
+  rewritten.
+- **The first Sparkle release** reaches copies through the updater of 0.24.x
+  and earlier, which reads GitHub Releases, not the feed; Sparkle takes over
+  only after it is installed. Before publishing it, install it with 0.24.x's
+  updater on a throwaway copy and check that the result updates from the feed.
+  Its feed holds only that release. People who skip it keep the old updater
+  and the cask (`brew upgrade --cask kit-app`) as their path.
+
 1. Check both the Kit and `../homebrew-tap` worktrees, current tags and published
    releases. Release only from reviewed, committed `main`. Choose the app's own
-   `X.Y.Z` version (starting at `0.1.0`), not the CLI version. Review app changes
+   `X.Y.Z` version (starting at `0.1.0`), not the CLI version, or a beta
+   `X.Y.Z-beta.N` (see [App betas](#app-betas)). Review app changes
    since the previous `macos-v*` tag and ensure the source-derived
    `CFBundleVersion` build number increases. Identify the included CLI
    release: the newest stable `vX.Y.Z` tag merged into the release commit. It
@@ -216,7 +250,10 @@ does not sign, notarize, tag, or publish an app.
    compatibility policy require explicit review.
 2. Prepare curated, version-matched app notes for the reviewed release commit
    before tagging, for people who use the app only (the same rule as the CLI
-   notes: no development-process changes). Include its full source SHA, supported macOS/architecture,
+   notes: no development-process changes). The same file is the GitHub
+   Release's `--notes-file` and the feed's notes, which Kit's update sheet
+   shows until GitHub lists the release; `make_appcast.sh` refuses empty notes or notes that differ
+   from the GitHub Release. Include its full source SHA, supported macOS/architecture,
    the included Kit version, protocol compatibility, manual
    install/update path, Cask status, and material limitations or skipped checks.
    While users may still move over from Homebrew's formula, say what Set up
@@ -228,8 +265,10 @@ does not sign, notarize, tag, or publish an app.
    the source merely to put its own SHA in a tracked file. Confirm the intended
    tag and release commit before building.
 3. Verify generated OpenAPI code (`apps/apple/KitShared/script/generate_openapi.sh --check`), shell syntax (`bash -n apps/macos/script/build_and_run.sh
-   apps/macos/script/package_app.sh`), `git diff --check`, and the full macOS
-   suite from `apps/macos`:
+   apps/macos/script/package_app.sh apps/macos/script/make_appcast.sh`),
+   `git diff --check`, the feed tooling's own test
+   (`apps/macos/script/test_update_feed.sh`, throwaway keys only), and the
+   full macOS suite from `apps/macos`:
    ```sh
    xcodebuild -scheme Kit -destination 'platform=macOS' \
      -derivedDataPath .build/xcode -skipPackagePluginValidation test
@@ -238,7 +277,9 @@ does not sign, notarize, tag, or publish an app.
    version/build, source commit, client-release identity, fixture exclusion,
    and included Kit Server (`KitServerVersion`, `check_included_kit.sh` with
    the protocol) as in `.github/workflows/macos.yml`, without
-   `KIT_MACOS_STAGING_KIT`, so it refuses what a release would. This staging app is ad-hoc signed and
+   `KIT_MACOS_STAGING_KIT`, so it refuses what a release would. Run
+   `apps/macos/script/check_update_keys.sh` on the staged app as well: a
+   release carries Kit's feed and public key. This staging app is ad-hoc signed and
    must **not** be published. Do not start, replace, or restart a production
    daemon to run compatibility checks; use an isolated `KIT_HOME` when a
    development server or database is needed.
@@ -304,7 +345,38 @@ does not sign, notarize, tag, or publish an app.
    that it was not performed. Publish the draft only after the agreed checks
    pass (or explicitly waived checks are recorded). There is no Go release
    workflow for `macos-v*` tags.
-8. Update `../homebrew-tap/Casks/kit-app.rb` to the shape in
+8. **Publish the feed**, only with the user's explicit OK for this release
+   and only after step 7's release is published and verified. When a CLI
+   release goes out alongside, its session pushes its commits first; push the
+   feed after them, never at the same time. From an up-to-date `main`
+   (`git pull --rebase`), with step 2's notes file:
+   ```sh
+   apps/macos/script/make_appcast.sh macos-vX.Y.Z notes.md \
+     apps/macos/dist/releases/kit_macos-vX.Y.Z_darwin_arm64.zip
+   ```
+   It checks the app is Kit's notarized Developer ID build, the ZIP is the
+   asset GitHub publishes (same SHA-256), the notes are the GitHub Release's,
+   and the key is the one the app trusts, then rewrites `website/appcast.xml`
+   and signs it. Review the diff: the new item, its build and notes, and
+   nothing else changed. Commit only that file as
+   `chore(macos): offer Kit for Mac X.Y.Z` and push it.
+   - **This is the one commit the Mac release pushes to `main`** besides its
+     notes. If the push is rejected, `git pull --rebase` and push again; never
+     force.
+   - `deploy.yml` deploys all of `website/` from `main` on any push that
+     touches it. Other `website/` changes already on `main` go live with the
+     feed. Check what else is waiting before pushing.
+   - Watch the deploy (`gh run list --workflow=deploy.yml`, then
+     `gh run watch <id> --exit-status`), then check that
+     `curl -fsSL https://akonwi.io/kit/appcast.xml` matches the committed
+     file byte for byte. GitHub Pages may serve the old feed for a short
+     while; check again until it matches.
+   - **Rollback:** reverting the feed commit and pushing stops copies that
+     haven't downloaded the update. It doesn't undo an update a copy has
+     already downloaded or installed. Those copies recover only through a new
+     release with a higher build. Confirm a revert the same way: its deploy
+     run succeeds and the live feed matches the reverted file.
+9. Update `../homebrew-tap/Casks/kit-app.rb` to the shape in
    [references/homebrew-kit-server.md](references/homebrew-kit-server.md#cask-kit-app),
    using the **published** app asset URL and exact SHA-256. Leave
    `Formula/kit.rb` to the CLI release. Check macOS 15+
@@ -326,9 +398,25 @@ does not sign, notarize, tag, or publish an app.
    - `brew uninstall --zap --cask akonwi/tap/kit-app`, after `kit server
      stop`, removes `~/.kit/server` and nothing else in `~/.kit`.
    Push the tap change only with authorization.
-9. Report the app version, full source commit and tag, checksum, validation
-   (including waived or untested checks), GitHub Release URL, Cask commit and
-   installation result. Keep CLI and app release outcomes distinct.
+10. Report the app version, full source commit and tag, checksum, the feed
+    commit and its deploy run, validation
+    (including waived or untested checks), GitHub Release URL, Cask commit and
+    installation result. Keep CLI and app release outcomes distinct.
+
+### App betas
+
+A beta (`macos-vX.Y.Z-beta.N`) reaches only copies with Settings › Updates ›
+**Get beta updates** on. It follows the steps above, with these differences:
+
+- Tag `macos-vX.Y.Z-beta.N`; `package_app.sh` builds version `X.Y.Z-beta.N`
+  with build `COUNT.N`.
+- Its notes follow the same rule and say what the beta changes for people who
+  use the app.
+- Publish the GitHub Release as a **prerelease** (`--prerelease`, still
+  `--latest=false`). Kit's GitHub check and the cask never offer one.
+- Skip step 9: the cask stays on the last release.
+- `make_appcast.sh` keeps the newest release and adds the beta with
+  `<sparkle:channel>beta</sparkle:channel>`. The next release replaces both.
 
 ## iPhone app on TestFlight
 

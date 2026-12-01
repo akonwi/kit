@@ -73,12 +73,30 @@ Sparkle reads the feed, downloads, verifies, installs and relaunches.
   feed that doesn't verify against its `SUPublicEDKey`, and a ZIP archive
   that doesn't verify before it is unpacked.
 - `sparkle:version` is `CFBundleVersion`, the commit count of the release
-  commit, which only grows on `main`. Publishing refuses a build that isn't
-  above the live feed's.
+  commit, which only grows on `main`; a beta's is `COUNT.N`, which Sparkle
+  orders above the release before it and below the next release's commit
+  count. A release therefore follows its last beta by at least one commit.
+  Publishing refuses a build that isn't above the feed's.
 - The feed holds the newest stable release and, when it is newer, the newest
   beta (below). Sparkle needs nothing older.
 - The release publishes the feed last, after the GitHub Release and its assets
-  are public, so a feed never offers an archive that isn't there.
+  are public and verified, so a feed never offers an archive that isn't there.
+  `apps/macos/script/make_appcast.sh` writes and signs it, and refuses an app
+  that isn't Kit's notarized Developer ID build, a ZIP that isn't the published
+  GitHub asset, or a key the app doesn't trust.
+- Publishing is one commit that changes only `website/appcast.xml`, pushed to
+  `main` with the user's explicit approval for that release. It is the Mac
+  release's one push to `main` besides its notes. A rejected push is rebased,
+  never forced. `deploy.yml` deploys all of `website/`, so the release checks
+  what else is waiting and then checks the live feed against the commit.
+  When a CLI release goes out alongside, its commits are pushed first.
+- Each item's notes are the release's curated notes for people who use the
+  app, the same text as its GitHub Release, so the update sheet reads the
+  same from either source.
+- Reverting the feed commit withdraws an update from copies that haven't
+  downloaded it, once its deploy has run and the live feed matches. It
+  doesn't undo an update already downloaded or installed; those copies move
+  on only with a new release with a higher build.
 - There are no delta updates.
 
 ### The EdDSA key
@@ -95,7 +113,8 @@ Sparkle reads the feed, downloads, verifies, installs and relaunches.
   because a ZIP can't fall back to code signing. The recovery is one release
   whose enclosure is a disk image signed with Kit's Developer ID. Sparkle
   accepts it by its team, and the app inside carries the new `SUPublicEDKey`.
-  Without that release, each copy needs one manual install.
+  Without that release, each copy needs one manual install. Either path
+  needs the user's approval.
 
 ### Kit's update UI stays
 
@@ -158,6 +177,10 @@ Sparkle reads the feed, downloads, verifies, installs and relaunches.
 - Every release still publishes its ZIP and checksum on GitHub Releases, so
   copies from before Sparkle, which update through GitHub, install the first
   Sparkle release like any other and move to Sparkle from then on.
+- The first Sparkle release is installed by that earlier updater on a
+  throwaway copy before it is published. The feed's first publish holds only
+  that release. A copy that skips it keeps the earlier updater, and the cask
+  remains its path.
 
 ## Consequences
 
