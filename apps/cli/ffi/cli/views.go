@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	protocol "github.com/akonwi/kit/api/contract"
+	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/identifier"
 	"github.com/spf13/cobra"
 )
@@ -72,9 +73,10 @@ func validateView(view View, options interactiveOptions) error {
 // viewCommand is the command line that shows view of sessionID on target's
 // server, run by executable with the Kit home home: plain `kit` for that
 // home's own server, and `kit attach` for another. A view never starts a
-// server.
+// server. executable is this kit, so it names home in the variable this
+// build reads.
 func viewCommand(executable, home string, target attachTarget, sessionID string, view View) []string {
-	command := []string{envExecutable, "KIT_HOME=" + home, executable}
+	command := []string{envExecutable, apphome.HomeVariable() + "=" + home, executable}
 	if !target.own() {
 		command = append(command, "attach", attachArgument(target))
 	}

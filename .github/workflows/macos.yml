@@ -102,12 +102,15 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :KitChannel' "$app/Contents/Helpers/Server.kit/Contents/Info.plist")" = ci
           user="$RUNNER_TEMP/user"
           mkdir -p "$user"
-          # Its own home takes it.
-          env -u KIT_HOME HOME="$user" "$kit" version
+          # Its own home takes it, even with the KIT_HOME an agent's shell
+          # inherits, which a channel's kit ignores.
+          version="$(env -u KIT_DEV_HOME HOME="$user" KIT_HOME="$user/.kit" "$kit" version)"
+          test "$(sed -n 's/^home: //p' <<<"$version")" = "$user/.local/state/kit/ci/home"
           test -d "$user/.local/state/kit/ci/home/server/Versions/dev-1"
+          test ! -e "$user/.kit"
           # ~/.kit never does, even when named explicitly, and the refused
           # kit runs nothing there.
-          if HOME="$user" KIT_HOME="$user/.kit" "$kit" server start; then
+          if HOME="$user" KIT_DEV_HOME="$user/.kit" "$kit" server start; then
             echo "A channel's Kit Server ran a command in ~/.kit" >&2
             exit 1
           fi

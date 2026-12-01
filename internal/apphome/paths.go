@@ -13,8 +13,13 @@ import (
 )
 
 const (
-	// EnvHome overrides Kit's data directory.
+	// EnvHome overrides the data directory of a build bound to no channel.
 	EnvHome = "KIT_HOME"
+	// EnvDevHome overrides the data directory of a build bound to a channel.
+	// Kit never sets it for the processes it starts, so unlike KIT_HOME, which
+	// every agent shell under a server inherits, it is only ever a deliberate
+	// choice.
+	EnvDevHome = "KIT_DEV_HOME"
 	// DefaultDirectory is Kit's directory beneath the user home.
 	DefaultDirectory = ".kit"
 )
@@ -64,15 +69,16 @@ type Paths struct {
 	ServerLock       string
 }
 
-// Resolve selects an explicit home, then KIT_HOME, then the build's
-// default. An explicit home and KIT_HOME win absolutely: they are how tests,
-// containers, and multi-home machines choose state. A build bound to a channel
-// and given neither resolves to that channel's isolated home instead of the
-// shared one.
+// Resolve selects an explicit home, then the environment's, then the build's
+// default. A build bound to no channel reads KIT_HOME and defaults to the
+// shared ~/.kit. A build bound to a channel reads KIT_DEV_HOME instead and
+// defaults to that channel's isolated home: it ignores KIT_HOME, which a
+// server sets for every process it starts, so a development build run from
+// an agent's shell never reaches the home that server serves (ADR 0047).
 func Resolve(explicit string) (Paths, error) {
 	home := explicit
 	if home == "" {
-		home = os.Getenv(EnvHome)
+		home = os.Getenv(HomeVariable())
 	}
 	if home != "" {
 		absolute, err := filepath.Abs(home)
@@ -93,6 +99,39 @@ func Resolve(explicit string) (Paths, error) {
 		return Paths{}, fmt.Errorf("resolve user home: %w", err)
 	}
 	return FromHome(filepath.Join(userHome, DefaultDirectory)), nil
+}
+
+// HomeVariable names the environment variable that chooses this build's
+// home: KIT_DEV_HOME for a build bound to a channel, KIT_HOME otherwise. A
+// command line that runs this build in another home sets it.
+func HomeVariable() string {
+	if version.Channel != "" {
+		return EnvDevHome
+	}
+	return EnvHome
+}
+
+// IgnoredHome reports the KIT_HOME a build bound to a channel ignored in
+// resolving home, when it looks chosen rather than inherited: it names
+// neither home nor the shared ~/.kit, which an agent's shell inherits from
+// the server it runs under. Such a KIT_HOME is likely meant for this build,
+// which reads KIT_DEV_HOME instead.
+func IgnoredHome(home Paths) (string, bool) {
+	value := os.Getenv(EnvHome)
+	if version.Channel == "" || value == "" {
+		return "", false
+	}
+	absolute, err := filepath.Abs(value)
+	if err != nil {
+		return value, true
+	}
+	if absolute == filepath.Clean(home.Home) {
+		return "", false
+	}
+	if userHome, err := os.UserHomeDir(); err == nil && absolute == filepath.Join(userHome, DefaultDirectory) {
+		return "", false
+	}
+	return value, true
 }
 
 // DevStateDirectory is the machine-wide root of isolated development state. It

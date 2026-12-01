@@ -141,9 +141,12 @@ func (l launcher) loaded(ctx context.Context, target string) (bool, error) {
 func (l launcher) domain() string { return "gui/" + strconv.Itoa(l.uid) }
 
 // notPassed are variables of the starter that describe the starting
-// process itself, not the user, so the agent isn't given them.
+// process itself, not the user, so the agent isn't given them. KIT_DEV_HOME
+// chooses a development build's home for one command, so the server's own
+// processes don't inherit that choice.
 var notPassed = map[string]bool{
 	"KIT_SESSION_ID":       true,
+	apphome.EnvDevHome:     true,
 	"PWD":                  true,
 	"OLDPWD":               true,
 	"SHLVL":                true,

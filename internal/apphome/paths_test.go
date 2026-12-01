@@ -14,6 +14,7 @@ func TestResolvePrecedence(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv(EnvHome, "")
+		t.Setenv(EnvDevHome, filepath.Join(home, "ignored"))
 		version.Channel = ""
 
 		paths, err := Resolve("")
@@ -33,6 +34,7 @@ func TestResolvePrecedence(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv(EnvHome, "")
+		t.Setenv(EnvDevHome, "")
 		version.Channel = "dev"
 		defer func() { version.Channel = "" }()
 
@@ -51,6 +53,7 @@ func TestResolvePrecedence(t *testing.T) {
 
 	t.Run("a channel never overrides an explicit home", func(t *testing.T) {
 		t.Setenv(EnvHome, "")
+		t.Setenv(EnvDevHome, filepath.Join(t.TempDir(), "environment"))
 		version.Channel = "dev"
 		defer func() { version.Channel = "" }()
 		explicitHome := filepath.Join(t.TempDir(), "explicit")
@@ -64,11 +67,45 @@ func TestResolvePrecedence(t *testing.T) {
 		}
 	})
 
-	t.Run("environment overrides a channel", func(t *testing.T) {
-		environmentHome := filepath.Join(t.TempDir(), "environment")
-		t.Setenv(EnvHome, environmentHome)
+	t.Run("a channel-bound build ignores KIT_HOME", func(t *testing.T) {
+		// Every agent shell under a server inherits that server's KIT_HOME.
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		t.Setenv(EnvHome, filepath.Join(home, DefaultDirectory))
+		t.Setenv(EnvDevHome, "")
 		version.Channel = "dev"
 		defer func() { version.Channel = "" }()
+
+		paths, err := Resolve("")
+		if err != nil {
+			t.Fatalf("Resolve() error = %v", err)
+		}
+		if want := filepath.Join(home, DevStateDirectory, "dev", "home"); paths.Home != want {
+			t.Fatalf("Home = %q, want %q", paths.Home, want)
+		}
+	})
+
+	t.Run("KIT_DEV_HOME overrides a channel", func(t *testing.T) {
+		environmentHome := filepath.Join(t.TempDir(), "environment")
+		t.Setenv(EnvHome, filepath.Join(t.TempDir(), "inherited"))
+		t.Setenv(EnvDevHome, environmentHome)
+		version.Channel = "dev"
+		defer func() { version.Channel = "" }()
+
+		paths, err := Resolve("")
+		if err != nil {
+			t.Fatalf("Resolve() error = %v", err)
+		}
+		if paths.Home != environmentHome {
+			t.Fatalf("Home = %q, want %q", paths.Home, environmentHome)
+		}
+	})
+
+	t.Run("KIT_HOME overrides the shared home of a build without a channel", func(t *testing.T) {
+		environmentHome := filepath.Join(t.TempDir(), "environment")
+		t.Setenv(EnvHome, environmentHome)
+		t.Setenv(EnvDevHome, filepath.Join(t.TempDir(), "ignored"))
+		version.Channel = ""
 
 		paths, err := Resolve("")
 		if err != nil {
@@ -190,6 +227,7 @@ func TestAnEmptyChannelIsNotAChannel(t *testing.T) {
 	// must never resolve to a state directory or error.
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv(EnvHome, "")
+	t.Setenv(EnvDevHome, "")
 	version.Channel = ""
 
 	paths, err := Resolve("")
@@ -198,5 +236,55 @@ func TestAnEmptyChannelIsNotAChannel(t *testing.T) {
 	}
 	if got := paths.Home; got != filepath.Join(os.Getenv("HOME"), DefaultDirectory) {
 		t.Fatalf("Home = %q, want the shared home", got)
+	}
+}
+
+func TestIgnoredHomeNamesAChosenKITHOME(t *testing.T) {
+	// IgnoredHome reads version.Channel, so this test owns it.
+	user := t.TempDir()
+	t.Setenv("HOME", user)
+	t.Setenv(EnvDevHome, "")
+	channelHome := filepath.Join(user, DevStateDirectory, "dev", "home")
+	scratch := filepath.Join(t.TempDir(), "scratch")
+	cases := []struct {
+		name    string
+		channel string
+		kitHome string
+		want    string
+		ignored bool
+	}{
+		{name: "a scratch home is named", channel: "dev", kitHome: scratch, want: scratch, ignored: true},
+		{name: "the inherited shared home is not", channel: "dev", kitHome: filepath.Join(user, DefaultDirectory)},
+		{name: "the channel's own home is not", channel: "dev", kitHome: channelHome + "/"},
+		{name: "an unset KIT_HOME is not", channel: "dev"},
+		{name: "a build without a channel reads it", kitHome: scratch},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv(EnvHome, test.kitHome)
+			version.Channel = test.channel
+			defer func() { version.Channel = "" }()
+			paths, err := Resolve("")
+			if err != nil {
+				t.Fatalf("Resolve() error = %v", err)
+			}
+			got, ignored := IgnoredHome(paths)
+			if got != test.want || ignored != test.ignored {
+				t.Fatalf("IgnoredHome() = %q, %v; want %q, %v", got, ignored, test.want, test.ignored)
+			}
+		})
+	}
+}
+
+func TestHomeVariableIsTheOneTheBuildReads(t *testing.T) {
+	// HomeVariable reads version.Channel, so this test owns it.
+	version.Channel = ""
+	if got := HomeVariable(); got != "KIT_HOME" {
+		t.Errorf("HomeVariable() without a channel = %q, want KIT_HOME", got)
+	}
+	version.Channel = "dev"
+	defer func() { version.Channel = "" }()
+	if got := HomeVariable(); got != "KIT_DEV_HOME" {
+		t.Errorf("HomeVariable() with a channel = %q, want KIT_DEV_HOME", got)
 	}
 }

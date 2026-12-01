@@ -407,7 +407,7 @@ func connectAttachTarget(ctx context.Context, target attachTarget) (*kit.Client,
 	case err == nil:
 		return client, nil
 	case errors.Is(err, os.ErrNotExist) && target.URL == "":
-		return nil, fmt.Errorf("server %q is not running; start it with `KIT_HOME=%s kit server start`", target.Name, target.Home)
+		return nil, fmt.Errorf("server %q is not running; start it with `%s=%s kit server start`", target.Name, apphome.HomeVariable(), target.Home)
 	case needsPairing(err):
 		return nil, fmt.Errorf("server %q no longer accepts this device's token; get a new link with `kit server pair` on the server, then run `kit attach LINK`", target.Name)
 	default:

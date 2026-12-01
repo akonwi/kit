@@ -45,7 +45,10 @@ KIT_MACOS_CHANNEL=dev apps/macos/script/build_and_run.sh --verify
 ```
 
 The bundle then uses `~/.local/state/kit/dev/home` instead of `~/.kit`
-([ADR 0047](../../docs/adrs/0047-give-development-builds-an-isolated-kit-home.md)),
+([ADR 0047](../../docs/adrs/0047-give-development-builds-an-isolated-kit-home.md)).
+It ignores `KIT_HOME`, which `open` would pass from an agent's shell, where it
+names that shell's server's home; set `KIT_DEV_HOME` to launch it against
+another home.
 A channel's bundle also includes Kit Server in `Contents/Helpers/Server.kit`:
 `kit` built from this checkout for that channel, which installs only in the
 channel's home and never in `~/.kit`

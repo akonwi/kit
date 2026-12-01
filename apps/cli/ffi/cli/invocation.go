@@ -52,6 +52,7 @@ func Parse(ctx context.Context, args []string, stdout, stderr io.Writer) Invocat
 	if !forwardToInstalledKit(ctx, stderr) {
 		return Invocation{Kind: InvocationExit, ExitCode: 1}
 	}
+	reportIgnoredHome(args, stderr)
 	invocation := Invocation{Kind: InvocationExit}
 	deps := defaultCommandDependencies()
 	deps.interactive = func(_ context.Context, options interactiveOptions, _, _ io.Writer) int {

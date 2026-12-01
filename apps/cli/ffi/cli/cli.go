@@ -401,6 +401,23 @@ func executePrintWith(
 	return 0
 }
 
+// reportIgnoredHome says when a build bound to a channel ignores a KIT_HOME
+// that looks meant for it, such as a scratch home, since it reads
+// KIT_DEV_HOME instead (ADR 0047). A server is given its home explicitly.
+func reportIgnoredHome(args []string, stderr io.Writer) {
+	if len(args) > 0 && args[0] == "__server" {
+		return
+	}
+	paths, err := apphome.Resolve("")
+	if err != nil {
+		return
+	}
+	if ignored, ok := apphome.IgnoredHome(paths); ok {
+		fmt.Fprintf(stderr, "kit: ignoring %s=%s; a build for channel %s uses %s (set %s to choose another home)\n",
+			apphome.EnvHome, ignored, version.Channel, paths.Home, apphome.EnvDevHome)
+	}
+}
+
 func runInternalServer(ctx context.Context, args []string, stderr io.Writer) int {
 	flags := flag.NewFlagSet("__server", flag.ContinueOnError)
 	flags.SetOutput(stderr)

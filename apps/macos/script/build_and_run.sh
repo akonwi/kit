@@ -12,10 +12,12 @@ DERIVED_DATA="${KIT_MACOS_DERIVED_DATA:-$APP_ROOT/.build/xcode}"
 # Development bundles get their own identity so their preferences, window
 # restoration, and process never touch an installed Kit.app. Like the CLI, a
 # bundle uses ~/.kit unless it is bound to a channel: KIT_MACOS_CHANNEL=NAME
-# binds it to the isolated home ~/.local/state/kit/NAME/home (ADR 0047). A
-# launched GUI app does not inherit its launching shell's environment, so the
-# home is written into Info.plist. `KIT_HOME` still overrides it when set,
-# matching the CLI's precedence. Release bundles name no channel.
+# binds it to the isolated home ~/.local/state/kit/NAME/home (ADR 0047). A GUI
+# app opened from the Dock or Finder gets no shell environment, so the home is
+# written into Info.plist. Like a channel-bound CLI, the bundle then reads
+# KIT_DEV_HOME and ignores KIT_HOME, which `open` would otherwise pass from an
+# agent's shell: every one inherits its server's KIT_HOME, ~/.kit for the
+# installed Kit. Release bundles name no channel.
 CHANNEL="${KIT_MACOS_CHANNEL:-}"
 DEV_HOME=""
 # Development bundles also wear the Kit Dev icon (assets/kit/KitDev.icon, an
@@ -147,9 +149,19 @@ for resource in "$APP_BUNDLE/Contents/Resources/"*.bundle; do
 done
 codesign --force --sign - "$APP_BUNDLE"
 codesign --verify --deep --strict "$APP_BUNDLE"
-if [[ -n "$DEV_HOME" ]]; then echo "Kit home: $DEV_HOME (channel $CHANNEL)" >&2; fi
+if [[ -n "$DEV_HOME" ]]; then echo "Kit home: ${KIT_DEV_HOME:-$DEV_HOME} (channel $CHANNEL)" >&2; fi
 if [[ "$MODE" == --build ]]; then echo "$APP_BUNDLE"; exit; fi
-/usr/bin/open -n "$APP_BUNDLE"
+if [[ -n "$DEV_HOME" ]]; then
+  # The bundle ignores KIT_HOME, and so does its launch, so not even an older
+  # build at this path reaches the home of the server this shell runs under.
+  # A home other than the channel's is chosen with KIT_DEV_HOME.
+  if [[ -n "${KIT_HOME:-}" && "${KIT_HOME%/}" != "$HOME/.kit" && "${KIT_HOME%/}" != "${KIT_DEV_HOME:-$DEV_HOME}" ]]; then
+    echo "Ignoring KIT_HOME=$KIT_HOME; set KIT_DEV_HOME to choose another home" >&2
+  fi
+  env -u KIT_HOME /usr/bin/open -n "$APP_BUNDLE"
+else
+  /usr/bin/open -n "$APP_BUNDLE"
+fi
 if [[ "$MODE" == --verify ]]; then
   sleep 1
   pgrep -f "^$APP_BUNDLE/Contents/MacOS/Kit\$" >/dev/null

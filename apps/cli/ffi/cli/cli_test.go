@@ -126,6 +126,40 @@ func TestRunVersionNamesANonDefaultHome(t *testing.T) {
 	}
 }
 
+func TestChannelBuildNamesTheKITHOMEItIgnores(t *testing.T) {
+	// A channel-bound build reads KIT_DEV_HOME, so a scratch KIT_HOME meant
+	// for it is ignored, and it says so; the shared one every agent shell
+	// inherits is ignored quietly. Resolving a home reads version.Channel,
+	// so this test owns it.
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	t.Setenv("KIT_DEV_HOME", "")
+	version.Channel = "dev"
+	defer func() { version.Channel = "" }()
+	channelHome := filepath.Join(fakeHome, ".local/state/kit/dev/home")
+	scratch := filepath.Join(t.TempDir(), "scratch")
+
+	for _, test := range []struct{ kitHome, stderr string }{
+		{scratch, "kit: ignoring KIT_HOME=" + scratch + "; a build for channel dev uses " + channelHome +
+			" (set KIT_DEV_HOME to choose another home)\n"},
+		{filepath.Join(fakeHome, ".kit"), ""},
+	} {
+		t.Setenv("KIT_HOME", test.kitHome)
+		var stdout, stderr bytes.Buffer
+		if code := Parse(context.Background(), []string{"version"}, &stdout, &stderr).ExitCode; code != 0 {
+			t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+		}
+		// The notice goes to stderr alone, so output a program reads stays
+		// exactly what it was.
+		if want := "kit " + version.Version + " (" + version.Commit + ")\nhome: " + channelHome + "\n"; stdout.String() != want {
+			t.Errorf("KIT_HOME=%s: stdout = %q, want %q", test.kitHome, stdout.String(), want)
+		}
+		if stderr.String() != test.stderr {
+			t.Errorf("KIT_HOME=%s: stderr = %q, want %q", test.kitHome, stderr.String(), test.stderr)
+		}
+	}
+}
+
 func TestRunVersionLeavesTheSharedHomeUnnamed(t *testing.T) {
 	// The familiar default needs no announcement; naming it on every run would
 	// be noise.

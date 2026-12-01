@@ -104,7 +104,7 @@ func TestLauncherSubmitsTheHomesAgent(t *testing.T) {
 	fake := &fakeLaunchctl{}
 	environment := []string{
 		"HOME=/Users/me", "USER=me", "LOGNAME=me", "SHELL=/bin/zsh", "TMPDIR=/var/folders/me/T/",
-		"KIT_HOME=" + home, "KIT_SESSION_ID=session_123", "OPENAI_API_KEY=exported", "PATH=/opt/homebrew/bin:/usr/bin",
+		"KIT_HOME=" + home, "KIT_DEV_HOME=" + home, "KIT_SESSION_ID=session_123", "OPENAI_API_KEY=exported", "PATH=/opt/homebrew/bin:/usr/bin",
 		"PWD=/Users/me/project", "SHLVL=2", "XPC_SERVICE_NAME=0",
 	}
 	if _, err := testLauncher(fake, environment, nil).start(context.Background(), spec); err != nil {

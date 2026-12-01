@@ -211,10 +211,13 @@ struct LiveKitServerCommands: KitServerCommands {
         }
     }
 
-    /// Runs `kit` with `arguments` and its Kit home, as `runProcess` does.
+    /// Runs `kit` with `arguments` and its Kit home, as `runProcess` does. A
+    /// kit bound to a channel reads its home from `KIT_DEV_HOME` and ignores
+    /// `KIT_HOME` (ADR 0047); a release kit reads `KIT_HOME`.
     private func run(_ arguments: [String], timeout: TimeInterval) async throws -> Result {
         var environment = ProcessInfo.processInfo.environment
         environment["KIT_HOME"] = server.home.path
+        if server.channel != nil { environment["KIT_DEV_HOME"] = server.home.path }
         return try await runProcess(server.executable, arguments, environment: environment, timeout: timeout,
                                     grace: timeouts.grace)
     }

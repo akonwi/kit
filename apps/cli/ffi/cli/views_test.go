@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	protocol "github.com/akonwi/kit/api/contract"
+	"github.com/akonwi/kit/internal/version"
 )
 
 func TestKitAndAttachParseAView(t *testing.T) {
@@ -103,6 +104,19 @@ func TestViewCommandAttachesWithoutStartingAServer(t *testing.T) {
 	subagent := viewCommand("/kit", home, attachTarget{}, "session_1", View{Kind: ViewSubagent, Conversation: "conversation_1"})
 	if want := []string{"/usr/bin/env", "KIT_HOME=" + home, "/kit", "--session", "session_1", "--view", "subagent", "--conversation", "conversation_1"}; !slices.Equal(subagent, want) {
 		t.Errorf("viewCommand(subagent) = %q, want %q", subagent, want)
+	}
+}
+
+func TestAChannelBuildsViewNamesItsHomeInKITDEVHOME(t *testing.T) {
+	// A build bound to a channel ignores KIT_HOME (ADR 0047), so the view it
+	// starts names the home in the variable it reads. Resolving a home reads
+	// version.Channel, so this test owns it.
+	version.Channel = "dev"
+	defer func() { version.Channel = "" }()
+	got := viewCommand("/kit", "/srv/dev", attachTarget{}, "session_1", View{Kind: ViewDiff})
+	want := []string{"/usr/bin/env", "KIT_DEV_HOME=/srv/dev", "/kit", "--session", "session_1", "--view", "diff"}
+	if !slices.Equal(got, want) {
+		t.Errorf("viewCommand() = %q, want %q", got, want)
 	}
 }
 

@@ -27,8 +27,10 @@
 # The bundle must be bound to a channel (its Info.plist names KitDevHome) and
 # carry its own identifier (com.akonwi.kit.dev.NAME, from KIT_MACOS_BUNDLE_ID),
 # so relaunching it never touches ~/.kit, an installed Kit.app, or the Kit Dev
-# in everyday use. It is quit between launches by its path, as Quit does, so
-# it saves its windows. Each launch makes it the active app.
+# in everyday use. It is launched without KIT_HOME, which an agent's shell
+# inherits from its server and which such a bundle ignores (ADR 0047);
+# KIT_DEV_HOME chooses another home. It is quit between launches by its path,
+# as Quit does, so it saves its windows. Each launch makes it the active app.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP=""
@@ -67,6 +69,8 @@ check_bundle() {
   echo "$id" "$home"
 }
 read -r BUNDLE_ID DEV_HOME < <(check_bundle "$APP")
+DEV_HOME="${KIT_DEV_HOME:-$DEV_HOME}"
+[[ "${DEV_HOME%/}" != "$HOME/.kit" ]] || { echo "Refusing KIT_DEV_HOME=$KIT_DEV_HOME: it is ~/.kit" >&2; exit 2; }
 APP="$(cd -P "$APP" && pwd)"
 [[ -f "$DEV_HOME/run/server.json" ]] || echo "warning: no server is registered in $DEV_HOME" >&2
 BASELINE_ID=""
@@ -101,6 +105,7 @@ PLIST
 fi
 [[ "$COLD" == 0 ]] || sudo -v
 
+unset KIT_HOME
 exec python3 - "$APP" "$RUNS" "$COLD" "$TIMEOUT" "$JSON" "$DEV_HOME" "$BUNDLE_ID" "$STATE" "$FLOOR_APP" "$BASELINE" "$BASELINE_ID" <<'PY'
 import json, os, shutil, statistics, subprocess, sys, tempfile, time
 

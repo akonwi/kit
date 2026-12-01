@@ -43,8 +43,10 @@ which rewrites `ard.toml` and `ard.lock`, before committing Kit.
 ## Develop
 
 Run commands from this directory. A build bound to a channel uses
-`~/.local/state/kit/<channel>/home` as its default Kit home instead of `~/.kit`.
-See `.agents/skills/worktree-development/SKILL.md` before starting a daemon.
+`~/.local/state/kit/<channel>/home` as its default Kit home instead of `~/.kit`,
+and reads `KIT_DEV_HOME` instead of `KIT_HOME`, which every agent shell
+inherits from its server. See `.agents/skills/worktree-development/SKILL.md`
+before starting a daemon.
 
 ```sh
 ard deps fetch

@@ -32,7 +32,9 @@ cleanup() {
   rm -rf "$scratch"
 }
 trap cleanup EXIT
-export KIT_HOME="$scratch/home"
+# A release kit reads KIT_HOME; a kit bound to a channel reads KIT_DEV_HOME
+# and ignores KIT_HOME (ADR 0047).
+export KIT_HOME="$scratch/home" KIT_DEV_HOME="$scratch/home"
 run="$kit"
 release_version='^[0-9]+\.[0-9]+\.[0-9]+$'
 if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$server/Contents/Info.plist")" =~ $release_version &&
@@ -50,7 +52,7 @@ if [[ "${output%%$'\n'*}" != "$expected" ]]; then
 fi
 reported="$(sed -n 's/^home: //p' <<<"$output")"
 if [[ -n "$reported" && "$reported" != "$KIT_HOME" ]]; then
-  echo "Server.kit's kit ignores KIT_HOME: $reported" >&2
+  echo "Server.kit's kit ignores its Kit home: $reported" >&2
   exit 1
 fi
 "$run" server --help >/dev/null
