@@ -112,6 +112,9 @@ refuses "a key file others can read" "readable by other users" appcast macos-v0.
 chmod 600 "$work/key/ed.key"
 refuses "Kit's key, offline" "Kit's key signs only a published release" \
   appcast macos-v0.27.0 "$(archive macos-v0.27.0 0.27.0 3120 "$KIT_UPDATE_PUBLIC_KEY")"
+printf '\n  \n' > "$work/empty.md"
+refuses "empty notes" "the feed carries the release's notes" env KIT_SPARKLE_KEY="$work/key/ed.key" KIT_APPCAST="$feed" \
+  KIT_APPCAST_OFFLINE=1 "$APP_ROOT/script/make_appcast.sh" macos-v0.27.0 "$work/empty.md" "$(archive macos-v0.27.0 0.27.0 3120)"
 expect "a refused run leaves the feed" "0.26.0 3111 -" "$(items)"
 
 # Sparkle installs an update whose feed signature verifies; one changed

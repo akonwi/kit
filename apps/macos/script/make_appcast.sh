@@ -6,7 +6,10 @@
 #   make_appcast.sh TAG NOTES.md [ZIP]
 #
 # TAG is macos-vX.Y.Z or macos-vX.Y.Z-beta.N. NOTES.md is the release's
-# curated notes, the same Markdown its GitHub Release shows. ZIP defaults to
+# curated notes for people who use the app, the file given to
+# gh release create --notes-file; with Kit's key the release's GitHub body
+# must match it. Kit's update sheet shows them until GitHub lists the
+# release. ZIP defaults to
 # dist/releases/kit_TAG_darwin_arm64.zip, the archive package_app.sh made.
 #
 # The feed holds the newest release and, when newer, the newest beta
@@ -20,6 +23,7 @@
 #   - with Kit's key, an app that isn't Developer ID signed by Kit and
 #     notarized, or a ZIP that isn't the asset GitHub publishes for TAG
 #     (same SHA-256), or a beta that isn't a GitHub prerelease;
+#   - empty notes, or with Kit's key, notes that aren't the GitHub Release's;
 #   - a build number that isn't above every item already in the feed.
 #
 # The private key is only ever a path given to Sparkle's sign_update; this
@@ -43,6 +47,7 @@ zip="${3:-$APP_ROOT/dist/releases/$asset}"
 feed="${KIT_APPCAST:-$repo/website/appcast.xml}"
 key="$KIT_UPDATE_KEY_FILE"
 url="https://github.com/akonwi/kit/releases/download/$tag/$asset"
+grep -q '[^[:space:]]' "$notes" || die "$notes is empty; the feed carries the release's notes"
 [[ -f "$zip" ]] || die "no archive at $zip"
 [[ -f "$key" ]] || die "no key file at $key (make_update_key.sh makes one)"
 [[ "$(stat -f %Lp "$key")" =~ ^[0-7]00$ ]] || die "$key is readable by other users; chmod 600 it"
@@ -82,10 +87,14 @@ if [[ "$app_key" == "$KIT_UPDATE_PUBLIC_KEY" ]]; then
   xcrun stapler validate "$app" >/dev/null 2>&1 || die "the app has no notarization ticket"
   spctl --assess --type execute "$app" 2>/dev/null || die "Gatekeeper doesn't accept the app"
   # The archive is the one GitHub publishes for TAG.
-  release="$(gh release view "$tag" -R akonwi/kit --json isDraft,isPrerelease,assets)" || die "GitHub has no release $tag"
-  python3 - "$release" "$asset" "$(shasum -a 256 "$zip" | awk '{print $1}')" "${beta:+beta}" <<'PY' || die "the GitHub release doesn't match"
+  release="$(gh release view "$tag" -R akonwi/kit --json isDraft,isPrerelease,assets,body)" || die "GitHub has no release $tag"
+  python3 - "$release" "$asset" "$(shasum -a 256 "$zip" | awk '{print $1}')" "${beta:+beta}" "$notes" <<'PY' || die "the GitHub release doesn't match"
 import json, sys
 release, asset, digest, beta = json.loads(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+notes = open(sys.argv[5], encoding="utf-8").read()
+same = lambda text: text.replace("\r\n", "\n").strip()
+if same(release["body"] or "") != same(notes):
+    sys.exit("make_appcast: the notes aren't the GitHub Release's; use its --notes-file")
 if release["isDraft"]: sys.exit("make_appcast: the release is still a draft")
 if release["isPrerelease"] != bool(beta): sys.exit("make_appcast: a beta is a prerelease, and a release isn't")
 found = [a for a in release["assets"] if a["name"] == asset]
