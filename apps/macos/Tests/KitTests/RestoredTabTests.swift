@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Kit
@@ -67,6 +68,54 @@ private func session(_ id: String, title: String, parent: String? = nil, parentN
 
     private func attach(_ model: SessionWindowModel, to client: RestoringClient) {
         for tab in model.tabs where !tab.isLauncher { model.store(for: tab, client: client) }
+    }
+
+    // MARK: Pages Finder opens
+
+    @MainActor private final class Requests {
+        var windows: [SessionWindowRequest] = []
+        var noted: [[URL]] = []
+    }
+
+    @Test func aPageFinderOpensShowsBesideTheFrontmostWindowsSession() async throws {
+        _ = NSApplication.shared
+        let url = temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let (registry, model) = restore(["a"], selected: "a", url: url)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled],
+                              backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.animationBehavior = .none
+        registry.attach(model, to: window)
+        defer { window.close() }
+        attach(model, to: RestoringClient(sessions: [session("a", title: "Release notes")]))
+        let workspace = try #require(model.selectedTab.store?.ui.workspace)
+        let engines = FakeBrowserEngines()
+        workspace.makeBrowserEngine = engines.make
+        registry.restoreRemaining { _ in }
+        let page = try #require(URL(string: "file:///work/report.html"))
+        registry.openLocalPages([page, try #require(URL(string: "https://example.com/"))])
+        try await eventually { workspace.panes.compactMap(workspace.browser).map(\.url) == [page] }
+        #expect(engines.made.map(\.loads) == [[page]])
+    }
+
+    @Test func withoutASessionPagesFinderOpensOpenOneWindowAndSaySo() async throws {
+        _ = NSApplication.shared
+        let url = temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let registry = SessionWindowRegistry(restoration: WindowRestorationStore(url: url),
+                                             sidebarDefaults: SessionSidebarDefaults(defaults: TestDefaults.make()))
+        let requests = Requests()
+        registry.openWindow = { requests.windows.append($0) }
+        registry.noteNoSession = { urls, _ in requests.noted.append(urls) }
+        registry.localPageWait = .milliseconds(50)
+        let page = try #require(URL(string: "file:///work/report.html"))
+        let chart = try #require(URL(string: "file:///work/chart.html"))
+        // A second request while the first waits joins it.
+        registry.openLocalPages([page])
+        registry.openLocalPages([chart])
+        #expect(requests.windows.count == 1)
+        try await eventually { requests.noted == [[page, chart]] }
     }
 
     // MARK: What the tab shows

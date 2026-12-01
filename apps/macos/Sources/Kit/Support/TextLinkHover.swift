@@ -326,7 +326,13 @@ enum TranscriptClickable: CaseIterable {
                 header.isEnabled = false
                 menu.addItem(header)
             }
-            add("Open File", #selector(LinkMenuTarget.open))
+            if BrowserAddress.isLocalFile(url), file?.gate == .available {
+                // A file:// link to this Mac's file opens in a browser tab.
+                add("Open Link", #selector(LinkMenuTarget.open))
+                add("Open File", #selector(LinkMenuTarget.openFile))
+            } else {
+                add("Open File", #selector(LinkMenuTarget.open))
+            }
             add("Copy Path", #selector(LinkMenuTarget.copyPath))
             if FilePaths.lines(fromLink: url) != nil { add("Copy Path and Line", #selector(LinkMenuTarget.copyPathAndLine)) }
             if let file {
@@ -565,6 +571,12 @@ enum TranscriptClickable: CaseIterable {
     }
 
     @objc func open() { actions.open(url) }
+    /// Opens a file:// link's file in its tab, as a path to it opens.
+    @objc func openFile() {
+        guard let path = FilePaths.path(fromLink: url),
+              let link = FilePaths.link(path, lines: FilePaths.lines(fromLink: url)) else { return }
+        actions.open(link)
+    }
     @objc func openInDefaultBrowser() { actions.openInDefaultBrowser(url) }
     @objc func copyLink() {
         actions.pasteboard.clearContents()

@@ -23,6 +23,15 @@ files, API responses, docs, or a file to save into the project. They are
 faster and send no cookies. A fetch request doesn't carry the browser's
 sign-in, so don't copy cookies or tokens out of the browser to make one work.
 
+## Local files
+
+browser__navigate also loads a `file:///` URL, such as a built HTML report or
+coverage page, from the Mac running the app. That works only when the
+session's server runs on that same Mac; in a session on another machine the
+file isn't on the Mac, and the call is refused. A local page reads files
+from its own folder, so relative styles, scripts, and images load. After
+changing its files, reload the tab to see them.
+
 ## Tabs
 
 - Start with browser__tabs. Reuse a tab that already shows the page the user

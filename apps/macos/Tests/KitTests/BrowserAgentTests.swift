@@ -307,8 +307,8 @@ private extension WireCompleteClientPluginCallInput {
     }
 
     @Test func navigatingWithoutATabOpensOneBesideTheConversation() async throws {
-        let refused = await plugin.perform(try call("navigate", #"{"url":"file:///etc/passwd"}"#))
-        #expect(refused.error == "url must be an absolute http or https address without credentials.")
+        let refused = await plugin.perform(try call("navigate", #"{"url":"ftp://example.com/a.html"}"#))
+        #expect(refused.error == "url must be an absolute http or https address without credentials, or a file:/// URL.")
         #expect(engines.made.isEmpty)
 
         let result = await plugin.perform(try call("navigate", #"{"url":"https://example.com/"}"#))

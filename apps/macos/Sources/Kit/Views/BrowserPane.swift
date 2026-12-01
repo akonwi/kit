@@ -76,6 +76,17 @@ private struct BrowserToolbar: View {
     @State private var confirmedCopy = 0
     private var copied: Bool { confirmedCopy != 0 }
 
+    /// Opens the page in the default web browser: a local file too, rather
+    /// than in its default app, which may not be a browser.
+    static func openInDefaultBrowser(_ url: URL) {
+        guard BrowserAddress.isLocalFile(url), let web = URL(string: "https://example.com"),
+              let browser = NSWorkspace.shared.urlForApplication(toOpen: web) else {
+            NSWorkspace.shared.open(url)
+            return
+        }
+        NSWorkspace.shared.open([url], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
+    }
+
     var body: some View {
         let page = tab.page
         HStack(spacing: 2) {
@@ -97,9 +108,9 @@ private struct BrowserToolbar: View {
             BrowserToolbarButton(icon: .copy, size: 13, help: "Copy Address") { tab.copyAddress() }
                 .disabled(tab.copyableAddress == nil)
             BrowserToolbarButton(icon: .arrowSquareOut, help: "Open in Default Browser") {
-                if let url = tab.url { NSWorkspace.shared.open(url) }
+                if let url = tab.url { Self.openInDefaultBrowser(url) }
             }
-            .disabled(tab.url.map(BrowserAddress.isWeb) != true)
+            .disabled(tab.url.map(BrowserAddress.isBrowsable) != true)
         }
         .padding(.horizontal, 8)
         .frame(height: 38)

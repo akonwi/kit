@@ -137,13 +137,13 @@ final class BrowserTab: Identifiable {
         return engine.view
     }
 
-    /// Loads what the address field holds. Text that isn't a web address
-    /// shows Kit's message instead.
+    /// Loads what the address field holds. Text that isn’t a web address or
+    /// a file shows Kit's message instead.
     func navigate(_ input: String) {
         guard let url = BrowserAddress.url(from: input) else {
             let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { return }
-            failure = BrowserFailure(title: "Can’t open ‘\(text)’", detail: "That isn’t a web address.", retry: nil)
+            failure = BrowserFailure(title: "Can’t open ‘\(text)’", detail: "That isn’t a web address or a file.", retry: nil)
             return
         }
         load(url)

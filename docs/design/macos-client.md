@@ -287,9 +287,10 @@ along the toolbar's bottom edge shows load progress. At rest the field shows
 the host and port, then the rest of the address in muted text, without the
 scheme; editing shows the whole address, selected. The field takes addresses
 only and never searches: a host without a scheme gets http for localhost,
-`*.localhost`, loopback addresses, and `*.local`, and https otherwise. Other
+`*.localhost`, loopback addresses, and `*.local`, and https otherwise. A
+`file:///` URL, or an absolute or `~/` path, opens a file on this Mac. Other
 text shows Kit's message in the pane, "Can't open ‘text’" / "That isn't a
-web address." A page that can't load shows "Can't reach host" with the
+web address or a file." A page that can't load shows "Can't reach host" with the
 engine's reason and Try again, and the tab is titled with the host. The tab
 shows the site's favicon and page title, capped at 180 pt; the browser icon
 and host stand in until they load.
@@ -337,6 +338,34 @@ Cookies and site data persist across launches in Kit's own store, separate
 from Safari's. Browser tabs work the same with remote servers, since pages
 load on the Mac. Only `Sources/Kit/Browser/WebKitBrowserEngine.swift` uses
 WebKit; the rest of the app uses the `BrowserEngine` interface.
+
+#### Local files
+
+A browser tab shows files on this Mac, such as a built HTML report. The field
+shows a local page's whole `file:///` URL, without percent escapes, and its
+tab falls back to the file's name. A local page may read only the files in
+its own folder and below, as its styles, scripts, images, and links to its
+neighbors need; its script can't fetch or read files, and its requests to
+web servers are as WebKit allows (CORS). A link the person clicks to a file
+outside the folder opens that file with access to its own folder; a page's
+script can't navigate there. Web pages can't link to local files. A page
+shows its files' changes when it is reloaded.
+
+A `file:///` link in the transcript, or in a Markdown file, opens in a
+browser tab when the file is on this Mac: always for a Markdown file on this
+Mac, and for the session's files when its server runs here. Otherwise it
+opens the server's file, as a path does. Its menu offers Open Link (the
+browser tab) and Open File (the file tab). Paths keep opening file tabs.
+The agent's `browser__navigate` takes `file:///` URLs only when the
+session's server runs on this Mac, and `browser__tabs` reports their origin
+as `file://`. Finder's Open With lists Kit for HTML files, never as their
+default app; the file opens beside the conversation of the selected session
+in the frontmost window that has one, and with none, Kit comes forward and
+says to open a session first.
+
+WebKit grants a page's web content process access to each folder it loads
+from and doesn't take it back, so a tab that has shown pages from two
+folders can read both.
 
 Find in page (⌘F) and page zoom (⌘+, ⌘−, ⌘0) are drawn on Paper ("Explore ·
 browser tab states") and not built yet.

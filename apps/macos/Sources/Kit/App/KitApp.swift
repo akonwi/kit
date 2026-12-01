@@ -56,6 +56,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task.detached(priority: .utility) { _ = FileDownloadStore.shared }
     }
 
+    /// Finder's Open With: Kit is one of the apps that open HTML files,
+    /// never their default, and shows them in a session's browser tab.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        sessionWindows.openLocalPages(urls)
+    }
+
     func applicationDidBecomeActive(_ notification: Notification) {
         sessionWindows.servers.refresh()
         Task { await KitServerModel.shared.refresh() }
@@ -108,6 +114,9 @@ struct KitApp: App {
                 .environment(\.reloadThemes, { [themeLibrary] in themeLibrary.reload() })
         }
         defaultValue: { windows.defaultRequest() }
+        // Files Finder opens go to the app delegate, which shows them in a
+        // session's window, rather than each opening a new window.
+        .handlesExternalEvents(matching: [])
 
         .defaultSize(width: 1220, height: 880)
         .windowResizability(.contentMinSize)

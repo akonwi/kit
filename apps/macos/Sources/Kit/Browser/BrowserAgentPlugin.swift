@@ -76,10 +76,7 @@ import UniformTypeIdentifiers
             let url: URL?
             if action == "load" {
                 guard let address else { throw BrowserAgentError("load needs a url.") }
-                guard let valid = OpenURLRequest.url(address) else {
-                    throw BrowserAgentError("url must be an absolute http or https address without credentials.")
-                }
-                url = valid
+                url = try loadableURL(address)
             } else {
                 guard address == nil else { throw BrowserAgentError("Only load takes a url.") }
                 url = nil
@@ -137,7 +134,29 @@ import UniformTypeIdentifiers
         workspace()?.isVisible(.browser(tab.id)) == true && tab.onScreen
     }
 
+    /// The address browser__navigate loads: a web address, or a local file
+    /// when the session's server is on this Mac, where the file would be.
+    private func loadableURL(_ address: String) throws -> URL {
+        if let web = OpenURLRequest.url(address) { return web }
+        guard address.utf8.count <= OpenURLRequest.maxURLBytes,
+              !address.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0)
+                  || CharacterSet.controlCharacters.contains($0) }),
+              let url = URL(string: address), BrowserAddress.isLocalFile(url) else {
+            throw BrowserAgentError("url must be an absolute http or https address without credentials, or a file:/// URL.")
+        }
+        switch workspace()?.thisMac() ?? .unverified {
+        case .available: return url
+        case .needsThisMac:
+            throw BrowserAgentError("file:// URLs open only when the session's server runs on this Mac, and this session's server is on another machine.")
+        case .unverified:
+            throw BrowserAgentError("file:// URLs open only when the session's server runs on this Mac, and the server hasn't confirmed its machine yet. Try again shortly.")
+        }
+    }
+
+    /// A page's origin as browser__tabs reports it. Local files share one,
+    /// file://.
     static func origin(_ url: URL?) -> String {
+        if let url, BrowserAddress.isLocalFile(url) { return "file://" }
         guard let url, let scheme = url.scheme?.lowercased(), let host = url.host() else { return "none" }
         let port = url.port.map { ":\($0)" } ?? ""
         return "\(scheme)://\(host)\(port)"

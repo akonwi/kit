@@ -115,6 +115,12 @@ $dev_home_entry
 <key>CFBundleIconName</key><string>$ICON_NAME</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>CFBundleDocumentTypes</key><array><dict>
+<key>CFBundleTypeName</key><string>HTML document</string>
+<key>CFBundleTypeRole</key><string>Viewer</string>
+<key>LSHandlerRank</key><string>Alternate</string>
+<key>LSItemContentTypes</key><array><string>public.html</string></array>
+</dict></array>
 <key>NSPrincipalClass</key><string>KitApplication</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>A program running in a Kit terminal wants to use AppleScript to control other apps.</string>

@@ -55,14 +55,15 @@ extension BrowserAgentPlugin {
             },"required":["tab"],"additionalProperties":false}
             """#),
         tool("navigate", label: "Browser navigation", description: """
-            Load an http or https address in a browser tab, or go back, forward, or reload it. Without a tab, \
+            Load an http or https address in a browser tab, or go back, forward, or reload it. A file:/// URL \
+            loads a file on the Mac, and works only when the session's server runs on that Mac. Without a tab, \
             load opens the address in a new tab beside the conversation. Returns the tab's title and address \
             once the page settles.
             """, schema: #"""
             {"type":"object","properties":{
               "tab":{"type":"string","description":"Tab ID from browser__tabs; omit to open a new tab."},
               "action":{"type":"string","enum":["load","back","forward","reload"],"description":"load (default) needs url."},
-              "url":{"type":"string","description":"Absolute http or https address for load."}
+              "url":{"type":"string","description":"Absolute http, https, or file:/// address for load."}
             },"additionalProperties":false}
             """#),
     ])

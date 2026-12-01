@@ -41,9 +41,14 @@ public enum FilePaths {
         return components.url
     }
 
-    /// The path a transcript link opens, or nil for any other URL. Its
-    /// lines, if any, are `lines(fromLink:)`.
+    /// The path a transcript link opens, or nil for any other URL: a
+    /// `kit-file:` link's, or a local `file://` link's, which a transcript
+    /// keeps as written. Its lines, if any, are `lines(fromLink:)`.
     public static func path(fromLink url: URL) -> String? {
+        if url.scheme?.lowercased() == "file" {
+            guard BrowserAddress.isLocalFile(url) else { return nil }
+            return URLComponents(url: url, resolvingAgainstBaseURL: false)?.path
+        }
         guard url.scheme == linkScheme, let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.path,
               !path.isEmpty else { return nil }
         return path

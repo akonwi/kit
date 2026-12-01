@@ -80,6 +80,11 @@ import WebKit
             configuration.preferences.isElementFullscreenEnabled = true
             // Identify as Safari so sites don't serve a reduced page.
             configuration.applicationNameForUserAgent = Self.userAgentSuffix
+            // A window a page opens shares this, so its links are seen too.
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: Self.fileLinkScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.fileWorld))
+            configuration.userContentController.add(FileLinkMessages(), contentWorld: Self.fileWorld,
+                                                    name: FileLinkMessages.name)
             return configuration
         }()
         webView = KitWebView(frame: .zero, configuration: configuration)
@@ -90,12 +95,19 @@ import WebKit
         webView.isInspectable = true
         webView.windowChanged = { [weak self] in self?.showWaitingSheet() }
         webView.historyButtonClicked = { [weak self] in self?.emit(.historyButton($0)) }
+        webView.fileLinkActivated = { [weak self] in self?.openFileLink($0, newTab: $1, select: $2) }
         observe()
     }
 
     // Navigations from Kit's own controls are the person's.
     func load(_ url: URL, referrer: URL?) {
         explicitNavigation = true
+        // A local page may read the files in its folder, as its styles,
+        // scripts, images, and links to its neighbors need, and no others.
+        if BrowserAddress.isLocalFile(url) {
+            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+            return
+        }
         var request = URLRequest(url: url)
         if let referrer { request.setValue(referrer.absoluteString, forHTTPHeaderField: "Referer") }
         webView.load(request)
@@ -221,8 +233,9 @@ extension WebKitBrowserEngine: WKNavigationDelegate {
             return .cancel
         }
         let mainFrame = action.targetFrame?.isMainFrame != false
+        let explicit = mainFrame && explicitNavigation
         // Real input, not the navigation's type: a script can click a link.
-        let clicked = self.webView.recentlyInteracted || (mainFrame && explicitNavigation)
+        let clicked = self.webView.recentlyInteracted || explicit
         if mainFrame {
             explicitNavigation = false
             if clicked { userNavigation = true }
@@ -236,6 +249,12 @@ extension WebKitBrowserEngine: WKNavigationDelegate {
         }
         guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { return .allow }
         guard !["http", "https", "about", "blob", "data", "javascript"].contains(scheme) else { return .allow }
+        // A local file opens from Kit, its history, or another local page,
+        // within the folders WebKit lets that page read.
+        if scheme == "file" {
+            let fromLocalPage = Self.sourceURL(of: action).map(BrowserAddress.isLocalFile) == true
+            return explicit || fromLocalPage || [.backForward, .reload].contains(action.navigationType) ? .allow : .cancel
+        }
         // Mail, phone, and app links open in the apps that handle them, but
         // only when clicked in a shown page, and after asking.
         guard self.webView.recentlyInteracted, action.targetFrame?.isMainFrame != false,
@@ -257,7 +276,7 @@ extension WebKitBrowserEngine: WKNavigationDelegate {
     /// goes ahead as usual. Each use of the page opens one tab at most.
     private func newTabLink(for action: WKNavigationAction) -> (url: URL, referrer: URL?, select: Bool)? {
         guard action.navigationType == .linkActivated, !action.shouldPerformDownload,
-              let url = action.request.url, BrowserAddress.isWeb(url),
+              let url = action.request.url, Self.opensInTab(url, from: action),
               case .newTab(let select) = BrowserLinkDisposition(modifiers: action.modifierFlags,
                                                                 middleButton: action.buttonNumber & Self.middleButton != 0),
               webView.takeLinkGesture() else { return nil }
@@ -361,13 +380,85 @@ extension WebKitBrowserEngine: WKNavigationDelegate {
     }
 }
 
+// MARK: Local files
+
+extension WebKitBrowserEngine {
+    /// Kit's scripts for local pages run here, apart from the page's own.
+    fileprivate static let fileWorld = WKContentWorld.world(name: "kit.browser-files")
+
+    /// Tells Kit when the person clicks a link from a local page to a file
+    /// outside the page's folder, which WebKit would refuse, as the page may
+    /// read only its own folder. Kit opens the file instead, letting it read
+    /// its own folder. Only real clicks count, and only links the page
+    /// didn't handle; a page's script can't navigate outside its folder.
+    fileprivate static let fileLinkScript = """
+        (() => {
+          if (location.protocol !== 'file:') return;
+          const folder = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+          const follow = event => {
+            if (!event.isTrusted || event.defaultPrevented || (event.button !== 0 && event.button !== 1)) return;
+            const link = event.target instanceof Element ? event.target.closest('a[href], area[href]') : null;
+            if (!link || link.hasAttribute('download')) return;
+            let url;
+            try { url = new URL(link.href, location.href); } catch { return; }
+            if (url.protocol !== 'file:' || url.href.startsWith(folder)) return;
+            event.preventDefault();
+            const newTab = event.metaKey || event.button === 1;
+            window.webkit.messageHandlers.\(FileLinkMessages.name).postMessage(
+              { url: url.href, newTab, select: !event.shiftKey });
+          };
+          addEventListener('click', follow);
+          addEventListener('auxclick', follow);
+        })();
+        """
+
+    /// The URL of the page an action comes from, if WebKit names one.
+    fileprivate static func sourceURL(of action: WKNavigationAction) -> URL? {
+        // WebKit may give no source frame, though Swift's type says it always does.
+        let frame: WKFrameInfo? = action.sourceFrame
+        return frame?.request.url
+    }
+
+    /// Whether a link to `url` may open in a new tab: a web address, or a
+    /// local file linked from a local page.
+    fileprivate static func opensInTab(_ url: URL, from action: WKNavigationAction) -> Bool {
+        BrowserAddress.isWeb(url)
+            || (BrowserAddress.isLocalFile(url) && sourceURL(of: action).map(BrowserAddress.isLocalFile) == true)
+    }
+
+    /// Opens a file a local page's link names outside the page's folder.
+    fileprivate func openFileLink(_ url: URL, newTab: Bool, select: Bool) {
+        guard let page = webView.url, BrowserAddress.isLocalFile(page), BrowserAddress.isLocalFile(url) else { return }
+        if newTab {
+            guard webView.takeLinkGesture() else { return }
+            emit(.openLink(url, referrer: nil, select: select))
+        } else {
+            load(url, referrer: nil)
+        }
+    }
+}
+
+/// Receives the file link script's messages, for the view that sent each.
+private final class FileLinkMessages: NSObject, WKScriptMessageHandler {
+    static let name = "kitFileLink"
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        MainActor.assumeIsolated {
+            guard message.world.name == WebKitBrowserEngine.fileWorld.name, message.frameInfo.isMainFrame,
+                  let body = message.body as? [String: Any], let raw = body["url"] as? String,
+                  let url = URL(string: raw), let view = message.webView as? KitWebView else { return }
+            view.fileLinkActivated?(url, body["newTab"] as? Bool == true, body["select"] as? Bool != false)
+        }
+    }
+}
+
 // MARK: Windows and page dialogs
 
 extension WebKitBrowserEngine: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         // The link menu's Open Link in New Tab opens it behind, as ⇧⌘-click does.
-        if self.webView.takeBackgroundLinkRequest(), let url = action.request.url, BrowserAddress.isWeb(url) {
+        if self.webView.takeBackgroundLinkRequest(), let url = action.request.url, Self.opensInTab(url, from: action) {
             let referrer = action.request.value(forHTTPHeaderField: "Referer").flatMap(URL.init(string:))
             emit(.openLink(url, referrer: referrer, select: false))
             return nil
@@ -713,6 +804,10 @@ extension WebKitBrowserEngine {
 private final class KitWebView: WKWebView {
     /// Told when the page enters or leaves a window.
     var windowChanged: (() -> Void)?
+    /// Told when the person clicks a local page's link to a file outside
+    /// its folder: the file, whether it opens in a new tab, and whether
+    /// that tab comes to the front.
+    var fileLinkActivated: ((URL, Bool, Bool) -> Void)?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()

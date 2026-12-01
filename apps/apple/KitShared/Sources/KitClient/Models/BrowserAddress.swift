@@ -1,12 +1,15 @@
 import Foundation
 
-/// What a browser tab's address field accepts: web addresses only, with no
-/// search. A host without a scheme gets one: http for local development
-/// hosts, https for everything else.
+/// What a browser tab's address field accepts: web addresses and files on
+/// this Mac, with no search. A host without a scheme gets one: http for
+/// local development hosts, https for everything else. A `file://` URL, or
+/// an absolute or home-relative path, names a local file.
 public enum BrowserAddress {
-    /// The address `input` names, or nil when it isn't a web address.
+    /// The address `input` names, or nil when it is neither a web address
+    /// nor a local file.
     public static func url(from input: String) -> URL? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let file = fileURL(from: text) { return file }
         guard !text.isEmpty, !text.contains(where: \.isWhitespace) else { return nil }
         if let scheme = explicitScheme(text) {
             guard ["http", "https"].contains(scheme), let url = URL(string: text),
@@ -19,9 +22,41 @@ public enum BrowserAddress {
         return url
     }
 
-    /// Whether a link can open in a browser tab.
+    /// Whether `url` is a web address: http or https with a host.
     public static func isWeb(_ url: URL) -> Bool {
         ["http", "https"].contains(url.scheme?.lowercased() ?? "") && !(url.host() ?? "").isEmpty
+    }
+
+    /// Whether `url` names a file on this machine: a `file` URL with an
+    /// absolute path and no host but `localhost`.
+    public static func isLocalFile(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "file", ["", "localhost"].contains(url.host() ?? ""),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.user == nil, components.password == nil, components.port == nil else { return false }
+        return components.path.hasPrefix("/")
+    }
+
+    /// Whether a browser tab can show `url`: a web address or a local file.
+    public static func isBrowsable(_ url: URL) -> Bool { isWeb(url) || isLocalFile(url) }
+
+    /// The local file `text` names, as a `file` URL: a `file://` URL, or an
+    /// absolute or home-relative path, quoted or shell-escaped as a pasted
+    /// path may be (`FilePaths.typed`). Nil for anything else.
+    private static func fileURL(from text: String) -> URL? {
+        let lowered = text.lowercased()
+        if lowered.hasPrefix("file:") {
+            guard let url = URL(string: text), isLocalFile(url) else { return nil }
+            return url
+        }
+        guard let first = text.first, "/~'\"".contains(first), let path = FilePaths.typed(text) else { return nil }
+        let expanded: String
+        if path == "~" || path.hasPrefix("~/") {
+            expanded = NSHomeDirectory() + path.dropFirst()
+        } else {
+            expanded = path
+        }
+        // A path ends at the file; a later "#" is part of its name.
+        return URL(fileURLWithPath: expanded)
     }
 
     /// The address without a user name or password, as it is saved and listed.
@@ -34,8 +69,10 @@ public enum BrowserAddress {
     }
 
     /// The address as the field shows it at rest: the host, with its port,
-    /// then the rest. The scheme and a bare "/" path are left out.
+    /// then the rest. The scheme and a bare "/" path are left out. A local
+    /// file shows its whole URL, without percent escapes.
     public static func display(_ url: URL) -> (host: String, rest: String) {
+        if isLocalFile(url) { return (url.absoluteString.removingPercentEncoding ?? url.absoluteString, "") }
         guard isWeb(url), let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return (url.absoluteString, "")
         }
@@ -47,8 +84,10 @@ public enum BrowserAddress {
         return (host, rest)
     }
 
-    /// The host and port, as a tab or message names a page.
+    /// The host and port, as a tab or message names a page; a local file's
+    /// name.
     public static func hostLabel(_ url: URL) -> String {
+        if isLocalFile(url), !url.lastPathComponent.isEmpty, url.lastPathComponent != "/" { return url.lastPathComponent }
         let display = display(url)
         return display.host.isEmpty ? url.absoluteString : display.host
     }

@@ -271,6 +271,10 @@ public struct MarkdownContent: Sendable {
             if let url = URL(string: destination), let scheme = url.scheme?.lowercased(),
                ["https", "http", "mailto"].contains(scheme) {
                 text.link = url
+            } else if let url = URL(string: destination), BrowserAddress.isLocalFile(url) {
+                // A file:// link stays one: a client on the file's machine
+                // may show it in a browser tab; others open the path.
+                text.link = url
             } else if let file = FilePaths.linkedLocation(destination: destination),
                       let url = FilePaths.link(file.path, lines: file.lines) {
                 text.link = url

@@ -30,6 +30,9 @@ way; `testdata/file-links` holds the cases they are tested against.
   Path**. Hovering a file link shows its path and lines. Paths in the working
   directory open as workspace files and others as files on the server
   ([ADR 0050](../adrs/0050-view-files-outside-the-working-directory.md)).
+  A `file:///` target opens in a browser tab instead when the file is on
+  this Mac, with **Open File** in its menu for the file's tab (see
+  [the macOS client's browser tabs](../design/macos-client.md#local-files)).
 - **Browser client:** a link to a file in the session's folder opens the file
   viewer with the lines marked and in view. Files elsewhere stay plain text.
 - **iOS:** a tap opens a file in the session's folder with the lines marked

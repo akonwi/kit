@@ -478,8 +478,8 @@ final class WorkspaceState {
         browsers = [:]
         for pane in panes {
             guard case .browser(let id) = pane else { continue }
-            // A saved address that isn't a web address restores a blank tab.
-            let url = arrangement.browsers?[pane.id].flatMap(URL.init(string:)).flatMap { BrowserAddress.isWeb($0) ? $0 : nil }
+            // A saved address that isn't a web address or local file restores a blank tab.
+            let url = arrangement.browsers?[pane.id].flatMap(URL.init(string:)).flatMap { BrowserAddress.isBrowsable($0) ? $0 : nil }
             adopt(BrowserTab(id: id, url: url, makeEngine: makeBrowserEngine))
         }
         for tab in terminals.values { tab.close() }
@@ -682,12 +682,19 @@ final class WorkspaceState {
     }
 
     /// Opens a web link in a browser tab beside `anchor`, and a file link in
-    /// its tab. Returns false, opening nothing, for a link that isn't a web
-    /// address or that the user asked to open externally; the caller hands
-    /// those to the system. A file the user asked to open externally opens
-    /// in its default app when it's on this Mac.
+    /// its tab. A `file://` link opens in a browser tab too when the
+    /// session's server is on this Mac, where the file is; otherwise it
+    /// opens the server's file, as a path does. Returns false, opening
+    /// nothing, for a link that isn't a web address or that the user asked
+    /// to open externally; the caller hands those to the system. A file the
+    /// user asked to open externally opens in its default app when it's on
+    /// this Mac.
     @discardableResult
     func openLink(_ url: URL, beside anchor: WorkspacePane, externally: Bool = false) -> Bool {
+        if BrowserAddress.isLocalFile(url), !externally, thisMac() == .available {
+            openBrowser(url, beside: anchor)
+            return true
+        }
         if let path = FilePaths.path(fromLink: url) {
             // A transcript path names a file on the server.
             guard let pane = FilePaths.serverPane(for: path, cwd: currentDirectory()) else { return true }
@@ -700,6 +707,13 @@ final class WorkspaceState {
         guard BrowserAddress.isWeb(url), !externally else { return false }
         openBrowser(url, beside: anchor)
         return true
+    }
+
+    /// Whether the file `pane` shows is on this Mac: a file of this Mac's,
+    /// or the session's when its server is here.
+    func isOnThisMac(_ pane: WorkspacePane) -> Bool {
+        if case .localFile = pane { return true }
+        return thisMac() == .available
     }
 
     /// A file pane's path and what reveals and opens it here, as its tab's
@@ -860,7 +874,8 @@ final class WorkspaceState {
                 self?.select(pane)
             }
         case .openURL(let url):
-            if !openLink(url, beside: pane) { NSWorkspace.shared.open(url) }
+            // A terminal's file links open in their default apps.
+            if BrowserAddress.isLocalFile(url) || !openLink(url, beside: pane) { NSWorkspace.shared.open(url) }
         }
     }
 

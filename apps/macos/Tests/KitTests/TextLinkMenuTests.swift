@@ -101,6 +101,26 @@ import Testing
         #expect(menus.pasteboard.string(forType: .string) == "/work/docs/guide.md")
     }
 
+    /// A file:// link to this Mac's file opens in a browser tab, as a click
+    /// does, or in its file tab; elsewhere it opens only the server's file.
+    @Test func aFileURLLinkOpensInABrowserTabOrItsFileTab() throws {
+        let menus = Menus(source: "Open [the report](file:///work/out/report.html#L3) now.")
+        defer { menus.close() }
+        menus.workspace.thisMac = { .available }
+        let menu = try #require(menus.rendered.hover.linkMenu(for: try menus.click(.rightMouseDown, on: "the report")))
+        #expect(menus.titles(menu) == ["report.html#L3", "Open Link", "Open File", "Copy Path", "Copy Path and Line", "—",
+                                       "Reveal in Finder", "Open in Default App", "Open With"] + Self.message)
+        menu.performActionForItem(at: 1)
+        let report = try #require(URL(string: "file:///work/out/report.html#L3"))
+        #expect(menus.workspace.panes.last.flatMap(menus.workspace.browser)?.url == report)
+        menu.performActionForItem(at: 2)
+        #expect(menus.workspace.panes.last == .file("out/report.html"))
+
+        menus.workspace.thisMac = { .needsThisMac }
+        let remote = try #require(menus.rendered.hover.linkMenu(for: try menus.click(.rightMouseDown, on: "the report")))
+        #expect(menus.titles(remote).prefix(3) == ["report.html#L3", "Open File", "Copy Path"])
+    }
+
     @Test(arguments: [(ThisMacGate.needsThisMac, "⊘ needs this Mac"), (.unverified, "⊘ waiting for the server")])
     func aFileOnAnotherMachineKeepsThisMacsItemsDimmedWithTheReason(gate: ThisMacGate, reason: String) throws {
         let menus = Menus()

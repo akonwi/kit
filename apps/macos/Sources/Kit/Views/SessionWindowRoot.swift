@@ -72,6 +72,7 @@ struct SessionWindowRoot: View {
             }
         }
         .onAppear {
+            windows.openWindow = { [openWindow] in openWindow(id: "session", value: $0) }
             windows.restoreRemaining { openWindow(id: "session", value: $0) }
         }
         .task(id: launcher.status.identity?.id) { await checkProviders(launcher, reset: true) }

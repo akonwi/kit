@@ -95,7 +95,14 @@ extension OpenURLAction {
         return OpenURLAction { [weak workspace] url in
             guard let path = FilePaths.path(fromLink: url) else { web(url); return .handled }
             guard let workspace, let target = MarkdownFiles.pane(forLink: path, in: file, cwd: cwd) else { return .handled }
-            workspace.openFile(target, externally: externally(url)) {
+            let outside = externally(url)
+            // A file:// link to a file on this Mac opens in a browser tab, as
+            // a transcript's does.
+            if BrowserAddress.isLocalFile(url), !outside, workspace.isOnThisMac(target) {
+                workspace.openBrowser(url, beside: file)
+                return .handled
+            }
+            workspace.openFile(target, externally: outside) {
                 workspace.openLinked(target, from: file, at: FilePaths.lines(fromLink: url))
             }
             return .handled

@@ -23,8 +23,20 @@ final class SessionWindowRegistry: NSObject {
     let sidebarDefaults: SessionSidebarDefaults
     var terminating = false
     private var restored = false
+    /// Whether the saved windows restoration asked for have opened.
+    private var restorationFinished = false
     /// Called once the windows saved at the last quit have opened.
     var onRestored: (() -> Void)?
+    /// Opens a session window, as SwiftUI's `openWindow` does. A window
+    /// sets it when it appears.
+    var openWindow: ((SessionWindowRequest) -> Void)?
+    /// How long opening a local page waits for windows to restore and
+    /// their sessions to connect.
+    var localPageWait: Duration = .seconds(10)
+    /// Local pages waiting for a session to show them.
+    private var pendingLocalPages: [URL] = []
+    /// Tells the person no session can show a local page; tests replace it.
+    var noteNoSession: @MainActor ([URL], NSWindow?) -> Void = SessionWindowRegistry.noteNoSession
 
     init(restoration: WindowRestorationStore = WindowRestorationStore(), servers: ServerDirectory = .inert(),
          sidebarDefaults: SessionSidebarDefaults = SessionSidebarDefaults()) {
@@ -109,6 +121,7 @@ final class SessionWindowRegistry: NSObject {
             for _ in 0..<50 where !Set(requested).isSubset(of: liveModels.map(\.id)) {
                 try? await Task.sleep(for: .milliseconds(100))
             }
+            restorationFinished = true
             onRestored?()
         }
     }
@@ -185,6 +198,57 @@ final class SessionWindowRegistry: NSObject {
         models[model.id] = nil
         // Quitting keeps open windows for the next launch; closing forgets.
         if !terminating { restoration.remove(model.id) }
+    }
+
+    /// Shows local pages Finder asked Kit to open, in browser tabs beside
+    /// the conversation of the selected session in the frontmost window
+    /// that shows one. At launch, it waits for windows to restore and their
+    /// sessions to connect. Without a session to show them, Kit comes
+    /// forward, opening a window if none is open, and says so.
+    func openLocalPages(_ urls: [URL]) {
+        let urls = urls.filter(BrowserAddress.isLocalFile)
+        guard !urls.isEmpty, !terminating else { return }
+        NSApp.activate()
+        // Requests that arrive while one waits join it, so they open one
+        // window at most and go to the same session.
+        let waiting = !pendingLocalPages.isEmpty
+        pendingLocalPages += urls
+        guard !waiting else { return }
+        if liveModels.isEmpty { openWindow?(defaultRequest()) }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let deadline = ContinuousClock.now + self.localPageWait
+            while self.waitingForSessions, !self.terminating, ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            let urls = self.pendingLocalPages
+            self.pendingLocalPages = []
+            guard !self.terminating else { return }
+            guard let model = self.frontmost(where: { $0.selectedTab.store != nil }),
+                  let store = model.selectedTab.store else {
+                self.noteNoSession(urls, self.frontmost()?.window)
+                return
+            }
+            model.window?.makeKeyAndOrderFront(nil)
+            for url in urls { store.ui.workspace.openBrowser(url, beside: .conversation) }
+        }
+    }
+
+    /// Whether a session may soon be ready to show a page: windows are
+    /// still restoring, or a window's selected session hasn't connected.
+    private var waitingForSessions: Bool {
+        let live = liveModels
+        guard restorationFinished, !live.isEmpty else { return true }
+        guard !live.contains(where: { $0.selectedTab.store != nil }) else { return false }
+        return live.contains { !$0.selectedTab.isLauncher && $0.selectedTab.store == nil }
+    }
+
+    private static func noteNoSession(_ urls: [URL], _ window: NSWindow?) {
+        let alert = NSAlert()
+        let name = urls.count == 1 ? "“\(urls[0].lastPathComponent)”" : "these files"
+        alert.messageText = "Open a session to view \(name)"
+        alert.informativeText = "Pages open beside a session’s conversation. Open a session, then open the file again."
+        if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
     }
 
     /// Shows a session: focuses its tab in whichever window has it, or opens

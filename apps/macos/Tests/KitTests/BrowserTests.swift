@@ -116,7 +116,7 @@ struct BrowserAddressTests {
     }
 
     @Test(arguments: ["", "foo bar", "foo", "how do I center a div", "ftp://example.com", "mailto:a@example.com",
-                      "javascript:alert(1)", "file:///etc/hosts", "https://", "user@example.com", "example.123",
+                      "javascript:alert(1)", "file://server/share/a.html", "file:a.html", "https://", "user@example.com", "example.123",
                       "localhost:99999", "-bad.example.com"])
     func textThatIsNotAWebAddressIsRefused(input: String) {
         #expect(BrowserAddress.url(from: input) == nil)
@@ -176,7 +176,7 @@ struct BrowserDownloadsTests {
         let engines = FakeBrowserEngines()
         let tab = BrowserTab(makeEngine: engines.make)
         tab.navigate("foo bar")
-        #expect(tab.failure == BrowserFailure(title: "Can’t open ‘foo bar’", detail: "That isn’t a web address.", retry: nil))
+        #expect(tab.failure == BrowserFailure(title: "Can’t open ‘foo bar’", detail: "That isn’t a web address or a file.", retry: nil))
         #expect(tab.url == nil)
         #expect(tab.title == "New tab")
         #expect(engines.made.isEmpty)
@@ -432,12 +432,12 @@ struct BrowserDownloadsTests {
         #expect(restoredEngines.made.isEmpty)
     }
 
-    @Test func aSavedAddressThatIsNotAWebAddressRestoresBlank() {
+    @Test func aSavedAddressThatIsNeitherAWebAddressNorAFileRestoresBlank() {
         let id = UUID()
         let pane = WorkspacePane.browser(id)
         let workspace = WorkspaceState()
         workspace.restore(TileArrangement(root: .tile(.init(panes: ["conversation", pane.id], selected: pane.id)),
-                                          focused: 0, zoomed: false, browsers: [pane.id: "file:///etc/passwd"]))
+                                          focused: 0, zoomed: false, browsers: [pane.id: "ftp://example.com/a.html"]))
         #expect(workspace.panes == [.conversation, pane])
         #expect(workspace.browser(pane)?.url == nil)
     }

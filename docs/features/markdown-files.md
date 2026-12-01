@@ -70,7 +70,8 @@ A link names a file on the same machine as the Markdown file it is in.
   lines, as `guide.md#L12-L20`, opens the file at them (see
   [file links](file-links.md)); any other `#fragment` is ignored. Web links
   open in a browser tab, as transcript links do, and ⌘-click opens them in the
-  default browser.
+  default browser. A `file:///` link opens in a browser tab when the file is
+  on this Mac, and otherwise as a path does.
 - In the browser client and the iOS app, a relative link opens the file it
   names in the session's folder, resolved against the Markdown file's folder,
   at the lines it names.
