@@ -48,9 +48,14 @@ Kit's command line and server); see `apps/cli/README.md`. A release candidate
    before release and regenerate maintained clients.
 
 3. Write release notes in `docs/releases/vX.Y.Z.md` before publishing, using
-   [`docs/releases/TEMPLATE.md`](../../../docs/releases/TEMPLATE.md). The
-   "What's changed" section may use the commits since the previous release as
-   its changelog. Include an "Upgrade guide" only when the release has breaking
+   [`docs/releases/TEMPLATE.md`](../../../docs/releases/TEMPLATE.md). Release
+   notes are for people who use Kit: describe only changes they can notice
+   (features, fixes, behavior, compatibility, and the public SDK, plugin, and
+   API surfaces they build on). Leave out how the project is developed:
+   repository agents and skills, tests, CI, ADRs and design docs, refactors,
+   development scripts, and release housekeeping. The "What's changed"
+   section may use the user-facing commits since the previous release as its
+   changelog. Include an "Upgrade guide" only when the release has breaking
    changes; for runtime, protocol, SDK, or plugin breaks, give version-matched
    migration guidance that users and coding assistants can follow. Document
    relevant compatibility and platform limits. Review the notes against the
@@ -205,7 +210,8 @@ does not sign, notarize, tag, or publish an app.
    the CLI release that reaches `MIN_KIT`. Changes to the protocol or
    compatibility policy require explicit review.
 2. Prepare curated, version-matched app notes for the reviewed release commit
-   before tagging. Include its full source SHA, supported macOS/architecture,
+   before tagging, for people who use the app only (the same rule as the CLI
+   notes: no development-process changes). Include its full source SHA, supported macOS/architecture,
    the included Kit version, protocol compatibility, manual
    install/update path, Cask status, and material limitations or skipped checks.
    While users may still move over from Homebrew's formula, say what Set up

@@ -5,9 +5,11 @@ separately and is not included in CLI archives.
 
 ## What's changed
 
-List the commits included since the previous CLI release. Commit subjects may be
-used directly as the changelog; omit release-only housekeeping that does not help
-users understand the release.
+List the user-facing commits since the previous CLI release. Commit subjects may
+be used directly as the changelog. Leave out changes to how the project is
+developed (repository agents and skills, tests, CI, ADRs and design docs,
+refactors, development scripts, release housekeeping); these notes are for
+people who use Kit.
 
 - `abcdef12` — feat(scope): describe the change
 - `12345678` — fix(scope): describe the fix
