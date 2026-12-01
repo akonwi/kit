@@ -3971,7 +3971,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path?: never;
             cookie?: never;
@@ -4626,7 +4626,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path?: never;
             cookie?: never;
@@ -4726,7 +4726,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path?: never;
             cookie?: never;
@@ -5396,7 +5396,7 @@ export interface operations {
             };
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path?: never;
             cookie?: never;
@@ -5518,7 +5518,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path?: never;
             cookie?: never;
@@ -5655,7 +5655,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -5790,7 +5790,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -5923,7 +5923,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -6076,7 +6076,7 @@ export interface operations {
             };
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -6211,7 +6211,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -6361,7 +6361,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -6498,7 +6498,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -6648,7 +6648,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -6798,7 +6798,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 attachmentID: string;
@@ -6949,7 +6949,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -7099,7 +7099,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -7238,7 +7238,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 executionID: string;
@@ -7374,7 +7374,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 executionID: string;
@@ -7513,7 +7513,7 @@ export interface operations {
             };
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -7648,7 +7648,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 instanceID: string;
@@ -7786,7 +7786,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 instanceID: string;
@@ -7920,7 +7920,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 callID: string;
@@ -8070,7 +8070,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -8231,7 +8231,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -8392,7 +8392,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -8542,7 +8542,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -8703,7 +8703,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -8864,7 +8864,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -9025,7 +9025,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -9186,7 +9186,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -9322,7 +9322,7 @@ export interface operations {
             };
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -9484,7 +9484,7 @@ export interface operations {
             header: {
                 "Last-Event-ID"?: string;
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -9643,7 +9643,7 @@ export interface operations {
             };
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -9807,7 +9807,7 @@ export interface operations {
                 "If-Range"?: string;
                 Range?: string;
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -10100,7 +10100,7 @@ export interface operations {
                 "If-Range"?: string;
                 Range?: string;
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -10353,7 +10353,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -10503,7 +10503,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 interactionID: string;
@@ -10669,7 +10669,7 @@ export interface operations {
             };
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -10826,7 +10826,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -10974,7 +10974,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -11109,7 +11109,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -11244,7 +11244,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -11379,7 +11379,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -11514,7 +11514,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -11664,7 +11664,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -11812,7 +11812,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 conversationID: string;
@@ -11966,7 +11966,7 @@ export interface operations {
             };
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 conversationID: string;
@@ -12104,7 +12104,7 @@ export interface operations {
             };
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 conversationID: string;
@@ -12242,7 +12242,7 @@ export interface operations {
             };
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -12399,7 +12399,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -12557,7 +12557,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -12715,7 +12715,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -12872,7 +12872,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -13029,7 +13029,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -13190,7 +13190,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -13351,7 +13351,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -13512,7 +13512,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -13673,7 +13673,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -13834,7 +13834,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -13969,7 +13969,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -14104,7 +14104,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -14240,7 +14240,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -14380,7 +14380,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -14537,7 +14537,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path: {
                 sessionID: string;
@@ -14698,7 +14698,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-Kit-Instance-ID": string;
-                "X-Kit-Protocol-Version": 51;
+                "X-Kit-Protocol-Version": 52;
             };
             path?: never;
             cookie?: never;

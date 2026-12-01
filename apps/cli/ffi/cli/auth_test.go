@@ -89,11 +89,12 @@ func TestAuthCommandsLogTheServerInAndOut(t *testing.T) {
 		}
 		return stdout
 	}
-	if got := status(); got != "openai-codex  OpenAI Codex  not logged in\n"+
-		"anthropic     Anthropic     not logged in\n"+
-		"openai        OpenAI        not logged in\n"+
-		"opencode      OpenCode Zen  not logged in\n"+
-		"opencode-go   OpenCode Go   not logged in\n" {
+	if got := status(); got != "openai-codex  OpenAI Codex   not logged in\n"+
+		"anthropic     Anthropic      not logged in\n"+
+		"openai        OpenAI         not logged in\n"+
+		"opencode      OpenCode Zen   not logged in\n"+
+		"opencode-go   OpenCode Go    not logged in\n"+
+		"google        Google Gemini  not logged in\n" {
 		t.Fatalf("status before login =\n%s", got)
 	}
 
@@ -102,14 +103,14 @@ func TestAuthCommandsLogTheServerInAndOut(t *testing.T) {
 	if code != 0 || stdout != "Open https://auth.openai.com/codex/device\nEnter code: ABCD-1234\nWaiting for authorization…\nLogged in to OpenAI Codex.\n" {
 		t.Fatalf("login = %d, %q, %q", code, stdout, stderr)
 	}
-	if got := status(); !strings.HasPrefix(got, "openai-codex  OpenAI Codex  logged in\n") || strings.Contains(got, "secret-access") {
+	if got := status(); !strings.HasPrefix(got, "openai-codex  OpenAI Codex   logged in\n") || strings.Contains(got, "secret-access") {
 		t.Fatalf("status after login =\n%s", got)
 	}
 
 	if code, stdout, stderr := runCLI("auth", "logout", "openai-codex"); code != 0 || stdout != "Logged out of openai-codex.\n" {
 		t.Fatalf("logout = %d, %q, %q", code, stdout, stderr)
 	}
-	if got := status(); !strings.HasPrefix(got, "openai-codex  OpenAI Codex  not logged in\n") {
+	if got := status(); !strings.HasPrefix(got, "openai-codex  OpenAI Codex   not logged in\n") {
 		t.Fatalf("status after logout =\n%s", got)
 	}
 	if code, _, stderr := runCLI("auth", "logout", "nope"); code != 2 || stderr != "kit: unknown provider \"nope\"; list providers with `kit auth status`\n" {
@@ -133,7 +134,7 @@ func TestEnvironmentCredentialsCannotBeChangedFromTheCLI(t *testing.T) {
 		t.Setenv(name, "")
 	}
 	authHome(t)
-	if code, stdout, _ := runCLI("auth", "status"); code != 0 || !strings.HasPrefix(stdout, "openai-codex  OpenAI Codex  logged in from the server's environment\n") {
+	if code, stdout, _ := runCLI("auth", "status"); code != 0 || !strings.HasPrefix(stdout, "openai-codex  OpenAI Codex   logged in from the server's environment\n") {
 		t.Fatalf("status = %d\n%s", code, stdout)
 	}
 	refusal := "the server's credentials for OpenAI Codex come from its environment; change them there\n"

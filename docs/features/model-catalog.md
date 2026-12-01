@@ -1,7 +1,7 @@
 # Model catalog
 
 The server's model catalog lists the models its clients offer in model pickers,
-for new sessions, and in settings. OpenAI, Anthropic, OpenCode Zen, and OpenCode
+for new sessions, and in settings. OpenAI, Anthropic, Google Gemini, OpenCode Zen, and OpenCode
 Go models come from [models.dev](https://models.dev/api.json). OpenAI Codex
 models are built in and don't change between releases.
 

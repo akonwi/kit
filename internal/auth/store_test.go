@@ -102,6 +102,9 @@ func TestStorePersistsAPIKeyCredentials(t *testing.T) {
 	if err := store.ReplaceAPIKey(ctx, OpenCodeGoProviderID, "opencode-go-secret"); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.ReplaceAPIKey(ctx, GoogleProviderID, "google-secret"); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.ReplaceAPIKey(ctx, OpenAIProviderID, "replacement-secret"); err != nil {
 		t.Fatal(err)
 	}
@@ -127,11 +130,15 @@ func TestStorePersistsAPIKeyCredentials(t *testing.T) {
 	if err != nil || openCodeGo.APIKey != "opencode-go-secret" {
 		t.Fatalf("stored OpenCode Go key = %q, %v", openCodeGo.APIKey, err)
 	}
+	google, err := store.LoadAPIKey(ctx, GoogleProviderID)
+	if err != nil || google.APIKey != "google-secret" {
+		t.Fatalf("stored Google key = %q, %v", google.APIKey, err)
+	}
 	listed, err := store.List(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []CredentialInfo{{ProviderID: AnthropicProviderID, Type: "api_key"}, {ProviderID: OpenAIProviderID, Type: "api_key"}, {ProviderID: OpenCodeProviderID, Type: "api_key"}, {ProviderID: OpenCodeGoProviderID, Type: "api_key"}}
+	want := []CredentialInfo{{ProviderID: AnthropicProviderID, Type: "api_key"}, {ProviderID: GoogleProviderID, Type: "api_key"}, {ProviderID: OpenAIProviderID, Type: "api_key"}, {ProviderID: OpenCodeProviderID, Type: "api_key"}, {ProviderID: OpenCodeGoProviderID, Type: "api_key"}}
 	if !reflect.DeepEqual(listed, want) {
 		t.Fatalf("List() = %#v, want %#v", listed, want)
 	}

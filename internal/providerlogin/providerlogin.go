@@ -54,6 +54,7 @@ var Providers = []Provider{
 	{ID: "openai", Name: "OpenAI", Methods: []Method{MethodAPIKey}},
 	{ID: "opencode", Name: "OpenCode Zen", Methods: []Method{MethodAPIKey}},
 	{ID: "opencode-go", Name: "OpenCode Go", Methods: []Method{MethodAPIKey}},
+	{ID: "google", Name: "Google Gemini", Methods: []Method{MethodAPIKey}},
 }
 
 // Find returns the provider with id.

@@ -86,8 +86,8 @@ the server. Use one of:
   logins when the server has no credentials and runs them on the server;
 - `kit auth login openai-codex` in a shell on the server, a device-code login
   that works over SSH;
-- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `OPENCODE_API_KEY` in the server's
-  environment.
+- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENCODE_API_KEY`, or
+  `GEMINI_API_KEY` in the server's environment.
 
 Restart the server after changing environment variables. See
 [Provider login](provider-login.md).

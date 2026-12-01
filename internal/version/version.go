@@ -59,5 +59,8 @@ const (
 	// record in bashExecutions. Clients skip session events of kinds they
 	// don't know and ignore unknown top-level snapshot members, so later
 	// additions of either are not protocol changes (ADR 0072).
-	SessionProtocolVersion = 51
+	// 52: A model capability's api is an open vocabulary of short identifiers
+	// rather than a closed set, and the catalog lists Gemini models with
+	// "google-interactions" (ADR 0077).
+	SessionProtocolVersion = 52
 )

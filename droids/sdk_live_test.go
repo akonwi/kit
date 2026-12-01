@@ -67,8 +67,12 @@ func exerciseLiveSDKStore(t *testing.T, store droids.Store, providers droids.Pro
 			return droids.ToolText("The fixture code word is cobalt."), nil
 		},
 	})
+	resolved, err := providers.Resolve(model)
+	if err != nil {
+		t.Fatal(err)
+	}
 	droid, err := droids.Spawn(t.Context(), droids.ConversationID("live_"+strings.ReplaceAll(t.Name(), "/", "_")), droids.Config{
-		Store: store, Model: model, Tools: []droids.AnyTool{read},
+		Store: store, Model: resolved, Tools: []droids.AnyTool{read},
 		SystemPrompt: "Use the available read-only tool when asked to read a fixture.",
 	})
 	if err != nil {

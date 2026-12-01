@@ -15,6 +15,6 @@ type OpenCode struct {
 }
 
 func (c OpenCode) build() (providerEntry, error) {
-	return buildOpenCodeProvider("opencode", "opencode", "OpenCode Zen", defaultOpenCodeBaseURL,
+	return buildOpenCodeProvider("opencode", "opencode", "OpenCode Zen", defaultOpenCodeBaseURL, defaultOpenCodeGoogleBaseURL,
 		c.APIKey, c.APIKeySource, c.BaseURL, c.HTTPClient, c.ErrorReporter, openCodeGoImagePolicy)
 }

@@ -3484,6 +3484,7 @@
         "additionalProperties": false,
         "properties": {
           "api": {
+            "pattern": "^[a-z][a-z0-9-]{0,63}$",
             "type": "string"
           },
           "available": {
@@ -8396,7 +8397,7 @@
   },
   "info": {
     "title": "Kit Session API",
-    "version": "51"
+    "version": "52"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9174,7 +9175,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -10830,7 +10831,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -11083,7 +11084,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -12741,7 +12742,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -13069,7 +13070,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -13423,7 +13424,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -13705,7 +13706,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -14048,7 +14049,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -14394,7 +14395,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -14785,7 +14786,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -15157,7 +15158,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -15526,7 +15527,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -15937,7 +15938,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -16350,7 +16351,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -16741,7 +16742,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -17132,7 +17133,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -17541,7 +17542,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -17903,7 +17904,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -18263,7 +18264,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -18623,7 +18624,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -18991,7 +18992,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -19342,7 +19343,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -19709,7 +19710,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -20109,7 +20110,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -20529,7 +20530,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -20949,7 +20950,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -21340,7 +21341,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -21792,7 +21793,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -22244,7 +22245,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -22688,7 +22689,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -23140,7 +23141,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -23481,7 +23482,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -23907,7 +23908,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -24357,7 +24358,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -24815,7 +24816,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -25684,7 +25685,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -26459,7 +26460,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -26850,7 +26851,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -27278,7 +27279,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -27715,7 +27716,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -28103,7 +28104,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -28466,7 +28467,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -28829,7 +28830,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -29181,7 +29182,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -29535,7 +29536,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -29946,7 +29947,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -30322,7 +30323,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -30725,7 +30726,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -31105,7 +31106,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -31481,7 +31482,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -31899,7 +31900,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -32309,7 +32310,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -32719,7 +32720,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -33139,7 +33140,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -33559,7 +33560,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -33979,7 +33980,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -34399,7 +34400,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -34819,7 +34820,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -35237,7 +35238,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -35655,7 +35656,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -36007,7 +36008,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -36370,7 +36371,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -36741,7 +36742,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -37111,7 +37112,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }
@@ -37561,7 +37562,7 @@
             "required": true,
             "schema": {
               "enum": [
-                51
+                52
               ],
               "type": "integer"
             }

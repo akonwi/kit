@@ -212,6 +212,12 @@ func modelFromCatalog(provider modelsDevProvider, catalogID, providerID string, 
 	case "anthropic":
 		api = ModelAPIAnthropicMessages
 		reasoningMode, reasoningLevels = catalogAnthropicReasoning(source.ReasoningOptions)
+	case "google":
+		api = ModelAPIGoogleInteractions
+		if !googleInteractionsCatalogModel(source) {
+			return Model{}, false
+		}
+		source.Reasoning, reasoningLevels = catalogGoogleReasoning(source)
 	case "opencode", "opencode-go":
 		npm := catalogProviderNPM(provider, source)
 		switch npm {
@@ -224,6 +230,9 @@ func modelFromCatalog(provider modelsDevProvider, catalogID, providerID string, 
 		case "@ai-sdk/openai-compatible":
 			api = ModelAPIOpenAIChat
 			reasoningLevels = catalogEffortLevels(source.ReasoningOptions)
+		case "@ai-sdk/google":
+			api = ModelAPIGoogleInteractions
+			source.Reasoning, reasoningLevels = catalogGoogleReasoning(source)
 		default:
 			return Model{}, false
 		}
@@ -234,6 +243,11 @@ func modelFromCatalog(provider modelsDevProvider, catalogID, providerID string, 
 	// effort. Treat them as fixed rather than dropping an otherwise usable model.
 	if catalogID == "opencode" && api == ModelAPIOpenAIResponses && source.Reasoning && len(reasoningLevels) == 0 {
 		source.Reasoning = false
+	}
+	temperaturePolicy := catalogTemperaturePolicy(catalogID, source.ID)
+	if api == ModelAPIGoogleInteractions {
+		// The Interactions API has no temperature; Gemini 3.6 and later ignore it.
+		temperaturePolicy = TemperatureUnsupported
 	}
 	contextWindow := source.Limit.Context
 	input := []string{"text"}
@@ -250,7 +264,7 @@ func modelFromCatalog(provider modelsDevProvider, catalogID, providerID string, 
 		Provider:                              providerID,
 		API:                                   api,
 		Reasoning:                             source.Reasoning,
-		TemperaturePolicy:                     catalogTemperaturePolicy(catalogID, source.ID),
+		TemperaturePolicy:                     temperaturePolicy,
 		ReasoningMode:                         reasoningMode,
 		ReasoningLevels:                       reasoningLevels,
 		SupportsReasoningConfigurationUpdates: catalogID == "openai" && standardOpenAIReasoningHistoryModel(source.ID),
@@ -294,6 +308,38 @@ func openAIResponsesCatalogModel(source modelsDevModel) bool {
 		return false
 	}
 	return !strings.Contains(source.ID, "realtime") && source.ID != "gpt-5.6"
+}
+
+// googleInteractionsCatalogModel reports whether a models.dev Google model is a
+// chat model served by the Interactions API. models.dev has no API-family
+// field, so families are allowlisted; live, speech, image-generation,
+// embedding, music and Deep Research agents are excluded.
+func googleInteractionsCatalogModel(source modelsDevModel) bool {
+	switch source.Family {
+	case "gemini", "gemini-pro", "gemini-flash", "gemini-flash-lite", "gemma":
+		return true
+	default:
+		return false
+	}
+}
+
+// catalogGoogleReasoning maps a Gemini model's reasoning options onto
+// Interactions thinking levels. Effort values are thinking levels. Models that
+// report only a thinking budget accept low, medium and high. Models that only
+// toggle thinking expose no configurable reasoning.
+func catalogGoogleReasoning(source modelsDevModel) (bool, []string) {
+	if !source.Reasoning {
+		return false, nil
+	}
+	if levels := catalogEffortLevels(source.ReasoningOptions); len(levels) > 0 {
+		return true, levels
+	}
+	for _, option := range source.ReasoningOptions {
+		if option.Type == "budget_tokens" {
+			return true, []string{"low", "medium", "high"}
+		}
+	}
+	return false, nil
 }
 
 func catalogEffortLevels(options []modelsDevReasoningOption) []string {

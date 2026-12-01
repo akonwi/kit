@@ -784,6 +784,15 @@ func patchSchema(components map[string]any, schema map[string]any, typ reflect.T
 			}
 		}
 	}
+	if typ.PkgPath() == "github.com/akonwi/kit/api/contract" && typ.Name() == "ModelCatalog" {
+		// Collection items are not patched, so the catalog publishes its
+		// capabilities' open model API grammar.
+		capability, _ := components["ModelCapability"].(map[string]any)
+		capabilityProperties, _ := capability["properties"].(map[string]any)
+		if api, ok := capabilityProperties["api"].(map[string]any); ok {
+			api["pattern"] = protocol.ModelAPIPattern
+		}
+	}
 }
 
 // SchemaForTesting emits one post-processed component schema for focused tests.

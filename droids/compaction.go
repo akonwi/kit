@@ -254,6 +254,7 @@ func isContextWindowError(code, message string) bool {
 		"model_context_window_exceeded",
 		"maximum context length",
 		"prompt is too long",
+		"exceeds the maximum number of tokens",
 	} {
 		if strings.Contains(text, marker) {
 			return true

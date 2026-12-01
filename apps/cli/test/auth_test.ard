@@ -270,6 +270,43 @@ test fn api_key_provider_submits_its_store_id_and_reports_success() Void!Str {
   testing::assert(model.api_key == "sk-test", "the entered key is submitted: {model.api_key}")
 }
 
+test fn google_gemini_submits_its_api_key_under_the_google_provider() Void!Str {
+  let terminal = headless::new(80, 32)
+  defer terminal.destroy()
+  let model = new_model()
+  let renderer = mount(terminal, model)
+  defer renderer.destroy()
+  terminal.flush()
+
+  press(terminal, "down")
+  press(terminal, "down")
+  press(terminal, "down")
+  press(terminal, "down")
+  press(terminal, "down")
+  try testing::assert(
+    strings::HasPrefix(selected_row(terminal), "Google Gemini  API key"),
+    "selection reaches Google Gemini: {selected_row(terminal)}",
+  )
+  press(terminal, "return")
+  try testing::assert(
+    wait_for_text(terminal, "Connect Google Gemini"),
+    "activation opens the API-key step",
+  )
+  type_text(terminal, "gemini-test")
+  press(terminal, "return")
+  mut attempts = 0
+  while model.authenticated == 0 and attempts < 200 {
+    terminal.flush()
+    time::Sleep(time::Millisecond * 2)
+    attempts =+ 1
+  }
+  try testing::assert(model.authenticated == 1, "an installed credential is reported once")
+  testing::assert(
+    model.api_provider == "google" and model.api_key == "gemini-test",
+    "the google provider ID and key are submitted: {model.api_provider}",
+  )
+}
+
 test fn api_key_failure_stays_in_its_step_and_back_returns_to_the_provider() Void!Str {
   let terminal = headless::new(80, 32)
   defer terminal.destroy()
@@ -392,6 +429,7 @@ test fn a_browser_login_without_the_redirect_takes_one_pasted_code() Void!Str {
   press(terminal, "down")
   press(terminal, "down")
   press(terminal, "down")
+  press(terminal, "down")
   press(terminal, "return")
   try testing::assert(
     wait_for_text(terminal, "https://claude.example.test/authorize"),
@@ -461,6 +499,7 @@ test fn ctrl_d_logs_out_of_the_selected_rows_server_provider() Void!Str {
 
   try testing::assert(shows(terminal, "ctrl+d log out"), "the picker teaches the logout binding")
   // Claude shares the anthropic credential with the Anthropic API-key row.
+  press(terminal, "down")
   press(terminal, "down")
   press(terminal, "down")
   press(terminal, "down")

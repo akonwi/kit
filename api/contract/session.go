@@ -138,9 +138,12 @@ const (
 
 // ModelCapability is one selectable exact provider/model configuration.
 type ModelCapability struct {
-	ID              string           `json:"id"`
-	Name            string           `json:"name"`
-	Provider        string           `json:"provider"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Provider string `json:"provider"`
+	// API names the provider wire protocol, such as "anthropic-messages". It
+	// is an open vocabulary of short lowercase identifiers; clients treat it
+	// as opaque.
 	API             string           `json:"api"`
 	ContextWindow   int              `json:"contextWindow"`
 	MaxInputTokens  int              `json:"maxInputTokens,omitempty"`

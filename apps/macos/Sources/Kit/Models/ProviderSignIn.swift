@@ -34,6 +34,7 @@ struct ProviderOption: Hashable, Identifiable, Sendable {
         switch provider {
         case "anthropic": ("Anthropic Console", URL(string: "https://console.anthropic.com/settings/keys")!)
         case "openai": ("OpenAI dashboard", URL(string: "https://platform.openai.com/api-keys")!)
+        case "google": ("Google AI Studio", URL(string: "https://aistudio.google.com/apikey")!)
         default: nil
         }
     }

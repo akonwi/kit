@@ -12,6 +12,7 @@ const (
 	ModelAPIOpenAICodexResponses ModelAPI = "openai-codex-responses"
 	ModelAPIOpenAIChat           ModelAPI = "openai-chat-completions"
 	ModelAPIAnthropicMessages    ModelAPI = "anthropic-messages"
+	ModelAPIGoogleInteractions   ModelAPI = "google-interactions"
 )
 
 // OutputLimitMode describes whether a provider accepts a per-request output
@@ -208,7 +209,7 @@ func validateReasoning(model Model, level string) error {
 		return nil
 	}
 	if level == "none" || level == "off" {
-		if (model.API != ModelAPIOpenAIResponses && model.API != ModelAPIOpenAICodexResponses) || !model.Reasoning || containsString(model.ReasoningLevels, "none") {
+		if !reasoningOffRequiresNoneLevel(model.API) || !model.Reasoning || containsString(model.ReasoningLevels, "none") {
 			return nil
 		}
 		return fmt.Errorf("droids: model %q does not support disabling reasoning", model.ID)
@@ -222,6 +223,13 @@ func validateReasoning(model Model, level string) error {
 		}
 	}
 	return fmt.Errorf("droids: model %q does not support reasoning level %q", model.ID, level)
+}
+
+// reasoningOffRequiresNoneLevel reports whether api disables reasoning
+// only for models that list "none" as a level. Other APIs treat "off" as
+// omitting the reasoning configuration.
+func reasoningOffRequiresNoneLevel(api ModelAPI) bool {
+	return api == ModelAPIOpenAIResponses || api == ModelAPIOpenAICodexResponses || api == ModelAPIGoogleInteractions
 }
 
 // Cost is the per-million-token pricing for a model.

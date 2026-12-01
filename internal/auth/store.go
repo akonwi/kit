@@ -31,6 +31,8 @@ const (
 	OpenCodeProviderID = "opencode"
 	// OpenCodeGoProviderID is the canonical auth-file key for OpenCode Go.
 	OpenCodeGoProviderID = "opencode-go"
+	// GoogleProviderID is the canonical auth-file key for the Gemini API.
+	GoogleProviderID = "google"
 	// OpenAICodexProviderID is the canonical auth-file key for ChatGPT Codex.
 	OpenAICodexProviderID = "openai-codex"
 	maximumAuthFileBytes  = 1 << 20
@@ -566,7 +568,12 @@ func encodeAPIKeyCredential(apiKey, revision string) (json.RawMessage, error) {
 }
 
 func supportedAPIKeyProvider(providerID string) bool {
-	return providerID == OpenAIProviderID || providerID == AnthropicProviderID || providerID == OpenCodeProviderID || providerID == OpenCodeGoProviderID
+	switch providerID {
+	case OpenAIProviderID, AnthropicProviderID, OpenCodeProviderID, OpenCodeGoProviderID, GoogleProviderID:
+		return true
+	default:
+		return false
+	}
 }
 
 func validateAPIKey(apiKey string) error {

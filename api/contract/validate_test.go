@@ -45,6 +45,17 @@ func TestModelAndConfigurationValidation(t *testing.T) {
 	if err := chatCatalog.Validate(); err != nil {
 		t.Fatalf("Chat Completions model catalog Validate() error = %v", err)
 	}
+	for api, valid := range map[string]bool{
+		"google-interactions": true, "a": true, strings.Repeat("a", 64): true,
+		"": false, "Google": false, "1api": false, "google_interactions": false, strings.Repeat("a", 65): false,
+	} {
+		apiCatalog := catalog
+		apiCatalog.Models = append([]ModelCapability(nil), catalog.Models...)
+		apiCatalog.Models[0].API = api
+		if err := apiCatalog.Validate(); (err == nil) != valid {
+			t.Fatalf("model API %q Validate() error = %v, want valid %v", api, err, valid)
+		}
+	}
 	if err := (ModelCatalog{}).Validate(); err != nil {
 		t.Fatalf("empty model catalog Validate() error = %v", err)
 	}

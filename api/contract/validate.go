@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -50,6 +51,13 @@ func (level ThinkingLevel) Validate() error {
 	}
 }
 
+// ModelAPIPattern bounds the open model API vocabulary, such as
+// "openai-responses" or "google-interactions". Clients treat the value as
+// opaque, so a provider wire protocol never needs a protocol change.
+const ModelAPIPattern = `^[a-z][a-z0-9-]{0,63}$`
+
+var modelAPIGrammar = regexp.MustCompile(ModelAPIPattern)
+
 // Validate checks a selectable model capability crossing a transport boundary.
 func (model ModelCapability) Validate() error {
 	provider, modelID, ok := strings.Cut(model.ID, "/")
@@ -57,9 +65,7 @@ func (model ModelCapability) Validate() error {
 		!validRendererText(model.Name, 256) || !validRendererText(model.Provider, 128) {
 		return fmt.Errorf("model identity, name, or provider is invalid")
 	}
-	switch model.API {
-	case "openai-responses", "openai-codex-responses", "openai-chat-completions", "anthropic-messages":
-	default:
+	if !modelAPIGrammar.MatchString(model.API) {
 		return fmt.Errorf("model API %q is invalid", model.API)
 	}
 	if model.ContextWindow <= 0 || model.MaxInputTokens < 0 || model.MaxOutputTokens < 0 ||

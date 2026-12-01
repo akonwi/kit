@@ -152,7 +152,6 @@ func TestLiveOpenAICodexResponses(t *testing.T) {
 		})
 		droid, err := Spawn(context.Background(), "codex-live-tool-replay", Config{
 			Store:        store,
-			Providers:    providers,
 			Model:        model,
 			SystemPrompt: "You must call reveal_code exactly once, then reply with exactly the code it returns.",
 			Tools:        []AnyTool{reveal},

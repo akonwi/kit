@@ -17,6 +17,13 @@ import (
 
 const defaultOpenCodeGoBaseURL = "https://opencode.ai/zen/go/v1"
 
+// OpenCode's routes for Gemini models over the Interactions API. They are not
+// beneath the advertised base URLs.
+const (
+	defaultOpenCodeGoogleBaseURL   = "https://opencode.ai/inference/google/v1beta"
+	defaultOpenCodeGoGoogleBaseURL = "https://opencode.ai/inference/go/google/v1beta"
+)
+
 // OpenCodeGo configures the OpenCode Go subscription provider.
 type OpenCodeGo struct {
 	APIKey       string
@@ -28,11 +35,11 @@ type OpenCodeGo struct {
 }
 
 func (c OpenCodeGo) build() (providerEntry, error) {
-	return buildOpenCodeProvider("opencode-go", "opencode-go", "OpenCode Go", defaultOpenCodeGoBaseURL,
+	return buildOpenCodeProvider("opencode-go", "opencode-go", "OpenCode Go", defaultOpenCodeGoBaseURL, defaultOpenCodeGoGoogleBaseURL,
 		c.APIKey, c.APIKeySource, c.BaseURL, c.HTTPClient, c.ErrorReporter, openCodeGoImagePolicy)
 }
 
-func buildOpenCodeProvider(id, catalogID, name, defaultBaseURL, apiKey string, apiKeySource APIKeySource, configuredBaseURL string, httpClient *http.Client, errorReporter ProviderErrorReporter, imagePolicy func(Model) ImagePolicy) (providerEntry, error) {
+func buildOpenCodeProvider(id, catalogID, name, defaultBaseURL, defaultGoogleBaseURL, apiKey string, apiKeySource APIKeySource, configuredBaseURL string, httpClient *http.Client, errorReporter ProviderErrorReporter, imagePolicy func(Model) ImagePolicy) (providerEntry, error) {
 	if apiKey != "" && apiKeySource != nil {
 		return providerEntry{}, fmt.Errorf("droids: %s requires at most one API key source", name)
 	}
@@ -74,8 +81,16 @@ func buildOpenCodeProvider(id, catalogID, name, defaultBaseURL, apiKey string, a
 		model.BaseURL = baseURL
 		models[model.ID] = model
 	}
+	// Gemini models use OpenCode's Google route, which is not beneath the
+	// advertised base URL. A configured base URL serves every protocol.
+	googleBaseURL := baseURL
+	if strings.TrimRight(configuredBaseURL, "/") == "" {
+		googleBaseURL = defaultGoogleBaseURL
+	}
+	interactions := &googleInteractions{name: name, keySource: source, client: &wrappedClient, baseURL: googleBaseURL,
+		bearer: true, errorReporter: errorReporter}
 	impl := &openCodeGoProvider{name: name, baseURL: baseURL, keySource: source, client: &wrappedClient,
-		responses: openAIEntry.stream, messages: anthropicEntry.stream, errorReporter: errorReporter}
+		responses: openAIEntry.stream, messages: anthropicEntry.stream, interactions: interactions, errorReporter: errorReporter}
 	if impl.client == nil {
 		impl.client = http.DefaultClient
 	}
@@ -125,6 +140,10 @@ func openCodeGoImagePolicy(model Model) ImagePolicy {
 	if !containsString(model.Input, "image") {
 		return ImagePolicy{}
 	}
+	if model.API == ModelAPIGoogleInteractions {
+		// OpenCode forwards Gemini requests to Google unchanged.
+		return googleImagePolicy(model)
+	}
 	policy := ImagePolicy{
 		Placements:           []ImagePlacement{ImagePlacementUser},
 		Formats:              []string{ImageJPEG, ImagePNG},
@@ -156,6 +175,7 @@ type openCodeGoProvider struct {
 	client        *http.Client
 	responses     streamFn
 	messages      streamFn
+	interactions  *googleInteractions
 	errorReporter ProviderErrorReporter
 }
 
@@ -169,6 +189,8 @@ func (p *openCodeGoProvider) validateReplay(ctx context.Context, model Model, me
 	case ModelAPIOpenAIChat:
 		_, err := openCodeChatMessagesForProvider(p.name, "", messages)
 		return err
+	case ModelAPIGoogleInteractions:
+		return p.interactions.validateReplay(ctx, model, messages)
 	default:
 		return fmt.Errorf("droids: unsupported %s API %q", p.name, model.API)
 	}
@@ -194,6 +216,8 @@ func (p *openCodeGoProvider) stream(ctx context.Context, model Model, req Reques
 		return p.responses(ctx, model, req, opts)
 	case ModelAPIAnthropicMessages:
 		return p.messages(ctx, model, req, opts)
+	case ModelAPIGoogleInteractions:
+		return p.interactions.stream(ctx, model, req, opts)
 	case ModelAPIOpenAIChat:
 		s := newPipeStream()
 		go p.runChat(ctx, model, req, s)

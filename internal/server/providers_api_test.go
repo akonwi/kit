@@ -84,6 +84,7 @@ func TestProvidersListTheirMethodsAndCredentialSources(t *testing.T) {
 		{ID: "openai", Name: "OpenAI", Methods: []protocol.LoginMethod{"apiKey"}, Configured: true, Source: "store"},
 		{ID: "opencode", Name: "OpenCode Zen", Methods: []protocol.LoginMethod{"apiKey"}, Source: "store"},
 		{ID: "opencode-go", Name: "OpenCode Go", Methods: []protocol.LoginMethod{"apiKey"}, Source: "store"},
+		{ID: "google", Name: "Google Gemini", Methods: []protocol.LoginMethod{"apiKey"}, Source: "store"},
 	}
 	if len(list.Providers) != len(want) {
 		t.Fatalf("providers = %+v", list.Providers)

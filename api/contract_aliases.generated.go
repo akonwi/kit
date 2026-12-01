@@ -443,6 +443,7 @@ const (
 	MaxWorkspacePreviewBytes                = contract.MaxWorkspacePreviewBytes
 	MaxWorkspacePreviewLines                = contract.MaxWorkspacePreviewLines
 	MaxWorkspaceRevisionBytes               = contract.MaxWorkspaceRevisionBytes
+	ModelAPIPattern                         = contract.ModelAPIPattern
 	ModelInputImage                         = contract.ModelInputImage
 	ModelInputText                          = contract.ModelInputText
 	PluginCommandFailed                     = contract.PluginCommandFailed

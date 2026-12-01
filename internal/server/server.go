@@ -809,6 +809,8 @@ func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportPr
 	// Register Zen after the existing providers so adding it does not reroute
 	// ambiguous bare model selectors used by subagents.
 	configs = append(configs, droids.OpenCode{APIKey: openCodeKey, APIKeySource: openCodeKeySource, ErrorReporter: reportProviderError})
+	googleKey, googleKeySource, googleSource := providerAPIKey(store, auth.GoogleProviderID, googleAPIKeyFromEnvironment())
+	configs = append(configs, droids.Google{APIKey: googleKey, APIKeySource: googleKeySource, ErrorReporter: reportProviderError})
 	providers, err := droids.NewProvidersWithOptions(ctx, droids.RegistryOptions{
 		ModelCatalogCache: droids.FileModelCatalogCache{Path: paths.ModelCatalogCache},
 	}, configs...)
@@ -820,8 +822,18 @@ func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportPr
 		auth.AnthropicProviderID:   anthropicSource,
 		auth.OpenCodeProviderID:    openCodeSource,
 		auth.OpenCodeGoProviderID:  openCodeGoSource,
+		auth.GoogleProviderID:      googleSource,
 		auth.OpenAICodexProviderID: codexSource,
 	}, nil
+}
+
+// googleAPIKeyFromEnvironment returns the Gemini API key the environment sets,
+// preferring GEMINI_API_KEY to GOOGLE_API_KEY as Google's SDKs do.
+func googleAPIKeyFromEnvironment() string {
+	if key := os.Getenv("GEMINI_API_KEY"); key != "" {
+		return key
+	}
+	return os.Getenv("GOOGLE_API_KEY")
 }
 
 func providerAPIKey(store *auth.Store, providerID, environmentValue string) (string, droids.APIKeySource, localdiscovery.CredentialSource) {
@@ -867,6 +879,12 @@ func availableProviderIDs(ctx context.Context, paths apphome.Paths, sources map[
 	} else {
 		record, err := store.LoadAPIKey(ctx, auth.OpenCodeGoProviderID)
 		set[auth.OpenCodeGoProviderID] = err == nil && record.APIKey != ""
+	}
+	if sources[auth.GoogleProviderID] == localdiscovery.CredentialSourceEnvironment {
+		set[auth.GoogleProviderID] = googleAPIKeyFromEnvironment() != ""
+	} else {
+		record, err := store.LoadAPIKey(ctx, auth.GoogleProviderID)
+		set[auth.GoogleProviderID] = err == nil && record.APIKey != ""
 	}
 	if sources[auth.AnthropicProviderID] == localdiscovery.CredentialSourceEnvironment {
 		set[auth.AnthropicProviderID] = os.Getenv("ANTHROPIC_API_KEY") != "" || os.Getenv("ANTHROPIC_OAUTH_TOKEN") != ""
