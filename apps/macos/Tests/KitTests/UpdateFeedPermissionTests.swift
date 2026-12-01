@@ -1,4 +1,5 @@
 import Foundation
+import Sparkle
 import Testing
 @testable import Kit
 
@@ -30,5 +31,27 @@ struct UpdateFeedPermissionTests {
         #expect(UpdateFeedPermission.feed(bundleIdentifier: "com.akonwi.kit.dev.updtest", feedURL: feed, devHome: nil) == nil)
         #expect(UpdateFeedPermission.feed(bundleIdentifier: "com.akonwi.kit.dev.updtest",
                                           feedURL: "http://192.168.1.2:8768/appcast.xml", devHome: nil) == nil)
+    }
+}
+
+/// Sparkle installs an update whose CFBundleVersion is higher. A release's is
+/// its commit count; beta N's is COUNT.N (ADR 0078, package_app.sh).
+struct UpdateBuildNumberTests {
+    private func newer(_ update: String, than installed: String) -> Bool {
+        SUStandardVersionComparator.default.compareVersion(installed, toVersion: update) == .orderedAscending
+    }
+
+    @Test func betasAndReleasesFollowTheirCommits() {
+        // A later beta of the same commit.
+        #expect(newer("3110.2", than: "3110.1"))
+        #expect(newer("3110.10", than: "3110.9"))
+        // A beta after the release before it.
+        #expect(newer("3110.1", than: "3100"))
+        // The release, cut from a later commit than its betas.
+        #expect(newer("3111", than: "3110.2"))
+        // A release from its last beta's commit isn't newer, so make_appcast.sh refuses it.
+        #expect(!newer("3110", than: "3110.2"))
+        // Today's builds, then the first Sparkle release.
+        #expect(newer("3200", than: "3197"))
     }
 }
