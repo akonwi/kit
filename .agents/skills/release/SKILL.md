@@ -364,9 +364,10 @@ and every archive are signed with Kit's update key,
    - **This is the one commit the Mac release pushes to `main`** besides its
      notes. If the push is rejected, `git pull --rebase` and push again; never
      force.
-   - `deploy.yml` deploys all of `website/` from `main` on any push that
-     touches it. Other `website/` changes already on `main` go live with the
-     feed. Check what else is waiting before pushing.
+   - `deploy.yml` runs on any push to `main` that touches `website/`, and
+     deploys what `website/script/build.sh` copies, an explicit file list
+     that includes `appcast.xml`. Other `website/` changes already on `main`
+     go live with the feed. Check what else is waiting before pushing.
    - Watch the deploy (`gh run list --workflow=deploy.yml`, then
      `gh run watch <id> --exit-status`), then check that
      `curl -fsSL https://akonwi.io/kit/appcast.xml` matches the committed
