@@ -575,3 +575,20 @@ Recorded in [ADR 0079](../adrs/0079-update-kit-server-independently-of-kit-for-m
   and `selfupdate`, which today treat `X.Y.Z-rc.N` as a development build
   (never installed into `~/.kit`, and `kit update` refuses it), and a Kit
   Server asset and feed item for each candidate.
+
+UI, decided in Paper (Kit App › Explorations, "Decided · independent Kit
+Server updates"; canonical states on the Servers and Updates pages):
+
+- The Kit Server panel says what's happening: **Downloading Kit Server
+  X…** with progress; **Kit Server X couldn't download** with the reason and
+  **Try Again**; and, when the newest release needs a newer app, "Kit Server
+  Y comes with the next Kit for Mac." Then today's "ready: restart to use
+  it".
+- The chip reads **Restart to update server** and opens the Restart Kit
+  Server confirmation.
+- Settings › Updates: "Kit for Mac and Kit Server update separately.
+  Settings › Servers shows Kit Server's version." Get beta updates: "Betas
+  of Kit for Mac and Kit Server, before they're out. Turning this off keeps
+  your versions until newer releases."
+- Restarting the server never restarts the app: tabs on this Mac's server
+  reconnect to the new server, and work running there stops.
