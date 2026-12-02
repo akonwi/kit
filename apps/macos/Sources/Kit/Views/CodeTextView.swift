@@ -1,0 +1,203 @@
+import AppKit
+import SwiftUI
+
+/// Read-only, selectable code, laid out by a TextKit 1 text view.
+///
+/// SwiftUI's `Text` measures and draws through `NSStringDrawing`, whose cost
+/// grows with the square of a text's line count, and lays the text out again
+/// whenever its colours change (docs/research/macos-text-layout.md). Here the
+/// code is laid out once, in time linear in its length. Its colours (the
+/// base colour, syntax colours, find marks) are temporary attributes, drawn
+/// over the kept layout, so a theme change or highlighting that arrives late
+/// never lays it out again.
+///
+/// It sizes as `Text` does: to its lines when offered no width, as in a
+/// horizontal scroll view, and wrapped at the width it's offered otherwise.
+/// It reads to accessibility as `Text` does, as static text with the same
+/// text-range attributes, and isn't a stop in the key view loop.
+struct CodeTextView: NSViewRepresentable {
+    /// One range's colours, drawn over the laid-out code.
+    struct Overlay: Equatable {
+        var range: NSRange
+        var foreground: NSColor?
+        var background: NSColor?
+    }
+
+    let source: String
+    let font: NSFont
+    /// The colour of code no overlay colours.
+    let color: NSColor
+    /// Later overlays draw over earlier ones.
+    var overlays: [Overlay] = []
+
+    func makeNSView(context: Context) -> CodeNSTextView { CodeNSTextView() }
+
+    func updateNSView(_ view: CodeNSTextView, context: Context) {
+        view.show(source, font: font)
+        view.paint(color: color, overlays: overlays)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView view: CodeNSTextView, context: Context) -> CGSize? {
+        view.size(fitting: proposal.width)
+    }
+}
+
+/// The text view behind `CodeTextView`.
+final class CodeNSTextView: NSTextView {
+    private var shown: (source: String, font: NSFont)?
+    private var painted: (color: NSColor, overlays: [CodeTextView.Overlay])?
+    /// The width the text is laid out at; unbounded for unwrapped lines.
+    private var layoutWidth = CGFloat.greatestFiniteMagnitude
+    /// The text's size at each width it was laid out at, so SwiftUI's
+    /// repeated sizing doesn't lay it out again.
+    private var sizes: [CGFloat: CGSize] = [:]
+
+    init() {
+        let storage = NSTextStorage()
+        let manager = NSLayoutManager()
+        manager.allowsNonContiguousLayout = false
+        manager.backgroundLayoutEnabled = false
+        let container = NSTextContainer(size: NSSize(width: CGFloat.greatestFiniteMagnitude,
+                                                     height: CGFloat.greatestFiniteMagnitude))
+        container.widthTracksTextView = false
+        container.heightTracksTextView = false
+        container.lineFragmentPadding = 0
+        manager.addTextContainer(container)
+        storage.addLayoutManager(manager)
+        super.init(frame: .zero, textContainer: container)
+        isEditable = false
+        isSelectable = true
+        isRichText = false
+        importsGraphics = false
+        allowsUndo = false
+        usesFontPanel = false
+        usesFindBar = false
+        isAutomaticLinkDetectionEnabled = false
+        isContinuousSpellCheckingEnabled = false
+        isGrammarCheckingEnabled = false
+        enabledTextCheckingTypes = 0
+        drawsBackground = false
+        textContainerInset = .zero
+        isHorizontallyResizable = false
+        isVerticallyResizable = false
+    }
+
+    override init(frame frameRect: NSRect, textContainer container: NSTextContainer?) {
+        super.init(frame: frameRect, textContainer: container)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// Shows `source` in `font`, laying it out again only when either changed.
+    func show(_ source: String, font: NSFont) {
+        if let shown, shown.source == source, shown.font == font { return }
+        shown = (source, font)
+        sizes = [:]
+        // The line after a final line break takes its height from the typing attributes.
+        typingAttributes = [.font: font]
+        textStorage?.setAttributedString(NSAttributedString(string: source, attributes: [.font: font]))
+        // The new text needs its colours again.
+        painted = nil
+        invalidateIntrinsicContentSize()
+    }
+
+    /// Colours the code without laying it out again.
+    func paint(color: NSColor, overlays: [CodeTextView.Overlay]) {
+        if let painted, painted.color == color, painted.overlays == overlays { return }
+        painted = (color, overlays)
+        guard let manager = layoutManager, let length = textStorage?.length, length > 0 else { return }
+        let whole = NSRange(location: 0, length: length)
+        manager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: whole)
+        manager.setTemporaryAttributes([.foregroundColor: color], forCharacterRange: whole)
+        for overlay in overlays where overlay.range.location >= 0 && NSMaxRange(overlay.range) <= length {
+            var attributes: [NSAttributedString.Key: Any] = [:]
+            if let foreground = overlay.foreground { attributes[.foregroundColor] = foreground }
+            if let background = overlay.background { attributes[.backgroundColor] = background }
+            manager.addTemporaryAttributes(attributes, forCharacterRange: overlay.range)
+        }
+    }
+
+    /// The laid-out text's size when offered `width`: its lines unwrapped
+    /// for no width, and wrapped at `width` otherwise, as `Text` sizes.
+    func size(fitting width: CGFloat?) -> CGSize {
+        guard let width, width.isFinite, width < naturalWidth else { return size(at: .greatestFiniteMagnitude) }
+        return size(at: max(1, width))
+    }
+
+    /// Wraps at the width SwiftUI places the view at, when it's narrower
+    /// than its lines.
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        // A text view resizes itself as its container changes; only
+        // SwiftUI's placement, at a real width, decides where code wraps.
+        guard !relayingOut, newSize.width > 0 else { return }
+        relayout(at: newSize.width < naturalWidth ? newSize.width : .greatestFiniteMagnitude)
+    }
+
+    /// The widest line, unwrapped.
+    private var naturalWidth: CGFloat { size(at: .greatestFiniteMagnitude).width }
+
+    private func size(at width: CGFloat) -> CGSize {
+        if let size = sizes[width] { return size }
+        relayout(at: width)
+        guard let manager = layoutManager, let container = textContainer else { return .zero }
+        manager.ensureLayout(for: container)
+        // The extra line after a final line break is as tall as a line but
+        // as wide as the container; only the lines' widths count.
+        var widest: CGFloat = 0
+        manager.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: manager.numberOfGlyphs)) { _, used, _, _, _ in
+            widest = max(widest, used.width)
+        }
+        let rect = manager.usedRect(for: container)
+        let size = CGSize(width: ceil(widest), height: ceil(rect.height))
+        sizes[width] = size
+        return size
+    }
+
+    private var relayingOut = false
+
+    private func relayout(at width: CGFloat) {
+        guard abs(layoutWidth - width) > 0.5, let container = textContainer else { return }
+        layoutWidth = width
+        relayingOut = true
+        defer { relayingOut = false }
+        container.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+    }
+
+    // Selectable text in SwiftUI isn't a stop in the key view loop.
+    override var canBecomeKeyView: Bool { false }
+
+    // Read as SwiftUI's selectable `Text` reads: static text, not a text
+    // entry area, with the same text-range attributes.
+    override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
+    override func accessibilityRoleDescription() -> String? {
+        NSAccessibility.Role.staticText.description(with: nil)
+    }
+
+    // Like `Text`, it can't take keyboard focus from an accessibility
+    // client, so moving VoiceOver's cursor over code doesn't focus it.
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        selector == #selector(NSView.setAccessibilityFocused(_:)) ? false : super.isAccessibilitySelectorAllowed(selector)
+    }
+
+    // The colours are painted, not in the text; give them to accessibility
+    // clients as the text's own colours were.
+    override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
+        guard let base = super.accessibilityAttributedString(for: range), let manager = layoutManager else { return nil }
+        let result = NSMutableAttributedString(attributedString: base)
+        var index = range.location
+        while index < NSMaxRange(range) {
+            var run = NSRange()
+            let attributes = manager.temporaryAttributes(atCharacterIndex: index, longestEffectiveRange: &run, in: range)
+            let local = NSRange(location: run.location - range.location, length: run.length)
+            if let color = attributes[.foregroundColor] as? NSColor {
+                result.addAttribute(.accessibilityForegroundColor, value: color.cgColor, range: local)
+            }
+            if let color = attributes[.backgroundColor] as? NSColor {
+                result.addAttribute(.accessibilityBackgroundColor, value: color.cgColor, range: local)
+            }
+            index = max(NSMaxRange(run), index + 1)
+        }
+        return result
+    }
+}

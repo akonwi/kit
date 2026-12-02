@@ -886,11 +886,9 @@ struct HighlightedCodeText: View {
     @State private var highlightRequest: CodeHighlightRequest?
     private var request: CodeHighlightRequest { .init(source: source, language: language) }
 
-    private var highlighted: AttributedString {
-        let value = NSMutableAttributedString(string: source, attributes: [
-            .font: Typography.shared.font(size: fontSize, mono: true),
-            .foregroundColor: NSColor(theme.syntax("text", fallback: theme.text))
-        ])
+    /// Syntax colours, then find marks, drawn over the code.
+    private var overlays: [CodeTextView.Overlay] {
+        var result: [CodeTextView.Overlay] = []
         if highlightRequest == request {
             for span in spans {
                 let fallback: Color = switch span.role {
@@ -899,24 +897,24 @@ struct HighlightedCodeText: View {
                 case "keyword", "keywordType", "function", "type", "builtin": theme.accent
                 default: theme.text
                 }
-                value.addAttribute(.foregroundColor,
-                    value: NSColor(theme.syntax(span.role, fallback: fallback)), range: span.range)
+                result.append(.init(range: span.range, foreground: NSColor(theme.syntax(span.role, fallback: fallback))))
             }
         }
-        for found in findMarks[source] ?? [] where NSMaxRange(found.range) <= value.length {
+        for found in findMarks[source] ?? [] {
             switch found.mark {
             case .current:
-                value.addAttribute(.backgroundColor, value: NSColor(theme.accent), range: found.range)
-                value.addAttribute(.foregroundColor, value: NSColor(theme.surface), range: found.range)
+                result.append(.init(range: found.range, foreground: NSColor(theme.surface), background: NSColor(theme.accent)))
             case .match:
-                value.addAttribute(.backgroundColor, value: NSColor(theme.accent.opacity(0.22)), range: found.range)
+                result.append(.init(range: found.range, background: NSColor(theme.accent.opacity(0.22))))
             }
         }
-        return AttributedString(value)
+        return result
     }
 
     var body: some View {
-        Text(highlighted).textSelection(.enabled).multilineTextAlignment(.leading)
+        // A text view, not `Text`: see `CodeTextView`.
+        CodeTextView(source: source, font: Typography.shared.font(size: fontSize, mono: true),
+                     color: NSColor(theme.syntax("text", fallback: theme.text)), overlays: overlays)
             .task(id: request) {
                 let current = request
                 do {

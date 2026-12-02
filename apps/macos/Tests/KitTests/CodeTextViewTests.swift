@@ -1,0 +1,128 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import Kit
+
+/// Code is laid out by a TextKit 1 text view, not `Text`, but takes the
+/// space `Text` took, wraps where `Text` wrapped, reads to accessibility as
+/// `Text` read, and is coloured without being laid out again.
+@MainActor struct CodeTextViewTests {
+    static let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+    static let line = "    let value12 = compute(\"page\", 304) // measure -> x != y && z >= 0"
+
+    /// The size SwiftUI's `Text` gives the same code in the same font.
+    func textSize(_ source: String, width: CGFloat? = nil) -> CGSize {
+        let text = Text(source).font(Font(Self.font))
+        let host = width.map { NSHostingView(rootView: AnyView(text.frame(width: $0, alignment: .leading).fixedSize(horizontal: false, vertical: true))) }
+            ?? NSHostingView(rootView: AnyView(text.fixedSize()))
+        return host.fittingSize
+    }
+
+    func codeSize(_ source: String, width: CGFloat? = nil) -> CGSize {
+        let code = CodeTextView(source: source, font: Self.font, color: .textColor)
+        let host = width.map { NSHostingView(rootView: AnyView(code.frame(width: $0, alignment: .leading).fixedSize(horizontal: false, vertical: true))) }
+            ?? NSHostingView(rootView: AnyView(code.fixedSize()))
+        return host.fittingSize
+    }
+
+    /// 1, 2, 20 and 80 lines, with and without a final line break, are as
+    /// tall as `Text` made them: 15 pt a line in the 12 pt system mono font,
+    /// a final line break adding a line.
+    @Test(arguments: [(1, false, 15.0), (2, false, 30.0), (20, false, 300.0), (80, false, 1200.0), (3, true, 60.0)])
+    func codeIsAsTallAsText(_ sample: (lines: Int, trailingBreak: Bool, height: Double)) {
+        let source = Array(repeating: Self.line, count: sample.lines).joined(separator: "\n") + (sample.trailingBreak ? "\n" : "")
+        let code = codeSize(source)
+        #expect(Double(code.height) == sample.height)
+        #expect(code == textSize(source))
+    }
+
+    /// Offered no width, as in a code block's horizontal scroll view, a long
+    /// line stays one line; offered 200 pt, as beside a shell command's
+    /// icon, it wraps into four lines there, as `Text` wraps it.
+    @Test func codeWrapsOnlyWhereItIsOfferedAWidth() {
+        let unwrapped = codeSize(Self.line)
+        #expect(unwrapped.height == 15)
+        #expect(unwrapped.width > 400)
+        let wrapped = codeSize(Self.line, width: 200)
+        #expect(wrapped.height == textSize(Self.line, width: 200).height)
+        #expect(wrapped.height == 60)
+    }
+
+    /// Syntax colours and find marks are temporary attributes over the
+    /// laid-out code: painting them keeps the layout, and the text's own
+    /// attributes hold only its font.
+    @Test func coloursArePaintedOverTheLayout() throws {
+        let view = CodeNSTextView()
+        let source = "let a = 1\nlet b = 2"
+        view.show(source, font: Self.font)
+        let size = view.size(fitting: nil)
+        let manager = try #require(view.layoutManager)
+        let glyphs = manager.numberOfGlyphs
+        view.paint(color: .labelColor, overlays: [
+            .init(range: NSRange(location: 0, length: 3), foreground: .systemPurple),
+            .init(range: NSRange(location: 10, length: 3), foreground: .white, background: .systemBlue)
+        ])
+        #expect(manager.temporaryAttribute(.foregroundColor, atCharacterIndex: 0, effectiveRange: nil) as? NSColor == .systemPurple)
+        #expect(manager.temporaryAttribute(.foregroundColor, atCharacterIndex: 4, effectiveRange: nil) as? NSColor == .labelColor)
+        #expect(manager.temporaryAttribute(.backgroundColor, atCharacterIndex: 11, effectiveRange: nil) as? NSColor == .systemBlue)
+        #expect(manager.temporaryAttribute(.backgroundColor, atCharacterIndex: 4, effectiveRange: nil) == nil)
+        #expect(view.textStorage?.attributes(at: 0, effectiveRange: nil).keys.sorted { $0.rawValue < $1.rawValue } == [.font])
+        // Repainting with other colours leaves the earlier marks behind.
+        view.paint(color: .labelColor, overlays: [])
+        #expect(manager.temporaryAttribute(.backgroundColor, atCharacterIndex: 11, effectiveRange: nil) == nil)
+        #expect(manager.temporaryAttribute(.foregroundColor, atCharacterIndex: 0, effectiveRange: nil) as? NSColor == .labelColor)
+        #expect(manager.numberOfGlyphs == glyphs)
+        #expect(view.size(fitting: nil) == size)
+    }
+
+    /// Showing the same code again keeps its text storage, so its layout.
+    @Test func theSameCodeIsNotLaidOutAgain() throws {
+        let view = CodeNSTextView()
+        view.show("let a = 1", font: Self.font)
+        let storage = try #require(view.textStorage)
+        var edits = 0
+        let observer = NotificationCenter.default.addObserver(forName: NSTextStorage.didProcessEditingNotification,
+                                                              object: storage, queue: nil) { _ in edits += 1 }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        view.show("let a = 1", font: Self.font)
+        #expect(edits == 0)
+        view.show("let a = 2", font: Self.font)
+        #expect(edits == 1)
+    }
+
+    /// Code reads to accessibility as SwiftUI's selectable `Text` did: as
+    /// static text, its value the code, with its text-range attributes, and
+    /// it's selectable but not a stop in the key view loop.
+    @Test func codeReadsAsStaticText() throws {
+        let view = CodeNSTextView()
+        view.show("let a = 1\nlet b = 2", font: Self.font)
+        #expect(view.accessibilityRole() == .staticText)
+        #expect(view.accessibilityRoleDescription() == NSAccessibility.Role.staticText.description(with: nil))
+        #expect(view.accessibilityValue() as? String == "let a = 1\nlet b = 2")
+        #expect(view.accessibilityNumberOfCharacters() == 19)
+        #expect(view.accessibilityLine(for: 12) == 1)
+        #expect(view.accessibilityString(for: NSRange(location: 10, length: 3)) == "let")
+        #expect(!view.isEditable)
+        #expect(view.isSelectable)
+        #expect(!view.canBecomeKeyView)
+        #expect(!view.isAccessibilitySelectorAllowed(#selector(NSView.setAccessibilityFocused(_:))))
+        #expect(view.isAccessibilitySelectorAllowed(#selector(NSView.accessibilityValue)))
+    }
+
+    /// Accessibility clients get the code's colours in its attributed
+    /// string, as they got them from `Text`, though they're painted.
+    @Test func accessibilityGetsThePaintedColours() throws {
+        let view = CodeNSTextView()
+        view.show("let a = 1", font: Self.font)
+        view.paint(color: .labelColor, overlays: [.init(range: NSRange(location: 0, length: 3), foreground: .systemPurple,
+                                                        background: .systemYellow)])
+        let text = try #require(view.accessibilityAttributedString(for: NSRange(location: 0, length: 9)))
+        func color(_ key: NSAttributedString.Key, at index: Int) -> CGColor? {
+            text.attribute(key, at: index, effectiveRange: nil).map { $0 as! CGColor }
+        }
+        #expect(color(.accessibilityForegroundColor, at: 0) == NSColor.systemPurple.cgColor)
+        #expect(color(.accessibilityBackgroundColor, at: 0) == NSColor.systemYellow.cgColor)
+        #expect(color(.accessibilityForegroundColor, at: 4) == NSColor.labelColor.cgColor)
+        #expect(color(.accessibilityBackgroundColor, at: 4) == nil)
+    }
+}
