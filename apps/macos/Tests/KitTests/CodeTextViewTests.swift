@@ -107,6 +107,18 @@ import Testing
         #expect(view.size(fitting: nil) == size)
     }
 
+    /// New code's selection starts before it; the same code in another
+    /// font, as after a typography change, keeps what's selected.
+    @Test func aNewFontKeepsTheSelection() {
+        let view = CodeNSTextView()
+        view.show("let a = 1", font: Self.font)
+        view.setSelectedRange(NSRange(location: 4, length: 1))
+        view.show("let a = 1", font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular))
+        #expect(view.selectedRange() == NSRange(location: 4, length: 1))
+        view.show("let b = 2", font: Self.font)
+        #expect(view.selectedRange() == NSRange(location: 0, length: 0))
+    }
+
     /// Showing the same code again keeps its text storage, so its layout.
     @Test func theSameCodeIsNotLaidOutAgain() throws {
         let view = CodeNSTextView()
@@ -139,6 +151,9 @@ import Testing
         #expect(!view.canBecomeKeyView)
         #expect(!view.isAccessibilitySelectorAllowed(#selector(NSView.setAccessibilityFocused(_:))))
         #expect(view.isAccessibilitySelectorAllowed(#selector(NSView.accessibilityValue)))
+        // As `Text`, it's enabled and its selection starts before the text.
+        #expect(view.isAccessibilityEnabled())
+        #expect(view.accessibilitySelectedTextRange() == NSRange(location: 0, length: 0))
     }
 
     /// Accessibility clients get the code's colours in its attributed

@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// SwiftUI's `Text` measures and draws through `NSStringDrawing`, whose cost
 /// grows with the square of a text's line count, and lays the text out again
-/// whenever its colours change (docs/research/macos-text-layout.md). Here the
+/// whenever its colours change. Here the
 /// code is laid out once, in time linear in its length. Its colours (the
 /// base colour, syntax colours, find marks) are temporary attributes, drawn
 /// over the kept layout, so a theme change or highlighting that arrives late
@@ -96,6 +96,8 @@ final class CodeNSTextView: NSTextView {
     /// Shows `source` in `font`, laying it out again only when either changed.
     func show(_ source: String, font: NSFont) {
         if let shown, shown.source == source, shown.font == font { return }
+        let sameSource = shown?.source == source
+        let selection = selectedRange()
         shown = (source, font)
         sizes = [:]
         // The line after a final line break takes its height from the typing attributes.
@@ -103,6 +105,10 @@ final class CodeNSTextView: NSTextView {
         textStorage?.setAttributedString(NSAttributedString(string: source, attributes: [.font: font]))
         // The new text needs its colours again.
         painted = nil
+        // New code's selection starts before it, where VoiceOver's cursor
+        // starts reading, as `Text`'s does; the same code in another font
+        // keeps its selection.
+        setSelectedRange(sameSource ? selection : NSRange(location: 0, length: 0))
         invalidateIntrinsicContentSize()
     }
 
@@ -182,6 +188,9 @@ final class CodeNSTextView: NSTextView {
 
     // Selectable text in SwiftUI isn't a stop in the key view loop.
     override var canBecomeKeyView: Bool { false }
+
+    // Enabled, as `Text` reads.
+    override func isAccessibilityEnabled() -> Bool { true }
 
     // Read as SwiftUI's selectable `Text` reads: static text, not a text
     // entry area, with the same text-range attributes.
