@@ -33,9 +33,9 @@ without a signature the Mac doesn't hold. Developer ID signing and
 notarization run only on the operator's Mac; the CLI release workflow runs
 on GitHub's runners without them.
 
-Clients and servers attach only when their session protocols are equal. A
-release is cut only from `main`, so a higher version never speaks an older
-protocol.
+Clients and servers attach only when their session protocols are equal.
+Releases are cut from `main`, so protocols never go backwards from one
+release commit to the next; versions are chosen by hand.
 
 ## Decision
 
@@ -71,46 +71,84 @@ the app's protocol.
 
 `https://akonwi.io/kit/server.json`, served from `website/server.json` by
 `deploy.yml`, lists the Kit Servers on offer. Each item names the version,
-tag, session protocol, channel (`stable` or `beta`), the asset's URL on
-GitHub Releases, and its SHA-256.
+tag, session protocol, channel (`stable` or `beta`) and the asset's
+SHA-256.
 
 - For each protocol it holds the newest stable release, and the newest
   release candidate when that is newer. Clients need nothing older.
-- `apps/macos/script/make_server_feed.sh` writes it. It refuses an asset that
-  isn't published on the release, whose digest differs from GitHub's, that
-  isn't Kit's notarized Developer ID build, or whose signed version or
-  protocol differs from the item.
+- `apps/macos/script/make_server_feed.sh <tag>` writes it. It refuses an
+  asset that isn't published on the release, whose digest differs from
+  GitHub's, that isn't Kit's notarized Developer ID build, or whose signed
+  version or protocol differs from the item.
 - **Publishing the feed is publishing the update.** Every Kit for Mac picks
   it up at its next check. Each publish is one commit that changes only
-  `website/server.json`, pushed with the user's explicit approval for that
-  release, after the GitHub Release and its Kit Server asset are verified.
-- Reverting the commit withdraws a version from homes that haven't
-  installed it. A home that has keeps it until a higher version arrives.
-- The feed isn't signed. Kit's Developer ID is the trust root: the feed
-  only chooses among Kit Servers, and the client verifies the one it gets.
+  `website/server.json`, pushed to `main` with the user's explicit approval
+  for that release, after the release's Kit Server asset is uploaded and
+  verified. A rejected push is rebased, never forced. The release then
+  checks that the deploy ran and the live feed matches the commit.
+- **Order.** A CLI release pushes its commits and tag, uploads its Kit
+  Server asset, then pushes the server feed. When a Kit for Mac release
+  goes out with it, its appcast commit (ADR 0078) is pushed after the
+  server feed has deployed, never at the same time.
+- **Withdrawing** a version means reverting its feed commit and deleting
+  its Kit Server asset. Homes that installed it keep it until a higher
+  version arrives.
+- The feed isn't signed. It only chooses among Kit Servers: the client
+  takes the asset's location, digest and channel from GitHub and from the
+  bundle's signature, not from the feed. What an altered feed can still do
+  is offer a genuine Kit Server early, before its feed commit is approved,
+  or offer again one whose asset wasn't deleted.
+- `package_server.sh` and `make_server_feed.sh` refuse a tag that isn't
+  higher than every earlier release, candidates included, or whose protocol
+  is lower than an earlier release's. So a higher version never speaks an
+  older protocol.
 
 ### Installing a server update
 
 The `kit` in a Kit Server bundle (Kit.app's, or a version installed in a
-home) updates its home's Kit Server:
+home) updates its home's Kit Server. Each step must pass, and a failure
+leaves the home as it was:
 
-1. **Choose.** Read the feed and take the newest item above the home's next
-   version (waiting, else current) whose protocol equals that version's.
-   Release candidates are considered only when asked for. Development and
-   channel builds never check, as under ADR 0048.
-2. **Download** the asset over HTTPS and check its SHA-256 against the item.
-3. **Verify** the extracted bundle before anything runs it: Kit Server's
-   Developer ID requirement (`serverbundle.DeveloperIDRequirement`),
-   Gatekeeper's notarization assessment, and a signed `Info.plist` with the
-   item's version, its protocol and no channel.
-4. **Install** it as the waiting version with `serverbundle.Installer`,
-   under the home's install lock and only when it is still newer than the
-   next version. Installing never changes `Current` or stops a server.
+1. **Choose.** Read the feed, which is size-limited and strictly parsed;
+   items that don't validate are skipped. Take the newest item above the
+   home's next version (waiting, else current) whose protocol equals that
+   version's. The next version's protocol is its signed
+   `KitSessionProtocol`, or this `kit`'s own protocol when it is that
+   version. Otherwise nothing is offered. Release candidates count only
+   when asked for. An unreachable or malformed feed offers nothing.
+   Development and channel builds never check, as under ADR 0048.
+2. **Resolve on GitHub.** The asset's URL is built from the tag on
+   `github.com/akonwi/kit` releases. GitHub's API must list a published
+   release with that asset and a SHA-256 digest equal to the item's. That
+   release is a prerelease exactly when the tag is a release candidate.
+3. **Download** over HTTPS into a private temporary directory in
+   `<home>/server`, and check the SHA-256 before opening the archive.
+4. **Extract** only Kit Server's own files: its `Info.plist`, `kit`, code
+   signature, stapled ticket and their directories. An absolute or parent
+   path, a link, a special file, another top-level entry, or a size over
+   the fixed limits fails the update.
+5. **Verify** the extracted bundle before anything runs it. It must satisfy
+   Kit Server's Developer ID requirement (`serverbundle.DeveloperIDRequirement`:
+   Developer ID, identifier `com.akonwi.kit.server`, team `M7B73F53MK`).
+   Gatekeeper must accept it while it carries a quarantine flag. Its signed
+   `Info.plist` must name the tag's version, the item's protocol and no
+   channel. A release candidate's version says it is one, so it is never
+   taken as stable.
+6. **Install.** The quarantine flag is removed from the whole bundle.
+   `serverbundle.Installer` copies it into `Versions/<version>` under the
+   home's install lock. There it rechecks that the bundle is still newer
+   than the next version and still speaks its protocol, and it verifies
+   the installed copy: Developer ID, and no quarantine flag. Verification
+   is mandatory for every release bundle, whoever installs it. Installing
+   never changes `Current` or stops a server.
 
-A quarantine flag on the download is removed only after verification.
-A failure leaves the home as it was.
+A per-home update lock (`<home>/server/update.lock`) covers choosing and
+downloading, so the app's background check and `kit update` never download
+at once: the second reports that an update is in progress. The install lock
+serializes the final copy with Kit.app's launch install and with a server
+start's activation, as under ADR 0076.
 
-Release candidates order below their release (`0.70.0-rc.2` < `0.70.0`)
+Release candidates order below their release (`0.69.2-rc.1` < `0.69.2`)
 and above every earlier release. An installed candidate is a release build
 for installing, activating and `kit update`, never a development build.
 
@@ -123,21 +161,27 @@ app, the terminal `kit`, or the iPhone and web clients attached to it.
 
 ADR 0076's ordering rules hold whatever installed a version. An app whose
 included Kit Server is older than the home's next version installs nothing
-on launch. An app update that brings a newer protocol installs a version
-newer than any on the old one.
+on launch, and the waiting version stays as it was. An app update that
+brings a newer protocol installs a version newer than any on the old one.
+Nothing ever installs a version older than the next one, so a feed that
+offers an older Kit Server, or a user who turns betas off, is never moved
+backwards.
 
 The `kit` commands Kit for Mac runs (`kit server status --json`,
 `kit server start`, `kit server restart`, `kit server update`) are a
 contract between the app and newer `kit`s on its protocol. Within a protocol
-they change only by adding; a breaking change comes with a protocol change.
+they change only by adding flags, outcomes and fields; a breaking change
+comes with a protocol change. Contract tests in `apps/cli` pin each
+command's flags, exit codes and JSON fields.
 
 ### Commands
 
 - `kit server update [--check] [--beta] [--json]` checks for and installs a
   server update in its home. With `--check` it only reports. With `--json`
-  it prints one JSON object per line: progress, then the outcome (the
-  installed or offered version, or why nothing is offered, such as a newer
-  release needing a newer Kit for Mac).
+  it prints one JSON object per line: progress, then the outcome. The
+  outcome is the installed or offered version, or why nothing is offered:
+  up to date, an update already in progress, the feed unreachable or
+  malformed, or a newer release needing a newer Kit for Mac.
 - `kit update` from a Kit Server bundle installs the server update for
   stable releases and offers to restart the server, as for other
   installations. It no longer opens Kit for Mac. The terminal client's
@@ -179,8 +223,10 @@ runs the home's `Current`, so it follows independent updates.
 
 - A server-only fix reaches Kit for Mac without an app release. The cost
   for the user is a server restart, as with any update.
-- Each CLI release gains a signing step on the operator's Mac and a feed
-  commit with its own approval. A release without its Kit Server asset
+- Every CLI release, candidates included, needs the operator's Mac with
+  Kit's Developer ID after the workflow publishes. It signs, notarizes and
+  uploads the Kit Server, then pushes a second commit to `main`, the feed,
+  behind its own approval. A release without its Kit Server asset
   isn't offered to Kit for Mac, and the next one with it is.
 - Kit's Developer ID signs every CLI release's Kit Server, not only app
   releases.
@@ -188,6 +234,10 @@ runs the home's `Current`, so it follows independent updates.
 - The app talks to `kit`s newer than the one it includes, so its command
   contract is versioned with the protocol.
 - New server features can arrive before the app UI that uses them.
-- The first release with this reaches homes only after its `kit` is
-  `Current`: the CLI release with the updater, then the app release that
-  includes it, then a server restart.
+- A Kit for Mac reaches server updates only through a `kit` that has this
+  updater, so a home on an older current version is offered them only after
+  its server restarts onto one.
+- The unsigned feed lets an altered akonwi.io offer a published Kit Server
+  before its approval, or offer again one whose asset wasn't deleted. It
+  can't offer anything Kit didn't sign, anything older, or another
+  protocol.

@@ -29,17 +29,17 @@ release skill. Nothing was built, signed or published for this page.
   limited to the installed app's protocol never breaks the app, and would
   have carried those 14.
 - **The install side already exists.** `serverbundle.Installer` installs any
-  newer bundle as the waiting version, checks Kit's Developer ID, and never
-  installs older over newer. Restart Server, idle restart and the "ready:
-  restart to use it" panel are already there. What's missing is getting the
+  newer bundle as the waiting version and never installs older over newer.
+  Its callers pass it a Kit Developer ID check, which becomes mandatory.
+  Restart Server, idle restart and the "ready: restart to use it" panel are
+  already there. What's missing is getting the
   bundle: discovery, download and verification.
 - **Recommendation:** one Go implementation used from two places. The
   `kit` in a Kit Server bundle downloads the newest same-protocol Kit Server
   release, verifies it and installs it as the waiting version, from
   `kit update` in a terminal or from the app's background check. Each CLI
   release gains a step that signs, notarizes and uploads the Kit Server
-  bundle. A small server feed on akonwi.io (or GitHub's release list)
-  decides what's offered. The app's own Sparkle updates don't change.
+  bundle. A small server feed on akonwi.io decides what's offered. The app's own Sparkle updates don't change.
 
 ## 1. How a server reaches Mac users today
 
@@ -215,43 +215,93 @@ as not yet offered, so the gap between the two steps is harmless.
 
 ### What the client verifies
 
-In order, before anything is installed:
+Every step runs before anything is installed, and every step that fails
+leaves the home as it was.
 
-1. **Which release.** Newest stable `vX.Y.Z` above the home's `Next()`
-   whose protocol equals the protocol in force (§5), from the server feed or
-   GitHub's release list.
-2. **Integrity.** The ZIP's SHA-256 equals the digest GitHub reports for the
-   asset (as `kit update` and `include_kit.sh` already check), over HTTPS.
-3. **Origin.** `serverbundle.VerifyDeveloperID`: Kit Server's identifier,
-   Apple's Developer ID markers, team `M7B73F53MK`, strict deep verify. This
-   is the trust root: GitHub or Pages access alone can't produce it.
-4. **Notarization.** `spctl --assess --type execute` on the extracted bundle
-   (stapled ticket, else online lookup), as ADR 0048's updater did for the
-   app.
-5. **Claims.** The signed `Info.plist` names the expected version, no
-   channel, and `KitSessionProtocol` equal to the expected protocol; the
-   `kit` reports `kit X.Y.Z (<commit>)`.
-6. **Install.** `Installer.Install` copies it into `Versions/<X.Y.Z>`, under
-   the install lock, only if it's newer than `Next()`. It never touches
-   `Current`.
+1. **Choose.** Read the feed (size-capped, strict JSON, unknown fields
+   ignored, an item that doesn't validate skipped). Take the newest item
+   above the home's `Next()` whose protocol equals the protocol in force
+   (§5). Release candidates count only with `--beta`. An unreachable or
+   malformed feed offers nothing: silently for a background check, with
+   the reason for `kit update`, **Check Now** and **Try Again**.
+2. **Resolve on GitHub, not from the feed.** The client builds the asset
+   URL itself from the tag
+   (`https://github.com/akonwi/kit/releases/download/<tag>/kit-server_<tag>_darwin_arm64.zip`)
+   and reads that release from GitHub's API. The release must be published
+   (not a draft), a prerelease exactly when the tag is a candidate, and
+   list the asset with a `sha256:` digest. The feed's own digest must match
+   it. This is one API request, made only when an update is found.
+3. **Integrity before parsing.** Download into a private (0700) temporary
+   directory in `<home>/server` and check the SHA-256 against GitHub's
+   digest before opening the archive.
+4. **Bounded extraction.** Kit's own extractor, not `ditto`, accepts only
+   the exact entries a Kit Server has (`Kit Server.app/Contents/Info.plist`,
+   `MacOS/kit`, `_CodeSignature/CodeResources`, the stapled ticket, and
+   their directories). It rejects anything else: absolute or `..` paths,
+   symlinks, special files, a second top-level entry, and archives or
+   entries over fixed size caps. Packaging zips with
+   `ditto -c -k --keepParent --norsrc --noextattr`, so a valid archive has
+   nothing else.
+5. **Origin.** `serverbundle.VerifyDeveloperID`, a pinned requirement:
+   Apple's Developer ID markers, identifier `com.akonwi.kit.server`, team
+   `M7B73F53MK`, strict deep verify. This is the trust root: GitHub or
+   Pages access alone can't produce it.
+6. **Gatekeeper as a download.** The client puts `com.apple.quarantine` on
+   the extracted bundle, then `spctl --assess --type execute` must accept
+   it. The stapled ticket makes that work offline; otherwise Gatekeeper
+   looks it up online. This is the check `package_app.sh` already runs on a
+   quarantined copy of Kit Server.
+7. **Claims.** The signed `Info.plist` names the tag's version, no channel,
+   and `KitSessionProtocol` equal to the item's protocol, and the `kit`
+   reports `kit <version> (<commit>)`. Whether it's a candidate comes from
+   the signed version (`X.Y.Z-rc.N`), so a feed can't present a candidate
+   as stable.
+8. **Clear quarantine and install.** Only now is the quarantine flag
+   removed, recursively. `Installer.Install` copies the bundle into
+   `Versions/<version>` under the install lock. With the lock held, it
+   rechecks that the bundle is still newer than `Next()` and that `Next()`'s
+   protocol still equals the bundle's. Its `Verify` (Developer ID, and no
+   quarantine flag left) runs on the installed copy. `Verify` becomes
+   mandatory for release bundles rather than optional (`Installer.Verify`
+   may be nil today). Installing never touches `Current` or the running
+   server.
 
-**EdDSA.** Sparkle needs EdDSA because a ZIP of the app can't carry a code
-signature that Sparkle checks before extracting. Here, the bundle's Developer
-ID signature is checked before anything runs, so EdDSA on the asset adds
-nothing an attacker without the Developer ID can defeat. A signed *feed*
-would protect only the choice of version, and a forged choice can offer only
-a genuine Kit Server, never an older one, and one whose sealed protocol is
-checked. Recommendation: **no new key**. If the user wants a signed feed
-anyway, use a new server-feed key rather than the app's Sparkle key, which
-`make_appcast.sh` deliberately limits to app ZIPs and the app feed.
+**Serialization.** Two updaters can run at once, such as the app's
+background check and `kit update` in a terminal. A per-home update lock
+(`<home>/server/update.lock`, taken with `TryLock`) covers choosing and
+downloading. A second updater reports that an update is already in
+progress and installs nothing. The existing install lock
+(`<home>/server/install.lock`) serializes the final copy with Kit.app's
+launch install and with `Activate` on a server start, as it does today.
+The recheck in step 8 handles anything that changed during the download:
+an app launch that installed a newer bundle, or a start that activated the
+waiting version.
 
-**Quarantine and Gatekeeper under launchd.** A file the non-sandboxed app or
-`kit` writes isn't quarantined (no `LSFileQuarantineEnabled`), and launchd
-runs `Current`'s `kit` by path, so Gatekeeper's first-launch check doesn't
-come into play. The steps above still assess notarization explicitly, as
-`package_app.sh` does today for a quarantined copy of Kit Server. If a
-quarantine flag is ever present, the installer clears it only after steps
-2–5 pass, as Sparkle does for the app.
+**Replay.** A feed that offers an older, correctly signed Kit Server gets
+nothing: step 1 takes only items above `Next()`, and step 8 rechecks under
+the lock. ADR 0076's never-older rule is the backstop.
+
+**EdDSA (decided: none).** Sparkle needs EdDSA because a ZIP of the app
+can't carry a code signature it checks before extracting. Here the archive
+is authenticated by GitHub's digest before it's parsed (step 3), and the
+bundle by its Developer ID before it runs. Even an unsigned feed can't
+choose the URL, the digest or the beta/stable label (steps 2, 7). What it
+still decides, and so what a compromised akonwi.io could do:
+
+- offer a genuine Kit Server whose asset is uploaded to GitHub before the
+  feed's approval gate, which skips that gate;
+- offer again a version that was withdrawn by reverting the feed when its
+  asset wasn't also deleted.
+
+So withdrawing a version means reverting the feed *and* deleting its Kit
+Server asset. A signed feed (a new key, never the app's Sparkle key) with a
+monotonic generation would close both. The user chose not to add a key.
+
+**Quarantine and launchd.** Files that `kit` writes with Go's HTTP client
+aren't quarantined, but that isn't relied on. Steps 6 and 8 assess the
+bundle as a quarantined download, then clear the flag recursively and check
+that the installed copy has none, because launchd runs `Current`'s `kit` by
+path and can't show Gatekeeper's prompt.
 
 ## 5. Protocol compatibility
 
@@ -260,23 +310,33 @@ the protocol of the home's newest installed version (`Next()`), and the app
 offers one only when that is also its own protocol.**
 
 - The protocol in force is known without the network: `Next()`'s signed
-  `KitSessionProtocol`, or, for versions installed before the key existed,
-  what its `kit` reports.
+  `KitSessionProtocol`. A version installed before that key existed has a
+  known protocol only when it is the updating `kit` itself, whose protocol
+  is compiled in. `kit version` doesn't print the protocol. Otherwise
+  nothing is offered until a restart activates a version that has the key.
 - Before downloading, the client learns each release's protocol from the
-  server feed, or, with GitHub discovery, from a protocol in the asset name
-  (`kit-server_vX.Y.Z_p52_darwin_arm64.zip`) or a small JSON asset. Either
-  way step 5 of §4 checks the signed claim after download, so wrong metadata
-  only wastes a download.
+  server feed. Step 7 of §4 checks the signed claim after the download, so a
+  wrong feed only wastes a download.
+- **Versions must follow protocols.** §2.5 holds only if release tags do:
+  every release, candidates included, is higher than every earlier one,
+  and its protocol is never lower than an earlier version's. Releases come
+  from `main`, so protocols never go backwards by commit, but versions are
+  chosen by hand. `package_server.sh` and the feed script refuse a tag that
+  breaks either rule.
 
 | Situation | What happens |
 |---|---|
 | App P, server P, newer release on P | Offered, installed as waiting; restart runs it. |
 | App P, newest release on P+1 | Offers the newest release on P, if any. Settings says the next Kit Server needs a newer Kit for Mac; the app's Sparkle update brings it. |
 | App P, independently installed server 0.69.2 (P); app update includes 0.69.1 (P) | Launch install is a no-op (older than `Next()`); server stays 0.69.2. ADR 0076's never-older rule, unchanged. |
+| Current 0.69.0, independent 0.69.2 waiting; app update includes 0.69.1 | `Install` compares with `Next()` (0.69.2) and does nothing; 0.69.2 stays the waiting version and the next restart runs it. |
+| Beta user on `0.70.0-rc.1`; stable `0.70.0` ships | `0.70.0-rc.1` < `0.70.0`, so `0.70.0` is offered and installed as waiting. |
+| Beta user turns **Get beta updates** off while on `0.70.0-rc.2` | Nothing changes until a stable release above `0.70.0-rc.2` (`0.70.0` or later); never moved backwards. |
+| App update includes `0.69.2` while the home runs `0.69.2-rc.1` | `0.69.2` is newer; installed as waiting. |
 | App update includes 0.70.0 (P+1) over independent 0.69.2 (P) | 0.70.0 is newer (§2.5): waiting, "Kit Server needs a restart to finish updating", as today. |
 | App older than the server's protocol (user reinstalled an old app) | Not caused by this design: updates never change protocol. Existing behavior: tabs ask to update Kit.app; the server check offers nothing. |
-| Server needs app behavior beyond the protocol | Covered by §2.4: the `kit` commands the app runs are a compatibility surface. Changes to them stay additive within a protocol; a breaking change needs a protocol bump. A feed can also carry an optional minimum app build per release if that's ever needed. |
-| Rollback of a bad server patch | Remove it from the feed (or the asset from the release); copies that installed it keep it until a higher version. Never downgraded, like Sparkle. |
+| Server needs app behavior beyond the protocol | Covered by §2.4: the `kit` commands the app runs are a compatibility surface. Changes to them stay additive within a protocol; a breaking change needs a protocol bump. This is enforced by contract tests in `apps/cli` that pin each command's flags, exit codes and JSON fields, and fail on removing or retyping any. |
+| Rollback of a bad server patch | Revert the feed *and* delete the Kit Server asset (§4); homes that installed it keep it until a higher version. Never downgraded, like Sparkle. |
 
 Other clients are unaffected: the iPhone app, web client and terminal
 attach by protocol, which a server-only update never changes.
@@ -327,19 +387,41 @@ direction is approved.
 
 ## 7. Release process and Homebrew
 
-**CLI release** (release skill, Go CLI section), after step 6 (workflow
-published and verified):
+**CLI release** (release skill, Go CLI section). Signing locally means
+every CLI release, candidates included, now needs the operator's Mac with
+Kit's Developer ID identity and the `kit` notary profile. The release
+grows to:
 
-- New step: `apps/macos/script/package_server.sh vX.Y.Z` on the operator's
-  Mac, with the same keychain identity and notary profile the Mac release
-  uses. It needs release authorization, like `gh release upload`.
-- If the server feed is chosen: publish it as its own commit to
-  `website/`, with its own approval, as for the app's appcast. "Publishing
-  the feed is publishing the server update" to every Mac.
-- CLI notes become what Mac users see for a server-only update, so they
-  should read well for people who use the app (they already follow that
-  rule).
-- Release candidates: no Kit Server asset, or one that's never offered.
+1. Push `main` with the notes, push the tag (as today).
+2. `release.yml` builds and publishes the tarballs (as today).
+3. **New:** `apps/macos/script/package_server.sh <tag>` on the operator's
+   Mac. It downloads the published `darwin_arm64` tarball and checks
+   GitHub's digest, wraps it, signs, notarizes, staples, assesses a
+   quarantined copy, checks version and protocol monotonicity (§5), and
+   runs `gh release upload <tag> kit-server_<tag>_darwin_arm64.zip`. It
+   needs release authorization.
+4. Homebrew formula (as today; skipped for candidates).
+5. **New:** publish the server feed: `make_server_feed.sh <tag>` rewrites
+   `website/server.json`, one commit that changes only that file
+   (`chore(server): offer Kit Server X.Y.Z`), pushed to `main` with the
+   user's explicit approval for that release. Then watch `deploy.yml` and
+   check the live `https://akonwi.io/kit/server.json` matches the commit
+   byte for byte. This is a second push to `main` from the CLI release,
+   behind its own gate: publishing the feed is publishing the server update
+   to every Mac. A rejected push is rebased, never forced.
+   `website/script/build.sh` gains `server.json` in its explicit file list.
+
+**Push order** when releases go out together: the CLI release's commits
+and tag; its Kit Server asset; the server feed commit, once its deploy is
+verified; then the Mac release; and the app's appcast commit last. Never
+two feed pushes at once. Each feed push checks what else is waiting under
+`website/`, as ADR 0078 already requires for the appcast.
+
+CLI notes become what Mac users see for a server-only update. They already
+follow the rule that notes are written for people who use Kit.
+
+Release candidates get a Kit Server asset and a `beta` feed item (the
+user's decision). The formula stays on stable.
 
 **Mac release:** `include_kit.sh` downloads the signed Kit Server asset
 instead of the tarball, checks it, and includes it as `Server.kit`;
@@ -363,6 +445,41 @@ updater and the first Kit Server asset, then a Mac release that includes it
 and has the UI, then a server restart. After that, each CLI release reaches
 Mac users on its own.
 
+### What changes in today's code
+
+The `kit` inside Kit.app, or installed in a home, stops deferring its
+update to the app (ADR 0076's *`kit` doesn't update itself inside
+Kit.app*). Every place that defers today:
+
+- `apps/cli/ffi/cli/update.go`: `updater.managed`/`openApp`. `kit update`
+  in a bundle prints "Kit for Mac updates this kit" and opens the app. It
+  will install the server update and offer the restart instead.
+- `apps/cli/ffi/updatebridge/update.go`: `Update.ByApp`, `OpenApp`, and
+  `install` refusing a `ByApp` update. The TUI's check reports
+  `Install: "Kit for Mac"`.
+- `apps/cli/tui/updates.ard` (`open_app`, the **Open Kit for Mac**
+  confirmation) and `apps/cli/tui/shell.ard` (the `ByApp` branch): the
+  footer dialog will install and offer the restart.
+- `internal/serverbundle`: `OpenApp` loses its last callers, or stays only
+  for a home whose `Next()` has no known protocol. `Installer` gains the
+  locked protocol recheck and mandatory verification, and
+  `Bundle.Release`/`newer` gain release-candidate ordering.
+- `internal/selfupdate`: `ParseVersion`/`Compare` gain `-rc.N`, the server
+  feed reader, and the Kit Server asset name.
+- Kit for Mac: `ServersSettingsView` hides the local server's "available"
+  row when the app includes a server, and `AppUpdateSheet` hides the "this
+  Mac's server is older" line. Both stay hidden, since the Kit Server panel
+  now owns this. `UpdatesSettingsView`'s "Kit for Mac updates itself and
+  the Kit Server it includes." changes. `KitServerModel` and
+  `KitServerPanel` gain the check and download states. `AppUpdateChip`
+  gains **Restart to update server**.
+- Packaging: `include_kit.sh` takes the signed asset; `package_app.sh`
+  stops re-signing Kit Server; `check_included_kit.sh` allows the stapled
+  ticket.
+- Docs and skills: ADR 0076 and 0048 sections (via ADR 0079), the release
+  skill, `references/homebrew-kit-server.md`'s cask caveat, and
+  `apps/macos/README.md`.
+
 ## 8. Risks
 
 - **Signing step forgotten or failing.** A CLI release without its Kit Server
@@ -370,8 +487,11 @@ Mac users on its own.
   It's the same failure mode as forgetting the formula.
 - **App–`kit` command contract drift** (§2.4). Today it's implicitly versioned
   by the app including its server; after this, an app talks to newer `kit`s.
-  Needs an explicit rule and a test in the Mac suite against the commands'
-  JSON.
+  Contract tests in `apps/cli` pin the commands' flags, exit codes and JSON
+  fields (§5).
+- **Unsigned feed.** A compromised akonwi.io can bypass the feed's approval
+  gate for an uploaded asset, or re-offer a withdrawn version whose asset
+  wasn't deleted (§4). The user accepted this rather than add a key.
 - **A server-only release that needs app changes** to be useful (a new
   server capability with app UI) reaches the server first; the UI waits for
   the app. Fine on the same protocol, but notes need to say so.
@@ -406,15 +526,17 @@ Stages:
    `KitSessionProtocol` key, the staple/allowlist check, and a trial on a
    throwaway tag or a scratch release, not published. Release skill update
    (PM approval).
-2. **Go.** `serverbundle` download + verify + install, `kit server update
-   --check|--install --json`, `kit update` and the TUI footer installing
-   instead of opening the app, protocol rule, tests with a fake release
-   source and isolated homes.
-3. **Discovery.** The server feed (or GitHub list + protocol metadata),
-   per the user's decision, and its publish step in the release skill.
-4. **App.** Paper designs, then the Kit Server panel states, background
-   check, Settings › Updates wording, optional chip; Mac tests against an
-   isolated home. `include_kit.sh` takes the signed asset.
+2. **Go.** `serverbundle` download, bounded extraction, verification and
+   locked install, release-candidate ordering, `kit server update [--check]
+   [--beta] [--json]`, `kit update` and the TUI footer installing instead
+   of opening the app, the protocol rule, command contract tests, and tests
+   with a fake feed, a fake GitHub and isolated homes.
+3. **Feed.** `website/server.json`, `make_server_feed.sh`, `build.sh`, and
+   the release skill's publish step (PM approval).
+4. **App.** Paper designs with the user first: the Kit Server panel states,
+   the **Restart to update server** chip, Settings › Updates wording. Then
+   the background check, beta setting and Mac tests against an isolated
+   home. `include_kit.sh` takes the signed asset.
 5. **Rollout.** CLI release with stage 2 and its first asset, Mac release
    with stage 4, then verify on a separate account: an independent update
    arrives, waits, restarts, keeps privacy grants, and a later app update
