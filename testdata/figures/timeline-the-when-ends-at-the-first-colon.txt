@@ -1,0 +1,12 @@
+figure timeline
+title ""
+item label="14:11" value="rolled back" note="" accent=false muted=false scale=0 share="" spark=
+item label="14:20" value="deploy: retried" note="" accent=false muted=false scale=0 share="" spark=
+laid out 48
+┌─────────────────────────────┐
+│                             │
+│  ●  14:11  rolled back      │
+│  │                          │
+│  ●  14:20  deploy: retried  │
+│                             │
+└─────────────────────────────┘

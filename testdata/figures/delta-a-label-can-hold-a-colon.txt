@@ -1,0 +1,32 @@
+figure delta
+title "Option B, step 1: main-thread time (s)"
+headings "Base 543dd01c","B"
+item label="Up 3,000 pt/s busy" value="10.26" note="" accent=false muted=false scale=0 share="" spark= from="13.85" change="−26%" trend=better
+item label="Up: text layout" value="0.89" note="" accent=false muted=false scale=0 share="" spark= from="5.91" change="−85%" trend=better
+item label="Up: CA commit" value="0.91" note="" accent=false muted=false scale=0 share="" spark= from="2.47" change="−63%" trend=better
+item label="Down 3,000 pt/s busy" value="4.52" note="" accent=false muted=false scale=0 share="" spark= from="6.53" change="−31%" trend=better
+item label="Down: text layout" value="0.37" note="" accent=false muted=false scale=0 share="" spark= from="2.83" change="−87%" trend=better
+item label="App CPU, all passes (%)" value="36.9" note="" accent=false muted=false scale=0 share="" spark= from="47.9" change="−23%" trend=better
+drawn 60 11
+┌─ Option B, step 1: main-thread time (s) ─────────────────┐
+│                                                          │
+│                           Base 543dd01c         B        │
+│  Up 3,000 pt/s busy               13.85  →  10.26  −26%  │
+│  Up: text layout                   5.91  →   0.89  −85%  │
+│  Up: CA commit                     2.47  →   0.91  −63%  │
+│  Down 3,000 pt/s busy              6.53  →   4.52  −31%  │
+│  Down: text layout                 2.83  →   0.37  −87%  │
+│  App CPU, all passes (%)           47.9  →   36.9  −23%  │
+│                                                          │
+└──────────────────────────────────────────────────────────┘
+ff TTTTTT TT TTTT TT TTTTTTTTTTT TTTT TTT ffffffffffffffffff
+f                                                          f
+f                           mmmm mmmmmmmm         m        f
+f  xx xxxxx xxxx xxxx               mmmmm  m  xxxxx  ssss  f
+f  xxx xxxx xxxxxx                   mmmm  m   xxxx  ssss  f
+f  xxx xx xxxxxx                     mmmm  m   xxxx  ssss  f
+f  xxxx xxxxx xxxx xxxx              mmmm  m   xxxx  ssss  f
+f  xxxxx xxxx xxxxxx                 mmmm  m   xxxx  ssss  f
+f  xxx xxxx xxx xxxxxx xxx           mmmm  m   xxxx  ssss  f
+f                                                          f
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff

@@ -59,8 +59,12 @@ table. A figure for one or two numbers is noise; put them in the sentence.
   takes `title` (plain text, cut at 48 characters); it is optional.
 - One item per list line: `- ` (or `1. ` for steps). A task with a box,
   `- [ ] task` or `- [x] task`, goes in a `checklist`, never in `steps`.
-- `label: value` splits at the first colon followed by a space, so
-  `14:11: rolled back` has the label `14:11`.
+- `label: value` splits at a colon followed by a space. In spec and
+  timeline the label ends at the first one, so `14:11: rolled back` has the
+  label `14:11`. In bars, delta, meter, score and stack the label can hold
+  `: `: Kit splits at the first `: ` whose rest reads as the figure's value,
+  so `Up: text layout: 5.91 → 0.89` has the label `Up: text layout`. If
+  none reads, the error is about the value after the last `: `.
 - `**…**` around a whole item marks the one item to read; it takes the accent
   and, in bars, score and stack, the other rows are muted. Most figures allow
   zero or one bold item. `*…*` around a whole item makes it recede.

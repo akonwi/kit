@@ -306,11 +306,25 @@ export function checkOneBold(items: Item[]): NotDrawn | undefined {
   return items.filter((each) => each.bold).length > 1 ? new NotDrawn("only one item can be bold") : undefined;
 }
 
-/** text split at its first `: ` into a label and a value. */
-export function labelValue(text: string): [string, string] | undefined {
-  const at = index(text, ": ");
+/**
+ * text split at a `: ` into a label and a value, or nothing when it has none
+ * or starts with one. Each `: ` is tried from the left and the first whose
+ * value fits wins, so a label can hold `: ` when its value can't. When no
+ * value fits, the split is at the last `: `, so the value's own error names
+ * what follows it.
+ */
+export function labelValue(
+  text: string,
+  fits: (value: string) => boolean = () => true,
+): [string, string] | undefined {
+  let at = index(text, ": ");
   if (at === undefined || at === 0) return undefined;
-  return [trimSpace(text.slice(0, at)), trimSpace(text.slice(at + 2))];
+  for (;;) {
+    const value = trimSpace(text.slice(at + 2));
+    const next = text.indexOf(": ", at + 2);
+    if (fits(value) || next < 0) return [trimSpace(text.slice(0, at)), value];
+    at = next;
+  }
 }
 
 // Numbers.
@@ -328,6 +342,11 @@ export function number(text: string): Result<number> {
   if (!Number.isFinite(value)) return fail(`\`${clip(text)}\` isn't a number`);
   if (Math.abs(value) > MAX_NUMBER) return fail(`\`${clip(text)}\` is too large`);
   return ok(value);
+}
+
+/** Whether text reads as a number. */
+export function isNumber(text: string): boolean {
+  return number(text).ok;
 }
 
 /** How a number is written, so a number computed from it is written alike. */

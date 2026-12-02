@@ -336,10 +336,21 @@ enum Grammar {
         items.filter(\.bold).count > 1 ? NotDrawn("only one item can be bold") : nil
     }
 
-    /// text split at its first `: ` into a label and a value.
-    static func labelValue(_ text: String) -> (String, String)? {
-        guard let at = index(text, ": "), at > 0 else { return nil }
-        return (trimSpace(slice(text, 0, at)), trimSpace(slice(text, at + 2)))
+    /// text split at a `: ` into a label and a value, or nil when it has
+    /// none or starts with one. Each `: ` is tried from the left and the
+    /// first whose value fits wins, so a label can hold `: ` when its value
+    /// can't. When no value fits, the split is at the last `: `, so the
+    /// value's own error names what follows it.
+    static func labelValue(_ text: String, fits: (String) -> Bool = { _ in true }) -> (String, String)? {
+        guard let first = index(text, ": "), first > 0 else { return nil }
+        var at = first
+        while true {
+            let value = trimSpace(slice(text, at + 2))
+            guard !fits(value), let next = index(slice(text, at + 2), ": ") else {
+                return (trimSpace(slice(text, 0, at)), value)
+            }
+            at += 2 + next
+        }
     }
 
     // MARK: Numbers
@@ -363,6 +374,9 @@ enum Grammar {
         guard abs(value) <= maxNumber else { return .failure(NotDrawn("`\(clip(text))` is too large")) }
         return .success(value)
     }
+
+    /// Whether text reads as a number.
+    static func isNumber(_ text: String) -> Bool { (try? number(text).get()) != nil }
 
     /// The most decimals a computed number is written with.
     static let maxDecimals = 6

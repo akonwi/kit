@@ -26,9 +26,14 @@ followed by attributes: ```` ```name key="value" … ````.
 - **Italic:** `*…*` around a whole item makes it recede (muted).
 - **Notes:** ` — note` (an em dash with spaces; ` -- ` also works) adds a
   muted note.
-- **Labels:** in `label: value`, the label is everything before the first `: `
-  (a colon followed by a space), so `14:11: rolled back` has the label
-  `14:11`. Other inline Markdown in labels (code, links) is shown as plain
+- **Labels:** `label: value` splits at a `: ` (a colon followed by a space).
+  In spec and timeline, whose values are prose, the label is everything
+  before the first `: `, so `14:11: rolled back` has the label `14:11`. In
+  bars, delta, meter, score and stack, whose values are numbers, each `: ` is
+  tried from the left and the first whose rest reads as the figure's value
+  wins, so `Up: text layout: 5.91 → 0.89` has the label `Up: text layout`
+  and a stack segment name can still hold `: `. When none reads, the error
+  is about the value after the last `: `. Other inline Markdown in labels (code, links) is shown as plain
   text.
 - **Numbers:** an optional sign, digits with optional `,` groups, an optional
   `.` fraction, an optional `$` prefix, and an optional unit of 1–4 ASCII

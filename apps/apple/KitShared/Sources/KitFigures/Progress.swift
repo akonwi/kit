@@ -22,6 +22,12 @@ enum Meter {
         }
     }
 
+    /// Whether text reads as a meter row's `value / target`.
+    private static func fits(_ text: String) -> Bool {
+        guard let (value, target) = fraction(text) else { return false }
+        return (try? against(value, target).get()) != nil
+    }
+
     /// A single meter's share of its whole: `N%`, a fraction from 0 to 1, or `a / b`.
     static func ratio(_ text: String) -> Result<Double, NotDrawn> {
         if let (value, target) = fraction(text) {
@@ -67,7 +73,7 @@ enum Meter {
         if items.filter(\.bold).count > 1 { return .failure(NotDrawn("only one item can be bold")) }
         var made: [Figure.Item] = []
         for each in items {
-            guard let (label, written) = Grammar.labelValue(each.text) else {
+            guard let (label, written) = Grammar.labelValue(each.text, fits: fits) else {
                 return .failure(NotDrawn("a meter row is `label: value / target`, got `\(Grammar.clip(each.text))`"))
             }
             guard let (value, target) = fraction(written) else {

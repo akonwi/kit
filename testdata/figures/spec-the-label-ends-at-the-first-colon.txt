@@ -1,0 +1,9 @@
+figure spec
+title ""
+item label="Up" value="text layout: fast" note="" accent=false muted=false scale=0 share="" spark=
+laid out 48
+┌─────────────────────────┐
+│                         │
+│  Up  text layout: fast  │
+│                         │
+└─────────────────────────┘

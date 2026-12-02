@@ -228,7 +228,7 @@ function bars(info: Info, body: string): Result<Figure> {
   if (listed.value.filter((each) => each.bold).length > 1) return fail("only one item can be bold");
   const rows: { item: FigureItem; number: number }[] = [];
   for (const each of listed.value) {
-    const pair = G.labelValue(each.text);
+    const pair = G.labelValue(each.text, G.isNumber);
     if (!pair) return fail(`a bars row is \`label: value\`, got \`${G.clip(each.text)}\``);
     const [label, value] = pair;
     const parsed = G.number(value);
@@ -376,6 +376,12 @@ function against(value: string, target: string): Result<[number, number]> {
   return ok([amount.value, whole.value]);
 }
 
+/** Whether text reads as a meter row's `value / target`. */
+function meterFits(text: string): boolean {
+  const parts = fraction(text);
+  return parts !== undefined && against(...parts).ok;
+}
+
 /** A single meter's share of its whole: `N%`, a fraction from 0 to 1, or `a / b`. */
 function ratio(text: string): Result<number> {
   const pair = fraction(text);
@@ -424,7 +430,7 @@ function meterRows(info: Info, body: string): Result<Figure> {
   if (listed.value.filter((each) => each.bold).length > 1) return fail("only one item can be bold");
   const made: FigureItem[] = [];
   for (const each of listed.value) {
-    const pair = G.labelValue(each.text);
+    const pair = G.labelValue(each.text, meterFits);
     if (!pair) return fail(`a meter row is \`label: value / target\`, got \`${G.clip(each.text)}\``);
     const [label, written] = pair;
     const parts = fraction(written);
@@ -703,6 +709,12 @@ function change(text: string): [string, string] | undefined {
   return [G.trimSpace(text.slice(0, at)), G.trimSpace(text.slice(at + width))];
 }
 
+/** Whether text reads as a delta row's value or `from → to`. */
+function deltaFits(text: string): boolean {
+  const parts = change(text);
+  return parts ? G.isNumber(parts[0]) && G.isNumber(parts[1]) : G.isNumber(text);
+}
+
 function trend(difference: number, better: string): Trend {
   if (better === "" || difference === 0) return "";
   return difference > 0 === (better === "up") ? "better" : "worse";
@@ -737,7 +749,7 @@ function delta(info: Info, body: string): Result<Figure> {
   const made: FigureItem[] = [];
   let paired = 0;
   for (const each of listed.value) {
-    const pair = G.labelValue(each.text);
+    const pair = G.labelValue(each.text, deltaFits);
     if (!pair)
       return fail(`a delta row is \`label: value\` or \`label: from → to\`, got \`${G.clip(each.text)}\``);
     const [label, writtenValue] = pair;
@@ -818,7 +830,7 @@ function score(info: Info, body: string): Result<Figure> {
   if (bold) return passOn(bold);
   const made: FigureItem[] = [];
   for (const each of listed.value) {
-    const pair = G.labelValue(each.text);
+    const pair = G.labelValue(each.text, (text) => rating(text).ok);
     if (!pair) return fail(`a score row is \`label: N/M\`, got \`${G.clip(each.text)}\``);
     const rated = rating(pair[1]);
     if (!rated.ok) return rated;
@@ -873,6 +885,11 @@ function segment(text: string): Result<Segment> {
   return ok({ name, written, value: value.value });
 }
 
+/** Whether text reads as a stack row's segments. */
+function stackFits(text: string): boolean {
+  return text.split(", ").every((each) => segment(each).ok);
+}
+
 interface StackRow {
   item: FigureItem;
   names: string[];
@@ -891,7 +908,7 @@ function stack(info: Info, body: string): Result<Figure> {
   if (bold) return passOn(bold);
   const rows: StackRow[] = [];
   for (const each of listed.value) {
-    const pair = G.labelValue(each.text);
+    const pair = G.labelValue(each.text, stackFits);
     if (!pair) return fail(`a stack row is \`label: value name, …\`, got \`${G.clip(each.text)}\``);
     const segments: Segment[] = [];
     for (const text of pair[1].split(", ")) {

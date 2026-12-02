@@ -66,6 +66,17 @@ private fn segment(text: Str) Segment!Str {
   }
 }
 
+// Whether text reads as a stack row's segments.
+private fn fits(text: Str) Bool {
+  mut all = true
+  for each in strings::Split(text, ", ") {
+    if segment(each).is_err() {
+      all = false
+    }
+  }
+  all
+}
+
 private struct Row {
   item: model::Item,
   segments: [Segment],
@@ -73,7 +84,7 @@ private struct Row {
 }
 
 private fn row(each: grammar::Item) Row!Str {
-  match grammar::label_value(each.text) {
+  match grammar::label_value_where(each.text, fits) {
     parts => {
       let segments = &mut List::new<Segment>()
       for text in strings::Split(parts.at(1).or(""), ", ") {

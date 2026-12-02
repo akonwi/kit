@@ -41,6 +41,14 @@ private fn change(text: Str) [Str]? {
   }
 }
 
+// Whether text reads as a delta row's value or `from → to`.
+private fn fits(text: Str) Bool {
+  match change(text) {
+    pair => grammar::is_number(pair.at(0).or("")) and grammar::is_number(pair.at(1).or("")),
+    _ => grammar::is_number(text),
+  }
+}
+
 // Whether a change of difference is better or worse, as better says; empty
 // when nothing changed or better doesn't say.
 private fn trend(difference: Float64, better: Str) Str {
@@ -81,7 +89,7 @@ private struct Row {
 private fn row(each: grammar::Item, info: grammar::Info) Row!Str {
   let better = grammar::attribute(info, "better")
   let computed = grammar::attribute(info, "change")
-  match grammar::label_value(each.text) {
+  match grammar::label_value_where(each.text, fits) {
     parts => {
       let written = parts.at(1).or("")
       let made = &mut model::item(parts.at(0).or(""), written)

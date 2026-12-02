@@ -1,0 +1,22 @@
+figure stack
+title ""
+headings "js: main","css"
+item label="web" value="70kb" note="" accent=false muted=false scale=1000 share="" spark= parts=685,314
+item label="docs" value="46kb" note="" accent=false muted=false scale=1000 share="" spark= parts=608,391
+drawn 42 8
+┌────────────────────────────────────────┐
+│                                        │
+│  web   ████████████████▓▓▓▓▓▓▓▓  70kb  │
+│  docs  ███████████████▓▓▓▓▓▓▓▓▓  46kb  │
+│                                        │
+│  █ js: main   ▓ css                    │
+│                                        │
+└────────────────────────────────────────┘
+ffffffffffffffffffffffffffffffffffffffffff
+f                                        f
+f  xxx   xxxxxxxxxxxxxxxxxxxxxxxx  xxxx  f
+f  xxxx  xxxxxxxxxxxxxxxxxxxxxxxx  xxxx  f
+f                                        f
+f  m mmm mmmm   m mmm                    f
+f                                        f
+ffffffffffffffffffffffffffffffffffffffffff

@@ -26,7 +26,7 @@ private struct Row {
 }
 
 private fn row(each: grammar::Item) Row!Str {
-  match grammar::label_value(each.text) {
+  match grammar::label_value_where(each.text, grammar::is_number) {
     parts => {
       let number = try grammar::number(parts.at(1).or(""))
       let made = &mut model::item(parts.at(0).or(""), parts.at(1).or(""))

@@ -1,0 +1,17 @@
+figure bars
+title ""
+item label="Up: text layout" value="5.91 s" note="" accent=false muted=false scale=1000 share="" spark=
+item label="Up: CA commit" value="2.47 s" note="" accent=false muted=false scale=417 share="" spark=
+drawn 55 6
+┌─────────────────────────────────────────────────────┐
+│                                                     │
+│  Up: text layout  ████████████████████████  5.91 s  │
+│  Up: CA commit    ██████████··············  2.47 s  │
+│                                                     │
+└─────────────────────────────────────────────────────┘
+fffffffffffffffffffffffffffffffffffffffffffffffffffffff
+f                                                     f
+f  xxx xxxx xxxxxx  xxxxxxxxxxxxxxxxxxxxxxxx  xxxx x  f
+f  xxx xx xxxxxx    xxxxxxxxxxkkkkkkkkkkkkkk  xxxx x  f
+f                                                     f
+fffffffffffffffffffffffffffffffffffffffffffffffffffffff

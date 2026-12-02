@@ -14,6 +14,12 @@ enum Delta {
         return (Grammar.trimSpace(Grammar.slice(text, 0, at)), Grammar.trimSpace(Grammar.slice(text, at + width)))
     }
 
+    /// Whether text reads as a delta row's value or `from → to`.
+    private static func fits(_ text: String) -> Bool {
+        guard let (before, after) = change(text) else { return Grammar.isNumber(text) }
+        return Grammar.isNumber(before) && Grammar.isNumber(after)
+    }
+
     private static func trend(_ difference: Double, _ better: String) -> Figure.Trend {
         if better.isEmpty || difference == 0 { return .none }
         return (difference > 0) == (better == "up") ? .better : .worse
@@ -50,7 +56,7 @@ enum Delta {
         var made: [Figure.Item] = []
         var paired = 0
         for each in items {
-            guard let (label, written) = Grammar.labelValue(each.text) else {
+            guard let (label, written) = Grammar.labelValue(each.text, fits: fits) else {
                 return .failure(NotDrawn("a delta row is `label: value` or `label: from → to`, got `\(Grammar.clip(each.text))`"))
             }
             var item = Figure.Item(label: label, value: written, note: each.note, accent: each.bold, muted: each.italic)
@@ -133,6 +139,9 @@ enum Score {
         return .success((halves, slots))
     }
 
+    /// Whether text reads as a score.
+    private static func fits(_ text: String) -> Bool { (try? rating(text).get()) != nil }
+
     static func parse(_ info: Grammar.Info, _ body: String) -> Result<Figure, NotDrawn> {
         if let failure = Grammar.checkAttributes(info, ["title"]) { return .failure(failure) }
         let items: [Grammar.Item]
@@ -143,7 +152,7 @@ enum Score {
         if let failure = Grammar.checkOneBold(items) { return .failure(failure) }
         var made: [Figure.Item] = []
         for each in items {
-            guard let (label, written) = Grammar.labelValue(each.text) else {
+            guard let (label, written) = Grammar.labelValue(each.text, fits: fits) else {
                 return .failure(NotDrawn("a score row is `label: N/M`, got `\(Grammar.clip(each.text))`"))
             }
             let rated: (halves: Int, slots: Int)
@@ -197,6 +206,11 @@ enum Stack {
         }
     }
 
+    /// Whether text reads as a stack row's segments.
+    private static func fits(_ text: String) -> Bool {
+        Grammar.split(text, ", ").allSatisfy { (try? segment($0).get()) != nil }
+    }
+
     static func parse(_ info: Grammar.Info, _ body: String) -> Result<Figure, NotDrawn> {
         if let failure = Grammar.checkAttributes(info, ["title", "scale"]) { return .failure(failure) }
         let scale = info.attribute("scale")
@@ -208,7 +222,7 @@ enum Stack {
         if let failure = Grammar.checkOneBold(items) { return .failure(failure) }
         var rows: [(item: Figure.Item, names: [String], values: [Double], total: Double, shapes: [Grammar.Shape])] = []
         for each in items {
-            guard let (label, written) = Grammar.labelValue(each.text) else {
+            guard let (label, written) = Grammar.labelValue(each.text, fits: fits) else {
                 return .failure(NotDrawn("a stack row is `label: value name, …`, got `\(Grammar.clip(each.text))`"))
             }
             var parsed: [Segment] = []

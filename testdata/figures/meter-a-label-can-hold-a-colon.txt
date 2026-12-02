@@ -1,0 +1,17 @@
+figure meter
+title ""
+item label="Disk: /var" value="40 GB" note="" accent=false muted=false scale=640 share="" spark= target="50 GB"
+item label="Disk: /home" value="12 GB" note="" accent=false muted=false scale=192 share="" spark= target="50 GB"
+drawn 64 6
+┌──────────────────────────────────────────────────────────────┐
+│                                                              │
+│  Disk: /var   ███████████████████·····│·····  40 GB / 50 GB  │
+│  Disk: /home  ██████··················│·····  12 GB / 50 GB  │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+f                                                              f
+f  xxxxx xxxx   xxxxxxxxxxxxxxxxxxxkkkkkxkkkkk  xx xx x xx xx  f
+f  xxxxx xxxxx  xxxxxxkkkkkkkkkkkkkkkkkkxkkkkk  xx xx x xx xx  f
+f                                                              f
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff

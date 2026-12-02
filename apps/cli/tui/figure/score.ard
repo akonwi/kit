@@ -48,8 +48,13 @@ private fn rating(text: Str) Rating!Str {
   }
 }
 
+// Whether text reads as a score.
+private fn fits(text: Str) Bool {
+  rating(text).is_ok()
+}
+
 private fn row(each: grammar::Item) model::Item!Str {
-  match grammar::label_value(each.text) {
+  match grammar::label_value_where(each.text, fits) {
     parts => {
       let written = parts.at(1).or("")
       let rated = try rating(written)

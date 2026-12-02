@@ -1,0 +1,22 @@
+figure stack
+title ""
+headings "layout","commit"
+item label="Up: frame" value="8ms" note="" accent=false muted=false scale=1000 share="" spark= parts=750,250
+item label="Down: frame" value="4ms" note="" accent=false muted=false scale=1000 share="" spark= parts=750,250
+drawn 48 8
+┌──────────────────────────────────────────────┐
+│                                              │
+│  Up: frame    ██████████████████▓▓▓▓▓▓  8ms  │
+│  Down: frame  ██████████████████▓▓▓▓▓▓  4ms  │
+│                                              │
+│  █ layout   ▓ commit                         │
+│                                              │
+└──────────────────────────────────────────────┘
+ffffffffffffffffffffffffffffffffffffffffffffffff
+f                                              f
+f  xxx xxxxx    xxxxxxxxxxxxxxxxxxxxxxxx  xxx  f
+f  xxxxx xxxxx  xxxxxxxxxxxxxxxxxxxxxxxx  xxx  f
+f                                              f
+f  m mmmmmm   m mmmmmm                         f
+f                                              f
+ffffffffffffffffffffffffffffffffffffffffffffffff

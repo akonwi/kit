@@ -49,6 +49,14 @@ private fn against(value: Str, target: Str) [Float64]!Str {
   }
 }
 
+// Whether text reads as a meter row's `value / target`.
+private fn fits(text: Str) Bool {
+  match fraction(text) {
+    parts => against(parts.at(0).or(""), parts.at(1).or("")).is_ok(),
+    _ => false,
+  }
+}
+
 // A single meter's share of its whole: `N%`, a fraction from 0 to 1, or
 // `a / b`.
 fn ratio(text: Str) Float64!Str {
@@ -86,7 +94,7 @@ private fn single(info: grammar::Info, text: Str) model::Figure!Str {
 }
 
 private fn row(each: grammar::Item) model::Item!Str {
-  match grammar::label_value(each.text) {
+  match grammar::label_value_where(each.text, fits) {
     parts => {
       let written = parts.at(1).or("")
       match fraction(written) {

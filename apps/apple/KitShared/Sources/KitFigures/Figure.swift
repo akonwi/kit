@@ -181,7 +181,7 @@ enum Bars {
         if items.filter(\.bold).count > 1 { return .failure(NotDrawn("only one item can be bold")) }
         var rows: [(item: Figure.Item, number: Double)] = []
         for each in items {
-            guard let (label, value) = Grammar.labelValue(each.text) else {
+            guard let (label, value) = Grammar.labelValue(each.text, fits: Grammar.isNumber) else {
                 return .failure(NotDrawn("a bars row is `label: value`, got `\(Grammar.clip(each.text))`"))
             }
             let number: Double

@@ -440,7 +440,27 @@ fn check_one_bold(items: [Item]) Void!Str {
 
 // text split at its first `: ` into a label and a value, or nothing.
 fn label_value(text: Str) [Str]? {
-  let at = strings::Index(text, ": ")
+  label_value_where(text, fn(value: Str) Bool {
+    true
+  })
+}
+
+// text split at a `: ` into a label and a value, or nothing when it has none
+// or starts with one. Each `: ` is tried from the left and the first whose
+// value fits wins, so a label can hold `: ` when its value can't. When no
+// value fits, the split is at the last `: `, so the value's own error names
+// what follows it.
+fn label_value_where(text: Str, fits: fn(Str) Bool) [Str]? {
+  mut at = strings::Index(text, ": ")
+  mut searching = at > 0
+  while searching {
+    let next = strings::Index(text.slice(start: at + 2).or(""), ": ")
+    if next < 0 or fits(strings::TrimSpace(text.slice(start: at + 2).or(""))) {
+      searching = false
+    } else {
+      at = at + 2 + next
+    }
+  }
   match at > 0 {
     true => {
       Maybe::new(
@@ -452,6 +472,11 @@ fn label_value(text: Str) [Str]? {
     },
     false => Maybe::new<[Str]>(),
   }
+}
+
+// Whether text reads as a number.
+fn is_number(text: Str) Bool {
+  number(text).is_ok()
 }
 
 // A number as written: an optional sign and `$`, digits with optional `,`

@@ -61,7 +61,10 @@ by attributes:
   - `**…**` marks the item to read, which takes the accent;
   - `*…*` makes an item recede;
   - ` — note` adds a muted note;
-  - `label: value` splits at the first colon followed by a space;
+  - `label: value` splits at a colon followed by a space: the first one
+    when the value is prose, or the first one whose rest reads as the
+    figure's value when the value is numeric, so a label can hold `: `
+    (when none reads, the last one, so the error is about that value);
   - an indented paragraph after an item is its body;
   - `x*n` repeats a value.
 

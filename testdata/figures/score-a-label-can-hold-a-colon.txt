@@ -1,0 +1,17 @@
+figure score
+title ""
+item label="Docs: install" value="4/5" note="" accent=false muted=false scale=0 share="" spark= filled=8 slots=5
+item label="Docs: API" value="2.5/5" note="" accent=false muted=false scale=0 share="" spark= filled=5 slots=5
+drawn 37 6
+┌───────────────────────────────────┐
+│                                   │
+│  Docs: install  ● ● ● ● ○  4/5    │
+│  Docs: API      ● ● ◐ ○ ○  2.5/5  │
+│                                   │
+└───────────────────────────────────┘
+fffffffffffffffffffffffffffffffffffff
+f                                   f
+f  xxxxx xxxxxxx  x x x x k  xxx    f
+f  xxxxx xxx      x x x k k  xxxxx  f
+f                                   f
+fffffffffffffffffffffffffffffffffffff
