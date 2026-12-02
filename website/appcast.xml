@@ -4,6 +4,55 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Kit for Mac</title>
     <item>
+      <title>Kit 0.25.1-beta.1</title>
+      <sparkle:version>1459.1</sparkle:version>
+      <sparkle:shortVersionString>0.25.1-beta.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <pubDate>Wed, 02 Dec 2026 23:36:52 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[# Kit for macOS 0.25.1-beta.1
+
+**A beta of Kit for Mac 0.25.1.** It includes kit and Kit Server 0.69.1, so Gemini sessions no longer fail after a tool prints nothing, and figures in the transcript can have a label that contains ": ". It's offered only to copies with Settings › Updates › **Get beta updates** turned on. After updating, restart this Mac's server onto Kit Server 0.69.1 to get the Gemini fix.
+
+Source commit: `75424d9469f6c7bc91b01fd75f5f9ce3345ee6b8`  
+Bundle build: `1459.1`  
+Included Kit: `0.69.1` (`75424d9469f6c7bc91b01fd75f5f9ce3345ee6b8`)
+
+## What's changed
+
+- **Kit for Mac includes kit and Kit Server 0.69.1.** When it launches, it installs Kit Server 0.69.1 into `~/.kit/server`. Until this Mac's server runs it, Settings › Servers says the new version is waiting; restart with **Restart Server…** there, or let **Restart automatically when idle** do it.
+- **Gemini sessions no longer fail after a tool prints nothing.** Gemini rejected empty tool output ("file data and URI are both empty"), so a Gemini session that ran a command that prints nothing (such as `mkdir`, `cp`, `git add` or quiet tests), read an empty file, or used a plugin or MCP tool with no output failed on every later turn. Affected sessions recover on their next request once the server runs 0.69.1; there is nothing to clean up. The fix is in the server, so it applies to sessions on servers running Kit 0.69.1 or newer.
+- **A figure's label can contain ": ".** In bars, delta, meter, score and stack figures, a row such as `- Up: text layout: 5.91 → 0.89` is now drawn, with `Up: text layout` as its label. Spec and timeline figures still end the label at the first ": ".
+
+## Compatibility
+
+Kit for macOS 0.25.1-beta.1 requires Apple Silicon and macOS 15 or newer; the Liquid Glass frame needs macOS 26 or newer.
+
+It includes Kit 0.69.1 and speaks session protocol 52, unchanged from 0.25.0, so it works with Kit 0.69.0 and newer servers. Kit 0.68.0 and older servers speak protocol 51 and can't be attached. This beta adds no database migration.
+
+## Install or try it
+
+- **From Kit for Mac 0.25.0:** turn on Settings › Updates › **Get beta updates**, then choose **Check Now** (or **Kit › Check for Updates…**) and **Relaunch to update**. Turning the setting off later never downgrades: you keep the beta until Kit for Mac 0.25.1 or newer arrives.
+- **Manually:** download `kit_macos-v0.25.1-beta.1_darwin_arm64.zip`, open it, and move `Kit.app` to `/Applications`, replacing the previous version.
+
+The Homebrew cask stays on Kit for Mac 0.25.0, and Kit for Mac's GitHub release check doesn't offer betas.
+
+## Limitations
+
+The limitations of [Kit for Mac 0.25.0](https://github.com/akonwi/kit/releases/tag/macos-v0.25.0) still apply.
+
+## Validation
+
+- The full macOS test suite ran under `xcodebuild` with the display kept awake on the source commit. Of 1751 tests in 297 suites, 16 opt-in tests were skipped (they need a live Kit server with model access, or a browser benchmark), and 1 failed under the full run's load and passed when rerun alone: `KitScrollerTests.theKnobWidensUnderThePointer`. Every other test passed.
+- The generated Swift protocol client matches the committed session OpenAPI document; the app and Kit 0.69.1's server speak session protocol 52.
+- The update feed tooling's own tests passed with throwaway keys.
+- An arm64 Release staging build of the source commit had the expected architecture, version 0.25.1-beta.1, build 1459.1, source commit, release icon, Kit's update feed and key, and no development fixtures; its terminal bundle check passed. It included Kit 0.69.1, whose server ran in a temporary Kit home and reported protocol 52.
+- Packaging downloaded `kit_v0.69.1_darwin_arm64.tar.gz`, checked it against the SHA-256 digest GitHub reports, and signed it as Kit Server. Notarization was accepted and the app stapled.
+- The notarized ZIP was checked after extraction from a quarantined copy: the app's Developer ID signature with hardened runtime, stapled ticket, Gatekeeper assessment, architecture, version, build, source commit, and Kit's update feed and key. Kit Server was checked the same way: Developer ID signature with hardened runtime and its entitlements, and a Gatekeeper assessment. In a temporary Kit home, its `kit version` reported `kit 0.69.1 (75424d9469f6c7bc91b01fd75f5f9ce3345ee6b8)`.
+- **Not checked before publishing:** the beta wasn't run against a live server, and updating from 0.25.0 through the beta channel wasn't tried on a throwaway copy; the beta itself is that test. Set up Kit wasn't checked by hand on a separate account; it is unchanged since 0.24.0.]]></description>
+      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.25.1-beta.1/kit_macos-v0.25.1-beta.1_darwin_arm64.zip" length="52906259" type="application/octet-stream" sparkle:edSignature="6pWTy1qs8ATvBL07JmtELrNgTVrlkEoT8THxlAQtosaijdj/wal/8f83FDD1Ut6tyInE6Xaq/7qsCJr1YqPUAg=="></enclosure>
+    </item>
+    <item>
       <title>Kit 0.25.0</title>
       <sparkle:version>1453</sparkle:version>
       <sparkle:shortVersionString>0.25.0</sparkle:shortVersionString>
@@ -132,6 +181,6 @@ To undo it, remove the link with `rm ~/.local/bin/kit`, and reinstall the formul
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: /wdlUiAHGa5+dakhVninIKjO3axwlzDMVqGYX6kLU4HA69wnak8wcW+Fk3bgzWTxpRCkxjpJl7dMoQAAVYTgCg==
-length: 16223
+edSignature: p3NEUxm41dPotGkQhekArf2z1tYs6ZQvSu3jOS1LkQ+Kw4DLj4/PCsBeeb3ahlSQSxK7I2YOhj81M2S7jr03AQ==
+length: 21604
 -->
