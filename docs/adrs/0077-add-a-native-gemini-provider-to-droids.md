@@ -61,7 +61,11 @@ tools, explicit context caching or safety-setting overrides.
 | `ToolResultMessage` | `function_result` step `{call_id, name, result}` with text and image blocks |
 | `ToolSchema` | `{type: "function", name, description, parameters}` (JSON Schema as given) |
 
-The order of steps follows the order of canonical content. Streaming events map
+The order of steps follows the order of canonical content. Empty text blocks
+are omitted, because Gemini rejects them: in a user step as missing text, and
+in a function result as a part whose "file data and URI are both empty". A
+function result with no remaining content, such as a command that printed
+nothing, sends `result` as an empty string. Streaming events map
 onto droids' stream events: thought summaries become thinking deltas, a
 thought signature completes its `ThinkingContent`, text deltas become text
 deltas, and a `function_call` start followed by `arguments_delta` events

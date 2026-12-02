@@ -32,7 +32,8 @@ func TestLiveGoogleInteractions(t *testing.T) {
 
 // runLiveGeminiScenarios exercises one Gemini model over the Interactions API:
 // text, a parallel tool-call round trip replaying thought signatures, image
-// input, and a current turn whose function calls came from another provider.
+// input, a current turn whose function calls came from another provider, and
+// a tool that printed nothing.
 func runLiveGeminiScenarios(t *testing.T, providers Providers, selector string) {
 	t.Helper()
 	model, err := providers.Resolve(selector)
@@ -130,6 +131,20 @@ func runLiveGeminiScenarios(t *testing.T, providers Providers, selector string) 
 				Content: []ResultContent{TextContent{Text: "Weather service unavailable. Last known: Oslo -3C and snowing"}}},
 		}})
 		if final.StopReason != StopReasonStop || !strings.Contains(final.Text(), "3") {
+			t.Fatalf("final = %#v", final)
+		}
+	})
+
+	t.Run("empty tool output", func(t *testing.T) {
+		final := complete(t, Request{Tools: []ToolSchema{weather}, Messages: []Message{
+			UserMessage{Content: []InputContent{TextInput{Text: "What's the weather in Oslo? Use the tool."}, TextInput{Text: ""}}},
+			AssistantMessage{Provider: "anthropic", Model: "claude-opus-5", Content: []AssistantContent{
+				ToolCall{ID: "toolu_01", ProviderCallID: "toolu_01", Name: "get_weather", Arguments: []byte(`{"city":"Oslo"}`)},
+			}},
+			ToolResultMessage{ToolCallID: "toolu_01", ProviderCallID: "toolu_01", ToolName: "get_weather",
+				Content: []ResultContent{TextContent{Text: ""}}},
+		}})
+		if final.StopReason != StopReasonStop {
 			t.Fatalf("final = %#v", final)
 		}
 	})

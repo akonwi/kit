@@ -249,35 +249,57 @@ func googleAssistantSteps(model Model, message AssistantMessage) []any {
 	return steps
 }
 
+// googleTextContent projects text as a text block, or nil for empty text.
+// Gemini rejects an empty text block: in a user step as "Missing text in
+// content of type text", and in a function result as "file data and URI are
+// both empty".
+func googleTextContent(text string) map[string]any {
+	if text == "" {
+		return nil
+	}
+	return map[string]any{"type": "text", "text": text}
+}
+
+// googleInputContent projects user or context content, omitting empty text.
 func googleInputContent(content []InputContent) ([]any, error) {
 	out := make([]any, 0, len(content))
 	for index, block := range content {
+		text := ""
 		switch value := block.(type) {
 		case TextInput:
-			out = append(out, map[string]any{"type": "text", "text": value.Text})
+			text = value.Text
 		case AnnotationInput:
-			out = append(out, map[string]any{"type": "text", "text": value.Text})
+			text = value.Text
 		case PromptCommandInput:
-			out = append(out, map[string]any{"type": "text", "text": value.Text})
+			text = value.Text
 		case FileInput:
 			media, err := googleMediaContent(FileContent{Filename: value.Filename, MediaType: value.MediaType, URL: value.URL})
 			if err != nil {
 				return nil, fmt.Errorf("content %d: %w", index, err)
 			}
 			out = append(out, media)
+			continue
 		default:
 			return nil, fmt.Errorf("content %d has unsupported type %T", index, block)
+		}
+		if text := googleTextContent(text); text != nil {
+			out = append(out, text)
 		}
 	}
 	return out, nil
 }
 
-func googleToolResult(content []ResultContent) ([]any, error) {
+// googleToolResult projects a function result, omitting empty text. A result
+// with no remaining content, such as a command that printed nothing, is sent
+// as an empty string.
+func googleToolResult(content []ResultContent) (any, error) {
 	out := make([]any, 0, len(content))
 	for index, block := range content {
 		switch value := block.(type) {
 		case TextContent:
-			out = append(out, map[string]any{"type": "text", "text": value.Text})
+			if text := googleTextContent(value.Text); text != nil {
+				out = append(out, text)
+			}
 		case FileContent:
 			media, err := googleMediaContent(value)
 			if err != nil {
@@ -289,7 +311,7 @@ func googleToolResult(content []ResultContent) ([]any, error) {
 		}
 	}
 	if len(out) == 0 {
-		out = append(out, map[string]any{"type": "text", "text": ""})
+		return "", nil
 	}
 	return out, nil
 }

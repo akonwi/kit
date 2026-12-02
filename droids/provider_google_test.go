@@ -586,3 +586,101 @@ func TestOpenCodeGoServesGeminiOnItsOwnGoogleRoute(t *testing.T) {
 		t.Fatalf("request = %s %#v", request.URL, request.Header)
 	}
 }
+
+// Gemini rejects an empty text block, in a function result as "file data and
+// URI are both empty" and in a user step as "Missing text in content of type
+// text", so a command that printed nothing must not fail every later turn.
+func TestGoogleInteractionRequestOmitsEmptyText(t *testing.T) {
+	t.Parallel()
+	requests := make(chan *http.Request, 1)
+	entry, err := OpenCodeGo{APIKey: "go-key", HTTPClient: &http.Client{Transport: googleRecordingTransport{requests}}}.build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := Model{ID: "gemini-4-argon", Provider: "opencode-go", API: ModelAPIGoogleInteractions, BaseURL: defaultOpenCodeGoBaseURL,
+		ContextWindow: 1_048_576, MaxOutputTokens: 65_536, Input: []string{"text"}}
+	call := func(id string) AssistantMessage {
+		return AssistantMessage{Provider: "opencode-go", Model: "gemini-4-argon", Content: []AssistantContent{
+			ThinkingContent{Signature: "sig-" + id},
+			ToolCall{ID: ToolCallID(id), ProviderCallID: id, Name: "bash", Arguments: []byte(`{}`)},
+		}}
+	}
+	stream := entry.stream(context.Background(), model, Request{Messages: []Message{
+		UserMessage{Content: []InputContent{TextInput{Text: "Run it"}, TextInput{Text: ""}, PromptCommandInput{Text: ""}}},
+		ContextMessage{Content: []InputContent{AnnotationInput{Text: ""}}},
+		UserMessage{Content: []InputContent{TextInput{Text: ""}}},
+		AssistantMessage{Provider: "opencode-go", Model: "gemini-4-argon", Content: []AssistantContent{
+			ThinkingContent{Thinking: "", Signature: "sig-plan"}, TextContent{Text: ""},
+		}},
+		call("c1"),
+		ToolResultMessage{ToolCallID: "c1", ProviderCallID: "c1", ToolName: "bash", Content: []ResultContent{TextContent{Text: ""}}},
+		call("c2"),
+		ToolResultMessage{ToolCallID: "c2", ProviderCallID: "c2", ToolName: "bash"},
+		call("c3"),
+		ToolResultMessage{ToolCallID: "c3", ProviderCallID: "c3", ToolName: "bash", Content: []ResultContent{TextContent{Text: "a"}, TextContent{Text: ""}}},
+		call("c4"),
+		ToolResultMessage{ToolCallID: "c4", ProviderCallID: "c4", ToolName: "bash", IsError: true, Content: []ResultContent{TextContent{Text: ""}}},
+	}}, callOptions{})
+	for range stream.Events() {
+	}
+	if final := stream.Result(); final.StopReason != StopReasonStop {
+		t.Fatalf("final = %#v", final)
+	}
+	request := <-requests
+	body, err := io.ReadAll(request.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(body, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	input, err := json.Marshal(decoded["input"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertJSONEqual(t, input, `[
+		{"type": "user_input", "content": [{"type": "text", "text": "Run it"}]},
+		{"type": "thought", "signature": "sig-plan"},
+		{"type": "thought", "signature": "sig-c1"},
+		{"type": "function_call", "id": "c1", "name": "bash", "arguments": {}},
+		{"type": "function_result", "call_id": "c1", "name": "bash", "result": ""},
+		{"type": "thought", "signature": "sig-c2"},
+		{"type": "function_call", "id": "c2", "name": "bash", "arguments": {}},
+		{"type": "function_result", "call_id": "c2", "name": "bash", "result": ""},
+		{"type": "thought", "signature": "sig-c3"},
+		{"type": "function_call", "id": "c3", "name": "bash", "arguments": {}},
+		{"type": "function_result", "call_id": "c3", "name": "bash", "result": [{"type": "text", "text": "a"}]},
+		{"type": "thought", "signature": "sig-c4"},
+		{"type": "function_call", "id": "c4", "name": "bash", "arguments": {}},
+		{"type": "function_result", "call_id": "c4", "name": "bash", "is_error": true, "result": ""}
+	]`)
+}
+
+// A media block without data or a URI never reaches Gemini; the request fails
+// before it is sent.
+func TestGoogleInteractionRequestRejectsEmptyMedia(t *testing.T) {
+	t.Parallel()
+	model := googleTestModel(t, "gemini-4-hydrogen")
+	for _, file := range []FileContent{
+		{MediaType: "image/png", URL: "data:image/png;base64,"},
+		{MediaType: "image/png", URL: ""},
+		{Filename: "a.pdf", MediaType: "application/pdf", URL: "data:application/pdf;base64,"},
+		{Filename: "a.pdf", MediaType: "application/pdf", URL: ""},
+	} {
+		_, err := buildGoogleInteractionRequest(model, Request{Messages: []Message{
+			UserMessage{Content: []InputContent{TextInput{Text: "hi"}}},
+			AssistantMessage{Provider: "google", Content: []AssistantContent{ToolCall{ID: "c1", Name: "read", Arguments: []byte(`{}`)}}},
+			ToolResultMessage{ToolCallID: "c1", ToolName: "read", Content: []ResultContent{file}},
+		}})
+		if err == nil {
+			t.Fatalf("%q was projected", file.URL)
+		}
+		_, err = buildGoogleInteractionRequest(model, Request{Messages: []Message{
+			UserMessage{Content: []InputContent{FileInput{Filename: file.Filename, MediaType: file.MediaType, URL: file.URL}}},
+		}})
+		if err == nil {
+			t.Fatalf("user %q was projected", file.URL)
+		}
+	}
+}
