@@ -142,9 +142,10 @@ leaves the home as it was:
    is mandatory for every release bundle, whoever installs it. Installing
    never changes `Current` or stops a server.
 
-A per-home update lock (`<home>/server/update.lock`) covers choosing and
-downloading, so the app's background check and `kit update` never download
-at once: the second reports that an update is in progress. The install lock
+A per-home update lock (`<home>/server/update.lock`) is held from choosing
+until the outcome, through download, verification and install, so the
+app's background check and `kit update` never update at once: the second
+reports that an update is in progress. The install lock
 serializes the final copy with Kit.app's launch install and with a server
 start's activation, as under ADR 0076.
 
@@ -176,8 +177,10 @@ command's flags, exit codes and JSON fields.
 
 ### Commands
 
-- `kit server update [--check] [--beta] [--json]` checks for and installs a
-  server update in its home. With `--check` it only reports. With `--json`
+- `kit server update [--check] [--beta] [--protocol N] [--json]` checks
+  for and installs a server update in its home. With `--check` it only
+  reports. With `--protocol N` it offers nothing unless the next version
+  speaks protocol `N`. With `--json`
   it prints one JSON object per line: progress, then the outcome. The
   outcome is the installed or offered version, or why nothing is offered:
   up to date, an update already in progress, the feed unreachable or
@@ -191,7 +194,10 @@ command's flags, exit codes and JSON fields.
 ### Kit for Mac downloads server updates on its own
 
 - With each of its own scheduled checks, and on **Check Now**, the app runs
-  `kit server update --json`, with `--beta` when **Get beta updates** is on.
+  `kit server update --json --protocol N` with its own session protocol, and
+  `--beta` when **Get beta updates** is on. An app on another protocol than
+  its home's next version, such as an older app reinstalled, is offered
+  nothing.
   An update downloads and installs as the waiting version without a click;
   the server keeps running until the user restarts it or idle restart does.
 - The Kit Server panel in Settings › Servers shows the download while it

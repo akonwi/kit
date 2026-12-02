@@ -268,9 +268,9 @@ leaves the home as it was.
 
 **Serialization.** Two updaters can run at once, such as the app's
 background check and `kit update` in a terminal. A per-home update lock
-(`<home>/server/update.lock`, taken with `TryLock`) covers choosing and
-downloading. A second updater reports that an update is already in
-progress and installs nothing. The existing install lock
+(`<home>/server/update.lock`, taken with `TryLock`) is held from choosing
+until the outcome: download, verification and install. A second updater
+reports that an update is already in progress and installs nothing. The existing install lock
 (`<home>/server/install.lock`) serializes the final copy with Kit.app's
 launch install and with `Activate` on a server start, as it does today.
 The recheck in step 8 handles anything that changed during the download:
@@ -309,6 +309,10 @@ path and can't show Gatekeeper's prompt.
 the protocol of the home's newest installed version (`Next()`), and the app
 offers one only when that is also its own protocol.**
 
+- The app passes its own protocol (`kit server update --protocol N`),
+  because its command runs as the home's `Current` (§2.4), which can't
+  know the app's protocol. The updater offers nothing when the next
+  version's protocol differs from it.
 - The protocol in force is known without the network: `Next()`'s signed
   `KitSessionProtocol`. A version installed before that key existed has a
   known protocol only when it is the updating `kit` itself, whose protocol
@@ -527,10 +531,11 @@ Stages:
    throwaway tag or a scratch release, not published. Release skill update
    (PM approval).
 2. **Go.** `serverbundle` download, bounded extraction, verification and
-   locked install, release-candidate ordering, `kit server update [--check]
-   [--beta] [--json]`, `kit update` and the TUI footer installing instead
-   of opening the app, the protocol rule, command contract tests, and tests
-   with a fake feed, a fake GitHub and isolated homes.
+   locked install, release-candidate ordering,
+   `kit server update [--check] [--beta] [--protocol N] [--json]`,
+   `kit update` and the TUI footer installing instead of opening the app,
+   the protocol rule, command contract tests, and tests with a fake feed, a
+   fake GitHub and isolated homes.
 3. **Feed.** `website/server.json`, `make_server_feed.sh`, `build.sh`, and
    the release skill's publish step (PM approval).
 4. **App.** Paper designs with the user first: the Kit Server panel states,
