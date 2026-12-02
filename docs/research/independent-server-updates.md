@@ -309,16 +309,16 @@ version arrives.
   Server also updates on its own. It shows the app version; the Kit Server
   panel shows the running and waiting server versions. Neither names the
   included server version, which no longer says what runs.
-- **The update chip** stays the app's. Open question: whether a waiting
-  server with idle restart off should reach the chip ("Restart to update
-  server") so a server-only fix isn't stuck in Settings.
+- **The update chip** stays the app's, unless a version is waiting and idle
+  restart won't run it: then **Restart to update server** (see Decisions),
+  so a server-only fix isn't left waiting where only Settings shows it.
 - **Terminal.** `kit update` from Kit's `kit` installs the waiting server and
   offers the restart, like formula users get, instead of opening the app.
   The TUI footer's update dialog does the same instead of **Open Kit for
   Mac**.
-- **Betas.** CLI release candidates are prereleases and never offered.
-  Optionally, **Get beta updates** in Settings › Updates later also takes
-  same-protocol candidates.
+- **Betas.** CLI release candidates are prereleases. **Get beta updates**
+  in Settings › Updates also takes same-protocol candidates (see
+  Decisions).
 - **Development and channel builds** never check, as ADR 0048 already says.
 
 Visible UI changes (the download states, the chip question, the Settings ›
@@ -382,6 +382,10 @@ Mac users on its own.
   user's Mac (§4).
 - **Notarization or stapling of a standalone bundle** hasn't been tried; the
   first stage checks it.
+- **Prerelease ordering.** Taking release candidates means `serverbundle`
+  and `selfupdate` must order `X.Y.Z-rc.N` below `X.Y.Z`. Today they treat
+  it as a development build, and `Bundle.newer` replaces anything with a
+  development build, which would put a candidate over a newer stable.
 - **Network.** Same as today's checks: offline or blocked GitHub means no
   offer, silently.
 
@@ -421,4 +425,26 @@ the cheapest way to cut the manual work, at the per-patch cost in §3.
 
 ## Decisions
 
-To be recorded here once the user answers.
+Recorded in [ADR 0079](../adrs/0079-update-kit-server-independently-of-kit-for-mac.md)
+(Proposed):
+
+- **Direction:** one Go path. The `kit` in a Kit Server bundle installs
+  same-protocol Kit Server updates as the waiting version, from the app's
+  background check and from `kit update`.
+- **Signing:** a local step in the CLI release on the operator's Mac
+  (`package_server.sh`). Keys stay out of CI.
+- **Discovery:** a server feed on akonwi.io (`website/server.json`) with its
+  own publish approval, like the app's appcast.
+- **No EdDSA key.** Kit's Developer ID is the trust root; the feed is
+  unsigned.
+- **Automatic:** the app downloads and installs an update as the waiting
+  version without a click. Restarting stays the user's choice or idle
+  restart.
+- **Chip:** with idle restart not going to run it, a waiting server shows
+  in the update chip as **Restart to update server**, below the app's own
+  states.
+- **Betas:** **Get beta updates** also takes Kit Server release candidates
+  on the home's protocol. That needs prerelease ordering in `serverbundle`
+  and `selfupdate`, which today treat `X.Y.Z-rc.N` as a development build
+  (never installed into `~/.kit`, and `kit update` refuses it), and a Kit
+  Server asset and feed item for each candidate.
