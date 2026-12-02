@@ -48,6 +48,38 @@ import Testing
         #expect(wrapped.height == 60)
     }
 
+    /// SwiftUI measures code at widths it doesn't place it at; the shown
+    /// code stays laid out at the width it's shown at: one line when shown
+    /// unwrapped, four when shown at 200 pt.
+    @Test func measuringAtAnotherWidthKeepsTheShownLayout() throws {
+        let view = CodeNSTextView()
+        view.show(Self.line, font: Self.font)
+        let manager = try #require(view.layoutManager)
+        let container = try #require(view.textContainer)
+        func shownHeight() -> CGFloat {
+            manager.ensureLayout(for: container)
+            return manager.usedRect(for: container).height
+        }
+        let natural = view.size(fitting: nil)
+        view.setFrameSize(natural)
+        #expect(view.size(fitting: 200).height == 60)
+        #expect(shownHeight() == 15)
+        // Measured again, from the cache, it still shows one line.
+        #expect(view.size(fitting: 200).height == 60)
+        #expect(shownHeight() == 15)
+
+        view.setFrameSize(NSSize(width: 200, height: 60))
+        #expect(shownHeight() == 60)
+        #expect(view.size(fitting: nil) == natural)
+        #expect(shownHeight() == 60)
+    }
+
+    /// Kit's themes resolve code colours for light and dark; AppKit doesn't
+    /// adapt them again.
+    @Test func paintedColoursAreNotAdaptedForDarkAppearance() {
+        #expect(CodeNSTextView().usesAdaptiveColorMappingForDarkAppearance == false)
+    }
+
     /// Syntax colours and find marks are temporary attributes over the
     /// laid-out code: painting them keeps the layout, and the text's own
     /// attributes hold only its font.

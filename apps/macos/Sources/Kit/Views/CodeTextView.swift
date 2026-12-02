@@ -48,9 +48,12 @@ final class CodeNSTextView: NSTextView {
     private var painted: (color: NSColor, overlays: [CodeTextView.Overlay])?
     /// The width the text is laid out at; unbounded for unwrapped lines.
     private var layoutWidth = CGFloat.greatestFiniteMagnitude
-    /// The text's size at each width it was laid out at, so SwiftUI's
+    /// The text's size at the recent widths it was laid out at, so SwiftUI's
     /// repeated sizing doesn't lay it out again.
     private var sizes: [CGFloat: CGSize] = [:]
+    /// How many widths `sizes` keeps besides the unwrapped one, so resizing
+    /// a window doesn't keep every width it passed through.
+    private static let sizeLimit = 4
 
     init() {
         let storage = NSTextStorage()
@@ -77,6 +80,8 @@ final class CodeNSTextView: NSTextView {
         isGrammarCheckingEnabled = false
         enabledTextCheckingTypes = 0
         drawsBackground = false
+        // Kit's themes resolve the colours for light and dark already.
+        usesAdaptiveColorMappingForDarkAppearance = false
         textContainerInset = .zero
         isHorizontallyResizable = false
         isVerticallyResizable = false
@@ -150,8 +155,19 @@ final class CodeNSTextView: NSTextView {
         }
         let rect = manager.usedRect(for: container)
         let size = CGSize(width: ceil(widest), height: ceil(rect.height))
+        if sizes.count > Self.sizeLimit {
+            sizes = sizes.filter { $0.key == .greatestFiniteMagnitude }
+        }
         sizes[width] = size
+        restoreShownWidth()
         return size
+    }
+
+    /// Lays the text out again at the width it's shown at, after SwiftUI
+    /// measured it at another.
+    private func restoreShownWidth() {
+        guard frame.width > 0, let natural = sizes[.greatestFiniteMagnitude]?.width else { return }
+        relayout(at: frame.width < natural ? frame.width : .greatestFiniteMagnitude)
     }
 
     private var relayingOut = false
