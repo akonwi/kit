@@ -61,6 +61,9 @@ type serverUpdateLine struct {
 	NeedsApp string `json:"needsApp,omitempty"`
 	// Error says why the update failed.
 	Error string `json:"error,omitempty"`
+	// Reason is the step a failed update of Version stopped at: download,
+	// digest, release, signature, changed or install.
+	Reason string `json:"reason,omitempty"`
 }
 
 // serverUpdateExit is how `kit server update` exits with outcome: 0 when it
@@ -193,7 +196,7 @@ func (c serverUpdateCommand) humanProgress(stdout io.Writer, redrawn *bool) func
 func writeServerUpdateResult(stdout io.Writer, result serverupdate.Result) {
 	line := serverUpdateLine{
 		Type: "result", Outcome: string(result.Outcome), Next: result.Next, Protocol: result.Protocol,
-		Version: result.Version, NeedsApp: result.NeedsApp,
+		Version: result.Version, NeedsApp: result.NeedsApp, Reason: string(result.Reason),
 	}
 	if result.Err != nil {
 		line.Error = result.Err.Error()

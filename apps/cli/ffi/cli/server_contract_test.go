@@ -165,7 +165,7 @@ func TestServerUpdateJSONAndExitCodesAreAContract(t *testing.T) {
 		"other protocol":  {serverupdate.Result{Outcome: serverupdate.OtherProtocol, Next: "0.71.1", Protocol: 53}, []string{`{"type":"result","outcome":"other-protocol","next":"0.71.1","protocol":53}`}, 0},
 		"in progress":     {serverupdate.Result{Outcome: serverupdate.InProgress}, []string{`{"type":"result","outcome":"in-progress"}`}, 3},
 		"feed":            {serverupdate.Result{Outcome: serverupdate.FeedUnavailable, Next: "0.71.1", Protocol: 53, Err: errors.New("offline")}, []string{`{"type":"result","outcome":"feed-unavailable","next":"0.71.1","protocol":53,"error":"offline"}`}, 1},
-		"failed":          {serverupdate.Result{Outcome: serverupdate.Failed, Next: "0.71.1", Protocol: 53, Version: "0.71.2", Err: errors.New("bad signature")}, []string{`{"type":"result","outcome":"failed","next":"0.71.1","protocol":53,"version":"0.71.2","error":"bad signature"}`}, 1},
+		"failed":          {serverupdate.Result{Outcome: serverupdate.Failed, Next: "0.71.1", Protocol: 53, Version: "0.71.2", Err: errors.New("bad signature"), Reason: serverupdate.ReasonSignature}, []string{`{"type":"result","outcome":"failed","next":"0.71.1","protocol":53,"version":"0.71.2","error":"bad signature","reason":"signature"}`}, 1},
 		"not installed":   {serverupdate.Result{Outcome: serverupdate.Failed, Err: serverbundle.ErrNotInstalled}, []string{`{"type":"result","outcome":"not-installed","error":"no Kit Server is installed in this Kit home"}`}, 1},
 	} {
 		t.Run(name, func(t *testing.T) {

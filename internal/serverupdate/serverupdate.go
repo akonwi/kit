@@ -15,6 +15,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -126,6 +127,51 @@ type Result struct {
 	NeedsApp string
 	// Err says why an update failed or the feed was unavailable.
 	Err error
+	// Reason is the step an update of Version failed at, for a client to
+	// put in its own words, or empty.
+	Reason Reason
+}
+
+// Reason is the step an update of a chosen Kit Server failed at.
+type Reason string
+
+const (
+	// ReasonDownload: GitHub or the download couldn't be reached or ended
+	// early.
+	ReasonDownload Reason = "download"
+	// ReasonDigest: the asset isn't the one the feed or GitHub names.
+	ReasonDigest Reason = "digest"
+	// ReasonRelease: GitHub doesn't publish the release as the feed says.
+	ReasonRelease Reason = "release"
+	// ReasonSignature: the download isn't Kit's notarized Kit Server of the
+	// feed's version and protocol.
+	ReasonSignature Reason = "signature"
+	// ReasonChanged: the update on offer changed since it was approved.
+	ReasonChanged Reason = "changed"
+	// ReasonInstall: it couldn't be installed in the home.
+	ReasonInstall Reason = "install"
+)
+
+// reasoned is an error with the step it happened at.
+type reasoned struct {
+	reason Reason
+	err    error
+}
+
+func (r reasoned) Error() string { return r.err.Error() }
+func (r reasoned) Unwrap() error { return r.err }
+
+func because(reason Reason, err error) error {
+	return reasoned{reason: reason, err: err}
+}
+
+// reasonOf returns the step err happened at, or ReasonInstall.
+func reasonOf(err error) Reason {
+	var r reasoned
+	if errors.As(err, &r) {
+		return r.reason
+	}
+	return ReasonInstall
 }
 
 // Updater updates one Kit home's Kit Server.
@@ -223,12 +269,16 @@ func (u Updater) Run(ctx context.Context, options Options, progress func(Progres
 		return result
 	}
 	if options.Version != "" && options.Version != result.Version {
-		return failed(result, fmt.Errorf("the Kit Server update is now %s, not %s; check again", result.Version, options.Version))
+		result = failed(result, fmt.Errorf("the Kit Server update is now %s, not %s; check again", result.Version, options.Version))
+		result.Reason = ReasonChanged
+		return result
 	}
 	installedNow, err := u.install(ctx, item, progress)
 	switch {
 	case err != nil:
-		return failed(result, err)
+		result = failed(result, err)
+		result.Reason = reasonOf(err)
+		return result
 	case installedNow:
 		result.Outcome = Installed
 	default:
@@ -268,7 +318,7 @@ func (u Updater) install(ctx context.Context, item serverfeed.Item, progress fun
 	progress(Progress{Phase: Verifying, Version: version})
 	extracted := filepath.Join(work, "extracted")
 	if err := Extract(archive, extracted); err != nil {
-		return false, fmt.Errorf("unpack Kit Server %s: %w", version, err)
+		return false, because(ReasonSignature, fmt.Errorf("unpack Kit Server %s: %w", version, err))
 	}
 	bundle := filepath.Join(extracted, serverbundle.InstalledName)
 	check := u.Check
@@ -276,7 +326,7 @@ func (u Updater) install(ctx context.Context, item serverfeed.Item, progress fun
 		check = CheckDownload
 	}
 	if err := check(ctx, bundle, item); err != nil {
-		return false, fmt.Errorf("check Kit Server %s: %w", version, err)
+		return false, because(ReasonSignature, fmt.Errorf("check Kit Server %s: %w", version, err))
 	}
 	// Gatekeeper assessed it as a download; installed, it runs as Kit's own.
 	if err := serverbundle.ClearQuarantine(bundle); err != nil {
@@ -351,23 +401,23 @@ func (u Updater) resolve(ctx context.Context, item serverfeed.Item) (selfupdate.
 	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	response, err := u.client().Do(request)
 	if err != nil {
-		return selfupdate.Asset{}, fmt.Errorf("find release %s: %w", item.Tag, err)
+		return selfupdate.Asset{}, because(ReasonDownload, fmt.Errorf("find release %s: %w", item.Tag, err))
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return selfupdate.Asset{}, fmt.Errorf("find release %s: GitHub responded %s", item.Tag, response.Status)
+		return selfupdate.Asset{}, because(ReasonDownload, fmt.Errorf("find release %s: GitHub responded %s", item.Tag, response.Status))
 	}
 	var release githubRelease
 	if err := json.NewDecoder(io.LimitReader(response.Body, 4<<20)).Decode(&release); err != nil {
-		return selfupdate.Asset{}, fmt.Errorf("find release %s: %w", item.Tag, err)
+		return selfupdate.Asset{}, because(ReasonRelease, fmt.Errorf("find release %s: %w", item.Tag, err))
 	}
 	switch {
 	case release.TagName != item.Tag:
-		return selfupdate.Asset{}, fmt.Errorf("GitHub returned release %q for %s", release.TagName, item.Tag)
+		return selfupdate.Asset{}, because(ReasonRelease, fmt.Errorf("GitHub returned release %q for %s", release.TagName, item.Tag))
 	case release.Draft:
-		return selfupdate.Asset{}, fmt.Errorf("release %s isn't published", item.Tag)
+		return selfupdate.Asset{}, because(ReasonRelease, fmt.Errorf("release %s isn't published", item.Tag))
 	case release.Prerelease != item.Version.IsCandidate():
-		return selfupdate.Asset{}, fmt.Errorf("release %s is %s on GitHub", item.Tag, map[bool]string{true: "a prerelease", false: "not a prerelease"}[release.Prerelease])
+		return selfupdate.Asset{}, because(ReasonRelease, fmt.Errorf("release %s is %s on GitHub", item.Tag, map[bool]string{true: "a prerelease", false: "not a prerelease"}[release.Prerelease]))
 	}
 	name := AssetName(item.Tag)
 	for _, asset := range release.Assets {
@@ -375,13 +425,13 @@ func (u Updater) resolve(ctx context.Context, item serverfeed.Item) (selfupdate.
 			continue
 		}
 		if asset.State != "" && asset.State != "uploaded" {
-			return selfupdate.Asset{}, fmt.Errorf("%s isn't fully uploaded to release %s", name, item.Tag)
+			return selfupdate.Asset{}, because(ReasonRelease, fmt.Errorf("%s isn't fully uploaded to release %s", name, item.Tag))
 		}
 		if asset.Digest != "sha256:"+item.SHA256 {
-			return selfupdate.Asset{}, fmt.Errorf("%s on GitHub doesn't match the server feed's digest", name)
+			return selfupdate.Asset{}, because(ReasonDigest, fmt.Errorf("%s on GitHub doesn't match the server feed's digest", name))
 		}
 		if asset.Size <= 0 || asset.Size > maxArchiveBytes {
-			return selfupdate.Asset{}, fmt.Errorf("%s on GitHub is %d bytes", name, asset.Size)
+			return selfupdate.Asset{}, because(ReasonRelease, fmt.Errorf("%s on GitHub is %d bytes", name, asset.Size))
 		}
 		downloads := u.DownloadURL
 		if downloads == "" {
@@ -392,7 +442,7 @@ func (u Updater) resolve(ctx context.Context, item serverfeed.Item) (selfupdate.
 			URL: strings.TrimRight(downloads, "/") + "/" + selfupdate.Repository + "/releases/download/" + item.Tag + "/" + name,
 		}, nil
 	}
-	return selfupdate.Asset{}, fmt.Errorf("release %s has no %s", item.Tag, name)
+	return selfupdate.Asset{}, because(ReasonRelease, fmt.Errorf("release %s has no %s", item.Tag, name))
 }
 
 // download writes asset to path, checking its size and SHA-256 digest
@@ -404,11 +454,11 @@ func (u Updater) download(ctx context.Context, asset selfupdate.Asset, path stri
 	}
 	response, err := u.client().Do(request)
 	if err != nil {
-		return fmt.Errorf("download %s: %w", asset.Name, err)
+		return because(ReasonDownload, fmt.Errorf("download %s: %w", asset.Name, err))
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("download %s: the server responded %s", asset.Name, response.Status)
+		return because(ReasonDownload, fmt.Errorf("download %s: the server responded %s", asset.Name, response.Status))
 	}
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
@@ -419,13 +469,13 @@ func (u Updater) download(ctx context.Context, asset selfupdate.Asset, path stri
 	counter := &counter{report: received}
 	written, err := io.Copy(io.MultiWriter(file, hash, counter), io.LimitReader(response.Body, asset.Size+1))
 	if err != nil {
-		return fmt.Errorf("download %s: %w", asset.Name, err)
+		return because(ReasonDownload, fmt.Errorf("download %s: %w", asset.Name, err))
 	}
 	if written != asset.Size {
-		return fmt.Errorf("download %s: received %d bytes, not %d", asset.Name, written, asset.Size)
+		return because(ReasonDownload, fmt.Errorf("download %s: received %d bytes, not %d", asset.Name, written, asset.Size))
 	}
 	if hex.EncodeToString(hash.Sum(nil)) != asset.SHA256 {
-		return fmt.Errorf("%s doesn't match its SHA-256 digest on GitHub", asset.Name)
+		return because(ReasonDigest, fmt.Errorf("%s doesn't match its SHA-256 digest on GitHub", asset.Name))
 	}
 	if err := file.Close(); err != nil {
 		return fmt.Errorf("download %s: %w", asset.Name, err)

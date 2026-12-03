@@ -360,7 +360,7 @@ func TestAnUpdateInstallsTheNewestServerOnTheHomesProtocolAsTheWaitingVersion(t 
 	w.publish("0.71.4-rc.1", "53")
 	w.setFeed(w.item("0.71.1", 53), w.item("0.71.2", 53), w.item("0.71.3-rc.1", 53), w.item("0.71.4-rc.1", 53), w.item("0.72.0", 54))
 	if result := w.updater(paths).Run(context.Background(), Options{Beta: true, Version: "0.71.3-rc.1"}, nil); result.Outcome != Failed ||
-		result.Err.Error() != "the Kit Server update is now 0.71.4-rc.1, not 0.71.3-rc.1; check again" {
+		result.Reason != ReasonChanged || result.Err.Error() != "the Kit Server update is now 0.71.4-rc.1, not 0.71.3-rc.1; check again" {
 		t.Fatalf("a changed offer = %+v", result)
 	}
 	if result := w.updater(paths).Run(context.Background(), Options{Beta: true, Version: "0.71.4-rc.1"}, nil); describeResult(result) != "installed 0.71.4-rc.1 needs-app:0.72.0" {
@@ -504,6 +504,23 @@ func TestAnUpdateHoldsTheLockUntilItsOutcome(t *testing.T) {
 	}
 }
 
+// failureReasons is the step each failure in
+// TestAnUpdateThatFailsLeavesTheHomeAsItWas reports.
+var failureReasons = map[string]Reason{
+	"GitHub's digest differs from the feed's":    ReasonDigest,
+	"the download differs from its digest":       ReasonDigest,
+	"the download is short":                      ReasonDownload,
+	"a stable release is a prerelease on GitHub": ReasonRelease,
+	"a draft":                 ReasonRelease,
+	"no Kit Server asset":     ReasonRelease,
+	"no release":              ReasonDownload,
+	"another version inside":  ReasonSignature,
+	"another protocol inside": ReasonSignature,
+	"a link inside":           ReasonSignature,
+	"the check rejects it":    ReasonSignature,
+	"the real check rejects an unsigned download": ReasonSignature,
+}
+
 func TestAnUpdateThatFailsLeavesTheHomeAsItWas(t *testing.T) {
 	ctx := context.Background()
 	for _, c := range []struct {
@@ -565,6 +582,9 @@ func TestAnUpdateThatFailsLeavesTheHomeAsItWas(t *testing.T) {
 			if result.Outcome != Failed || result.Err == nil || !strings.Contains(result.Err.Error(), c.want) {
 				t.Fatalf("Run = %+v, want a failure saying %q", result, c.want)
 			}
+			if want := failureReasons[c.name]; result.Reason != want {
+				t.Fatalf("reason = %q, want %q", result.Reason, want)
+			}
 			if got := describeHome(t, paths); got != "0.71.0 -" {
 				t.Fatalf("home = %s", got)
 			}
@@ -589,7 +609,7 @@ func TestTheInstallRechecksTheHomeUnderItsLock(t *testing.T) {
 		return fakeCheck(ctx, bundle, item)
 	}
 	result := updater.Run(context.Background(), Options{}, nil)
-	if result.Outcome != Failed || !strings.Contains(result.Err.Error(), "speaks another protocol") {
+	if result.Outcome != Failed || result.Reason != ReasonInstall || !strings.Contains(result.Err.Error(), "speaks another protocol") {
 		t.Fatalf("Run = %+v", result)
 	}
 	if got := describeHome(t, paths); got != "0.71.0 0.72.0" {
