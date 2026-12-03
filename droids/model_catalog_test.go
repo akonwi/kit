@@ -110,16 +110,6 @@ func TestProvidersStreamUsesCanonicalProviderModel(t *testing.T) {
 	}
 }
 
-func TestOpenAICodexStaticCatalogSkipsDynamicRefresh(t *testing.T) {
-	providers, err := NewProviders(OpenAICodex{Credentials: staticCodexCredentials()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := providers.(*registry).refreshModels(context.Background(), "://invalid"); err != nil {
-		t.Fatalf("static Codex catalog attempted a dynamic refresh: %v", err)
-	}
-}
-
 func TestOpenAICodexModelsRequireNamespaceWhenAmbiguous(t *testing.T) {
 	providers, err := NewProviders(OpenAI{}, OpenAICodex{Credentials: staticCodexCredentials()})
 	if err != nil {

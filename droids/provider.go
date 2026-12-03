@@ -3,6 +3,7 @@ package droids
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -30,11 +31,15 @@ type Providers interface {
 	// Model resolves a user-facing id to a listed model. The id may be bare
 	// ("gpt-5.6") or namespaced ("openai/gpt-5.6") to disambiguate.
 	Model(id string) (Model, bool)
-	// RefreshModels fetches the latest models.dev catalog. Each built-in
-	// provider the catalog lists models for then lists exactly those models;
-	// models it no longer lists stay resolvable by their namespaced selector,
-	// so runtimes already using them keep working. The current catalog
-	// remains when refresh fails.
+	// RefreshModels fetches the latest models.dev catalog, and the model
+	// listing of each provider that lists its account's own models, such as
+	// OpenAI Codex. Each built-in provider the catalog lists models for then
+	// lists exactly those models, and each provider listing its own models
+	// lists exactly the models its listing does; models no longer listed stay
+	// resolvable by their namespaced selector, so runtimes already using them
+	// keep working. The current models remain when a fetch fails. The error
+	// reports a models.dev failure; provider listing failures go to
+	// RegistryOptions.ModelListingFailure.
 	RefreshModels(ctx context.Context) error
 	// Stream runs a request against the provider that owns model, after
 	// preparing its images through the model's image policy.
@@ -179,7 +184,9 @@ type providerEntry struct {
 	models    map[string]Model
 	// retired holds models a catalog update stopped listing. They are not
 	// listed, but Resolve and Stream still serve them by namespaced selector.
-	retired         map[string]Model
+	retired map[string]Model
+	// listing optionally fetches the provider's own model listing.
+	listing         providerModelListing
 	canonicalModels bool
 	stream          streamFn
 	validateReplay  func(context.Context, Model, []Message) error
@@ -191,6 +198,27 @@ type providerEntry struct {
 	imagePolicy func(Model) ImagePolicy
 	call        callOptions
 }
+
+// providerModelListing is a provider's source of its own model listing: the
+// models it lists and those it serves without listing.
+type providerModelListing interface {
+	// restoreModels returns a cached listing, if one applies.
+	restoreModels(context.Context) (listed, unlisted []Model, ok bool)
+	// refreshModels fetches the current listing. It returns
+	// errModelListingSkipped when there is nothing to apply. The registry
+	// calls commit, while it holds the commit lock, only for a refresh it
+	// accepts; commit records the listing as the provider's latest without
+	// blocking and returns the models to list and to serve unlisted, and an
+	// optional persist function the registry calls after releasing its locks.
+	refreshModels(context.Context) (commit func() (listed, unlisted []Model, persist func(context.Context)), err error)
+	// resetModels forgets the account's listing and returns the models the
+	// provider lists without one.
+	resetModels() []Model
+}
+
+// errModelListingSkipped reports that a provider fetched no listing because it
+// has no credentials. It is not a failure.
+var errModelListingSkipped = errors.New("droids: model listing skipped")
 
 // validateEntryImagePolicies requires an image policy declaration and checks
 // it against every model the entry serves.
@@ -225,6 +253,11 @@ type RegistryOptions struct {
 	// ModelCatalogURL is the models.dev-format catalog RefreshModels fetches.
 	// Empty selects https://models.dev/api.json.
 	ModelCatalogURL string
+	// ModelListingFailure optionally receives the failure of a provider's own
+	// model listing during RefreshModels, such as OpenAI Codex being
+	// unreachable. The provider keeps the models it had. Errors carry no
+	// credentials.
+	ModelListingFailure func(ctx context.Context, providerID string, err error)
 }
 
 type modelCatalogTarget struct {
@@ -242,11 +275,15 @@ type registry struct {
 	cache   ModelCatalogCache
 	// catalogURL is the catalog RefreshModels fetches.
 	catalogURL string
+	// listingFailure receives provider listing failures; it may be nil.
+	listingFailure func(context.Context, string, error)
 	// refreshes numbers refreshes in the order they start. committed is the
-	// number of the latest refresh to commit, guarded by commit, so a slow
-	// refresh cannot replace a catalog fetched after it.
-	refreshes atomic.Uint64
-	committed uint64
+	// number of the latest refresh to commit a catalog, and listingCommitted
+	// the latest to commit each provider's listing, both guarded by commit, so
+	// a slow refresh cannot replace models fetched after it.
+	refreshes        atomic.Uint64
+	committed        uint64
+	listingCommitted map[string]uint64
 	// index maps a bare model id to its owning provider id. Ambiguous ids
 	// (served by multiple providers) are omitted; callers must namespace.
 	index     map[string]string
@@ -264,13 +301,15 @@ func NewProvidersWithOptions(ctx context.Context, options RegistryOptions, confi
 		return nil, fmt.Errorf("droids: NewProviders requires at least one Provider")
 	}
 	r := &registry{
-		commit:    make(chan struct{}, 1),
-		entries:   map[string]providerEntry{},
-		index:     map[string]string{},
-		ambiguous: map[string]bool{},
-		cache:     options.ModelCatalogCache,
+		commit:           make(chan struct{}, 1),
+		listingCommitted: map[string]uint64{},
+		entries:          map[string]providerEntry{},
+		index:            map[string]string{},
+		ambiguous:        map[string]bool{},
+		cache:            options.ModelCatalogCache,
 	}
 	r.catalogURL = options.ModelCatalogURL
+	r.listingFailure = options.ModelListingFailure
 	if r.catalogURL == "" {
 		r.catalogURL = modelsDevCatalogURL
 	}
@@ -293,6 +332,15 @@ func NewProvidersWithOptions(ctx context.Context, options RegistryOptions, confi
 			if catalog, err := parseModelCatalog(data); err == nil {
 				r.applyCatalogUpdates(buildCatalogUpdates(catalog, r.catalogTargets()))
 			}
+		}
+	}
+	for _, providerID := range r.order {
+		entry := r.entries[providerID]
+		if entry.listing == nil {
+			continue
+		}
+		if listed, unlisted, ok := entry.listing.restoreModels(ctx); ok {
+			r.applyListing(providerID, listed, unlisted)
 		}
 	}
 	r.rebuildIndex()
@@ -410,30 +458,88 @@ func (r *registry) RefreshModels(ctx context.Context) error {
 
 func (r *registry) refreshModels(ctx context.Context, catalogURL string) error {
 	targets := r.catalogTargets()
-	if len(targets) == 0 {
+	listings := r.listingTargets()
+	if len(targets) == 0 && len(listings) == 0 {
 		return nil
 	}
 
 	refresh := r.refreshes.Add(1)
-	catalog, err := fetchModelCatalog(ctx, catalogURL)
+	var (
+		wait       sync.WaitGroup
+		catalog    modelsDevCatalog
+		catalogErr error
+		results    = make([]listingResult, len(listings))
+	)
+	if len(targets) > 0 {
+		wait.Go(func() { catalog, catalogErr = fetchModelCatalog(ctx, catalogURL) })
+	}
+	for index, target := range listings {
+		wait.Go(func() {
+			commit, err := target.listing.refreshModels(ctx)
+			results[index] = listingResult{providerID: target.providerID, commit: commit, err: err}
+		})
+	}
+	wait.Wait()
+	for _, result := range results {
+		if result.err != nil && !errors.Is(result.err, errModelListingSkipped) && r.listingFailure != nil && ctx.Err() == nil {
+			r.listingFailure(ctx, result.providerID, result.err)
+		}
+	}
+	var updates map[string][]Model
+	if len(targets) > 0 && catalogErr == nil {
+		updates = buildCatalogUpdates(catalog, targets)
+	}
+	persists, err := r.commitRefresh(ctx, refresh, catalog, targets, updates, catalogErr, results)
 	if err != nil {
 		return err
 	}
-	updates := buildCatalogUpdates(catalog, targets)
+	// Listings are persisted after the locks are released, so a slow cache
+	// never holds up another refresh, a reset, or a reader.
+	for _, persist := range persists {
+		persist(ctx)
+	}
+	return catalogErr
+}
+
+// commitRefresh applies the accepted parts of one refresh under the commit
+// lock and returns the listing persist functions to run after it.
+func (r *registry) commitRefresh(ctx context.Context, refresh uint64, catalog modelsDevCatalog, targets []modelCatalogTarget, updates map[string][]Model, catalogErr error, results []listingResult) ([]func(context.Context), error) {
 	select {
 	case r.commit <- struct{}{}:
 		defer func() { <-r.commit }()
 	case <-ctx.Done():
-		return ctx.Err()
+		return nil, ctx.Err()
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
-	if refresh < r.committed {
-		// A refresh that started later already committed a newer catalog.
-		return nil
+	// A refresh that started later and already committed newer models wins.
+	if catalogErr == nil && len(targets) > 0 {
+		if refresh < r.committed {
+			updates = nil
+		} else {
+			r.committed = refresh
+		}
 	}
-	r.committed = refresh
+	type acceptedListing struct {
+		providerID       string
+		listed, unlisted []Model
+	}
+	var (
+		accepted []acceptedListing
+		persists []func(context.Context)
+	)
+	for _, result := range results {
+		if result.err != nil || refresh < r.listingCommitted[result.providerID] {
+			continue
+		}
+		r.listingCommitted[result.providerID] = refresh
+		listed, unlisted, persist := result.commit()
+		accepted = append(accepted, acceptedListing{providerID: result.providerID, listed: listed, unlisted: unlisted})
+		if persist != nil {
+			persists = append(persists, persist)
+		}
+	}
 	if r.cache != nil && hasCatalogUpdates(updates) {
 		if data, err := json.Marshal(catalog); err == nil {
 			// Persistence is best-effort: a cache failure must not discard a
@@ -445,8 +551,105 @@ func (r *registry) refreshModels(ctx context.Context, catalogURL string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.applyCatalogUpdates(updates)
+	for _, listing := range accepted {
+		r.applyListing(listing.providerID, listing.listed, listing.unlisted)
+	}
 	r.rebuildIndex()
-	return nil
+	return persists, nil
+}
+
+// ResetProviderModels makes a provider that lists its account's own models,
+// such as OpenAI Codex, list the models it lists without an account, and
+// discards any of its refreshes already in flight. Models it listed stay
+// served unlisted. Call it when the provider's credentials change, such as at
+// logout or before refreshing after a login, so no listing of another account
+// stays listed. It waits only for a refresh that is applying its results,
+// never for a fetch, and does nothing for other providers or registries.
+func ResetProviderModels(providers Providers, providerID string) {
+	if resetter, ok := providers.(*registry); ok && resetter != nil {
+		resetter.resetListing(providerID)
+	}
+}
+
+func (r *registry) resetListing(providerID string) {
+	r.mu.RLock()
+	entry, ok := r.entries[providerID]
+	r.mu.RUnlock()
+	if !ok || entry.listing == nil {
+		return
+	}
+	refresh := r.refreshes.Add(1)
+	r.commit <- struct{}{}
+	defer func() { <-r.commit }()
+	r.listingCommitted[providerID] = refresh
+	listed := entry.listing.resetModels()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.applyListing(providerID, listed, nil)
+	r.rebuildIndex()
+}
+
+type listingTarget struct {
+	providerID string
+	listing    providerModelListing
+}
+
+type listingResult struct {
+	providerID string
+	commit     func() (listed, unlisted []Model, persist func(context.Context))
+	err        error
+}
+
+func (r *registry) listingTargets() []listingTarget {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var targets []listingTarget
+	for _, providerID := range r.order {
+		if listing := r.entries[providerID].listing; listing != nil {
+			targets = append(targets, listingTarget{providerID: providerID, listing: listing})
+		}
+	}
+	return targets
+}
+
+// applyListing makes a provider list exactly the listed models and serve,
+// unlisted, every model it served before and the listing's unlisted models.
+// Models whose metadata the provider's image policy rejects are left out, and
+// a listing with no usable models changes nothing. Like applyCatalogUpdates,
+// it replaces the entry's maps rather than mutating them.
+func (r *registry) applyListing(providerID string, listedModels, unlistedModels []Model) {
+	entry, ok := r.entries[providerID]
+	if !ok {
+		return
+	}
+	usable := func(model Model) bool {
+		return model.Provider == providerID && validateModelImagePolicy(model, entry.imagePolicy(model)) == nil
+	}
+	listed := make(map[string]Model, len(listedModels))
+	for _, model := range listedModels {
+		if usable(model) {
+			listed[model.ID] = cloneModel(model)
+		}
+	}
+	if len(listed) == 0 {
+		return
+	}
+	retired := make(map[string]Model, len(entry.retired)+len(entry.models)+len(unlistedModels))
+	for _, served := range []map[string]Model{entry.retired, entry.models} {
+		for id, model := range served {
+			if _, relisted := listed[id]; !relisted {
+				retired[id] = model
+			}
+		}
+	}
+	for _, model := range unlistedModels {
+		if _, relisted := listed[model.ID]; !relisted && usable(model) {
+			retired[model.ID] = cloneModel(model)
+		}
+	}
+	entry.models = listed
+	entry.retired = retired
+	r.entries[providerID] = entry
 }
 
 func (r *registry) catalogTargets() []modelCatalogTarget {

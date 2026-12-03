@@ -2,11 +2,12 @@ package droids
 
 // OpenAI Codex is served through ChatGPT rather than the public OpenAI API.
 // Its model availability is account-dependent and is not represented by the
-// models.dev OpenAI API catalog, so this deliberately reviewed snapshot is not
-// changed by Providers.RefreshModels. It follows the ChatGPT Codex models
-// endpoint for a reviewed Codex client version: reasoning levels are the
-// efforts the endpoint lists that Droids supports, and context windows are the
-// endpoint's defaults.
+// models.dev OpenAI API catalog. The provider lists the account's own models
+// once Providers.RefreshModels fetches them or a cached listing is restored;
+// until then it lists this reviewed snapshot, which follows the ChatGPT Codex
+// models endpoint for the pinned Codex client version: reasoning levels are
+// the efforts the endpoint lists that Droids supports, and context windows are
+// the endpoint's defaults.
 
 const defaultOpenAICodexBaseURL = "https://chatgpt.com/backend-api"
 
@@ -54,8 +55,7 @@ func openAICodexModel(id, name string, contextWindow int, efforts []string, imag
 }
 
 // OpenAICodexModels returns a fresh copy of the reviewed OpenAI Codex models
-// the provider lists. Availability still depends on the authenticated ChatGPT
-// account.
+// the provider lists before it has the account's own listing.
 func OpenAICodexModels() []Model {
 	models := make([]Model, len(builtinOpenAICodexModels))
 	for i, model := range builtinOpenAICodexModels {

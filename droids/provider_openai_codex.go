@@ -26,6 +26,7 @@ const (
 	openAICodexExpirySkew                 = 30 * time.Second
 	openAICodexCredentialOperationTimeout = 45 * time.Second
 	openAICodexCredentialReloadLimit      = 3
+	openAICodexCredentialsNotConfigured   = "OpenAI Codex credentials are not configured"
 )
 
 // OpenAICodexCredentials contains the OAuth state needed to authenticate and
@@ -84,6 +85,10 @@ type OpenAICodex struct {
 	// HTTPClient optionally customizes transport behavior. Redirects are always
 	// disabled so bearer and refresh credentials cannot be forwarded.
 	HTTPClient *http.Client
+	// ModelCache optionally persists the account's model listing, which
+	// Providers.RefreshModels fetches. A cached listing for the configured
+	// account is restored when the registry is built.
+	ModelCache ModelCatalogCache
 
 	// Unexported fields are same-package test seams. Production callers cannot
 	// redirect credentials or replace the OAuth protocol implementation.
@@ -147,10 +152,18 @@ func (c OpenAICodex) build() (providerEntry, error) {
 		baseURL:     baseURL,
 		now:         now,
 	}
+	source := &openAICodexModelSource{
+		provider:   impl,
+		cache:      c.ModelCache,
+		peekScope:  c.peekScope,
+		now:        now,
+		persisting: make(chan struct{}, 1),
+	}
 	return providerEntry{
 		id:              "openai-codex",
 		models:          models,
 		retired:         unlisted,
+		listing:         source,
 		canonicalModels: true,
 		stream:          impl.stream,
 		validateReplay:  impl.validateReplay,
@@ -174,6 +187,24 @@ func openAICodexImagePolicy(model Model) ImagePolicy {
 		MaxImages:            openAIMaxRequestImages,
 		MaxRequestImageBytes: openAIMaxRequestImageBytes,
 	}
+}
+
+// peekScope reports the provider scope of the configured account without
+// refreshing or saving credentials, or "" when none is configured.
+func (c OpenAICodex) peekScope(ctx context.Context) string {
+	credentials := c.Credentials
+	if c.CredentialStore != nil {
+		record, err := c.CredentialStore.LoadOpenAICodexCredentials(ctx)
+		if err != nil {
+			return ""
+		}
+		credentials = record.Credentials
+	}
+	normalized, err := normalizeOpenAICodexCredentials(credentials)
+	if err != nil || normalized.AccountID == "" {
+		return ""
+	}
+	return openAICodexProviderScope(normalized.AccountID)
 }
 
 func openAICodexCredentialsConfigured(credentials OpenAICodexCredentials) bool {
@@ -258,7 +289,7 @@ func (m *openAICodexCredentialManager) resolveOwned(ctx context.Context) (OpenAI
 		m.current = credentials
 		if credentials.AccessToken == "" && credentials.RefreshToken == "" {
 			return OpenAICodexCredentials{}, codexCredentialFailure(
-				ErrorAuthentication, "OpenAI Codex credentials are not configured",
+				ErrorAuthentication, openAICodexCredentialsNotConfigured,
 			)
 		}
 		if !openAICodexNeedsRefresh(credentials, m.now()) {

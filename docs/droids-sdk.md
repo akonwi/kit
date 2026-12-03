@@ -225,7 +225,7 @@ Required fields:
 Callers resolve active and alternate models before passing them to Droids:
 
 ```go
-model, err := providers.Resolve("openai-codex/gpt-5.6-sol")
+model, err := providers.Resolve("openai-codex/gpt-6.1-sol")
 if err != nil {
     return err
 }
@@ -1416,6 +1416,17 @@ type Providers interface {
     RefreshModels(context.Context) error
 }
 ```
+
+`RefreshModels` fetches the models.dev catalog and, for `OpenAICodex`, the
+account's own model listing from the ChatGPT Codex service. Each provider then
+lists exactly what its catalog or listing lists, and models it stops listing
+keep resolving by their namespaced selector. `OpenAICodex.ModelCache` persists
+the account's listing across restarts. A listing failure leaves the provider's
+models in place and goes to `RegistryOptions.ModelListingFailure`; it never
+fails `RefreshModels`. A listing is only applied for the account it was
+fetched for, and `ResetProviderModels` returns a provider to its listing
+without an account when its credentials change. See
+[ADR 0082](./adrs/0082-list-each-codex-accounts-own-models.md).
 
 `ContextWindow` and any provider-specific input/output limits are required for
 a model that participates in automatic compaction. Providers may additionally
