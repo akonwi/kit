@@ -89,6 +89,12 @@ type namespace struct {
 	// attributed to the only call that could have caused it.
 	calls    map[uint64]caller
 	nextCall uint64
+	// progress routes progress notifications by token to the calls they
+	// belong to.
+	progress     map[string]*progressSink
+	nextProgress uint64
+	// now reads the clock for progress throttling; nil means time.Now.
+	now func() time.Time
 }
 
 // NewManager validates servers without connecting to them.
@@ -449,6 +455,7 @@ func (ns *namespace) connect(ctx context.Context) (*sdkmcp.ClientSession, error)
 			ns.toolGeneration++
 			ns.mu.Unlock()
 		},
+		ProgressNotificationHandler: ns.receiveProgress,
 	}
 	if ns.manager != nil && ns.manager.canAsk() {
 		options.Capabilities.Elicitation = &sdkmcp.ElicitationCapabilities{Form: &sdkmcp.FormElicitationCapabilities{}}
@@ -655,7 +662,13 @@ func (ns *namespace) call(ctx context.Context, name string, arguments map[string
 		arguments = map[string]any{}
 	}
 	defer ns.trackCall(ctx)()
-	result, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: name, Arguments: arguments})
+	params := &sdkmcp.CallToolParams{Name: name, Arguments: arguments}
+	token, untrack := ns.trackProgress(ctx)
+	defer untrack()
+	if token != "" {
+		params.SetProgressToken(token)
+	}
+	result, err := session.CallTool(ctx, params)
 	if err != nil {
 		if isConnectionError(err) && ns.invalidateSession(session) && errors.Is(err, ErrAuthenticationChanged) {
 			_ = closeSessionBounded(context.Background(), session)
