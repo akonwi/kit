@@ -58,7 +58,7 @@ jobs:
           cache: true
 
       # TypeScript plugin fixtures run under Bun; keep the version in step
-      # with .github/actions/setup-web.
+      # with .github/workflows/plugin-sdk.yml.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.14"

@@ -90,7 +90,6 @@ jobs:
             go.sum
             apps/cli/go.sum
       - uses: ./.github/actions/setup-ard
-      - uses: ./.github/actions/setup-web
       - name: Include and check a channel's Kit Server
         run: |
           set -euo pipefail
