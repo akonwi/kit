@@ -28,7 +28,7 @@ struct MarkdownTableSizingTests {
     | --- | --- | --- |
     | `kit/session/submit-message` params | `sessionId` required; no `idempotencyKey` | rejects `sessionId`; accepts `idempotencyKey` (ADR 0041) |
     | `kit/system/open-url` | platform opener | asks the session's attached clients (ADR 0049); rate limit `-32006` `rate_limited` |
-    | Web mode (`ui.toast.requested`, `activate_chrome_contribution`) | specified | the browser client is a session API client; plugins see none of this |
+    | Web mode (`ui.toast.requested`, `activate_chrome_contribution`) | specified | Kit has no web mode; plugins see none of this |
     """
 
     /// A lazy stack measures rows that are off screen outside the scroll
