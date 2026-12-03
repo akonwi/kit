@@ -3,63 +3,59 @@ package droids
 // OpenAI Codex is served through ChatGPT rather than the public OpenAI API.
 // Its model availability is account-dependent and is not represented by the
 // models.dev OpenAI API catalog, so this deliberately reviewed snapshot is not
-// changed by Providers.RefreshModels.
+// changed by Providers.RefreshModels. It follows the ChatGPT Codex models
+// endpoint for a reviewed Codex client version: reasoning levels are the
+// efforts the endpoint lists that Droids supports, and context windows are the
+// endpoint's defaults.
 
 const defaultOpenAICodexBaseURL = "https://chatgpt.com/backend-api"
 
+var (
+	openAICodexEfforts      = []string{"low", "medium", "high", "xhigh", "max"}
+	openAICodexLegacyEffort = []string{"low", "medium", "high", "xhigh"}
+)
+
+// builtinOpenAICodexModels are the models the provider lists.
 var builtinOpenAICodexModels = []Model{
-	{
-		ID: "gpt-5.3-codex-spark", Name: "GPT-5.3 Codex Spark",
-		Provider: "openai-codex", API: ModelAPIOpenAICodexResponses, BaseURL: defaultOpenAICodexBaseURL,
-		Reasoning: true, ReasoningLevels: []string{"none", "minimal", "low", "medium", "high", "xhigh"},
-		Input: []string{"text"}, ContextWindow: 128_000, MaxOutputTokens: 128_000, OutputLimitMode: OutputLimitProviderControlled,
-	},
-	{
-		ID: "gpt-5.4", Name: "GPT-5.4",
-		Provider: "openai-codex", API: ModelAPIOpenAICodexResponses, BaseURL: defaultOpenAICodexBaseURL,
-		Reasoning: true, ReasoningLevels: []string{"none", "minimal", "low", "medium", "high", "xhigh"},
-		Input: []string{"text", "image"}, ContextWindow: 272_000, MaxOutputTokens: 128_000, OutputLimitMode: OutputLimitProviderControlled,
-	},
-	{
-		ID: "gpt-5.4-mini", Name: "GPT-5.4 mini",
-		Provider: "openai-codex", API: ModelAPIOpenAICodexResponses, BaseURL: defaultOpenAICodexBaseURL,
-		Reasoning: true, ReasoningLevels: []string{"none", "minimal", "low", "medium", "high", "xhigh"},
-		Input: []string{"text", "image"}, ContextWindow: 272_000, MaxOutputTokens: 128_000, OutputLimitMode: OutputLimitProviderControlled,
-	},
-	{
-		ID: "gpt-5.5", Name: "GPT-5.5",
-		Provider: "openai-codex", API: ModelAPIOpenAICodexResponses, BaseURL: defaultOpenAICodexBaseURL,
-		Reasoning: true, ReasoningLevels: []string{"none", "minimal", "low", "medium", "high", "xhigh"},
-		Input: []string{"text", "image"}, ContextWindow: 272_000, MaxOutputTokens: 128_000, OutputLimitMode: OutputLimitProviderControlled,
-	},
-	{
-		ID: "gpt-5.6-luna", Name: "GPT-5.6 Luna",
-		Provider: "openai-codex", API: ModelAPIOpenAICodexResponses, BaseURL: defaultOpenAICodexBaseURL,
-		Reasoning: true, ReasoningLevels: []string{"none", "minimal", "low", "medium", "high", "xhigh", "max"},
-		Input: []string{"text", "image"}, ContextWindow: 272_000, MaxOutputTokens: 128_000, OutputLimitMode: OutputLimitProviderControlled,
-	},
-	{
-		ID: "gpt-5.6-sol", Name: "GPT-5.6 Sol",
-		Provider: "openai-codex", API: ModelAPIOpenAICodexResponses, BaseURL: defaultOpenAICodexBaseURL,
-		Reasoning: true, ReasoningLevels: []string{"none", "minimal", "low", "medium", "high", "xhigh", "max"},
-		Input: []string{"text", "image"}, ContextWindow: 272_000, MaxOutputTokens: 128_000, OutputLimitMode: OutputLimitProviderControlled,
-	},
-	{
-		ID: "gpt-5.6-terra", Name: "GPT-5.6 Terra",
-		Provider: "openai-codex", API: ModelAPIOpenAICodexResponses, BaseURL: defaultOpenAICodexBaseURL,
-		Reasoning: true, ReasoningLevels: []string{"none", "minimal", "low", "medium", "high", "xhigh", "max"},
-		Input: []string{"text", "image"}, ContextWindow: 272_000, MaxOutputTokens: 128_000, OutputLimitMode: OutputLimitProviderControlled,
-	},
-	{
-		ID: "gpt-6-astra", Name: "GPT-6 Astra",
-		Provider: "openai-codex", API: ModelAPIOpenAICodexResponses, BaseURL: defaultOpenAICodexBaseURL,
-		Reasoning: true, ReasoningLevels: []string{"low", "medium", "high", "xhigh", "max"},
-		Input: []string{"text", "image"}, ContextWindow: 272_000, MaxOutputTokens: 128_000, OutputLimitMode: OutputLimitProviderControlled,
-	},
+	openAICodexModel("gpt-6.2-sol", "GPT-6.2 Sol", 500_000, openAICodexEfforts, true),
+	openAICodexModel("gpt-6.2-astra", "GPT-6.2 Astra", 272_000, openAICodexEfforts, true),
+	openAICodexModel("gpt-6.1-terra", "GPT-6.1 Terra", 500_000, openAICodexEfforts, true),
+	openAICodexModel("gpt-6.1-sol", "GPT-6.1 Sol", 500_000, openAICodexEfforts, true),
+	openAICodexModel("gpt-6-astra", "GPT-6 Astra", 272_000, openAICodexEfforts, true),
+	openAICodexModel("gpt-6-sol", "GPT-6 Sol", 272_000, openAICodexEfforts, true),
+	openAICodexModel("gpt-6-luna", "GPT-6 Luna", 272_000, openAICodexEfforts, true),
+	openAICodexModel("gpt-5.6-luna", "GPT-5.6 Luna", 272_000, openAICodexEfforts, true),
 }
 
-// OpenAICodexModels returns a fresh copy of the reviewed OpenAI Codex model
-// catalog. Availability still depends on the authenticated ChatGPT account.
+// unlistedOpenAICodexModels are served but not listed: models the endpoint
+// hides, and models it no longer offers that sessions may still use. They
+// keep resolving and streaming under their namespaced selector, but new
+// choices accept only listed models.
+var unlistedOpenAICodexModels = []Model{
+	openAICodexModel("gpt-5.6-sol", "GPT-5.6 Sol", 272_000, openAICodexEfforts, true),
+	openAICodexModel("gpt-5.6-terra", "GPT-5.6 Terra", 272_000, openAICodexEfforts, true),
+	openAICodexModel("gpt-5.5", "GPT-5.5", 272_000, openAICodexLegacyEffort, true),
+	openAICodexModel("gpt-5.4", "GPT-5.4", 272_000, openAICodexLegacyEffort, true),
+	openAICodexModel("gpt-5.4-mini", "GPT-5.4 mini", 272_000, openAICodexLegacyEffort, true),
+	openAICodexModel("gpt-5.3-codex-spark", "GPT-5.3 Codex Spark", 128_000, openAICodexLegacyEffort, false),
+}
+
+func openAICodexModel(id, name string, contextWindow int, efforts []string, images bool) Model {
+	input := []string{"text"}
+	if images {
+		input = append(input, "image")
+	}
+	return Model{
+		ID: id, Name: name,
+		Provider: "openai-codex", API: ModelAPIOpenAICodexResponses, BaseURL: defaultOpenAICodexBaseURL,
+		Reasoning: true, ReasoningLevels: append([]string(nil), efforts...),
+		Input: input, ContextWindow: contextWindow, MaxOutputTokens: 128_000, OutputLimitMode: OutputLimitProviderControlled,
+	}
+}
+
+// OpenAICodexModels returns a fresh copy of the reviewed OpenAI Codex models
+// the provider lists. Availability still depends on the authenticated ChatGPT
+// account.
 func OpenAICodexModels() []Model {
 	models := make([]Model, len(builtinOpenAICodexModels))
 	for i, model := range builtinOpenAICodexModels {
@@ -68,7 +64,8 @@ func OpenAICodexModels() []Model {
 	return models
 }
 
-// OpenAICodexModel returns one model from the reviewed OpenAI Codex catalog.
+// OpenAICodexModel returns one listed model from the reviewed OpenAI Codex
+// catalog.
 func OpenAICodexModel(id string) (Model, bool) {
 	for _, model := range builtinOpenAICodexModels {
 		if model.ID == id {

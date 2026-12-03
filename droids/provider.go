@@ -198,9 +198,11 @@ func validateEntryImagePolicies(entry providerEntry) error {
 	if entry.imagePolicy == nil {
 		return fmt.Errorf("droids: provider %q does not declare an image policy", entry.id)
 	}
-	for _, model := range entry.models {
-		if err := validateModelImagePolicy(model, entry.imagePolicy(model)); err != nil {
-			return err
+	for _, served := range []map[string]Model{entry.models, entry.retired} {
+		for _, model := range served {
+			if err := validateModelImagePolicy(model, entry.imagePolicy(model)); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

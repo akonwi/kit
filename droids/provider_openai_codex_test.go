@@ -38,7 +38,7 @@ func TestOpenAICodexStreamsResponsesDialect(t *testing.T) {
 		_, _ = fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"sequence_number\":1,\"item_id\":\"msg_1\",\"output_index\":0,\"content_index\":0,\"delta\":\"Hello from Codex\"}\n\n")
 		_, _ = fmt.Fprint(w, "data: {\"type\":\"response.output_item.done\",\"sequence_number\":2,\"output_index\":0,\"item\":{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"phase\":\"final_answer\",\"content\":[{\"type\":\"output_text\",\"text\":\"Hello from Codex\",\"annotations\":[]}]}}\n\n")
 		// Codex may omit output here, so the provider must use output_item.done.
-		_, _ = fmt.Fprint(w, "data: {\"type\":\"response.completed\",\"sequence_number\":3,\"response\":{\"id\":\"resp_codex\",\"object\":\"response\",\"created_at\":1,\"model\":\"gpt-5.6-sol\",\"status\":\"completed\",\"usage\":{\"input_tokens\":10,\"input_tokens_details\":{\"cached_tokens\":4},\"output_tokens\":3,\"output_tokens_details\":{\"reasoning_tokens\":1},\"total_tokens\":13}}}\n\n")
+		_, _ = fmt.Fprint(w, "data: {\"type\":\"response.completed\",\"sequence_number\":3,\"response\":{\"id\":\"resp_codex\",\"object\":\"response\",\"created_at\":1,\"model\":\"gpt-6-sol\",\"status\":\"completed\",\"usage\":{\"input_tokens\":10,\"input_tokens_details\":{\"cached_tokens\":4},\"output_tokens\":3,\"output_tokens_details\":{\"reasoning_tokens\":1},\"total_tokens\":13}}}\n\n")
 	}))
 	defer server.Close()
 
@@ -54,7 +54,7 @@ func TestOpenAICodexStreamsResponsesDialect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, ok := providers.Model("openai-codex/gpt-5.6-sol")
+	model, ok := providers.Model("openai-codex/gpt-6-sol")
 	if !ok {
 		t.Fatal("Codex model did not resolve")
 	}
@@ -70,7 +70,7 @@ func TestOpenAICodexStreamsResponsesDialect(t *testing.T) {
 	})
 	stream := providers.Stream(context.Background(), model, Request{
 		Messages:     []Message{UserMessage{Content: []InputContent{TextInput{Text: "hello"}}}},
-		Reasoning:    "minimal",
+		Reasoning:    "low",
 		SystemPrompt: "Be concise.",
 		Tools:        []ToolSchema{batchTool.schema()},
 	})
@@ -97,7 +97,7 @@ func TestOpenAICodexStreamsResponsesDialect(t *testing.T) {
 		t.Fatalf("Codex headers = %#v", headers)
 	}
 	body := <-requestBody
-	if body["model"] != "gpt-5.6-sol" || body["store"] != false || body["stream"] != true || body["instructions"] != "Be concise." {
+	if body["model"] != "gpt-6-sol" || body["store"] != false || body["stream"] != true || body["instructions"] != "Be concise." {
 		t.Fatalf("request controls = %#v", body)
 	}
 	if _, sent := body["prompt_cache_options"]; sent {
@@ -128,7 +128,7 @@ func TestOpenAICodexRejectsExplicitMaxTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, _ := providers.Model("openai-codex/gpt-5.6-sol")
+	model, _ := providers.Model("openai-codex/gpt-6-sol")
 	stream := providers.Stream(context.Background(), model, Request{MaxTokens: 32})
 	for range stream.Events() {
 	}
@@ -143,7 +143,7 @@ func TestOpenAICodexRejectsExplicitMaxTokens(t *testing.T) {
 func TestOpenAICodexAcceptsResponseDoneDialect(t *testing.T) {
 	requests := make(chan map[string]any, 1)
 	server := newCodexResponsesServer(t, requests,
-		`{"type":"response.done","sequence_number":1,"response":{"id":"resp_done","model":"gpt-5.6-sol","status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"done","annotations":[]}]}],"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`,
+		`{"type":"response.done","sequence_number":1,"response":{"id":"resp_done","model":"gpt-6-sol","status":"completed","output":[{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"done","annotations":[]}]}],"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`,
 	)
 	defer server.Close()
 	providers, model := testOpenAICodexProvider(t, server)
@@ -199,7 +199,7 @@ func TestOpenAICodexRejectsCrossAccountTranscriptReplay(t *testing.T) {
 }
 
 func TestOpenAICodexRequestsSummaryAtProviderDefaultReasoning(t *testing.T) {
-	model, _ := OpenAICodexModel("gpt-5.6-sol")
+	model, _ := OpenAICodexModel("gpt-6-sol")
 	params, err := buildOpenAICodexResponseParams(model, Request{})
 	if err != nil {
 		t.Fatal(err)
@@ -222,7 +222,10 @@ func TestOpenAICodexRequestsSummaryAtProviderDefaultReasoning(t *testing.T) {
 }
 
 func TestOpenAICodexSendsExplicitNoneReasoning(t *testing.T) {
-	model, _ := OpenAICodexModel("gpt-5.6-sol")
+	model, _ := OpenAICodexModel("gpt-6-sol")
+	// No reviewed Codex model lists "none" today; the dialect still disables
+	// reasoning for a model that does.
+	model.ReasoningLevels = append([]string{"none"}, model.ReasoningLevels...)
 	params, err := buildOpenAICodexResponseParams(model, Request{Reasoning: "off"})
 	if err != nil {
 		t.Fatal(err)
@@ -258,7 +261,7 @@ func TestOpenAICodexDoesNotRetryModelRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, _ := providers.Model("openai-codex/gpt-5.6-sol")
+	model, _ := providers.Model("openai-codex/gpt-6-sol")
 	stream := providers.Stream(context.Background(), model, Request{})
 	for range stream.Events() {
 	}
@@ -271,7 +274,7 @@ func TestOpenAICodexRetainsAndReplaysToolItemID(t *testing.T) {
 	requests := make(chan map[string]any, 1)
 	server := newCodexResponsesServer(t, requests,
 		`{"type":"response.output_item.done","sequence_number":1,"output_index":0,"item":{"id":"fc_item_1","type":"function_call","call_id":"call_1","name":"lookup","arguments":"{\"q\":\"x\"}","status":"completed"}}`,
-		`{"type":"response.completed","sequence_number":2,"response":{"id":"resp_tool","model":"gpt-5.6-sol","status":"completed","usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`,
+		`{"type":"response.completed","sequence_number":2,"response":{"id":"resp_tool","model":"gpt-6-sol","status":"completed","usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`,
 	)
 	defer server.Close()
 	providers, model := testOpenAICodexProvider(t, server)
@@ -299,14 +302,14 @@ func TestOpenAICodexRetainsAndReplaysToolItemID(t *testing.T) {
 
 func TestOpenAIReplayDropsOpaqueSignaturesAcrossModels(t *testing.T) {
 	message := AssistantMessage{
-		Provider: "openai-codex", Model: "gpt-5.6-sol", StopReason: StopReasonToolUse,
+		Provider: "openai-codex", Model: "gpt-6-sol", StopReason: StopReasonToolUse,
 		Content: []AssistantContent{
 			ThinkingContent{Thinking: "reasoning", Signature: `{"id":"rs_1","type":"reasoning","encrypted_content":"secret"}`},
 			TextContent{Text: "text", Signature: `{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"text","annotations":[]}]}`},
 			ToolCall{ID: "call_1", Name: "lookup", Arguments: []byte(`{}`), Signature: "fc_item_1"},
 		},
 	}
-	target, _ := OpenAICodexModel("gpt-5.4")
+	target, _ := OpenAICodexModel("gpt-6-luna")
 	input, err := toOpenAIInputForModel([]Message{message}, target)
 	if err != nil {
 		t.Fatal(err)
@@ -327,7 +330,7 @@ func TestOpenAIReplayDropsOpaqueSignaturesAcrossModels(t *testing.T) {
 func TestOpenAICodexDirectCredentialsServeRepeatedCalls(t *testing.T) {
 	requests := make(chan map[string]any, 2)
 	server := newCodexResponsesServer(t, requests,
-		`{"type":"response.completed","sequence_number":1,"response":{"id":"resp","model":"gpt-5.6-sol","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`,
+		`{"type":"response.completed","sequence_number":1,"response":{"id":"resp","model":"gpt-6-sol","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`,
 	)
 	defer server.Close()
 	providers, err := NewProviders(OpenAICodex{
@@ -338,7 +341,7 @@ func TestOpenAICodexDirectCredentialsServeRepeatedCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, _ := providers.Model("openai-codex/gpt-5.6-sol")
+	model, _ := providers.Model("openai-codex/gpt-6-sol")
 	for range 2 {
 		stream := providers.Stream(context.Background(), model, Request{})
 		for range stream.Events() {
@@ -352,7 +355,7 @@ func TestOpenAICodexAutomaticallyRefreshesInMemory(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		requestHeaders <- request.Header.Clone()
 		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = fmt.Fprint(w, `data: {"type":"response.completed","sequence_number":1,"response":{"id":"resp","model":"gpt-5.6-sol","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`+"\n\n")
+		_, _ = fmt.Fprint(w, `data: {"type":"response.completed","sequence_number":1,"response":{"id":"resp","model":"gpt-6-sol","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`+"\n\n")
 	}))
 	defer server.Close()
 	fixedNow := time.Unix(1_800_000_000, 0)
@@ -378,7 +381,7 @@ func TestOpenAICodexAutomaticallyRefreshesInMemory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, _ := providers.Model("openai-codex/gpt-5.6-sol")
+	model, _ := providers.Model("openai-codex/gpt-6-sol")
 	for range 2 {
 		stream := providers.Stream(context.Background(), model, Request{})
 		for range stream.Events() {
@@ -652,7 +655,7 @@ func TestOpenAICodexRejectsRedirects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, _ := providers.Model("openai-codex/gpt-5.6-sol")
+	model, _ := providers.Model("openai-codex/gpt-6-sol")
 	stream := providers.Stream(context.Background(), model, Request{})
 	for range stream.Events() {
 	}
@@ -719,7 +722,7 @@ func TestOpenAICodexValidatesCredentialsAndContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, _ := providers.Model("openai-codex/gpt-5.6-sol")
+	model, _ := providers.Model("openai-codex/gpt-6-sol")
 	stream := providers.Stream(context.Background(), model, Request{})
 	for range stream.Events() {
 	}
@@ -734,7 +737,7 @@ func TestOpenAICodexValidatesCredentialsAndContent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		model, _ = providers.Model("openai-codex/gpt-5.6-sol")
+		model, _ = providers.Model("openai-codex/gpt-6-sol")
 		stream = providers.Stream(context.Background(), model, Request{})
 		for range stream.Events() {
 		}
@@ -752,7 +755,7 @@ func TestOpenAICodexValidatesCredentialsAndContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, _ = providers.Model("openai-codex/gpt-5.6-sol")
+	model, _ = providers.Model("openai-codex/gpt-6-sol")
 	stream = providers.Stream(context.Background(), model, Request{})
 	for range stream.Events() {
 	}
@@ -771,7 +774,7 @@ func TestOpenAICodexValidatesCredentialsAndContent(t *testing.T) {
 	if err := validateOpenAICodexContent(model, []Message{UserMessage{Content: []InputContent{NewFileInputData("doc.pdf", "application/pdf", []byte("pdf"))}}}); err == nil {
 		t.Fatal("non-image file was accepted")
 	}
-	spark, _ := OpenAICodexModel("gpt-5.3-codex-spark")
+	spark := testOpenAICodexServedModel(t, "gpt-5.3-codex-spark")
 	if err := validateOpenAICodexContent(spark, []Message{UserMessage{Content: []InputContent{NewFileInputData("", "image/png", []byte("image"))}}}); err == nil {
 		t.Fatal("image was accepted by text-only model")
 	}
@@ -804,7 +807,7 @@ func TestOpenAICodexRedactsCredentialStoreAndRefreshErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, _ := providers.Model("openai-codex/gpt-5.6-sol")
+	model, _ := providers.Model("openai-codex/gpt-6-sol")
 	stream := providers.Stream(context.Background(), model, Request{})
 	for range stream.Events() {
 	}
@@ -827,7 +830,7 @@ func TestOpenAICodexRedactsCredentialStoreAndRefreshErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, _ = providers.Model("openai-codex/gpt-5.6-sol")
+	model, _ = providers.Model("openai-codex/gpt-6-sol")
 	stream = providers.Stream(context.Background(), model, Request{})
 	for range stream.Events() {
 	}
@@ -907,7 +910,7 @@ func testOpenAICodexProvider(t *testing.T, server *httptest.Server) (Providers, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, ok := providers.Model("openai-codex/gpt-5.6-sol")
+	model, ok := providers.Model("openai-codex/gpt-6-sol")
 	if !ok {
 		t.Fatal("Codex test model did not resolve")
 	}
@@ -940,7 +943,7 @@ func newCodexResponsesServer(t *testing.T, requests chan<- map[string]any, event
 
 func TestOpenAICodexSerializesToolResultImages(t *testing.T) {
 	t.Parallel()
-	model, _ := OpenAICodexModel("gpt-5.6-sol")
+	model, _ := OpenAICodexModel("gpt-6-sol")
 	params, err := buildOpenAICodexResponseParams(model, Request{Messages: []Message{
 		ToolResultMessage{ToolCallID: "call_image", ToolName: "inspect_image", Content: []ResultContent{
 			TextContent{Text: "Image loaded for inspection."},
@@ -957,5 +960,87 @@ func TestOpenAICodexSerializesToolResultImages(t *testing.T) {
 	body := string(encoded)
 	if !strings.Contains(body, `"type":"input_image"`) || !strings.Contains(body, `"image_url":"data:image/png;base64,aW1hZ2U="`) {
 		t.Fatalf("Codex request omitted tool-result image: %s", body)
+	}
+}
+
+// testOpenAICodexServedModel returns a listed or unlisted reviewed Codex model.
+func testOpenAICodexServedModel(t *testing.T, id string) Model {
+	t.Helper()
+	for _, model := range append(append([]Model(nil), builtinOpenAICodexModels...), unlistedOpenAICodexModels...) {
+		if model.ID == id {
+			return cloneModel(model)
+		}
+	}
+	t.Fatalf("reviewed Codex model %q is missing", id)
+	return Model{}
+}
+
+func TestOpenAICodexListsReviewedModels(t *testing.T) {
+	providers, err := NewProviders(OpenAICodex{Credentials: staticCodexCredentials()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed []string
+	for _, model := range providers.Models() {
+		input := strings.Join(model.Input, "+")
+		listed = append(listed, fmt.Sprintf("%s %q %d %s %s", model.ID, model.Name, model.ContextWindow, input, strings.Join(model.ReasoningLevels, ",")))
+	}
+	want := []string{
+		`gpt-5.6-luna "GPT-5.6 Luna" 272000 text+image low,medium,high,xhigh,max`,
+		`gpt-6-astra "GPT-6 Astra" 272000 text+image low,medium,high,xhigh,max`,
+		`gpt-6-luna "GPT-6 Luna" 272000 text+image low,medium,high,xhigh,max`,
+		`gpt-6-sol "GPT-6 Sol" 272000 text+image low,medium,high,xhigh,max`,
+		`gpt-6.1-sol "GPT-6.1 Sol" 500000 text+image low,medium,high,xhigh,max`,
+		`gpt-6.1-terra "GPT-6.1 Terra" 500000 text+image low,medium,high,xhigh,max`,
+		`gpt-6.2-astra "GPT-6.2 Astra" 272000 text+image low,medium,high,xhigh,max`,
+		`gpt-6.2-sol "GPT-6.2 Sol" 500000 text+image low,medium,high,xhigh,max`,
+	}
+	if got := strings.Join(listed, "\n"); got != strings.Join(want, "\n") {
+		t.Fatalf("listed Codex models:\n%s\nwant:\n%s", got, strings.Join(want, "\n"))
+	}
+}
+
+func TestOpenAICodexServesUnlistedModels(t *testing.T) {
+	requests := make(chan map[string]any, 1)
+	server := newCodexResponsesServer(t, requests,
+		`{"type":"response.completed","sequence_number":1,"response":{"id":"resp","model":"gpt-5.4","status":"completed","output":[],"usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`,
+	)
+	defer server.Close()
+	providers, _ := testOpenAICodexProvider(t, server)
+	want := map[string]string{
+		"gpt-5.6-sol":         `"GPT-5.6 Sol" 272000 text+image low,medium,high,xhigh,max`,
+		"gpt-5.6-terra":       `"GPT-5.6 Terra" 272000 text+image low,medium,high,xhigh,max`,
+		"gpt-5.5":             `"GPT-5.5" 272000 text+image low,medium,high,xhigh`,
+		"gpt-5.4":             `"GPT-5.4" 272000 text+image low,medium,high,xhigh`,
+		"gpt-5.4-mini":        `"GPT-5.4 mini" 272000 text+image low,medium,high,xhigh`,
+		"gpt-5.3-codex-spark": `"GPT-5.3 Codex Spark" 128000 text low,medium,high,xhigh`,
+	}
+	for id, spec := range want {
+		if _, listed := providers.Model("openai-codex/" + id); listed {
+			t.Errorf("unlisted Codex model %q is listed", id)
+		}
+		model, err := providers.Resolve("openai-codex/" + id)
+		if err != nil {
+			t.Errorf("unlisted Codex model %q does not resolve: %v", id, err)
+			continue
+		}
+		got := fmt.Sprintf("%q %d %s %s", model.Name, model.ContextWindow, strings.Join(model.Input, "+"), strings.Join(model.ReasoningLevels, ","))
+		if got != spec {
+			t.Errorf("unlisted Codex model %q = %s, want %s", id, got, spec)
+		}
+	}
+
+	model, err := providers.Resolve("openai-codex/gpt-5.4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := providers.Stream(context.Background(), model, Request{Reasoning: "high"})
+	for range stream.Events() {
+	}
+	if got := stream.Result(); got.StopReason != StopReasonStop || got.ResponseID != "resp" {
+		t.Fatalf("unlisted model stream = %#v", got)
+	}
+	if body := <-requests; body["model"] != "gpt-5.4" || body["reasoning"].(map[string]any)["effort"] != "high" {
+		t.Fatalf("unlisted model request = %#v", body)
 	}
 }

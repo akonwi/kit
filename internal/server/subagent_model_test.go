@@ -23,15 +23,19 @@ func TestResolveSubagentModel(t *testing.T) {
 			available      []string
 			want           string
 		}{
-			{"ambiguous uses registration order", "gpt-5.6-sol", []string{"openai-codex", "openai"}, first},
-			{"skips unavailable", "gpt-5.6-sol", []string{"openai-codex"}, "openai-codex"},
+			{"ambiguous uses registration order", "gpt-6-sol", []string{"openai-codex", "openai"}, first},
+			{"skips unavailable", "gpt-6-sol", []string{"openai-codex"}, "openai-codex"},
 			{"skips nonmatching", "gpt-4o-mini", []string{"openai", "openai-codex"}, "openai"},
-			{"explicit openai", "openai/gpt-5.6-sol", []string{"openai", "openai-codex"}, "openai"},
-			{"explicit codex", "openai-codex/gpt-5.6-sol", []string{"openai", "openai-codex"}, "openai-codex"},
-			{"explicit unavailable never reroutes", "openai/gpt-5.6-sol", []string{"openai-codex"}, ""},
+			{"explicit openai", "openai/gpt-6-sol", []string{"openai", "openai-codex"}, "openai"},
+			{"explicit codex", "openai-codex/gpt-6-sol", []string{"openai", "openai-codex"}, "openai-codex"},
+			{"explicit unavailable never reroutes", "openai/gpt-6-sol", []string{"openai-codex"}, ""},
 			{"unknown model", "missing-model", []string{"openai", "openai-codex"}, ""},
-			{"unknown provider", "missing/gpt-5.6-sol", []string{"openai", "openai-codex"}, ""},
-			{"no available providers", "gpt-5.6-sol", nil, ""},
+			{"unknown provider", "missing/gpt-6-sol", []string{"openai", "openai-codex"}, ""},
+			{"no available providers", "gpt-6-sol", nil, ""},
+			// gpt-5.6-sol is listed by OpenAI and served unlisted by Codex.
+			{"bare unlisted model uses registration order", "gpt-5.6-sol", []string{"openai-codex", "openai"}, first},
+			{"bare unlisted model on its only available provider", "gpt-5.6-sol", []string{"openai-codex"}, "openai-codex"},
+			{"explicit unlisted model", "openai-codex/gpt-5.6-sol", []string{"openai", "openai-codex"}, "openai-codex"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				model, err := resolveSubagentModel(providers, tc.selector, tc.available)
@@ -46,7 +50,7 @@ func TestResolveSubagentModel(t *testing.T) {
 				}
 			})
 		}
-		if _, err := providers.Resolve("gpt-5.6-sol"); err == nil {
+		if _, err := providers.Resolve("gpt-6-sol"); err == nil {
 			t.Fatal("global resolution should still reject ambiguity")
 		}
 	}

@@ -243,14 +243,14 @@ func TestProviderAdaptersKeepTheReasonForRepresentativeRejections(t *testing.T) 
 		},
 		{
 			name: "OpenAI Codex unsupported model", status: http.StatusBadRequest,
-			body: `{"detail":"The 'gpt-5.6-sol' model is not supported when using Codex with a ChatGPT account."}`,
+			body: `{"detail":"The 'gpt-6.2-sol' model is not supported when using Codex with a ChatGPT account."}`,
 			build: func(server *httptest.Server) (Providers, string) {
 				providers, _ := NewProviders(OpenAICodex{Credentials: staticCodexCredentials(), HTTPClient: server.Client(),
 					responsesBaseURL: server.URL + "/backend-api/codex"})
-				return providers, "openai-codex/gpt-5.6-sol"
+				return providers, "openai-codex/gpt-6.2-sol"
 			},
 			want: providerRejection{kind: ProviderInvalidRequest, status: 400,
-				detail: "The 'gpt-5.6-sol' model is not supported when using Codex with a ChatGPT account."},
+				detail: "The 'gpt-6.2-sol' model is not supported when using Codex with a ChatGPT account."},
 		},
 		{
 			name: "OpenCode Go image rejection", status: http.StatusBadRequest,

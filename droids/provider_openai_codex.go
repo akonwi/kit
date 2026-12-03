@@ -129,6 +129,10 @@ func (c OpenAICodex) build() (providerEntry, error) {
 	for _, model := range builtinOpenAICodexModels {
 		models[model.ID] = cloneModel(model)
 	}
+	unlisted := make(map[string]Model, len(unlistedOpenAICodexModels))
+	for _, model := range unlistedOpenAICodexModels {
+		unlisted[model.ID] = cloneModel(model)
+	}
 	credentials := &openAICodexCredentialManager{
 		current:   c.Credentials,
 		loaded:    hasCredentials,
@@ -146,6 +150,7 @@ func (c OpenAICodex) build() (providerEntry, error) {
 	return providerEntry{
 		id:              "openai-codex",
 		models:          models,
+		retired:         unlisted,
 		canonicalModels: true,
 		stream:          impl.stream,
 		validateReplay:  impl.validateReplay,
@@ -553,14 +558,9 @@ func buildOpenAICodexResponseParams(model Model, req Request) (responses.Respons
 	params.ToolChoice.OfToolChoiceMode = param.NewOpt(responses.ToolChoiceOptionsAuto)
 	params.Text.Verbosity = responses.ResponseTextConfigVerbosityLow
 
-	// The ChatGPT Codex dialect maps Droids' smallest explicit effort to low.
-	switch req.Reasoning {
-	case "none", "off":
+	if req.Reasoning == "none" || req.Reasoning == "off" {
 		params.Reasoning.Effort = shared.ReasoningEffortNone
 		params.Reasoning.Summary = ""
-	case "minimal":
-		params.Reasoning.Effort = shared.ReasoningEffortLow
-		params.Reasoning.Summary = shared.ReasoningSummaryAuto
 	}
 	// Codex catalog policies remain unspecified until endpoint support is verified.
 	applyOpenAITemperaturePolicy(model, &params, params.Reasoning.Effort)

@@ -36,6 +36,7 @@ func TestSessionDefaultsChooseAModel(t *testing.T) {
 		{Provider: "anthropic", ID: "claude-sonnet-4-6"},
 		{Provider: "openai-codex", ID: "gpt-5.5"},
 	}}
+	withCodexDefault := catalogProviders{models: append([]droids.Model{{Provider: "openai-codex", ID: "gpt-6.1-sol"}}, catalog.models...)}
 	for _, test := range []struct {
 		name       string
 		configured string
@@ -58,6 +59,10 @@ func TestSessionDefaultsChooseAModel(t *testing.T) {
 		if got, err := defaults.model(t.Context()); err != nil || got != test.want {
 			t.Errorf("%s: model() = %q, %v; want %q", test.name, got, err, test.want)
 		}
+	}
+	codex := sessionDefaults{providers: withCodexDefault, availableProviders: func(context.Context) []string { return []string{"anthropic", "openai-codex"} }}
+	if got, err := codex.model(t.Context()); err != nil || got != "openai-codex/gpt-6.1-sol" {
+		t.Errorf("Codex fallback: model() = %q, %v; want openai-codex/gpt-6.1-sol", got, err)
 	}
 
 	none := sessionDefaults{providers: catalog, availableProviders: func(context.Context) []string { return nil }}

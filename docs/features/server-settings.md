@@ -32,9 +32,10 @@ A request to create a session may leave out its model and thinking level, and
 `kit` and `kit -p` do when `--model` and `--thinking` aren't given. The server
 then uses:
 
-- **Model:** `defaultModel` when its provider has credentials, otherwise the
-  first of `openai-codex/gpt-5.6-sol`, `openai/gpt-5.6-sol`, and
-  `anthropic/claude-sonnet-4-6` with credentials, otherwise another model of
+- **Model:** `defaultModel` when the catalog lists it and its provider has
+  credentials, otherwise the first of `openai-codex/gpt-6.1-sol`,
+  `openai/gpt-5.6-sol`, and `anthropic/claude-sonnet-4-6` with credentials,
+  otherwise another model of
   the first of those providers with credentials, otherwise the first model in
   the [catalog](model-catalog.md) with credentials. With no credentials at all, creation fails
   with "no model is available; log in to a provider".

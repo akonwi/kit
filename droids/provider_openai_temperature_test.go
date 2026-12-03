@@ -65,18 +65,21 @@ func TestCustomOpenAITemperatureBehaviorUnchanged(t *testing.T) {
 	assertSerializedTemperature(t, params, temperature, true)
 }
 
-func TestCodexTemperaturePolicyAfterNormalization(t *testing.T) {
-	model, _ := OpenAICodexModel("gpt-5.4")
+func TestCodexTemperaturePolicyFollowsFinalEffort(t *testing.T) {
+	model, _ := OpenAICodexModel("gpt-6-sol")
 	model.TemperaturePolicy = TemperatureReasoningOff
+	model.ReasoningLevels = append([]string{"none"}, model.ReasoningLevels...)
 	temperature := temperaturePointer(0.7)
-	params, err := buildOpenAICodexResponseParams(model, Request{Reasoning: "minimal", Temperature: temperature})
+	params, err := buildOpenAICodexResponseParams(model, Request{Reasoning: "low", Temperature: temperature})
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertSerializedTemperature(t, params, temperature, false)
-	if string(params.Reasoning.Effort) != "low" {
-		t.Fatal("expected final low effort")
+	params, err = buildOpenAICodexResponseParams(model, Request{Reasoning: "off", Temperature: temperature})
+	if err != nil {
+		t.Fatal(err)
 	}
+	assertSerializedTemperature(t, params, temperature, true)
 }
 
 func temperaturePointer(value float64) *float64 { return &value }

@@ -41,7 +41,7 @@ func TestProvidersFromEnvironmentIncludesOpenAICodex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, ok := providers.Model("openai-codex/gpt-5.6-sol")
+	model, ok := providers.Model("openai-codex/gpt-6.1-sol")
 	if !ok || model.Provider != "openai-codex" {
 		t.Fatalf("Codex model = %#v, %v", model, ok)
 	}
@@ -75,7 +75,7 @@ func TestProvidersFromEnvironmentUsesCredentialStoreByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := providers.Model("openai-codex/gpt-5.6-sol"); !ok {
+	if _, ok := providers.Model("openai-codex/gpt-6.1-sol"); !ok {
 		t.Fatal("stored-credential Codex provider was not registered")
 	}
 	for _, providerID := range []string{auth.OpenAIProviderID, auth.AnthropicProviderID, auth.OpenCodeProviderID, auth.OpenCodeGoProviderID, auth.OpenAICodexProviderID} {

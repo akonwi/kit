@@ -47,7 +47,7 @@ func TestLiveOpenAICodexResponses(t *testing.T) {
 	}
 	modelID := os.Getenv("OPENAI_CODEX_MODEL")
 	if modelID == "" {
-		modelID = "gpt-5.6-sol"
+		modelID = "gpt-6.1-sol"
 	}
 	providers, err := NewProviders(OpenAICodex{
 		Originator: "droids-live-test",

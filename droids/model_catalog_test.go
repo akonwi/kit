@@ -88,9 +88,9 @@ func TestProvidersStreamUsesCanonicalProviderModel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, ok := providers.Model("openai-codex/gpt-5.6-sol")
+	model, ok := providers.Model("openai-codex/gpt-6-sol")
 	if !ok {
-		t.Fatal("gpt-5.6-sol missing")
+		t.Fatal("gpt-6-sol missing")
 	}
 	forged := model
 	forged.MaxOutputTokens = 1_000_000
@@ -125,10 +125,10 @@ func TestOpenAICodexModelsRequireNamespaceWhenAmbiguous(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := providers.Model("gpt-5.4"); ok {
+	if _, ok := providers.Model("gpt-6-sol"); ok {
 		t.Fatal("ambiguous OpenAI/Codex model resolved without a namespace")
 	}
-	if model, ok := providers.Model("openai-codex/gpt-5.4"); !ok || model.API != ModelAPIOpenAICodexResponses {
+	if model, ok := providers.Model("openai-codex/gpt-6-sol"); !ok || model.API != ModelAPIOpenAICodexResponses {
 		t.Fatalf("namespaced Codex model = %#v, %v", model, ok)
 	}
 }

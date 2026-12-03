@@ -5,6 +5,24 @@ for new sessions, and in settings. OpenAI, Anthropic, Google Gemini, OpenCode Ze
 Go models come from [models.dev](https://models.dev/api.json). OpenAI Codex
 models are built in and don't change between releases.
 
+## OpenAI Codex models
+
+The built-in Codex models follow what the ChatGPT Codex service offers. Their
+thinking levels are the reasoning efforts the service lists for each model, and
+their context windows are the service's defaults. Which models a ChatGPT plan
+includes varies, and the list is the same for every account, so a model the
+account's plan doesn't include fails its first request with the service's
+reason, such as "The 'gpt-6.2-sol' model is not supported when using Codex
+with a ChatGPT account."
+
+Models the service hides or no longer offers aren't listed and behave like
+[retired models](#what-a-refresh-changes): sessions, subagents, and a
+compaction model that already use one keep working, but a default model that
+names one falls back as described in
+[server settings](server-settings.md#new-sessions). A session whose saved
+thinking level its model doesn't offer opens at the lowest level the model
+offers and reports the change.
+
 ## Where the catalog comes from
 
 When the server starts, each models.dev provider lists the models of the
