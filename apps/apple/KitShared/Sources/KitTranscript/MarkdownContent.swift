@@ -17,6 +17,24 @@ public struct MarkdownContent: Sendable {
         case list([Item])
         case table(TableContent)
         case rule
+        /// A file's front matter, read as properties. Only
+        /// `init(file:)` makes one.
+        case properties([Property])
+    }
+
+    /// A front matter property as a file's preview shows it: its key, and
+    /// its value's text, which for a nested map is its YAML lines.
+    public struct Property: Equatable, Sendable {
+        public let key: AttributedString
+        public let value: AttributedString
+        /// Whether the value is YAML lines, shown in a monospaced font.
+        public let raw: Bool
+
+        public init(key: AttributedString, value: AttributedString, raw: Bool) {
+            self.key = key
+            self.value = value
+            self.raw = raw
+        }
     }
 
     public struct Item: Equatable, Sendable {
@@ -62,6 +80,37 @@ public struct MarkdownContent: Sendable {
         }
         // A diagram whose fence hasn't closed, as while streaming, shows its source.
         blocks = Self.endsInsideFence(source) ? Self.openingTrailingDiagram(parsed) : parsed
+        self.lines = lines
+    }
+
+    /// A whole Markdown file, which may open with front matter
+    /// (`FrontMatter`). Its properties are the first block, or its source a
+    /// yaml code block when they can't be read; empty, it shows nothing.
+    /// Either spans lines 1 through the closing fence, and the blocks after
+    /// it keep their lines. A message, read by `init(source:)`, never has
+    /// front matter.
+    public init(file source: String) {
+        guard let matter = FrontMatter.read(source) else {
+            self.init(source: source)
+            return
+        }
+        let rest = MarkdownContent(source: FrontMatter.blanking(source, through: matter.endLine))
+        let first: [Block]
+        switch matter.kind {
+        case .properties(let properties):
+            first = [.properties(properties.map { property in
+                let raw = if case .raw = property.value { true } else { false }
+                return Property(key: AttributedString(property.key), value: AttributedString(property.value.shown), raw: raw)
+            })]
+        case .source: first = [.code("yaml", matter.source + "\n")]
+        case .empty: first = []
+        }
+        self.init(blocks: first + rest.blocks,
+                  lines: Array(repeating: 1...matter.endLine, count: first.count) + rest.lines)
+    }
+
+    private init(blocks: [Block], lines: [ClosedRange<Int>?]) {
+        self.blocks = blocks
         self.lines = lines
     }
 
@@ -420,10 +469,13 @@ public final class MarkdownContentCache {
         public init(_ content: MarkdownContent) { self.content = content }
     }
     private let entries = NSCache<NSString, Entry>()
+    private let files = NSCache<NSString, Entry>()
 
     private init() {
         entries.countLimit = 64
         entries.totalCostLimit = 8 * 1024 * 1024
+        files.countLimit = 8
+        files.totalCostLimit = 8 * 1024 * 1024
     }
 
     public func content(for source: String) -> MarkdownContent {
@@ -431,6 +483,14 @@ public final class MarkdownContentCache {
         if let entry = entries.object(forKey: key) { return entry.content }
         let content = MarkdownContent(source: source)
         entries.setObject(Entry(content), forKey: key, cost: source.utf8.count)
+        return content
+    }
+
+    /// A whole file's content, read with its front matter (`init(file:)`).
+    public func content(forFile source: String) -> MarkdownContent {
+        if let entry = files.object(forKey: source as NSString) { return entry.content }
+        let content = MarkdownContent(file: source)
+        files.setObject(Entry(content), forKey: source as NSString, cost: source.utf8.count)
         return content
     }
 }

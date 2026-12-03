@@ -19,6 +19,8 @@ enum MessageText {
             case .list(let items): items.map { $0.marker + " " + render($0.blocks) }.joined(separator: "\n")
             case .table(let table): ([table.header] + table.rows).map { $0.map { String($0.characters) }.joined(separator: "\t") }.joined(separator: "\n")
             case .rule: "—"
+            case .properties(let properties):
+                properties.map { String($0.key.characters) + ": " + String($0.value.characters) }.joined(separator: "\n")
             }
         }.joined(separator: "\n\n")
     }

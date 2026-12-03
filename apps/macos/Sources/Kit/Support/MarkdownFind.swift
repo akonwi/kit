@@ -26,9 +26,10 @@ extension EnvironmentValues {
 
 /// What a rendered Markdown file's find bar searches, and how it marks what
 /// it found. Each row shows texts in reading order (its paragraphs,
-/// headings, list items, quotes, callouts, table cells, and code blocks),
-/// each a piece of its own, so no match spans two. Diagrams, data figures,
-/// and diff fences draw rather than show their text, so aren't searched.
+/// headings, list items, quotes, callouts, table cells, front matter's keys
+/// and values, and code blocks), each a piece of its own, so no match spans
+/// two. Diagrams, data figures, and diff fences draw rather than show their
+/// text, so aren't searched.
 enum MarkdownFind {
     /// The pieces of every row, and where each row's start.
     struct Index: Equatable, Sendable {
@@ -142,6 +143,13 @@ enum MarkdownFind {
             let header = table.header.map { cell in var cell = cell; text(&cell); return cell }
             let rows = table.rows.map { row in row.map { cell in var cell = cell; text(&cell); return cell } }
             return .table(.init(alignments: table.alignments, header: header, rows: rows))
+        case .properties(let properties):
+            return .properties(properties.map { property in
+                var key = property.key, value = property.value
+                text(&key)
+                text(&value)
+                return MarkdownContent.Property(key: key, value: value, raw: property.raw)
+            })
         case .mermaid, .figure, .rule:
             return block
         }

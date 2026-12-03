@@ -61,9 +61,10 @@ enum FindMarks {
 
 /// What a rendered Markdown file's find bar searches: the texts its blocks
 /// show, in reading order (paragraphs, headings, list items, quotes,
-/// callouts, table cells, and code), each a piece of its own, so no match
-/// spans two. Diagrams and data figures draw rather than show their text,
-/// so aren't searched. A diff fence shows as code here, so it is.
+/// callouts, table cells, front matter's keys and values, and code), each a
+/// piece of its own, so no match spans two. Diagrams and data figures draw
+/// rather than show their text, so aren't searched. A diff fence shows as
+/// code here, so it is.
 enum MarkdownFind {
     /// The pieces of `blocks`, and the index of each top-level block's first
     /// piece, with one past the last block's last.
@@ -88,6 +89,8 @@ enum MarkdownFind {
         case .list(let items): items.flatMap { $0.blocks.flatMap(pieces(of:)) }
         case .table(let table):
             table.header.map { String($0.characters) } + table.rows.flatMap { $0.map { String($0.characters) } }
+        case .properties(let properties):
+            properties.flatMap { [String($0.key.characters), String($0.value.characters)] }
         }
     }
 
@@ -121,6 +124,11 @@ enum MarkdownFind {
             let header = table.header.map(text)
             let rows = table.rows.map { $0.map(text) }
             return .table(.init(alignments: table.alignments, header: header, rows: rows))
+        case .properties(let properties):
+            return .properties(properties.map { property in
+                let key = text(property.key)
+                return MarkdownContent.Property(key: key, value: text(property.value), raw: property.raw)
+            })
         }
     }
 
