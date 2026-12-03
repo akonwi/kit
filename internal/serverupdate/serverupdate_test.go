@@ -437,15 +437,27 @@ func TestTheNextVersionSpeaksThisKitsProtocolWhenItIsThisKit(t *testing.T) {
 }
 
 func TestAFeedThatCantBeReadOffersNothing(t *testing.T) {
-	for name, feed := range map[string]string{"missing": "", "malformed": `{"servers":`} {
+	for _, name := range []string{"missing", "malformed", "unreachable"} {
 		t.Run(name, func(t *testing.T) {
 			paths := testHome(t)
 			installVersion(t, paths, "0.71.0", "53", true)
 			w := newWorld(t)
-			w.feed = feed
-			result := w.updater(paths).Run(context.Background(), Options{}, nil)
-			if result.Outcome != FeedUnavailable || result.Err == nil {
-				t.Fatalf("Run = %+v", result)
+			w.publish("0.71.1", "53")
+			updater := w.updater(paths)
+			switch name {
+			case "malformed":
+				w.feed = `{"servers":`
+			case "unreachable":
+				w.server.Close()
+			}
+			for _, options := range []Options{{CheckOnly: true}, {}} {
+				result := updater.Run(context.Background(), options, nil)
+				if result.Outcome != FeedUnavailable || result.Err == nil || result.Next != "0.71.0" || result.Protocol != 53 {
+					t.Fatalf("Run(%+v) = %+v", options, result)
+				}
+			}
+			if got := describeHome(t, paths); got != "0.71.0 -" || len(w.downloads) != 0 {
+				t.Fatalf("home = %s, downloads %q", got, w.downloads)
 			}
 		})
 	}

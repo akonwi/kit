@@ -111,7 +111,8 @@ installed copy carries no quarantine flag.
 It never installs a version older than the one waiting or running, or one on
 another session protocol: a release on a newer protocol comes with a newer
 Kit for Mac, and `kit server update` says so. One update of a home runs at a
-time; another reports that one is in progress. `--json` prints one JSON
+time; another reports that one is in progress. When the feed can't be read,
+it says so, exits 1, and changes nothing. `--json` prints one JSON
 object per line, progress and then the outcome, for Kit for Mac.
 
 ## `kit update`

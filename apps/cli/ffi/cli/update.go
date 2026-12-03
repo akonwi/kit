@@ -172,10 +172,20 @@ func (u updater) runServerUpdate(ctx context.Context, options updateOptions, std
 	}
 	answers := bufio.NewReader(u.stdin)
 	check := u.serverUpdate(ctx, serverupdate.Options{CheckOnly: true}, nil)
+	next, ok := selfupdate.ParseVersion(check.Next)
+	if check.Outcome == serverupdate.FeedUnavailable {
+		// Nothing is installed; a version already waiting can still run.
+		fmt.Fprintf(stderr, "kit: couldn't check for a Kit Server update: %v\n", check.Err)
+		if ok && ctx.Err() == nil {
+			if code := u.offerRestart(ctx, options, launcher, next, answers, stdout, stderr); code != 0 {
+				return code
+			}
+		}
+		return interrupted(ctx, 1)
+	}
 	if code, done := u.reportServerCheck(ctx, check, stdout, stderr); done {
 		return code
 	}
-	next, ok := selfupdate.ParseVersion(check.Next)
 	if !ok {
 		fmt.Fprintf(stderr, "kit: this Kit home's Kit Server %s isn't a release\n", check.Next)
 		return 1

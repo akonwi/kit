@@ -542,3 +542,42 @@ test fn interruption_counts_the_sessions_a_restart_interrupts() Void!Str {
     updates::interruption(-1),
   )
 }
+
+test fn a_failed_check_offers_nothing_and_keeps_an_offer() Void!Str {
+  // A Kit Server's check fails while its feed is missing or unreachable;
+  // the footer stays as it was and nothing installs.
+  let updater = updates::custom(
+    updates::Effects{
+      check: fn(ctx: context::Context) updatebridge::Update!Error {
+        match errors::New("read the Kit Server feed: https://akonwi.io/kit/server.json responded 404 Not Found") {
+          err(reason) => Result::err(reason),
+          ok => Result::ok(updatebridge::Update{}),
+        }
+      },
+      install: fn(ctx: context::Context, chosen: updatebridge::Update, progress: fn(Int)) Void!Error {
+        Result::ok(())
+      },
+      inspect: fn(ctx: context::Context, installed: Str) updates::Finish {
+        local_finish(0)
+      },
+      wait: fn(ctx: context::Context, milliseconds: Int) Bool {
+        false
+      },
+      spawn: fn(work: fn()) {
+        work()
+      },
+    },
+    true,
+  )
+  updater.bind(immediate, lifetime())
+  try testing::assert(updater.stage == updates::Stage::idle and not updater.shown(), "nothing is offered")
+  updater.checked(Result::ok(release()))
+  match errors::New("offline") {
+    err(reason) => updater.checked(Result::err(reason)),
+    ok => (),
+  }
+  testing::assert(
+    updater.stage == updates::Stage::available and updater.update.Version == "0.49.0",
+    "a failed check keeps the offer",
+  )
+}

@@ -168,6 +168,45 @@ func TestUpdateOfAnUpToDateKitServerStillOffersToRestartOntoAWaitingVersion(t *t
 	}
 }
 
+func TestUpdateOfAKitServerWithoutItsFeedSaysSoAndChangesNothing(t *testing.T) {
+	// As before the feed is published, or offline: the check fails plainly,
+	// nothing installs, and a version Kit for Mac left waiting can still run.
+	fake := &fakeUpdate{
+		running: true, server: localServer{Version: "0.48.0", Active: 0}, managed: &bundled,
+		serverResults: []serverupdate.Result{{
+			Outcome: serverupdate.FeedUnavailable, Next: "0.48.1", Protocol: 52,
+			Err: errors.New("read the Kit Server feed: https://akonwi.io/kit/server.json responded 404 Not Found"),
+		}},
+	}
+	var stdout, stderr bytes.Buffer
+	code := fake.updater("0.48.0", "", false).run(context.Background(), updateOptions{Yes: true}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	if want := "kit: couldn't check for a Kit Server update: read the Kit Server feed: https://akonwi.io/kit/server.json responded 404 Not Found\n"; stderr.String() != want {
+		t.Fatalf("stderr = %q, want %q", stderr.String(), want)
+	}
+	const want = "\nThe local server still runs 0.48.0. No sessions are working, so restarting it interrupts nothing.\n" +
+		"server restarted\n"
+	if stdout.String() != want {
+		t.Fatalf("stdout =\n%s\nwant\n%s", stdout.String(), want)
+	}
+	if !slices.Equal(fake.serverOptions, []serverupdate.Options{{CheckOnly: true}}) || fake.installed {
+		t.Fatalf("server updates %+v, kit installed %v; want one check and nothing installed", fake.serverOptions, fake.installed)
+	}
+	// Up to date with its server, it only reports the failed check.
+	fake = &fakeUpdate{
+		running: true, server: localServer{Version: "0.48.1"}, managed: &bundled,
+		serverResults: []serverupdate.Result{{Outcome: serverupdate.FeedUnavailable, Next: "0.48.1", Err: errors.New("offline")}},
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := fake.updater("0.48.0", "", false).run(context.Background(), updateOptions{}, &stdout, &stderr); code != 1 ||
+		stdout.Len() != 0 || stderr.String() != "kit: couldn't check for a Kit Server update: offline\n" || fake.restarted {
+		t.Fatalf("exit %d, stdout %q, stderr %q, restarted %v", code, stdout.String(), stderr.String(), fake.restarted)
+	}
+}
+
 func TestUpdateOfAKitServerAsksOrFails(t *testing.T) {
 	available := serverupdate.Result{Outcome: serverupdate.Available, Next: "0.48.0", Version: "0.48.1", Tag: "v0.48.1"}
 	for _, c := range []struct {
@@ -180,7 +219,6 @@ func TestUpdateOfAKitServerAsksOrFails(t *testing.T) {
 	}{
 		{"unattended", []serverupdate.Result{available}, "", 2, "kit: kit update asks before installing; run it in a terminal or pass --yes\n", 1},
 		{"declined", []serverupdate.Result{available}, "n\n", 0, "", 1},
-		{"feed unavailable", []serverupdate.Result{{Outcome: serverupdate.FeedUnavailable, Err: errors.New("offline")}}, "", 1, "kit: check for updates: offline\n", 1},
 		{"in progress", []serverupdate.Result{{Outcome: serverupdate.InProgress}}, "", 1, "kit: another update of this Kit home's Kit Server is in progress\n", 1},
 		{"install fails", []serverupdate.Result{available, {Outcome: serverupdate.Failed, Err: errors.New("bad signature")}}, "y\n", 1, "kit: update failed: bad signature\n", 2},
 	} {
