@@ -6,9 +6,11 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/akonwi/kit/droids"
 	"github.com/akonwi/kit/droids/mcp"
+	"github.com/akonwi/kit/internal/identifier"
 )
 
 const maxRedirectURIBytes = 2 << 10
@@ -33,8 +35,27 @@ func mcpAsker(interactions *sessionInteractions) mcp.Asker {
 		if question.Kind == droids.QuestionAuthorize && (!validAuthorizationURL(question.URL) || !validRedirectURI(question.RedirectURI)) {
 			return droids.Settlement{}, fmt.Errorf("%w: authorization request is invalid", ErrInvalidInput)
 		}
+		// A server writes the question, so it is checked as the session will
+		// show it before the droid records it: an interaction the session
+		// can't project would keep the session from loading.
+		if err := validateMCPQuestion(call, question); err != nil {
+			return droids.Settlement{}, err
+		}
 		return interactions.ask(ctx, question, droids.AskOptions{Call: &call})
 	}
+}
+
+// validateMCPQuestion checks question as the interaction request it becomes
+// on call.
+func validateMCPQuestion(call droids.ToolContext, question droids.Question) error {
+	id, err := identifier.New("interaction_")
+	if err != nil {
+		return err
+	}
+	return validateInteractionRequest(projectDroidInteraction("session", droids.Interaction{
+		ID: droids.InteractionID(id), TurnID: call.TurnID, ToolCallID: call.ToolCallID,
+		Question: question, CreatedAt: time.Now().UTC(),
+	}))
 }
 
 // validAuthorizationURL accepts an absolute https page.

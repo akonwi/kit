@@ -157,18 +157,26 @@ func TestMCPAuthorizationIsAQuestionOnTheToolCall(t *testing.T) {
 }
 
 // An MCP server's question, such as an elicitation, is asked on the tool
-// call like any other, and an invalid authorization is refused unasked.
+// call like any other. An invalid authorization, or a question the session
+// couldn't show, is refused unasked.
 func TestMCPServerQuestionsAreAskedOnTheToolCall(t *testing.T) {
 	type outcome struct {
 		settlement droids.Settlement
 		err        error
 	}
-	results := make(chan outcome, 2)
+	results := make(chan outcome, 3)
 	harness := &interactionHarness{}
 	harness = newInteractionHarness(t, func(ctx context.Context, call droids.ToolContext) string {
 		invalid := testAuthorizationQuestion()
 		invalid.URL = "http://auth.example.com/authorize"
 		settlement, err := mcpAsker(harness.interactions)(ctx, call, invalid)
+		results <- outcome{settlement, err}
+		// droids accepts any option IDs; the session names options its own way.
+		settlement, err = mcpAsker(harness.interactions)(ctx, call, droids.Question{
+			Kind: droids.QuestionGuided, Title: "The booking MCP server asks", Questions: []droids.GuidedQuestion{{
+				ID: "time", Prompt: "Time", Kind: droids.GuidedSelect, Options: []droids.Option{{ID: "1", Label: "6 pm", Value: "18"}},
+			}},
+		})
 		results <- outcome{settlement, err}
 		settlement, err = mcpAsker(harness.interactions)(ctx, call, droids.Question{
 			Kind: droids.QuestionConfirm, Title: "The booking MCP server asks", Detail: "Book a table outside?",
@@ -178,10 +186,17 @@ func TestMCPServerQuestionsAreAskedOnTheToolCall(t *testing.T) {
 	}, nil)
 
 	handle := harness.prompt(t, "book", false)
-	pending := harness.waitPending(t)
-	if got := <-results; !errors.Is(got.err, ErrInvalidInput) {
-		t.Fatalf("invalid authorization = %#v, %v", got.settlement, got.err)
+	for _, refused := range []string{"invalid authorization", "unshowable question"} {
+		select {
+		case got := <-results:
+			if !errors.Is(got.err, ErrInvalidInput) {
+				t.Fatalf("%s = %#v, %v", refused, got.settlement, got.err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s was asked", refused)
+		}
 	}
+	pending := harness.waitPending(t)
 	want := InteractionRequest{ID: pending.ID, SessionID: interactionTestSession, RunID: string(handle.TurnID()), ToolCallID: pending.ToolCallID,
 		Kind: InteractionConfirm, Title: "The booking MCP server asks", Detail: "Book a table outside?", CreatedAt: pending.CreatedAt}
 	if pending.ToolCallID == "" || !reflect.DeepEqual(pending, want) {

@@ -3,6 +3,8 @@ package mcp
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -141,6 +143,11 @@ func (ns *namespace) elicit(ctx context.Context, request *sdkmcp.ElicitRequest) 
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return nil, ctxErr
+			}
+			// The asker refuses a question it can't show; a call that
+			// returned meanwhile has no result left to note it in.
+			if !errors.Is(err, ErrNoAsker) {
+				note("The %s MCP server asked a question in a form that can't be shown, so it was cancelled.")
 			}
 			return cancelled, nil
 		}
@@ -413,15 +420,23 @@ func enumOptions(values []any, titles []any, entries []*jsonschema.Schema) ([]dr
 		return nil, fmt.Errorf("a choice needs between 1 and %d options", maxOptions)
 	}
 	options := make([]droids.Option, 0, len(choices))
-	for index, choice := range choices {
+	for _, choice := range choices {
 		if strings.TrimSpace(choice.value) == "" || len(choice.value) > maxValueBytes || !utf8.ValidString(choice.value) {
 			return nil, errors.New("a choice's value can't be shown")
 		}
 		options = append(options, droids.Option{
-			ID: strconv.Itoa(index + 1), Label: clean(choice.title, maxTitleBytes), Value: choice.value,
+			ID: newOptionID(), Label: clean(choice.title, maxTitleBytes), Value: choice.value,
 		})
 	}
 	return options, nil
+}
+
+// newOptionID names a choice the way droids' own questions name theirs,
+// which applications may require.
+func newOptionID() string {
+	var random [16]byte
+	_, _ = rand.Read(random[:])
+	return "option_" + hex.EncodeToString(random[:])
 }
 
 // question is how the form is asked: one confirm, input or select question

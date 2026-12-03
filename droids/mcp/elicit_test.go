@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -75,11 +77,72 @@ func TestElicitationFormsAreAskedAsQuestions(t *testing.T) {
 		}},
 	}} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := parseTestForm(t, test.schema).question(""); !reflect.DeepEqual(got, test.want) {
+			if got := numberOptions(t, parseTestForm(t, test.schema).question("")); !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("question = %#v\nwant %#v", got, test.want)
 			}
 		})
 	}
+}
+
+var optionIDPattern = regexp.MustCompile(`^option_[0-9a-f]{32}$`)
+
+// numberOptions checks that question's options have droids option IDs and
+// replaces them with their position, from 1, so tests can spell them.
+func numberOptions(t *testing.T, question droids.Question) droids.Question {
+	t.Helper()
+	number := func(options []droids.Option) []droids.Option {
+		if options == nil {
+			return nil
+		}
+		numbered := slices.Clone(options)
+		for index := range numbered {
+			if !optionIDPattern.MatchString(numbered[index].ID) {
+				t.Fatalf("option ID %q isn't a droids option ID", numbered[index].ID)
+			}
+			numbered[index].ID = strconv.Itoa(index + 1)
+		}
+		return numbered
+	}
+	question.Options = number(question.Options)
+	if question.Questions != nil {
+		question.Questions = slices.Clone(question.Questions)
+		for index := range question.Questions {
+			question.Questions[index].Options = number(question.Questions[index].Options)
+		}
+	}
+	return question
+}
+
+// chooseByNumber replaces the positions, from 1, an answer names options by
+// with the IDs of those options in question.
+func chooseByNumber(question droids.Question, answer droids.Answer) droids.Answer {
+	id := func(options []droids.Option, number string) string {
+		index, err := strconv.Atoi(number)
+		if err != nil || index < 1 || index > len(options) {
+			return number
+		}
+		return options[index-1].ID
+	}
+	if answer.OptionID != "" {
+		answer.OptionID = id(question.Options, answer.OptionID)
+	}
+	if answer.Answers != nil {
+		answers := make(map[string]droids.GuidedAnswer, len(answer.Answers))
+		for name, guided := range answer.Answers {
+			for _, field := range question.Questions {
+				if field.ID == name && guided.OptionIDs != nil {
+					ids := make([]string, len(guided.OptionIDs))
+					for index, number := range guided.OptionIDs {
+						ids[index] = id(field.Options, number)
+					}
+					guided.OptionIDs = ids
+				}
+			}
+			answers[name] = guided
+		}
+		answer.Answers = answers
+	}
+	return answer
 }
 
 func TestElicitationAnswersBecomeContent(t *testing.T) {
@@ -117,7 +180,8 @@ func TestElicitationAnswersBecomeContent(t *testing.T) {
 		}}, content: map[string]any{"seats": int64(2), "time": "18", "diet": []any{"gf", "vegan"}, "outside": true}, accepted: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			content, accepted, err := parseTestForm(t, test.schema).content(test.answer)
+			form := parseTestForm(t, test.schema)
+			content, accepted, err := form.content(chooseByNumber(form.question(""), test.answer))
 			if test.err != "" {
 				if err == nil || !strings.Contains(err.Error(), test.err) {
 					t.Fatalf("error = %v, want %q", err, test.err)
