@@ -407,6 +407,7 @@ const (
 	MaxInteractionOptions                   = contract.MaxInteractionOptions
 	MaxInteractionTitleBytes                = contract.MaxInteractionTitleBytes
 	MaxLiveAnnotationsPerSession            = contract.MaxLiveAnnotationsPerSession
+	MaxModelCatalogModels                   = contract.MaxModelCatalogModels
 	MaxModelOverrides                       = contract.MaxModelOverrides
 	MaxPairingURLs                          = contract.MaxPairingURLs
 	MaxPendingInteractions                  = contract.MaxPendingInteractions

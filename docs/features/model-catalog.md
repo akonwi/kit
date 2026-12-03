@@ -74,6 +74,11 @@ settings. A default model that is no longer listed falls back as described in
 A runtime that is already open keeps the model metadata it resolved. Refreshed
 limits apply when a runtime next opens.
 
+The server leaves out of the catalog it sends any model the session API can't
+describe, such as one with no context window or no thinking level clients
+know, and logs a warning naming the model. It also sends at most 2,048
+models. The rest of the catalog still lists.
+
 ## How clients see a refresh
 
 Clients read the catalog each time they need it, and no event announces a

@@ -104,9 +104,12 @@ func validateModelInputs(inputs []ModelInputKind) error {
 	return nil
 }
 
+// MaxModelCatalogModels bounds the models one catalog may list.
+const MaxModelCatalogModels = 2048
+
 // Validate checks a model catalog crossing a transport boundary.
 func (catalog ModelCatalog) Validate() error {
-	if len(catalog.Models) > 2048 {
+	if len(catalog.Models) > MaxModelCatalogModels {
 		return fmt.Errorf("model catalog size is invalid")
 	}
 	seen := map[string]bool{}

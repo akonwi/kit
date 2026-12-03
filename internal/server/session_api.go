@@ -406,7 +406,8 @@ func (s runtimeSessionService) Models(ctx context.Context) (protocol.ModelCatalo
 			available[provider] = true
 		}
 	}
-	result := protocol.ModelCatalog{Models: make([]protocol.ModelCapability, 0, len(models))}
+	result := protocol.ModelCatalog{Models: make([]protocol.ModelCapability, 0, min(len(models), protocol.MaxModelCatalogModels))}
+	seen := make(map[string]bool, len(models))
 	for _, model := range models {
 		if s.modelContextWindow != nil {
 			if contextWindow := s.modelContextWindow(model.ID); contextWindow > 0 {
@@ -422,13 +423,36 @@ func (s runtimeSessionService) Models(ctx context.Context) (protocol.ModelCatalo
 		for _, input := range model.Inputs {
 			inputs = append(inputs, protocol.ModelInputKind(input))
 		}
-		result.Models = append(result.Models, protocol.ModelCapability{
+		capability := protocol.ModelCapability{
 			ID: model.ID, Name: model.Name, Provider: model.Provider, API: model.API,
 			ContextWindow: model.ContextWindow, MaxInputTokens: model.MaxInputTokens, MaxOutputTokens: model.MaxOutputTokens,
 			ThinkingLevels: thinking, Inputs: inputs, Available: available[model.Provider],
-		})
+		}
+		// Clients reject a whole catalog that holds one invalid model, so a model
+		// the contract can't carry is left out rather than failing the catalog.
+		if err := capability.Validate(); err != nil {
+			s.logOmittedModel(model.ID, err.Error())
+			continue
+		}
+		if seen[capability.ID] {
+			s.logOmittedModel(model.ID, "duplicate model id")
+			continue
+		}
+		if len(result.Models) == protocol.MaxModelCatalogModels {
+			s.logOmittedModel(model.ID, "model catalog is full")
+			continue
+		}
+		seen[capability.ID] = true
+		result.Models = append(result.Models, capability)
 	}
 	return result, nil
+}
+
+// logOmittedModel records a model left out of the catalog clients receive.
+func (s runtimeSessionService) logOmittedModel(id, reason string) {
+	if s.logger != nil {
+		s.logger.Warn("model omitted from catalog", "model", id, "reason", reason)
+	}
 }
 
 func (s runtimeSessionService) Workspace(ctx context.Context, sessionID string) (protocol.WorkspaceRef, error) {
