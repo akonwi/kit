@@ -684,7 +684,6 @@ public enum WireSessionEventKind: String, Codable, Sendable {
     case value18 = "session.name.changed"
     case value19 = "session.cwd.changed"
     case value20 = "subagent.changed"
-    case value21 = "peer_query.changed"
     case value22 = "interaction.requested"
     case value23 = "interaction.resolved"
     case value24 = "annotation.created"
@@ -816,7 +815,6 @@ public struct WireSessionEvent: Codable, Sendable {
     public let `workspace`: WireWorkspaceRef?
     public let `subagentConversationId`: String?
     public let `subagentTaskId`: String?
-    public let `peerRequestId`: String?
     public let `interaction`: WireInteractionRequest?
     public let `interactionId`: String?
     public let `interactionResolution`: String?
@@ -839,7 +837,7 @@ public struct WireSessionEvent: Codable, Sendable {
     /// The command of a bash.started or bash.completed event.
     public let `bashExecution`: WireBashExecution?
 
-    public init(`streamId`: String, `sequence`: Int64, `sessionId`: String, `turnId`: String?, `messageId`: String?, `kind`: WireSessionEventKind, `contentIndex`: Int?, `delta`: String?, `text`: String?, `pluginId`: String?, `thinking`: String?, `toolCallId`: String?, `toolName`: String?, `arguments`: String?, `argumentsTruncated`: Bool?, `content`: [WireTranscriptContent]?, `contentTruncated`: Bool?, `details`: WireJSON?, `detailsOmitted`: Bool?, `isError`: Bool?, `status`: WireTurnStatus?, `errorKind`: WireProviderErrorKind?, `errorMessage`: String?, `compactionId`: String?, `compactionFailureReason`: WireCompactionFailureReason?, `providerRetry`: WireProviderRetry?, `contextTokens`: Int?, `contextWindow`: Int?, `usage`: WireSessionUsage?, `sessionName`: String?, `workspace`: WireWorkspaceRef?, `subagentConversationId`: String?, `subagentTaskId`: String?, `peerRequestId`: String?, `interaction`: WireInteractionRequest?, `interactionId`: String?, `interactionResolution`: String?, `annotationId`: UInt64?, `annotation`: WireAnnotation?, `annotationIds`: [UInt64]?, `acceptedMessageId`: String?, `scratchpad`: WireScratchpad?, `boundaryId`: String?, `boundaryKind`: String?, `boundarySource`: String?, `createdAt`: String?, `url`: String?, `clientPluginCallId`: String?, `clientPluginInstanceId`: String?, `clientPluginCall`: WireClientPluginCall?, `clientPluginCallResolution`: String?, `configuration`: WireSessionConfiguration?, `followUps`: WireFollowUpQueue?, `bashExecution`: WireBashExecution? = nil) {
+    public init(`streamId`: String, `sequence`: Int64, `sessionId`: String, `turnId`: String?, `messageId`: String?, `kind`: WireSessionEventKind, `contentIndex`: Int?, `delta`: String?, `text`: String?, `pluginId`: String?, `thinking`: String?, `toolCallId`: String?, `toolName`: String?, `arguments`: String?, `argumentsTruncated`: Bool?, `content`: [WireTranscriptContent]?, `contentTruncated`: Bool?, `details`: WireJSON?, `detailsOmitted`: Bool?, `isError`: Bool?, `status`: WireTurnStatus?, `errorKind`: WireProviderErrorKind?, `errorMessage`: String?, `compactionId`: String?, `compactionFailureReason`: WireCompactionFailureReason?, `providerRetry`: WireProviderRetry?, `contextTokens`: Int?, `contextWindow`: Int?, `usage`: WireSessionUsage?, `sessionName`: String?, `workspace`: WireWorkspaceRef?, `subagentConversationId`: String?, `subagentTaskId`: String?, `interaction`: WireInteractionRequest?, `interactionId`: String?, `interactionResolution`: String?, `annotationId`: UInt64?, `annotation`: WireAnnotation?, `annotationIds`: [UInt64]?, `acceptedMessageId`: String?, `scratchpad`: WireScratchpad?, `boundaryId`: String?, `boundaryKind`: String?, `boundarySource`: String?, `createdAt`: String?, `url`: String?, `clientPluginCallId`: String?, `clientPluginInstanceId`: String?, `clientPluginCall`: WireClientPluginCall?, `clientPluginCallResolution`: String?, `configuration`: WireSessionConfiguration?, `followUps`: WireFollowUpQueue?, `bashExecution`: WireBashExecution? = nil) {
         self.`bashExecution` = `bashExecution`
         self.`streamId` = `streamId`
         self.`sequence` = `sequence`
@@ -874,7 +872,6 @@ public struct WireSessionEvent: Codable, Sendable {
         self.`workspace` = `workspace`
         self.`subagentConversationId` = `subagentConversationId`
         self.`subagentTaskId` = `subagentTaskId`
-        self.`peerRequestId` = `peerRequestId`
         self.`interaction` = `interaction`
         self.`interactionId` = `interactionId`
         self.`interactionResolution` = `interactionResolution`
@@ -1981,7 +1978,7 @@ extension WireSessionEvent {
             argumentsTruncated: nil, content: nil, contentTruncated: nil, details: nil, detailsOmitted: nil, isError: nil, status: nil,
             errorKind: nil, errorMessage: nil, compactionId: nil, compactionFailureReason: nil, providerRetry: nil, contextTokens: nil,
             contextWindow: nil, usage: nil, sessionName: nil, workspace: nil, subagentConversationId: nil, subagentTaskId: nil,
-            peerRequestId: nil, interaction: nil, interactionId: nil, interactionResolution: nil, annotationId: nil, annotation: nil,
+            interaction: nil, interactionId: nil, interactionResolution: nil, annotationId: nil, annotation: nil,
             annotationIds: nil, acceptedMessageId: nil, scratchpad: nil, boundaryId: nil, boundaryKind: nil, boundarySource: nil,
             createdAt: nil, url: nil, clientPluginCallId: nil, clientPluginInstanceId: nil, clientPluginCall: nil,
             clientPluginCallResolution: nil, configuration: nil, followUps: nil)

@@ -6,26 +6,17 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/akonwi/kit/droids"
 )
 
-// Service is the server-owned capability exposed to one session's model tool.
-type Service interface {
-	DiscoverPeers(context.Context, string, int) ([]Session, error)
-	// DiscoverChildSessions lists the sender's direct child sessions, most
-	// recently active first, each with its number of descendants.
-	DiscoverChildSessions(context.Context, string, int) ([]Session, error)
-	SendPeerQuery(context.Context, string, droids.ToolContext, string, string, string, string) (Request, error)
-	InspectPeerQuery(context.Context, string, string) (Request, error)
-	WaitPeerQuery(context.Context, string, string, time.Duration) (Request, bool, error)
-}
-
 // maxDiscoveredChildren bounds one discover of child sessions.
 const maxDiscoveredChildren = 50
 
-// ToolFactory constructs the peer-query tool for one session.
+// maxDiscoveredPeers bounds one discover of peer sessions.
+const maxDiscoveredPeers = 20
+
+// ToolFactory constructs the peer_session tool for one session.
 type ToolFactory interface {
 	Tool(string) (droids.AnyTool, error)
 }
@@ -33,24 +24,30 @@ type ToolFactory interface {
 // ToolService adapts the server capability to bounded model-facing operations.
 type ToolService struct{ Service Service }
 
+// toolDescription tells the model what a send does and when to reply.
+const toolDescription = "Message other persistent top-level sessions. Actions: discover, send. " +
+	"Discover lists sessions you can message; with children=true it lists only this session's child sessions, each with its number of descendants. " +
+	"Send delivers a message and returns at once. The recipient reads it as context: it starts a turn when idle, or reads it at its next model boundary when busy. " +
+	"An answer, if the recipient sends one, arrives later as a peer message in this conversation; don't poll or wait for it. " +
+	"To answer a peer message, send to its sender with inReplyTo set to its message ID. " +
+	"Replies are optional: reply only when a message asks for something or its sender needs the information. Never reply to an acknowledgement, and don't send a message only to say you have nothing to add."
+
+// Tool returns the peer_session tool bound to senderSessionID.
 func (s *ToolService) Tool(senderSessionID string) (droids.AnyTool, error) {
 	if s == nil || s.Service == nil {
-		return nil, errors.New("peer query tool service is not initialized")
+		return nil, errors.New("peer session tool service is not initialized")
 	}
 	return droids.NewTool(droids.Tool[toolArguments]{
 		Name:        "peer_session",
-		Description: "Consult other durable top-level sessions without copying transcripts. Actions: discover, send, inspect, wait. Discover with children=true lists only this session's child sessions, each with its number of descendants. Send is asynchronous and returns a durable request ID; wait is bounded and does not cancel the request on timeout.",
+		Description: toolDescription,
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"action":             map[string]any{"type": "string", "enum": []string{"discover", "send", "inspect", "wait"}},
-				"sessionId":          map[string]any{"type": "string", "description": "Recipient session ID for send."},
-				"requestId":          map[string]any{"type": "string", "description": "Durable request ID for inspect or wait."},
-				"message":            map[string]any{"type": "string", "description": "Bounded question for send."},
-				"threadId":           map[string]any{"type": "string", "description": "Optional caller-owned thread identity."},
-				"precedingRequestId": map[string]any{"type": "string", "description": "Optional preceding request in the thread."},
-				"timeoutSeconds":     map[string]any{"type": "integer", "minimum": 1, "maximum": 30},
-				"children":           map[string]any{"type": "boolean", "description": "For discover: list only this session's child sessions."},
+				"action":    map[string]any{"type": "string", "enum": []string{"discover", "send"}},
+				"sessionId": map[string]any{"type": "string", "description": "Recipient session ID for send."},
+				"message":   map[string]any{"type": "string", "description": "Message text for send, at most 16 KiB."},
+				"inReplyTo": map[string]any{"type": "string", "description": "For send: the ID of the peer message this answers, if any."},
+				"children":  map[string]any{"type": "boolean", "description": "For discover: list only this session's child sessions."},
 			},
 			"required": []string{"action"}, "additionalProperties": false,
 		},
@@ -62,39 +59,25 @@ func (s *ToolService) Tool(senderSessionID string) (droids.AnyTool, error) {
 }
 
 type toolArguments struct {
-	Action             string `json:"action"`
-	SessionID          string `json:"sessionId,omitempty"`
-	RequestID          string `json:"requestId,omitempty"`
-	Message            string `json:"message,omitempty"`
-	ThreadID           string `json:"threadId,omitempty"`
-	PrecedingRequestID string `json:"precedingRequestId,omitempty"`
-	TimeoutSeconds     int    `json:"timeoutSeconds,omitempty"`
-	Children           bool   `json:"children,omitempty"`
+	Action    string `json:"action"`
+	SessionID string `json:"sessionId,omitempty"`
+	Message   string `json:"message,omitempty"`
+	InReplyTo string `json:"inReplyTo,omitempty"`
+	Children  bool   `json:"children,omitempty"`
 }
 
 type toolResponse struct {
 	Action   string    `json:"action"`
 	Sessions []Session `json:"sessions,omitempty"`
-	Request  *request  `json:"request,omitempty"`
-	TimedOut bool      `json:"timedOut,omitempty"`
+	Message  *message  `json:"message,omitempty"`
 	Error    string    `json:"error,omitempty"`
 }
 
-type request struct {
-	ID                 string `json:"id"`
-	SenderSessionID    string `json:"senderSessionId"`
-	RecipientSessionID string `json:"recipientSessionId"`
-	ThreadID           string `json:"threadId,omitempty"`
-	PrecedingRequestID string `json:"precedingRequestId,omitempty"`
-	State              State  `json:"state"`
-	Result             string `json:"result,omitempty"`
-	Error              string `json:"error,omitempty"`
-}
-
-func projectRequest(value Request) request {
-	return request{ID: value.ID, SenderSessionID: value.SenderSessionID, RecipientSessionID: value.RecipientSessionID,
-		ThreadID: value.ThreadID, PrecedingRequestID: value.PrecedingRequestID, State: value.State,
-		Result: value.Result, Error: value.Error}
+type message struct {
+	ID                 string   `json:"id"`
+	RecipientSessionID string   `json:"recipientSessionId"`
+	InReplyTo          string   `json:"inReplyTo,omitempty"`
+	Delivery           Delivery `json:"delivery"`
 }
 
 func (s *ToolService) execute(ctx context.Context, sender string, call droids.ToolContext, args toolArguments) droids.ToolResult {
@@ -105,36 +88,13 @@ func (s *ToolService) execute(ctx context.Context, sender string, call droids.To
 		if args.Children {
 			response.Sessions, err = s.Service.DiscoverChildSessions(ctx, sender, maxDiscoveredChildren)
 		} else {
-			response.Sessions, err = s.Service.DiscoverPeers(ctx, sender, 20)
+			response.Sessions, err = s.Service.DiscoverPeers(ctx, sender, maxDiscoveredPeers)
 		}
 	case "send":
-		var value Request
-		value, err = s.Service.SendPeerQuery(ctx, sender, call, strings.TrimSpace(args.SessionID), args.Message, args.ThreadID, args.PrecedingRequestID)
+		var sent Message
+		sent, err = s.Service.SendPeerMessage(ctx, sender, call, strings.TrimSpace(args.SessionID), args.Message, strings.TrimSpace(args.InReplyTo))
 		if err == nil {
-			projected := projectRequest(value)
-			response.Request = &projected
-		}
-	case "inspect":
-		var value Request
-		value, err = s.Service.InspectPeerQuery(ctx, sender, strings.TrimSpace(args.RequestID))
-		if err == nil {
-			projected := projectRequest(value)
-			response.Request = &projected
-		}
-	case "wait":
-		timeout := time.Duration(args.TimeoutSeconds) * time.Second
-		if timeout <= 0 {
-			timeout = 10 * time.Second
-		}
-		if timeout > 30*time.Second {
-			err = fmt.Errorf("%w: wait timeout exceeds 30 seconds", ErrInvalid)
-			break
-		}
-		var value Request
-		value, response.TimedOut, err = s.Service.WaitPeerQuery(ctx, sender, strings.TrimSpace(args.RequestID), timeout)
-		if err == nil {
-			projected := projectRequest(value)
-			response.Request = &projected
+			response.Message = &message{ID: sent.ID, RecipientSessionID: sent.RecipientSessionID, InReplyTo: sent.InReplyTo, Delivery: sent.Delivery}
 		}
 	default:
 		err = fmt.Errorf("%w: unsupported action %q", ErrInvalid, args.Action)

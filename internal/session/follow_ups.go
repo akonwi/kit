@@ -639,7 +639,7 @@ func (m *Manager) followQueueTurn(loaded *runtime, sessionID string, turnID droi
 	queue := loaded.refreshFollowUpsLocked(ctx, sessionID, false)
 	initialEvents = append(initialEvents, NewEvent{SessionID: sessionID, Kind: EventFollowUpsChanged, FollowUps: &queue})
 	// launchAdmittedRunLocked releases loaded.mu, and admission on failure.
-	if _, err := m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, false, nil, initialEvents); err == nil && consumeErr == nil {
+	if _, err := m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, false, initialEvents); err == nil && consumeErr == nil {
 		// The prompt is followed and its drafts are consumed. Until this, a
 		// session that reloads settles them again.
 		_ = loaded.droid.AcknowledgeStarted(ctx, execution.QueuedPromptID)

@@ -113,7 +113,7 @@ private struct ToolCallRow: View {
     private var expandable: Bool { presentation.expandable }
     /// What a comment on words in the tool's detail names as their source.
     private var commentSource: String {
-        "Tool output · " + ([presentation.title] + (presentation.chip.map { [$0] } ?? [])).joined(separator: " ")
+        "Tool output · " + ([presentation.title] + (chipText.map { [$0] } ?? [])).joined(separator: " ")
     }
     private var shown: Bool { open && expandable }
 
@@ -149,7 +149,7 @@ private struct ToolCallRow: View {
                 .foregroundStyle(muted ? theme.muted : theme.text)
                 .frame(width: titleWidth, alignment: .leading)
             ToolRowDetails(spacing: 10) {
-                if let chip = presentation.chip {
+                if let chip = chipText {
                     ToolChip(text: chip, path: presentation.chipIsPath, muted: muted,
                              fill: shown ? theme.frameHover : theme.frame, action: linkAction)
                 } else {
@@ -174,6 +174,15 @@ private struct ToolCallRow: View {
         .accessibilityAddTraits(expandable ? .isButton : [])
         .accessibilityValue(expandable ? (shown ? "Expanded" : "Collapsed") : "")
         .accessibilityAction { if expandable { toggle() } }
+    }
+
+    /// The chip's text. A call that names a session and nothing else, such
+    /// as a message, shows the session's title, or its ID when the app
+    /// doesn't know it.
+    private var chipText: String? {
+        if let chip = presentation.chip { return chip }
+        guard case .session(let id)? = presentation.link else { return nil }
+        return sessionLink?.title(id) ?? id
     }
 
     @ViewBuilder private var icon: some View {
@@ -242,7 +251,7 @@ private struct ToolCallRow: View {
 
     private var accessibilityLabel: String {
         var parts = [presentation.title]
-        if let chip = presentation.chip { parts.append(chip) }
+        if let chip = chipText { parts.append(chip) }
         parts += presentation.facts.map(\.text)
         if tool.notRun == true { parts.append("not run") }
         else if tool.failed { parts.append("failed") }

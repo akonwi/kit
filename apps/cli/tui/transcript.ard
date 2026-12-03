@@ -15,6 +15,8 @@ enum Role {
   tool,
   bash,
   plugin,
+  // A message another session sent.
+  peer,
   other,
 }
 
@@ -75,6 +77,8 @@ struct Message {
   bash: sessionbridge::Bash?,
   // The plugin that submitted a plugin message.
   plugin_id: Str,
+  // The message another session sent, for a peer message.
+  peer: sessionbridge::Peer?,
   // A tool result's raw JSON details.
   details: Str,
   // Whether a tool result's output was cut short, live or by the server.
@@ -142,6 +146,7 @@ fn role(value: Str) Role {
     "tool" => Role::tool,
     "bash" => Role::bash,
     "plugin" => Role::plugin,
+    "peer" => Role::peer,
     _ => Role::other,
   }
 }
@@ -166,6 +171,7 @@ fn message(id: Str, turn_id: Str, role: Role) Message {
     annotations: [],
     bash: Maybe::new<sessionbridge::Bash>(),
     plugin_id: "",
+    peer: Maybe::new<sessionbridge::Peer>(),
     details: "",
     output_truncated: false,
     details_omitted: false,
@@ -179,6 +185,23 @@ fn bash_message(run: sessionbridge::Bash) Message {
   shown.pending = run.Running()
   shown.bash = Maybe::new(run)
   shown.*
+}
+
+// A peer message's row, keyed by its message ID until a snapshot shows it
+// under its history ID.
+fn peer_message(sent: sessionbridge::Peer, turn_id: Str) Message {
+  let shown = &mut message(sent.MessageID, turn_id, Role::peer)
+  shown.text = sent.Text
+  shown.peer = Maybe::new(sent)
+  shown.*
+}
+
+// Whether message shows the peer message with this message ID.
+fn shows_peer(message: Message, id: Str) Bool {
+  match message.peer {
+    sent => message.role == Role::peer and sent.MessageID == id,
+    _ => false,
+  }
 }
 
 // Whether message is the bash row of execution id. A run keeps its execution
@@ -283,6 +306,9 @@ private fn project_sources(sources: [sessionbridge::Message]) [Message] {
       projected.attachments = attached.*
       projected.annotations = noted.*
       projected.plugin_id = source.PluginID
+      if not unsafe::is_nil(source.Peer) {
+        projected.peer = Maybe::new(source.Peer.*)
+      }
       projected.details = source.Details
       if not unsafe::is_nil(source.Bash) {
         let run = source.Bash.*

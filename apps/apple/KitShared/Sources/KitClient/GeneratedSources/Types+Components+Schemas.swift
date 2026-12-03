@@ -8426,92 +8426,6 @@ extension Components {
                 ])
             }
         }
-        /// - Remark: Generated from `#/components/schemas/PeerQueryChangedEvent`.
-        public struct PeerQueryChangedEvent: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/PeerQueryChangedEvent/kind`.
-            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case peerQuery_changed = "peer_query.changed"
-            }
-            /// - Remark: Generated from `#/components/schemas/PeerQueryChangedEvent/kind`.
-            public var kind: Components.Schemas.PeerQueryChangedEvent.KindPayload
-            /// - Remark: Generated from `#/components/schemas/PeerQueryChangedEvent/peerRequestId`.
-            public var peerRequestId: Swift.String
-            /// - Remark: Generated from `#/components/schemas/PeerQueryChangedEvent/sequence`.
-            public var sequence: Swift.Int64
-            /// - Remark: Generated from `#/components/schemas/PeerQueryChangedEvent/sessionId`.
-            public var sessionId: Swift.String
-            /// - Remark: Generated from `#/components/schemas/PeerQueryChangedEvent/streamId`.
-            public var streamId: Swift.String
-            /// - Remark: Generated from `#/components/schemas/PeerQueryChangedEvent/turnId`.
-            public var turnId: Swift.String?
-            /// Creates a new `PeerQueryChangedEvent`.
-            ///
-            /// - Parameters:
-            ///   - kind:
-            ///   - peerRequestId:
-            ///   - sequence:
-            ///   - sessionId:
-            ///   - streamId:
-            ///   - turnId:
-            public init(
-                kind: Components.Schemas.PeerQueryChangedEvent.KindPayload,
-                peerRequestId: Swift.String,
-                sequence: Swift.Int64,
-                sessionId: Swift.String,
-                streamId: Swift.String,
-                turnId: Swift.String? = nil
-            ) {
-                self.kind = kind
-                self.peerRequestId = peerRequestId
-                self.sequence = sequence
-                self.sessionId = sessionId
-                self.streamId = streamId
-                self.turnId = turnId
-            }
-            public enum CodingKeys: String, CodingKey {
-                case kind
-                case peerRequestId
-                case sequence
-                case sessionId
-                case streamId
-                case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.PeerQueryChangedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.peerRequestId = try container.decode(
-                    Swift.String.self,
-                    forKey: .peerRequestId
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "peerRequestId",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
-        }
         /// - Remark: Generated from `#/components/schemas/PinnedDiffTarget`.
         public struct PinnedDiffTarget: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/PinnedDiffTarget/base`.
@@ -12178,8 +12092,6 @@ extension Components {
             case interaction_requested(Components.Schemas.InteractionRequestedEvent)
             /// - Remark: Generated from `#/components/schemas/SessionEvent/InteractionResolvedEvent`.
             case interaction_resolved(Components.Schemas.InteractionResolvedEvent)
-            /// - Remark: Generated from `#/components/schemas/SessionEvent/PeerQueryChangedEvent`.
-            case peerQuery_changed(Components.Schemas.PeerQueryChangedEvent)
             /// - Remark: Generated from `#/components/schemas/SessionEvent/PluginMessageAddedEvent`.
             case plugin_message_added(Components.Schemas.PluginMessageAddedEvent)
             /// - Remark: Generated from `#/components/schemas/SessionEvent/ProviderRetryScheduledEvent`.
@@ -12262,8 +12174,6 @@ extension Components {
                     self = .interaction_requested(try .init(from: decoder))
                 case "interaction.resolved":
                     self = .interaction_resolved(try .init(from: decoder))
-                case "peer_query.changed":
-                    self = .peerQuery_changed(try .init(from: decoder))
                 case "plugin.message.added":
                     self = .plugin_message_added(try .init(from: decoder))
                 case "provider.retry.scheduled":
@@ -12345,8 +12255,6 @@ extension Components {
                 case let .interaction_requested(value):
                     try value.encode(to: encoder)
                 case let .interaction_resolved(value):
-                    try value.encode(to: encoder)
-                case let .peerQuery_changed(value):
                     try value.encode(to: encoder)
                 case let .plugin_message_added(value):
                     try value.encode(to: encoder)

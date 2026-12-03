@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -22,7 +23,6 @@ import (
 	"github.com/akonwi/kit/internal/identifier"
 	"github.com/akonwi/kit/internal/mcpruntime"
 	"github.com/akonwi/kit/internal/modelimage"
-	"github.com/akonwi/kit/internal/peer"
 	"github.com/akonwi/kit/internal/scratchpad"
 	"github.com/akonwi/kit/internal/subagent"
 )
@@ -191,10 +191,9 @@ type Manager struct {
 	attachments           attachment.Store
 	annotations           *kitannotation.Service
 	mailbox               subagent.Repository
-	peerQueries           peer.Repository
-	peerLimits            peer.Limits
-	peerActive            map[string]peer.Request
-	peerAdmissionCounts   map[string]int
+	// peerDeliveries counts the peer messages being delivered to or from
+	// each session, which can't be deleted meanwhile.
+	peerDeliveries        map[string]int
 	subagentOwnerDeletion interface {
 		BeginOwnerDeletion(string) error
 		EndOwnerDeletion(string)
@@ -230,8 +229,9 @@ type Manager struct {
 	mailboxWorkers    map[string]*mailboxReactionWorker
 	mailboxSlots      chan struct{}
 	mailboxStarted    bool
-	peerWorkers       map[string]*mailboxReactionWorker
-	peerStarted       bool
+	// peerWakers holds the session whose pending peer messages a worker is
+	// making sure a turn reads.
+	peerWakers map[string]*mailboxReactionWorker
 
 	// stopping refuses new work once StopIfIdle found the server idle.
 	stopping bool
@@ -332,10 +332,15 @@ type runtime struct {
 	// immutable bundle snapshot together with run bookkeeping. transitionMu is
 	// shared only by operations that keep the current droid in place and may
 	// overlap: explicit compaction and forks.
-	transitionMu          sync.RWMutex
-	admissionMu           admissionLock
-	mu                    sync.Mutex
-	activeRun             string
+	transitionMu sync.RWMutex
+	admissionMu  admissionLock
+	mu           sync.Mutex
+	activeRun    string
+	// peerMessagesPending reports that the droid may hold peer messages no
+	// turn has read yet; a wake worker clears it once none is pending. It is
+	// written under mu and read without it, so hooks that run while other
+	// operations try for mu don't contend for it.
+	peerMessagesPending   atomic.Bool
 	autoNameRunning       bool
 	autoNameAgain         bool
 	autoNameSettled       bool
@@ -448,7 +453,6 @@ type liveRun struct {
 	done           chan struct{}
 	completeStream bool
 	autonomous     bool
-	peerRequest    *peer.Request
 }
 
 type ManagerOption func(*managerOptions) error
@@ -588,7 +592,7 @@ func NewManager(store Repository, providers droids.Providers, bundleBuilder Runt
 		mailboxContext: mailboxContext, cancelMailbox: cancelMailbox,
 		runtimes: make(map[string]*runtime), loading: make(map[string]*runtimeLoad), deleting: make(map[string]bool), creating: make(map[string]*sessionCreation), temporary: make(map[string]SessionRecord), disposals: make(map[string]*temporaryDisposal), disposedTemporary: make(map[string]struct{}),
 		shutdownDone: make(chan struct{}), mailboxWorkers: make(map[string]*mailboxReactionWorker), mailboxSlots: make(chan struct{}, maxConcurrentReactions),
-		peerLimits: peer.DefaultLimits(), peerWorkers: make(map[string]*mailboxReactionWorker), peerActive: make(map[string]peer.Request), peerAdmissionCounts: make(map[string]int),
+		peerDeliveries: make(map[string]int), peerWakers: make(map[string]*mailboxReactionWorker),
 		bashActive: make(map[string]*activeBashExecution), bashHistory: make(map[string]map[string]BashExecution),
 		bashNextSequence: make(map[string]int64),
 		bashSlots:        make(chan struct{}, maxConcurrentDirectBash),
@@ -601,9 +605,6 @@ func NewManager(store Repository, providers droids.Providers, bundleBuilder Runt
 	}
 	if scratchpads, ok := store.(scratchpad.Repository); ok {
 		manager.scratchpads = scratchpads
-	}
-	if queries, ok := store.(peer.Repository); ok {
-		manager.peerQueries = queries
 	}
 	return manager, nil
 }
@@ -1216,15 +1217,9 @@ func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool) error
 		m.mu.Unlock()
 		return ErrDeleteBusy
 	}
-	if m.peerAdmissionCounts[sessionID] > 0 {
+	if m.peerDeliveries[sessionID] > 0 {
 		m.mu.Unlock()
 		return ErrDeleteBusy
-	}
-	for _, request := range m.peerActive {
-		if request.SenderSessionID == sessionID || request.RecipientSessionID == sessionID {
-			m.mu.Unlock()
-			return ErrDeleteBusy
-		}
 	}
 	_, temporary := m.temporary[sessionID]
 	if temporary {
@@ -2015,14 +2010,14 @@ func (m *Manager) startPrompt(ctx context.Context, sessionID string, input Promp
 			AnnotationIDs: append([]uint64(nil), input.AnnotationIDs...), AcceptedMessageID: acceptedAnnotationMessageID,
 		})
 	}
-	reservation, err := m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, false, nil, initialEvents)
+	reservation, err := m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, false, initialEvents)
 	if err == nil && mailboxErr != nil {
 		m.wakeSubagentMailbox(sessionID)
 	}
 	return reservation, err
 }
 
-func (m *Manager) launchAdmittedRunLocked(loaded *runtime, sessionID string, handle droids.ExecutionHandle, subscription droids.Subscription, autonomous bool, peerRequest *peer.Request, initialEvents []NewEvent) (RunReservation, error) {
+func (m *Manager) launchAdmittedRunLocked(loaded *runtime, sessionID string, handle droids.ExecutionHandle, subscription droids.Subscription, autonomous bool, initialEvents []NewEvent) (RunReservation, error) {
 	release := func() {
 		loaded.mu.Unlock()
 		loaded.admissionMu.Unlock()
@@ -2048,7 +2043,7 @@ func (m *Manager) launchAdmittedRunLocked(loaded *runtime, sessionID string, han
 	}
 	run := &liveRun{record: RunProjection{
 		ID: turnID, SessionID: sessionID, TurnID: turnID, Status: RunStatusRunning,
-	}, done: make(chan struct{}), completeStream: true, autonomous: autonomous, peerRequest: peerRequest}
+	}, done: make(chan struct{}), completeStream: true, autonomous: autonomous}
 	pruneRuns(loaded.runs, 128)
 	loaded.activeRun = turnID
 	loaded.runs[turnID] = run
@@ -2178,9 +2173,6 @@ func (m *Manager) executePrompt(loaded *runtime, run *liveRun, handle droids.Exe
 		loaded.events.invalidate()
 	}
 	result := promptResultFromOutcome(sessionID, turnID, outcome, errors.Join(waitErr, drainErr))
-	if run.peerRequest != nil {
-		m.completePeerRun(*run.peerRequest, result)
-	}
 
 	loaded.transitionMu.Lock()
 	loaded.mu.Lock()
@@ -2222,6 +2214,9 @@ func (m *Manager) executePrompt(loaded *runtime, run *liveRun, handle droids.Exe
 	// spuriously report ErrConfigureBusy.
 	loaded.transitionMu.Unlock()
 	close(run.done)
+	// A peer message that arrived after the turn's last model call, or
+	// while it was ending, is read by a turn of its own.
+	m.wakePeerMessagesIfPending(loaded, sessionID)
 }
 
 func promptResultFromOutcome(sessionID, turnID string, outcome droids.Outcome, waitErr error) PromptResult {
@@ -2494,6 +2489,9 @@ func (m *Manager) runtime(ctx context.Context, sessionID string) (*runtime, erro
 	}
 	if err == nil {
 		m.scheduleAutoName(sessionID)
+		// Peer messages left pending across a restart are read now, or once
+		// the resumed turn or restored queue ends.
+		m.notePendingPeerMessages(loaded, sessionID)
 	}
 	if startRecovery {
 		go m.resumeRuntimeWithLimits(loaded, sessionID)
@@ -2830,6 +2828,7 @@ func (m *Manager) resumeRuntime(loaded *runtime, sessionID string) {
 		loaded.mu.Unlock()
 		loaded.admissionMu.Unlock()
 		m.startRestoredQueue(loaded, sessionID)
+		m.wakePeerMessagesIfPending(loaded, sessionID)
 		return
 	}
 	drainDone := make(chan error, 1)
@@ -2857,6 +2856,7 @@ func (m *Manager) resumeRuntime(loaded *runtime, sessionID string) {
 	loaded.admissionMu.Unlock()
 	// Prompts queued behind the resumed turn start once it has settled.
 	m.startRestoredQueue(loaded, sessionID)
+	m.wakePeerMessagesIfPending(loaded, sessionID)
 }
 
 func (r *runtime) close(ctx context.Context) error {
@@ -3005,7 +3005,12 @@ func (m *Manager) endTransition(sessionID string) {
 	if m.transitioning[sessionID]--; m.transitioning[sessionID] <= 0 {
 		delete(m.transitioning, sessionID)
 	}
+	loaded := m.runtimes[sessionID]
 	m.mu.Unlock()
+	// A peer message that arrived during the transition waits on no turn.
+	if loaded != nil && loaded.peerMessagesPending.Load() {
+		m.wakePeerMessages(sessionID)
+	}
 	m.ops.Done()
 }
 

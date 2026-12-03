@@ -36,16 +36,8 @@ func (m *Manager) DeletionBlocker(ctx context.Context, sessionID string) error {
 		reason = "it is already being deleted"
 	case m.creating[sessionID] != nil || m.loading[sessionID] != nil || m.sessionOperations[sessionID] > 0:
 		reason = "another operation on it is in progress"
-	case m.peerAdmissionCounts[sessionID] > 0:
-		reason = "a peer query with it is in progress"
-	}
-	if reason == "" {
-		for _, request := range m.peerActive {
-			if request.SenderSessionID == sessionID || request.RecipientSessionID == sessionID {
-				reason = "a peer query with it is in progress"
-				break
-			}
-		}
+	case m.peerDeliveries[sessionID] > 0:
+		reason = "a peer message to or from it is being delivered"
 	}
 	loaded := m.runtimes[sessionID]
 	m.mu.Unlock()

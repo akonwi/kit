@@ -96,7 +96,7 @@ import Testing
 
     @Test func linksAndLinkLikeElementsTakeTheHandAndButtonsKeepTheArrow() {
         let hand = TranscriptClickable.allCases.filter { $0.pointer == .hand }
-        #expect(hand == [.markdownLink, .toolChip, .wellFilePath, .forkedSession, .imagePreview])
+        #expect(hand == [.markdownLink, .toolChip, .wellFilePath, .forkedSession, .peerSender, .imagePreview])
         let arrow = TranscriptClickable.allCases.filter { $0.pointer == .arrow }
         #expect(arrow == [.toolRow, .toolGroup, .compaction, .pluginMessage, .fenceAction, .attachmentAction])
         #expect(hand.allSatisfy { $0.pointer.cursor === NSCursor.pointingHand && $0.pointerStyle != nil })

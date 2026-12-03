@@ -25,7 +25,7 @@ func TestStopIfIdleCountsASessionBeingTransitioned(t *testing.T) {
 		t.Fatalf("beginAdmission() after stopping = %v, want ErrClosed", err)
 	}
 	if !manager.refusesWork() {
-		t.Fatal("a stopped manager accepts peer queries and mailbox deliveries")
+		t.Fatal("a stopped manager accepts peer messages and mailbox deliveries")
 	}
 }
 
@@ -46,5 +46,21 @@ func TestStopIfIdleCountsAnAdmissionInProgressAsWorking(t *testing.T) {
 	manager.endAdmission()
 	if count, err = manager.StopIfIdle(t.Context()); err != nil || !count.Idle() {
 		t.Fatalf("StopIfIdle() after the admission = %+v, %v; want idle", count, err)
+	}
+}
+
+// Unread peer messages will start a turn, unless they wait behind a queue
+// that is itself waiting on its user.
+func TestStopIfIdleCountsUnreadPeerMessagesAsWorking(t *testing.T) {
+	loaded := &runtime{}
+	loaded.peerMessagesPending.Store(true)
+	manager := &Manager{runtimes: map[string]*runtime{"session_a": loaded}}
+	count, err := manager.busy(t.Context())
+	if err != nil || count != (ActivityCount{Working: 1}) {
+		t.Fatalf("busy() with unread peer messages = %+v, %v; want 1 working", count, err)
+	}
+	loaded.followUps = FollowUpQueue{Count: 1, AdmissionFailure: "policy stop"}
+	if count, err = manager.busy(t.Context()); err != nil || !count.Idle() {
+		t.Fatalf("busy() behind a blocked queue = %+v, %v; want idle", count, err)
 	}
 }

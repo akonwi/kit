@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -202,4 +203,9 @@ func annotationTestRecord(sessionID, body string) kitannotation.Record {
 		Body:    body,
 		Preview: kitannotation.Preview{StartLine: 1, EndLine: 1, Text: "package main"},
 	}
+}
+
+// testSessionID is a valid session ID made of one repeated hex digit.
+func testSessionID(fill byte) string {
+	return "session_" + strings.Repeat(string(fill), 32)
 }

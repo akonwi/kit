@@ -11,7 +11,7 @@ struct TranscriptRow: View {
 
     /// Whether a message draws anything, so it takes a row.
     static func draws(_ message: TranscriptMessage) -> Bool {
-        message.bash != nil || message.marker != nil || message.inbox != nil || message.role == "tools"
+        message.bash != nil || message.marker != nil || message.inbox != nil || message.peer != nil || message.role == "tools"
             || message.role == "user" || message.plugin != nil
             || !message.text.isEmpty || !(message.attachments ?? []).isEmpty
     }
@@ -25,6 +25,9 @@ struct TranscriptRow: View {
             NoteRow(title: inbox.kind == .request ? "Request from \(inbox.from ?? "an agent")" : "Reply from \(inbox.from ?? "an agent")",
                     text: inbox.text, failed: inbox.failed)
                 .modifier(MessageMenu(text: inbox.text))
+        } else if let peer = message.peer {
+            PeerMessageRow(message: peer)
+                .modifier(MessageMenu(text: peer.text))
         } else if message.role == "tools" {
             VStack(alignment: .leading, spacing: 12) {
                 ToolBatch(tools: message.tools, live: live)
@@ -563,6 +566,37 @@ private struct NoteRow: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(failed ? Theme.danger : Theme.muted)
             MarkdownBlocks(source: text)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+    }
+}
+
+/// A message another session sent to this one, as a note titled with its
+/// sender, whose name opens the sender's session.
+private struct PeerMessageRow: View {
+    @Environment(\.sessionLinks) private var sessionLinks
+    let message: PeerMessage
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Text("Message from").foregroundStyle(Theme.muted)
+                if let links = sessionLinks, message.senderSessionID != links.current {
+                    Button(message.sender) { links.open(message.senderSessionID) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityLabel("Open \(message.sender)")
+                        .accessibilityIdentifier("open-session-\(message.senderSessionID)")
+                } else {
+                    Text(message.sender).foregroundStyle(Theme.text)
+                }
+            }
+            .font(.system(size: 13, weight: .semibold))
+            .lineLimit(1)
+            .truncationMode(.middle)
+            MarkdownBlocks(source: message.text)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

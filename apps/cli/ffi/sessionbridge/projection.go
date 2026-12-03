@@ -56,6 +56,9 @@ type Event struct {
 	// a composer command, and the command a bash.started or bash.completed
 	// event carries.
 	Bash *Bash
+	// Peer is the message a boundary.created event records when another
+	// session sent it.
+	Peer *Peer
 	// SessionName is the session's new name after session.name.changed.
 	SessionName string
 	// Configuration is the session's applied configuration after
@@ -108,6 +111,9 @@ type Message struct {
 	// PluginID identifies the plugin that submitted a message whose Role is
 	// "plugin".
 	PluginID string
+	// Peer is set for a message another session sent, whose Role is then
+	// "peer" and whose Content is the message's text.
+	Peer *Peer
 }
 
 // Events projects canonical event unions for the Ard client.
@@ -204,6 +210,8 @@ func Events(source []protocol.SessionEvent) []Event {
 		case protocol.BoundaryCreatedEvent:
 			if bash, ok := bashBoundary(payload.BoundaryID, payload.BoundaryKind, payload.BoundarySource, payload.Content, payload.Details); ok {
 				projected.Bash = &bash
+			} else if peer, ok := peerBoundary(payload.BoundaryID, payload.BoundaryKind, payload.BoundarySource, payload.Details); ok {
+				projected.Peer = &peer
 			}
 		}
 		result = append(result, projected)
@@ -228,6 +236,9 @@ func Messages(source []protocol.TranscriptMessage) []Message {
 				projected.Role, projected.Bash = "bash", &bash
 			} else if message.BoundaryKind == protocol.PluginMessageBoundaryKind {
 				projected.Role, projected.PluginID = "plugin", message.BoundarySource
+			} else if peer, ok := peerBoundary(message.BoundaryID, message.BoundaryKind, message.BoundarySource, message.Details); ok {
+				projected.Role, projected.Peer = "peer", &peer
+				projected.Content = []Content{{Kind: "text", Text: peer.Text}}
 			}
 		}
 		result = append(result, projected)

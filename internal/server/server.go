@@ -375,9 +375,6 @@ func Run(ctx context.Context, options RunOptions) error {
 	if err := sessionManager.StartSubagentMailbox(); err != nil {
 		return fmt.Errorf("start subagent mailbox delivery: %w", err)
 	}
-	if err := sessionManager.StartPeerQueries(ctx); err != nil {
-		return fmt.Errorf("start peer query delivery: %w", err)
-	}
 	address, err := listenAddress(options.Listen, settingsStore, logger)
 	if err != nil {
 		return err

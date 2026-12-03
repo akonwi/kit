@@ -126,7 +126,6 @@ type (
 	ObserveDiffInput                  = contract.ObserveDiffInput
 	ObserveWorkingTreeInput           = contract.ObserveWorkingTreeInput
 	PairingCode                       = contract.PairingCode
-	PeerQueryChangedEvent             = contract.PeerQueryChangedEvent
 	PinnedDiffTarget                  = contract.PinnedDiffTarget
 	PluginCommand                     = contract.PluginCommand
 	PluginCommandError                = contract.PluginCommandError
@@ -499,7 +498,6 @@ const (
 	SessionEventFollowUpsChanged            = contract.SessionEventFollowUpsChanged
 	SessionEventInteractionRequested        = contract.SessionEventInteractionRequested
 	SessionEventInteractionResolved         = contract.SessionEventInteractionResolved
-	SessionEventPeerQueryChanged            = contract.SessionEventPeerQueryChanged
 	SessionEventPluginMessageAdded          = contract.SessionEventPluginMessageAdded
 	SessionEventProviderRetryScheduled      = contract.SessionEventProviderRetryScheduled
 	SessionEventProviderRetryStarted        = contract.SessionEventProviderRetryStarted

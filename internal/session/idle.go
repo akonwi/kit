@@ -96,7 +96,7 @@ const stopIfIdleAttempts = 4
 // busy counts the sessions Activity reports, and the others that would lose
 // work if the server stopped: temporary sessions with a turn or bash command
 // running, sessions being configured, compacted, or reloaded, and loaded
-// sessions whose queued prompts will start a turn.
+// sessions whose queued prompts or unread peer messages will start a turn.
 func (m *Manager) busy(ctx context.Context) (ActivityCount, error) {
 	activity, err := m.Activity(ctx)
 	if err != nil {
@@ -132,8 +132,11 @@ func (m *Manager) busy(ctx context.Context) (ActivityCount, error) {
 		candidate.mu.Lock()
 		// A queue whose first prompt couldn't start waits on its user to
 		// restore it, and it is kept across a restart.
+		// Unread peer messages behind such a queue wait with it.
+		queueBlocked := candidate.followUps.Count > 0 && candidate.followUps.AdmissionFailure != ""
 		active := candidate.activeRun != "" ||
-			candidate.followUps.Count > 0 && candidate.followUps.AdmissionFailure == ""
+			candidate.followUps.Count > 0 && !queueBlocked ||
+			candidate.peerMessagesPending.Load() && !queueBlocked
 		candidate.mu.Unlock()
 		if active {
 			working(id)

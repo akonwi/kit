@@ -47,7 +47,6 @@ const (
 	// after it changed.
 	SessionEventFollowUpsChanged          SessionEventKind = "follow_ups.changed"
 	SessionEventSubagentChanged           SessionEventKind = "subagent.changed"
-	SessionEventPeerQueryChanged          SessionEventKind = "peer_query.changed"
 	SessionEventInteractionRequested      SessionEventKind = "interaction.requested"
 	SessionEventInteractionResolved       SessionEventKind = "interaction.resolved"
 	SessionEventAnnotationCreated         SessionEventKind = "annotation.created"
@@ -158,7 +157,7 @@ func (event sessionEventWire) validate() error {
 	} else if (event.Kind == SessionEventCompactionStarted || event.Kind == SessionEventCompactionCompleted) && event.TurnID == "" {
 		// A compaction a client requested, or one a model change needed, runs
 		// outside any turn.
-		if event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" || event.AnnotationID != 0 {
+		if event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.AnnotationID != 0 {
 			return fmt.Errorf("session compaction event cannot carry external identity")
 		}
 	} else if event.Kind == SessionEventURLOpenRequested {
@@ -172,10 +171,6 @@ func (event sessionEventWire) validate() error {
 	} else if event.Kind == SessionEventSubagentChanged {
 		if event.TurnID != "" || event.SubagentConversationID == "" {
 			return fmt.Errorf("subagent event requires conversation identity without parent turn identity")
-		}
-	} else if event.Kind == SessionEventPeerQueryChanged {
-		if event.TurnID != "" || !identifier.Valid(event.PeerRequestID, "peer_") {
-			return fmt.Errorf("peer query event requires request identity without turn identity")
 		}
 	} else if event.Kind == SessionEventAnnotationCreated || event.Kind == SessionEventAnnotationUpdated {
 		if event.TurnID != "" || event.AnnotationID == 0 || event.Annotation == nil || event.Annotation.ID != event.AnnotationID || event.Annotation.SessionID != event.SessionID {
@@ -200,7 +195,7 @@ func (event sessionEventWire) validate() error {
 			seen[id] = struct{}{}
 		}
 	} else if (event.Kind == SessionEventInteractionRequested || event.Kind == SessionEventInteractionResolved) && event.TurnID == "" {
-		if event.TurnID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" || event.AnnotationID != 0 {
+		if event.TurnID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.AnnotationID != 0 {
 			return fmt.Errorf("invalid session interaction identity")
 		}
 		if event.Kind == SessionEventInteractionRequested && (event.Interaction == nil || event.Interaction.Plugin == nil) {
@@ -210,7 +205,7 @@ func (event sessionEventWire) validate() error {
 		if event.TurnID == "" {
 			return fmt.Errorf("event turn id is required")
 		}
-		if event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" || event.AnnotationID != 0 {
+		if event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.AnnotationID != 0 {
 			return fmt.Errorf("turn event cannot carry external identity")
 		}
 	}
@@ -429,12 +424,8 @@ func (event sessionEventWire) validate() error {
 		}
 	case SessionEventSubagentChanged:
 		if !validRendererText(event.SubagentConversationID, 128) ||
-			(event.SubagentTaskID != "" && !validRendererText(event.SubagentTaskID, 128)) || event.PeerRequestID != "" || payloadBytes != 0 {
+			(event.SubagentTaskID != "" && !validRendererText(event.SubagentTaskID, 128)) || payloadBytes != 0 {
 			return fmt.Errorf("subagent event identity or payload is invalid")
-		}
-	case SessionEventPeerQueryChanged:
-		if payloadBytes != 0 {
-			return fmt.Errorf("peer query event payload is invalid")
 		}
 	case SessionEventAnnotationCreated, SessionEventAnnotationUpdated:
 		if err := event.Annotation.Validate(); err != nil {
@@ -480,7 +471,7 @@ func (event sessionEventWire) validate() error {
 	}
 	if event.Kind == SessionEventSessionNameChanged {
 		if payloadBytes != len(event.SessionName) || event.MessageID != "" || event.Status != "" || event.ErrorKind != "" || event.Usage != nil ||
-			event.ContextTokens != 0 || event.ContextWindow != 0 || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" ||
+			event.ContextTokens != 0 || event.ContextWindow != 0 || event.SubagentConversationID != "" || event.SubagentTaskID != "" ||
 			event.IsError || event.ArgumentsTruncated || event.ContentTruncated || event.DetailsOmitted {
 			return fmt.Errorf("session rename event carries invalid payload")
 		}
@@ -491,7 +482,7 @@ func (event sessionEventWire) validate() error {
 	if event.Kind == SessionEventScratchpadChanged {
 		scratchpadBytes := len(event.Scratchpad.OwnerSessionID) + len(event.Scratchpad.Content) + 64
 		if payloadBytes != scratchpadBytes || event.MessageID != "" || event.Status != "" || event.ErrorKind != "" || event.Usage != nil ||
-			event.ContextTokens != 0 || event.ContextWindow != 0 || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" ||
+			event.ContextTokens != 0 || event.ContextWindow != 0 || event.SubagentConversationID != "" || event.SubagentTaskID != "" ||
 			event.IsError || event.ArgumentsTruncated || event.ContentTruncated || event.DetailsOmitted {
 			return fmt.Errorf("scratchpad event carries invalid payload")
 		}
@@ -672,7 +663,7 @@ func (batch SessionEventBatch) Validate() error {
 		if batch.FirstSequence > 0 && wire.Sequence < batch.FirstSequence || batch.LastSequence > 0 && wire.Sequence > batch.LastSequence {
 			return fmt.Errorf("event %d sequence is outside the retention range", index)
 		}
-		if wire.Kind == SessionEventSessionNameChanged || wire.Kind == SessionEventSessionCWDChanged || wire.Kind == SessionEventScratchpadChanged || wire.Kind == SessionEventSubagentChanged || wire.Kind == SessionEventPeerQueryChanged || wire.Kind == SessionEventAnnotationCreated || wire.Kind == SessionEventAnnotationUpdated || wire.Kind == SessionEventAnnotationDeleted || wire.Kind == SessionEventAnnotationSubmitted || wire.Kind == SessionEventURLOpenRequested || wire.Kind == SessionEventClientPluginCallRequested || wire.Kind == SessionEventClientPluginCallResolved || wire.Kind == SessionEventSessionConfigurationChanged || wire.Kind == SessionEventFollowUpsChanged || wire.Kind == SessionEventBashStarted || wire.Kind == SessionEventBashCompleted || !wire.Kind.known() {
+		if wire.Kind == SessionEventSessionNameChanged || wire.Kind == SessionEventSessionCWDChanged || wire.Kind == SessionEventScratchpadChanged || wire.Kind == SessionEventSubagentChanged || wire.Kind == SessionEventAnnotationCreated || wire.Kind == SessionEventAnnotationUpdated || wire.Kind == SessionEventAnnotationDeleted || wire.Kind == SessionEventAnnotationSubmitted || wire.Kind == SessionEventURLOpenRequested || wire.Kind == SessionEventClientPluginCallRequested || wire.Kind == SessionEventClientPluginCallResolved || wire.Kind == SessionEventSessionConfigurationChanged || wire.Kind == SessionEventFollowUpsChanged || wire.Kind == SessionEventBashStarted || wire.Kind == SessionEventBashCompleted || !wire.Kind.known() {
 			previous = wire.Sequence
 			continue
 		}

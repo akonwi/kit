@@ -35,6 +35,25 @@ public struct SubagentInboxMessage: Decodable, Sendable, Equatable {
     }
 }
 
+/// A message another session sent to this one (ADR 0080).
+public struct PeerMessage: Decodable, Sendable, Equatable {
+    /// The sending session, which the card links to.
+    public let senderSessionID: String
+    /// The sender's name when it had one; the card shows the ID otherwise.
+    public let senderName: String?
+    /// The message, as Markdown.
+    public let text: String
+
+    public init(senderSessionID: String, senderName: String?, text: String) {
+        self.senderSessionID = senderSessionID
+        self.senderName = senderName
+        self.text = text
+    }
+
+    /// The sender as the card names it.
+    public var sender: String { senderName ?? senderSessionID }
+}
+
 extension SessionProjection {
     /// The row for a context message other than a composer command or a
     /// plugin message, or nil when the context is only for the model. The
@@ -87,6 +106,22 @@ extension SessionProjection {
                 inbox = .init(kind: inboxKind, from: from, text: text, failed: false)
             }
             return TranscriptMessage(id: id, role: "inbox", text: inbox.text, tools: [], inbox: inbox)
+        case "peer_message":
+            struct Details: Decodable {
+                let version: Int
+                let messageId: String
+                let senderSessionId: String
+                let senderName: String?
+                let text: String
+            }
+            // The details repeat the boundary's identity, which must agree.
+            guard let details, let value = try? JSONDecoder().decode(Details.self, from: details), value.version == 1,
+                  value.messageId == message.boundaryId, value.senderSessionId == message.boundarySource,
+                  PeerSessionPresentation.validSessionID(value.senderSessionId),
+                  !value.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            let name = value.senderName.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+            let peer = PeerMessage(senderSessionID: value.senderSessionId, senderName: name, text: value.text)
+            return TranscriptMessage(id: id, role: "peer", text: peer.text, tools: [], peer: peer)
         default:
             return nil
         }

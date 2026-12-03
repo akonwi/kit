@@ -23,14 +23,23 @@ public struct PeerSessionPresentation {
             let result: String?
             let error: String?
         }
+        struct Message: Decodable {
+            let recipientSessionId: String
+            let delivery: String
+        }
         let action: String?
         let sessions: [Session]?
+        let message: Message?
         let request: Request?
         let timedOut: Bool?
         let error: String?
     }
     public let action: String
+    /// Whether the call is a peer query a server before ADR 0080 recorded:
+    /// a send that asked a question, or an inspect or wait of one.
+    public let isQuery: Bool
     public let sessions: [Session]
+    /// What a send sent: a message, or an earlier server's question.
     public let question: String?
     public let reply: String?
     public let error: String?
@@ -46,21 +55,25 @@ public struct PeerSessionPresentation {
             return value
         }
         action = text(args["action"] as? String) ?? response?.action ?? ""
+        isQuery = ["inspect", "wait"].contains(action) || response?.request != nil
         sessions = response?.sessions ?? []
         question = action == "send" ? text(args["message"] as? String) : nil
         reply = text(response?.request?.result)
-        let id = response?.request?.recipientSessionId ?? args["sessionId"] as? String
+        let id = response?.message?.recipientSessionId ?? response?.request?.recipientSessionId ?? args["sessionId"] as? String
         recipientID = (action == "discover" ? nil : id).flatMap { Self.validSessionID($0) ? $0 : nil }
         let plain = tool.output.trimmingCharacters(in: .whitespacesAndNewlines)
         error = text(response?.error) ?? text(response?.request?.error) ?? (tool.failed ?
             (plain.isEmpty || plain.hasPrefix("{") || plain.hasPrefix("[") ? "Peer request failed." : plain) : nil)
         if error != nil {
             status = "Failed"
+        } else if let message = response?.message, ["started", "pending"].contains(message.delivery) {
+            // A busy recipient reads the message at its next model boundary.
+            status = message.delivery == "pending" ? "Delivered · busy" : "Delivered"
         } else if let request = response?.request {
             let state = Self.stateLabel(request.state)
             status = response?.timedOut == true ? "Wait timed out · \(state)" : state
         } else if tool.status == "Running…" || tool.status == "Planned" {
-            status = "\(titleForAction(action))…"
+            status = "\(titleForAction(action, query: isQuery))…"
         } else if action == "discover", response != nil {
             status = sessions.isEmpty ? "No peer sessions available" : "\(sessions.count) \(sessions.count == 1 ? "session" : "sessions")"
         } else {
@@ -68,7 +81,7 @@ public struct PeerSessionPresentation {
         }
     }
 
-    public var title: String { titleForAction(action) }
+    public var title: String { titleForAction(action, query: isQuery) }
     public var summary: String { recipientID ?? status }
     public static func validSessionID(_ id: String) -> Bool {
         id.hasPrefix("session_") && id.dropFirst(8).count == 32 &&
@@ -89,10 +102,10 @@ public struct PeerSessionPresentation {
     }
 }
 
-private func titleForAction(_ action: String) -> String {
+private func titleForAction(_ action: String, query: Bool) -> String {
     switch action {
     case "discover": return "Find sessions"
-    case "send": return "Ask session"
+    case "send": return query ? "Ask session" : "Message session"
     case "inspect": return "Inspect peer request"
     case "wait": return "Wait for session"
     default: return "Peer session"

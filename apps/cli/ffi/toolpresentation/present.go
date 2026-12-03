@@ -124,6 +124,11 @@ func present(call Call, arguments map[string]any, path string, result Result) Pr
 		return Presentation{Title: "Load skill", Summary: summaryOrFallback(call, name)}
 	case "peer_session":
 		action, _ := arguments["action"].(string)
+		if action == "send" {
+			if sent, ok := presentPeerMessage(call, arguments, result); ok {
+				return sent
+			}
+		}
 		title := map[string]string{
 			"discover": "Discover sessions", "send": "Ask session",
 			"inspect": "Inspect peer query", "wait": "Wait for peer query",
@@ -654,6 +659,36 @@ func bashExecutable(command string) string {
 
 // presentDeleteSession names the deleted sessions once the result reports
 // them, and otherwise counts the sessions the call names.
+// presentPeerMessage presents a peer_session send as the message it
+// delivered (ADR 0080): its recipient and how the recipient received it. It
+// reports false for an earlier server's question, which keeps its own row.
+func presentPeerMessage(call Call, arguments map[string]any, result Result) (Presentation, bool) {
+	var response struct {
+		Message *struct {
+			RecipientSessionID string `json:"recipientSessionId"`
+			Delivery           string `json:"delivery"`
+		} `json:"message"`
+		Request json.RawMessage `json:"request"`
+	}
+	_ = json.Unmarshal([]byte(result.Text), &response)
+	if len(response.Request) > 0 {
+		return Presentation{}, false
+	}
+	recipient, _ := arguments["sessionId"].(string)
+	summary := strings.TrimSpace(recipient)
+	// Only a delivery this client knows says the message arrived.
+	if sent := response.Message; result.Succeeded && sent != nil && (sent.Delivery == "started" || sent.Delivery == "pending") {
+		if sent.RecipientSessionID != "" {
+			summary = sent.RecipientSessionID
+		}
+		summary += " " + middleDot + " Delivered"
+		if sent.Delivery == "pending" {
+			summary += " " + middleDot + " busy"
+		}
+	}
+	return Presentation{Title: "Message session", Summary: summaryOrFallback(call, summary)}, true
+}
+
 func presentDeleteSession(call Call, arguments map[string]any, result Result) Presentation {
 	ids, _ := arguments["sessionIds"].([]any)
 	title := "Delete sessions"

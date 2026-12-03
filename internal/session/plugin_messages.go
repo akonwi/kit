@@ -199,7 +199,7 @@ func (m *Manager) submitPluginMessage(ctx context.Context, loaded *runtime, sess
 		return PluginMessageResult{}, err
 	}
 	turnID := string(handle.TurnID())
-	if _, err := m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, true, nil, []NewEvent{
+	if _, err := m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, true, []NewEvent{
 		{SessionID: sessionID, TurnID: turnID, RunID: turnID, Kind: EventRunStarted, Status: RunStatusRunning},
 		{SessionID: sessionID, TurnID: turnID, RunID: turnID, Kind: EventPluginMessage, PluginID: input.PluginID, Text: boundedLiveText(input.Text)},
 	}); err != nil {

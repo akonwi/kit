@@ -41,7 +41,6 @@ type sessionEventWire struct {
 	Workspace                  *WorkspaceRef              `json:"workspace,omitempty"`
 	SubagentConversationID     string                     `json:"subagentConversationId,omitempty"`
 	SubagentTaskID             string                     `json:"subagentTaskId,omitempty"`
-	PeerRequestID              string                     `json:"peerRequestId,omitempty"`
 	Interaction                *InteractionRequest        `json:"interaction,omitempty"`
 	InteractionID              string                     `json:"interactionId,omitempty"`
 	InteractionResolution      string                     `json:"interactionResolution,omitempty"`

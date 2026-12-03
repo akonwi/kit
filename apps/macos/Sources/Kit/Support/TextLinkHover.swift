@@ -15,6 +15,8 @@ enum TranscriptClickable: CaseIterable {
     case wellFilePath
     /// The session a fork marker names.
     case forkedSession
+    /// The sender a peer message card names.
+    case peerSender
     /// An image attachment's preview, which opens the image viewer.
     case imagePreview
     /// A tool row that expands its detail well.
@@ -44,7 +46,7 @@ enum TranscriptClickable: CaseIterable {
     /// The pointer shown over the element.
     var pointer: Pointer {
         switch self {
-        case .markdownLink, .toolChip, .wellFilePath, .forkedSession, .imagePreview: .hand
+        case .markdownLink, .toolChip, .wellFilePath, .forkedSession, .peerSender, .imagePreview: .hand
         case .toolRow, .toolGroup, .compaction, .pluginMessage, .fenceAction, .attachmentAction: .arrow
         }
     }

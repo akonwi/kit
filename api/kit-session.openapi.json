@@ -3514,41 +3514,6 @@
         ],
         "type": "object"
       },
-      "PeerQueryChangedEvent": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "enum": [
-              "peer_query.changed"
-            ],
-            "type": "string"
-          },
-          "peerRequestId": {
-            "type": "string"
-          },
-          "sequence": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "sessionId": {
-            "type": "string"
-          },
-          "streamId": {
-            "type": "string"
-          },
-          "turnId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "streamId",
-          "sequence",
-          "sessionId",
-          "peerRequestId",
-          "kind"
-        ],
-        "type": "object"
-      },
       "PinnedDiffTarget": {
         "additionalProperties": false,
         "properties": {
@@ -5136,7 +5101,6 @@
             "follow_ups.changed": "#/components/schemas/FollowUpsChangedEvent",
             "interaction.requested": "#/components/schemas/InteractionRequestedEvent",
             "interaction.resolved": "#/components/schemas/InteractionResolvedEvent",
-            "peer_query.changed": "#/components/schemas/PeerQueryChangedEvent",
             "plugin.message.added": "#/components/schemas/PluginMessageAddedEvent",
             "provider.retry.scheduled": "#/components/schemas/ProviderRetryScheduledEvent",
             "provider.retry.started": "#/components/schemas/ProviderRetryStartedEvent",
@@ -5220,9 +5184,6 @@
           },
           {
             "$ref": "#/components/schemas/SubagentChangedEvent"
-          },
-          {
-            "$ref": "#/components/schemas/PeerQueryChangedEvent"
           },
           {
             "$ref": "#/components/schemas/InteractionRequestedEvent"

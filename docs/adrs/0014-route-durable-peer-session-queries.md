@@ -2,8 +2,7 @@
 
 ## Status
 
-Accepted. Autonomous turn chains are governed by
-[ADR 0040](0040-do-not-limit-autonomous-turn-chains.md).
+Superseded by [ADR 0080](0080-exchange-plain-messages-between-peer-sessions.md).
 
 ## Context
 

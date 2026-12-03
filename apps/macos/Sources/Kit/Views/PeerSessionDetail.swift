@@ -23,7 +23,7 @@ struct PeerSessionDetail: View {
                 }
             }
             if let question = value.question {
-                Text("Question").foregroundStyle(theme.muted)
+                Text(value.isQuery ? "Question" : "Message").foregroundStyle(theme.muted)
                 MarkdownView(source: question)
             }
             if let reply = value.reply {

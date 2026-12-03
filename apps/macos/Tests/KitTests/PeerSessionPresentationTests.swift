@@ -1,4 +1,5 @@
 import AppKit
+import KitTranscript
 import SwiftUI
 import Testing
 @testable import Kit
@@ -22,6 +23,55 @@ struct PeerSessionPresentationTests {
         #expect(value.sessions.map(\.availability) == ["available"])
         #expect(PeerSessionPresentation(tool("discover", #"{"action":"discover"}"#)).status == "No peer sessions available")
     }
+    @Test func sendPresentsTheDeliveredMessageAndItsRecipient() {
+        for (delivery, status) in [("started", "Delivered"), ("pending", "Delivered · busy")] {
+            let sent = tool("send", """
+            {"action":"send","message":{"id":"peermsg_1","recipientSessionId":"\(id)","delivery":"\(delivery)"}}
+            """)
+            let value = PeerSessionPresentation(sent)
+            #expect(!value.isQuery)
+            #expect(value.title == "Message session")
+            #expect(value.recipientID == id)
+            #expect(value.question == "What is the **API contract**?")
+            #expect(value.reply == nil)
+            #expect(value.error == nil)
+            #expect(value.status == status)
+            let row = ToolPresentation(sent)
+            #expect(row.title == "Message session")
+            // The client titles the recipient the chip links to.
+            #expect(row.chip == nil)
+            #expect(row.link == .session(id))
+            #expect(row.facts == [ToolFact(text: status, monospaced: false)])
+        }
+        let unknown = tool("send", """
+        {"action":"send","message":{"id":"peermsg_1","recipientSessionId":"\(id)","delivery":"failed"}}
+        """)
+        #expect(PeerSessionPresentation(unknown).status == "Peer result unavailable")
+        #expect(ToolPresentation(unknown).facts == [ToolFact(text: "Peer result unavailable", monospaced: false)])
+        let refused = tool("send", #"{"action":"send","error":"peer session is archived"}"#, failed: true)
+        #expect(PeerSessionPresentation(refused).error == "peer session is archived")
+        #expect(PeerSessionPresentation(refused).status == "Failed")
+        #expect(ToolPresentation(refused).title == "Message session")
+        #expect(ToolPresentation(refused).link == .session(id))
+        #expect(ToolPresentation(refused).facts == [])
+        let unnamed = ToolActivity(id: "peer", name: "peer_session", summary: "peer_session",
+                                   output: #"{"action":"send","error":"invalid peer message: sessionId is required"}"#,
+                                   arguments: #"{"action":"send","sessionId":"nobody","message":"Hi"}"#, failed: true)
+        #expect(ToolPresentation(unnamed).chip == "nobody")
+        #expect(ToolPresentation(unnamed).link == nil)
+    }
+    @Test func earlierServersQuestionsKeepTheirPresentation() {
+        let asked = tool("send", """
+        {"action":"send","request":{"recipientSessionId":"\(id)","state":"completed","result":"Use the v2 endpoint."}}
+        """)
+        #expect(PeerSessionPresentation(asked).isQuery)
+        #expect(PeerSessionPresentation(asked).title == "Ask session")
+        #expect(ToolPresentation(asked).title == "Ask session")
+        #expect(ToolPresentation(asked).chip == "What is the **API contract**?")
+        #expect(ToolPresentation(asked).facts == [])
+        #expect(ToolPresentation(tool("wait", "")).title == "Wait for peer query")
+        #expect(ToolPresentation(tool("inspect", "")).title == "Inspect peer query")
+    }
     @Test func sendInspectAndWaitPresentRecordedRequest() {
         for action in ["send", "inspect", "wait"] {
             let value = PeerSessionPresentation(tool(action, """
@@ -40,7 +90,7 @@ struct PeerSessionPresentationTests {
     }
     @Test func errorsPendingAndMalformedResultsRemainReadable() {
         #expect(PeerSessionPresentation(tool("send", #"{"error":"Recipient unavailable"}"#, failed: true)).error == "Recipient unavailable")
-        #expect(PeerSessionPresentation(tool("send", "", status: "Running…")).status == "Ask session…")
+        #expect(PeerSessionPresentation(tool("send", "", status: "Running…")).status == "Message session…")
         #expect(PeerSessionPresentation(tool("inspect", "{broken")).status == "Peer result unavailable")
         #expect(PeerSessionPresentation(tool("inspect", "{broken", failed: true)).error == "Peer request failed.")
         #expect(!PeerSessionPresentation.validSessionID("session_partial"))

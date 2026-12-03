@@ -1782,6 +1782,67 @@ test fn long_output_shows_its_first_lines_and_counts_the_rest() Void!Str {
   expect_rows(rows(terminal), expected.*)
 }
 
+fn peer_message(name: Str, text: Str) transcript::Message {
+  transcript::peer_message(
+    sessionbridge::Peer{
+      MessageID: "peermsg_1",
+      SenderSessionID: "session_0123456789abcdef0123456789abcdef",
+      SenderName: name,
+      Text: text,
+    },
+    "turn_1",
+  )
+}
+
+test fn a_peer_message_names_its_sender_above_the_whole_message() Void!Str {
+  let terminal = headless::new(50, 8)
+  defer terminal.destroy()
+  let model = bash_model(
+    [peer_message("Coordinator", "Run the **API** tests.\n\n- Report what fails.")],
+  )
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+  try expect_rows(
+    rows(terminal),
+    [
+      "",
+      "",
+      " │ ⇄ Message from Coordinator",
+      " │",
+      " │ Run the API tests.",
+      " │",
+      " │ • Report what fails.",
+      "",
+    ],
+  )
+  let colors = theme::context(theme::store(theme::system())).current()
+  let frame = terminal.frame()
+  testing::assert(
+    same_color(frame.cell(1, 2).expect("rule").style.foreground, colors.border) and same_color(frame.cell(3, 2).expect("arrow").style.foreground, colors.muted) and same_color(frame.cell(18, 2).expect("sender").style.foreground, colors.accent_text) and same_color(frame.cell(3, 4).expect("message").style.foreground, colors.foreground),
+    "the rule and heading are quiet, the sender is in the accent color, and the message reads as prose",
+  )
+}
+
+test fn a_peer_message_from_an_unnamed_session_names_its_id() Void!Str {
+  let terminal = headless::new(60, 5)
+  defer terminal.destroy()
+  let model = bash_model([peer_message("", "Thanks.")])
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+  expect_rows(
+    rows(terminal),
+    [
+      "",
+      " │ ⇄ Message from session_0123456789abcdef0123456789abcdef",
+      " │",
+      " │ Thanks.",
+      "",
+    ],
+  )
+}
+
 fn plugin_message(text: Str) [transcript::Message] {
   transcript::project(
     [

@@ -20,7 +20,7 @@ resumes any turn the restart interrupted. Interrupted turns resume the same
 way.
 
 The server loads a session the first time anything needs it, not only when a
-person opens it: a client fetching it, a peer query from another session, a
+person opens it: a client fetching it, a peer message from another session, a
 subagent result arriving, an ACP client, or a plugin reading its state. Any of
 these can start a restored queue.
 

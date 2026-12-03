@@ -95,7 +95,6 @@ func sessionEventContractFixtures(t *testing.T) []kitsession.NewEvent {
 			Status: kitsession.BashExecutionCompleted, Output: "ok", ExitCode: new(int), StartedAt: at, CompletedAt: &at,
 		}},
 		{Kind: kitsession.EventSubagentChanged, SubagentConversationID: "conversation_1", SubagentTaskID: "task_1"},
-		{Kind: kitsession.EventPeerQueryChanged, PeerRequestID: "peer_0123456789abcdef0123456789abcdef"},
 		turn(kitsession.NewEvent{Kind: kitsession.EventInteractionRequested, Interaction: &kitsession.InteractionRequest{
 			ID: "interaction_0123456789abcdef0123456789abcdef", SessionID: contractEventSession, RunID: contractEventTurn, ToolCallID: "call_1",
 			Kind: kitsession.InteractionConfirm, Title: "Proceed?", CreatedAt: at,

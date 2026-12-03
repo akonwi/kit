@@ -50,6 +50,7 @@ fn describe(messages: [transcript::Message]) Str {
       transcript::Role::tool => "tool",
       transcript::Role::bash => "bash",
       transcript::Role::plugin => "plugin",
+      transcript::Role::peer => "peer",
       transcript::Role::other => "other",
     }
     out = out + "[{role} {message.id} {message.text}]"

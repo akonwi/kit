@@ -63,7 +63,6 @@ const (
 	// EventFollowUpsChanged carries the follow-up queue after it changed.
 	EventFollowUpsChanged     EventKind = "follow_ups.changed"
 	EventSubagentChanged      EventKind = "subagent.changed"
-	EventPeerQueryChanged     EventKind = "peer_query.changed"
 	EventInteractionRequested EventKind = "interaction.requested"
 	EventInteractionResolved  EventKind = "interaction.resolved"
 	EventAnnotationCreated    EventKind = "annotation.created"
@@ -188,7 +187,6 @@ type NewEvent struct {
 	CWD                    string
 	SubagentConversationID string
 	SubagentTaskID         string
-	PeerRequestID          string
 	Interaction            *InteractionRequest
 	InteractionID          string
 	InteractionResolution  string
@@ -305,7 +303,7 @@ func (event NewEvent) Validate() error {
 	} else if (event.Kind == EventCompactionStarted || event.Kind == EventCompactionCompleted || event.Kind == EventCompactionFailed) && event.TurnID == "" && event.RunID == "" {
 		// Explicit compaction, and compaction for a model change, run outside
 		// any turn.
-		if event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" || event.AnnotationID != 0 {
+		if event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.AnnotationID != 0 {
 			return fmt.Errorf("session compaction event cannot carry external identity")
 		}
 	} else if event.Kind == EventURLOpenRequested {
@@ -319,10 +317,6 @@ func (event NewEvent) Validate() error {
 	} else if event.Kind == EventSubagentChanged {
 		if event.TurnID != "" || event.RunID != "" || event.SubagentConversationID == "" {
 			return fmt.Errorf("subagent event requires conversation identity without parent turn identity")
-		}
-	} else if event.Kind == EventPeerQueryChanged {
-		if event.TurnID != "" || event.RunID != "" || !identifier.Valid(event.PeerRequestID, "peer_") {
-			return fmt.Errorf("peer query event requires request identity without turn identity")
 		}
 	} else if event.Kind == EventAnnotationCreated || event.Kind == EventAnnotationUpdated {
 		if event.TurnID != "" || event.RunID != "" || event.AnnotationID == 0 || event.Annotation == nil || event.Annotation.ID != event.AnnotationID || event.Annotation.SessionID != event.SessionID {
@@ -347,7 +341,7 @@ func (event NewEvent) Validate() error {
 			seen[id] = struct{}{}
 		}
 	} else if (event.Kind == EventInteractionRequested || event.Kind == EventInteractionResolved) && event.RunID == "" {
-		if event.TurnID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" || event.AnnotationID != 0 {
+		if event.TurnID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.AnnotationID != 0 {
 			return fmt.Errorf("invalid session interaction identity")
 		}
 		if event.Kind == EventInteractionRequested && (event.Interaction == nil || event.Interaction.Plugin == nil) {
@@ -360,7 +354,7 @@ func (event NewEvent) Validate() error {
 		if event.RunID != event.TurnID {
 			return fmt.Errorf("run identity must equal droid turn identity")
 		}
-		if event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" || event.AnnotationID != 0 {
+		if event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.AnnotationID != 0 {
 			return fmt.Errorf("parent run event cannot carry external identity")
 		}
 	}
@@ -498,25 +492,25 @@ func (event NewEvent) Validate() error {
 			return err
 		}
 	case EventURLOpenRequested:
-		if !weburl.IsCanonical(event.URL) || payloadBytes != len(event.URL) || event.MessageID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" {
+		if !weburl.IsCanonical(event.URL) || payloadBytes != len(event.URL) || event.MessageID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" {
 			return fmt.Errorf("url open request requires only a canonical web address")
 		}
 	case EventClientPluginCallRequested, EventClientPluginCallResolved:
 		if err := event.ClientPluginCall.validate(event.Kind); err != nil {
 			return err
 		}
-		if payloadBytes != event.ClientPluginCall.payloadBytes() || event.MessageID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" || event.ToolCallID != "" || event.ToolName != "" || event.IsError {
+		if payloadBytes != event.ClientPluginCall.payloadBytes() || event.MessageID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.ToolCallID != "" || event.ToolName != "" || event.IsError {
 			return fmt.Errorf("client plugin call event carries invalid payload")
 		}
 	case EventSessionConfigurationChanged:
 		configuration := event.Configuration
-		if configuration == nil || payloadBytes != configuration.payloadBytes() || event.MessageID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" || event.IsError ||
+		if configuration == nil || payloadBytes != configuration.payloadBytes() || event.MessageID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.IsError ||
 			!configuration.valid() {
 			return fmt.Errorf("session configuration event requires only an applied configuration")
 		}
 	case EventFollowUpsChanged:
 		queue := event.FollowUps
-		if queue == nil || payloadBytes != queue.payloadBytes() || event.MessageID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" || event.IsError ||
+		if queue == nil || payloadBytes != queue.payloadBytes() || event.MessageID != "" || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.IsError ||
 			!queue.valid() {
 			return fmt.Errorf("follow-up queue event requires only a valid queue")
 		}
@@ -524,10 +518,10 @@ func (event NewEvent) Validate() error {
 		execution := event.Bash
 		if execution == nil || payloadBytes != execution.payloadBytes() || execution.SessionID != event.SessionID || execution.ID == "" ||
 			(event.Kind == EventBashStarted) != (execution.Status == BashExecutionRunning) || event.MessageID != "" ||
-			event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" || event.IsError {
+			event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.IsError {
 			return fmt.Errorf("bash event requires only an execution matching its kind")
 		}
-	case EventSubagentChanged, EventPeerQueryChanged, EventAnnotationDeleted, EventAnnotationSubmitted:
+	case EventSubagentChanged, EventAnnotationDeleted, EventAnnotationSubmitted:
 	case EventBoundaryCreated:
 		if event.BoundaryID == "" || event.BoundaryKind == "" || event.CreatedAt.IsZero() || len(event.Content) == 0 && !event.ContentTruncated {
 			return fmt.Errorf("boundary event requires identity, kind, content, and creation time")
@@ -564,7 +558,7 @@ func (event NewEvent) Validate() error {
 	}
 	if event.Kind == EventSessionRenamed {
 		if payloadBytes != len(event.SessionName) || event.MessageID != "" || event.Status != "" || event.ErrorKind != "" || event.Usage != nil ||
-			event.ContextTokens != 0 || event.ContextWindow != 0 || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" ||
+			event.ContextTokens != 0 || event.ContextWindow != 0 || event.SubagentConversationID != "" || event.SubagentTaskID != "" ||
 			event.IsError || event.ArgumentsTruncated || event.ContentTruncated || event.DetailsOmitted {
 			return fmt.Errorf("session rename event carries invalid payload")
 		}
@@ -577,7 +571,7 @@ func (event NewEvent) Validate() error {
 	if event.Kind == EventScratchpadChanged {
 		scratchpadBytes := len(event.Scratchpad.OwnerSessionID) + len(event.Scratchpad.Content) + 64
 		if payloadBytes != scratchpadBytes || event.MessageID != "" || event.Status != "" || event.ErrorKind != "" || event.Usage != nil ||
-			event.ContextTokens != 0 || event.ContextWindow != 0 || event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.PeerRequestID != "" ||
+			event.ContextTokens != 0 || event.ContextWindow != 0 || event.SubagentConversationID != "" || event.SubagentTaskID != "" ||
 			event.IsError || event.ArgumentsTruncated || event.ContentTruncated || event.DetailsOmitted {
 			return fmt.Errorf("scratchpad event carries invalid payload")
 		}
@@ -586,12 +580,9 @@ func (event NewEvent) Validate() error {
 		if !identifier.Valid(event.SubagentConversationID, "subagent_") ||
 			(event.SubagentTaskID != "" && !identifier.Valid(event.SubagentTaskID, "task_")) ||
 			payloadBytes != 0 || event.MessageID != "" || event.Status != "" || event.ErrorKind != "" || event.Usage != nil ||
-			event.ContextTokens != 0 || event.ContextWindow != 0 || event.PeerRequestID != "" || event.IsError || event.ArgumentsTruncated || event.ContentTruncated || event.DetailsOmitted {
+			event.ContextTokens != 0 || event.ContextWindow != 0 || event.IsError || event.ArgumentsTruncated || event.ContentTruncated || event.DetailsOmitted {
 			return fmt.Errorf("subagent event carries invalid identity or payload")
 		}
-	}
-	if event.Kind == EventPeerQueryChanged && (payloadBytes != 0 || event.MessageID != "" || event.Status != "" || event.ErrorKind != "" || event.Usage != nil || event.SubagentConversationID != "" || event.SubagentTaskID != "") {
-		return fmt.Errorf("peer query event carries invalid payload")
 	}
 	switch event.ErrorKind {
 	case "", ProviderErrorAuthentication, ProviderErrorEntitlement,

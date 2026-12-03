@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. Busy sessions are amended by
+[ADR 0080](0080-exchange-plain-messages-between-peer-sessions.md).
 
 ## Context
 
@@ -57,8 +58,8 @@ can list them all.
 ### Busy sessions
 
 A session with a running turn, queued prompts, a running shell command,
-unfinished subagent work, an active peer query, or another operation in
-progress cannot be deleted. If any session the call covers is busy, the
+unfinished subagent work, a peer message being delivered to or from it, or
+another operation in progress cannot be deleted. If any session the call covers is busy, the
 call deletes nothing and asks nothing; its result names each busy session and
 why.
 

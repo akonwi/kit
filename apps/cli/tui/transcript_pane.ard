@@ -622,6 +622,7 @@ private fn renders(message: transcript::Message) Bool {
     transcript::Role::tool => true,
     transcript::Role::bash => message.bash.is_some(),
     transcript::Role::plugin => message.text != "",
+    transcript::Role::peer => message.peer.is_some(),
     transcript::Role::other => false,
   }
 }
@@ -693,6 +694,12 @@ private fn entry_view(
       }
     },
     transcript::Role::plugin => Maybe::new(plugin_entry(themes, plugins, message)),
+    transcript::Role::peer => {
+      match message.peer {
+        sent => Maybe::new(peer_entry(themes, key, sent)),
+        _ => Maybe::new<cui::View>(),
+      }
+    },
     transcript::Role::other => Maybe::new<cui::View>(),
   }
 }
@@ -1143,6 +1150,77 @@ private fn bash_entry(colors: theme::Theme, bash: Bash, run: sessionbridge::Bash
         body.*,
         styles: ui::style(
           flex_direction: ui::FlexDirection::column,
+          padding: ui::Edges{
+            top: ui::cells(0),
+            right: ui::cells(0),
+            bottom: ui::cells(0),
+            left: ui::cells(2),
+          },
+        ),
+      ),
+    ],
+    styles: ui::style(
+      position: ui::Position::relative,
+      flex_direction: ui::FlexDirection::column,
+      flex_shrink: 0.0,
+      overflow: ui::Overflow::hidden,
+    ),
+  )
+}
+
+// A message another session sent: a header naming the sender, then the whole
+// message as Markdown, beside a left rule that spans both.
+fn peer_entry(themes: theme::Context, key: Str, sent: sessionbridge::Peer) cui::View {
+  let colors = themes.current()
+  let muted = ui::text_style(foreground: colors.muted)
+  let header = cui::box(
+    [
+      cui::text(
+        "⇄ Message from ",
+        styles: ui::style(flex_shrink: 0.0),
+        text_style: muted,
+        wrap: ui::TextWrap::none,
+      ),
+      cui::text(
+        sent.Sender(),
+        styles: ui::style(flex_shrink: 1.0, min_width: ui::cells(0)),
+        text_style: ui::text_style(foreground: colors.accent_text),
+        wrap: ui::TextWrap::none,
+        overflow: ui::TextOverflow::ellipsis,
+        selectable: true,
+        selection_style: theme::selection_style(colors),
+      ),
+    ],
+    styles: ui::style(
+      height: ui::cells(1),
+      flex_direction: ui::FlexDirection::row,
+      flex_shrink: 0.0,
+    ),
+  )
+  cui::box(
+    [
+      // The rule spans the message without adding to its height.
+      cui::text(
+        strings::Repeat("│\n", 1023) + "│",
+        styles: ui::style(
+          position: ui::Position::absolute,
+          top: ui::cells(0),
+          bottom: ui::cells(0),
+          left: ui::cells(0),
+          width: ui::cells(1),
+          overflow: ui::Overflow::hidden,
+        ),
+        text_style: ui::text_style(foreground: colors.border),
+        wrap: ui::TextWrap::none,
+      ),
+      cui::box(
+        [
+          header,
+          markdown::view(themes, key, sent.Text, base: ui::text_style(foreground: colors.foreground)),
+        ],
+        styles: ui::style(
+          flex_direction: ui::FlexDirection::column,
+          gap: ui::cells(1),
           padding: ui::Edges{
             top: ui::cells(0),
             right: ui::cells(0),

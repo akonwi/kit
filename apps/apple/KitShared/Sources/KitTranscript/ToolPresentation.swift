@@ -119,7 +119,7 @@ public struct ToolPresentation {
         case "peer_session":
             switch string("action") {
             case "discover": return "Discover sessions"
-            case "send": return "Ask session"
+            case "send": return PeerSessionPresentation(tool).isQuery ? "Ask session" : "Message session"
             case "inspect": return "Inspect peer query"
             case "wait": return "Wait for peer query"
             default: return "Peer session"
@@ -196,6 +196,13 @@ public struct ToolPresentation {
         case "peer_session":
             if string("action") == "discover" {
                 return args["children"] as? Bool == true ? "child sessions" : "available sessions"
+            }
+            // A message's chip names its recipient, which the client titles
+            // when it knows the session. An earlier server's question shows
+            // its text.
+            if string("action") == "send" {
+                let peer = PeerSessionPresentation(tool)
+                if !peer.isQuery { return peer.recipientID == nil ? text("sessionId") : nil }
             }
             return text("message").map(Self.oneLine) ?? text("requestId") ?? text("sessionId")
         case "create_session": return CreatedSessionPresentation(tool).summary

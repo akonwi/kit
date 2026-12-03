@@ -156,6 +156,23 @@ struct SessionEventProjectionTests {
         #expect(joined.messages.last?.marker == .workingDirectory(path: "/repo/app", previous: "/repo"))
     }
 
+    @Test func peerMessageEventAddsItsCardOnce() throws {
+        var state = try SessionEventProjection(snapshot())
+        let sender = "session_" + String(repeating: "c", count: 32)
+        let created = try event("boundary.created", [
+            "turnId": "t", "boundaryId": "peermsg_1", "boundaryKind": "peer_message", "boundarySource": sender,
+            "createdAt": "2026-01-01T00:00:01Z",
+            "details": ["version": 1, "messageId": "peermsg_1", "senderSessionId": sender, "senderName": "Coordinator",
+                        "text": "Run the tests."],
+            "content": [["kind": "text", "text": "[peer_message from \(sender)]"],
+                        ["kind": "text", "text": "Message peermsg_1 from session \"Coordinator\" (\(sender)):\nRun the tests."]],
+        ])
+        try state.apply(created)
+        try state.apply(created)
+        #expect(state.session.messages.map(\.id) == ["peermsg_1"])
+        #expect(state.session.messages.map(\.peer) == [PeerMessage(senderSessionID: sender, senderName: "Coordinator", text: "Run the tests.")])
+    }
+
     @Test func bashBoundaryEventShowsTheSettledCommandInPlaceOfItsRunningRow() throws {
         var state = try SessionEventProjection(session: SessionExcerpt(id: "s", title: "Test", sourceTitle: "Kit server", model: "m",
             thinking: "off", workspace: "tmp", date: "", messages: [

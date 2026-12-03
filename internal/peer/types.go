@@ -1,116 +1,55 @@
-// Package peer owns durable, symmetric queries between persistent top-level sessions.
+// Package peer owns messages between persistent top-level sessions
+// (ADR 0080).
 package peer
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
-	"time"
+
+	"github.com/akonwi/kit/droids"
 )
 
-type State string
+// BoundaryKind identifies a peer message in conversation history.
+const BoundaryKind = "peer_message"
+
+// MessageIDPrefix starts every peer message ID.
+const MessageIDPrefix = "peermsg_"
+
+// MaxMessageBytes bounds one message's text.
+const MaxMessageBytes = 16 << 10
+
+// Delivery says how a recipient received a message.
+type Delivery string
 
 const (
-	StateQueued               State = "queued"
-	StateProcessing           State = "processing"
-	StateCompleted            State = "completed"
-	StateFailed               State = "failed"
-	StateAborted              State = "aborted"
-	StateInterrupted          State = "interrupted"
-	StateRecipientArchived    State = "recipient_archived"
-	StateRecipientUnavailable State = "recipient_unavailable"
+	// DeliveryStarted means the recipient began a turn to read the message.
+	DeliveryStarted Delivery = "started"
+	// DeliveryPending means the recipient was busy and reads the message at
+	// its next model boundary or turn.
+	DeliveryPending Delivery = "pending"
 )
 
-func (s State) Terminal() bool {
-	switch s {
-	case StateCompleted, StateFailed, StateAborted, StateInterrupted, StateRecipientArchived, StateRecipientUnavailable:
-		return true
-	default:
-		return false
-	}
-}
-
+// Errors a refused send reports. Each names a reason the sender can act on.
 var (
-	ErrNotFound    = errors.New("peer query not found")
-	ErrInvalid     = errors.New("invalid peer query")
-	ErrConflict    = errors.New("peer query generation conflict")
-	ErrQueueFull   = errors.New("peer query queue capacity reached")
-	ErrUnavailable = errors.New("peer session unavailable")
+	ErrInvalid     = errors.New("invalid peer message")
+	ErrNotFound    = errors.New("peer session not found")
+	ErrArchived    = errors.New("peer session is archived")
+	ErrDeleting    = errors.New("peer session is being deleted")
+	ErrFull        = errors.New("peer session is full: it has too many unread messages")
+	ErrUnavailable = errors.New("peer session is unavailable")
 )
 
-type Request struct {
+// Message is one delivered peer message.
+type Message struct {
 	ID                 string
-	IdempotencyKey     string
-	SenderSessionID    string
 	RecipientSessionID string
-	Message            string
-	ThreadID           string
-	PrecedingRequestID string
-	Route              []string
-	HopCount           int
-	State              State
-	RecipientTurnID    string
-	Result             string
-	Error              string
-	Generation         uint64
-	CreatedAt          time.Time
-	StartedAt          *time.Time
-	CompletedAt        *time.Time
+	InReplyTo          string
+	Delivery           Delivery
 }
 
-type Admission struct {
-	ID                 string
-	IdempotencyKey     string
-	SenderSessionID    string
-	RecipientSessionID string
-	Message            string
-	ThreadID           string
-	PrecedingRequestID string
-	Route              []string
-	HopCount           int
-	Now                time.Time
-}
-
-type Completion struct {
-	ID              string
-	RecipientTurnID string
-	Generation      uint64
-	State           State
-	Result          string
-	Error           string
-	FinishedAt      time.Time
-}
-
-type Limits struct {
-	MaxMessageBytes       int
-	MaxResultBytes        int
-	MaxQueuedGlobal       int
-	MaxQueuedPerSender    int
-	MaxQueuedPerRecipient int
-	MaxHopCount           int
-	MaxThreadDepth        int
-	MaxTerminalRetained   int
-}
-
-func DefaultLimits() Limits {
-	return Limits{
-		MaxMessageBytes: 16 << 10, MaxResultBytes: 64 << 10,
-		MaxQueuedGlobal: 256, MaxQueuedPerSender: 32, MaxQueuedPerRecipient: 32,
-		MaxHopCount: 8, MaxThreadDepth: 16, MaxTerminalRetained: 2048,
-	}
-}
-
-type Repository interface {
-	AdmitPeerQuery(context.Context, Admission, Limits) (Request, bool, error)
-	PeerQuery(context.Context, string) (Request, error)
-	ClaimNextPeerQuery(context.Context, string, time.Time) (Request, error)
-	BindPeerRecipientTurn(context.Context, string, uint64, string) (Request, error)
-	CompletePeerQuery(context.Context, Completion, Limits) (Request, error)
-	PendingPeerRecipients(context.Context, string, int) ([]string, error)
-	RecoverPeerQueries(context.Context, time.Time, Limits) ([]Request, error)
-	PeerQueryByRecipientTurn(context.Context, string, string) (Request, error)
-	TerminalPeerResults(context.Context, int) ([]Request, error)
-}
-
+// Session is one session discovery lists.
 type Session struct {
 	ID              string `json:"id"`
 	Name            string `json:"name"`
@@ -120,4 +59,23 @@ type Session struct {
 	// Descendants counts the session's children, their children, and so on.
 	// Only a discover of child sessions reports it.
 	Descendants *int `json:"descendants,omitempty"`
+}
+
+// Service is the server-owned capability exposed to one session's model tool.
+type Service interface {
+	DiscoverPeers(context.Context, string, int) ([]Session, error)
+	// DiscoverChildSessions lists the sender's direct child sessions, most
+	// recently active first, each with its number of descendants.
+	DiscoverChildSessions(context.Context, string, int) ([]Session, error)
+	// SendPeerMessage delivers text from sender to recipient within the call.
+	// call identifies the sending tool call, from which the message ID is
+	// derived.
+	SendPeerMessage(ctx context.Context, sender string, call droids.ToolContext, recipient, text, inReplyTo string) (Message, error)
+}
+
+// MessageID derives the ID of the message one tool call sends, so delivering
+// the same call twice records it once.
+func MessageID(sender string, call droids.ToolContext) string {
+	digest := sha256.Sum256([]byte("peer-message\x00" + sender + "\x00" + string(call.TurnID) + "\x00" + string(call.ToolCallID)))
+	return MessageIDPrefix + hex.EncodeToString(digest[:16])
 }

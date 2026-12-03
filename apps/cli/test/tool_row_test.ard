@@ -97,6 +97,77 @@ test fn a_wide_row_shows_its_title_column_and_summary_chip() Void!Str {
   testing::assert(same_color(chip.style.background, colors.surface), "the summary sits on a chip")
 }
 
+let peer_send = "{{\"action\":\"send\",\"sessionId\":\"session_0123456789abcdef0123456789abcdef\",\"message\":\"Run the tests\"}}"
+
+test fn a_sent_peer_message_names_its_recipient_and_delivery() Void!Str {
+  let delivered = show(
+    90,
+    call("peer_session", peer_send),
+    result(
+      transcript::ToolState::completed,
+      "{{\"action\":\"send\",\"message\":{{\"id\":\"peermsg_1\",\"recipientSessionId\":\"session_0123456789abcdef0123456789abcdef\",\"delivery\":\"pending\"}}}}",
+    ),
+  )
+  defer delivered.terminal.destroy()
+  defer delivered.renderer.destroy()
+  try expect_rows(
+    rows(delivered.terminal),
+    ["  Message session     session_0123456789abcdef0123456789abcdef · Delivered · busy", ""],
+  )
+  let refused = show(
+    80,
+    call("peer_session", peer_send),
+    result(
+      transcript::ToolState::failed,
+      "{{\"action\":\"send\",\"error\":\"peer session is archived\"}}",
+    ),
+  )
+  defer refused.terminal.destroy()
+  defer refused.renderer.destroy()
+  expect_rows(
+    rows(refused.terminal),
+    ["✗ Message session     session_0123456789abcdef0123456789abcdef", ""],
+  )
+}
+
+// Transcripts from earlier servers keep their peer query rows (ADR 0080).
+test fn an_earlier_servers_peer_query_calls_keep_their_rows() Void!Str {
+  let asked = show(
+    64,
+    call("peer_session", peer_send),
+    result(
+      transcript::ToolState::completed,
+      "{{\"action\":\"send\",\"request\":{{\"id\":\"peer_1\",\"recipientSessionId\":\"session_0123456789abcdef0123456789abcdef\",\"state\":\"completed\",\"result\":\"Done.\"}}}}",
+    ),
+  )
+  defer asked.terminal.destroy()
+  defer asked.renderer.destroy()
+  try expect_rows(rows(asked.terminal), ["  Ask session         Run the tests", ""])
+  let inspected = show(
+    64,
+    call("peer_session", "{{\"action\":\"inspect\",\"requestId\":\"peer_1\"}}"),
+    result(
+      transcript::ToolState::completed,
+      "{{\"action\":\"inspect\",\"request\":{{\"state\":\"completed\"}}}}",
+    ),
+  )
+  defer inspected.terminal.destroy()
+  defer inspected.renderer.destroy()
+  try expect_rows(rows(inspected.terminal), ["  Inspect peer query  peer_1", ""])
+  let waited = show(
+    64,
+    call("peer_session", "{{\"action\":\"wait\",\"requestId\":\"peer_1\",\"timeoutSeconds\":30}}"),
+    result(
+      transcript::ToolState::completed,
+      "{{\"action\":\"wait\",\"request\":{{\"state\":\"processing\"}},\"timedOut\":true}}",
+    ),
+  )
+  defer waited.terminal.destroy()
+  defer waited.renderer.destroy()
+  // The row's title column is the narrowest, which clips this title.
+  expect_rows(rows(waited.terminal), ["  Wait for peer quer  peer_1", ""])
+}
+
 test fn a_failed_call_marks_its_title_as_failed() Void!Str {
   let shown = show(
     64,

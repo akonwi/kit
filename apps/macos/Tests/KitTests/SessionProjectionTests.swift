@@ -1,4 +1,5 @@
 import Foundation
+import KitTranscript
 import Testing
 @testable import Kit
 
@@ -197,6 +198,71 @@ struct SessionProjectionTests {
             SubagentInboxMessage(kind: .reply, from: "tester", text: "request expired", failed: true),
             SubagentInboxMessage(kind: .reply, from: nil, text: "Subagent reply to subrequest_4 from tester:\nDone.", failed: false)
         ])
+    }
+
+    @Test func peerMessagesProjectAsCardsFromTheirSender() throws {
+        let sender = "session_" + String(repeating: "b", count: 32)
+        func peer(_ id: String, details: [String: Any]) throws -> WireTranscriptMessage {
+            try message(id, turn: "t_" + id, role: "context",
+                    content: framed("peer_message", from: sender, "Message \(id) from session \(sender):\nRun the tests."),
+                    boundary: "peer_message", source: sender, boundaryID: id, details: details)
+        }
+        let rows = try SessionProjection.transcript([
+            try peer("peermsg_1", details: ["version": 1, "messageId": "peermsg_1", "senderSessionId": sender,
+                                        "senderName": "Coordinator", "text": "Run the **API** tests."]),
+            try message("reply", turn: "t_peermsg_1", content: [["kind": "text", "text": "Two fail."]]),
+            try peer("peermsg_2", details: ["version": 1, "messageId": "peermsg_2", "senderSessionId": sender,
+                                        "inReplyTo": "peermsg_0", "text": "Thanks."]),
+            try peer("peermsg_3", details: ["version": 2, "messageId": "peermsg_3", "senderSessionId": sender, "text": "Later format"]),
+            try peer("peermsg_4", details: ["version": 1, "messageId": "peermsg_4", "senderSessionId": "session_partial", "text": "Bad sender"]),
+            // Details that disagree with their boundary's identity.
+            try peer("peermsg_5", details: ["version": 1, "messageId": "peermsg_6", "senderSessionId": sender, "text": "Another message"]),
+            try peer("peermsg_7", details: ["version": 1, "messageId": "peermsg_7", "senderSessionId": "session_" + String(repeating: "d", count: 32),
+                                            "text": "Another sender"])
+        ])
+        #expect(rows.map(\.id) == ["peermsg_1", "reply", "peermsg_2"])
+        #expect(rows.map(\.role) == ["peer", "assistant", "peer"])
+        #expect(rows.map(\.peer) == [
+            PeerMessage(senderSessionID: sender, senderName: "Coordinator", text: "Run the **API** tests."),
+            nil,
+            PeerMessage(senderSessionID: sender, senderName: nil, text: "Thanks.")
+        ])
+        #expect(rows.compactMap(\.peer).map(\.sender) == ["Coordinator", sender])
+        #expect(rows[0].text == "Run the **API** tests.")
+    }
+
+    /// Transcripts from earlier servers keep their peer query rows (ADR 0080).
+    @Test func earlierServersPeerQueriesKeepTheirRows() throws {
+        let peer = "session_" + String(repeating: "e", count: 32)
+        func peerCall(_ id: String, _ arguments: String) -> [String: Any] {
+            ["kind": "toolCall", "toolCallId": id, "toolName": "peer_session", "arguments": arguments]
+        }
+        func result(_ id: String, _ output: String) throws -> WireTranscriptMessage {
+            try message("r_" + id, role: "tool", content: [["kind": "text", "text": output]], callID: id)
+        }
+        let rows = try SessionProjection.transcript([
+            message("calls", content: [
+                peerCall("ask", #"{"action":"send","sessionId":"\#(peer)","message":"Which tests fail?"}"#),
+                peerCall("inspect", #"{"action":"inspect","requestId":"peer_1"}"#),
+                peerCall("wait", #"{"action":"wait","requestId":"peer_1","timeoutSeconds":30}"#)
+            ]),
+            result("ask", #"{"action":"send","request":{"recipientSessionId":"\#(peer)","state":"queued"}}"#),
+            result("inspect", #"{"action":"inspect","request":{"recipientSessionId":"\#(peer)","state":"processing"}}"#),
+            result("wait", #"{"action":"wait","request":{"recipientSessionId":"\#(peer)","state":"completed","result":"Two fail."}}"#),
+            message("query", turn: "asked", role: "context", content: [["kind": "text", "text": "Peer question"]],
+                    boundary: "peer_query", source: peer, boundaryID: "peer_1"),
+            message("answer", turn: "asked", content: [["kind": "text", "text": "Two fail."]]),
+            message("result", turn: "result", role: "context", content: [["kind": "text", "text": "Peer reply"]],
+                    boundary: "peer_result", source: peer, boundaryID: "peer_2")
+        ])
+        #expect(rows.map(\.id) == ["tools-ask", "answer"])
+        #expect(rows.map(\.role) == ["tools", "assistant"])
+        let tools = rows[0].tools.map { ToolPresentation($0) }
+        #expect(tools.map(\.title) == ["Ask session", "Inspect peer query", "Wait for peer query"])
+        #expect(tools.map(\.chip) == ["Which tests fail?", "peer_1", "peer_1"])
+        #expect(tools.map(\.facts) == [[ToolFact(text: "Queued", monospaced: false)],
+                                        [ToolFact(text: "Processing", monospaced: false)], []])
+        #expect(tools.map(\.link) == [.session(peer), .session(peer), .session(peer)])
     }
 
     @Test func pluginMessagesProjectAsAttributedPluginRows() throws {

@@ -193,3 +193,48 @@ struct SubagentInboxRow: View {
         }
     }
 }
+
+/// A message another session sent to this one: a card titled with the
+/// sender, whose name opens its session, and the full message as Markdown.
+struct PeerMessageRow: View {
+    @Environment(\.mica) private var theme
+    @Environment(\.transcriptSessionLink) private var sessionLink
+    let message: PeerMessage
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                IconView(.arrowsLeftRight).foregroundStyle(theme.muted)
+                HStack(spacing: 4) {
+                    Text("Message from").foregroundStyle(theme.muted).fixedSize()
+                    sender
+                }
+                .lineLimit(1)
+            }
+            .font(.kit(size: 12))
+            .frame(height: 16)
+            MarkdownView(source: message.text)
+        }
+        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(theme.border) }
+        .background(MessageCopyRegion(markdown: message.text))
+    }
+
+    @ViewBuilder private var sender: some View {
+        if let sessionLink {
+            Button { sessionLink.open(message.senderSessionID) } label: {
+                Text(message.sender).foregroundStyle(theme.accent).underline(hovering).truncationMode(.middle)
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            .pointerStyle(TranscriptClickable.peerSender.pointerStyle)
+            .help("Open \(message.sender)")
+            .accessibilityLabel("Message from \(message.sender)")
+            .accessibilityHint("Opens the sending session")
+        } else {
+            Text(message.sender).foregroundStyle(theme.text).truncationMode(.middle)
+        }
+    }
+}

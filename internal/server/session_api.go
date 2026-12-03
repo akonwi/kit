@@ -1606,8 +1606,6 @@ func (s runtimeSessionService) projectSessionEventPayload(event kitsession.Event
 		return protocol.SessionCWDChangedEvent{Workspace: workspace}
 	case kitsession.EventSubagentChanged:
 		return protocol.SubagentChangedEvent{SubagentConversationID: event.SubagentConversationID, SubagentTaskID: event.SubagentTaskID}
-	case kitsession.EventPeerQueryChanged:
-		return protocol.PeerQueryChangedEvent{PeerRequestID: event.PeerRequestID}
 	case kitsession.EventInteractionRequested:
 		return protocol.InteractionRequestedEvent{Interaction: interaction()}
 	case kitsession.EventInteractionResolved:

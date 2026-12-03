@@ -113,8 +113,8 @@ func TestSessionEventFlatWireFixtures(t *testing.T) {
 func TestSessionEventPayloadVocabularyIsDeclared(t *testing.T) {
 	t.Parallel()
 	variants := sessionEventVariants()
-	if len(variants) != 37 {
-		t.Fatalf("session event variants = %d; want 37", len(variants))
+	if len(variants) != 36 {
+		t.Fatalf("session event variants = %d; want 36", len(variants))
 	}
 	seen := make(map[SessionEventKind]bool, len(variants))
 	for _, variant := range variants {
@@ -252,5 +252,21 @@ func TestSessionEventPayloadVariantRetainsLiveFields(t *testing.T) {
 			t.Fatalf("PayloadVariant() error = %v", err)
 		}
 		test.check(t, payload)
+	}
+}
+
+// Servers on session protocol 52 still send peer_query.changed, which this
+// contract no longer declares (ADR 0080); clients skip it.
+func TestRetiredPeerQueryEventIsSkippable(t *testing.T) {
+	t.Parallel()
+	var event SessionEvent
+	if err := json.Unmarshal([]byte(`{"streamId":"stream_1","sequence":3,"sessionId":"session_1","kind":"peer_query.changed","peerRequestId":"peer_0123456789abcdef0123456789abcdef"}`), &event); err != nil {
+		t.Fatalf("Unmarshal() = %v", err)
+	}
+	if event.Payload != (UnrecognizedSessionEvent{Kind: "peer_query.changed"}) || event.Sequence != 3 {
+		t.Fatalf("decoded event = %#v", event)
+	}
+	if err := event.Validate(); err != nil {
+		t.Fatalf("Validate() = %v", err)
 	}
 }

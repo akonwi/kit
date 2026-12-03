@@ -813,6 +813,11 @@ impl Controller {
       if event.Kind == "boundary.created" and not unsafe::is_nil(event.Bash) {
         self.show_bash(event.Bash.*)
       }
+      // A message from another session shows when it arrives, whether it
+      // starts a turn or waits for the running one to read it.
+      if event.Kind == "boundary.created" and not unsafe::is_nil(event.Peer) {
+        self.show_peer_message(event.Peer.*, event.TurnID)
+      }
       // Every client's shell commands, including those kept from the model,
       // start and settle on the stream (ADR 0072).
       if event.Kind == "bash.started" and not unsafe::is_nil(event.Bash) {
@@ -1446,6 +1451,23 @@ impl Controller {
       }
     }
     if not replaced {
+      match self.run_id != "" {
+        true => self.live.messages.push(row),
+        false => self.messages.push(row),
+      }
+    }
+  }
+
+  private fn mut show_peer_message(sent: sessionbridge::Peer, turn_id: Str) {
+    mut shown = false
+    for message in self.messages {
+      shown = shown or transcript::shows_peer(message, sent.MessageID)
+    }
+    for message in self.live.messages {
+      shown = shown or transcript::shows_peer(message, sent.MessageID)
+    }
+    if not shown {
+      let row = transcript::peer_message(sent, turn_id)
       match self.run_id != "" {
         true => self.live.messages.push(row),
         false => self.messages.push(row),
@@ -6041,6 +6063,7 @@ private fn shown_roles(subject: &mut Controller) Str {
       transcript::Role::tool => "tool",
       transcript::Role::bash => "bash",
       transcript::Role::plugin => "plugin:{message.text}",
+      transcript::Role::peer => "peer:{message.text}",
       transcript::Role::other => "other",
     }
     joined = match joined == "" {
@@ -6103,6 +6126,37 @@ test fn a_turn_found_in_a_watch_snapshot_is_followed_from_its_start() Void!Str {
   testing::assert(
     subject.followed_run == "" and subject.run_id == "" and (not subject.busy()),
     "completion releases the turn",
+  )
+}
+
+// A message from another session starts a turn, or waits for the running
+// one, and shows once when it arrives.
+test fn a_peer_message_shows_once_when_it_arrives() Void!Str {
+  let effects = &mut Effects{
+    toasts: [],
+    drafts: [],
+    alerts: [],
+  }
+  let subject = active_controller(effects)
+  subject.apply_snapshot(protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1"}})
+  subject.follow_run("turn-1")
+  subject.apply_followed_events(
+    [wire(1, "turn-1", protocol::TurnStartedEvent{Status: protocol::TurnStatusRunning})],
+  )
+  let sent = sessionbridge::Peer{
+    MessageID: "peermsg_1",
+    SenderSessionID: "session_0123456789abcdef0123456789abcdef",
+    SenderName: "Coordinator",
+    Text: "Run the tests.",
+  }
+  subject.show_peer_message(sent, "turn-1")
+  subject.show_peer_message(sent, "turn-1")
+  subject.apply_followed_events(
+    [wire(2, "turn-1", protocol::AssistantStartedEvent{MessageID: "assistant-1"})],
+  )
+  testing::assert(
+    shown_roles(subject) == "peer:Run the tests. assistant",
+    "the message shows once, ahead of the reply: {shown_roles(subject)}",
   )
 }
 

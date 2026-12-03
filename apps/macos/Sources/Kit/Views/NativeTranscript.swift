@@ -845,6 +845,8 @@ private struct NativeMessageRow: View {
                                 onExpand: onExpand)
         } else if let inbox = message.inbox {
             SubagentInboxRow(message: inbox)
+        } else if let peer = message.peer {
+            PeerMessageRow(message: peer)
         } else if message.role == "tools" {
             VStack(alignment: .leading, spacing: 12) {
                 ToolActivityView(tools: message.tools, workspace: workspace,
