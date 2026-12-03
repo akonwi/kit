@@ -28,6 +28,9 @@ type providerAccess struct {
 	sources map[string]localdiscovery.CredentialSource
 	// configured lists the providers the server has credentials for.
 	configured func(context.Context) []string
+	// resetModels drops a provider's account model listing, as at logout; it
+	// may be nil.
+	resetModels func(string)
 }
 
 // authLoginFlows runs logins with the providers' real endpoints, storing
@@ -226,6 +229,13 @@ func registerProviderRoutes(mux *http.ServeMux, p providerAccess, logger *slog.L
 		}
 		// A login still pending must not store a credential after logout.
 		p.logins.CancelProvider(provider.ID)
-		return httpapi.NoBody{}, p.store.Delete(ctx, provider.ID)
+		if err := p.store.Delete(ctx, provider.ID); err != nil {
+			return httpapi.NoBody{}, err
+		}
+		if p.resetModels != nil {
+			// The signed-out account's own model listing must not stay listed.
+			p.resetModels(provider.ID)
+		}
+		return httpapi.NoBody{}, nil
 	})
 }

@@ -3,22 +3,35 @@
 The server's model catalog lists the models its clients offer in model pickers,
 for new sessions, and in settings. OpenAI, Anthropic, Google Gemini, OpenCode Zen, and OpenCode
 Go models come from [models.dev](https://models.dev/api.json). OpenAI Codex
-models are built in and don't change between releases.
+models come from the ChatGPT Codex service, which lists the models the
+signed-in account's plan offers.
 
 ## OpenAI Codex models
 
-The built-in Codex models follow what the ChatGPT Codex service offers. Their
-thinking levels are the reasoning efforts the service lists for each model, and
-their context windows are the service's defaults. Which models a ChatGPT plan
-includes varies, and the list is the same for every account, so a model the
-account's plan doesn't include fails its first request with the service's
-reason, such as "The 'gpt-6.2-sol' model is not supported when using Codex
-with a ChatGPT account."
+Codex models have the names, thinking levels, and context windows the service
+lists for them. Kit asks for the models of the Codex client version it was
+built for, so a model that needs a newer Codex client appears only after a Kit
+release covers it.
 
-Models the service hides or no longer offers aren't listed and behave like
+The server fetches the account's list whenever it refreshes the catalog, as
+described below, and right after a Codex login. It caches the list in
+`$KIT_HOME/.cache/openai-codex-models.json` and uses that cache at startup
+when it belongs to the account that's signed in. Otherwise, until the first
+fetch succeeds, it lists the Codex models built into the release. Without a
+Codex login it fetches nothing and lists the built-in models.
+
+The list always belongs to the signed-in account. Signing out of Codex returns
+the list to the built-in models at once. Signing in, including to a different
+ChatGPT account, does the same and then fetches the new account's list.
+
+A failed fetch keeps the Codex models the server already has and logs a
+warning. This covers being offline and an expired login. It doesn't fail
+**Refresh models**, which still reports the rest of the refreshed catalog.
+
+Models the service hides or stops offering aren't listed and behave like
 [retired models](#what-a-refresh-changes): sessions, subagents, and a
-compaction model that already use one keep working, but a default model that
-names one falls back as described in
+compaction model that already use one keep working, including after a restart
+while the same account is signed in, but a default model that names one falls back as described in
 [server settings](server-settings.md#new-sessions). A session whose saved
 thinking level its model doesn't offer opens at the lowest level the model
 offers and reports the change.

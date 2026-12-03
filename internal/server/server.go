@@ -193,16 +193,20 @@ func Run(ctx context.Context, options RunOptions) error {
 	if providers == nil {
 		providers, credentialSources, err = providersFromEnvironment(ctx, paths, func(_ context.Context, model droids.Model, err error) {
 			logger.Error("provider stream failed", "provider", model.Provider, "model", model.ID, "error", err)
+		}, func(_ context.Context, providerID string, err error) {
+			logger.Warn("provider model listing failed; keeping its current models", "provider", providerID, "error", err)
 		})
 		if err != nil {
 			return err
 		}
 	}
+	refreshModelsNow := func() {}
 	if options.RefreshModelCatalog {
 		// Deferred after the teardown above, so it runs first: shutdown
 		// cancels a refresh in flight before the session manager stops.
-		stopCatalogRefresh := startModelCatalogRefresh(ctx, providers, defaultModelCatalogRefresh, logger)
+		stopCatalogRefresh, refreshNow := startModelCatalogRefresh(ctx, providers, defaultModelCatalogRefresh, logger)
 		defer stopCatalogRefresh()
+		refreshModelsNow = refreshNow
 	}
 	systemPrompt := options.SystemPrompt
 	if systemPrompt == "" {
@@ -444,6 +448,8 @@ func Run(ctx context.Context, options RunOptions) error {
 	if options.LoginFlows != nil {
 		loginFlows = *options.LoginFlows
 	}
+	resetProviderModels := func(providerID string) { droids.ResetProviderModels(providers, providerID) }
+	loginFlows = refreshModelsAfterLogin(loginFlows, resetProviderModels, refreshModelsNow)
 	logins := providerlogin.NewRegistry(loginFlows, nil)
 	defer logins.Close()
 
@@ -451,7 +457,7 @@ func Run(ctx context.Context, options RunOptions) error {
 	streamShutdown, endStreams := context.WithCancel(context.Background())
 	defer endStreams()
 	handler := newHandler(localHandlerOptions{
-		providerAccess: &providerAccess{logins: logins, store: credentialStore, sources: credentialSources, configured: providerAvailability},
+		providerAccess: &providerAccess{logins: logins, store: credentialStore, sources: credentialSources, configured: providerAvailability, resetModels: resetProviderModels},
 		settingsAccess: &settingsAccess{store: settingsStore, models: providers, defaults: defaults},
 		streamShutdown: streamShutdown,
 		access:         allowed.policy(),
@@ -736,7 +742,7 @@ func promptCacheRetention(paths apphome.Paths) func() droids.PromptCacheRetentio
 	}
 }
 
-func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportProviderError droids.ProviderErrorReporter) (droids.Providers, map[string]localdiscovery.CredentialSource, error) {
+func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportProviderError droids.ProviderErrorReporter, reportListingFailure func(context.Context, string, error)) (droids.Providers, map[string]localdiscovery.CredentialSource, error) {
 	store := auth.NewStore(paths.Auth)
 	openAIKey, openAIKeySource, openAISource := providerAPIKey(store, auth.OpenAIProviderID, os.Getenv("OPENAI_API_KEY"))
 	anthropicSource := localdiscovery.CredentialSourceStore
@@ -756,6 +762,7 @@ func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportPr
 		anthropicConfig,
 		droids.OpenCodeGo{APIKey: openCodeGoKey, APIKeySource: openCodeGoKeySource, ErrorReporter: reportProviderError},
 	}
+	codexModelCache := droids.FileModelCatalogCache{Path: paths.OpenAICodexModelCache}
 	accessToken := os.Getenv("OPENAI_CODEX_ACCESS_TOKEN")
 	refreshToken := os.Getenv("OPENAI_CODEX_REFRESH_TOKEN")
 	codexSource := localdiscovery.CredentialSourceStore
@@ -781,9 +788,9 @@ func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportPr
 			}
 			credentials.ExpiresAt = time.UnixMilli(expiresAt)
 		}
-		configs = append(configs, droids.OpenAICodex{Credentials: credentials, Originator: "kit"})
+		configs = append(configs, droids.OpenAICodex{Credentials: credentials, Originator: "kit", ModelCache: codexModelCache})
 	} else {
-		configs = append(configs, droids.OpenAICodex{CredentialStore: store, Originator: "kit"})
+		configs = append(configs, droids.OpenAICodex{CredentialStore: store, Originator: "kit", ModelCache: codexModelCache})
 	}
 	// Register Zen after the existing providers so adding it does not reroute
 	// ambiguous bare model selectors used by subagents.
@@ -791,7 +798,8 @@ func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportPr
 	googleKey, googleKeySource, googleSource := providerAPIKey(store, auth.GoogleProviderID, googleAPIKeyFromEnvironment())
 	configs = append(configs, droids.Google{APIKey: googleKey, APIKeySource: googleKeySource, ErrorReporter: reportProviderError})
 	providers, err := droids.NewProvidersWithOptions(ctx, droids.RegistryOptions{
-		ModelCatalogCache: droids.FileModelCatalogCache{Path: paths.ModelCatalogCache},
+		ModelCatalogCache:   droids.FileModelCatalogCache{Path: paths.ModelCatalogCache},
+		ModelListingFailure: reportListingFailure,
 	}, configs...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("configure droids providers: %w", err)

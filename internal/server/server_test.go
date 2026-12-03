@@ -37,7 +37,7 @@ func TestProvidersFromEnvironmentIncludesOpenAICodex(t *testing.T) {
 	t.Setenv("OPENAI_CODEX_ACCOUNT_ID", "test-account")
 	t.Setenv("OPENCODE_API_KEY", "test-opencode")
 
-	providers, sources, err := providersFromEnvironment(context.Background(), apphome.FromHome(filepath.Join(t.TempDir(), "kit")), nil)
+	providers, sources, err := providersFromEnvironment(context.Background(), apphome.FromHome(filepath.Join(t.TempDir(), "kit")), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestProvidersFromEnvironmentUsesCredentialStoreByDefault(t *testing.T) {
 	} {
 		t.Setenv(name, "")
 	}
-	providers, sources, err := providersFromEnvironment(context.Background(), apphome.FromHome(filepath.Join(t.TempDir(), "kit")), nil)
+	providers, sources, err := providersFromEnvironment(context.Background(), apphome.FromHome(filepath.Join(t.TempDir(), "kit")), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestProvidersFromEnvironmentLoadsStoredAPIKeys(t *testing.T) {
 	if err := store.ReplaceAPIKey(context.Background(), auth.OpenCodeGoProviderID, "opencode-go-secret"); err != nil {
 		t.Fatal(err)
 	}
-	_, sources, err := providersFromEnvironment(context.Background(), paths, nil)
+	_, sources, err := providersFromEnvironment(context.Background(), paths, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestProvidersFromEnvironmentDiscoversStoredAnthropicOAuth(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, sources, err := providersFromEnvironment(context.Background(), paths, nil)
+	_, sources, err := providersFromEnvironment(context.Background(), paths, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestProvidersFromEnvironmentDiscoversStoredAnthropicOAuth(t *testing.T) {
 func TestProvidersFromEnvironmentRejectsInvalidCodexMetadata(t *testing.T) {
 	t.Setenv("OPENAI_CODEX_ACCESS_TOKEN", "test-access")
 	t.Setenv("OPENAI_CODEX_FEDRAMP", "not-a-bool")
-	if _, _, err := providersFromEnvironment(context.Background(), apphome.FromHome(filepath.Join(t.TempDir(), "kit")), nil); err == nil {
+	if _, _, err := providersFromEnvironment(context.Background(), apphome.FromHome(filepath.Join(t.TempDir(), "kit")), nil, nil); err == nil {
 		t.Fatal("invalid OPENAI_CODEX_FEDRAMP was accepted")
 	}
 }

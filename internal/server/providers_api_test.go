@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 
 	protocol "github.com/akonwi/kit/api/contract"
@@ -19,6 +21,16 @@ type providerHarness struct {
 	*deviceHarness
 	store    *auth.Store
 	approved chan error
+
+	mu     sync.Mutex
+	resets []string
+}
+
+// modelResets lists the providers whose account model listings were reset.
+func (h *providerHarness) modelResets() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]string(nil), h.resets...)
 }
 
 // newProviderHarness serves providers with fake login flows: a device login
@@ -63,6 +75,10 @@ func newProviderHarness(t *testing.T, sources map[string]localdiscovery.Credenti
 				return []string{auth.OpenAIProviderID}
 			}
 			return nil
+		}, resetModels: func(providerID string) {
+			harness.mu.Lock()
+			defer harness.mu.Unlock()
+			harness.resets = append(harness.resets, providerID)
 		}},
 	})
 	devices.handler = contractConformanceMiddleware(t, next, func(err error) { t.Errorf("contract violation: %v", err) })
@@ -189,6 +205,13 @@ func TestAPIKeysAndLogoutChangeTheServerStore(t *testing.T) {
 	}
 	if record, err := harness.store.LoadAPIKey(t.Context(), auth.OpenCodeProviderID); err != nil || record.APIKey != "" {
 		t.Fatalf("after logout = %+v, %v", record, err)
+	}
+	if status, code := harness.do(http.MethodDelete, "/v1/providers/openai-codex/credentials", "test", nil, nil); status != http.StatusNoContent {
+		t.Fatalf("Codex logout = %d %s", status, code)
+	}
+	// Signing out drops the account's own model listing.
+	if got, want := strings.Join(harness.modelResets(), ","), "opencode,openai-codex"; got != want {
+		t.Fatalf("model listing resets = %q, want %q", got, want)
 	}
 	for _, request := range []struct {
 		method, path string

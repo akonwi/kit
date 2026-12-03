@@ -44,13 +44,15 @@ type Paths struct {
 	Attachments       string
 	Cache             string
 	ModelCatalogCache string
-	Droids            string
-	Logs              string
-	Plugins           string
-	Prompts           string
-	Scratchpads       string
-	Skills            string
-	Themes            string
+	// OpenAICodexModelCache holds the OpenAI Codex account's model listing.
+	OpenAICodexModelCache string
+	Droids                string
+	Logs                  string
+	Plugins               string
+	Prompts               string
+	Scratchpads           string
+	Skills                string
+	Themes                string
 
 	// Server holds the server versions Kit for Mac installed (ADR 0076):
 	// ServerVersions holds each version, ServerCurrent links the one that
@@ -179,17 +181,18 @@ func FromHome(home string) Paths {
 		SavedServers: filepath.Join(home, "servers.json"),
 		ServerTokens: filepath.Join(home, "server-tokens.json"),
 
-		Agents:            filepath.Join(home, "agents"),
-		Attachments:       filepath.Join(home, "attachments"),
-		Cache:             filepath.Join(home, "cache"),
-		ModelCatalogCache: filepath.Join(modelCache, "models.dev.json"),
-		Droids:            filepath.Join(home, "droids"),
-		Logs:              logs,
-		Plugins:           filepath.Join(home, "plugins"),
-		Prompts:           filepath.Join(home, "prompts"),
-		Scratchpads:       filepath.Join(home, "scratchpads"),
-		Skills:            filepath.Join(home, "skills"),
-		Themes:            filepath.Join(home, "themes"),
+		Agents:                filepath.Join(home, "agents"),
+		Attachments:           filepath.Join(home, "attachments"),
+		Cache:                 filepath.Join(home, "cache"),
+		ModelCatalogCache:     filepath.Join(modelCache, "models.dev.json"),
+		OpenAICodexModelCache: filepath.Join(modelCache, "openai-codex-models.json"),
+		Droids:                filepath.Join(home, "droids"),
+		Logs:                  logs,
+		Plugins:               filepath.Join(home, "plugins"),
+		Prompts:               filepath.Join(home, "prompts"),
+		Scratchpads:           filepath.Join(home, "scratchpads"),
+		Skills:                filepath.Join(home, "skills"),
+		Themes:                filepath.Join(home, "themes"),
 
 		Server:            filepath.Join(home, "server"),
 		ServerVersions:    filepath.Join(home, "server", "Versions"),

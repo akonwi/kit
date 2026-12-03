@@ -244,7 +244,7 @@ func TestModelCatalogRefreshTimesOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	logs := &logBuffer{}
-	stop := startModelCatalogRefresh(context.Background(), providers,
+	stop, _ := startModelCatalogRefresh(context.Background(), providers,
 		modelCatalogRefreshPolicy{Timeout: 50 * time.Millisecond, Interval: time.Hour, Check: time.Hour},
 		slog.New(slog.NewTextHandler(logs, nil)))
 	defer stop()
@@ -287,7 +287,7 @@ func TestModelCatalogRefreshRetriesFailuresAndRepeatsAfterInterval(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	stop := startModelCatalogRefresh(context.Background(), providers,
+	stop, _ := startModelCatalogRefresh(context.Background(), providers,
 		modelCatalogRefreshPolicy{Timeout: time.Second, Interval: interval, Check: 10 * time.Millisecond},
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
 	select {
@@ -373,5 +373,31 @@ func TestASessionKeepsAModelTheCatalogRetires(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "400") {
 		t.Fatalf("switching back to a retired model = %v, want an invalid request", err)
+	}
+}
+
+func TestModelCatalogRefreshRunsWhenAskedBeforeItsInterval(t *testing.T) {
+	t.Parallel()
+	requests := make(chan struct{}, 4)
+	catalog := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, refreshedCatalog)
+		requests <- struct{}{}
+	}))
+	defer catalog.Close()
+	providers, err := droids.NewProvidersWithOptions(context.Background(), droids.RegistryOptions{ModelCatalogURL: catalog.URL}, droids.OpenAI{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, refreshNow := startModelCatalogRefresh(context.Background(), providers,
+		modelCatalogRefreshPolicy{Timeout: time.Second, Interval: time.Hour, Check: time.Hour},
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	defer stop()
+	for attempt := range 2 {
+		select {
+		case <-requests:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("refresh %d did not run", attempt+1)
+		}
+		refreshNow()
 	}
 }
