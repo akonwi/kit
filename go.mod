@@ -8,7 +8,7 @@ require (
 	github.com/getkin/kin-openapi v0.134.0
 	github.com/gofrs/flock v0.13.1
 	github.com/invopop/jsonschema v0.14.0
-	github.com/modelcontextprotocol/go-sdk v1.7.0
+	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/openai/openai-go/v3 v3.66.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	github.com/tree-sitter-grammars/tree-sitter-toml v0.7.0
