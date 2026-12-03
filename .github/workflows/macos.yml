@@ -22,7 +22,9 @@ jobs:
         run: xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath .build/xcode -skipPackagePluginValidation test
       - name: Validate app packaging scripts
         run: |
-          for script in build_and_run build_ghosttykit check_included_kit check_terminal_bundle include_kit package_app; do
+          for script in build_and_run build_ghosttykit check_included_kit check_release_order check_server_archive \
+            check_server_gatekeeper check_terminal_bundle include_kit make_server_bundle package_app package_server \
+            sign_server test_server_packaging; do
             bash -n "apps/macos/script/$script.sh"
           done
 
@@ -73,7 +75,15 @@ jobs:
           protocol="$(git show "v$version:api/kit-session.openapi.json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["info"]["version"])')"
           apps/macos/script/check_included_kit.sh "$KIT_MACOS_APP_BUNDLE" "kit $version ($(git rev-parse "v$version^{commit}"))" "$protocol"
           signature="$(codesign --display --verbose=4 "$server" 2>&1)"
-          [[ "$signature" == *'flags=0x10002(adhoc,runtime)'* ]]
+          if [[ "$signature" == *$'\nSignature=adhoc'* ]]; then
+            [[ "$signature" == *'flags=0x10002(adhoc,runtime)'* ]]
+          else
+            # The Kit Server a CLI release published (ADR 0079): Kit's
+            # Developer ID requirement (Developer ID leaf, team M7B73F53MK,
+            # com.akonwi.kit.server), the hardened runtime, a secure
+            # timestamp and exactly Kit Server's entitlements.
+            apps/macos/script/sign_server.sh --check "$server"
+          fi
           codesign --verify --deep --strict "$KIT_MACOS_APP_BUNDLE"
 
   # A channel's Kit Dev includes kit built for that channel, which installs
