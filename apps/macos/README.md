@@ -102,14 +102,27 @@ apps/macos/script/package_app.sh macos-vX.Y.Z
 
 Run it only from a clean checkout at the reviewed `macos-vX.Y.Z` tag; the
 initial app version was `0.1.0`. The script builds arm64 Release, stamps app
-version, source-derived build number, and source commit; includes Kit Server,
-the published `kit` of the newest CLI release merged into that commit
-(`script/include_kit.sh`, checked against GitHub's digest for the asset);
-signs Kit Server and then the app with hardened runtime; notarizes and
-staples the app; checks Gatekeeper for the app and Kit Server; and writes
+version, source-derived build number, and source commit; includes Kit Server
+from the newest CLI release merged into that commit (`script/include_kit.sh`,
+checked against GitHub's digest for the asset): the signed and notarized
+`kit-server_vX.Y.Z_darwin_arm64.zip` the release published, or for an older
+release its `kit`, which it then signs with hardened runtime; signs the app;
+notarizes and staples the app; checks Gatekeeper for the app and Kit Server;
+and writes
 `apps/macos/dist/releases/kit_macos-vX.Y.Z_darwin_arm64.zip` plus its SHA-256
 file. It fails if required credentials are missing. The development
 `build_and_run.sh` remains ad-hoc signed by default; **never publish its output**.
+
+Each CLI release publishes its Kit Server on its own
+([ADR 0079](../../docs/adrs/0079-update-kit-server-independently-of-kit-for-mac.md)).
+From a clean checkout at the `vX.Y.Z` tag, with the same identity and profile:
+
+```sh
+apps/macos/script/package_server.sh vX.Y.Z            # writes apps/macos/dist/servers/
+apps/macos/script/package_server.sh vX.Y.Z --upload   # and attaches it to the release
+```
+
+`script/test_server_packaging.sh` tests its helpers without keys.
 
 Before release, confirm the build number increases over the last app release,
 then run the full macOS tests and prepare curated notes stating the
