@@ -122,7 +122,17 @@ apps/macos/script/package_server.sh vX.Y.Z            # writes apps/macos/dist/s
 apps/macos/script/package_server.sh vX.Y.Z --upload   # and attaches it to the release
 ```
 
-`script/test_server_packaging.sh` tests its helpers without keys.
+Once it is uploaded, and with its own approval, the release offers it to Kit
+for Mac through the server feed, `website/server.json`, which `deploy.yml`
+serves as `https://akonwi.io/kit/server.json`:
+
+```sh
+apps/macos/script/make_server_feed.sh vX.Y.Z                      # rewrites website/server.json
+python3 apps/macos/script/server_feed.py live website/server.json  # after the deploy
+```
+
+`script/test_server_packaging.sh` and `script/test_server_feed.sh` test
+these tools without keys.
 
 Before release, confirm the build number increases over the last app release,
 then run the full macOS tests and prepare curated notes stating the

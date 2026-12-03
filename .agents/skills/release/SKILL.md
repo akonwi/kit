@@ -167,7 +167,45 @@ Kit's command line and server); see `apps/cli/README.md`. A release candidate
    A release without its Kit Server still installs everywhere else; Kit for
    Mac takes the next release that has one.
 
-8. Update `../homebrew-tap/Formula/kit.rb` using downloaded release assets and
+8. **Publish the server feed**, only with the user's explicit OK for this
+   release and only after step 7's asset is uploaded and confirmed. Every
+   Kit for Mac on the release's session protocol installs it at its next
+   check, without a click
+   ([ADR 0079](../../../docs/adrs/0079-update-kit-server-independently-of-kit-for-mac.md)).
+   From an up-to-date `main` (`git pull --rebase`), on the operator's Mac,
+   with the tag and the ZIP step 7 wrote:
+   ```sh
+   apps/macos/script/make_server_feed.sh vX.Y.Z
+   ```
+   It checks that the tag is the same commit here and on GitHub, that the
+   release is published (a prerelease exactly when it is a candidate), and
+   that the ZIP is the asset GitHub publishes (same SHA-256). It also checks
+   the release order against every published release, and that Kit Server is
+   Kit's notarized Developer ID build of the tag's version, commit and
+   protocol, which Gatekeeper accepts quarantined. Then it rewrites
+   `website/server.json`. Review the diff: the new item, and only older
+   items of its protocol dropped. Commit only that file as
+   `chore(release): offer Kit Server X.Y.Z` and push it.
+   - **This is a second commit the CLI release pushes to `main`**, after its
+     release commit and tag. If the push is rejected, `git pull --rebase`
+     and push again; never force. When a Kit for Mac release goes out too,
+     push its appcast only after this feed has deployed.
+   - `deploy.yml` deploys what `website/script/build.sh` copies, which
+     refuses a feed `server_feed.py check` rejects. Other `website/` changes
+     already on `main` go live with it; check what else is waiting.
+   - Watch the deploy (`gh run list --workflow=deploy.yml`, then
+     `gh run watch <id> --exit-status`), then check the live feed:
+     ```sh
+     python3 apps/macos/script/server_feed.py live website/server.json
+     ```
+     It waits up to ten minutes for `https://akonwi.io/kit/server.json` to
+     match the committed file byte for byte.
+   - **Withdrawing** a Kit Server: revert its feed commit, push and check it
+     the same way, and delete its asset (`gh release delete-asset vX.Y.Z
+     kit-server_vX.Y.Z_darwin_arm64.zip`). Homes that installed it keep it
+     until a higher version arrives, which only a new release brings.
+
+9. Update `../homebrew-tap/Formula/kit.rb` using downloaded release assets and
    their SHA-256 hashes. Update version, all four URLs/hashes, install logic
    (the archive now contains only `kit`, no `runtime`), OS requirements, and
    the version test. Keep the Apple Silicon caveat from
@@ -181,10 +219,10 @@ Kit's command line and server); see `apps/cli/README.md`. A release candidate
    report any unverified distribution behavior without treating open issues
    as release gates.
 
-9. Report the version, validation results and platform limits, release commit,
-   tag, GitHub release URL, the Kit Server asset and its digest, and Homebrew
-   tap commit. Never imply a local dry run
-   published a release or verified other platforms.
+10. Report the version, validation results and platform limits, release
+    commit, tag, GitHub release URL, the Kit Server asset and its digest, the
+    server feed commit and its deploy run, and Homebrew tap commit. Never
+    imply a local dry run published a release or verified other platforms.
 
 ### Release candidates
 
@@ -195,7 +233,10 @@ how to try it. The workflow publishes it as a GitHub **prerelease**, so it never
 becomes the latest release that in-app release history and the OpenAPI
 compatibility gate read. Publish its Kit Server with `package_server.sh
 vX.Y.Z-rc.N --upload` as for a release; the script checks the candidate is a
-prerelease. Do not update the Homebrew formula for a candidate.
+prerelease. Offer it in the server feed with `make_server_feed.sh
+vX.Y.Z-rc.N`, with the same approval, as a beta item: Kit for Mac copies with
+**Get beta updates** on install it. The release `vX.Y.Z` replaces it there.
+Do not update the Homebrew formula for a candidate.
 
 Client/server compatibility depends only on the session protocol
 (`internal/clienttransport`), so a candidate that keeps the stable
@@ -288,6 +329,7 @@ and every archive are signed with Kit's update key,
    `git diff --check`, the feed tooling's own test
    (`apps/macos/script/test_update_feed.sh`, throwaway keys only), the Kit
    Server packaging test (`apps/macos/script/test_server_packaging.sh`, no
+   keys), the server feed test (`apps/macos/script/test_server_feed.sh`, no
    keys), and the
    full macOS suite from `apps/macos`:
    ```sh
@@ -373,8 +415,8 @@ and every archive are signed with Kit's update key,
    workflow for `macos-v*` tags.
 8. **Publish the feed**, only with the user's explicit OK for this release
    and only after step 7's release is published and verified. When a CLI
-   release goes out alongside, its session pushes its commits first; push the
-   feed after them, never at the same time. From an up-to-date `main`
+   release goes out alongside, its session pushes its commits first, and its
+   server feed deploys; push the appcast after them, never at the same time. From an up-to-date `main`
    (`git pull --rebase`), with step 2's notes file:
    ```sh
    apps/macos/script/make_appcast.sh macos-vX.Y.Z notes.md \
