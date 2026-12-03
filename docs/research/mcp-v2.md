@@ -509,3 +509,92 @@ refresh token. That failed before any request was sent, so the server never
 answered 401, and every call failed until the user logged out. Stage 1
 fixed it as well: such a token is now sent as is, and the server's 401
 starts a new authorization.
+
+## Events and notifications: plan
+
+Checked against main `f4229589`, go-sdk v1.9.0 and the released contract of
+v0.69.1. Against v0.69.1, `scripts/check-openapi-compatibility.sh` is clean
+before any of this work.
+
+How server activity can reach Kit's clients today, without contract changes:
+
+- **Tool output deltas.** `tool.output.delta` events already carry a running
+  tool's append-only output to every client. The macOS, iPhone and TUI
+  clients append deltas live and replace them with the final result when
+  the call completes, so progress lines vanish once the call is done. The
+  model sees only the final result.
+- **MCP status.** The snapshot carries `mcpServers` with tool counts. The
+  macOS MCP view polls the snapshot while it's open, and the TUI picker reads
+  the snapshot. No event announces MCP changes, and none is needed for
+  counts.
+- **Boundary messages.** A boundary's `boundaryKind` is a free string in the
+  contract, not an enum. Clients show only the kinds they know (bash,
+  plugin, peer, subagent inbox, cwd, fork, summary) and hide others. A new
+  kind is therefore additive: released clients hide it, and no OpenAPI
+  schema changes.
+
+What go-sdk does with notifications (v1.9.0 source):
+
+- `subscriptions/listen` for list changes is opened once in `Connect`. When
+  the stream ends for any reason other than the client closing it, go-sdk
+  drops the error and doesn't re-open it. Nothing tells the application.
+- `ClientSession.Subscribe(uri)` opens one listen stream per URI. When that
+  stream ends, go-sdk clears the subscription silently, and calling
+  `Subscribe` again re-opens it. Older servers use `resources/subscribe`.
+- Progress arrives as `notifications/progress` on the call's own stream,
+  keyed by the `progressToken` the client sent. droids sends none today.
+
+### Stages
+
+| Stage | Change | Contract | Gate vs v0.69.1 | UI |
+|---|---|---|---|---|
+| A. Progress | droids/mcp | none | clean | none: existing tool output |
+| B. Resources for the model | droids/mcp | none | clean | none |
+| C. Resource updates | droids/mcp, Kit session | new boundary kind, a free string | clean | new transcript row, designed in Paper |
+| D. Reconnects | droids/mcp | none | clean | none |
+| E. Task status | — | — | — | blocked on go-sdk |
+
+**A. Progress.** Each remote call sends a `progressToken`. A
+`ProgressNotificationHandler` routes notifications by token to that call's
+tool update, under a lock, and drops them once the call returns. Lines look
+like "Analyzing (3/5)" or the server's message alone. Updates are throttled:
+a new line only when the message or whole-percent progress changes, at most
+one per second. The call's final result replaces them.
+
+**B. Resources for the model.** The namespace tool gains `resources` (list
+resources and templates) and `read` (one URI). Text contents become text,
+image blobs become images, other blobs a one-line description, all bounded
+like schemas. Resource links and embedded resources in tool results become
+short text the model can follow with `read`. Tools whose
+`execution.taskSupport` is `required` are hidden, since they can only fail.
+Lists honour `ttlMs` and are refreshed on `toolsListChanged` and
+`resourcesListChanged`, so a server whose listen stream dropped is still
+re-read when its lists expire. `read` can return `input_required`, which the
+existing elicitation handling covers.
+
+**C. Resource updates.** The namespace tool gains `subscribe` and
+`unsubscribe` for a URI, bounded per namespace. A manager hook, like the
+Asker, hands each `resources/updated` to the application, only for
+subscriptions made from the owner conversation. Updates to one URI are
+coalesced. Kit delivers each as a boundary message of a new kind,
+`mcp_resource_updated`, with details naming the server, the URI and the
+time, and content telling the model which resource changed and that `read`
+returns the new contents. Subscriptions last as long as the connection; a
+reconnect re-subscribes them, and a restart drops them. Decisions:
+
+- **Who subscribes:** the model, through the namespace tool (proposed), or
+  the user too.
+- **What an update does:** inform the next turn (proposed: it never starts
+  work on its own), or start a turn like a peer message.
+- **UI:** a transcript row like "docs MCP server: `notes://today` changed",
+  designed in Paper first. Released clients hide the row.
+
+**D. Reconnects.** Because go-sdk neither re-opens nor reports a dropped
+listen stream, droids can't reconnect it directly. Within droids, stage B's
+TTL refresh covers list changes, and a subscribed namespace calls
+`Subscribe` again for its URIs whenever it reads or lists, and on a bounded
+timer while subscriptions exist, which re-opens any stream go-sdk cleared. A
+proper fix needs go-sdk to report or re-open ended listen streams. That
+would be an upstream change, which is the user's call.
+
+**E. Task status** waits for go-sdk's tasks extension support.
