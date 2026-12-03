@@ -1,0 +1,52 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import Kit
+
+/// Holds representative transcript prose in an off-screen window for an
+/// external accessibility client to record; runs only with KIT_AX_PROBE set.
+@MainActor struct ProseAXProbe {
+    static let source = """
+    ## Heading with `code`
+
+    A paragraph with **bold**, *italic*, ~~struck~~, `inline code`, a [web link](https://example.com) and a file [src/a.swift](src/a.swift#L3).
+
+    - First item with a [link](https://example.org)
+    - Second item
+
+    > A quoted line.
+    """
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_AX_PROBE"] != nil))
+    func hold() throws {
+        // The test runner never finishes launching, so has no
+        // accessibility server for a client to reach until it does.
+        NSApplication.shared.setActivationPolicy(.accessory)
+        if !NSApp.isRunning { NSApp.finishLaunching() }
+        let theme = MicaTheme(dark: false)
+        let view = VStack(alignment: .leading) {
+            MarkdownView(source: Self.source)
+            // SwiftUI's selectable text, as prose was drawn before.
+            Text((try? AttributedString(markdown: "Reference [old link](https://example.net) text.")) ?? "")
+                .font(.kit(size: 14)).tint(theme.accent).textSelection(.enabled)
+            // SwiftUI's text without selection.
+            Text((try? AttributedString(markdown: "Plain [new link](https://example.org) text.")) ?? "")
+                .font(.kit(size: 14)).tint(theme.accent).textSelection(.disabled)
+        }
+            .environment(\.mica, theme).foregroundStyle(theme.text)
+            .frame(width: 600).fixedSize(horizontal: false, vertical: true).padding(20)
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(testContentRect: NSRect(x: -4000, y: 200, width: 660, height: 500))
+        window.title = "ProseAXProbe"
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        try "\(getpid())".write(toFile: "/tmp/axprobe.pid", atomically: true, encoding: .utf8)
+        let seconds = Int(ProcessInfo.processInfo.environment["KIT_AX_PROBE"] ?? "") ?? 25
+        // Serve the client from the default run loop mode, where AppKit
+        // answers accessibility requests.
+        let deadline = Date().addingTimeInterval(TimeInterval(seconds))
+        while Date() < deadline { RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.1)) }
+    }
+}

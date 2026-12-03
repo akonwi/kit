@@ -1,0 +1,6 @@
+# Built apps, traces, logs and this machine's results.
+bundles/
+traces/
+.out/
+.bin/
+results.jsonl

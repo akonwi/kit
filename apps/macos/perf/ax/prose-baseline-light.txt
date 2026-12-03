@@ -1,0 +1,66 @@
+AXWindow Subrole="AXUnknown" RoleDescription="window" Title="ProseAXProbe" Focused=0
+  AXGroup Subrole="AXHostingView" RoleDescription="group" Focused=0
+    attrs: AXChildren,AXChildrenInNavigationOrder,AXFocused,AXFrame,AXHelp,AXParent,AXPosition,AXRole,AXRoleDescription,AXSize,AXSubrole,AXTopLevelUIElement,AXWindow
+    params: AXReplaceRangeWithText
+    actions: 
+    AXStaticText RoleDescription="text" Value="Heading with code" NumberOfCharacters=17 SelectedTextRange={0,0} Focused=0 Enabled=1
+      attrs: AXAutoInteractable,AXChildren,AXChildrenInNavigationOrder,AXCustomActions,AXDirectTouchOptions,AXDragSources,AXDropPoints,AXEnabled,AXFocused,AXFrame,AXHelp,AXInsertionPointLineNumber,AXLayoutDirection,AXNumberOfCharacters,AXParent,AXPath,AXPlaceholderValue,AXPosition,AXRespondsToInteraction,AXRole,AXRoleDescription,AXSelectedText,AXSelectedTextRange,AXSize,AXSortPriority,AXTextualContext,AXTopLevelUIElement,AXTraits,AXValue,AXVisibleCharacterRange,AXWindow
+      params: AXAttributedStringForRange,AXBoundsForRange,AXLineForIndex,AXRTFForRange,AXRangeForIndex,AXRangeForLine,AXRangeForPosition,AXReplaceRangeWithText,AXStringForRange,AXStyleRangeForIndex
+      actions: AXShowMenu
+      run "Heading with ": AXATextAlignmentValue=0 AXFont=.SFNS-Semibold 17 AXForegroundColor=0.00,0.00,0.00,0.85
+      run "code": AXATextAlignmentValue=0 AXBackgroundColor=0.97,0.97,0.97,1.00 AXFont=.AppleSystemUIFontMonospaced-Regular 12 AXForegroundColor=0.00,0.00,0.00,0.85
+    AXStaticText RoleDescription="text" Value="A paragraph with bold, italic, struck, inline code, a web link and a f…" NumberOfCharacters=86 SelectedTextRange={0,0} Focused=0 Enabled=1
+      attrs: AXAutoInteractable,AXChildren,AXChildrenInNavigationOrder,AXCustomActions,AXCustomRotors,AXDirectTouchOptions,AXDragSources,AXDropPoints,AXEnabled,AXFocused,AXFrame,AXHelp,AXInsertionPointLineNumber,AXLayoutDirection,AXNumberOfCharacters,AXParent,AXPath,AXPlaceholderValue,AXPosition,AXRespondsToInteraction,AXRole,AXRoleDescription,AXSelectedText,AXSelectedTextRange,AXSize,AXSortPriority,AXTextualContext,AXTopLevelUIElement,AXTraits,AXValue,AXVisibleCharacterRange,AXWindow
+      params: AXAttributedStringForRange,AXBoundsForRange,AXLineForIndex,AXRTFForRange,AXRangeForIndex,AXRangeForLine,AXRangeForPosition,AXReplaceRangeWithText,AXStringForRange,AXStyleRangeForIndex
+      actions: AXShowMenu
+      run "A paragraph with ": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.00,0.00,0.00,0.85
+      run "bold": AXATextAlignmentValue=0 AXFont=.SFNS-Bold 14 AXForegroundColor=0.00,0.00,0.00,0.85
+      run ", ": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.00,0.00,0.00,0.85
+      run "italic": AXATextAlignmentValue=0 AXFont=.SFNS-RegularItalic 14 AXForegroundColor=0.00,0.00,0.00,0.85
+      run ", ": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.00,0.00,0.00,0.85
+      run "struck": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.00,0.00,0.00,0.85 AXStrikethrough=1
+      run ", ": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.00,0.00,0.00,0.85
+      run "inline code": AXATextAlignmentValue=0 AXBackgroundColor=0.97,0.97,0.97,1.00 AXFont=.AppleSystemUIFontMonospaced-Regular 12 AXForegroundColor=0.00,0.00,0.00,0.85
+      run ", a ": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.00,0.00,0.00,0.85
+      run "web link": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.20,0.49,0.93,1.00 AXLink=<element AXLink>
+      run " and a file ": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.00,0.00,0.00,0.85
+      run "src/a.swift": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.20,0.49,0.93,1.00 AXLink=<element AXLink>
+      run ".": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.00,0.00,0.00,0.85
+      AXLink Subrole="AXTextLink" RoleDescription="hyperlink" Title="web link" URL=https://example.com
+        attrs: AXFrame,AXParent,AXPosition,AXRole,AXRoleDescription,AXSize,AXSubrole,AXTitle,AXTopLevelUIElement,AXURL,AXWindow
+        params: AXReplaceRangeWithText
+        actions: AXPress
+      AXLink Subrole="AXTextLink" RoleDescription="hyperlink" Title="src/a.swift" URL=kit-file:src/a.swift%23L3
+        attrs: AXFrame,AXParent,AXPosition,AXRole,AXRoleDescription,AXSize,AXSubrole,AXTitle,AXTopLevelUIElement,AXURL,AXWindow
+        params: AXReplaceRangeWithText
+        actions: AXPress
+    AXStaticText RoleDescription="text" Value="•" NumberOfCharacters=1 SelectedTextRange={0,0} Focused=0 Enabled=1
+      attrs: AXAutoInteractable,AXChildren,AXChildrenInNavigationOrder,AXCustomActions,AXDirectTouchOptions,AXDragSources,AXDropPoints,AXEnabled,AXFocused,AXFrame,AXHelp,AXInsertionPointLineNumber,AXLayoutDirection,AXNumberOfCharacters,AXParent,AXPath,AXPlaceholderValue,AXPosition,AXRespondsToInteraction,AXRole,AXRoleDescription,AXSelectedText,AXSelectedTextRange,AXSize,AXSortPriority,AXTextualContext,AXTopLevelUIElement,AXTraits,AXValue,AXVisibleCharacterRange,AXWindow
+      params: AXAttributedStringForRange,AXBoundsForRange,AXLineForIndex,AXRTFForRange,AXRangeForIndex,AXRangeForLine,AXRangeForPosition,AXReplaceRangeWithText,AXStringForRange,AXStyleRangeForIndex
+      actions: AXShowMenu
+      run "•": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.40,0.40,0.40,1.00
+    AXStaticText RoleDescription="text" Value="First item with a link" NumberOfCharacters=22 SelectedTextRange={0,0} Focused=0 Enabled=1
+      attrs: AXAutoInteractable,AXChildren,AXChildrenInNavigationOrder,AXCustomActions,AXCustomRotors,AXDirectTouchOptions,AXDragSources,AXDropPoints,AXEnabled,AXFocused,AXFrame,AXHelp,AXInsertionPointLineNumber,AXLayoutDirection,AXNumberOfCharacters,AXParent,AXPath,AXPlaceholderValue,AXPosition,AXRespondsToInteraction,AXRole,AXRoleDescription,AXSelectedText,AXSelectedTextRange,AXSize,AXSortPriority,AXTextualContext,AXTopLevelUIElement,AXTraits,AXValue,AXVisibleCharacterRange,AXWindow
+      params: AXAttributedStringForRange,AXBoundsForRange,AXLineForIndex,AXRTFForRange,AXRangeForIndex,AXRangeForLine,AXRangeForPosition,AXReplaceRangeWithText,AXStringForRange,AXStyleRangeForIndex
+      actions: AXShowMenu
+      run "First item with a ": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.00,0.00,0.00,0.85
+      run "link": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.20,0.49,0.93,1.00 AXLink=<element AXLink>
+      AXLink Subrole="AXTextLink" RoleDescription="hyperlink" Title="link" URL=https://example.org
+        attrs: AXFrame,AXParent,AXPosition,AXRole,AXRoleDescription,AXSize,AXSubrole,AXTitle,AXTopLevelUIElement,AXURL,AXWindow
+        params: AXReplaceRangeWithText
+        actions: AXPress
+    AXStaticText RoleDescription="text" Value="•" NumberOfCharacters=1 SelectedTextRange={0,0} Focused=0 Enabled=1
+      attrs: AXAutoInteractable,AXChildren,AXChildrenInNavigationOrder,AXCustomActions,AXDirectTouchOptions,AXDragSources,AXDropPoints,AXEnabled,AXFocused,AXFrame,AXHelp,AXInsertionPointLineNumber,AXLayoutDirection,AXNumberOfCharacters,AXParent,AXPath,AXPlaceholderValue,AXPosition,AXRespondsToInteraction,AXRole,AXRoleDescription,AXSelectedText,AXSelectedTextRange,AXSize,AXSortPriority,AXTextualContext,AXTopLevelUIElement,AXTraits,AXValue,AXVisibleCharacterRange,AXWindow
+      params: AXAttributedStringForRange,AXBoundsForRange,AXLineForIndex,AXRTFForRange,AXRangeForIndex,AXRangeForLine,AXRangeForPosition,AXReplaceRangeWithText,AXStringForRange,AXStyleRangeForIndex
+      actions: AXShowMenu
+      run "•": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.40,0.40,0.40,1.00
+    AXStaticText RoleDescription="text" Value="Second item" NumberOfCharacters=11 SelectedTextRange={0,0} Focused=0 Enabled=1
+      attrs: AXAutoInteractable,AXChildren,AXChildrenInNavigationOrder,AXCustomActions,AXDirectTouchOptions,AXDragSources,AXDropPoints,AXEnabled,AXFocused,AXFrame,AXHelp,AXInsertionPointLineNumber,AXLayoutDirection,AXNumberOfCharacters,AXParent,AXPath,AXPlaceholderValue,AXPosition,AXRespondsToInteraction,AXRole,AXRoleDescription,AXSelectedText,AXSelectedTextRange,AXSize,AXSortPriority,AXTextualContext,AXTopLevelUIElement,AXTraits,AXValue,AXVisibleCharacterRange,AXWindow
+      params: AXAttributedStringForRange,AXBoundsForRange,AXLineForIndex,AXRTFForRange,AXRangeForIndex,AXRangeForLine,AXRangeForPosition,AXReplaceRangeWithText,AXStringForRange,AXStyleRangeForIndex
+      actions: AXShowMenu
+      run "Second item": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.00,0.00,0.00,0.85
+    AXStaticText RoleDescription="text" Value="A quoted line." NumberOfCharacters=14 SelectedTextRange={0,0} Focused=0 Enabled=1
+      attrs: AXAutoInteractable,AXChildren,AXChildrenInNavigationOrder,AXCustomActions,AXDirectTouchOptions,AXDragSources,AXDropPoints,AXEnabled,AXFocused,AXFrame,AXHelp,AXInsertionPointLineNumber,AXLayoutDirection,AXNumberOfCharacters,AXParent,AXPath,AXPlaceholderValue,AXPosition,AXRespondsToInteraction,AXRole,AXRoleDescription,AXSelectedText,AXSelectedTextRange,AXSize,AXSortPriority,AXTextualContext,AXTopLevelUIElement,AXTraits,AXValue,AXVisibleCharacterRange,AXWindow
+      params: AXAttributedStringForRange,AXBoundsForRange,AXLineForIndex,AXRTFForRange,AXRangeForIndex,AXRangeForLine,AXRangeForPosition,AXReplaceRangeWithText,AXStringForRange,AXStyleRangeForIndex
+      actions: AXShowMenu
+      run "A quoted line.": AXATextAlignmentValue=0 AXFont=.SFNS-Regular 14 AXForegroundColor=0.00,0.00,0.00,0.85
