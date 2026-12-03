@@ -258,3 +258,149 @@ func TestReconnectingRenewsSubscriptions(t *testing.T) {
 		t.Fatalf("server saw %q after reconnecting", got)
 	}
 }
+
+// flakyServer serves notes:// resources and refuses the first refusals
+// subscriptions, reporting each subscribe it handles on changes.
+func flakyServer(changes chan<- string, refusals int) *sdkmcp.Server {
+	var mu sync.Mutex
+	server := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "notes", Version: "1"}, &sdkmcp.ServerOptions{
+		SubscribeHandler: func(_ context.Context, request *sdkmcp.SubscribeRequest) error {
+			mu.Lock()
+			refuse := refusals > 0
+			refusals--
+			mu.Unlock()
+			if refuse {
+				changes <- "refuse " + request.Params.URI
+				return fmt.Errorf("not now")
+			}
+			changes <- "subscribe " + request.Params.URI
+			return nil
+		},
+		UnsubscribeHandler: func(context.Context, *sdkmcp.UnsubscribeRequest) error { return nil },
+	})
+	server.AddResource(&sdkmcp.Resource{URI: "notes://today", Name: "today", MIMEType: "text/plain"},
+		func(context.Context, *sdkmcp.ReadResourceRequest) (*sdkmcp.ReadResourceResult, error) {
+			return &sdkmcp.ReadResourceResult{Contents: []*sdkmcp.ResourceContents{{URI: "notes://today", Text: "Shipped."}}}, nil
+		})
+	return server
+}
+
+// A subscription whose stream ended is re-opened by the renewal timer, and
+// updates reach the receiver again.
+func TestRenewalReopensAnEndedSubscription(t *testing.T) {
+	changes := make(chan string, 16)
+	server := flakyServer(changes, 1)
+	manager := resourceManager(t, server, 0)
+	ns := manager.namespaces[0]
+	ns.updateDelay = 10 * time.Millisecond
+	ns.renewEvery = 50 * time.Millisecond
+	updates := make(chan ResourceUpdate, 4)
+	manager.SetResourceUpdates("conversation_1", func(update ResourceUpdate) { updates <- update })
+	runNamespace(t, manager, namespaceRequest{Action: "subscribe", URI: "notes://today"})
+	if got := receive(t, changes); got != "refuse notes://today" {
+		t.Fatalf("server saw %q", got)
+	}
+	if got := receive(t, changes); got != "subscribe notes://today" {
+		t.Fatalf("server saw %q after renewal", got)
+	}
+	// An open subscription isn't opened again.
+	select {
+	case got := <-changes:
+		t.Fatalf("server saw %q while the subscription was open", got)
+	case <-time.After(200 * time.Millisecond):
+	}
+	if err := server.ResourceUpdated(t.Context(), &sdkmcp.ResourceUpdatedNotificationParams{URI: "notes://today"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := receive(t, updates), (ResourceUpdate{Server: "notes", URIs: []string{"notes://today"}}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("update = %+v, want %+v", got, want)
+	}
+}
+
+// Reading through the namespace re-opens an ended subscription at once.
+func TestReadingReopensAnEndedSubscription(t *testing.T) {
+	changes := make(chan string, 16)
+	manager := resourceManager(t, flakyServer(changes, 1), 0)
+	manager.namespaces[0].renewEvery = time.Hour
+	manager.SetResourceUpdates("conversation_1", func(ResourceUpdate) {})
+	runNamespace(t, manager, namespaceRequest{Action: "subscribe", URI: "notes://today"})
+	if got := receive(t, changes); got != "refuse notes://today" {
+		t.Fatalf("server saw %q", got)
+	}
+	// go-sdk forgets the subscription after the refusal arrives; a read
+	// before then finds it open.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		runNamespace(t, manager, namespaceRequest{Action: "read", URI: "notes://today"})
+		select {
+		case got := <-changes:
+			if got != "subscribe notes://today" {
+				t.Fatalf("server saw %q after reading", got)
+			}
+			return
+		case <-time.After(20 * time.Millisecond):
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("reading didn't re-open the subscription")
+		}
+	}
+}
+
+// Unsubscribing from the last resource, logging out, and closing stop the
+// renewal timer.
+func TestRenewalStopsWithoutSubscriptions(t *testing.T) {
+	changes := make(chan string, 16)
+	manager := resourceManager(t, subscribableServer(changes), 0)
+	ns := manager.namespaces[0]
+	ns.renewEvery = time.Hour
+	manager.SetResourceUpdates("conversation_1", func(ResourceUpdate) {})
+	renewing := func() bool {
+		ns.mu.Lock()
+		defer ns.mu.Unlock()
+		return ns.renewTimer != nil
+	}
+	runNamespace(t, manager, namespaceRequest{Action: "subscribe", URI: "notes://today"})
+	if !renewing() {
+		t.Fatal("no renewal after subscribing")
+	}
+	runNamespace(t, manager, namespaceRequest{Action: "unsubscribe", URI: "notes://today"})
+	if renewing() {
+		t.Fatal("renewal after unsubscribing from the last resource")
+	}
+	runNamespace(t, manager, namespaceRequest{Action: "subscribe", URI: "notes://today"})
+	if err := manager.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if renewing() {
+		t.Fatal("renewal after closing")
+	}
+}
+
+// A session before 2026-07-28 keeps subscriptions on the server, so nothing
+// renews them.
+func TestOlderSessionsDontRenew(t *testing.T) {
+	changes := make(chan string, 16)
+	manager, err := NewManager(Server{Name: "notes", Transport: elicitationTransports[2].connect(t, subscribableServer(changes))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = manager.Close() })
+	ns := manager.namespaces[0]
+	ns.renewEvery = 10 * time.Millisecond
+	manager.SetResourceUpdates("conversation_1", func(ResourceUpdate) {})
+	runNamespace(t, manager, namespaceRequest{Action: "subscribe", URI: "notes://today"})
+	if got := receive(t, changes); got != "subscribe notes://today" {
+		t.Fatalf("server saw %q", got)
+	}
+	runNamespace(t, manager, namespaceRequest{Action: "read", URI: "notes://today"})
+	select {
+	case got := <-changes:
+		t.Fatalf("server saw %q", got)
+	case <-time.After(150 * time.Millisecond):
+	}
+	ns.mu.Lock()
+	defer ns.mu.Unlock()
+	if ns.renewTimer != nil {
+		t.Fatal("renewal timer on an older session")
+	}
+}

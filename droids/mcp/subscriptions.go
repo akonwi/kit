@@ -34,6 +34,9 @@ const (
 	// defaultUpdateDelay is how long a namespace collects updates before
 	// handing them over, so that a burst becomes one ResourceUpdate.
 	defaultUpdateDelay = time.Second
+	// defaultRenewEvery is how often a namespace with subscriptions renews
+	// them on a 2026-07-28 session, re-opening any whose stream ended.
+	defaultRenewEvery = 30 * time.Second
 )
 
 // ResourceUpdate names the subscribed resources of one server that changed.
@@ -116,6 +119,9 @@ func (ns *namespace) subscribe(ctx context.Context, uri string) (droids.ToolResu
 			ns.subscriptions = make(map[string]struct{})
 		}
 		ns.subscriptions[uri] = struct{}{}
+		if listensPerResource(session) {
+			ns.scheduleRenewalLocked()
+		}
 		ns.mu.Unlock()
 	}
 	text := fmt.Sprintf("Subscribed to %s on %s. When it changes, you'll be told at your next step; read it then to see what changed.", uri, ns.config.Name)
@@ -145,6 +151,9 @@ func (ns *namespace) unsubscribe(ctx context.Context, uri string) (droids.ToolRe
 	}
 	ns.mu.Lock()
 	delete(ns.subscriptions, uri)
+	if len(ns.subscriptions) == 0 {
+		ns.stopRenewalLocked()
+	}
 	ns.mu.Unlock()
 	return resourceResult(ns.config.Name, "unsubscribe", uri, fmt.Sprintf("Unsubscribed from %s on %s.", uri, ns.config.Name), 1), nil
 }
@@ -190,6 +199,97 @@ func (ns *namespace) resubscribe(session *sdkmcp.ClientSession) {
 		delete(ns.subscriptions, uri)
 		ns.mu.Unlock()
 	}
+	ns.mu.Lock()
+	if len(ns.subscriptions) > 0 && listensPerResource(session) {
+		ns.scheduleRenewalLocked()
+	} else {
+		ns.stopRenewalLocked()
+	}
+	ns.mu.Unlock()
+}
+
+// renewSubscriptions re-opens any of the namespace's subscriptions whose
+// stream has ended on session. On a 2026-07-28 session each subscription is
+// its own subscriptions/listen stream, and go-sdk forgets one that ends
+// without telling anyone; subscribing again re-opens it, and does nothing
+// while it is open. Older sessions keep subscriptions on the server, so
+// there is nothing to renew. Namespace reads and lists renew, as does a
+// timer while subscriptions exist.
+func (ns *namespace) renewSubscriptions(session *sdkmcp.ClientSession) {
+	if session == nil || !listensPerResource(session) {
+		return
+	}
+	ns.mu.Lock()
+	if ns.closed || len(ns.subscriptions) == 0 {
+		ns.mu.Unlock()
+		return
+	}
+	ns.renewals.Add(1)
+	ns.mu.Unlock()
+	defer ns.renewals.Done()
+	// Holding subscribeMu keeps a renewal from re-opening a subscription
+	// being dropped.
+	ns.subscribeMu.Lock()
+	defer ns.subscribeMu.Unlock()
+	ns.mu.Lock()
+	if ns.closed || ns.session != session {
+		ns.mu.Unlock()
+		return
+	}
+	uris := make([]string, 0, len(ns.subscriptions))
+	for uri := range ns.subscriptions {
+		uris = append(uris, uri)
+	}
+	ns.mu.Unlock()
+	slices.Sort(uris)
+	ctx, cancel := ns.operationContext(context.Background())
+	defer cancel()
+	for _, uri := range uris {
+		// Subscribe only starts the stream on this protocol, so it fails
+		// only for an empty URI, which a subscription never has.
+		_ = session.Subscribe(ctx, &sdkmcp.SubscribeParams{URI: uri})
+	}
+}
+
+// scheduleRenewalLocked starts the renewal timer unless it is running.
+// ns.mu must be held.
+func (ns *namespace) scheduleRenewalLocked() {
+	if ns.renewTimer != nil || ns.closed {
+		return
+	}
+	every := ns.renewEvery
+	if every <= 0 {
+		every = defaultRenewEvery
+	}
+	ns.renewTimer = time.AfterFunc(every, ns.renewOnTimer)
+}
+
+// stopRenewalLocked stops the renewal timer. ns.mu must be held.
+func (ns *namespace) stopRenewalLocked() {
+	if ns.renewTimer != nil {
+		ns.renewTimer.Stop()
+		ns.renewTimer = nil
+	}
+}
+
+// renewOnTimer renews the subscriptions on the current session and runs
+// the timer again while any remain. Without a session it stops: the next
+// connection renews them and starts the timer.
+func (ns *namespace) renewOnTimer() {
+	ns.mu.Lock()
+	ns.renewTimer = nil
+	session := ns.session
+	if ns.closed || len(ns.subscriptions) == 0 || session == nil || !listensPerResource(session) {
+		ns.mu.Unlock()
+		return
+	}
+	ns.mu.Unlock()
+	ns.renewSubscriptions(session)
+	ns.mu.Lock()
+	if len(ns.subscriptions) > 0 && ns.session == session {
+		ns.scheduleRenewalLocked()
+	}
+	ns.mu.Unlock()
 }
 
 // receiveResourceUpdate collects an update to a subscribed resource, or to
@@ -271,6 +371,7 @@ func (ns *namespace) flushResourceUpdates() {
 // yet handed over. ns.mu must be held.
 func (ns *namespace) dropSubscriptionsLocked() {
 	ns.subscriptions = nil
+	ns.stopRenewalLocked()
 	if ns.pendingUpdates != nil && ns.pendingUpdates.timer != nil {
 		ns.pendingUpdates.timer.Stop()
 	}
@@ -280,6 +381,12 @@ func (ns *namespace) dropSubscriptionsLocked() {
 func supportsSubscriptions(session *sdkmcp.ClientSession) bool {
 	result := session.InitializeResult()
 	return result != nil && result.Capabilities != nil && result.Capabilities.Resources != nil && result.Capabilities.Resources.Subscribe
+}
+
+// listensPerResource reports whether session subscribes to each resource
+// with its own subscriptions/listen stream, as from protocol 2026-07-28.
+func listensPerResource(session *sdkmcp.ClientSession) bool {
+	return declaresFreshness(session)
 }
 
 func validURI(uri string) bool {

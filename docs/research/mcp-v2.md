@@ -628,4 +628,20 @@ timer while subscriptions exist, which re-opens any stream go-sdk cleared. A
 proper fix needs go-sdk to report or re-open ended listen streams. That
 would be an upstream change, which is the user's call.
 
+As built:
+- On a `2026-07-28` session, a namespace with subscriptions calls
+  `Subscribe` again for each of them every 30 seconds, and whenever the model
+  lists or reads its resources. go-sdk does nothing for a subscription whose
+  stream is open and re-opens one it forgot, so a renewal sends nothing while
+  streams stay open. A server that keeps refusing a resource sees at most
+  one attempt for it per renewal.
+- Older sessions keep subscriptions on the server, so nothing renews them.
+- The timer runs only while subscriptions exist and a session is connected.
+  A reconnect renews them and starts it again; unsubscribing from the last
+  resource, logging out, and closing stop it. Closing waits for a renewal in
+  progress, so none opens a stream on a closing session.
+- The list-changed stream that `Connect` opens can't be re-opened through
+  go-sdk's API. A server whose stream dropped is re-read when its tool list's
+  `ttlMs` expires, and go-sdk re-reads resource lists by theirs.
+
 **E. Task status** waits for go-sdk's tasks extension support.

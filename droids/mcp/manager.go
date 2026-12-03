@@ -124,6 +124,13 @@ type namespace struct {
 	// updateDelay is how long updates are collected; zero means
 	// defaultUpdateDelay.
 	updateDelay time.Duration
+	// renewTimer renews the subscriptions while there are any on a
+	// 2026-07-28 session; renewEvery is its period, zero meaning
+	// defaultRenewEvery. renewals counts renewals running, which close
+	// waits for.
+	renewTimer *time.Timer
+	renewEvery time.Duration
+	renewals   sync.WaitGroup
 }
 
 // NewManager validates servers without connecting to them.
@@ -791,6 +798,9 @@ func (ns *namespace) logout(ctx context.Context) error {
 	ns.toolGeneration++
 	ns.dropSubscriptionsLocked()
 	ns.mu.Unlock()
+	// With no subscriptions or session left, no renewal starts. One running
+	// finishes before the session it renews on closes.
+	ns.renewals.Wait()
 
 	// Tombstone credentials before waiting for graceful session close. An
 	// independent in-flight refresh then fails its generation check instead of
@@ -816,6 +826,9 @@ func (ns *namespace) close() error {
 	ns.cancel()
 	ns.dropSubscriptionsLocked()
 	ns.mu.Unlock()
+	// No renewal starts once closed is set. One running finishes before the
+	// session it renews on closes.
+	ns.renewals.Wait()
 
 	// Wait for a connection handshake to observe cancellation before taking
 	// ownership of the final session. All tool operations derive from lifetime,

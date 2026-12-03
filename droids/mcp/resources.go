@@ -45,6 +45,7 @@ func (ns *namespace) resources(ctx context.Context, query string) (droids.ToolRe
 	if err != nil {
 		return droids.ToolResult{}, err
 	}
+	ns.renewSubscriptions(session)
 	if result := session.InitializeResult(); result == nil || result.Capabilities == nil || result.Capabilities.Resources == nil {
 		return discoveryResult(ns.config.Name, "resources", "", fmt.Sprintf("The %s MCP server offers no resources.", ns.config.Name), 0), nil
 	}
@@ -166,6 +167,7 @@ func (ns *namespace) read(ctx context.Context, uri string) (droids.ToolResult, e
 	if err != nil {
 		return droids.ToolResult{}, err
 	}
+	ns.renewSubscriptions(session)
 	result, err := session.ReadResource(ctx, &sdkmcp.ReadResourceParams{URI: uri})
 	if err != nil {
 		if isConnectionError(err) && ns.invalidateSession(session) && errors.Is(err, ErrAuthenticationChanged) {
