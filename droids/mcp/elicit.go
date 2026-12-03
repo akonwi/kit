@@ -34,8 +34,10 @@ const (
 )
 
 // trackCall registers a remote tool call as in flight until the returned
-// function is called.
-func (ns *namespace) trackCall(ctx context.Context) func() {
+// function is called. That function returns the notes the call's result
+// ends with; once it has, no note is added to the call. Calling it again
+// returns them again.
+func (ns *namespace) trackCall(ctx context.Context) func() []string {
 	c, _ := callerIn(ctx)
 	ns.mu.Lock()
 	id := ns.nextCall
@@ -45,47 +47,79 @@ func (ns *namespace) trackCall(ctx context.Context) func() {
 	}
 	ns.calls[id] = c
 	ns.mu.Unlock()
-	return func() {
+	return func() []string {
 		ns.mu.Lock()
+		defer ns.mu.Unlock()
 		delete(ns.calls, id)
-		ns.mu.Unlock()
+		return c.notes.list()
 	}
 }
 
-// elicitingCaller returns the tool call an elicitation belongs to, and
-// whether its user can be asked. At protocol 2026-07-28 an elicitation is
-// part of its call's own request, so ctx carries the call. Older servers
-// send it as a request of their own; it is attributed to the namespace's
-// only call in flight, and to none when several are.
-func (ns *namespace) elicitingCaller(ctx context.Context) (caller, bool) {
+// noteUnasked ends the result of each call in calls still in flight with
+// note. Holding ns.mu while adding keeps a call from finishing in between,
+// so a note reaches the result of every call that is still a candidate.
+func (ns *namespace) noteUnasked(calls []caller, note string) {
+	ns.mu.Lock()
+	defer ns.mu.Unlock()
+	for _, c := range calls {
+		for _, inFlight := range ns.calls {
+			if inFlight.notes == c.notes && c.notes != nil {
+				c.notes.add(note)
+				break
+			}
+		}
+	}
+}
+
+// elicitingCalls returns the tool calls an elicitation may belong to. At
+// protocol 2026-07-28 an elicitation is part of its call's own request, so
+// ctx carries the call. Older servers send it as a request of their own,
+// which may belong to any of the namespace's calls in flight.
+func (ns *namespace) elicitingCalls(ctx context.Context) []caller {
 	if c, ok := callerIn(ctx); ok {
-		return c, c.canAsk()
+		return []caller{c}
 	}
 	ns.mu.Lock()
 	defer ns.mu.Unlock()
-	if len(ns.calls) != 1 {
-		return caller{}, false
-	}
+	calls := make([]caller, 0, len(ns.calls))
 	for _, c := range ns.calls {
-		return c, c.canAsk()
+		calls = append(calls, c)
 	}
-	return caller{}, false
+	return calls
 }
 
-// elicit answers one elicitation. It cancels what it cannot ask: a request
-// no owner call can be asked for, a mode other than form, or a form the
-// person's questions cannot hold.
+// elicit answers one elicitation by asking the user of the call it belongs
+// to. It cancels what it cannot ask, and says so in the result of each call
+// the request may belong to: a request no single call in flight can be
+// matched to, one whose call can't ask its user, a mode other than form, or
+// a form the person's questions cannot hold. A request that comes while no
+// call is in flight belongs to no result, so nothing shows it.
 func (ns *namespace) elicit(ctx context.Context, request *sdkmcp.ElicitRequest) (*sdkmcp.ElicitResult, error) {
 	cancelled := &sdkmcp.ElicitResult{Action: "cancel"}
-	c, ok := ns.elicitingCaller(ctx)
-	if !ok || request == nil || request.Params == nil {
+	calls := ns.elicitingCalls(ctx)
+	note := func(format string) { ns.noteUnasked(calls, fmt.Sprintf(format, ns.config.Name)) }
+	switch {
+	case len(calls) == 0:
+		return cancelled, nil
+	case len(calls) > 1:
+		note("The %s MCP server asked a question while several of its tools were running. It couldn't be matched to this call, so it was cancelled.")
+		return cancelled, nil
+	}
+	c := calls[0]
+	if !c.canAsk() {
+		note("The %s MCP server asked a question that can't be answered here, so it was cancelled.")
+		return cancelled, nil
+	}
+	if request == nil || request.Params == nil {
 		return cancelled, nil
 	}
 	if mode := request.Params.Mode; mode != "" && mode != "form" {
+		note("The %s MCP server asked a question in a form that can't be shown, so it was cancelled.")
 		return cancelled, nil
 	}
 	form, err := parseElicitation(ns.config.Name, request.Params)
 	if err != nil {
+		note("The %s MCP server asked a question in a form that can't be shown, so it was cancelled.")
 		return cancelled, nil
 	}
 

@@ -89,6 +89,16 @@ Attribution:
   attributes it to the namespace's only call in flight. When several calls
   are in flight, from any conversation, it can't tell which caused it and
   answers `cancel`.
+- go-sdk handles a server's requests in a context that keeps the values of
+  the context the connection was made with. The call that connects may ask
+  and show progress while it connects, for example to sign in, but droids
+  ignores its values on the connection once the connection is made, so a
+  later request is never attributed to it.
+
+When droids answers `cancel` without asking, each call the elicitation may
+belong to ends its result with a note naming the server and why the
+question went unasked, so the model and the person see what happened. An
+elicitation that arrives while no call is in flight belongs to no result.
 
 The input requests of one round are asked one at a time.
 

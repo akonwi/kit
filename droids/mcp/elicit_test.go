@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -258,14 +259,16 @@ func TestElicitationSettlementsBecomeActions(t *testing.T) {
 		name       string
 		call       droids.ToolContext
 		settlement droids.Settlement
-		want       string
+		want       []string
 	}{
-		{"declined", ownerCall, droids.Settlement{Status: droids.InteractionDeclined}, "decline null"},
-		{"cancelled", ownerCall, droids.Settlement{Status: droids.InteractionCancelled}, "cancel null"},
-		{"unavailable", ownerCall, droids.Settlement{Status: droids.InteractionUnavailable}, "cancel null"},
+		{"declined", ownerCall, droids.Settlement{Status: droids.InteractionDeclined}, []string{"decline null"}},
+		{"cancelled", ownerCall, droids.Settlement{Status: droids.InteractionCancelled}, []string{"cancel null"}},
+		{"unavailable", ownerCall, droids.Settlement{Status: droids.InteractionUnavailable}, []string{"cancel null"}},
 		// A subagent borrowing the namespace runs in a conversation no user
-		// watches.
-		{"another conversation", droids.ToolContext{ConversationID: "subagent_1", TurnID: "turn_1", ToolCallID: "call_1"}, droids.Settlement{}, "cancel null"},
+		// watches. Its result says why the question went unanswered.
+		{"another conversation", droids.ToolContext{ConversationID: "subagent_1", TurnID: "turn_1", ToolCallID: "call_1"}, droids.Settlement{}, []string{
+			"cancel null", "The booking MCP server asked a question that can't be answered here, so it was cancelled.",
+		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			manager, err := NewManager(Server{Name: "booking", Transport: elicitationTransports[0].connect(t, elicitingServer(&sync.Map{}))})
@@ -279,8 +282,12 @@ func TestElicitationSettlementsBecomeActions(t *testing.T) {
 				}
 				return test.settlement, nil
 			})
-			if got := callBook(t, manager, test.call); got != test.want {
-				t.Fatalf("server received %q, want %q", got, test.want)
+			result, err := manager.namespaces[0].execute(manager.callContext(t.Context(), test.call, nil, nil), namespaceRequest{Action: "call", Tool: "book"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := texts(t, result); !reflect.DeepEqual(got, test.want) {
+				t.Fatalf("result = %q, want %q", got, test.want)
 			}
 		})
 	}
@@ -307,10 +314,9 @@ func TestWithoutAnAskerNothingIsDeclared(t *testing.T) {
 	}
 }
 
-// An elicitation a server sends on its own, outside any call's request, is
-// attributed to the namespace's only call in flight, and to none when
-// several are.
-func TestAnElicitationOutsideACallBelongsToTheOnlyCallInFlight(t *testing.T) {
+// An elicitation a server sends on its own, outside any call's request, may
+// belong to any of the namespace's calls in flight.
+func TestAnElicitationOutsideACallBelongsToTheCallsInFlight(t *testing.T) {
 	manager, err := NewManager(Server{Name: "booking", Transport: func(context.Context) (sdkmcp.Transport, error) { return nil, nil }})
 	if err != nil {
 		t.Fatal(err)
@@ -319,25 +325,29 @@ func TestAnElicitationOutsideACallBelongsToTheOnlyCallInFlight(t *testing.T) {
 		return droids.Settlement{}, nil
 	})
 	ns := manager.namespaces[0]
-	attributed := func() string {
-		c, ok := ns.elicitingCaller(t.Context())
-		return fmt.Sprintf("%s %v", c.call.ConversationID, ok)
+	attributed := func() []string {
+		var got []string
+		for _, c := range ns.elicitingCalls(t.Context()) {
+			got = append(got, fmt.Sprintf("%s %v", c.call.ConversationID, c.canAsk()))
+		}
+		slices.Sort(got)
+		return got
 	}
-	if got := attributed(); got != " false" {
+	if got := attributed(); len(got) != 0 {
 		t.Fatalf("no call: %q", got)
 	}
 	ownerDone := ns.trackCall(manager.callContext(t.Context(), ownerCall, nil, nil))
-	if got := attributed(); got != "conversation_1 true" {
+	if got := attributed(); !reflect.DeepEqual(got, []string{"conversation_1 true"}) {
 		t.Fatalf("one owner call: %q", got)
 	}
 	borrowed := ownerCall
 	borrowed.ConversationID = "subagent_1"
 	borrowedDone := ns.trackCall(manager.callContext(t.Context(), borrowed, nil, nil))
-	if got := attributed(); got != " false" {
+	if got := attributed(); !reflect.DeepEqual(got, []string{"conversation_1 true", "subagent_1 false"}) {
 		t.Fatalf("two calls: %q", got)
 	}
 	ownerDone()
-	if got := attributed(); got != "subagent_1 false" {
+	if got := attributed(); !reflect.DeepEqual(got, []string{"subagent_1 false"}) {
 		t.Fatalf("one borrowed call: %q", got)
 	}
 	borrowedDone()
@@ -382,5 +392,108 @@ func TestAQueuedQuestionIsNotAskedAfterItsCallReturns(t *testing.T) {
 	}
 	if asked != 1 {
 		t.Fatalf("asked %d questions, want one", asked)
+	}
+}
+
+// holdingServer is elicitingServer with a hold tool, which runs until
+// release closes after telling held it started.
+func holdingServer(held chan<- struct{}, release <-chan struct{}) *sdkmcp.Server {
+	server := elicitingServer(&sync.Map{})
+	sdkmcp.AddTool(server, &sdkmcp.Tool{Name: "hold"}, func(context.Context, *sdkmcp.CallToolRequest, struct{}) (*sdkmcp.CallToolResult, any, error) {
+		held <- struct{}{}
+		<-release
+		return &sdkmcp.CallToolResult{Content: []sdkmcp.Content{&sdkmcp.TextContent{Text: "held"}}}, nil, nil
+	})
+	return server
+}
+
+// A call is asked its server's question even when an earlier call, which
+// has returned, opened the connection.
+func TestAQuestionIsAskedAfterAnotherCallConnected(t *testing.T) {
+	for _, transport := range elicitationTransports {
+		t.Run(transport.name, func(t *testing.T) {
+			manager, err := NewManager(Server{Name: "booking", Transport: transport.connect(t, elicitingServer(&sync.Map{}))})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer manager.Close()
+			var asked []droids.ToolContext
+			manager.SetAsker("conversation_1", func(_ context.Context, call droids.ToolContext, _ droids.Question) (droids.Settlement, error) {
+				asked = append(asked, call)
+				return answered("2"), nil
+			})
+			ns := manager.namespaces[0]
+			earlier := ownerCall
+			earlier.ToolCallID = "call_earlier"
+			earlierDone := make(chan struct{})
+			if _, err := ns.execute(manager.callContext(t.Context(), earlier, nil, earlierDone), namespaceRequest{Action: "describe", Tool: "book"}); err != nil {
+				t.Fatal(err)
+			}
+			close(earlierDone)
+			done := make(chan struct{})
+			defer close(done)
+			result, err := ns.execute(manager.callContext(t.Context(), ownerCall, nil, done), namespaceRequest{Action: "call", Tool: "book"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := texts(t, result); !reflect.DeepEqual(got, []string{`accept {"seats":2}`}) || !reflect.DeepEqual(asked, []droids.ToolContext{ownerCall}) {
+				t.Fatalf("server received %q; asked %v", got, asked)
+			}
+		})
+	}
+}
+
+// While the call that opened the connection still runs, another call's
+// question is asked of that other call at 2026-07-28, where it comes in the
+// call's own request. An older server's question can't be matched to either
+// call, so it is cancelled and both results say so.
+func TestAQuestionIsNotAskedOfTheCallThatConnected(t *testing.T) {
+	for _, transport := range elicitationTransports {
+		t.Run(transport.name, func(t *testing.T) {
+			held, release := make(chan struct{}, 1), make(chan struct{})
+			manager, err := NewManager(Server{Name: "booking", Transport: transport.connect(t, holdingServer(held, release))})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer manager.Close()
+			var asked []droids.ToolContext
+			manager.SetAsker("conversation_1", func(_ context.Context, call droids.ToolContext, _ droids.Question) (droids.Settlement, error) {
+				asked = append(asked, call)
+				return answered("2"), nil
+			})
+			ns := manager.namespaces[0]
+			holding := ownerCall
+			holding.ToolCallID = "call_holding"
+			holdingDone := make(chan struct{})
+			holdResult := make(chan droids.ToolResult, 1)
+			go func() {
+				defer close(holdingDone)
+				result, err := ns.execute(manager.callContext(t.Context(), holding, nil, holdingDone), namespaceRequest{Action: "call", Tool: "hold"})
+				if err != nil {
+					t.Error(err)
+				}
+				holdResult <- result
+			}()
+			receive(t, held)
+			done := make(chan struct{})
+			defer close(done)
+			result, err := ns.execute(manager.callContext(t.Context(), ownerCall, nil, done), namespaceRequest{Action: "call", Tool: "book"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			close(release)
+			heldText := texts(t, receive(t, holdResult))
+			note := "The booking MCP server asked a question while several of its tools were running. It couldn't be matched to this call, so it was cancelled."
+			wantBook, wantHeld, wantAsked := []string{`accept {"seats":2}`}, []string{"held"}, []droids.ToolContext{ownerCall}
+			if transport.revision == "2025-11-25" {
+				wantBook, wantHeld, wantAsked = []string{"cancel null", note}, []string{"held", note}, nil
+			}
+			if got := texts(t, result); !reflect.DeepEqual(got, wantBook) {
+				t.Fatalf("book = %q, want %q", got, wantBook)
+			}
+			if !reflect.DeepEqual(heldText, wantHeld) || !reflect.DeepEqual(asked, wantAsked) {
+				t.Fatalf("hold = %q; asked %v", heldText, asked)
+			}
+		})
 	}
 }

@@ -33,8 +33,8 @@ type progressSink struct {
 // server's progress for it to the call's output until the returned function
 // is called. It returns no token when the call has no output to write to.
 func (ns *namespace) trackProgress(ctx context.Context) (string, func()) {
-	update, ok := ctx.Value(progressContextKey{}).(droids.ToolUpdate)
-	if !ok || update == nil {
+	update, ok := progressIn(ctx)
+	if !ok {
 		return "", func() {}
 	}
 	sink := &progressSink{update: update}

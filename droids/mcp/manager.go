@@ -340,8 +340,8 @@ func PublishAuthorizationProgress(ctx context.Context, message string) bool {
 // PublishProgress emits transport-owned progress through the active namespace
 // tool call. It returns false when no interactive call owns the context.
 func PublishProgress(ctx context.Context, message string) bool {
-	update, ok := ctx.Value(progressContextKey{}).(droids.ToolUpdate)
-	if !ok || update == nil || message == "" {
+	update, ok := progressIn(ctx)
+	if !ok || message == "" {
 		return false
 	}
 	update(droids.ToolResultDelta{Content: []droids.ResultContent{droids.TextContent{Text: message}}})
@@ -509,6 +509,8 @@ func (ns *namespace) connect(ctx context.Context) (*sdkmcp.ClientSession, error)
 
 	ns.setStatus("connecting", nil)
 	ctx = context.WithValue(ctx, authorizationContextKey{}, func() { ns.setStatus("authorizing", nil) })
+	ctx, made := connectingContext(ctx)
+	defer made()
 	transport, err := ns.config.Transport(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("create transport for MCP namespace %q: %w", ns.config.Name, err)
@@ -541,6 +543,9 @@ func (ns *namespace) connect(ctx context.Context) (*sdkmcp.ClientSession, error)
 	if err != nil {
 		return nil, fmt.Errorf("connect MCP namespace %q: %w", ns.config.Name, err)
 	}
+	// Requests the server sends from now on are handled in a context with
+	// this call's values, but don't come from it.
+	made()
 
 	ns.mu.Lock()
 	if ns.closed {
@@ -755,7 +760,8 @@ func (ns *namespace) call(ctx context.Context, name string, arguments map[string
 	if arguments == nil {
 		arguments = map[string]any{}
 	}
-	defer ns.trackCall(ctx)()
+	finish := ns.trackCall(ctx)
+	defer finish()
 	params := &sdkmcp.CallToolParams{Name: name, Arguments: arguments}
 	token, untrack := ns.trackProgress(ctx)
 	defer untrack()
@@ -769,7 +775,15 @@ func (ns *namespace) call(ctx context.Context, name string, arguments map[string
 		}
 		return droids.ToolResult{}, fmt.Errorf("call MCP tool %s.%s: %w", ns.config.Name, name, err)
 	}
-	return convertCallResult(ns.config.Name, name, result)
+	notes := finish()
+	converted, err := convertCallResult(ns.config.Name, name, result)
+	if err != nil {
+		return droids.ToolResult{}, err
+	}
+	for _, note := range notes {
+		converted.Content = append(converted.Content, droids.TextContent{Text: note})
+	}
+	return converted, nil
 }
 
 func (ns *namespace) logout(ctx context.Context) error {

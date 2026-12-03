@@ -3,6 +3,9 @@ package mcp
 import (
 	"context"
 	"errors"
+	"slices"
+	"sync"
+	"sync/atomic"
 
 	"github.com/akonwi/kit/droids"
 )
@@ -47,6 +50,65 @@ type caller struct {
 	// asking holds one token while a question of this call is being asked,
 	// so the call's questions are asked one at a time.
 	asking chan struct{}
+	// notes collects what the call's result should say about questions
+	// that couldn't be asked.
+	notes *callNotes
+}
+
+// maxCallNotes bounds the notes one call's result carries.
+const maxCallNotes = 4
+
+// callNotes are the distinct notes a call's result ends with.
+type callNotes struct {
+	mu    sync.Mutex
+	notes []string
+}
+
+// add records note once, up to maxCallNotes.
+func (n *callNotes) add(note string) {
+	if n == nil {
+		return
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if len(n.notes) < maxCallNotes && !slices.Contains(n.notes, note) {
+		n.notes = append(n.notes, note)
+	}
+}
+
+// list returns the notes recorded so far.
+func (n *callNotes) list() []string {
+	if n == nil {
+		return nil
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return slices.Clone(n.notes)
+}
+
+// connectScopeKey marks the context a connection is made with. go-sdk keeps
+// that context's values for the whole connection: every request the server
+// sends later is handled in a context carrying them. The call that connected
+// may ask its user and show progress while it connects, for example to sign
+// in, but once the connection is made its values describe no request the
+// server sends, so they are ignored from then on.
+type connectScopeKey struct{}
+
+// connectScope reports when the connection it marks has been made.
+type connectScope struct{ made atomic.Bool }
+
+// connectingContext marks ctx as making a connection. Calling the returned
+// function ends the call's hold on the connection's context.
+func connectingContext(ctx context.Context) (context.Context, func()) {
+	scope := &connectScope{}
+	return context.WithValue(ctx, connectScopeKey{}, scope), func() { scope.made.Store(true) }
+}
+
+// outlivesCall reports whether ctx belongs to a connection made by an
+// earlier call rather than to a call itself.
+func outlivesCall(ctx context.Context) bool {
+	scope, ok := ctx.Value(connectScopeKey{}).(*connectScope)
+	return ok && scope.made.Load()
 }
 
 // SetAsker sets how the manager's namespace tool calls ask their user. Only
@@ -75,15 +137,28 @@ func (m *Manager) callContext(ctx context.Context, call droids.ToolContext, upda
 	m.mu.Unlock()
 	ctx = context.WithValue(ctx, progressContextKey{}, update)
 	return context.WithValue(ctx, callerContextKey{}, caller{
-		call: call, owner: owner, asker: asker, done: done, asking: make(chan struct{}, 1),
+		call: call, owner: owner, asker: asker, done: done, asking: make(chan struct{}, 1), notes: &callNotes{},
 	})
 }
 
 // callerIn returns the namespace tool call running in ctx, if any, whether
-// or not it can ask.
+// or not it can ask. A connection's context has none once it is made.
 func callerIn(ctx context.Context) (caller, bool) {
+	if outlivesCall(ctx) {
+		return caller{}, false
+	}
 	c, ok := ctx.Value(callerContextKey{}).(caller)
 	return c, ok
+}
+
+// progressIn returns where the call running in ctx shows progress, if
+// anywhere.
+func progressIn(ctx context.Context) (droids.ToolUpdate, bool) {
+	if outlivesCall(ctx) {
+		return nil, false
+	}
+	update, ok := ctx.Value(progressContextKey{}).(droids.ToolUpdate)
+	return update, ok && update != nil
 }
 
 // canAsk reports whether the call can ask its user now.
