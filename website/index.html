@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Kit — a workspace for you and agents</title>
-    <meta name="description" content="Kit is a workspace for you and coding agents: the agent, your files, diffs, and review notes side by side. Terminal, Mac app, iPhone, browser, and editor, on one session that lives on a server you run." />
+    <meta name="description" content="Kit is a workspace for you and coding agents: the agent, your files, diffs, and review notes side by side. Terminal, Mac app, iPhone, and editor, on one session that lives on a server you run." />
     <link rel="icon" href="./assets/kit/app-icon.svg" type="image/svg+xml" />
     <script>
       // Before first paint: mark scripts available and apply a chosen theme.
@@ -38,7 +38,7 @@
       <!-- Hero: text over the horizon. The product starts one scroll down. -->
       <section class="chapter hero">
         <h1><span class="l1">A workspace for you</span><span class="l2">and agents</span><span class="l3">to work in.</span></h1>
-        <p class="lede">The agent, your files, diffs, and review notes side by side. Read what it changed, annotate the lines that matter, and send that back. Terminal, Mac, iPhone, browser, editor.</p>
+        <p class="lede">The agent, your files, diffs, and review notes side by side. Read what it changed, annotate the lines that matter, and send that back. Terminal, Mac, iPhone, editor.</p>
         <p class="ctas"><a class="btn btn-primary" href="#get">Get Kit →</a><a class="btn btn-ghost" href="#review">See it work ↓</a></p>
       </section>
 
@@ -174,19 +174,18 @@
       <!-- 04 Everywhere -->
       <section class="chapter" id="everywhere">
         <header class="ch-head">
-          <h2><span>Terminal, Mac, iPhone, browser, editor.</span><span class="accent">One session, exactly the same.</span></h2>
+          <h2><span>Terminal, Mac, iPhone, editor.</span><span class="accent">One session, exactly the same.</span></h2>
           <p>Type on one, the others follow.</p>
         </header>
         <div class="scene scene-devices">
           <figure class="shot dev-term"><div class="shot-bar" aria-hidden="true"></div><picture><source srcset="./images/paper-tui.webp" type="image/webp"><img src="./images/paper-tui.png" width="1440" height="792" alt="Kit in the terminal: the Tiling the native shell session, with your comment, two tool calls, the agent's reply, and the reviewer still running" loading="lazy"></picture></figure>
           <figure class="shot dev-mac"><picture><source srcset="./images/paper-mac.webp" type="image/webp"><img src="./images/paper-mac.png" width="1600" height="1000" alt="Kit for Mac: the Tiling the native shell session, with an agent tile beside a diff tile, a comment on a changed line, and a reviewer subagent in its own tile" loading="lazy"></picture></figure>
           <figure class="shot dev-phone"><picture><source srcset="./images/paper-iphone.webp" type="image/webp"><img src="./images/paper-iphone.png" width="440" height="957" alt="Kit on iPhone: the same session, with your comments on two lines of WorkspaceSplitTree.swift and the agent's reply" loading="lazy"></picture></figure>
-          <figure class="shot dev-web"><div class="shot-bar mono">devbox:7414/sessions/12</div><picture><source srcset="./images/paper-web.webp" type="image/webp"><img src="./images/paper-web.png" width="600" height="1252" alt="Kit in a browser: the same session, with tool calls, a diff fence, and the reviewer running in the footer" loading="lazy"></picture></figure>
         </div>
         <ul class="facts cols-3 scene">
           <li><b>Terminal</b><span>One native executable with the CLI, the server, and a keyboard-driven UI with mouse support.</span></li>
           <li><b>Mac app</b><span>Window tabs, split panes, drag-to-annotate diffs, and a scratchpad editor. It restores your windows on launch and shares your theme and model settings with the terminal.</span></li>
-          <li><b>iPhone, browser, editor</b><span>Sessions waiting on you come first on the phone. The browser client is served by your server. In Zed, Kit is the agent in the panel over ACP.</span></li>
+          <li><b>iPhone and editor</b><span>Sessions waiting on you come first on the phone. In Zed, Kit is the agent in the panel over ACP.</span></li>
         </ul>
       </section>
 
@@ -283,7 +282,7 @@ context  <i>████████</i>░░░░░░░░░░░░ 41%
         <div class="scene scene-get">
           <div class="fence"><div class="fence-head"><span class="fence-label">Terminal · macOS or Linux</span><button class="copy" type="button" data-copy="brew install akonwi/tap/kit">Copy</button></div><pre class="mono" tabindex="0">brew install akonwi/tap/kit</pre></div>
           <div class="fence"><div class="fence-head"><span class="fence-label">Mac app · Apple Silicon, macOS 15+</span><button class="copy" type="button" data-copy="brew install --cask akonwi/tap/kit-app">Copy</button></div><pre class="mono" tabindex="0">brew install --cask akonwi/tap/kit-app</pre></div>
-          <p class="more">Or <a href="https://github.com/akonwi/kit/releases" data-mac-download>download the Mac app<span data-mac-version></span></a>. The app connects to a running Kit server, so install the CLI too. Phones and browsers pair with <code>kit server pair</code>; editors run <code>kit acp</code>.</p>
+          <p class="more">Or <a href="https://github.com/akonwi/kit/releases" data-mac-download>download the Mac app<span data-mac-version></span></a>. The app connects to a running Kit server, so install the CLI too. Phones pair with <code>kit server pair</code>; editors run <code>kit acp</code>.</p>
           <dl class="commands mono">
             <dt>kit</dt><dd>Resume or start a session in this directory</dd>
             <dt>kit sessions</dt><dd>Browse, rename, and open sessions</dd>

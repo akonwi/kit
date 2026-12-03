@@ -565,15 +565,6 @@ code {
   box-shadow: 14px 0 0 oklch(46% 0 0), 28px 0 0 oklch(46% 0 0);
 }
 
-.scene-devices .dev-web {
-  inset-inline-start: 40px;
-  inset-block-start: 10px;
-  inline-size: 300px;
-  block-size: 490px;
-  border-radius: var(--radius-window);
-  z-index: 1;
-}
-
 .scene-devices .dev-mac {
   inset-inline-start: 50%;
   inset-block-end: 0;
@@ -998,7 +989,6 @@ code {
 @media (max-width: 1100px) {
   .facts.cols-4 { grid-template-columns: 1fr 1fr; }
   .facts .span-2 { grid-column: auto; }
-  .scene-devices .dev-web { display: none; }
   .scene-devices .dev-term { inline-size: 340px; }
   .scene-devices .dev-mac { inline-size: 560px; }
 }
@@ -1017,7 +1007,6 @@ code {
   .st-sheet { position: static; inline-size: auto; }
   .scene-devices { block-size: auto; display: flex; flex-direction: column; gap: 16px; }
   .scene-devices .shot { position: static; transform: none; inline-size: 100%; block-size: auto; }
-  .scene-devices .dev-web { display: none; }
   .scene-devices .dev-phone { inline-size: 216px; margin-inline: auto; }
   .mac-settings { grid-template-columns: minmax(0, 1fr); }
   .st-link { grid-template-columns: minmax(0, 1fr) auto; }
