@@ -149,7 +149,4 @@ go vet ./...
 go test ./...
 ```
 
-The macOS client lives in [`apps/macos/`](apps/macos/). The browser client the
-server serves to phones and other browsers lives in [`apps/web/`](apps/web/)
-([user guide](docs/features/browser-client.md)); building it requires
-[Bun](https://bun.sh), and `kit` embeds the build.
+The macOS client lives in [`apps/macos/`](apps/macos/).

@@ -3,12 +3,13 @@
 ## Status
 
 Accepted. Autonomous turn chains are governed by
-[ADR 0040](0040-do-not-limit-autonomous-turn-chains.md).
+[ADR 0040](0040-do-not-limit-autonomous-turn-chains.md). Kit has no browser
+client ([ADR 0083](0083-remove-the-browser-client.md)).
 
 ## Context
 
 Kit is being rebuilt from the ground up as a fast, native coding-agent CLI. It
-must retain the current terminal and semantic web workflows, support local and
+must retain the current terminal workflow, support local and
 remote sessions, continue work after clients disconnect, and allow custom
 plugins written in any technology without allowing a plugin failure to crash
 Kit.
@@ -27,7 +28,7 @@ The rewrite has these hard constraints:
   seeded from `github.com/akonwi/droids` and importable from this module;
 - subagents are concurrent supervised executions, not blocking nested tool
   calls;
-- Kit retains a native TUI and semantic browser client, but drops `web-tui`;
+- Kit retains a native TUI, but drops `web-tui`;
 - custom plugins are isolated child processes using a language-neutral RPC
   protocol;
 - the system is always single-user, including remote deployments.
@@ -39,12 +40,9 @@ The rewrite has these hard constraints:
 Kit ships as one Go executable for macOS and Linux, installed through Homebrew
 or manual release binaries. npm is not a distribution channel. Windows is not a
 supported target. The target executable contains the CLI, local daemon, remote server,
-session runtime, plugin supervisor, native TUI, and embedded web assets. The initial
-production release may omit Post-R1 remote, plugin, and web capabilities without
-changing their eventual ownership or process boundaries.
-
-The browser client may use TypeScript, Solid, Mica, and Bun at build time. Its
-compiled static assets are embedded into the Go executable. No JavaScript
+session runtime, plugin supervisor, and native TUI. The initial
+production release may omit Post-R1 remote and plugin capabilities without
+changing their eventual ownership or process boundaries. No JavaScript
 runtime is required on the user's machine.
 
 Custom plugin executables and tool processes are intentionally separate from
@@ -57,7 +55,7 @@ Kit and are not part of the one-executable distribution guarantee.
 
   native TUI ───────┐
   print/RPC client ─┼── session protocol ── Kit server
-  semantic web UI ──┤                         ├── session supervisors
+  macOS/iOS apps ───┤                         ├── session supervisors
   remote TUI ───────┘                         │    ├── parent droids runtime
                                               │    ├── subagent supervisor
                                               │    └── plugin supervisors
@@ -83,7 +81,7 @@ CLI composition root
   -> client contracts
       -> native TUI / print / RPC
 
-semantic web client
+macOS and iOS clients
   -> versioned wire protocol only
 ```
 
@@ -123,7 +121,7 @@ The local daemon:
   server shutdown;
 - exposes explicit status, start, stop, and restart operations.
 
-Closing a TUI or browser connection never implicitly aborts active agent or
+Closing a client connection never implicitly aborts active agent or
 subagent work.
 
 ### Server and session clients
@@ -282,17 +280,10 @@ enter the Cooper event loop through its dispatch mechanism.
 The TUI must not import SQLite implementations, droids runtime types, concrete
 server internals, or plugin process implementations.
 
-### Semantic web client
+### No browser client
 
-The semantic browser client retains Solid and Mica. Transport, protocol
-reduction, and service layers remain independent of Solid where practical. The
-Go build embeds the compiled HTML, JavaScript, and CSS and serves them from the
-same authenticated server as the HTTP request and SSE APIs.
-
-Remote and persisted content is rendered as untrusted text unless it crosses an
-explicit sanitization boundary. Production assets are same-origin and require
-no CDN. The browser remains semantic and accessible; terminal-byte `web-tui` is
-removed.
+The server serves its HTTP request and SSE APIs and no browser client
+(ADR 0083). Terminal-byte `web-tui` is removed.
 
 ### Custom plugins
 
@@ -356,7 +347,7 @@ specifies the listener, credentials, pairing, and client connectors.
 Development proceeds through end-to-end slices that prove risky boundaries
 without making every target client or integration an initial-release dependency.
 The first production release is a local, terminal-first replacement with in-place
-configuration reuse and fresh native sessions; later milestones add the semantic web client, remote attach, and
+configuration reuse and fresh native sessions; later milestones add remote attach and
 external plugins.
 
 Recorded replacement decisions include:
@@ -385,7 +376,6 @@ internal/storage/        SQLite and migrations
 api/contract/            canonical Go wire records and validation
 api/                     public stateful Go server/session client
 apps/cli/                executable entry point, command line, and Ard/Cooper terminal client
-apps/web/                Solid/Mica browser client
 docs/adrs/               current architecture decisions
 docs/plugin-protocol/    public plugin wire contract
 ```
@@ -404,7 +394,7 @@ to hold shared types.
 - Plugin crashes are isolated and plugins remain language-neutral.
 - SQLite provides transactional migrations and concurrency suitable for a
   persistent daemon.
-- TUI and web clients cannot accidentally depend on server-local state.
+- Clients cannot accidentally depend on server-local state.
 
 ### Trade-offs
 
@@ -414,7 +404,6 @@ to hold shared types.
 - Runtime, storage, protocol, and client projections intentionally duplicate
   some shapes.
 - Per-session plugin processes can duplicate resource use.
-- Browser development still needs Bun even though users do not.
 - Legacy history cannot be opened or continued in native Kit; users retain the
   old data separately while starting fresh native sessions.
 - Maintaining droids in this module increases Kit's source, compatibility, and

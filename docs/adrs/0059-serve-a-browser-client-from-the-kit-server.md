@@ -2,10 +2,7 @@
 
 ## Status
 
-Accepted. Realizes the semantic web client of
-[ADR 0001](0001-native-go-architecture.md) as a viewport over the session API,
-reached through the pairing of
-[ADR 0045](0045-connect-clients-to-local-ssh-and-network-servers.md).
+Superseded by [ADR 0083](0083-remove-the-browser-client.md).
 
 ## Context
 

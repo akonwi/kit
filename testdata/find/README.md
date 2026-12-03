@@ -1,9 +1,9 @@
 # Find in a file
 
 `cases.json` holds the cases every client's find matcher agrees on: the Go
-matcher in `internal/textfind` (which the terminal client uses), the Swift
-matcher in KitShared's KitClient, and the web client's. Each matcher's tests
-read this file.
+matcher in `internal/textfind` (which the terminal client uses) and the
+Swift matcher in KitShared's KitClient. Each matcher's tests read this
+file.
 
 ## Notation
 
@@ -11,7 +11,7 @@ A case's `marked` text is the text searched, with its expected matches
 between `⟦` and `⟧`. A `‸` marks an anchor, a position in the text that is
 not part of it. Remove the markers to get the text; the positions of the
 markers give the expected ranges in whatever units the reading language
-uses (UTF-16 code units in Swift and TypeScript, bytes in Go). None of the
+uses (UTF-16 code units in Swift, bytes in Go). None of the
 cases' texts contain the marker characters themselves.
 
 A case's fields:

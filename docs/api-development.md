@@ -70,7 +70,7 @@ variant. The `SessionEvent` union is open (ADR 0072): clients skip an event
 whose kind they don't know, and the gate accepts a variant added to a union
 the released contract declares open (`x-kit-open-union`). A new session event
 kind is therefore additive. It still needs a case in each client that shows
-it, and, for the browser client, in `src/session/projection.ts`. Clients also
+it. Clients also
 ignore top-level snapshot members they don't know, so a new optional snapshot
 member is additive. Changing the fields of an existing event kind or snapshot
 member is still breaking. Session routes require an exact protocol match.
@@ -163,26 +163,10 @@ The live-server smoke suite is optional and must use isolated state as described
 in [`apps/macos/README.md`](../apps/macos/README.md). It is not a substitute for
 contract and client-owned behavior tests.
 
-### 5. Update the browser client types
-
-The browser client in `apps/web` uses TypeScript types generated from the
-same OpenAPI document. Regenerate and check them:
-
-```sh
-cd apps/web
-bun run generate:api
-bun run check
-```
-
-`bun run check` fails while `src/api/schema.ts` is stale. A protocol-version
-change also updates `PROTOCOL_VERSION` in `src/api/types.ts`, and a new
-session event kind needs a case in its projection
-(`src/session/projection.ts`).
-
-### 6. Update maintained callers and documentation
+### 5. Update maintained callers and documentation
 
 Use the new direct API in the native TUI, print mode, the macOS client, and the
-browser client where applicable. Do not restore imports of retired internal client stacks or add
+iPhone app where applicable. Do not restore imports of retired internal client stacks or add
 caller-owned reconnect loops.
 
 Document public lifecycle, cancellation, error, or compatibility behavior when
@@ -199,7 +183,6 @@ an ADR or an informal checklist.
 - [ ] Parent-package aliases are regenerated when required.
 - [ ] The committed OpenAPI document is regenerated and reviewed.
 - [ ] Swift generated sources pass their staleness check.
-- [ ] Browser client types are regenerated and `bun run check` passes.
 - [ ] Handwritten Swift behavior/projections and tests are updated when needed.
 - [ ] Maintained callers use the public capability without raw transport logic.
 - [ ] Compatibility is additive or accompanied by a protocol-version decision.

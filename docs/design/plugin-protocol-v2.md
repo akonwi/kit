@@ -19,7 +19,7 @@ plugin moving to version 2, and the order of the work.
 | Batches | both sides must accept | Kit never sends one |
 | `-32004` "active session changed" | specified | never sent; plugins are session-scoped |
 | Scope | user plugins survive "session switches" | one instance per session (ADR 0026) |
-| Web mode (`ui.toast.requested`, `activate_chrome_contribution`) | specified | the browser client is a session API client; plugins see none of this |
+| Web mode (`ui.toast.requested`, `activate_chrome_contribution`) | specified | Kit has no web mode; plugins see none of this |
 | `kit/events/session.changed` | session switches and renames | renames only |
 | Limits | partly in `v1.md`, partly in `native-v2.md` | — |
 

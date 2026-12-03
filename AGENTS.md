@@ -27,16 +27,10 @@ it.
 The TUI is written in Ard with Cooper in `apps/cli`
 ([ADR 0035](docs/adrs/0035-build-the-terminal-client-with-ard-and-cooper.md)),
 and releases build the `kit` executable from it. The maintained clients are the
-TUI, the macOS app (`apps/macos`), the iPhone app (`apps/ios`), and the
-browser client (`apps/web`). The macOS and iPhone apps share
+TUI, the macOS app (`apps/macos`), and the iPhone app (`apps/ios`). The
+macOS and iPhone apps share
 `apps/apple/KitShared`; a change there is a change to both, so build and
 test both.
-
-The browser client (`apps/web`) is a maintained client served by the Go
-server ([ADR 0059](docs/adrs/0059-serve-a-browser-client-from-the-kit-server.md)).
-It uses TypeScript types generated from `api/kit-session.openapi.json`;
-contract changes regenerate them and keep it building and tested like the
-other clients.
 
 ## Architecture rules
 
@@ -134,13 +128,8 @@ session protocol, so a TestFlight build from a `main` with a new protocol
 ships with the CLI release that has it.
 
 For TypeScript plugin helper changes, run `bun install` and `bun run check`
-in `sdk/plugin`, and see `sdk/plugin/README.md`.
-
-For browser client changes, run `bun run check` in `apps/web` (API type
-staleness, formatting and lint, typecheck, unit tests) and see
-`apps/web/README.md`. Bun is a
-development/build-time dependency only and must not become a user runtime
-requirement.
+in `sdk/plugin`, and see `sdk/plugin/README.md`. Bun is a development
+dependency only and must not become a user runtime requirement.
 
 Before publishing a release, follow `.agents/skills/release/SKILL.md` and
 report material limitations honestly. Open issues track future work; they

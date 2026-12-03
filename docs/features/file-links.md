@@ -33,8 +33,6 @@ way; `testdata/file-links` holds the cases they are tested against.
   A `file:///` target opens in a browser tab instead when the file is on
   this Mac, with **Open File** in its menu for the file's tab (see
   [the macOS client's browser tabs](../design/macos-client.md#local-files)).
-- **Browser client:** a link to a file in the session's folder opens the file
-  viewer with the lines marked and in view. Files elsewhere stay plain text.
 - **iOS:** a tap opens a file in the session's folder with the lines marked
   and in view. Files elsewhere open nothing.
 - **Terminal:** file links show their labels but don't open yet; tool rows,

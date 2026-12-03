@@ -72,7 +72,7 @@ A link names a file on the same machine as the Markdown file it is in.
   open in a browser tab, as transcript links do, and ⌘-click opens them in the
   default browser. A `file:///` link opens in a browser tab when the file is
   on this Mac, and otherwise as a path does.
-- In the browser client and the iOS app, a relative link opens the file it
+- In the iOS app, a relative link opens the file it
   names in the session's folder, resolved against the Markdown file's folder,
   at the lines it names.
 - In the terminal client, links show their labels, and web links open as

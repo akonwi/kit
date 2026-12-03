@@ -7,7 +7,7 @@ description: Kit's UI design language and visual standards. Use when building or
 
 Kit's UI is **utilitarian, pleasant, and intuitive**. It should communicate state and available actions clearly without drawing attention to decoration. Every visual choice should improve comprehension, navigation, or feedback.
 
-The native TUI in `apps/cli` implements this semantic language in Ard with Cooper; the macOS and iOS apps implement it in SwiftUI. Browser presentations ([ADR 0059](../../../docs/adrs/0059-serve-a-browser-client-from-the-kit-server.md)) reuse the principles while using renderer-appropriate primitives.
+The native TUI in `apps/cli` implements this semantic language in Ard with Cooper; the macOS and iOS apps implement it in SwiftUI.
 
 ## Root Shell Boundary
 

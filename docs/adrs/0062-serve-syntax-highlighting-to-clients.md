@@ -5,7 +5,10 @@
 Accepted. Extends the semantic highlighting service of
 [ADR 0021](0021-use-native-tree-sitter-highlighting.md) to protocol clients,
 first the browser client of
-[ADR 0059](0059-serve-a-browser-client-from-the-kit-server.md).
+[ADR 0059](0059-serve-a-browser-client-from-the-kit-server.md). Its
+`highlightCode` operation is removed by
+[ADR 0083](0083-remove-the-browser-client.md); highlighting of file diffs
+remains.
 
 ## Context
 

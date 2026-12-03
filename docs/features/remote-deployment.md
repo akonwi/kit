@@ -189,9 +189,7 @@ server {
 ```
 
 Kit does not trust `Forwarded` or `X-Forwarded-*` headers, so rate limits and
-each device's last address use the proxy's address. A browser client on another
-origin also needs `server.allowedOrigins`; the TUI and macOS app send no
-`Origin` header.
+each device's last address use the proxy's address.
 
 ## Cloud hosts
 
