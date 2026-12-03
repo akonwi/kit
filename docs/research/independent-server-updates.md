@@ -342,8 +342,8 @@ offers one only when that is also its own protocol.**
 | Server needs app behavior beyond the protocol | Covered by §2.4: the `kit` commands the app runs are a compatibility surface. Changes to them stay additive within a protocol; a breaking change needs a protocol bump. This is enforced by contract tests in `apps/cli` that pin each command's flags, exit codes and JSON fields, and fail on removing or retyping any. |
 | Rollback of a bad server patch | Revert the feed *and* delete the Kit Server asset (§4); homes that installed it keep it until a higher version. Never downgraded, like Sparkle. |
 
-Other clients are unaffected: the iPhone app, web client and terminal
-attach by protocol, which a server-only update never changes.
+Other clients are unaffected: the iPhone app and the terminal attach by
+protocol, which a server-only update never changes.
 
 ## 6. UX
 

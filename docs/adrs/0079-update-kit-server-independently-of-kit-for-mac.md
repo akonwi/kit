@@ -158,7 +158,7 @@ for installing, activating and `kit update`, never a development build.
 A server update never changes the session protocol of a home. A release on
 another protocol reaches a home only inside a Kit for Mac release, through
 ADR 0076's waiting version. A server update therefore never breaks the
-app, the terminal `kit`, or the iPhone and web clients attached to it.
+app, the terminal `kit`, or the iPhone app attached to it.
 
 ADR 0076's ordering rules hold whatever installed a version. An app whose
 included Kit Server is older than the home's next version installs nothing
