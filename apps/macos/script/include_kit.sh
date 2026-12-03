@@ -98,8 +98,6 @@ PY
   [[ "$channel" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Invalid channel '$channel'" >&2; exit 2; }
   version=dev
   tag_commit="$(git -C "$REPO" rev-parse HEAD)"
-  (cd "$REPO/apps/web" && bun install --frozen-lockfile >/dev/null && bun run build >/dev/null)
-  "$REPO/scripts/check-web-build.sh" "$REPO/internal/webui/build"
   (cd "$REPO/apps/cli" && ard deps fetch >/dev/null &&
     CGO_ENABLED=1 ard build main.ard --define channel="$channel" --define commit="$tag_commit" --out "$work/kit")
   expected="kit dev ($tag_commit)"
