@@ -153,7 +153,7 @@ func readProperties(lines []string) ([]Property, bool) {
 		next := index + 1
 		for next < len(lines) {
 			following := lines[next]
-			if strings.TrimSpace(following) != "" && indentation(following) == 0 && !listItem(following) {
+			if trimSpace(following) != "" && indentation(following) == 0 && !listItem(following) {
 				break
 			}
 			next++
@@ -173,6 +173,9 @@ func readProperties(lines []string) ([]Property, bool) {
 func readValue(key, rest string, under []string) (Property, bool) {
 	value := withoutComment(rest)
 	under = trimBlankEnds(under)
+	// A comment line under a scalar isn't part of it; under a block
+	// scalar, it is.
+	folded := withoutCommentLines(under)
 	switch {
 	case value == "":
 		return readNested(key, under)
@@ -182,27 +185,31 @@ func readValue(key, rest string, under []string) (Property, bool) {
 		}
 		return Property{Key: key, Kind: PropertyText, Values: []string{blockScalar(value[0] == '|', under)}}, true
 	case value[0] == '[':
-		text := joinFolded(value, under)
+		text := joinFolded(value, folded)
 		items, ok := flowList(text)
 		if !ok {
-			return Property{}, false
+			// A flow list holding maps or lists keeps its YAML.
+			if !strings.HasSuffix(text, "]") {
+				return Property{}, false
+			}
+			return Property{Key: key, Kind: PropertyRaw, Values: []string{text}}, true
 		}
 		return Property{Key: key, Kind: PropertyList, Values: items}, true
 	case value[0] == '{':
-		return Property{Key: key, Kind: PropertyRaw, Values: []string{joinFolded(value, under)}}, true
+		return Property{Key: key, Kind: PropertyRaw, Values: []string{joinFolded(value, folded)}}, true
 	case value[0] == '"' || value[0] == '\'':
-		text, ok := unquote(joinFolded(value, under))
+		text, ok := unquote(joinFolded(value, folded))
 		if !ok {
 			return Property{}, false
 		}
 		return Property{Key: key, Kind: PropertyText, Values: []string{text}}, true
 	default:
-		for _, line := range under {
+		for _, line := range folded {
 			if mappingLine(line) || listItem(line) {
 				return Property{}, false
 			}
 		}
-		return Property{Key: key, Kind: PropertyText, Values: []string{joinFolded(value, under)}}, true
+		return Property{Key: key, Kind: PropertyText, Values: []string{joinFolded(value, folded)}}, true
 	}
 }
 
@@ -229,7 +236,8 @@ func readNested(key string, under []string) (Property, bool) {
 	if indentation(first) == 0 {
 		return Property{}, false
 	}
-	if mappingLine(first) {
+	// A nested map, or a flow map or list, keeps its YAML.
+	if text := strings.TrimLeft(first, " \t"); mappingLine(first) || text[0] == '{' || text[0] == '[' {
 		return Property{Key: key, Kind: PropertyRaw, Values: []string{dedented(under)}}, true
 	}
 	// A plain scalar on the lines under its key.
@@ -238,7 +246,7 @@ func readNested(key string, under []string) (Property, bool) {
 			return Property{}, false
 		}
 	}
-	text := strings.TrimSpace(joinFolded("", content))
+	text := trimSpace(joinFolded("", content))
 	if text != "" && (text[0] == '"' || text[0] == '\'') {
 		unquoted, ok := unquote(text)
 		if !ok {
@@ -257,7 +265,7 @@ func scalarItems(lines []string, indent int) ([]string, bool) {
 		if indentation(line) != indent || !listItem(line) {
 			return nil, false
 		}
-		text := withoutComment(strings.TrimSpace(line)[1:])
+		text := withoutComment(trimSpace(line)[1:])
 		if text == "" || text[0] == '[' || text[0] == '{' || text[0] == '|' || text[0] == '>' || text[0] == '-' ||
 			mappingLine(text) {
 			return nil, false
@@ -330,6 +338,22 @@ func skippedLine(line string) bool {
 	return text == "" || text[0] == '#'
 }
 
+// trimSpace trims the whitespace YAML knows: spaces, tabs, and line breaks.
+func trimSpace(text string) string {
+	return strings.Trim(text, " \t\r\n")
+}
+
+// withoutCommentLines returns lines without those that are only a comment.
+func withoutCommentLines(lines []string) []string {
+	var kept []string
+	for _, line := range lines {
+		if text := strings.TrimLeft(line, " \t"); text == "" || text[0] != '#' {
+			kept = append(kept, line)
+		}
+	}
+	return kept
+}
+
 // indentation counts the spaces and tabs line opens with.
 func indentation(line string) int {
 	return len(line) - len(strings.TrimLeft(line, " \t"))
@@ -338,7 +362,7 @@ func indentation(line string) int {
 // withoutComment trims text and removes a comment after it: a `#` that
 // opens it or follows a space, outside quotes.
 func withoutComment(text string) string {
-	text = strings.TrimSpace(text)
+	text = trimSpace(text)
 	var quote byte
 	for index := 0; index < len(text); index++ {
 		character := text[index]
@@ -352,7 +376,7 @@ func withoutComment(text string) string {
 		case (character == '"' || character == '\'') && (index == 0 || strings.ContainsRune(" \t[{,", rune(text[index-1]))):
 			quote = character
 		case character == '#' && (index == 0 || text[index-1] == ' ' || text[index-1] == '\t'):
-			return strings.TrimSpace(text[:index])
+			return trimSpace(text[:index])
 		}
 	}
 	return text
@@ -366,7 +390,7 @@ func joinFolded(value string, under []string) string {
 	text.WriteString(value)
 	breaks := 0
 	for _, line := range under {
-		line = strings.TrimSpace(line)
+		line = trimSpace(line)
 		if line == "" {
 			breaks++
 			continue
@@ -411,7 +435,7 @@ func dedented(lines []string) string {
 	lines = trimBlankEnds(lines)
 	shared := -1
 	for _, line := range lines {
-		if strings.TrimSpace(line) == "" {
+		if trimSpace(line) == "" {
 			continue
 		}
 		if indent := indentation(line); shared < 0 || indent < shared {
@@ -434,7 +458,7 @@ func trimBlankEnds(lines []string) []string {
 	for len(lines) > 0 && skippedLine(lines[len(lines)-1]) {
 		lines = lines[:len(lines)-1]
 	}
-	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
+	for len(lines) > 0 && trimSpace(lines[0]) == "" {
 		lines = lines[1:]
 	}
 	return lines
@@ -442,11 +466,11 @@ func trimBlankEnds(lines []string) []string {
 
 // flowList reads a flow list of scalars, `[a, "b", 'c']`.
 func flowList(text string) ([]string, bool) {
-	text = strings.TrimSpace(text)
+	text = trimSpace(text)
 	if len(text) < 2 || text[0] != '[' || text[len(text)-1] != ']' {
 		return nil, false
 	}
-	inner := strings.TrimSpace(text[1 : len(text)-1])
+	inner := trimSpace(text[1 : len(text)-1])
 	if inner == "" {
 		return []string{}, true
 	}
@@ -464,7 +488,7 @@ func flowList(text string) ([]string, bool) {
 		if comma < 0 {
 			comma = len(inner) - end
 		}
-		item := strings.TrimSpace(inner[start : end+comma])
+		item := trimSpace(inner[start : end+comma])
 		if item == "" || strings.ContainsAny(item[:1], "[]{}") || strings.ContainsAny(item, "[]{}") && item[0] != '"' && item[0] != '\'' {
 			return nil, false
 		}

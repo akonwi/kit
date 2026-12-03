@@ -1,0 +1,12 @@
+properties lines 1-14
+key title text
+| Hello world
+key quoted text
+| a b
+key author raw
+| {name: Ada}
+key authors raw
+| [{name: Ada}, {name: Grace}]
+key script text
+| # kept in a block scalar
+| run

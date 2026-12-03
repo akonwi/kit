@@ -1,0 +1,12 @@
+drawn 48
+ title    Hello world
+ mmmmm
+ quoted   a b
+ mmmmmm
+ author   {name: Ada}
+ mmmmmm
+ authors  [{name: Ada}, {name: Grace}]
+ mmmmmmm
+ script   # kept in a block scalar
+ mmmmmm
+          run

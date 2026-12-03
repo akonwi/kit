@@ -117,7 +117,7 @@ private func trimRight(_ bytes: Bytes) -> Bytes {
 }
 private func trim(_ bytes: Bytes) -> Bytes { trimRight(trimLeft(bytes)) }
 private func trimSpace(_ bytes: Bytes) -> Bytes {
-    // Go's TrimSpace: line breaks too.
+    // The whitespace YAML knows: line breaks too.
     var bytes = Bytes(bytes.drop { isBlank($0) || $0 == newline || $0 == UInt8(ascii: "\r") })
     while let last = bytes.last, isBlank(last) || last == newline || last == UInt8(ascii: "\r") { bytes.removeLast() }
     return bytes
@@ -179,22 +179,30 @@ private extension FrontMatter {
     static func readValue(_ key: String, _ rest: Bytes, _ under: [Bytes]) -> Property? {
         let value = withoutComment(rest)
         let under = trimBlankEnds(under)
+        // A comment line under a scalar isn't part of it; under a block
+        // scalar, it is.
+        let folded = under.filter { trimLeft($0).first != hash }
         guard let first = value.first else { return readNested(key, under) }
         switch first {
         case pipe, greater:
             guard blockScalarHeader(value) else { return nil }
             return Property(key: key, value: .text(blockScalar(literal: first == pipe, under)))
         case openBracket:
-            guard let items = flowList(joinFolded(value, under)) else { return nil }
+            let text = joinFolded(value, folded)
+            guard let items = flowList(text) else {
+                // A flow list holding maps or lists keeps its YAML.
+                guard text.last == closeBracket else { return nil }
+                return Property(key: key, value: .raw(string(text)))
+            }
             return Property(key: key, value: .list(items))
         case openBrace:
-            return Property(key: key, value: .raw(string(joinFolded(value, under))))
+            return Property(key: key, value: .raw(string(joinFolded(value, folded))))
         case doubleQuote, singleQuote:
-            guard let text = unquote(joinFolded(value, under)) else { return nil }
+            guard let text = unquote(joinFolded(value, folded)) else { return nil }
             return Property(key: key, value: .text(text))
         default:
-            if under.contains(where: { mappingLine($0) || listItem($0) }) { return nil }
-            return Property(key: key, value: .text(string(joinFolded(value, under))))
+            if folded.contains(where: { mappingLine($0) || listItem($0) }) { return nil }
+            return Property(key: key, value: .text(string(joinFolded(value, folded))))
         }
     }
 
@@ -211,7 +219,10 @@ private extension FrontMatter {
             return Property(key: key, value: .raw(dedented(under)))
         }
         guard indentation(first) > 0 else { return nil }
-        if mappingLine(first) { return Property(key: key, value: .raw(dedented(under))) }
+        // A nested map, or a flow map or list, keeps its YAML.
+        if mappingLine(first) || [openBrace, openBracket].contains(trimLeft(first).first) {
+            return Property(key: key, value: .raw(dedented(under)))
+        }
         if content.contains(where: { mappingLine($0) || listItem($0) }) { return nil }
         var text = trimSpace(joinFolded([], content))
         if let opening = text.first, opening == doubleQuote || opening == singleQuote {
