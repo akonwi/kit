@@ -21,8 +21,10 @@ refuses to replace them.
 installing it:
 
 - Installed with Homebrew, it runs `brew upgrade akonwi/tap/kit`.
-- Included in Kit for Mac, it says that Kit for Mac updates this `kit` and
-  opens Kit for Mac. It never writes inside the app or `<home>/server`.
+- Included in Kit for Mac, it installs the newest Kit Server on its home's
+  session protocol from the server feed, as the version waiting for the
+  server to restart, as `kit server update` does. It never writes inside the
+  app. See [Kit Server updates](kit-for-mac.md#kit-server-updates).
 - Installed from a release archive, it downloads
   `kit_vX.Y.Z_<os>_<arch>.tar.gz`, checks it against the SHA-256 digest GitHub
   publishes, checks that the new executable reports the new version, and
@@ -44,6 +46,9 @@ When a newer release exists, the left of the footer reads
 that place while it has one. Click the item to see the release's summary and
 how Kit installs it; `o` opens the release on GitHub. **Update** installs it in
 the background, with its progress in the footer.
+
+The `kit` included in Kit for Mac offers its home's Kit Server update
+instead, which installs as the version waiting for the server to restart.
 
 Once it is installed, the footer reads `Restart to finish update`, or
 `Relaunch to finish update` when attached to another server. Its dialog:

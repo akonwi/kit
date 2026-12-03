@@ -16,7 +16,10 @@ use kit/tui/theme
 // The terminal client's updates (ADR 0048). Updater checks GitHub for a newer
 // Kit when the client starts and every two hours after, installs it in the
 // background when asked, and learns what finishing the update restarts. The
-// shell shows its footer item and dialogs and performs the relaunch.
+// shell shows its footer item and dialogs and performs the relaunch. A kit
+// in a Kit Server bundle instead checks the server feed for its home's Kit
+// Server, which installs as the version waiting for the server to restart
+// (ADR 0079).
 
 enum Stage {
   // No newer release is known.
@@ -42,8 +45,6 @@ struct Finish {
 struct Effects {
   check: fn(context::Context) updatebridge::Update!Error,
   install: fn(context::Context, updatebridge::Update, fn(Int)) Void!Error,
-  // open_app opens Kit for Mac, which updates a kit it carries (ADR 0076).
-  open_app: fn(updatebridge::Update) Void!Error,
   // inspect learns, after an install, what finishing it restarts.
   inspect: fn(context::Context, Str) Finish,
   // wait blocks for milliseconds and reports whether they elapsed before the
@@ -77,9 +78,6 @@ fn updater(client: &mut api::Client, local: Bool) &mut Updater {
       },
       install: fn(ctx: context::Context, update: updatebridge::Update, progress: fn(Int)) Void!Error {
         updatebridge::Install(ctx, update, progress)
-      },
-      open_app: fn(update: updatebridge::Update) Void!Error {
-        updatebridge::OpenApp(update)
       },
       inspect: fn(ctx: context::Context, installed: Str) Finish {
         inspect(client, local, ctx, installed)
@@ -221,12 +219,17 @@ impl Updater {
     self.stage == Stage::available or self.stage == Stage::failed or self.stage == Stage::installed
   }
 
-  // open_app opens Kit for Mac to install the available update of a kit it
-  // updates. The update stays available.
-  fn open_app() Void!Str {
-    match (self.effects.open_app)(self.update) {
-      ok => Result::ok(()),
-      err(failure) => Result::err(failure.error()),
+  // finishes_without_relaunch reports an installed Kit Server update that
+  // waits for a server this client doesn't restart, so finishing it only
+  // closes the dialog.
+  fn finishes_without_relaunch() Bool {
+    self.stage == Stage::installed and self.update.Server and (not self.finish.restart)
+  }
+
+  // acknowledge clears an update that finishes without a relaunch.
+  fn mut acknowledge() {
+    if self.finishes_without_relaunch() {
+      self.stage = Stage::idle
     }
   }
 
@@ -294,7 +297,7 @@ fn footer_item(themes: theme::Context, subject: Updater, open: keymap::SimpleCom
         [
           spinner::spinner(styles: ui::style(foreground: colors.accent_text)),
           cui::text(
-            " Updating Kit to {subject.update.Version}…{progress}",
+            " Updating {product(subject.update)} to {subject.update.Version}…{progress}",
             text_style: ui::text_style(foreground: colors.muted),
             wrap: ui::TextWrap::none,
             overflow: ui::TextOverflow::ellipsis,
@@ -344,6 +347,14 @@ fn footer_item(themes: theme::Context, subject: Updater, open: keymap::SimpleCom
         styles: ui::style(flex_shrink: 0.0),
       )
     },
+  }
+}
+
+// product names what an update updates.
+fn product(update: updatebridge::Update) Str {
+  match update.Server {
+    true => "Kit Server",
+    false => "Kit",
   }
 }
 
@@ -419,8 +430,9 @@ private fn footer(themes: theme::Context, hint: Str, actions: Actions, confirm: 
 fn dialog(themes: theme::Context, subject: Updater, actions: Actions) cui::View {
   let colors = themes.current()
   let update = subject.update
+  let name = product(update)
   let body = &mut List::new<cui::View>()
-  mut title = "Update Kit"
+  mut title = "Update {name}"
   mut meta = "{update.Current} → {update.Version}"
   mut confirm = "Update"
   mut hint = "o open on GitHub"
@@ -430,11 +442,11 @@ fn dialog(themes: theme::Context, subject: Updater, actions: Actions) cui::View 
     true => {
       meta = "{update.Version} installed"
       hint = ""
-      body.push(cui::text("Kit {update.Version} is installed."))
+      body.push(cui::text("{name} {update.Version} is installed."))
       body.push(cui::text(" "))
       match subject.finish.restart {
         true => {
-          title = "Restart Kit"
+          title = "Restart {name}"
           confirm = "Restart"
           let running = match subject.finish.server_version == "" {
             true => "an older Kit",
@@ -452,14 +464,27 @@ fn dialog(themes: theme::Context, subject: Updater, actions: Actions) cui::View 
           )
         },
         false => {
-          title = "Relaunch Kit"
-          confirm = "Relaunch"
-          body.push(
-            cui::text(
-              "Relaunch to use it. The server you are attached to keeps its version.",
-              text_style: ui::text_style(foreground: colors.muted),
-            ),
-          )
+          match update.Server {
+            true => {
+              confirm = "OK"
+              body.push(
+                cui::text(
+                  "It runs when this home's server restarts.",
+                  text_style: ui::text_style(foreground: colors.muted),
+                ),
+              )
+            },
+            false => {
+              title = "Relaunch Kit"
+              confirm = "Relaunch"
+              body.push(
+                cui::text(
+                  "Relaunch to use it. The server you are attached to keeps its version.",
+                  text_style: ui::text_style(foreground: colors.muted),
+                ),
+              )
+            },
+          }
         },
       }
     },
@@ -469,10 +494,21 @@ fn dialog(themes: theme::Context, subject: Updater, actions: Actions) cui::View 
         body.push(cui::text(update.Summary))
         body.push(cui::text(" "))
       }
-      body.push(cui::text("Kit updates with", text_style: ui::text_style(foreground: colors.muted)))
-      body.push(cui::text("  {update.Install}"))
-      if update.ByApp {
-        confirm = "Open Kit for Mac"
+      match update.Server {
+        true => {
+          body.push(
+            cui::text(
+              "It installs as the server's next version. The server keeps running until it restarts.",
+              text_style: ui::text_style(foreground: colors.muted),
+            ),
+          )
+        },
+        false => {
+          body.push(
+            cui::text("Kit updates with", text_style: ui::text_style(foreground: colors.muted)),
+          )
+          body.push(cui::text("  {update.Install}"))
+        },
       }
       if subject.failure != "" {
         body.push(cui::text(" "))

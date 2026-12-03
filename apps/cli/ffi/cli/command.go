@@ -40,6 +40,8 @@ type commandDependencies struct {
 	attach func(context.Context, interactiveOptions, string, io.Writer, io.Writer) int
 	// update installs the newest Kit release.
 	update func(context.Context, updateOptions, io.Writer, io.Writer) int
+	// serverUpdate installs a Kit Server update in this home (ADR 0079).
+	serverUpdate func(context.Context, serverUpdateOptions, io.Writer, io.Writer) int
 	// acp serves the Agent Client Protocol on the given streams.
 	acp func(context.Context, acpOptions, io.Reader, io.Writer, io.Writer) int
 }
@@ -52,6 +54,7 @@ func defaultCommandDependencies() commandDependencies {
 		internalServer:  runInternalServer,
 		auth:            runAuthCommand,
 		server:          runServerCommand,
+		serverUpdate:    runServerUpdateCommand,
 		servers:         runServersCommand,
 		pair: func(ctx context.Context, server string, urls []string, stdout, stderr io.Writer) int {
 			return runPair(ctx, server, urls, stdout, stderr, stdoutIsTerminal())
@@ -432,6 +435,25 @@ func newServerCommand(deps commandDependencies) *cobra.Command {
 		}
 		command.AddCommand(subcommand)
 	}
+	var update serverUpdateOptions
+	updateCommand := &cobra.Command{
+		Use:   "update",
+		Short: "Install a Kit Server update in this Kit home",
+		Long: "Install the newest Kit Server on this Kit home's session protocol as the version waiting\n" +
+			"for the server to restart. The running server keeps running.",
+		Args: cobra.NoArgs,
+		RunE: func(command *cobra.Command, _ []string) error {
+			if command.Flags().Changed("protocol") && update.Protocol < 1 {
+				return usagef("--protocol takes a session protocol")
+			}
+			return resultForCode(deps.serverUpdate(command.Context(), update, command.OutOrStdout(), command.ErrOrStderr()))
+		},
+	}
+	updateCommand.Flags().BoolVar(&update.Check, "check", false, "report an update without installing it")
+	updateCommand.Flags().BoolVar(&update.Beta, "beta", false, "also take release candidates")
+	updateCommand.Flags().IntVar(&update.Protocol, "protocol", 0, "offer nothing unless this home's next Kit Server speaks this session protocol")
+	updateCommand.Flags().BoolVar(&update.JSON, "json", false, "print one JSON object per line for programs: progress, then the outcome")
+	command.AddCommand(updateCommand)
 	var urls []string
 	pair := &cobra.Command{
 		Use:   "pair",

@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/akonwi/kit/internal/selfupdate"
 	"github.com/akonwi/kit/internal/serverbundle"
+	"github.com/akonwi/kit/internal/serverupdate"
 )
 
 // fakeUpdate records what `kit update` did with replaced effects.
@@ -23,8 +25,14 @@ type fakeUpdate struct {
 	restarted  bool
 	// managed is the Kit Server bundle the kit runs from, when set.
 	managed *serverbundle.Bundle
-	opened  string
+	// serverResults are what successive Kit Server updates report, and
+	// serverOptions what each was asked.
+	serverResults []serverupdate.Result
+	serverOptions []serverupdate.Options
 }
+
+// bundledKit is the kit of a Kit Server installed in a home.
+const bundledKit = "/Users/me/.kit/server/Versions/0.48.0/Kit Server.app/Contents/MacOS/kit"
 
 func (f *fakeUpdate) updater(current, stdin string, interactive bool) updater {
 	return updater{
@@ -49,7 +57,7 @@ func (f *fakeUpdate) updater(current, stdin string, interactive bool) updater {
 		},
 		server: func(context.Context) (localServer, bool) { return f.server, f.running },
 		restart: func(_ context.Context, launcher string, stdout, _ io.Writer) error {
-			f.restarted = launcher == "/brew/bin/kit"
+			f.restarted = launcher == "/brew/bin/kit" || (f.managed != nil && launcher == bundledKit)
 			io.WriteString(stdout, "server restarted\n")
 			return nil
 		},
@@ -59,10 +67,20 @@ func (f *fakeUpdate) updater(current, stdin string, interactive bool) updater {
 			}
 			return *f.managed, true
 		},
-		openApp: func(_ context.Context, bundle serverbundle.Bundle) error {
-			f.opened = bundle.Path
-			return nil
+		serverUpdate: func(_ context.Context, options serverupdate.Options, progress func(serverupdate.Progress)) serverupdate.Result {
+			f.serverOptions = append(f.serverOptions, options)
+			if len(f.serverResults) == 0 {
+				return serverupdate.Result{Outcome: serverupdate.Failed, Err: errors.New("unexpected server update")}
+			}
+			result := f.serverResults[0]
+			f.serverResults = f.serverResults[1:]
+			if progress != nil && result.Outcome == serverupdate.Installed {
+				progress(serverupdate.Progress{Phase: serverupdate.Downloading, Version: result.Version, Total: 10})
+				progress(serverupdate.Progress{Phase: serverupdate.Downloading, Version: result.Version, Received: 10, Total: 10})
+			}
+			return result
 		},
+		executable: func() (string, error) { return bundledKit, nil },
 	}
 }
 
@@ -94,19 +112,86 @@ func TestUpdateInstallsAndOffersToRestartAnOlderLocalServer(t *testing.T) {
 	}
 }
 
-func TestUpdateOfAKitThatKitForMacUpdatesOpensKitForMac(t *testing.T) {
-	bundle := serverbundle.Bundle{Path: "/Users/me/.kit/server/Versions/0.48.0/Kit Server.app", Version: "0.48.0"}
-	fake := &fakeUpdate{latest: release049, running: true, server: localServer{Version: "0.48.0"}, managed: &bundle}
+var bundled = serverbundle.Bundle{Path: "/Users/me/.kit/server/Versions/0.48.0/Kit Server.app", Version: "0.48.0"}
+
+func TestUpdateOfAKitServerInstallsItsHomesServerUpdateAndOffersARestart(t *testing.T) {
+	fake := &fakeUpdate{
+		latest: release049, running: true, server: localServer{Version: "0.48.0", Active: 0}, managed: &bundled,
+		serverResults: []serverupdate.Result{
+			{Outcome: serverupdate.Available, Next: "0.48.0", Protocol: 52, Version: "0.48.1", Tag: "v0.48.1"},
+			{Outcome: serverupdate.Installed, Next: "0.48.0", Protocol: 52, Version: "0.48.1", Tag: "v0.48.1"},
+		},
+	}
+	var stdout, stderr bytes.Buffer
+	code := fake.updater("0.48.0", "\n\n", true).run(context.Background(), updateOptions{}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr.String())
+	}
+	const want = "Kit Server 0.48.0 → 0.48.1\n\n" +
+		"Release notes: https://github.com/akonwi/kit/releases/tag/v0.48.1\n" +
+		"Install it as the server's next version? [Y/n] " +
+		"Downloading Kit Server 0.48.1…\n" +
+		"Kit Server 0.48.1 is installed.\n\n" +
+		"The local server still runs 0.48.0. No sessions are working, so restarting it interrupts nothing.\n" +
+		"Restart it now? [Y/n] server restarted\n"
+	if stdout.String() != want {
+		t.Fatalf("stdout =\n%s\nwant\n%s", stdout.String(), want)
+	}
+	if fake.installed || !fake.restarted {
+		t.Fatalf("installed the kit %v, restarted %v; want only the server restarted", fake.installed, fake.restarted)
+	}
+	// Stable releases only, on whatever protocol the home speaks.
+	if want := []serverupdate.Options{{CheckOnly: true}, {Version: "0.48.1"}}; !slices.Equal(fake.serverOptions, want) {
+		t.Fatalf("server updates asked %+v, want %+v", fake.serverOptions, want)
+	}
+}
+
+func TestUpdateOfAnUpToDateKitServerStillOffersToRestartOntoAWaitingVersion(t *testing.T) {
+	fake := &fakeUpdate{
+		running: true, server: localServer{Version: "0.48.0", Active: 1}, managed: &bundled,
+		serverResults: []serverupdate.Result{{Outcome: serverupdate.NeedsNewerApp, Next: "0.48.1", Protocol: 52, NeedsApp: "0.50.0"}},
+	}
 	var stdout, stderr bytes.Buffer
 	code := fake.updater("0.48.0", "", false).run(context.Background(), updateOptions{Yes: true}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr.String())
 	}
-	if stdout.String() != "Kit for Mac updates this kit. Opening Kit for Mac…\n" {
-		t.Fatalf("stdout = %q", stdout.String())
+	const want = "Kit Server 0.48.1 is up to date.\n" +
+		"Kit Server 0.50.0 needs a newer Kit for Mac.\n\n" +
+		"The local server still runs 0.48.0. Restarting it interrupts 1 session that is working or waiting on you.\n" +
+		"Restart it later with `kit server restart`.\n"
+	if stdout.String() != want {
+		t.Fatalf("stdout =\n%s\nwant\n%s", stdout.String(), want)
 	}
-	if fake.opened != bundle.Path || fake.installed || fake.restarted {
-		t.Fatalf("opened %q, installed %v, restarted %v; want only Kit for Mac opened", fake.opened, fake.installed, fake.restarted)
+	if fake.restarted || len(fake.serverOptions) != 1 {
+		t.Fatalf("restarted %v, server updates %+v", fake.restarted, fake.serverOptions)
+	}
+}
+
+func TestUpdateOfAKitServerAsksOrFails(t *testing.T) {
+	available := serverupdate.Result{Outcome: serverupdate.Available, Next: "0.48.0", Version: "0.48.1", Tag: "v0.48.1"}
+	for _, c := range []struct {
+		name    string
+		results []serverupdate.Result
+		stdin   string
+		code    int
+		stderr  string
+		asked   int
+	}{
+		{"unattended", []serverupdate.Result{available}, "", 2, "kit: kit update asks before installing; run it in a terminal or pass --yes\n", 1},
+		{"declined", []serverupdate.Result{available}, "n\n", 0, "", 1},
+		{"feed unavailable", []serverupdate.Result{{Outcome: serverupdate.FeedUnavailable, Err: errors.New("offline")}}, "", 1, "kit: check for updates: offline\n", 1},
+		{"in progress", []serverupdate.Result{{Outcome: serverupdate.InProgress}}, "", 1, "kit: another update of this Kit home's Kit Server is in progress\n", 1},
+		{"install fails", []serverupdate.Result{available, {Outcome: serverupdate.Failed, Err: errors.New("bad signature")}}, "y\n", 1, "kit: update failed: bad signature\n", 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fake := &fakeUpdate{managed: &bundled, serverResults: c.results}
+			var stdout, stderr bytes.Buffer
+			code := fake.updater("0.48.0", c.stdin, c.stdin != "").run(context.Background(), updateOptions{}, &stdout, &stderr)
+			if code != c.code || stderr.String() != c.stderr || len(fake.serverOptions) != c.asked {
+				t.Fatalf("exit %d, stderr %q, asked %d; want %d, %q, %d", code, stderr.String(), len(fake.serverOptions), c.code, c.stderr, c.asked)
+			}
+		})
 	}
 }
 

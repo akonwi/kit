@@ -86,11 +86,40 @@ change your `kit` or Homebrew installation.
 - `brew install akonwi/tap/kit` reinstalls the formula. Remove
   `~/.local/bin/kit` first if it comes earlier on your `PATH`.
 
+## Kit Server updates
+
+Most CLI releases keep the session protocol. Each one also publishes a Kit
+Server, signed with Kit's Developer ID and notarized, and
+`https://akonwi.io/kit/server.json` lists those on offer
+([ADR 0079](../adrs/0079-update-kit-server-independently-of-kit-for-mac.md)).
+The `kit` in Kit Server installs them in its home, so a server fix doesn't
+wait for a Kit for Mac release:
+
+```sh
+kit server update            # install the newest Kit Server on this home's protocol
+kit server update --check    # only say whether there is one
+kit server update --beta     # also take release candidates
+```
+
+It installs the update as the version waiting for the server to restart; the
+running server keeps running. Before installing, it checks the download
+against the digest GitHub reports for the release asset, checks that it is
+Kit's notarized Developer ID build of the version and protocol the feed
+names, and that Gatekeeper accepts it while it carries a quarantine flag. The
+installed copy carries no quarantine flag.
+
+It never installs a version older than the one waiting or running, or one on
+another session protocol: a release on a newer protocol comes with a newer
+Kit for Mac, and `kit server update` says so. One update of a home runs at a
+time; another reports that one is in progress. `--json` prints one JSON
+object per line, progress and then the outcome, for Kit for Mac.
+
 ## `kit update`
 
-The `kit` included in Kit for Mac doesn't update itself. `kit update` says
-that Kit for Mac updates it and opens the app. See
-[Updates and release notes](releases.md).
+The `kit` included in Kit for Mac doesn't update itself or the app. `kit
+update` installs its home's Kit Server update, as `kit server update` does
+for releases, and then offers to restart the server, as for other
+installations. See [Updates and release notes](releases.md).
 
 ## Homebrew
 

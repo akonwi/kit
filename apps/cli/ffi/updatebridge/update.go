@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sync"
-	"time"
 
+	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/selfupdate"
 	"github.com/akonwi/kit/internal/serverbundle"
+	"github.com/akonwi/kit/internal/serverupdate"
 	"github.com/akonwi/kit/internal/version"
 )
 
@@ -36,14 +38,13 @@ type Update struct {
 	Install string
 	// Launcher runs the installed Kit once the update is installed.
 	Launcher string
-	// ByApp reports that Kit for Mac updates this kit, which runs from a
-	// Kit Server bundle, so it opens Kit for Mac instead of installing
-	// (ADR 0076).
-	ByApp bool
+	// Server reports an update of this home's Kit Server, which this kit
+	// runs from: it installs as the version waiting for the server to
+	// restart (ADR 0079).
+	Server bool
 
 	release      selfupdate.Release
 	installation selfupdate.Installation
-	bundle       serverbundle.Bundle
 }
 
 // Checks reports whether this build checks for updates at all: only a
@@ -53,36 +54,42 @@ func Checks() bool {
 	return err == nil
 }
 
-// Check returns the newest release when it is newer than this executable.
-// It is unavailable for an up-to-date or development build.
-func Check(ctx context.Context) (Update, error) {
-	return check(ctx, selfupdate.Checker{}, version.Version, os.Executable)
+// serverUpdate checks for or installs this home's Kit Server update.
+type serverUpdate func(context.Context, serverupdate.Options, func(serverupdate.Progress)) serverupdate.Result
+
+// homeServerUpdate updates the Kit Server of this kit's home.
+func homeServerUpdate(ctx context.Context, options serverupdate.Options, progress func(serverupdate.Progress)) serverupdate.Result {
+	paths, err := apphome.Resolve("")
+	if err != nil {
+		return serverupdate.Result{Outcome: serverupdate.Failed, Err: err}
+	}
+	executable, _ := os.Executable()
+	updater := serverupdate.Updater{Paths: paths, Executable: executable, OwnProtocol: version.SessionProtocolVersion}
+	return updater.Run(ctx, options, progress)
 }
 
-func check(ctx context.Context, checker selfupdate.Checker, current string, executable func() (string, error)) (Update, error) {
+// Check returns the newest release when it is newer than this executable,
+// or for a kit in a Kit Server bundle, its home's Kit Server update. It is
+// unavailable for an up-to-date or development build.
+func Check(ctx context.Context) (Update, error) {
+	return check(ctx, selfupdate.Checker{}, version.Version, os.Executable, homeServerUpdate)
+}
+
+func check(ctx context.Context, checker selfupdate.Checker, current string, executable func() (string, error), server serverUpdate) (Update, error) {
 	running, err := selfupdate.Current(current, version.Channel)
 	if errors.Is(err, selfupdate.ErrNotRelease) {
 		return Update{}, nil
-	}
-	release, newer, err := checker.Newer(ctx, selfupdate.ArtifactCLI, running)
-	if err != nil || !newer {
-		return Update{}, err
 	}
 	path, err := executable()
 	if err != nil {
 		return Update{}, fmt.Errorf("resolve Kit executable: %w", err)
 	}
 	if bundle, ok := serverbundle.Enclosing(path); ok {
-		return Update{
-			Available: true,
-			Current:   running.String(),
-			Version:   release.Version.String(),
-			Summary:   release.Summary(),
-			URL:       release.URL,
-			Install:   "Kit for Mac",
-			ByApp:     true,
-			bundle:    bundle,
-		}, nil
+		return checkServer(ctx, bundle, server)
+	}
+	release, newer, err := checker.Newer(ctx, selfupdate.ArtifactCLI, running)
+	if err != nil || !newer {
+		return Update{}, err
 	}
 	installation, err := selfupdate.Locate(path)
 	if err != nil {
@@ -98,6 +105,33 @@ func check(ctx context.Context, checker selfupdate.Checker, current string, exec
 		Launcher:     installation.Launcher,
 		release:      release,
 		installation: installation,
+	}, nil
+}
+
+// checkServer checks for a stable Kit Server update of the home whose Kit
+// Server this kit, in bundle, runs from.
+func checkServer(ctx context.Context, bundle serverbundle.Bundle, server serverUpdate) (Update, error) {
+	result := server(ctx, serverupdate.Options{CheckOnly: true}, nil)
+	switch result.Outcome {
+	case serverupdate.Available:
+	case serverupdate.Failed, serverupdate.FeedUnavailable:
+		return Update{}, result.Err
+	default:
+		return Update{}, nil
+	}
+	// The home's current kit runs whichever version a restart made current.
+	launcher := bundle.Executable()
+	if home, err := apphome.Resolve(""); err == nil && serverbundle.InHome(bundle, home) {
+		launcher = filepath.Join(home.ServerCurrent, serverbundle.InstalledName, "Contents", "MacOS", "kit")
+	}
+	return Update{
+		Available: true,
+		Current:   result.Next,
+		Version:   result.Version,
+		URL:       selfupdate.ReleaseURL(result.Tag),
+		Install:   "kit server update",
+		Launcher:  launcher,
+		Server:    true,
 	}, nil
 }
 
@@ -133,7 +167,42 @@ func endInstall() {
 func Install(ctx context.Context, update Update, progress func(int)) error {
 	beginInstall()
 	defer endInstall()
+	if update.Server {
+		return installServer(ctx, homeServerUpdate, update.Version, progress)
+	}
 	return install(ctx, selfupdate.Installer{}, update, progress)
+}
+
+// installServer installs the home's stable Kit Server update, which must
+// still be version, as the waiting version.
+func installServer(ctx context.Context, server serverUpdate, version string, progress func(int)) error {
+	if progress == nil {
+		progress = func(int) {}
+	}
+	progress(-1)
+	last := -1
+	result := server(ctx, serverupdate.Options{Version: version}, func(step serverupdate.Progress) {
+		if step.Phase != serverupdate.Downloading || step.Total <= 0 {
+			return
+		}
+		if percent := int(step.Received * 100 / step.Total); percent != last {
+			last = percent
+			progress(percent)
+		}
+	})
+	switch result.Outcome {
+	case serverupdate.Installed, serverupdate.UpToDate:
+		return nil
+	case serverupdate.InProgress:
+		return errors.New("another update of this Kit home's Kit Server is in progress")
+	case serverupdate.NeedsNewerApp:
+		return fmt.Errorf("Kit Server %s needs a newer Kit for Mac", result.NeedsApp)
+	default:
+		if result.Err != nil {
+			return result.Err
+		}
+		return fmt.Errorf("the Kit Server update ended %s", result.Outcome)
+	}
 }
 
 // Settle waits for any install still stopping after the terminal client
@@ -161,19 +230,9 @@ func Restarts(serverVersion, installed string) bool {
 	return ok && server.Compare(target) < 0
 }
 
-// OpenApp opens the Kit for Mac that updates update's kit.
-func OpenApp(update Update) error {
-	if !update.ByApp {
-		return errors.New("Kit for Mac doesn't update this kit")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	return serverbundle.OpenApp(ctx, update.bundle)
-}
-
 func install(ctx context.Context, installer selfupdate.Installer, update Update, progress func(int)) error {
-	if update.ByApp {
-		return errors.New("Kit for Mac updates this kit")
+	if update.Server {
+		return errors.New("a Kit Server update installs in its home")
 	}
 	if update.installation.Method == "" {
 		return errors.New("no update to install")

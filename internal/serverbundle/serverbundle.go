@@ -31,8 +31,6 @@ import (
 const (
 	// Identifier is Kit Server's bundle identifier.
 	Identifier = "com.akonwi.kit.server"
-	// AppIdentifier is Kit for Mac's bundle identifier.
-	AppIdentifier = "com.akonwi.kit"
 	// InstalledName is the name of an installed Kit Server bundle.
 	InstalledName = "Kit Server.app"
 	// executableName is the executable inside a Kit Server bundle.
@@ -77,35 +75,6 @@ func (b Bundle) SessionProtocol() (int, bool) {
 // Executable is the bundle's kit executable.
 func (b Bundle) Executable() string {
 	return filepath.Join(b.Path, "Contents", "MacOS", executableName)
-}
-
-// App returns the app that carries the bundle in Contents/Helpers, as
-// Kit.app carries its Kit Server, or empty for a version installed in a home.
-func (b Bundle) App() string {
-	helpers := filepath.Dir(b.Path)
-	contents := filepath.Dir(helpers)
-	app := filepath.Dir(contents)
-	if filepath.Base(helpers) != "Helpers" || filepath.Base(contents) != "Contents" || filepath.Ext(app) != ".app" {
-		return ""
-	}
-	return app
-}
-
-// OpenApp opens the Kit for Mac that updates the bundle's kit: the app that
-// carries it, else the one Launch Services knows by AppIdentifier.
-func OpenApp(ctx context.Context, bundle Bundle) error {
-	arguments := []string{"-b", AppIdentifier}
-	if app := bundle.App(); app != "" {
-		arguments = []string{app}
-	}
-	output, err := exec.CommandContext(ctx, "/usr/bin/open", arguments...).CombinedOutput()
-	if err != nil {
-		if message := strings.TrimSpace(string(output)); message != "" {
-			return fmt.Errorf("open Kit for Mac: %s", message)
-		}
-		return fmt.Errorf("open Kit for Mac: %w", err)
-	}
-	return nil
 }
 
 // Release returns the bundle's release version, a release or a release

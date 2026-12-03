@@ -522,25 +522,26 @@ impl Shell {
             true => {
               // Finishing waits until the dialog knows what it interrupts.
               if not self.updates.refreshing {
-                let session = self.attached.info.or(protocol::SessionInfo{}).ID
-                self.props.options.Relaunch.Request(session, update.Launcher, self.updates.finish.restart)
-                self.props.quit()
+                match self.updates.finishes_without_relaunch() {
+                  true => {
+                    self.updates.acknowledge()
+                    self.finish_modal()
+                  },
+                  false => {
+                    let session = self.attached.info.or(protocol::SessionInfo{}).ID
+                    self.props.options.Relaunch.Request(
+                      session,
+                      update.Launcher,
+                      self.updates.finish.restart,
+                    )
+                    self.props.quit()
+                  },
+                }
               }
             },
             false => {
-              match update.ByApp {
-                true => {
-                  self.finish_modal()
-                  match self.updates.open_app() {
-                    ok => (),
-                    err(failure) => self.notify("Could not open Kit for Mac", failure, toast::Variant::warning, false),
-                  }
-                },
-                false => {
-                  self.updates.install()
-                  self.finish_modal()
-                },
-              }
+              self.updates.install()
+              self.finish_modal()
             },
           }
         }),

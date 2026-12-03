@@ -8,15 +8,19 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/akonwi/kit/internal/selfupdate"
+	"github.com/akonwi/kit/internal/serverupdate"
 )
 
 func TestCheckAndInstallANewerRelease(t *testing.T) {
@@ -51,7 +55,7 @@ func TestCheckAndInstallANewerRelease(t *testing.T) {
 	checker := selfupdate.Checker{APIURL: server.URL}
 	locate := func() (string, error) { return executable, nil }
 
-	update, err := check(context.Background(), checker, "0.48.0", locate)
+	update, err := check(context.Background(), checker, "0.48.0", locate, noServer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,10 +89,10 @@ func TestCheckAndInstallANewerRelease(t *testing.T) {
 		t.Fatalf("installed = %v, %v", installed, err)
 	}
 
-	if update, err := check(context.Background(), checker, "0.49.0", locate); err != nil || update.Available {
+	if update, err := check(context.Background(), checker, "0.49.0", locate, noServer); err != nil || update.Available {
 		t.Fatalf("check(up to date) = %+v, %v", update, err)
 	}
-	if update, err := check(context.Background(), checker, "dev", locate); err != nil || update.Available {
+	if update, err := check(context.Background(), checker, "dev", locate, noServer); err != nil || update.Available {
 		t.Fatalf("check(dev) = %+v, %v", update, err)
 	}
 	if err := install(context.Background(), selfupdate.Installer{}, Update{}, nil); err == nil {
@@ -165,19 +169,15 @@ func tarball(t *testing.T, executable string) []byte {
 	return buffer.Bytes()
 }
 
-func TestAKitThatKitForMacUpdatesOffersToOpenIt(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path != "/repos/akonwi/kit/releases" {
-			http.NotFound(writer, request)
-			return
-		}
-		_ = json.NewEncoder(writer).Encode([]map[string]any{{
-			"tag_name": "v0.49.0",
-			"body":     "# Kit 0.49.0\n\nKit tells you when an update is out.\n",
-			"html_url": "https://github.com/akonwi/kit/releases/tag/v0.49.0",
-			"assets":   []map[string]any{},
-		}})
-	}))
+// noServer fails a test that updates a Kit Server.
+func noServer(context.Context, serverupdate.Options, func(serverupdate.Progress)) serverupdate.Result {
+	return serverupdate.Result{Outcome: serverupdate.Failed, Err: errors.New("a Kit Server update was checked")}
+}
+
+func TestAKitServerOffersItsHomesServerUpdate(t *testing.T) {
+	// GitHub's releases aren't read: a Kit Server updates from the server
+	// feed.
+	server := httptest.NewServer(http.NotFoundHandler())
 	defer server.Close()
 	bundle := filepath.Join(t.TempDir(), "Kit.app", "Contents", "Helpers", "Server.kit")
 	if err := os.MkdirAll(filepath.Join(bundle, "Contents", "MacOS"), 0o755); err != nil {
@@ -198,18 +198,69 @@ func TestAKitThatKitForMacUpdatesOffersToOpenIt(t *testing.T) {
 	if err := os.WriteFile(executable, []byte(original), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	var asked []serverupdate.Options
+	results := []serverupdate.Result{
+		{Outcome: serverupdate.Available, Next: "0.48.0", Protocol: 52, Version: "0.48.1", Tag: "v0.48.1"},
+		{Outcome: serverupdate.Installed, Next: "0.48.0", Protocol: 52, Version: "0.48.1", Tag: "v0.48.1"},
+		{Outcome: serverupdate.UpToDate, Next: "0.48.1", Protocol: 52},
+		{Outcome: serverupdate.FeedUnavailable, Err: errors.New("offline")},
+		{Outcome: serverupdate.Failed, Err: errors.New("bad signature")},
+	}
+	fake := func(_ context.Context, options serverupdate.Options, progress func(serverupdate.Progress)) serverupdate.Result {
+		asked = append(asked, options)
+		result := results[0]
+		results = results[1:]
+		if progress != nil && result.Outcome == serverupdate.Installed {
+			for _, received := range []int64{0, 5, 5, 10} {
+				progress(serverupdate.Progress{Phase: serverupdate.Downloading, Version: result.Version, Received: received, Total: 10})
+			}
+			progress(serverupdate.Progress{Phase: serverupdate.Verifying, Version: result.Version})
+		}
+		return result
+	}
 
-	update, err := check(context.Background(), selfupdate.Checker{APIURL: server.URL}, "0.48.0", func() (string, error) { return executable, nil })
+	update, err := check(context.Background(), selfupdate.Checker{APIURL: server.URL}, "0.48.0", func() (string, error) { return executable, nil }, fake)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !update.Available || !update.ByApp || update.Version != "0.49.0" || update.Install != "Kit for Mac" {
-		t.Fatalf("check() = %+v; want 0.49.0 from Kit for Mac", update)
+	want := Update{
+		Available: true, Current: "0.48.0", Version: "0.48.1", URL: "https://github.com/akonwi/kit/releases/tag/v0.48.1",
+		Install: "kit server update", Launcher: executable, Server: true,
 	}
+	if resolved, _ := filepath.EvalSymlinks(executable); update.Launcher == resolved {
+		want.Launcher = resolved
+	}
+	if !reflect.DeepEqual(update, want) {
+		t.Fatalf("check() = %+v; want %+v", update, want)
+	}
+	var reports []int
+	if err := installServer(context.Background(), fake, "0.48.1", func(percent int) { reports = append(reports, percent) }); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(reports, []int{-1, 0, 50, 100}) {
+		t.Fatalf("progress = %v", reports)
+	}
+	if update, err := check(context.Background(), selfupdate.Checker{}, "0.48.0", func() (string, error) { return executable, nil }, fake); err != nil || update.Available {
+		t.Fatalf("check(up to date) = %+v, %v", update, err)
+	}
+	if _, err := check(context.Background(), selfupdate.Checker{}, "0.48.0", func() (string, error) { return executable, nil }, fake); err == nil {
+		t.Fatal("a feed that can't be read wasn't reported")
+	}
+	if err := installServer(context.Background(), fake, "0.48.1", nil); err == nil || err.Error() != "bad signature" {
+		t.Fatalf("installServer(failure) = %v", err)
+	}
+	if want := []serverupdate.Options{{CheckOnly: true}, {Version: "0.48.1"}, {CheckOnly: true}, {CheckOnly: true}, {Version: "0.48.1"}}; !slices.Equal(asked, want) {
+		t.Fatalf("asked %+v, want %+v", asked, want)
+	}
+	// Installing it as the kit itself would write inside Kit.app.
 	if err := install(context.Background(), selfupdate.Installer{}, update, nil); err == nil {
-		t.Fatal("install() replaced a kit that Kit for Mac updates")
+		t.Fatal("install() replaced the kit inside a Kit Server")
 	}
 	if data, _ := os.ReadFile(executable); string(data) != original {
 		t.Fatalf("the kit inside Kit.app changed: %q", data)
+	}
+	// A development build checks nothing.
+	if update, err := check(context.Background(), selfupdate.Checker{}, "dev", func() (string, error) { return executable, nil }, noServer); err != nil || update.Available {
+		t.Fatalf("check(dev) = %+v, %v", update, err)
 	}
 }

@@ -50,8 +50,9 @@ choose Start Server, as `kit attach` does, and never updates it.
 
 Kit for Mac and the CLI have independent version numbers. Each one tells you
 when a newer release is out. Kit for Mac updates itself and the `kit` it
-includes; `kit update` installs the newest CLI everywhere else. See
-[Updates and release notes](docs/features/releases.md).
+includes, and `kit server update` installs newer Kit Servers on the same
+session protocol between app releases; `kit update` installs the newest CLI
+everywhere else. See [Updates and release notes](docs/features/releases.md).
 
 ## CLI
 

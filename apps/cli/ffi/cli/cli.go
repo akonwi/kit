@@ -522,7 +522,7 @@ func runForegroundServer(ctx context.Context, paths apphome.Paths, listen string
 
 func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: kit server <start|status|stop|restart|run>")
+		fmt.Fprintln(stderr, "usage: kit server <start|status|stop|restart|run|update>")
 		return 2
 	}
 	paths, err := apphome.Resolve("")

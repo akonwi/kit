@@ -17,6 +17,7 @@ import (
 	"github.com/akonwi/kit/internal/daemonctl"
 	"github.com/akonwi/kit/internal/selfupdate"
 	"github.com/akonwi/kit/internal/serverbundle"
+	"github.com/akonwi/kit/internal/serverupdate"
 	"github.com/akonwi/kit/internal/version"
 )
 
@@ -51,11 +52,14 @@ type updater struct {
 	server func(context.Context) (localServer, bool)
 	// restart restarts this home's server with the Kit at a launcher path.
 	restart func(context.Context, string, io.Writer, io.Writer) error
-	// managed returns the Kit Server bundle this kit runs from, which Kit
-	// for Mac updates, or false (ADR 0076).
+	// managed returns the Kit Server bundle this kit runs from, whose home's
+	// Kit Server updates from the server feed instead, or false (ADR 0079).
 	managed func() (serverbundle.Bundle, bool)
-	// openApp opens the Kit for Mac that updates a bundle.
-	openApp func(context.Context, serverbundle.Bundle) error
+	// serverUpdate checks for or installs this home's Kit Server update.
+	serverUpdate func(context.Context, serverupdate.Options, func(serverupdate.Progress)) serverupdate.Result
+	// executable is this kit, which restarts the server after a Kit Server
+	// update.
+	executable func() (string, error)
 }
 
 func defaultUpdater() updater {
@@ -87,7 +91,14 @@ func defaultUpdater() updater {
 			}
 			return serverbundle.Enclosing(executable)
 		},
-		openApp: serverbundle.OpenApp,
+		serverUpdate: func(ctx context.Context, options serverupdate.Options, progress func(serverupdate.Progress)) serverupdate.Result {
+			paths, err := apphome.Resolve("")
+			if err != nil {
+				return serverupdate.Result{Outcome: serverupdate.Failed, Err: err}
+			}
+			return homeServerUpdater(paths).Run(ctx, options, progress)
+		},
+		executable: os.Executable,
 	}
 }
 
@@ -101,15 +112,10 @@ func (u updater) run(ctx context.Context, options updateOptions, stdout, stderr 
 		fmt.Fprintf(stderr, "kit: this is a development build (%s); kit update updates release builds\n", u.describeBuild())
 		return 1
 	}
-	// Kit for Mac updates the kit it carries and the versions it installs,
-	// and none of them writes over another.
-	if bundle, ok := u.managed(); ok {
-		fmt.Fprintln(stdout, "Kit for Mac updates this kit. Opening Kit for Mac…")
-		if err := u.openApp(ctx, bundle); err != nil {
-			fmt.Fprintf(stderr, "kit: %v\n", err)
-			return 1
-		}
-		return 0
+	// A kit in a Kit Server bundle updates its home's Kit Server, never
+	// itself or Kit.app (ADR 0079).
+	if _, ok := u.managed(); ok {
+		return u.runServerUpdate(ctx, options, stdout, stderr)
 	}
 	installation, err := u.locate()
 	if err != nil {
@@ -148,14 +154,86 @@ func (u updater) run(ctx context.Context, options updateOptions, stdout, stderr 
 		installed = release.Version
 		fmt.Fprintf(stdout, "Kit %s is installed.\n", installed)
 	}
-	return u.offerRestart(ctx, options, installation, installed, answers, stdout, stderr)
+	return u.offerRestart(ctx, options, installation.Launcher, installed, answers, stdout, stderr)
 }
 
 func (u updater) describeBuild() string {
-	if u.channel != "" {
-		return u.current + ", channel " + u.channel
+	return describeBuild(u.current, u.channel)
+}
+
+// runServerUpdate installs this home's stable Kit Server update as the
+// waiting version, asking first as other installations do, then offers to
+// restart the server onto it.
+func (u updater) runServerUpdate(ctx context.Context, options updateOptions, stdout, stderr io.Writer) int {
+	launcher, err := u.executable()
+	if err != nil {
+		fmt.Fprintf(stderr, "kit: resolve Kit executable: %v\n", err)
+		return 1
 	}
-	return u.current
+	answers := bufio.NewReader(u.stdin)
+	check := u.serverUpdate(ctx, serverupdate.Options{CheckOnly: true}, nil)
+	if code, done := u.reportServerCheck(ctx, check, stdout, stderr); done {
+		return code
+	}
+	next, ok := selfupdate.ParseVersion(check.Next)
+	if !ok {
+		fmt.Fprintf(stderr, "kit: this Kit home's Kit Server %s isn't a release\n", check.Next)
+		return 1
+	}
+	if check.Outcome == serverupdate.Available {
+		fmt.Fprintf(stdout, "Kit Server %s → %s\n", check.Next, check.Version)
+		fmt.Fprintf(stdout, "\nRelease notes: %s\n", selfupdate.ReleaseURL(check.Tag))
+		if !options.Yes {
+			if !u.interactive {
+				fmt.Fprintln(stderr, "kit: kit update asks before installing; run it in a terminal or pass --yes")
+				return 2
+			}
+			if !u.confirm(answers, stdout, "Install it as the server's next version?", true) {
+				return 0
+			}
+		}
+		redrawn := false
+		progress := serverUpdateCommand{progressLine: u.progressLine}.humanProgress(stdout, &redrawn)
+		result := u.serverUpdate(ctx, serverupdate.Options{Version: check.Version}, progress)
+		if redrawn {
+			fmt.Fprintln(stdout)
+		}
+		if code, done := u.reportServerCheck(ctx, result, stdout, stderr); done {
+			return code
+		}
+		if result.Outcome == serverupdate.Installed {
+			fmt.Fprintf(stdout, "Kit Server %s is installed.\n", result.Version)
+		}
+		if installed, ok := selfupdate.ParseVersion(result.Version); ok {
+			next = installed
+		}
+	}
+	return u.offerRestart(ctx, options, launcher, next, answers, stdout, stderr)
+}
+
+// reportServerCheck reports a server update's outcome when it ends `kit
+// update`, returning its exit code and true; it returns false for an
+// update to offer or one that was installed.
+func (u updater) reportServerCheck(ctx context.Context, result serverupdate.Result, stdout, stderr io.Writer) (int, bool) {
+	switch result.Outcome {
+	case serverupdate.Available, serverupdate.Installed:
+		return 0, false
+	case serverupdate.UpToDate, serverupdate.NeedsNewerApp:
+		fmt.Fprintf(stdout, "Kit Server %s is up to date.\n", result.Next)
+		if result.NeedsApp != "" {
+			fmt.Fprintf(stdout, "Kit Server %s needs a newer Kit for Mac.\n", result.NeedsApp)
+		}
+		return 0, false
+	case serverupdate.InProgress:
+		fmt.Fprintln(stderr, "kit: another update of this Kit home's Kit Server is in progress")
+		return 1, true
+	case serverupdate.FeedUnavailable:
+		fmt.Fprintf(stderr, "kit: check for updates: %v\n", result.Err)
+		return interrupted(ctx, 1), true
+	default:
+		fmt.Fprintf(stderr, "kit: update failed: %v\n", result.Err)
+		return interrupted(ctx, 1), true
+	}
 }
 
 func (u updater) installRelease(ctx context.Context, installation selfupdate.Installation, release selfupdate.Release, stdout, stderr io.Writer) int {
@@ -195,7 +273,7 @@ func (u updater) installRelease(ctx context.Context, installation selfupdate.Ins
 // offerRestart asks to restart this home's server when it runs an older Kit
 // than the one installed, saying what a restart interrupts.
 func (u updater) offerRestart(
-	ctx context.Context, options updateOptions, installation selfupdate.Installation,
+	ctx context.Context, options updateOptions, launcher string,
 	installed selfupdate.Version, answers *bufio.Reader, stdout, stderr io.Writer,
 ) int {
 	server, running := u.server(ctx)
@@ -218,7 +296,7 @@ func (u updater) offerRestart(
 		fmt.Fprintln(stdout, "Restart it later with `kit server restart`.")
 		return 0
 	}
-	if err := u.restart(ctx, installation.Launcher, stdout, stderr); err != nil {
+	if err := u.restart(ctx, launcher, stdout, stderr); err != nil {
 		fmt.Fprintf(stderr, "kit: restart server: %v\n", err)
 		return interrupted(ctx, 1)
 	}
