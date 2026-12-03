@@ -72,6 +72,9 @@ const (
 	BlockQuote
 	BlockRule
 	BlockTable
+	// BlockFrontMatter is a Markdown file's front matter read as
+	// properties. Only ParseFile makes one, first and only once.
+	BlockFrontMatter
 )
 
 // MarkerKind identifies a list item's marker without choosing a renderer glyph.
@@ -203,6 +206,8 @@ type Block struct {
 	// `bars title="Routes"`, with entities and backslash escapes decoded
 	// as CommonMark decodes them.
 	Info string
+	// Properties are a BlockFrontMatter block's keys and values.
+	Properties []Property
 }
 
 // Document is a parsed Markdown document.
@@ -243,9 +248,32 @@ func (p *Parser) Parse(source string) Document {
 }
 
 // ParseFile converts a whole Markdown file as Parse converts a message,
-// within a budget sized for the workspace file preview's bounds.
+// within a budget sized for the workspace file preview's bounds. Front
+// matter the file opens with (see ReadFrontMatter) becomes its first block:
+// a BlockFrontMatter of its properties, a yaml BlockCode of its source when
+// they can't be read, or nothing when it has none. Either spans lines 1
+// through the closing fence, and the blocks after it keep their lines.
 func (p *Parser) ParseFile(source string) Document {
-	return p.parse(source, fileBudget)
+	if markdownExceedsComplexityBudget(source, fileBudget) {
+		return plainTextDocument(source)
+	}
+	matter := ReadFrontMatter(source)
+	if matter.Kind == FrontMatterNone {
+		return p.parse(source, fileBudget)
+	}
+	document := p.parse(BlankFrontMatter(source, matter.EndLine), fileBudget)
+	if document.PlainTextFallback {
+		return plainTextDocument(source)
+	}
+	var first []Block
+	switch matter.Kind {
+	case FrontMatterProperties:
+		first = []Block{{Kind: BlockFrontMatter, Properties: matter.Properties, StartLine: 1, EndLine: matter.EndLine}}
+	case FrontMatterSource:
+		first = []Block{{Kind: BlockCode, Language: "yaml", Info: "yaml", Code: matter.Source, StartLine: 1, EndLine: matter.EndLine}}
+	}
+	document.Blocks = append(first, document.Blocks...)
+	return document
 }
 
 func (p *Parser) parse(source string, limits budget) Document {

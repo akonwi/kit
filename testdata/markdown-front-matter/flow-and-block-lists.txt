@@ -1,0 +1,16 @@
+properties lines 1-14
+key flow list
+| a
+| b, c
+| d
+key empty list
+key block list
+| one
+| two
+key indented list
+| three
+| four
+key people raw
+| - name: Ada
+|   role: author
+| - name: Grace

@@ -1,0 +1,18 @@
+properties lines 1-10
+key title text
+| Front matter in file previews
+key status text
+| draft
+key tags list
+| markdown
+| preview
+| yaml
+key updated text
+| 2026-11-21
+key summary text
+| Show a document's YAML front matter as a compact table of properties above it, on the Mac, iPhone and terminal clients.
+key author raw
+| name: Akonwi
+| handle: akonwi
+block heading lines 12-12
+block paragraph lines 14-14

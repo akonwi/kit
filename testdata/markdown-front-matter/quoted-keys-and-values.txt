@@ -1,0 +1,11 @@
+properties lines 1-7
+key quoted key text
+| a "quoted" value	with a tab
+key single text
+| it's single # not a comment
+key colon text
+| a: b
+key url text
+| https://example.com/a#b
+key spaced title text
+| kept

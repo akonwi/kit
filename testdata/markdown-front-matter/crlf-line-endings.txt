@@ -1,0 +1,6 @@
+properties lines 1-4
+key title text
+| Windows line endings
+key tags list
+| crlf
+block paragraph lines 6-6

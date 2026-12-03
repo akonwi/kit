@@ -1,0 +1,9 @@
+properties lines 1-12
+key literal text
+| First line
+|   indented line
+|
+| After a blank line
+key folded text
+| These lines fold into one,
+| then a break.

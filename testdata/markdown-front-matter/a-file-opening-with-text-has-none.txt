@@ -1,0 +1,4 @@
+none
+block paragraph lines 1-1
+block rule lines 3-3
+block heading lines 4-5

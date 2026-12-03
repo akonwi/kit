@@ -1,0 +1,4 @@
+---
+title: Never closed
+
+# Heading

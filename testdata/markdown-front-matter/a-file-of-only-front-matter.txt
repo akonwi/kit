@@ -1,0 +1,5 @@
+properties lines 1-4
+key title text
+| Only properties
+key tags list
+| one

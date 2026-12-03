@@ -1,0 +1,5 @@
+properties lines 1-6
+key description text
+| A plain value on the lines under its key.
+key nothing text
+|
