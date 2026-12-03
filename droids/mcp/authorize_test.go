@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -12,11 +13,11 @@ import (
 
 var ownerCall = droids.ToolContext{ConversationID: "conversation_1", TurnID: "turn_1", ToolCallID: "call_1"}
 
-// A transport's OAuth handler reaches the authorizer of the tool call that
-// is connecting, with that call's identity.
-func TestAuthorizeAsksTheToolCallsAuthorizer(t *testing.T) {
+// A transport's OAuth handler asks the user of the tool call that is
+// connecting an authorize question on that call.
+func TestAuthorizeAsksTheToolCallsUser(t *testing.T) {
 	var asked droids.ToolContext
-	var request AuthorizationRequest
+	var question droids.Question
 	var stateWhileAsking string
 	var progress []string
 	authorized := make(chan string, 1)
@@ -31,10 +32,10 @@ func TestAuthorizeAsksTheToolCallsAuthorizer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager.SetAuthorizer("conversation_1", func(_ context.Context, call droids.ToolContext, req AuthorizationRequest) (string, error) {
-		asked, request = call, req
+	manager.SetAsker("conversation_1", func(_ context.Context, call droids.ToolContext, q droids.Question) (droids.Settlement, error) {
+		asked, question = call, q
 		stateWhileAsking = manager.Statuses(t.Context())[0].State
-		return "http://127.0.0.1:53173/mcp/callback?code=c&state=s", nil
+		return answered("http://127.0.0.1:53173/mcp/callback?code=c&state=s"), nil
 	})
 	_, _ = manager.namespaces[0].execute(manager.callContext(t.Context(), ownerCall, func(delta droids.ToolResultDelta) {
 		for _, content := range delta.Content {
@@ -44,34 +45,57 @@ func TestAuthorizeAsksTheToolCallsAuthorizer(t *testing.T) {
 	if got := <-authorized; got != "http://127.0.0.1:53173/mcp/callback?code=c&state=s" {
 		t.Fatalf("authorized = %q", got)
 	}
-	if asked != ownerCall || request.Server != "docs" || request.URL != "https://auth.example.com/authorize" {
-		t.Fatalf("asked %+v with %+v", asked, request)
+	want := droids.Question{
+		Kind: droids.QuestionAuthorize, Title: "Authorize the docs MCP server",
+		URL: "https://auth.example.com/authorize", RedirectURI: "http://127.0.0.1:53173/mcp/callback",
+	}
+	if asked != ownerCall || !reflect.DeepEqual(question, want) {
+		t.Fatalf("asked %+v with %#v", asked, question)
 	}
 	if stateWhileAsking != "authorizing" || len(progress) != 1 || progress[0] != "Waiting for authorization of the docs MCP server" {
 		t.Fatalf("while asking: state %q, progress %q", stateWhileAsking, progress)
 	}
 }
 
-func TestOnlyALiveCallInTheOwnerConversationCanAuthorize(t *testing.T) {
+// A question that ends without an answer leaves the server unauthorized.
+func TestAuthorizeWithoutAnAnswerIsDeclined(t *testing.T) {
+	manager, err := NewManager(Server{Name: "docs", Transport: func(context.Context) (sdkmcp.Transport, error) { return nil, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager.SetAsker("conversation_1", func(context.Context, droids.ToolContext, droids.Question) (droids.Settlement, error) {
+		return droids.Settlement{Status: droids.InteractionDeclined, Reason: "the user declined"}, nil
+	})
+	_, err = Authorize(manager.callContext(t.Context(), ownerCall, nil, nil), AuthorizationRequest{Server: "docs"})
+	if !errors.Is(err, ErrAuthorizationDeclined) {
+		t.Fatalf("Authorize() = %v", err)
+	}
+}
+
+func answered(value string) droids.Settlement {
+	return droids.Settlement{Status: droids.InteractionAnswered, Answer: droids.Answer{Value: &value}}
+}
+
+func TestOnlyALiveCallInTheOwnerConversationCanAsk(t *testing.T) {
 	manager, err := NewManager(Server{Name: "docs", Transport: func(context.Context) (sdkmcp.Transport, error) { return nil, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
 	refused := func(name string, ctx context.Context) {
 		t.Helper()
-		if CanAuthorize(ctx) {
-			t.Fatalf("%s: CanAuthorize", name)
+		if CanAsk(ctx) {
+			t.Fatalf("%s: CanAsk", name)
 		}
-		if _, err := Authorize(ctx, AuthorizationRequest{Server: "docs"}); !errors.Is(err, ErrNoAuthorizer) {
+		if _, err := Authorize(ctx, AuthorizationRequest{Server: "docs"}); !errors.Is(err, ErrNoAsker) {
 			t.Fatalf("%s: Authorize() = %v", name, err)
 		}
 	}
 	refused("outside a tool call", t.Context())
-	refused("without an authorizer", manager.callContext(t.Context(), ownerCall, nil, nil))
+	refused("without an asker", manager.callContext(t.Context(), ownerCall, nil, nil))
 
-	manager.SetAuthorizer("conversation_1", func(context.Context, droids.ToolContext, AuthorizationRequest) (string, error) {
+	manager.SetAsker("conversation_1", func(context.Context, droids.ToolContext, droids.Question) (droids.Settlement, error) {
 		t.Fatal("asked")
-		return "", nil
+		return droids.Settlement{}, nil
 	})
 	// A subagent borrowing the namespace runs in another conversation.
 	borrowed := ownerCall
@@ -79,8 +103,8 @@ func TestOnlyALiveCallInTheOwnerConversationCanAuthorize(t *testing.T) {
 	refused("another conversation", manager.callContext(t.Context(), borrowed, nil, nil))
 	done := make(chan struct{})
 	ctx := manager.callContext(t.Context(), ownerCall, nil, done)
-	if !CanAuthorize(ctx) {
-		t.Fatal("the owner's running call cannot authorize")
+	if !CanAsk(ctx) {
+		t.Fatal("the owner's running call cannot ask")
 	}
 	close(done)
 	refused("a finished call", ctx)
@@ -101,10 +125,10 @@ func TestLogoutCancelsAPendingAuthorization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager.SetAuthorizer("conversation_1", func(ctx context.Context, _ droids.ToolContext, _ AuthorizationRequest) (string, error) {
+	manager.SetAsker("conversation_1", func(ctx context.Context, _ droids.ToolContext, _ droids.Question) (droids.Settlement, error) {
 		close(asking)
 		<-ctx.Done()
-		return "", ctx.Err()
+		return droids.Settlement{}, ctx.Err()
 	})
 	executed := make(chan error, 1)
 	go func() {

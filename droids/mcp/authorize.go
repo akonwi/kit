@@ -18,77 +18,153 @@ type AuthorizationRequest struct {
 	RedirectURI string
 }
 
-// Authorizer asks the user who owns a tool call to authorize an MCP server
-// and returns the URL the browser was redirected to.
-type Authorizer func(ctx context.Context, call droids.ToolContext, request AuthorizationRequest) (string, error)
+// Asker asks the person who owns a namespace tool call a question on that
+// call and waits for its settlement. The manager asks through it to
+// authorize a server and to answer a server's elicitations. An application
+// validates the questions it is asked as it sees fit.
+type Asker func(ctx context.Context, call droids.ToolContext, question droids.Question) (droids.Settlement, error)
 
-// ErrNoAuthorizer reports an authorization requested where no user can be
-// asked: outside a running namespace tool call, from a conversation other
-// than the authorizer's owner, or by a manager with no authorizer.
-var ErrNoAuthorizer = errors.New("no user can authorize this MCP server here")
+// ErrNoAsker reports a question that no person can be asked: one asked
+// outside a running namespace tool call, from a conversation other than the
+// asker's owner, or by a manager with no asker.
+var ErrNoAsker = errors.New("no user can be asked here")
 
-type authorizerContextKey struct{}
+// ErrAuthorizationDeclined reports that the person did not authorize a
+// server: they declined, steered the turn instead, or the question ended
+// without an answer.
+var ErrAuthorizationDeclined = errors.New("the user did not authorize the MCP server")
 
-type callAuthorizer struct {
-	call       droids.ToolContext
-	owner      droids.ConversationID
-	authorizer Authorizer
+type callerContextKey struct{}
+
+// caller is the namespace tool call running in a context.
+type caller struct {
+	call  droids.ToolContext
+	owner droids.ConversationID
+	asker Asker
 	// done closes when the tool call returns. Work the call started may
 	// outlive it, but can no longer ask its user.
 	done <-chan struct{}
+	// asking holds one token while a question of this call is being asked,
+	// so the call's questions are asked one at a time.
+	asking chan struct{}
 }
 
-// SetAuthorizer sets how the manager's namespace tool calls ask their user to
-// authorize a server. Only calls in the owner conversation may ask; other
-// conversations borrowing the manager's tools cannot. Calls already running
-// keep the authorizer they started with.
-func (m *Manager) SetAuthorizer(owner droids.ConversationID, authorizer Authorizer) {
+// SetAsker sets how the manager's namespace tool calls ask their user. Only
+// calls in the owner conversation may ask; other conversations borrowing the
+// manager's tools cannot. Calls already running keep the asker they started
+// with, and connections already made keep the capabilities they declared.
+func (m *Manager) SetAsker(owner droids.ConversationID, asker Asker) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.owner, m.authorizer = owner, authorizer
+	m.owner, m.asker = owner, asker
+}
+
+// canAsk reports whether the manager has an asker, so that its connections
+// may declare that they can ask their user.
+func (m *Manager) canAsk() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.asker != nil
 }
 
 // callContext carries a namespace tool call's progress updates and its
-// authorizer, bound to the call until done closes, to the namespace's
-// transport.
+// asker, bound to the call until done closes, to the namespace's transport.
 func (m *Manager) callContext(ctx context.Context, call droids.ToolContext, update droids.ToolUpdate, done <-chan struct{}) context.Context {
 	m.mu.Lock()
-	owner, authorizer := m.owner, m.authorizer
+	owner, asker := m.owner, m.asker
 	m.mu.Unlock()
 	ctx = context.WithValue(ctx, progressContextKey{}, update)
-	return context.WithValue(ctx, authorizerContextKey{}, callAuthorizer{call: call, owner: owner, authorizer: authorizer, done: done})
+	return context.WithValue(ctx, callerContextKey{}, caller{
+		call: call, owner: owner, asker: asker, done: done, asking: make(chan struct{}, 1),
+	})
 }
 
-func callerOf(ctx context.Context) (callAuthorizer, bool) {
-	caller, ok := ctx.Value(authorizerContextKey{}).(callAuthorizer)
-	if !ok || caller.authorizer == nil || caller.call.ConversationID != caller.owner ||
-		caller.call.TurnID == "" || caller.call.ToolCallID == "" {
-		return callAuthorizer{}, false
+// callerIn returns the namespace tool call running in ctx, if any, whether
+// or not it can ask.
+func callerIn(ctx context.Context) (caller, bool) {
+	c, ok := ctx.Value(callerContextKey{}).(caller)
+	return c, ok
+}
+
+// canAsk reports whether the call can ask its user now.
+func (c caller) canAsk() bool {
+	if c.asker == nil || c.call.ConversationID != c.owner || c.call.TurnID == "" || c.call.ToolCallID == "" {
+		return false
 	}
 	select {
-	case <-caller.done:
-		return callAuthorizer{}, false
+	case <-c.done:
+		return false
 	default:
-		return caller, true
+		return true
 	}
 }
 
-// CanAuthorize reports whether Authorize could ask a user in ctx. A
-// transport checks it before discarding credentials it cannot replace.
-func CanAuthorize(ctx context.Context) bool {
+// ask asks the call's user one question, after any question of the call
+// being asked has settled. A question still waiting when the call returns
+// is not asked.
+func (c caller) ask(ctx context.Context, question droids.Question) (droids.Settlement, error) {
+	if !c.canAsk() {
+		return droids.Settlement{}, ErrNoAsker
+	}
+	select {
+	case c.asking <- struct{}{}:
+	case <-c.done:
+		return droids.Settlement{}, ErrNoAsker
+	case <-ctx.Done():
+		return droids.Settlement{}, ctx.Err()
+	}
+	defer func() { <-c.asking }()
+	// The call may have returned, or ctx ended, while this question waited.
+	if !c.canAsk() {
+		return droids.Settlement{}, ErrNoAsker
+	}
+	if err := ctx.Err(); err != nil {
+		return droids.Settlement{}, err
+	}
+	return c.asker(ctx, c.call, question)
+}
+
+func callerOf(ctx context.Context) (caller, bool) {
+	c, ok := callerIn(ctx)
+	if !ok || !c.canAsk() {
+		return caller{}, false
+	}
+	return c, true
+}
+
+// CanAsk reports whether a question could be asked in ctx. A transport
+// checks it before discarding credentials it cannot replace.
+func CanAsk(ctx context.Context) bool {
 	_, ok := callerOf(ctx)
 	return ok
 }
 
 // Authorize asks the user who owns the namespace tool call running in ctx to
-// authorize a server, marking the namespace as authorizing. A transport's
-// OAuth handler calls it. It returns ErrNoAuthorizer when no user can be
-// asked.
+// authorize a server, marking the namespace as authorizing, and returns the
+// answer: the URL the browser was redirected to, or what the page showed. A
+// transport's OAuth handler calls it. It returns ErrNoAsker when no user can
+// be asked, and ErrAuthorizationDeclined when the question ends without an
+// answer.
 func Authorize(ctx context.Context, request AuthorizationRequest) (string, error) {
-	caller, ok := callerOf(ctx)
+	c, ok := callerOf(ctx)
 	if !ok {
-		return "", ErrNoAuthorizer
+		return "", ErrNoAsker
 	}
 	PublishAuthorizationProgress(ctx, "Waiting for authorization of the "+request.Server+" MCP server")
-	return caller.authorizer(ctx, caller.call, request)
+	settlement, err := c.ask(ctx, droids.Question{
+		Kind:        droids.QuestionAuthorize,
+		Title:       "Authorize the " + request.Server + " MCP server",
+		URL:         request.URL,
+		RedirectURI: request.RedirectURI,
+	})
+	if err != nil {
+		return "", err
+	}
+	if settlement.Status == droids.InteractionAnswered && settlement.Answer.Value != nil {
+		return *settlement.Answer.Value, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	return "", ErrAuthorizationDeclined
 }

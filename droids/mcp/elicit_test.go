@@ -1,0 +1,386 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/akonwi/kit/droids"
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func parseTestForm(t *testing.T, schema string) *elicitForm {
+	t.Helper()
+	form, err := parseElicitation("docs", &sdkmcp.ElicitParams{Message: "Book a table.", RequestedSchema: json.RawMessage(schema)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return form
+}
+
+func TestElicitationFormsAreAskedAsQuestions(t *testing.T) {
+	yes := true
+	title := "The docs MCP server asks"
+	for _, test := range []struct {
+		name, schema string
+		want         droids.Question
+	}{{
+		name:   "no fields",
+		schema: `{"type":"object"}`,
+		want:   droids.Question{Kind: droids.QuestionConfirm, Title: title, Detail: "Book a table."},
+	}, {
+		name:   "one boolean",
+		schema: `{"type":"object","properties":{"outside":{"type":"boolean","default":true}}}`,
+		want:   droids.Question{Kind: droids.QuestionConfirm, Title: title, Detail: "Book a table.\n\nDefault: true.", Default: &yes},
+	}, {
+		name:   "one text",
+		schema: `{"type":"object","properties":{"name":{"type":"string","title":"Name","description":"Who the table is for.","default":"Ada"}}}`,
+		want:   droids.Question{Kind: droids.QuestionInput, Title: title, Detail: "Book a table.\n\nName\nWho the table is for.", InitialValue: "Ada"},
+	}, {
+		name:   "one whole number",
+		schema: `{"type":"object","properties":{"seats":{"type":"integer","minimum":1,"maximum":8}},"required":["seats"]}`,
+		want:   droids.Question{Kind: droids.QuestionInput, Title: title, Detail: "Book a table.\n\nA whole number from 1 to 8."},
+	}, {
+		name:   "one choice with enum names",
+		schema: `{"type":"object","properties":{"time":{"type":"string","enum":["18","20"],"enumNames":["6 pm","8 pm"]}}}`,
+		want: droids.Question{Kind: droids.QuestionSelect, Title: title, Detail: "Book a table.", Options: []droids.Option{
+			{ID: "1", Label: "6 pm", Value: "18"}, {ID: "2", Label: "8 pm", Value: "20"},
+		}},
+	}, {
+		name: "several fields in the order written",
+		schema: `{"type":"object","required":["seats","time"],"properties":{
+			"seats":{"type":"number","title":"Seats"},
+			"time":{"type":"string","title":"Time","oneOf":[{"const":"18","title":"6 pm"},{"const":"20","title":"8 pm"}]},
+			"diet":{"type":"array","title":"Diet","items":{"anyOf":[{"const":"vegan","title":"Vegan"},{"const":"gf","title":"Gluten free"}]}},
+			"outside":{"type":"boolean"},
+			"note":{"type":"string","format":"email"}}}`,
+		want: droids.Question{Kind: droids.QuestionGuided, Title: title, Detail: "Book a table.", Questions: []droids.GuidedQuestion{
+			{ID: "seats", Prompt: "Seats", Detail: "A number.", Kind: droids.GuidedText, Required: true},
+			{ID: "time", Prompt: "Time", Kind: droids.GuidedSelect, Required: true, Options: []droids.Option{
+				{ID: "1", Label: "6 pm", Value: "18"}, {ID: "2", Label: "8 pm", Value: "20"},
+			}},
+			{ID: "diet", Prompt: "Diet", Kind: droids.GuidedMultiselect, Options: []droids.Option{
+				{ID: "1", Label: "Vegan", Value: "vegan"}, {ID: "2", Label: "Gluten free", Value: "gf"},
+			}},
+			{ID: "outside", Prompt: "outside", Kind: droids.GuidedBoolean},
+			{ID: "note", Prompt: "note", Detail: "An email address.", Kind: droids.GuidedText},
+		}},
+	}} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := parseTestForm(t, test.schema).question(""); !reflect.DeepEqual(got, test.want) {
+				t.Fatalf("question = %#v\nwant %#v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestElicitationAnswersBecomeContent(t *testing.T) {
+	text := func(value string) *string { return &value }
+	boolean := func(value bool) *bool { return &value }
+	guided := `{"type":"object","required":["seats"],"properties":{
+		"seats":{"type":"integer","minimum":1},
+		"time":{"type":"string","enum":["18","20"]},
+		"diet":{"type":"array","items":{"type":"string","enum":["vegan","gf"]}},
+		"outside":{"type":"boolean"},
+		"note":{"type":"string"}}}`
+	for _, test := range []struct {
+		name, schema string
+		answer       droids.Answer
+		content      map[string]any
+		accepted     bool
+		err          string
+	}{
+		{name: "no fields, yes", schema: `{"type":"object"}`, answer: droids.Answer{Confirmed: boolean(true)}, accepted: true},
+		{name: "no fields, no", schema: `{"type":"object"}`, answer: droids.Answer{Confirmed: boolean(false)}},
+		{name: "boolean", schema: `{"type":"object","properties":{"outside":{"type":"boolean"}}}`, answer: droids.Answer{Confirmed: boolean(false)}, content: map[string]any{"outside": false}, accepted: true},
+		{name: "choice", schema: `{"type":"object","properties":{"time":{"type":"string","enum":["18","20"]}}}`, answer: droids.Answer{OptionID: "2"}, content: map[string]any{"time": "20"}, accepted: true},
+		{name: "optional text left empty", schema: `{"type":"object","properties":{"note":{"type":"string"}}}`, answer: droids.Answer{Value: text(" ")}, content: map[string]any{}, accepted: true},
+		{name: "whole number", schema: `{"type":"object","properties":{"seats":{"type":"integer"}}}`, answer: droids.Answer{Value: text(" 4 ")}, content: map[string]any{"seats": int64(4)}, accepted: true},
+		{name: "not a number", schema: `{"type":"object","properties":{"seats":{"type":"integer","title":"Seats"}}}`, answer: droids.Answer{Value: text("four")}, err: "Seats must be a whole number"},
+		{name: "not a finite number", schema: `{"type":"object","properties":{"ratio":{"type":"number"}}}`, answer: droids.Answer{Value: text("NaN")}, err: "ratio must be a number"},
+		{name: "infinite", schema: `{"type":"object","properties":{"ratio":{"type":"number"}}}`, answer: droids.Answer{Value: text("-Inf")}, err: "ratio must be a number"},
+		{name: "outside the schema", schema: `{"type":"object","properties":{"seats":{"type":"integer","maximum":8}}}`, answer: droids.Answer{Value: text("9")}, err: "maximum"},
+		{name: "guided", schema: guided, answer: droids.Answer{Answers: map[string]droids.GuidedAnswer{
+			"seats":   {Text: text("2")},
+			"time":    {OptionIDs: []string{"1"}},
+			"diet":    {OptionIDs: []string{"2", "1"}},
+			"outside": {Boolean: boolean(true)},
+			"note":    {Skipped: true},
+		}}, content: map[string]any{"seats": int64(2), "time": "18", "diet": []any{"gf", "vegan"}, "outside": true}, accepted: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			content, accepted, err := parseTestForm(t, test.schema).content(test.answer)
+			if test.err != "" {
+				if err == nil || !strings.Contains(err.Error(), test.err) {
+					t.Fatalf("error = %v, want %q", err, test.err)
+				}
+				return
+			}
+			if err != nil || accepted != test.accepted || (test.content != nil && !reflect.DeepEqual(content, test.content)) {
+				t.Fatalf("content = %#v, accepted %v, %v", content, accepted, err)
+			}
+		})
+	}
+}
+
+// elicitingServer serves one tool that asks for a number of seats, the way
+// a server at each protocol revision does, and reports what it was answered.
+func elicitingServer(capabilities *sync.Map) *sdkmcp.Server {
+	server := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "booking", Version: "1"}, nil)
+	server.AddReceivingMiddleware(func(next sdkmcp.MethodHandler) sdkmcp.MethodHandler {
+		return func(ctx context.Context, method string, request sdkmcp.Request) (sdkmcp.Result, error) {
+			switch params := request.GetParams().(type) {
+			case *sdkmcp.InitializeParams:
+				capabilities.Store("initialize", params.Capabilities)
+			case *sdkmcp.CallToolParamsRaw:
+				if value, ok := params.GetMeta()[sdkmcp.MetaKeyClientCapabilities]; ok {
+					capabilities.Store("tools/call", value)
+				}
+			}
+			return next(ctx, method, request)
+		}
+	})
+	sdkmcp.AddTool(server, &sdkmcp.Tool{Name: "book"}, func(_ context.Context, request *sdkmcp.CallToolRequest, _ struct{}) (*sdkmcp.CallToolResult, any, error) {
+		response, ok := request.Params.InputResponses["seats"].(*sdkmcp.ElicitResult)
+		if !ok {
+			return &sdkmcp.CallToolResult{InputRequests: sdkmcp.InputRequestMap{"seats": &sdkmcp.ElicitParams{
+				Message:         "How many seats?",
+				RequestedSchema: json.RawMessage(`{"type":"object","required":["seats"],"properties":{"seats":{"type":"integer","minimum":1}}}`),
+			}}}, nil, nil
+		}
+		content, _ := json.Marshal(response.Content)
+		return &sdkmcp.CallToolResult{Content: []sdkmcp.Content{&sdkmcp.TextContent{Text: response.Action + " " + string(content)}}}, nil, nil
+	})
+	return server
+}
+
+type testTransport struct {
+	name     string
+	revision string
+	connect  func(t *testing.T, server *sdkmcp.Server) TransportFactory
+}
+
+var elicitationTransports = []testTransport{{
+	name: "in memory", revision: "2026-07-28",
+	connect: func(t *testing.T, server *sdkmcp.Server) TransportFactory {
+		return func(ctx context.Context) (sdkmcp.Transport, error) {
+			client, served := sdkmcp.NewInMemoryTransports()
+			session, err := server.Connect(ctx, served, nil)
+			if err != nil {
+				return nil, err
+			}
+			t.Cleanup(func() { _ = session.Close() })
+			return client, nil
+		}
+	},
+}, {
+	name: "stateless HTTP", revision: "2026-07-28",
+	connect: func(t *testing.T, server *sdkmcp.Server) TransportFactory {
+		return httpTransport(t, server, true)
+	},
+}, {
+	name: "stateful HTTP", revision: "2025-11-25",
+	connect: func(t *testing.T, server *sdkmcp.Server) TransportFactory {
+		return httpTransport(t, server, false)
+	},
+}}
+
+func httpTransport(t *testing.T, server *sdkmcp.Server, stateless bool) TransportFactory {
+	endpoint := httptest.NewServer(sdkmcp.NewStreamableHTTPHandler(func(*http.Request) *sdkmcp.Server { return server }, &sdkmcp.StreamableHTTPOptions{Stateless: stateless}))
+	t.Cleanup(endpoint.Close)
+	return func(context.Context) (sdkmcp.Transport, error) {
+		return &sdkmcp.StreamableClientTransport{Endpoint: endpoint.URL}, nil
+	}
+}
+
+func callBook(t *testing.T, manager *Manager, call droids.ToolContext) string {
+	t.Helper()
+	result, err := manager.namespaces[0].execute(manager.callContext(t.Context(), call, nil, nil), namespaceRequest{Action: "call", Tool: "book"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result.Content[0].(droids.TextContent).Text
+}
+
+// A server's elicitation is asked of the user whose call caused it, as a
+// question on that call, at either protocol revision.
+func TestServersElicitThroughTheCallsUser(t *testing.T) {
+	for _, transport := range elicitationTransports {
+		t.Run(transport.name, func(t *testing.T) {
+			capabilities := &sync.Map{}
+			manager, err := NewManager(Server{Name: "booking", Transport: transport.connect(t, elicitingServer(capabilities))})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer manager.Close()
+			var asked []droids.ToolContext
+			var questions []droids.Question
+			answers := []string{"two", "2"}
+			manager.SetAsker("conversation_1", func(_ context.Context, call droids.ToolContext, question droids.Question) (droids.Settlement, error) {
+				asked, questions = append(asked, call), append(questions, question)
+				answer := answers[0]
+				answers = answers[1:]
+				return answered(answer), nil
+			})
+
+			if got := callBook(t, manager, ownerCall); got != `accept {"seats":2}` {
+				t.Fatalf("server received %q", got)
+			}
+			first := droids.Question{Kind: droids.QuestionInput, Title: "The booking MCP server asks", Detail: "How many seats?\n\nA whole number of at least 1."}
+			second := first
+			second.Detail = "Your answer didn't fit: seats must be a whole number\n\n" + first.Detail
+			if !reflect.DeepEqual(asked, []droids.ToolContext{ownerCall, ownerCall}) || !reflect.DeepEqual(questions, []droids.Question{first, second}) {
+				t.Fatalf("asked %v:\n%#v", asked, questions)
+			}
+			// go-sdk always encodes the legacy initialize request's roots
+			// field, so older servers see an empty roots capability.
+			declared, want := "tools/call", `{"elicitation":{"form":{}}}`
+			if transport.revision == "2025-11-25" {
+				declared, want = "initialize", `{"roots":{},"elicitation":{"form":{}}}`
+			}
+			value, _ := capabilities.Load(declared)
+			if encoded, _ := json.Marshal(value); string(encoded) != want {
+				t.Fatalf("%s declared %s, want %s", declared, encoded, want)
+			}
+		})
+	}
+}
+
+func TestElicitationSettlementsBecomeActions(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		call       droids.ToolContext
+		settlement droids.Settlement
+		want       string
+	}{
+		{"declined", ownerCall, droids.Settlement{Status: droids.InteractionDeclined}, "decline null"},
+		{"cancelled", ownerCall, droids.Settlement{Status: droids.InteractionCancelled}, "cancel null"},
+		{"unavailable", ownerCall, droids.Settlement{Status: droids.InteractionUnavailable}, "cancel null"},
+		// A subagent borrowing the namespace runs in a conversation no user
+		// watches.
+		{"another conversation", droids.ToolContext{ConversationID: "subagent_1", TurnID: "turn_1", ToolCallID: "call_1"}, droids.Settlement{}, "cancel null"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			manager, err := NewManager(Server{Name: "booking", Transport: elicitationTransports[0].connect(t, elicitingServer(&sync.Map{}))})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer manager.Close()
+			manager.SetAsker("conversation_1", func(context.Context, droids.ToolContext, droids.Question) (droids.Settlement, error) {
+				if test.call != ownerCall {
+					t.Fatal("asked for another conversation's call")
+				}
+				return test.settlement, nil
+			})
+			if got := callBook(t, manager, test.call); got != test.want {
+				t.Fatalf("server received %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+// Without an asker, a connection declares no elicitation, and no roots.
+func TestWithoutAnAskerNothingIsDeclared(t *testing.T) {
+	capabilities := &sync.Map{}
+	server := elicitingServer(capabilities)
+	sdkmcp.AddTool(server, &sdkmcp.Tool{Name: "ping"}, func(context.Context, *sdkmcp.CallToolRequest, struct{}) (*sdkmcp.CallToolResult, any, error) {
+		return &sdkmcp.CallToolResult{Content: []sdkmcp.Content{&sdkmcp.TextContent{Text: "pong"}}}, nil, nil
+	})
+	manager, err := NewManager(Server{Name: "booking", Transport: elicitationTransports[0].connect(t, server)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Close()
+	if _, err := manager.namespaces[0].execute(manager.callContext(t.Context(), ownerCall, nil, nil), namespaceRequest{Action: "call", Tool: "ping"}); err != nil {
+		t.Fatal(err)
+	}
+	value, _ := capabilities.Load("tools/call")
+	if encoded, _ := json.Marshal(value); string(encoded) != `{}` {
+		t.Fatalf("declared %s", encoded)
+	}
+}
+
+// An elicitation a server sends on its own, outside any call's request, is
+// attributed to the namespace's only call in flight, and to none when
+// several are.
+func TestAnElicitationOutsideACallBelongsToTheOnlyCallInFlight(t *testing.T) {
+	manager, err := NewManager(Server{Name: "booking", Transport: func(context.Context) (sdkmcp.Transport, error) { return nil, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager.SetAsker("conversation_1", func(context.Context, droids.ToolContext, droids.Question) (droids.Settlement, error) {
+		return droids.Settlement{}, nil
+	})
+	ns := manager.namespaces[0]
+	attributed := func() string {
+		c, ok := ns.elicitingCaller(t.Context())
+		return fmt.Sprintf("%s %v", c.call.ConversationID, ok)
+	}
+	if got := attributed(); got != " false" {
+		t.Fatalf("no call: %q", got)
+	}
+	ownerDone := ns.trackCall(manager.callContext(t.Context(), ownerCall, nil, nil))
+	if got := attributed(); got != "conversation_1 true" {
+		t.Fatalf("one owner call: %q", got)
+	}
+	borrowed := ownerCall
+	borrowed.ConversationID = "subagent_1"
+	borrowedDone := ns.trackCall(manager.callContext(t.Context(), borrowed, nil, nil))
+	if got := attributed(); got != " false" {
+		t.Fatalf("two calls: %q", got)
+	}
+	ownerDone()
+	if got := attributed(); got != "subagent_1 false" {
+		t.Fatalf("one borrowed call: %q", got)
+	}
+	borrowedDone()
+}
+
+// A question waiting behind another of its call is not asked once the call
+// has returned.
+func TestAQueuedQuestionIsNotAskedAfterItsCallReturns(t *testing.T) {
+	manager, err := NewManager(Server{Name: "booking", Transport: func(context.Context) (sdkmcp.Transport, error) { return nil, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	asking, release := make(chan struct{}), make(chan struct{})
+	var asked int
+	manager.SetAsker("conversation_1", func(context.Context, droids.ToolContext, droids.Question) (droids.Settlement, error) {
+		asked++
+		close(asking)
+		<-release
+		return droids.Settlement{Status: droids.InteractionDeclined}, nil
+	})
+	done := make(chan struct{})
+	c, _ := callerIn(manager.callContext(t.Context(), ownerCall, nil, done))
+	question := droids.Question{Kind: droids.QuestionConfirm, Title: "The booking MCP server asks"}
+	first := make(chan error, 1)
+	go func() {
+		_, err := c.ask(t.Context(), question)
+		first <- err
+	}()
+	<-asking
+	second := make(chan error, 1)
+	go func() {
+		_, err := c.ask(t.Context(), question)
+		second <- err
+	}()
+	close(done)
+	if err := <-second; !errors.Is(err, ErrNoAsker) {
+		t.Fatalf("queued question = %v, want ErrNoAsker", err)
+	}
+	close(release)
+	if err := <-first; err != nil {
+		t.Fatalf("first question = %v", err)
+	}
+	if asked != 1 {
+		t.Fatalf("asked %d questions, want one", asked)
+	}
+}

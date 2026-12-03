@@ -115,14 +115,14 @@ func (h *interactionHarness) published() []NewEvent {
 
 func TestMCPAuthorizationIsAQuestionOnTheToolCall(t *testing.T) {
 	type outcome struct {
-		value string
-		err   error
+		settlement droids.Settlement
+		err        error
 	}
 	results := make(chan outcome, 1)
 	harness := &interactionHarness{}
 	harness = newInteractionHarness(t, func(ctx context.Context, call droids.ToolContext) string {
-		value, err := mcpAuthorizer(harness.interactions)(ctx, call, testAuthorizationRequest())
-		results <- outcome{value, err}
+		settlement, err := mcpAsker(harness.interactions)(ctx, call, testAuthorizationQuestion())
+		results <- outcome{settlement, err}
 		return "authorized"
 	}, nil)
 
@@ -136,8 +136,8 @@ func TestMCPAuthorizationIsAQuestionOnTheToolCall(t *testing.T) {
 	}
 	redirect := "http://127.0.0.1:53173/mcp/callback?code=c&state=s"
 	harness.respond(t, InteractionResponse{RequestID: pending.ID, Value: &redirect})
-	if got := <-results; got.err != nil || got.value != redirect {
-		t.Fatalf("authorize = %q, %v", got.value, got.err)
+	if got := <-results; got.err != nil || got.settlement.Status != droids.InteractionAnswered || got.settlement.Answer.Value == nil || *got.settlement.Answer.Value != redirect {
+		t.Fatalf("authorize = %#v, %v", got.settlement, got.err)
 	}
 	if _, err := handle.Wait(t.Context()); err != nil {
 		t.Fatal(err)
@@ -146,13 +146,54 @@ func TestMCPAuthorizationIsAQuestionOnTheToolCall(t *testing.T) {
 	harness.prompt(t, "connect again", false)
 	pending = harness.waitPending(t)
 	harness.respond(t, InteractionResponse{RequestID: pending.ID, Cancelled: true})
-	if got := <-results; !errors.Is(got.err, ErrAuthorizationCancelled) {
-		t.Fatalf("declined authorize error = %v", got.err)
+	if got := <-results; got.err != nil || got.settlement.Status != droids.InteractionDeclined {
+		t.Fatalf("declined authorize = %#v, %v", got.settlement, got.err)
 	}
 	// The run announces a question on its tool call; nothing is published
 	// outside it.
 	if published := harness.published(); len(published) != 0 {
 		t.Fatalf("published = %#v", published)
+	}
+}
+
+// An MCP server's question, such as an elicitation, is asked on the tool
+// call like any other, and an invalid authorization is refused unasked.
+func TestMCPServerQuestionsAreAskedOnTheToolCall(t *testing.T) {
+	type outcome struct {
+		settlement droids.Settlement
+		err        error
+	}
+	results := make(chan outcome, 2)
+	harness := &interactionHarness{}
+	harness = newInteractionHarness(t, func(ctx context.Context, call droids.ToolContext) string {
+		invalid := testAuthorizationQuestion()
+		invalid.URL = "http://auth.example.com/authorize"
+		settlement, err := mcpAsker(harness.interactions)(ctx, call, invalid)
+		results <- outcome{settlement, err}
+		settlement, err = mcpAsker(harness.interactions)(ctx, call, droids.Question{
+			Kind: droids.QuestionConfirm, Title: "The booking MCP server asks", Detail: "Book a table outside?",
+		})
+		results <- outcome{settlement, err}
+		return "asked"
+	}, nil)
+
+	handle := harness.prompt(t, "book", false)
+	pending := harness.waitPending(t)
+	if got := <-results; !errors.Is(got.err, ErrInvalidInput) {
+		t.Fatalf("invalid authorization = %#v, %v", got.settlement, got.err)
+	}
+	want := InteractionRequest{ID: pending.ID, SessionID: interactionTestSession, RunID: string(handle.TurnID()), ToolCallID: pending.ToolCallID,
+		Kind: InteractionConfirm, Title: "The booking MCP server asks", Detail: "Book a table outside?", CreatedAt: pending.CreatedAt}
+	if pending.ToolCallID == "" || !reflect.DeepEqual(pending, want) {
+		t.Fatalf("pending = %#v\nwant %#v", pending, want)
+	}
+	yes := true
+	harness.respond(t, InteractionResponse{RequestID: pending.ID, Confirmed: &yes})
+	if got := <-results; got.err != nil || got.settlement.Status != droids.InteractionAnswered || got.settlement.Answer.Confirmed == nil || !*got.settlement.Answer.Confirmed {
+		t.Fatalf("confirm = %#v, %v", got.settlement, got.err)
+	}
+	if _, err := handle.Wait(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -162,7 +203,7 @@ func TestMCPAuthorizationEndsWithItsContext(t *testing.T) {
 	harness = newInteractionHarness(t, func(ctx context.Context, call droids.ToolContext) string {
 		ctx, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
 		defer cancel()
-		_, err := mcpAuthorizer(harness.interactions)(ctx, call, testAuthorizationRequest())
+		_, err := mcpAsker(harness.interactions)(ctx, call, testAuthorizationQuestion())
 		errs <- err
 		return "timed out"
 	}, nil)

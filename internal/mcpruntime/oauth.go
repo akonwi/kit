@@ -314,7 +314,7 @@ func (l *Launcher) fetchAuthorizationCode(ctx context.Context, serverName, autho
 		return nil, errors.New("MCP OAuth authorization URL is missing state")
 	}
 	answer, err := l.authorize(ctx, droidsmcp.AuthorizationRequest{Server: serverName, URL: authorizationURL, RedirectURI: oauthRedirectURL})
-	if errors.Is(err, droidsmcp.ErrNoAuthorizer) {
+	if errors.Is(err, droidsmcp.ErrNoAsker) {
 		return nil, needsAuthorization(serverName)
 	}
 	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() != nil {

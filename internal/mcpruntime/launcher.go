@@ -91,7 +91,7 @@ func NewLauncher(lifetime context.Context, opts ...Option) (*Launcher, error) {
 		httpCloseGrace: 4 * time.Second,
 		oauthTimeout:   oauthAuthorizationTimeout,
 		authorize:      mcp.Authorize,
-		canAuthorize:   mcp.CanAuthorize,
+		canAuthorize:   mcp.CanAsk,
 		homeDir:        os.UserHomeDir,
 	}
 	for _, opt := range opts {

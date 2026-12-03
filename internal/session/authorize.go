@@ -2,7 +2,6 @@ package session
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -14,45 +13,27 @@ import (
 
 const maxRedirectURIBytes = 2 << 10
 
-// ErrAuthorizationCancelled reports that the user declined to authorize.
-var ErrAuthorizationCancelled = errors.New("the user cancelled authorization")
-
 // attachInteractions gives a session runtime bundle the session's interaction
-// tools and its MCP authorizer.
+// tools and its MCP asker.
 func attachInteractions(bundle *RuntimeBundle, sessionID string, interactions *sessionInteractions) {
 	bundle.Prompt.Prompt += interactionPromptGuidance
 	bundle.Tools = append(bundle.Tools, interactionTools()...)
 	if bundle.MCP != nil {
 		// Subagents borrow these namespaces but run in other conversations,
 		// which no user is watching, so only the session's own can ask.
-		bundle.MCP.SetAuthorizer(droids.ConversationID(sessionID), mcpAuthorizer(interactions))
+		bundle.MCP.SetAsker(droids.ConversationID(sessionID), mcpAsker(interactions))
 	}
 }
 
-// mcpAuthorizer asks the session's user, through an authorize question on
-// the tool call, to authorize an MCP server. The question belongs to the
-// call's turn: steering declines it and the turn ending cancels it.
-func mcpAuthorizer(interactions *sessionInteractions) mcp.Authorizer {
-	return func(ctx context.Context, call droids.ToolContext, request mcp.AuthorizationRequest) (string, error) {
-		if !validAuthorizationURL(request.URL) || !validRedirectURI(request.RedirectURI) {
-			return "", fmt.Errorf("%w: authorization request is invalid", ErrInvalidInput)
+// mcpAsker asks the session's user an MCP server's question, such as
+// authorizing it, as a question on the tool call. The question belongs to
+// the call's turn: steering declines it and the turn ending cancels it.
+func mcpAsker(interactions *sessionInteractions) mcp.Asker {
+	return func(ctx context.Context, call droids.ToolContext, question droids.Question) (droids.Settlement, error) {
+		if question.Kind == droids.QuestionAuthorize && (!validAuthorizationURL(question.URL) || !validRedirectURI(question.RedirectURI)) {
+			return droids.Settlement{}, fmt.Errorf("%w: authorization request is invalid", ErrInvalidInput)
 		}
-		settlement, err := interactions.ask(ctx, droids.Question{
-			Kind:        droids.QuestionAuthorize,
-			Title:       "Authorize the " + request.Server + " MCP server",
-			URL:         request.URL,
-			RedirectURI: request.RedirectURI,
-		}, droids.AskOptions{Call: &call})
-		if err != nil {
-			return "", err
-		}
-		if settlement.Status == droids.InteractionAnswered && settlement.Answer.Value != nil {
-			return *settlement.Answer.Value, nil
-		}
-		if err := ctx.Err(); err != nil {
-			return "", err
-		}
-		return "", ErrAuthorizationCancelled
+		return interactions.ask(ctx, question, droids.AskOptions{Call: &call})
 	}
 }
 

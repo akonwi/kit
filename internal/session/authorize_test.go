@@ -4,11 +4,14 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/akonwi/kit/droids/mcp"
+	"github.com/akonwi/kit/droids"
 )
 
-func testAuthorizationRequest() mcp.AuthorizationRequest {
-	return mcp.AuthorizationRequest{Server: "docs", URL: "https://auth.example.com/authorize?state=s", RedirectURI: "http://127.0.0.1:53173/mcp/callback"}
+func testAuthorizationQuestion() droids.Question {
+	return droids.Question{
+		Kind: droids.QuestionAuthorize, Title: "Authorize the docs MCP server",
+		URL: "https://auth.example.com/authorize?state=s", RedirectURI: "http://127.0.0.1:53173/mcp/callback",
+	}
 }
 
 func TestAuthorizeInteractionValidation(t *testing.T) {

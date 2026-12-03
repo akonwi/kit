@@ -286,7 +286,7 @@ func TestRejectedSavedOAuthIsKeptWhenNoOneCanAuthorize(t *testing.T) {
 		state:        &oauthSessionState{store: store, key: key, revision: "saved"},
 		hadSaved:     true,
 		server:       "docs",
-		canAuthorize: droidsmcp.CanAuthorize,
+		canAuthorize: droidsmcp.CanAsk,
 	}
 	request, _ := http.NewRequest(http.MethodPost, "https://example.com/mcp", nil)
 	request.Header.Set("Authorization", "Bearer rejected")

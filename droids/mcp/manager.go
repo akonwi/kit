@@ -64,12 +64,13 @@ type Manager struct {
 	closed     bool
 	namespaces []*namespace
 	owner      droids.ConversationID
-	authorizer Authorizer
+	asker      Asker
 }
 
 type namespace struct {
 	config   Server
 	toolName string
+	manager  *Manager
 
 	mu              sync.Mutex
 	state           string
@@ -83,6 +84,11 @@ type namespace struct {
 	tools           map[string]*sdkmcp.Tool
 	toolGeneration  uint64
 	cacheGeneration uint64
+	// calls are the remote tool calls in flight, by registration number, so
+	// that an elicitation a server sends outside any call's request can be
+	// attributed to the only call that could have caused it.
+	calls    map[uint64]caller
+	nextCall uint64
 }
 
 // NewManager validates servers without connecting to them.
@@ -125,6 +131,7 @@ func NewManager(servers ...Server) (*Manager, error) {
 		m.namespaces = append(m.namespaces, &namespace{
 			config:         server,
 			toolName:       toolName,
+			manager:        m,
 			state:          "configured",
 			lifetime:       lifetime,
 			cancel:         cancel,
@@ -433,13 +440,21 @@ func (ns *namespace) connect(ctx context.Context) (*sdkmcp.ClientSession, error)
 		return nil, fmt.Errorf("create transport for MCP namespace %q: factory returned nil", ns.config.Name)
 	}
 
-	client := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "droids-mcp-" + ns.config.Name, Version: "0.1.0"}, &sdkmcp.ClientOptions{
+	options := &sdkmcp.ClientOptions{
+		// Declare no roots or sampling. Elicitation is declared below only
+		// when someone can be asked.
+		Capabilities: &sdkmcp.ClientCapabilities{},
 		ToolListChangedHandler: func(context.Context, *sdkmcp.ToolListChangedRequest) {
 			ns.mu.Lock()
 			ns.toolGeneration++
 			ns.mu.Unlock()
 		},
-	})
+	}
+	if ns.manager != nil && ns.manager.canAsk() {
+		options.Capabilities.Elicitation = &sdkmcp.ElicitationCapabilities{Form: &sdkmcp.FormElicitationCapabilities{}}
+		options.ElicitationHandler = ns.elicit
+	}
+	client := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "droids-mcp-" + ns.config.Name, Version: "0.1.0"}, options)
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
 		return nil, fmt.Errorf("connect MCP namespace %q: %w", ns.config.Name, err)
@@ -639,6 +654,7 @@ func (ns *namespace) call(ctx context.Context, name string, arguments map[string
 	if arguments == nil {
 		arguments = map[string]any{}
 	}
+	defer ns.trackCall(ctx)()
 	result, err := session.CallTool(ctx, &sdkmcp.CallToolParams{Name: name, Arguments: arguments})
 	if err != nil {
 		if isConnectionError(err) && ns.invalidateSession(session) && errors.Is(err, ErrAuthenticationChanged) {
