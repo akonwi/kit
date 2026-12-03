@@ -21,18 +21,20 @@ import (
 
 func TestParseVersionAcceptsReleaseVersionsOnly(t *testing.T) {
 	for input, want := range map[string]Version{
-		"0.48.0":   {0, 48, 0},
-		"v1.2.3":   {1, 2, 3},
-		"10.0.12":  {10, 0, 12},
-		"v0.0.0":   {0, 0, 0},
-		"2.30.400": {2, 30, 400},
+		"0.48.0":       {0, 48, 0, 0},
+		"v1.2.3":       {1, 2, 3, 0},
+		"10.0.12":      {10, 0, 12, 0},
+		"v0.0.0":       {0, 0, 0, 0},
+		"2.30.400":     {2, 30, 400, 0},
+		"0.69.2-rc.1":  {Major: 0, Minor: 69, Patch: 2, Candidate: 1},
+		"v1.0.0-rc.12": {Major: 1, Minor: 0, Patch: 0, Candidate: 12},
 	} {
 		got, ok := ParseVersion(input)
 		if !ok || got != want {
 			t.Errorf("ParseVersion(%q) = %v, %v; want %v", input, got, ok, want)
 		}
 	}
-	for _, input := range []string{"dev", "", "1.2", "1.2.3-rc.1", "01.2.3", "vv1.2.3", "1.2.3.4", " 1.2.3"} {
+	for _, input := range []string{"dev", "", "1.2", "1.2.3-rc.0", "1.2.3-rc.01", "1.2.3-rc", "1.2.3-beta.1", "1.2.3-rc.1+x", "01.2.3", "vv1.2.3", "1.2.3.4", " 1.2.3"} {
 		if got, ok := ParseVersion(input); ok {
 			t.Errorf("ParseVersion(%q) = %v; want no release version", input, got)
 		}
@@ -49,6 +51,11 @@ func TestVersionsCompareNumerically(t *testing.T) {
 		{"1.0.0", "0.99.99", 1},
 		{"0.48.1", "0.48.0", 1},
 		{"0.48.0", "0.48.0", 0},
+		{"0.69.2-rc.1", "0.69.2", -1},
+		{"0.69.2", "0.69.2-rc.3", 1},
+		{"0.69.2-rc.1", "0.69.1", 1},
+		{"0.69.2-rc.2", "0.69.2-rc.10", -1},
+		{"0.69.2-rc.2", "0.69.2-rc.2", 0},
 	}
 	for _, c := range cases {
 		a, _ := ParseVersion(c.a)
@@ -60,7 +67,7 @@ func TestVersionsCompareNumerically(t *testing.T) {
 }
 
 func TestCurrentRejectsDevelopmentAndChannelBuilds(t *testing.T) {
-	if got, err := Current("0.48.0", ""); err != nil || got != (Version{0, 48, 0}) {
+	if got, err := Current("0.48.0", ""); err != nil || got != (Version{0, 48, 0, 0}) {
 		t.Fatalf("Current(release) = %v, %v", got, err)
 	}
 	if _, err := Current("dev", ""); err != ErrNotRelease {
@@ -150,7 +157,7 @@ func TestLatestChoosesTheNewestPublishedReleaseOfTheArtifact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if latest.Tag != "v0.49.0" || latest.Version != (Version{0, 49, 0}) || latest.URL != "https://github.com/akonwi/kit/releases/tag/v0.49.0" {
+	if latest.Tag != "v0.49.0" || latest.Version != (Version{0, 49, 0, 0}) || latest.URL != "https://github.com/akonwi/kit/releases/tag/v0.49.0" {
 		t.Fatalf("Latest(cli) = %+v", latest)
 	}
 	asset, ok := latest.Asset("kit_v0.49.0_linux_amd64.tar.gz")
@@ -166,11 +173,11 @@ func TestLatestChoosesTheNewestPublishedReleaseOfTheArtifact(t *testing.T) {
 		t.Fatalf("Latest(macOS) = %s; want macos-v0.9.0", app.Tag)
 	}
 
-	newer, ok, err := checker.Newer(context.Background(), ArtifactCLI, Version{0, 48, 0})
+	newer, ok, err := checker.Newer(context.Background(), ArtifactCLI, Version{0, 48, 0, 0})
 	if err != nil || !ok || newer.Tag != "v0.49.0" {
 		t.Fatalf("Newer(0.48.0) = %s, %v, %v", newer.Tag, ok, err)
 	}
-	if _, ok, err := checker.Newer(context.Background(), ArtifactCLI, Version{0, 49, 0}); err != nil || ok {
+	if _, ok, err := checker.Newer(context.Background(), ArtifactCLI, Version{0, 49, 0, 0}); err != nil || ok {
 		t.Fatalf("Newer(0.49.0) = %v, %v; want up to date", ok, err)
 	}
 }
@@ -246,7 +253,7 @@ func TestHomebrewInstallRunsBrewAndChecksTheInstalledVersion(t *testing.T) {
 	installation := Installation{Method: MethodHomebrew, Executable: launcher, Launcher: launcher, Brew: brew}
 
 	var output bytes.Buffer
-	err := Installer{Output: &output}.Install(context.Background(), installation, Release{Tag: "v0.49.0", Version: Version{0, 49, 0}}, nil)
+	err := Installer{Output: &output}.Install(context.Background(), installation, Release{Tag: "v0.49.0", Version: Version{0, 49, 0, 0}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +270,7 @@ func TestHomebrewInstallReportsAnUnchangedVersionAndBrewFailures(t *testing.T) {
 	brew := filepath.Join(prefix, "brew")
 	writeScript(t, brew, "echo 'Warning: akonwi/tap/kit 0.48.0 already installed'")
 	installation := Installation{Method: MethodHomebrew, Executable: launcher, Launcher: launcher, Brew: brew}
-	release := Release{Tag: "v0.49.0", Version: Version{0, 49, 0}}
+	release := Release{Tag: "v0.49.0", Version: Version{0, 49, 0, 0}}
 
 	err := Installer{}.Install(context.Background(), installation, release, nil)
 	if err == nil || err.Error() != "Homebrew installed 0.48.0, not 0.49.0; its tap may not have the release yet" {
@@ -298,7 +305,7 @@ func TestCancelledHomebrewInstallInterruptsBrewAndWaitsForIt(t *testing.T) {
 		}
 	}()
 
-	err := Installer{}.Install(ctx, installation, Release{Tag: "v0.49.0", Version: Version{0, 49, 0}}, nil)
+	err := Installer{}.Install(ctx, installation, Release{Tag: "v0.49.0", Version: Version{0, 49, 0, 0}}, nil)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Install() error = %v; want cancellation", err)
 	}
@@ -333,7 +340,7 @@ func TestArchiveInstallVerifiesAndReplacesTheExecutable(t *testing.T) {
 	archive := tarball(t, "#!/bin/sh\necho 'kit 0.49.0 (new)'\n")
 	name := ArchiveName("v0.49.0", runtime.GOOS, runtime.GOARCH)
 	server := serveReleases(t, nil, map[string][]byte{name: archive})
-	release := Release{Tag: "v0.49.0", Version: Version{0, 49, 0}, Assets: []Asset{{
+	release := Release{Tag: "v0.49.0", Version: Version{0, 49, 0, 0}, Assets: []Asset{{
 		Name: name, URL: server.URL + "/download/" + name, Size: int64(len(archive)), SHA256: digest(archive),
 	}}}
 
@@ -345,7 +352,7 @@ func TestArchiveInstallVerifiesAndReplacesTheExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	installed, err := ExecutableVersion(context.Background(), executable)
-	if err != nil || installed != (Version{0, 49, 0}) {
+	if err != nil || installed != (Version{0, 49, 0, 0}) {
 		t.Fatalf("installed version = %v, %v", installed, err)
 	}
 	if len(reports) == 0 || reports[len(reports)-1] != [2]int64{int64(len(archive)), int64(len(archive))} {
@@ -375,7 +382,7 @@ func TestArchiveInstallKeepsTheExecutableWhenVerificationFails(t *testing.T) {
 	for label, c := range cases {
 		t.Run(label, func(t *testing.T) {
 			server := serveReleases(t, nil, map[string][]byte{name: c.archive})
-			release := Release{Tag: "v0.49.0", Version: Version{0, 49, 0}, Assets: []Asset{{
+			release := Release{Tag: "v0.49.0", Version: Version{0, 49, 0, 0}, Assets: []Asset{{
 				Name: name, URL: server.URL + "/download/" + name, Size: int64(len(c.archive)), SHA256: c.digest,
 			}}}
 			err := Installer{}.Install(context.Background(), installation, release, nil)
@@ -383,14 +390,14 @@ func TestArchiveInstallKeepsTheExecutableWhenVerificationFails(t *testing.T) {
 				t.Fatalf("Install() error = %v; want %q", err, c.want)
 			}
 			installed, err := ExecutableVersion(context.Background(), executable)
-			if err != nil || installed != (Version{0, 48, 0}) {
+			if err != nil || installed != (Version{0, 48, 0, 0}) {
 				t.Fatalf("executable after failure = %v, %v", installed, err)
 			}
 			assertOnlyFiles(t, directory, "kit")
 		})
 	}
 
-	release := Release{Tag: "v0.49.0", Version: Version{0, 49, 0}}
+	release := Release{Tag: "v0.49.0", Version: Version{0, 49, 0, 0}}
 	err := Installer{}.Install(context.Background(), installation, release, nil)
 	if err == nil || err.Error() != "release v0.49.0 has no "+name {
 		t.Fatalf("Install() without an archive error = %v", err)

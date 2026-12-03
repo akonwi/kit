@@ -46,29 +46,42 @@ const (
 	ArtifactMacOS Artifact = "macos-v"
 )
 
-// Version is a release version, compared numerically.
+// Version is a release version, compared numerically. A release candidate,
+// such as 0.69.2-rc.1, orders below its release and above every earlier
+// release (ADR 0079).
 type Version struct {
 	Major, Minor, Patch int
+	// Candidate is a release candidate's number, or 0 for a release.
+	Candidate int
 }
 
-var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.([1-9][0-9]*))?$`)
 
-// ParseVersion parses a release version such as "0.48.0". A leading "v" is
-// accepted. Prerelease and build suffixes are not release versions.
+// ParseVersion parses a release version such as "0.48.0", or a release
+// candidate such as "0.48.0-rc.1". A leading "v" is accepted. Other
+// prerelease and build suffixes are not release versions.
 func ParseVersion(value string) (Version, bool) {
 	match := versionPattern.FindStringSubmatch(strings.TrimPrefix(value, "v"))
 	if match == nil {
 		return Version{}, false
 	}
-	var parts [3]int
+	var parts [4]int
 	for index := range parts {
+		if match[index+1] == "" {
+			continue
+		}
 		number, err := strconv.Atoi(match[index+1])
 		if err != nil {
 			return Version{}, false
 		}
 		parts[index] = number
 	}
-	return Version{Major: parts[0], Minor: parts[1], Patch: parts[2]}, true
+	return Version{Major: parts[0], Minor: parts[1], Patch: parts[2], Candidate: parts[3]}, true
+}
+
+// IsCandidate reports whether v is a release candidate.
+func (v Version) IsCandidate() bool {
+	return v.Candidate != 0
 }
 
 // Compare returns -1, 0, or 1 as v is older than, equal to, or newer than other.
@@ -81,11 +94,26 @@ func (v Version) Compare(other Version) int {
 			return 1
 		}
 	}
-	return 0
+	// A release follows all of its candidates.
+	switch {
+	case v.Candidate == other.Candidate:
+		return 0
+	case v.Candidate == 0:
+		return 1
+	case other.Candidate == 0:
+		return -1
+	case v.Candidate < other.Candidate:
+		return -1
+	default:
+		return 1
+	}
 }
 
-// String formats v as "X.Y.Z".
+// String formats v as "X.Y.Z", or "X.Y.Z-rc.N" for a release candidate.
 func (v Version) String() string {
+	if v.Candidate != 0 {
+		return fmt.Sprintf("%d.%d.%d-rc.%d", v.Major, v.Minor, v.Patch, v.Candidate)
+	}
 	return fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Patch)
 }
 
@@ -193,7 +221,7 @@ func Current(version, channel string) (Version, error) {
 }
 
 // Latest returns the newest published release of artifact. Drafts,
-// prereleases, and the other artifact's tags are ignored.
+// prereleases, release candidates, and the other artifact's tags are ignored.
 func (c Checker) Latest(ctx context.Context, artifact Artifact) (Release, error) {
 	origin := c.APIURL
 	if origin == "" {
@@ -225,7 +253,7 @@ func (c Checker) Latest(ctx context.Context, artifact Artifact) (Release, error)
 			continue
 		}
 		parsed, ok := artifact.version(candidate.TagName)
-		if !ok {
+		if !ok || parsed.IsCandidate() {
 			continue
 		}
 		if found && parsed.Compare(newest.Version) <= 0 {
