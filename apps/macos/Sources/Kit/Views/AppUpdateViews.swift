@@ -4,20 +4,33 @@ import SwiftUI
 /// The update chip: at the bottom of the sidebar with side tabs, or before
 /// the tab-placement toggle with top tabs (ADR 0048). It shows nothing while
 /// Kit is up to date, or while Sparkle downloads an update on its own
-/// (ADR 0078).
+/// (ADR 0078). With the app up to date, it offers to restart this Mac's
+/// Kit Server onto a version waiting for it (ADR 0079).
 struct AppUpdateChip: View {
     @Environment(\.mica) private var theme
     @Environment(\.controlActiveState) private var activeState
     @Environment(\.serverDirectory) private var servers
     var updater: AppUpdater = .shared
+    var server: KitServerModel = .shared
     @State private var sheet = false
+    @State private var restartSheet = false
     @State private var hovering = false
+
+    /// The Kit Server version the chip offers to restart onto: one waiting
+    /// that idle restart won't run.
+    static func serverRestart(_ server: KitServerModel) -> String? {
+        guard server.included != nil, server.phase == .idle, !server.waitsForIdle else { return nil }
+        return server.status?.waitingVersion
+    }
 
     var body: some View {
         Group {
             switch updater.state {
             case .idle:
-                EmptyView()
+                if let waiting = Self.serverRestart(server) {
+                    chip(label: "Restart to update server", help: "Restart this Mac’s Kit Server to run \(waiting)",
+                         filled: true) { restartSheet = true }
+                }
             case .available:
                 chip(label: "Update available", help: "See what’s new in Kit and update") { sheet = true }
             case .updating(let release, let progress):
@@ -31,6 +44,14 @@ struct AppUpdateChip: View {
         }
         .sheet(isPresented: $sheet) {
             AppUpdateSheet(updater: updater, servers: servers) { sheet = false }
+                .environment(\.mica, theme)
+        }
+        .sheet(isPresented: $restartSheet) {
+            RestartKitServerDialog(model: server) { restartSheet = false }
+                .font(.kit(size: 13))
+                .padding(24).frame(width: 460)
+                .background(theme.surface)
+                .foregroundStyle(theme.text)
                 .environment(\.mica, theme)
         }
         // The menu asks; the key session window answers, once it is key.

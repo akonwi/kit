@@ -79,6 +79,26 @@ struct KitServerModelTests {
                                               activity: .init(working: 2, waiting: 1), pid: 4242)
     private static let current = KitServerStatus(kitVersion: "0.69.0", protocolVersion: 52, activity: .init(working: 0, waiting: 0))
 
+    @Test func theUpdateChipOffersARestartOnlyWhenIdleRestartWont() async {
+        let ready = model(ScriptedKitServer(statuses: [Self.busy]))
+        await ready.refresh()
+        #expect(AppUpdateChip.serverRestart(ready) == "0.69.0")
+        let waitsForIdle = model(ScriptedKitServer(statuses: [Self.busy]), restartsWhenIdle: true)
+        await waitsForIdle.refresh()
+        #expect(AppUpdateChip.serverRestart(waitsForIdle) == nil)
+        let upToDate = model(ScriptedKitServer(statuses: [Self.current]))
+        await upToDate.refresh()
+        #expect(AppUpdateChip.serverRestart(upToDate) == nil)
+        let restarting = model(ScriptedKitServer(statuses: [Self.busy], restart: .failed("stop server: timed out")))
+        await restarting.restart()
+        #expect(restarting.phase != .idle)
+        #expect(AppUpdateChip.serverRestart(restarting) == nil)
+        let none = KitServerModel(included: nil, commands: ScriptedKitServer(statuses: [Self.busy]),
+                                  defaults: UserDefaults(suiteName: "KitServerModelTests-\(UUID().uuidString)")!)
+        await none.refresh()
+        #expect(AppUpdateChip.serverRestart(none) == nil)
+    }
+
     @Test func launchingKeepsARunningServerWithAVersionWaitingRunning() async {
         let commands = ScriptedKitServer(statuses: [Self.waiting])
         let model = model(commands)
@@ -444,6 +464,67 @@ struct KitServerPanelPresentationTests {
         #expect(presentation.title == "Kit Server 0.69.0")
         #expect(presentation.detail == "Running on this Mac.")
         #expect(presentation.actions == [.restart(primary: false)])
+    }
+
+    @Test func aServerUpdateDownloadingSaysWhatRunsMeanwhile() {
+        let running = KitServerStatus(kitVersion: "0.71.0", protocolVersion: 53, activity: .init(working: 0, waiting: 0))
+        let presentation = KitServerPanelPresentation(included: included, status: running, running: true, phase: .idle,
+                                                      waitsForIdle: false,
+                                                      update: .downloading(version: "0.71.1", progress: 0.42))
+        #expect(presentation.title == "Downloading Kit Server 0.71.1…")
+        #expect(presentation.detail == "This Mac’s server runs 0.71.0 until you restart it.")
+        #expect(presentation.working)
+        #expect(presentation.progress == 0.42)
+        #expect(presentation.actions.isEmpty)
+        #expect(!presentation.warning)
+    }
+
+    @Test func aServerUpdateThatFailedSaysWhyAndOffersTryAgain() {
+        let running = KitServerStatus(kitVersion: "0.71.0", protocolVersion: 53, activity: .init(working: 0, waiting: 0))
+        let presentation = KitServerPanelPresentation(
+            included: included, status: running, running: true, phase: .idle, waitsForIdle: false,
+            update: .failed(version: "0.71.1", reason: .digest, message: "the zip doesn’t match its SHA-256 digest on GitHub"))
+        #expect(presentation.title == "Kit Server 0.71.1 couldn’t download")
+        #expect(presentation.detail == "It didn’t match the digest GitHub lists. This Mac’s server keeps running 0.71.0.")
+        #expect(presentation.warning)
+        #expect(presentation.actions == [.retryUpdate])
+        #expect(presentation.help == "the zip doesn’t match its SHA-256 digest on GitHub")
+    }
+
+    @Test func aRestartOrAStoppedServerOutranksAServerUpdate() {
+        let restarting = KitServerPanelPresentation(included: included, status: waiting, running: true,
+                                                    phase: .restarting(from: "0.68.0", to: "0.69.0"), waitsForIdle: false,
+                                                    update: .downloading(version: "0.69.1", progress: nil))
+        #expect(restarting.title == "Restarting Kit Server…")
+        let stopped = KitServerPanelPresentation(included: included, status: nil, running: false, phase: .idle,
+                                                 waitsForIdle: false, update: .downloading(version: "0.69.1", progress: nil))
+        #expect(stopped.title == "Kit Server isn’t running")
+    }
+
+    @Test func aNewerProtocolSaysTheNextKitForMacBringsIt() {
+        let running = KitServerStatus(kitVersion: "0.71.1", protocolVersion: 53, activity: .init(working: 0, waiting: 0))
+        let presentation = KitServerPanelPresentation(included: included, status: running, running: true, phase: .idle,
+                                                      waitsForIdle: false, needsApp: "0.72.0")
+        #expect(presentation.title == "Kit Server 0.71.1")
+        #expect(presentation.detail == "Running on this Mac. Kit Server 0.72.0 comes with the next Kit for Mac.")
+        #expect(presentation.actions == [.restart(primary: false)])
+        // A waiting version still asks for its restart.
+        let ready = KitServerPanelPresentation(included: included, status: waiting, running: true, phase: .idle,
+                                               waitsForIdle: false, needsApp: "0.72.0")
+        #expect(ready.title == "Kit Server 0.69.0 is ready: restart to use it")
+    }
+
+    @Test(arguments: [
+        (KitServerUpdater.Reason.download, "The download didn’t finish."),
+        (.digest, "It didn’t match the digest GitHub lists."),
+        (.release, "GitHub doesn’t list it as the update feed does."),
+        (.signature, "It isn’t Kit’s notarized Kit Server."),
+        (.changed, "A newer Kit Server came out meanwhile."),
+        (.install, "Kit couldn’t install it."),
+        (.other, "Kit couldn’t install it."),
+    ])
+    func eachReasonIsOneSentence(_ reason: KitServerUpdater.Reason, _ sentence: String) {
+        #expect(reason.sentence == sentence)
     }
 
     @Test func restartingSaysWhichVersionsItStopsAndStarts() {

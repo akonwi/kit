@@ -48,6 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             await KitServerModel.shared.launch()
             windows.servers.refresh()
+            // Kit Server updates between app releases (ADR 0079), once the
+            // included one is installed.
+            KitServerUpdater.shared.start()
             await SetUpKitModel.shared.check()
         }
         AppUpdater.shared.frontWindow = { windows.frontmost()?.window }
@@ -141,7 +144,10 @@ private struct UpdateCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            Button("Check for Updates…") { AppUpdater.shared.checkFromMenu() }
+            Button("Check for Updates…") {
+                AppUpdater.shared.checkFromMenu()
+                Task { await KitServerUpdater.shared.check() }
+            }
             Button("Release Notes") { Task { await AppUpdater.shared.showReleaseNotes { openURL($0) } } }
             InstallKitCommand(model: .shared)
         }

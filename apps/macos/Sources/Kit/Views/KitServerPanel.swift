@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// What Settings › Servers says about this Mac's Kit Server (ADR 0076).
+/// What Settings › Servers says about this Mac's Kit Server (ADR 0076,
+/// ADR 0079).
 struct KitServerPanelPresentation: Equatable {
     enum Action: Hashable {
         /// Asks before restarting, with the sessions it stops.
@@ -9,6 +10,8 @@ struct KitServerPanelPresentation: Equatable {
         case start
         case tryAgain
         case openLog
+        /// Downloads a Kit Server update that failed again.
+        case retryUpdate
     }
 
     let title: String
@@ -18,13 +21,22 @@ struct KitServerPanelPresentation: Equatable {
     let actions: [Action]
     /// A spinner instead of actions while a command runs.
     let working: Bool
+    /// A Kit Server update downloads, with an accent spinner.
+    private(set) var downloading = false
+    /// A download's fraction beside the spinner, once known.
+    private(set) var progress: Double?
+    /// The full error behind a failed update, for its tooltip.
+    private(set) var help: String?
     /// Why the server couldn't read the login shell's environment.
     let environmentWarning: String?
 
     /// `restartsWhenIdle` is the automatic setting; `waitsForIdle` whether
-    /// it applies to the running server.
+    /// it applies to the running server. `update` is a Kit Server update
+    /// in progress or failed, and `needsApp` a newer Kit Server only a newer
+    /// Kit for Mac brings (ADR 0079).
     init(included: IncludedKitServer, status: KitServerStatus?, running: Bool?, phase: KitServerModel.Phase,
-         waitsForIdle: Bool, restartsWhenIdle: Bool = false) {
+         waitsForIdle: Bool, restartsWhenIdle: Bool = false, update: KitServerUpdater.State = .idle,
+         needsApp: String? = nil) {
         environmentWarning = status?.environmentWarning
         switch phase {
         case .starting:
@@ -61,6 +73,23 @@ struct KitServerPanelPresentation: Equatable {
                 "Kit Server isn’t running", "Tabs on this Mac wait until it runs.", true, [.start], false)
             return
         }
+        switch update {
+        case .downloading(let version, let progress):
+            (title, detail, warning, actions, working) = (
+                "Downloading Kit Server \(version)…", "This Mac’s server runs \(status.kitVersion) until you restart it.",
+                false, [], true)
+            downloading = true
+            self.progress = progress
+            return
+        case .failed(let version, let reason, let message):
+            (title, detail, warning, actions, working) = (
+                "Kit Server \(version) couldn’t download",
+                "\(reason.sentence) This Mac’s server keeps running \(status.kitVersion).", true, [.retryUpdate], false)
+            help = message.isEmpty ? nil : message
+            return
+        case .idle:
+            break
+        }
         working = false
         warning = false
         if let waiting = status.waitingVersion {
@@ -77,7 +106,8 @@ struct KitServerPanelPresentation: Equatable {
             }
         } else {
             title = "Kit Server \(status.kitVersion)"
-            detail = "Running on this Mac."
+            detail = needsApp.map { "Running on this Mac. Kit Server \($0) comes with the next Kit for Mac." }
+                ?? "Running on this Mac."
             actions = [.restart(primary: false)]
         }
     }
@@ -117,13 +147,15 @@ struct KitServerPanelPresentation: Equatable {
 struct KitServerPanel: View {
     @Environment(\.mica) private var theme
     let model: KitServerModel
+    var updater: KitServerUpdater = .shared
     let included: IncludedKitServer
     let restart: () -> Void
 
     var body: some View {
         let presentation = KitServerPanelPresentation(included: included, status: model.status, running: model.running,
                                                       phase: model.phase, waitsForIdle: model.waitsForIdle,
-                                                      restartsWhenIdle: model.restartsWhenIdle)
+                                                      restartsWhenIdle: model.restartsWhenIdle, update: updater.state,
+                                                      needsApp: updater.needsApp)
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -139,8 +171,18 @@ struct KitServerPanel: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .help(presentation.help ?? "")
                 if presentation.working {
-                    KitSpinner(nil)
+                    HStack(spacing: 7) {
+                        KitSpinner(nil).foregroundStyle(presentation.downloading ? theme.accent : theme.text)
+                        if let progress = presentation.progress {
+                            Text("\(Int(progress * 100))%").font(.kit(size: 11, design: .monospaced))
+                                .foregroundStyle(theme.muted)
+                        }
+                    }
+                    .frame(height: 28)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(presentation.progress.map { "Downloading, \(Int($0 * 100)) percent" } ?? "Working")
                 } else {
                     HStack(spacing: 8) {
                         ForEach(presentation.actions, id: \.self) { action($0) }
@@ -181,6 +223,9 @@ struct KitServerPanel: View {
         case .openLog:
             Button("Open Server Log") { NSWorkspace.shared.open(included.log) }
                 .buttonStyle(FormButtonStyle())
+        case .retryUpdate:
+            Button("Try Again") { Task { await updater.retry() } }
+                .buttonStyle(FormButtonStyle(fill: .primary))
         }
     }
 }

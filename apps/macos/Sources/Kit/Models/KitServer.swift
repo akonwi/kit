@@ -211,15 +211,10 @@ struct LiveKitServerCommands: KitServerCommands {
         }
     }
 
-    /// Runs `kit` with `arguments` and its Kit home, as `runProcess` does. A
-    /// kit bound to a channel reads its home from `KIT_DEV_HOME` and ignores
-    /// `KIT_HOME` (ADR 0047); a release kit reads `KIT_HOME`.
+    /// Runs `kit` with `arguments` and its Kit home, as `runProcess` does.
     private func run(_ arguments: [String], timeout: TimeInterval) async throws -> Result {
-        var environment = ProcessInfo.processInfo.environment
-        environment["KIT_HOME"] = server.home.path
-        if server.channel != nil { environment["KIT_DEV_HOME"] = server.home.path }
-        return try await runProcess(server.executable, arguments, environment: environment, timeout: timeout,
-                                    grace: timeouts.grace)
+        try await runProcess(server.executable, arguments, environment: server.environment, timeout: timeout,
+                             grace: timeouts.grace)
     }
 }
 
@@ -227,12 +222,13 @@ struct LiveKitServerCommands: KitServerCommands {
 /// seconds it is asked to stop, then killed; a run that still hasn't ended,
 /// such as one whose pipes a child holds open, ends without its output soon
 /// after. Cancelling the task stops it the same way. `output` receives what
-/// it prints, as it prints it. With `outputFile`, what it prints goes to
+/// it prints, as it prints it, from stdout alone with `stdoutOnly`, which
+/// keeps stderr out of stdout's lines. With `outputFile`, what it prints goes to
 /// that file instead, and the run ends when it exits, even while a process
 /// it started keeps the file open. Nothing waits on Swift's cooperative pool.
 func runProcess(_ executable: URL, _ arguments: [String], environment: [String: String],
                 directory: URL? = nil, timeout: TimeInterval, grace: TimeInterval = 5,
-                outputFile: URL? = nil,
+                outputFile: URL? = nil, stdoutOnly: Bool = false,
                 output: (@Sendable (String) -> Void)? = nil) async throws -> LiveKitServerCommands.Result {
     let process = Process()
     process.executableURL = executable
@@ -248,12 +244,13 @@ func runProcess(_ executable: URL, _ arguments: [String], environment: [String: 
         }
         process.standardOutput = file
         process.standardError = file
-        run = ProcessRun(process: process, stdout: nil, stderr: nil, grace: grace, printed: nil)
+        run = ProcessRun(process: process, stdout: nil, stderr: nil, grace: grace, printed: nil, printsErrors: false)
     } else {
         let stdout = Pipe(), stderr = Pipe()
         process.standardOutput = stdout
         process.standardError = stderr
-        run = ProcessRun(process: process, stdout: stdout, stderr: stderr, grace: grace, printed: output)
+        run = ProcessRun(process: process, stdout: stdout, stderr: stderr, grace: grace, printed: output,
+                         printsErrors: !stdoutOnly)
     }
     return try await withTaskCancellationHandler {
         try await withCheckedThrowingContinuation { continuation in
@@ -280,9 +277,13 @@ private final class ProcessRun: @unchecked Sendable {
     /// the run to end after that.
     private let grace: TimeInterval
     private let printed: (@Sendable (String) -> Void)?
+    /// Whether `printed` receives stderr as well as stdout.
+    private let printsErrors: Bool
 
-    init(process: Process, stdout: Pipe?, stderr: Pipe?, grace: TimeInterval, printed: (@Sendable (String) -> Void)?) {
+    init(process: Process, stdout: Pipe?, stderr: Pipe?, grace: TimeInterval, printed: (@Sendable (String) -> Void)?,
+         printsErrors: Bool) {
         (self.process, self.stdout, self.stderr, self.grace, self.printed) = (process, stdout, stderr, grace, printed)
+        self.printsErrors = printsErrors
         (outputEnded, errorsEnded) = (stdout == nil, stderr == nil)
     }
 
@@ -331,7 +332,11 @@ private final class ProcessRun: @unchecked Sendable {
 
     private func read(_ handle: FileHandle, errors isErrors: Bool) {
         let data = handle.availableData
-        if data.isEmpty { handle.readabilityHandler = nil } else { printed?(String(decoding: data, as: UTF8.self)) }
+        if data.isEmpty {
+            handle.readabilityHandler = nil
+        } else if !isErrors || printsErrors {
+            printed?(String(decoding: data, as: UTF8.self))
+        }
         update {
             if data.isEmpty {
                 if isErrors { $0.errorsEnded = true } else { $0.outputEnded = true }

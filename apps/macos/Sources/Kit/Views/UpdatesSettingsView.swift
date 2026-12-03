@@ -1,16 +1,19 @@
 import SwiftUI
 
 /// Settings › Updates: Kit for Mac's version, where its update stands, and
-/// Get beta updates (ADR 0078).
+/// Get beta updates (ADR 0078), which also takes Kit Server release
+/// candidates (ADR 0079).
 struct UpdatesSettingsView: View {
     @Environment(\.mica) private var theme
     var updater: AppUpdater = .shared
+    var serverUpdater: KitServerUpdater = .shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Updates").font(.kit(size: 23, weight: .semibold))
-                Text("Kit for Mac updates itself and the Kit Server it includes.").foregroundStyle(theme.muted)
+                Text("Kit for Mac and Kit Server update separately. Settings › Servers shows Kit Server’s version.")
+                    .foregroundStyle(theme.muted)
             }
             let status = UpdatesStatus(updater)
             HStack(spacing: 20) {
@@ -25,8 +28,12 @@ struct UpdatesSettingsView: View {
             .frame(minHeight: 52)
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(theme.border) }
-            Toggle(isOn: Binding(get: { updater.betas }, set: { updater.setBetas($0) })) {
-                label("Get beta updates", "Betas of the next release, before it’s out. Turning this off keeps your version until a newer release.")
+            Toggle(isOn: Binding(get: { updater.betas }, set: { on in
+                updater.setBetas(on)
+                Task { await serverUpdater.check() }
+            })) {
+                label("Get beta updates",
+                      "Betas of Kit for Mac and Kit Server, before they’re out. Turning this off keeps your versions until newer releases.")
             }
             .toggleStyle(FormSwitchStyle(trailing: true))
             .disabled(!updater.updates)
@@ -39,7 +46,10 @@ struct UpdatesSettingsView: View {
 
     private func perform(_ action: UpdatesStatus.Action) {
         switch action {
-        case .check, .show: updater.checkFromMenu()
+        case .check:
+            updater.checkFromMenu()
+            Task { await serverUpdater.check() }
+        case .show: updater.checkFromMenu()
         case .relaunch: updater.relaunch()
         case .retry: updater.update()
         }
