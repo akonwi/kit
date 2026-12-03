@@ -592,3 +592,29 @@ Server updates"; canonical states on the Servers and Updates pages):
   your versions until newer releases."
 - Restarting the server never restarts the app: tabs on this Mac's server
   reconnect to the new server, and work running there stops.
+
+## Signing trial (2026-12-03)
+
+`package_server.sh` was run in a throwaway clone at a local tag,
+`v0.70.900`, with a `kit` built from that commit (`--kit`). It used the
+Developer ID identity in the login keychain and the `kit` notary profile, on
+macOS 26.6. Nothing was tagged on GitHub, uploaded or published. The clone,
+the build and the archive were deleted afterwards.
+
+- **Notarization** accepted `Kit Server.app` on its own, submitted as a ZIP
+  of the bundle.
+- **Stapling works** on the standalone bundle: `stapler staple` and
+  `stapler validate` succeed, and the ticket is
+  `Contents/CodeResources`.
+- **The archive** holds exactly the bundle’s eight entries (17.7 MB):
+  `Info.plist`, `MacOS/kit`, `_CodeSignature/CodeResources`, the ticket, and
+  their directories. `check_server_archive.sh` accepts it.
+- **Unpacked and quarantined**, the bundle still validates its stapled
+  ticket. Gatekeeper accepts it as `Notarized Developer ID`. It satisfies
+  Kit Server's Developer ID requirement, and its `kit` runs and installs
+  itself into a scratch home.
+- **Quarantine follows the copy.** Kit's installer copies with `ditto`, so a
+  quarantined bundle's installed copy in `Versions` is quarantined too.
+  macOS also adds `com.apple.provenance`, which can't be removed and doesn't
+  affect launching. Stage 2's installer has to clear `com.apple.quarantine`
+  after verifying, as ADR 0079 says, and check the installed copy has none.
