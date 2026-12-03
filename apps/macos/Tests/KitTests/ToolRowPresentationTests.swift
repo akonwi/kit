@@ -97,6 +97,21 @@ struct ToolRowPresentationTests {
         #expect(call.showsDuration)
     }
 
+    @Test func mcpResourceCallsAreTitledByAction() {
+        let cases: [(String, String, String?)] = [
+            (#"{"action":"resources","query":"notes"}"#, "List filesystem resources", "notes"),
+            (#"{"action":"resources"}"#, "List filesystem resources", nil),
+            (#"{"action":"read","uri":"file:///docs/release.md"}"#, "Read filesystem", "file:///docs/release.md"),
+            (#"{"action":"subscribe","uri":"file:///docs/release.md"}"#, "Subscribe to filesystem", "file:///docs/release.md"),
+            (#"{"action":"unsubscribe","uri":"file:///docs/release.md"}"#, "Unsubscribe from filesystem", "file:///docs/release.md"),
+        ]
+        for (arguments, title, chip) in cases {
+            let call = ToolPresentation(tool("filesystem", arguments), servers: ["filesystem"])
+            #expect(call.title == title)
+            #expect(call.chip == chip)
+        }
+    }
+
     @Test func durationsReadInTheLargestUsefulUnits() {
         #expect(ToolTiming.format(0.4) == "<1s")
         #expect(ToolTiming.format(8.9) == "8s")

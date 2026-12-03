@@ -818,6 +818,11 @@ impl Controller {
       if event.Kind == "boundary.created" and not unsafe::is_nil(event.Peer) {
         self.show_peer_message(event.Peer.*, event.TurnID)
       }
+      // Resources an MCP server said changed show when the update arrives;
+      // later changes fold into it until a turn reads it.
+      if event.Kind == "boundary.created" and not unsafe::is_nil(event.ResourceUpdate) {
+        self.show_resource_update(event.ResourceUpdate.*, event.TurnID)
+      }
       // Every client's shell commands, including those kept from the model,
       // start and settle on the stream (ADR 0072).
       if event.Kind == "bash.started" and not unsafe::is_nil(event.Bash) {
@@ -1451,6 +1456,35 @@ impl Controller {
       }
     }
     if not replaced {
+      match self.run_id != "" {
+        true => self.live.messages.push(row),
+        false => self.messages.push(row),
+      }
+    }
+  }
+
+  // Shows update, in place of the row of the update it revises.
+  private fn mut show_resource_update(update: sessionbridge::ResourceUpdate, turn_id: Str) {
+    mut replaced = false
+    // A shown row keeps its own identity, which may be a history message ID.
+    for message, index in self.messages {
+      if transcript::shows_resource_update(message, update.BoundaryID) {
+        let kept = &mut transcript::resource_update_message(update, message.turn_id)
+        kept.id = message.id
+        self.messages.set(index, kept.*)
+        replaced = true
+      }
+    }
+    for message, index in self.live.messages {
+      if transcript::shows_resource_update(message, update.BoundaryID) {
+        let kept = &mut transcript::resource_update_message(update, message.turn_id)
+        kept.id = message.id
+        self.live.messages.set(index, kept.*)
+        replaced = true
+      }
+    }
+    if not replaced {
+      let row = transcript::resource_update_message(update, turn_id)
       match self.run_id != "" {
         true => self.live.messages.push(row),
         false => self.messages.push(row),
@@ -6064,6 +6098,12 @@ private fn shown_roles(subject: &mut Controller) Str {
       transcript::Role::bash => "bash",
       transcript::Role::plugin => "plugin:{message.text}",
       transcript::Role::peer => "peer:{message.text}",
+      transcript::Role::resource_update => {
+        match message.resource_update {
+          update => "resources:{update.Count()}",
+          _ => "resources",
+        }
+      },
       transcript::Role::other => "other",
     }
     joined = match joined == "" {
@@ -6157,6 +6197,37 @@ test fn a_peer_message_shows_once_when_it_arrives() Void!Str {
   testing::assert(
     shown_roles(subject) == "peer:Run the tests. assistant",
     "the message shows once, ahead of the reply: {shown_roles(subject)}",
+  )
+}
+
+// An MCP resource update shows when it arrives, and a later revision of it
+// replaces its row.
+test fn a_revised_resource_update_replaces_its_row() Void!Str {
+  let effects = &mut Effects{
+    toasts: [],
+    drafts: [],
+    alerts: [],
+  }
+  let subject = active_controller(effects)
+  subject.apply_snapshot(protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1"}})
+  let first = sessionbridge::ResourceUpdate{
+    BoundaryID: "mcpupdate_1",
+    Server: "filesystem",
+    URIs: ["file:///a.md"],
+    More: 0,
+  }
+  subject.show_resource_update(first, "")
+  try testing::assert(shown_roles(subject) == "resources:1", "the update shows: {shown_roles(subject)}")
+  let revised = sessionbridge::ResourceUpdate{
+    BoundaryID: "mcpupdate_1",
+    Server: "filesystem",
+    URIs: ["file:///a.md", "file:///b.md"],
+    More: 0,
+  }
+  subject.show_resource_update(revised, "")
+  testing::assert(
+    shown_roles(subject) == "resources:2",
+    "the revision replaces the row: {shown_roles(subject)}",
   )
 }
 

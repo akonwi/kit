@@ -59,6 +59,10 @@ type Event struct {
 	// Peer is the message a boundary.created event records when another
 	// session sent it.
 	Peer *Peer
+	// ResourceUpdate is the update a boundary.created event records when an
+	// MCP server said subscribed resources changed. A later event with the
+	// same boundary ID replaces it.
+	ResourceUpdate *ResourceUpdate
 	// SessionName is the session's new name after session.name.changed.
 	SessionName string
 	// Configuration is the session's applied configuration after
@@ -114,6 +118,9 @@ type Message struct {
 	// Peer is set for a message another session sent, whose Role is then
 	// "peer" and whose Content is the message's text.
 	Peer *Peer
+	// ResourceUpdate is set for resources an MCP server said changed, whose
+	// Role is then "resource_update".
+	ResourceUpdate *ResourceUpdate
 }
 
 // Events projects canonical event unions for the Ard client.
@@ -212,6 +219,8 @@ func Events(source []protocol.SessionEvent) []Event {
 				projected.Bash = &bash
 			} else if peer, ok := peerBoundary(payload.BoundaryID, payload.BoundaryKind, payload.BoundarySource, payload.Details); ok {
 				projected.Peer = &peer
+			} else if update, ok := resourceUpdateBoundary(payload.BoundaryID, payload.BoundaryKind, payload.BoundarySource, payload.Details); ok {
+				projected.ResourceUpdate = &update
 			}
 		}
 		result = append(result, projected)
@@ -239,6 +248,8 @@ func Messages(source []protocol.TranscriptMessage) []Message {
 			} else if peer, ok := peerBoundary(message.BoundaryID, message.BoundaryKind, message.BoundarySource, message.Details); ok {
 				projected.Role, projected.Peer = "peer", &peer
 				projected.Content = []Content{{Kind: "text", Text: peer.Text}}
+			} else if update, ok := resourceUpdateBoundary(message.BoundaryID, message.BoundaryKind, message.BoundarySource, message.Details); ok {
+				projected.Role, projected.ResourceUpdate = "resource_update", &update
 			}
 		}
 		result = append(result, projected)

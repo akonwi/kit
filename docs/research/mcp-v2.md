@@ -600,6 +600,26 @@ reconnect re-subscribes them, and a restart drops them. Decisions:
 - **UI:** a transcript row like "docs MCP server: `notes://today` changed",
   designed in Paper first. Released clients hide the row.
 
+As built:
+- The user chose that only the model subscribes, and that an update informs
+  the session's next model step and never starts a turn. Only the session's
+  own conversation can subscribe; subagents borrowing a namespace can't.
+  A namespace holds at most 32 subscriptions; logging out drops them.
+- droids/mcp collects a server's updates for a second and hands them to
+  `Manager.SetResourceUpdates` as one `ResourceUpdate`: at most 100 URIs,
+  each once, and a count of the rest. An update counts only for a
+  subscribed resource or one beneath it, which a server may report instead.
+- Kit keeps at most one `mcp_resource_updated` boundary pending per server.
+  Later updates fold into it through `Droid.ReviseBoundary` until a turn
+  reads it, so updates can't crowd out peer messages within the 64 pending
+  boundaries. One boundary names at most 100 URIs in 32 KiB, counting the
+  rest. Each revision is announced again as `boundary.created` under the same
+  ID, and clients replace the row.
+- The row is the one decided in Paper (Kit App and Kit · TUI, "Decided · MCP
+  resource updates → A marker"): "↻ <server> updated <uri>", or "N
+  resources" that opens to the list. Resource calls are titled List <server>
+  resources, Read, Subscribe to, and Unsubscribe from <server>.
+
 **D. Reconnects.** Because go-sdk neither re-opens nor reports a dropped
 listen stream, droids can't reconnect it directly. Within droids, stage B's
 TTL refresh covers list changes, and a subscribed namespace calls

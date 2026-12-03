@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A one-line timeline event in the tool-row lane: a muted icon, muted words,
-/// and the subject. Compaction opens like a tool row, with the summary in a well.
+/// and the subject. Compaction opens like a tool row, with the summary in a
+/// well, and so does an update to several MCP resources, with their URIs.
 struct TranscriptMarkerRow: View {
     @Environment(\.mica) private var theme
     @Environment(\.transcriptSessionLink) private var sessionLink
@@ -17,7 +18,74 @@ struct TranscriptMarkerRow: View {
         case .fork(let session): fork(session)
         case .workingDirectory(let path, let previous): workingDirectory(path, previous: previous)
         case let .turnEnded(end, message): TranscriptTurnEndRow(end: end, message: message)
+        case let .resourcesUpdated(server, uris, more):
+            if uris.count == 1, more == 0 {
+                resourceUpdated(server: server, uri: uris[0])
+            } else {
+                resourcesUpdated(server: server, uris: uris, more: more)
+            }
         }
+    }
+
+    private func resourceUpdated(server: String, uri: String) -> some View {
+        line(icon: .arrowClockwise) {
+            Text("\(server) updated").foregroundStyle(theme.muted).fixedSize()
+            Text(uri)
+                .font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.text)
+                .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                .help(uri)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func resourcesUpdated(server: String, uris: [String], more: Int) -> some View {
+        let open = state.expanded ?? false
+        let count = uris.count + more
+        return VStack(alignment: .leading, spacing: 0) {
+            line(icon: .arrowClockwise, iconColor: open ? theme.text : theme.muted) {
+                Text("\(server) updated").foregroundStyle(open ? theme.text : theme.muted).lineLimit(1)
+                Text("\(count) resources").foregroundStyle(theme.text).fixedSize()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                IconView(open ? .caretDown : .caretRight, size: 10)
+                    .foregroundStyle(open ? theme.text : theme.muted).frame(width: 10)
+            }
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+            .onTapGesture { toggle(open) }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(server) updated \(count) resources")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
+            .accessibilityHint("Show the resources that changed")
+            .accessibilityAction { toggle(open) }
+            if open {
+                Rule()
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(uris.enumerated()), id: \.offset) { _, uri in
+                        Text(uri).font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.text)
+                            .lineLimit(1).truncationMode(.middle).help(uri)
+                    }
+                    if more > 0 {
+                        Text("and \(more) more").font(.kit(size: 11)).foregroundStyle(theme.muted)
+                    }
+                }
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, ToolCallDetail.inset).padding(.trailing, 12)
+                .padding(.top, 8).padding(.bottom, 10)
+            }
+        }
+        .background {
+            if open {
+                RoundedRectangle(cornerRadius: 4).fill(theme.raised)
+            } else if hovering {
+                RoundedRectangle(cornerRadius: 4).fill(theme.hover)
+            }
+        }
+        .overlay {
+            if open { RoundedRectangle(cornerRadius: 4).strokeBorder(theme.border) }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 4))
     }
 
     private func compaction(_ summary: String) -> some View {

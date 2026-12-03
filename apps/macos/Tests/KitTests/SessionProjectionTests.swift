@@ -231,6 +231,29 @@ struct SessionProjectionTests {
         #expect(rows[0].text == "Run the **API** tests.")
     }
 
+    @Test func mcpResourceUpdatesProjectAsMarkersNamingTheirServer() throws {
+        func update(_ id: String, details: [String: Any]) throws -> WireTranscriptMessage {
+            try message(id, turn: "t_" + id, role: "context",
+                        content: framed("mcp_resource_updated", from: "filesystem", "The filesystem MCP server says these subscribed resources changed:"),
+                        boundary: "mcp_resource_updated", source: "filesystem", boundaryID: id, details: details)
+        }
+        let rows = try SessionProjection.transcript([
+            try update("mcpupdate_1", details: ["version": 1, "server": "filesystem", "uris": ["file:///kit/docs/release.md"]]),
+            try update("mcpupdate_2", details: ["version": 1, "server": "filesystem",
+                                                "uris": ["file:///kit/docs/release.md", "file:///kit/CHANGELOG.md"], "more": 3]),
+            try update("mcpupdate_3", details: ["version": 2, "server": "filesystem", "uris": ["file:///a.md"]]),
+            // Details that disagree with their boundary's source.
+            try update("mcpupdate_4", details: ["version": 1, "server": "github", "uris": ["file:///a.md"]]),
+            try update("mcpupdate_5", details: ["version": 1, "server": "filesystem", "uris": [String]()])
+        ])
+        #expect(rows.map(\.id) == ["mcpupdate_1", "mcpupdate_2"])
+        #expect(rows.map(\.role) == ["marker", "marker"])
+        #expect(rows.map(\.marker) == [
+            .resourcesUpdated(server: "filesystem", uris: ["file:///kit/docs/release.md"], more: 0),
+            .resourcesUpdated(server: "filesystem", uris: ["file:///kit/docs/release.md", "file:///kit/CHANGELOG.md"], more: 3)
+        ])
+    }
+
     /// Transcripts from earlier servers keep their peer query rows (ADR 0080).
     @Test func earlierServersPeerQueriesKeepTheirRows() throws {
         let peer = "session_" + String(repeating: "e", count: 32)

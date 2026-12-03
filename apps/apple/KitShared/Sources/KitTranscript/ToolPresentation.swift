@@ -110,6 +110,10 @@ public struct ToolPresentation {
             case "search": return "Search \(server)"
             case "describe": return "Describe \(server)"
             case "call": return "Call \(server)"
+            case "resources": return "List \(server) resources"
+            case "read": return "Read \(server)"
+            case "subscribe": return "Subscribe to \(server)"
+            case "unsubscribe": return "Unsubscribe from \(server)"
             case "logout": return "Log out of \(server)"
             default: return server
             }
@@ -171,8 +175,9 @@ public struct ToolPresentation {
     public var chip: String? {
         if server != nil {
             switch string("action") {
-            case "search": return text("query")
+            case "search", "resources": return text("query")
             case "describe", "call": return text("tool")
+            case "read", "subscribe", "unsubscribe": return text("uri")
             case "list", "logout": return nil
             default: return fallbackArguments
             }

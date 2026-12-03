@@ -116,6 +116,7 @@ type (
 	LoginAuthorizationInput           = contract.LoginAuthorizationInput
 	LoginMethod                       = contract.LoginMethod
 	LoginState                        = contract.LoginState
+	MCPResourceUpdatedDetails         = contract.MCPResourceUpdatedDetails
 	MCPServerStatus                   = contract.MCPServerStatus
 	MessagePage                       = contract.MessagePage
 	MessagePageQuery                  = contract.MessagePageQuery
@@ -354,6 +355,7 @@ const (
 	LoginStatePending                       = contract.LoginStatePending
 	LoginStateSucceeded                     = contract.LoginStateSucceeded
 	LoginStateSuperseded                    = contract.LoginStateSuperseded
+	MCPResourceUpdatedBoundaryKind          = contract.MCPResourceUpdatedBoundaryKind
 	MaxAPIKeyBytes                          = contract.MaxAPIKeyBytes
 	MaxAnnotationBodyBytes                  = contract.MaxAnnotationBodyBytes
 	MaxAnnotationCursorBytes                = contract.MaxAnnotationCursorBytes

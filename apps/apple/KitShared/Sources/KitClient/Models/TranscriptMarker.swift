@@ -11,6 +11,9 @@ public enum TranscriptMarker: Decodable, Sendable, Equatable {
     case workingDirectory(path: String, previous: String?)
     /// The turn ended without completing, with the server's reason.
     case turnEnded(TurnEnd, message: String)
+    /// An MCP server said these subscribed resources changed. More counts
+    /// further resources the server named beyond `uris`.
+    case resourcesUpdated(server: String, uris: [String], more: Int)
 
     public enum TurnEnd: String, Decodable, Sendable, Equatable {
         case failed, stopped, interrupted
@@ -106,6 +109,19 @@ extension SessionProjection {
                 inbox = .init(kind: inboxKind, from: from, text: text, failed: false)
             }
             return TranscriptMessage(id: id, role: "inbox", text: inbox.text, tools: [], inbox: inbox)
+        case "mcp_resource_updated":
+            struct Details: Decodable {
+                let version: Int
+                let server: String
+                let uris: [String]
+                let more: Int?
+            }
+            // The details name the boundary's source, which must agree.
+            guard let details, let value = try? JSONDecoder().decode(Details.self, from: details), value.version == 1,
+                  value.server == message.boundarySource, !value.server.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !value.uris.isEmpty, !value.uris.contains(where: { $0.isEmpty }), (value.more ?? 0) >= 0 else { return nil }
+            return TranscriptMessage(id: id, role: "marker", text: "", tools: [],
+                                     marker: .resourcesUpdated(server: value.server, uris: value.uris, more: value.more ?? 0))
         case "peer_message":
             struct Details: Decodable {
                 let version: Int

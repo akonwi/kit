@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/akonwi/kit/internal/identifier"
@@ -756,6 +757,35 @@ func validMediaType(raw string, imageOnly bool) bool {
 // Its source is the submitting plugin ID and its content is the submitted text.
 const PluginMessageBoundaryKind = "plugin_message"
 
+// MCPResourceUpdatedBoundaryKind identifies resources an MCP server said
+// changed since the session's model last heard. Its source is the server's
+// name and its details are MCPResourceUpdatedDetails.
+const MCPResourceUpdatedBoundaryKind = "mcp_resource_updated"
+
+// MCPResourceUpdatedDetails names the changed resources of one MCP server.
+type MCPResourceUpdatedDetails struct {
+	Version int    `json:"version"`
+	Server  string `json:"server"`
+	// URIs are the changed resources, each once, in the order the server
+	// reported them.
+	URIs []string `json:"uris"`
+	// More counts the further resources that changed beyond URIs.
+	More int `json:"more,omitempty"`
+}
+
+// Validate reports whether details are a version 1 update from source.
+func (details MCPResourceUpdatedDetails) Validate(source string) error {
+	if details.Version != 1 || strings.TrimSpace(details.Server) == "" || details.Server != source || len(details.URIs) == 0 || details.More < 0 {
+		return fmt.Errorf("MCP resource update details require version 1, the source server, and a resource")
+	}
+	for _, uri := range details.URIs {
+		if strings.TrimSpace(uri) == "" || strings.IndexFunc(uri, unicode.IsControl) >= 0 {
+			return fmt.Errorf("MCP resource update URIs must be non-empty without control characters")
+		}
+	}
+	return nil
+}
+
 func validateBoundaryDetails(kind, source string, details json.RawMessage) error {
 	if kind == PluginMessageBoundaryKind {
 		return validatePluginMessageDetails(source, details)
@@ -765,6 +795,13 @@ func validateBoundaryDetails(kind, source string, details json.RawMessage) error
 	}
 	if !json.Valid(details) {
 		return fmt.Errorf("boundary details are not valid JSON")
+	}
+	if kind == MCPResourceUpdatedBoundaryKind {
+		var payload MCPResourceUpdatedDetails
+		if err := json.Unmarshal(details, &payload); err != nil {
+			return fmt.Errorf("decode MCP resource update details: %w", err)
+		}
+		return payload.Validate(source)
 	}
 	if kind != "bash" {
 		return nil

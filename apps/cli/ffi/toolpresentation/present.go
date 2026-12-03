@@ -205,12 +205,14 @@ func present(call Call, arguments map[string]any, path string, result Result) Pr
 }
 
 // presentMCP presents a call to the tool of an MCP server, which lists,
-// searches, describes, or calls the server's tools, or logs out of it. Titles
+// searches, describes, or calls the server's tools, lists, reads, or
+// subscribes to its resources, or logs out of it. Titles
 // stay short to fit the title column.
 func presentMCP(call Call, arguments map[string]any, server string) Presentation {
 	action, _ := arguments["action"].(string)
 	query, _ := arguments["query"].(string)
 	tool, _ := arguments["tool"].(string)
+	uri, _ := arguments["uri"].(string)
 	switch action {
 	case "list":
 		return Presentation{Title: "List " + server}
@@ -220,6 +222,14 @@ func presentMCP(call Call, arguments map[string]any, server string) Presentation
 		return Presentation{Title: "Describe " + server, Summary: summaryOrFallback(call, strings.TrimSpace(tool))}
 	case "call":
 		return Presentation{Title: "Call " + server, Summary: summaryOrFallback(call, strings.TrimSpace(tool))}
+	case "resources":
+		return Presentation{Title: "List " + server + " resources", Summary: strings.TrimSpace(query)}
+	case "read":
+		return Presentation{Title: "Read " + server, Summary: summaryOrFallback(call, strings.TrimSpace(uri))}
+	case "subscribe":
+		return Presentation{Title: "Subscribe to " + server, Summary: summaryOrFallback(call, strings.TrimSpace(uri))}
+	case "unsubscribe":
+		return Presentation{Title: "Unsubscribe from " + server, Summary: summaryOrFallback(call, strings.TrimSpace(uri))}
 	case "logout":
 		return Presentation{Title: "Log out of " + server}
 	default:

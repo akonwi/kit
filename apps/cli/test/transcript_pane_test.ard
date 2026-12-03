@@ -1982,6 +1982,80 @@ test fn clicking_a_plugin_message_shows_it_in_full_beneath_a_rule() Void!Str {
   )
 }
 
+fn resource_update(uris: [Str], more: Int) transcript::Message {
+  transcript::resource_update_message(
+    sessionbridge::ResourceUpdate{
+      BoundaryID: "mcpupdate_1",
+      Server: "filesystem",
+      URIs: uris,
+      More: more,
+    },
+    "",
+  )
+}
+
+test fn a_resource_update_names_its_server_and_resource() Void!Str {
+  let terminal = headless::new(60, 3)
+  defer terminal.destroy()
+  let model = bash_model([resource_update(["file:///kit/docs/release.md"], 0)])
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+  try expect_rows(rows(terminal), ["", " ↻ filesystem updated file:///kit/docs/release.md", ""])
+  let colors = theme::context(theme::store(theme::system())).current()
+  let frame = terminal.frame()
+  testing::assert(
+    same_color(frame.cell(1, 1).expect("arrow").style.foreground, colors.muted) and same_color(frame.cell(3, 1).expect("server").style.foreground, colors.muted) and same_color(frame.cell(22, 1).expect("resource").style.foreground, colors.foreground),
+    "the words are quiet and the resource reads as the subject",
+  )
+}
+
+test fn a_resource_update_cuts_a_long_resource_to_the_row() Void!Str {
+  let terminal = headless::new(40, 3)
+  defer terminal.destroy()
+  let model = bash_model([resource_update(["file:///kit/docs/release.md"], 0)])
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+  expect_rows(rows(terminal), ["", " ↻ filesystem updated file:///kit/doc…", ""])
+}
+
+test fn an_update_to_several_resources_counts_them_and_opens_to_list_them() Void!Str {
+  let terminal = headless::new(60, 7)
+  defer terminal.destroy()
+  let model = bash_model(
+    [resource_update(["file:///kit/docs/release.md", "file:///kit/CHANGELOG.md"], 3)],
+  )
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+  try expect_rows(rows(terminal), ["", "", "", "", "", " ↻ filesystem updated 5 resources ▸", ""])
+  terminal.click(10, 5)
+  settle(terminal)
+  try testing::assert(model.expanded_plugins.get("mcpupdate_1").or(false), "the update is open")
+  try expect_rows(
+    rows(terminal),
+    [
+      "",
+      "",
+      " ↻ filesystem updated 5 resources ▾",
+      "   │ file:///kit/docs/release.md",
+      "   │ file:///kit/CHANGELOG.md",
+      "   │ and 3 more",
+      "",
+    ],
+  )
+  let colors = theme::context(theme::store(theme::system())).current()
+  let frame = terminal.frame()
+  try testing::assert(
+    same_color(frame.cell(3, 3).expect("rule").style.foreground, colors.border) and same_color(frame.cell(5, 3).expect("resource").style.foreground, colors.foreground) and same_color(frame.cell(5, 5).expect("more").style.foreground, colors.muted),
+    "the rule is quiet, the resources read as subjects, and the count of the rest is muted",
+  )
+  terminal.click(10, 2)
+  settle(terminal)
+  expect_rows(rows(terminal), ["", "", "", "", "", " ↻ filesystem updated 5 resources ▸", ""])
+}
+
 // A reply that calls tools and the calls' results, in turn turn_id.
 fn tool_run(turn_id: Str, states: [transcript::ToolState]) [transcript::Message] {
   let messages = &mut List::new<transcript::Message>()

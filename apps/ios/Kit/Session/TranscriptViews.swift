@@ -534,6 +534,44 @@ private struct MarkerRow: View {
             line("Forked into a new session", symbol: "arrow.triangle.branch")
         case .workingDirectory(let path, _):
             line("Working directory is now \(SessionFormat.directory(path))", symbol: "folder")
+        case let .resourcesUpdated(server, uris, more):
+            if uris.count == 1, more == 0 {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold)).frame(width: 16)
+                    Text("\(server) updated").font(.system(size: 14)).fixedSize()
+                    Text(uris[0]).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.text)
+                        .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                }
+                .foregroundStyle(Theme.muted)
+                .frame(minHeight: 24)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold)).frame(width: 16)
+                            Text("\(server) updated").font(.system(size: 14)).lineLimit(1)
+                            Text("\(uris.count + more) resources").font(.system(size: 14)).foregroundStyle(Theme.text).fixedSize()
+                            Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(Theme.muted)
+                        .frame(minHeight: 24)
+                    }
+                    .buttonStyle(.plain)
+                    if expanded {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(Array(uris.enumerated()), id: \.offset) { _, uri in
+                                Text(uri).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.text)
+                                    .lineLimit(1).truncationMode(.middle)
+                            }
+                            if more > 0 {
+                                Text("and \(more) more").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                            }
+                        }
+                        .textSelection(.enabled)
+                        .padding(.leading, 24)
+                    }
+                }
+            }
         case .turnEnded(let end, let message):
             VStack(alignment: .leading, spacing: 4) {
                 line(end == .stopped ? "Stopped" : end == .interrupted ? "Interrupted" : "The turn failed",

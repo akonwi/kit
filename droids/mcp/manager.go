@@ -71,6 +71,16 @@ type Manager struct {
 	namespaces []*namespace
 	owner      droids.ConversationID
 	asker      Asker
+	// updatesOwner is the conversation whose calls may subscribe, and
+	// updates receives what its subscriptions report.
+	updatesOwner droids.ConversationID
+	updates      ResourceUpdates
+	// deliveries counts receivers of updates running, which Close waits for.
+	deliveries sync.WaitGroup
+	// closeDone is closed once Close has finished; closeErr, written before
+	// that, is its result.
+	closeDone chan struct{}
+	closeErr  error
 }
 
 type namespace struct {
@@ -104,6 +114,16 @@ type namespace struct {
 	nextProgress uint64
 	// now reads the clock for progress throttling; nil means time.Now.
 	now func() time.Time
+	// subscribeMu serializes changes to the server's subscriptions.
+	subscribeMu sync.Mutex
+	// subscriptions are the resource URIs the model subscribed to. They
+	// outlive a connection and are renewed on the next one.
+	subscriptions map[string]struct{}
+	// pendingUpdates collects resource updates until they are handed over.
+	pendingUpdates *updateBatch
+	// updateDelay is how long updates are collected; zero means
+	// defaultUpdateDelay.
+	updateDelay time.Duration
 }
 
 // NewManager validates servers without connecting to them.
@@ -251,16 +271,27 @@ func (m *Manager) Logout(ctx context.Context, name string) error {
 	return selected.logout(ctx)
 }
 
-// Close closes all connected MCP sessions. It is safe to call more than once.
+// Close closes all connected MCP sessions. It is safe to call more than once
+// and concurrently; every call returns once the first has finished, with its
+// result.
 func (m *Manager) Close() error {
 	m.mu.Lock()
 	if m.closed {
+		done := m.closeDone
 		m.mu.Unlock()
-		return nil
+		<-done
+		return m.closeErr
 	}
 	m.closed = true
+	m.closeDone = make(chan struct{})
 	namespaces := append([]*namespace(nil), m.namespaces...)
 	m.mu.Unlock()
+	m.closeErr = m.closeNamespaces(namespaces)
+	close(m.closeDone)
+	return m.closeErr
+}
+
+func (m *Manager) closeNamespaces(namespaces []*namespace) error {
 
 	// Namespaces own independent transports. Close them concurrently so one
 	// unresponsive server cannot consume the runtime's entire shutdown budget
@@ -278,6 +309,8 @@ func (m *Manager) Close() error {
 		}()
 	}
 	closing.Wait()
+	// No receiver starts once closed is set; wait for those already running.
+	m.deliveries.Wait()
 	return errors.Join(errs...)
 }
 
@@ -317,11 +350,11 @@ type namespaceRequest struct {
 }
 
 func namespaceSchema(managedAuth bool) map[string]any {
-	actions := []string{"list", "search", "describe", "call", "resources", "read"}
-	actionDescription := "List tools, search tools, inspect one tool's schema, call one tool, list resources, or read one resource."
+	actions := []string{"list", "search", "describe", "call", "resources", "read", "subscribe", "unsubscribe"}
+	actionDescription := "List tools, search tools, inspect one tool's schema, call one tool, list resources, read one resource, or subscribe to or unsubscribe from one."
 	if managedAuth {
 		actions = append(actions, "logout")
-		actionDescription = "List tools, search tools, inspect or call one tool, list or read resources, or clear this namespace's managed login."
+		actionDescription = "List tools, search tools, inspect or call one tool, list, read, subscribe to or unsubscribe from resources, or clear this namespace's managed login."
 	}
 	return map[string]any{
 		"type":                 "object",
@@ -347,7 +380,7 @@ func namespaceSchema(managedAuth bool) map[string]any {
 			},
 			"uri": map[string]any{
 				"type":        "string",
-				"description": "Resource URI. Required when action is read.",
+				"description": "Resource URI. Required when action is read, subscribe or unsubscribe.",
 			},
 		},
 		"required": []string{"action"},
@@ -359,9 +392,9 @@ func namespaceDescription(server Server) string {
 	if strings.TrimSpace(server.Description) != "" {
 		description += " " + strings.TrimSpace(server.Description) + "."
 	}
-	actions := " Use list or search to discover tools, describe to inspect a tool's input schema, and call to run it. Use resources to list the server's resources and read to read one by URI."
+	actions := " Use list or search to discover tools, describe to inspect a tool's input schema, and call to run it. Use resources to list the server's resources, read to read one by URI, and subscribe to be told when one changes."
 	if server.Logout != nil {
-		actions = " Use list or search to discover tools, describe to inspect a tool's input schema, call to run it, and logout to clear managed authentication. Use resources to list the server's resources and read to read one by URI."
+		actions = " Use list or search to discover tools, describe to inspect a tool's input schema, call to run it, and logout to clear managed authentication. Use resources to list the server's resources, read to read one by URI, and subscribe to be told when one changes."
 	}
 	return description + actions
 }
@@ -442,8 +475,12 @@ func (ns *namespace) execute(ctx context.Context, req namespaceRequest) (result 
 			return droids.ToolResult{}, fmt.Errorf("uri is required when action is read")
 		}
 		return ns.read(ctx, req.URI)
+	case "subscribe":
+		return ns.subscribe(ctx, req.URI)
+	case "unsubscribe":
+		return ns.unsubscribe(ctx, req.URI)
 	default:
-		return droids.ToolResult{}, fmt.Errorf("unknown action %q; use list, search, describe, call, resources, read, or logout", req.Action)
+		return droids.ToolResult{}, fmt.Errorf("unknown action %q; use list, search, describe, call, resources, read, subscribe, unsubscribe, or logout", req.Action)
 	}
 }
 
@@ -485,6 +522,7 @@ func (ns *namespace) connect(ctx context.Context) (*sdkmcp.ClientSession, error)
 		// Declaring it asks a 2026-07-28 server for resource list changes,
 		// which keeps go-sdk's resource caches fresh.
 		ResourceListChangedHandler:  func(context.Context, *sdkmcp.ResourceListChangedRequest) {},
+		ResourceUpdatedHandler:      ns.receiveResourceUpdate,
 		ProgressNotificationHandler: ns.receiveProgress,
 	}
 	if ns.manager != nil && ns.manager.canAsk() {
@@ -516,6 +554,7 @@ func (ns *namespace) connect(ctx context.Context) (*sdkmcp.ClientSession, error)
 			ns.setStatus("error", waitErr)
 		}
 	}()
+	ns.resubscribe(session)
 	return session, nil
 }
 
@@ -750,6 +789,7 @@ func (ns *namespace) logout(ctx context.Context) error {
 	ns.session = nil
 	ns.tools = nil
 	ns.toolGeneration++
+	ns.dropSubscriptionsLocked()
 	ns.mu.Unlock()
 
 	// Tombstone credentials before waiting for graceful session close. An
@@ -774,6 +814,7 @@ func (ns *namespace) close() error {
 	}
 	ns.closed = true
 	ns.cancel()
+	ns.dropSubscriptionsLocked()
 	ns.mu.Unlock()
 
 	// Wait for a connection handshake to observe cancellation before taking

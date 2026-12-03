@@ -1727,3 +1727,155 @@ func (p *compactionProviders) model() droids.Model {
 		ContextWindow: 1_000, MaxInputTokens: 900, MaxOutputTokens: 64,
 	}
 }
+
+func TestSDKReviseBoundaryReplacesOnlyAPendingBoundary(t *testing.T) {
+	providers := &reactionProviders{}
+	store := droids.NewMemoryStore()
+	droid, err := droids.Spawn(t.Context(), "conversation_revise", droids.Config{
+		Store: store, Model: resolvedTestModel(providers, "test/reaction"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = droid.Close() })
+	boundary := droids.BoundaryMessage{
+		ID: "update_1", Kind: "resource_updated", Source: "docs",
+		Content: []droids.InputContent{droids.TextInput{Text: "notes://a changed"}},
+		Details: json.RawMessage(`{"uris":["notes://a"]}`),
+	}
+	if err := droid.Inform(t.Context(), boundary); err != nil {
+		t.Fatal(err)
+	}
+	revised := boundary
+	revised.Content = []droids.InputContent{droids.TextInput{Text: "notes://a and notes://b changed"}}
+	revised.Details = json.RawMessage(`{"uris":["notes://a","notes://b"]}`)
+	if ok, err := droid.ReviseBoundary(t.Context(), revised); err != nil || !ok {
+		t.Fatalf("revise pending = %v, %v; want true", ok, err)
+	}
+	moved := revised
+	moved.Source = "other"
+	if _, err := droid.ReviseBoundary(t.Context(), moved); err == nil {
+		t.Fatal("revising a boundary's source succeeded")
+	}
+	snapshot, err := droid.Snapshot(t.Context(), droids.SnapshotOptions{RecentMessageLimit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Pending.Boundaries) != 1 {
+		t.Fatalf("pending boundaries = %+v, want one", snapshot.Pending.Boundaries)
+	}
+	pending := snapshot.Pending.Boundaries[0].Message
+	if string(pending.Details) != `{"uris":["notes://a","notes://b"]}` || !onlyText(pending.Content, "notes://a and notes://b changed") {
+		t.Fatalf("pending boundary = %+v", pending)
+	}
+	if status, err := droid.BoundaryStatus(t.Context(), boundary.ID); err != nil || !status.Received || !status.Pending {
+		t.Fatalf("revised boundary status = %+v, %v", status, err)
+	}
+
+	handle, err := droid.Prompt(t.Context(), droids.Input{Content: []droids.InputContent{droids.TextInput{Text: "go"}}}, droids.PromptOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome, err := handle.Wait(t.Context()); err != nil || outcome.Status != droids.ExecutionCompleted {
+		t.Fatalf("outcome = %#v, %v", outcome, err)
+	}
+	providers.mu.Lock()
+	var read string
+	for _, message := range providers.requests[0].Messages {
+		if context, ok := message.(droids.ContextMessage); ok && context.BoundaryID == boundary.ID {
+			for _, content := range context.Content {
+				if text, ok := content.(droids.TextInput); ok {
+					read += text.Text + "\n"
+				}
+			}
+		}
+	}
+	providers.mu.Unlock()
+	if !strings.Contains(read, "notes://a and notes://b changed") {
+		t.Fatalf("model read %q, want the revised boundary", read)
+	}
+	late := revised
+	late.Content = []droids.InputContent{droids.TextInput{Text: "too late"}}
+	if ok, err := droid.ReviseBoundary(t.Context(), late); err != nil || ok {
+		t.Fatalf("revise consumed = %v, %v; want false", ok, err)
+	}
+	if ok, err := droid.ReviseBoundary(t.Context(), droids.BoundaryMessage{ID: "never", Kind: "resource_updated"}); err != nil || ok {
+		t.Fatalf("revise unknown = %v, %v; want false", ok, err)
+	}
+}
+
+// A turn reads either the latest revision of a boundary or none: every
+// revision that reports success before the turn consumes it reaches the
+// model, and every later one reports false. Revising with the same content
+// again succeeds without changing what the model reads.
+func TestSDKReviseBoundaryRacesConsumption(t *testing.T) {
+	providers := &reactionProviders{}
+	droid, err := droids.Spawn(t.Context(), "conversation_revise_race", droids.Config{
+		Store: droids.NewMemoryStore(), Model: resolvedTestModel(providers, "test/reaction"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = droid.Close() })
+	revision := func(n int) droids.BoundaryMessage {
+		return droids.BoundaryMessage{
+			ID: "update_race", Kind: "resource_updated", Source: "docs",
+			Content: []droids.InputContent{droids.TextInput{Text: fmt.Sprintf("revision %d", n)}},
+		}
+	}
+	if err := droid.Inform(t.Context(), revision(0)); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := droid.ReviseBoundary(t.Context(), revision(0)); err != nil || !ok {
+		t.Fatalf("revise unchanged = %v, %v; want true", ok, err)
+	}
+	lastAccepted := make(chan int, 1)
+	revising := make(chan struct{})
+	go func() {
+		last := 0
+		for n := 1; ; n++ {
+			ok, err := droid.ReviseBoundary(t.Context(), revision(n))
+			if err != nil {
+				t.Errorf("revise %d: %v", n, err)
+				break
+			}
+			if !ok {
+				break
+			}
+			last = n
+			if n == 10 {
+				close(revising)
+			}
+		}
+		if last < 10 {
+			close(revising)
+		}
+		lastAccepted <- last
+	}()
+	<-revising
+	handle, err := droid.Prompt(t.Context(), droids.Input{Content: []droids.InputContent{droids.TextInput{Text: "go"}}}, droids.PromptOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome, err := handle.Wait(t.Context()); err != nil || outcome.Status != droids.ExecutionCompleted {
+		t.Fatalf("outcome = %#v, %v", outcome, err)
+	}
+	last := <-lastAccepted
+	providers.mu.Lock()
+	var read []string
+	for _, message := range providers.requests[0].Messages {
+		if context, ok := message.(droids.ContextMessage); ok && context.BoundaryID == "update_race" {
+			for _, content := range context.Content[1:] {
+				read = append(read, content.(droids.TextInput).Text)
+			}
+		}
+	}
+	providers.mu.Unlock()
+	if want := fmt.Sprintf("revision %d", last); len(read) != 1 || read[0] != want {
+		t.Fatalf("model read %q, want %q", read, want)
+	}
+}
+
+func onlyText(content []droids.InputContent, want string) bool {
+	return len(content) == 1 && content[0] == droids.InputContent(droids.TextInput{Text: want})
+}

@@ -61,6 +61,7 @@ func (m *Manager) reloadTransitioning(ctx context.Context, sessionID string, loa
 		return ReloadResult{}, fmt.Errorf("build replacement runtime bundle for session %q: %w", sessionID, errnth)
 	}
 	attachInteractions(&replacement, sessionID, loaded.interactions)
+	m.attachResourceUpdates(&replacement, sessionID)
 	replacement.Tools = append(replacement.Tools, m.boundSessionTools(record, loaded.workspace)...)
 	if m.isClosed() {
 		return ReloadResult{}, ErrClosed

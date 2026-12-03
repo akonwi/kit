@@ -245,6 +245,11 @@ type Manager struct {
 	// progress by session.
 	transitioning map[string]int
 
+	// resourceUpdates counts MCP resource updates being recorded; none
+	// starts once resourceUpdatesClosed is set during shutdown.
+	resourceUpdatesMu     sync.Mutex
+	resourceUpdatesClosed bool
+	resourceUpdates       sync.WaitGroup
 	// follows tracks the goroutines that follow turns droids start from their
 	// queues; followClosed stops new ones once shutdown has closed the droids.
 	followMu     sync.Mutex
@@ -2410,6 +2415,7 @@ func (m *Manager) finishShutdown(runtimes []*runtime) {
 	m.runs.Wait()
 	m.bashRuns.Wait()
 	m.ops.Wait()
+	m.stopResourceUpdates()
 	m.cleanups.Wait()
 	// Queued prompts stay in their droids; their annotations are pinned again
 	// when a session reloads.
@@ -2562,6 +2568,7 @@ func (m *Manager) newDroid(ctx context.Context, record SessionRecord) (*runtime,
 		}
 	})
 	attachInteractions(&bundle, record.ID, interactions)
+	m.attachResourceUpdates(&bundle, record.ID)
 	bundle.Tools = append(bundle.Tools, m.boundSessionTools(record, workspace)...)
 	var store droids.Store
 	closeStore := func() error { return nil }

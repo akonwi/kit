@@ -173,6 +173,22 @@ struct SessionEventProjectionTests {
         #expect(state.session.messages.map(\.peer) == [PeerMessage(senderSessionID: sender, senderName: "Coordinator", text: "Run the tests.")])
     }
 
+    @Test func resourceUpdateEventsShowOneMarkerThatRevisionsReplace() throws {
+        var state = try SessionEventProjection(snapshot())
+        func created(_ uris: [String]) throws -> WireSessionEvent {
+            try event("boundary.created", [
+                "turnId": "", "boundaryId": "mcpupdate_1", "boundaryKind": "mcp_resource_updated", "boundarySource": "filesystem",
+                "createdAt": "2026-01-01T00:00:01Z",
+                "details": ["version": 1, "server": "filesystem", "uris": uris],
+                "content": [["kind": "text", "text": "[mcp_resource_updated from filesystem]"]],
+            ])
+        }
+        try state.apply(created(["file:///a.md"]))
+        try state.apply(created(["file:///a.md", "file:///b.md"]))
+        #expect(state.session.messages.map(\.id) == ["mcpupdate_1"])
+        #expect(state.session.messages.map(\.marker) == [.resourcesUpdated(server: "filesystem", uris: ["file:///a.md", "file:///b.md"], more: 0)])
+    }
+
     @Test func bashBoundaryEventShowsTheSettledCommandInPlaceOfItsRunningRow() throws {
         var state = try SessionEventProjection(session: SessionExcerpt(id: "s", title: "Test", sourceTitle: "Kit server", model: "m",
             thinking: "off", workspace: "tmp", date: "", messages: [

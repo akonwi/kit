@@ -92,10 +92,13 @@ struct Bash {
   toggle: fn(Str),
 }
 
-// Plugin-submitted messages. Clicking one's row expands or collapses it.
+// Context rows that open: plugin messages and updates to several MCP
+// resources. Clicking one's row expands or collapses it.
 struct Plugins {
-  // Turn IDs whose plugin message is expanded. A plugin message keeps its
-  // turn ID from the live event through the persisted transcript.
+  // Turn IDs whose plugin message is expanded, and boundary IDs whose
+  // resource update is. A plugin message keeps its turn ID, and a resource
+  // update its boundary ID, from the live event through the persisted
+  // transcript.
   expanded: [Str: Bool],
   toggle: fn(Str),
 }
@@ -623,6 +626,7 @@ private fn renders(message: transcript::Message) Bool {
     transcript::Role::bash => message.bash.is_some(),
     transcript::Role::plugin => message.text != "",
     transcript::Role::peer => message.peer.is_some(),
+    transcript::Role::resource_update => message.resource_update.is_some(),
     transcript::Role::other => false,
   }
 }
@@ -697,6 +701,12 @@ private fn entry_view(
     transcript::Role::peer => {
       match message.peer {
         sent => Maybe::new(peer_entry(themes, key, sent)),
+        _ => Maybe::new<cui::View>(),
+      }
+    },
+    transcript::Role::resource_update => {
+      match message.resource_update {
+        update => Maybe::new(resource_update_entry(themes, plugins, update)),
         _ => Maybe::new<cui::View>(),
       }
     },
@@ -1236,6 +1246,154 @@ fn peer_entry(themes: theme::Context, key: Str, sent: sessionbridge::Peer) cui::
       flex_shrink: 0.0,
       overflow: ui::Overflow::hidden,
     ),
+  )
+}
+
+// Resources an MCP server said changed: one quiet marker naming the server.
+// One resource is named on the row; several are counted, and the row opens
+// to list them beneath a left rule, as a plugin message opens.
+fn resource_update_entry(
+  themes: theme::Context,
+  plugins: Plugins,
+  update: sessionbridge::ResourceUpdate,
+) cui::View {
+  let colors = themes.current()
+  let lead = "↻ {update.Server} updated "
+  match update.Count() == 1 {
+    true => {
+      update_row(
+        [
+          fixed_text(lead, ui::text_style(foreground: colors.muted)),
+          update_text(colors, update.URIs.at(0).expect("a resource"), colors.foreground),
+        ],
+      )
+    },
+    false => updated_resources(themes, plugins, update, lead),
+  }
+}
+
+private fn updated_resources(
+  themes: theme::Context,
+  plugins: Plugins,
+  update: sessionbridge::ResourceUpdate,
+  lead: Str,
+) cui::View {
+  let colors = themes.current()
+  let muted = ui::text_style(foreground: colors.muted)
+  let id = update.BoundaryID
+  let expanded = plugins.expanded.get(id).or(false)
+  let toggle = plugins.toggle
+  let header = cui::box(
+    [
+      fixed_text(lead, muted),
+      fixed_text("{update.Count()} resources", ui::text_style(foreground: colors.foreground)),
+      fixed_text(
+        match expanded {
+          true => " ▾",
+          false => " ▸",
+        },
+        muted,
+      ),
+    ],
+    styles: ui::style(
+      height: ui::cells(1),
+      flex_direction: ui::FlexDirection::row,
+      flex_shrink: 0.0,
+    ),
+    on_mouse: fn(received: &mut cooper::MouseEvent, ctx: cui::Context) {
+      if received.event_type == cooper::MouseEventType::up and received.button == cooper::MouseButton::left {
+        toggle(id)
+        received.prevent_default()
+      }
+    },
+  )
+  match expanded {
+    false => header,
+    true => {
+      let listed = &mut List::new<cui::View>()
+      for uri in update.URIs {
+        listed.push(update_row([update_text(colors, uri, colors.foreground)]))
+      }
+      if update.More > 0 {
+        listed.push(update_row([update_text(colors, "and {update.More} more", colors.muted)]))
+      }
+      cui::box(
+        [
+          header,
+          cui::box(
+            [
+              // The rule spans the list without adding to its height.
+              cui::text(
+                strings::Repeat("│\n", 1023) + "│",
+                styles: ui::style(
+                  position: ui::Position::absolute,
+                  top: ui::cells(0),
+                  bottom: ui::cells(0),
+                  left: ui::cells(0),
+                  width: ui::cells(1),
+                  overflow: ui::Overflow::hidden,
+                ),
+                text_style: ui::text_style(foreground: colors.border),
+                wrap: ui::TextWrap::none,
+              ),
+              cui::box(
+                listed.*,
+                styles: ui::style(
+                  flex_direction: ui::FlexDirection::column,
+                  padding: ui::Edges{
+                    top: ui::cells(0),
+                    right: ui::cells(0),
+                    bottom: ui::cells(0),
+                    left: ui::cells(2),
+                  },
+                ),
+              ),
+            ],
+            styles: ui::style(
+              position: ui::Position::relative,
+              flex_direction: ui::FlexDirection::column,
+              flex_shrink: 0.0,
+              overflow: ui::Overflow::hidden,
+              margin: ui::Edges{
+                top: ui::cells(0),
+                right: ui::cells(0),
+                bottom: ui::cells(0),
+                left: ui::cells(2),
+              },
+            ),
+          ),
+        ],
+        styles: ui::style(flex_direction: ui::FlexDirection::column, flex_shrink: 0.0),
+      )
+    },
+  }
+}
+
+private fn update_row(children: [cui::View]) cui::View {
+  cui::box(
+    children,
+    styles: ui::style(
+      height: ui::cells(1),
+      flex_direction: ui::FlexDirection::row,
+      flex_shrink: 0.0,
+    ),
+  )
+}
+
+private fn fixed_text(value: Str, style: ui::TextStyle) cui::View {
+  cui::text(value, styles: ui::style(flex_shrink: 0.0), text_style: style, wrap: ui::TextWrap::none)
+}
+
+// Selectable text that ends in an ellipsis when the row cuts it.
+private fn update_text(colors: theme::Theme, value: Str, color: ui::Color) cui::View {
+  cui::text(
+    value,
+    styles: ui::style(flex_shrink: 1.0, min_width: ui::cells(0)),
+    text_style: ui::text_style(foreground: color),
+    wrap: ui::TextWrap::none,
+    overflow: ui::TextOverflow::ellipsis,
+    selectable: true,
+    selection_style: theme::selection_style(colors),
   )
 }
 

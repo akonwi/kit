@@ -942,6 +942,63 @@ func (d *Droid) Inform(ctx context.Context, message BoundaryMessage) error {
 	return nil
 }
 
+// ReviseBoundary replaces the content and details of the pending boundary
+// with message's ID, so that a source can fold later news into a boundary
+// the model hasn't read yet instead of adding another. The boundary keeps its
+// receipts, its acceptance time, and its place among pending boundaries; its
+// kind and source must not change. It reports false, changing nothing, when
+// no boundary with that ID is pending, because a turn has consumed it or it
+// was never informed.
+func (d *Droid) ReviseBoundary(ctx context.Context, message BoundaryMessage) (bool, error) {
+	if d == nil || d.sdk == nil {
+		return false, fmt.Errorf("droids: ReviseBoundary requires a droid opened with droids.Spawn")
+	}
+	if message.ID == "" {
+		return false, fmt.Errorf("droids: ReviseBoundary requires a boundary id")
+	}
+	if len(message.ReceiptIDs) > 0 {
+		return false, fmt.Errorf("droids: ReviseBoundary cannot change a boundary's receipts")
+	}
+	wire, err := boundaryToWire(message)
+	if err != nil {
+		return false, err
+	}
+	rt := d.sdk
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if rt.closed {
+		return false, ErrClosed
+	}
+	if err := contextError(ctx); err != nil {
+		return false, err
+	}
+	index := -1
+	for i, pending := range rt.state.PendingBoundaries {
+		if pending.Message.ID == message.ID {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return false, nil
+	}
+	current := rt.state.PendingBoundaries[index].Message
+	if current.Kind != wire.Kind || current.Source != wire.Source {
+		return false, fmt.Errorf("droids: ReviseBoundary cannot change a boundary's kind or source")
+	}
+	wire.ReceiptIDs = append([]string(nil), current.ReceiptIDs...)
+	before := rt.state.PendingBoundaries
+	revised := append([]durableBoundary(nil), before...)
+	revised[index].Message = wire
+	rt.state.PendingBoundaries = revised
+	event, _ := lifecycleEvent("boundary.revised", rt.state.TurnID, rt.state.AttemptID, map[string]any{"id": message.ID, "kind": message.Kind, "source": message.Source})
+	if err := rt.commitLocked(ctx, nil, []EncodedDurableEvent{event}); err != nil {
+		rt.state.PendingBoundaries = before
+		return false, err
+	}
+	return true, nil
+}
+
 // BoundaryReceived reports whether an idempotency receipt is durable.
 func (d *Droid) BoundaryReceived(ctx context.Context, id string) (bool, error) {
 	if d == nil || d.sdk == nil {

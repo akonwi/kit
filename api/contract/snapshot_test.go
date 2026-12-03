@@ -341,6 +341,37 @@ func TestSessionSnapshotValidatesPluginMessageDetails(t *testing.T) {
 	}
 }
 
+func TestSessionSnapshotValidatesMCPResourceUpdateDetails(t *testing.T) {
+	message := TranscriptMessage{
+		ID:   "mcpupdate_1",
+		Role: "context", BoundaryID: "mcpupdate_1", BoundaryKind: MCPResourceUpdatedBoundaryKind, BoundarySource: "filesystem",
+		Content: []TranscriptContent{TextBlock("The filesystem MCP server says these subscribed resources changed:")},
+		Details: json.RawMessage(`{"version":1,"server":"filesystem","uris":["file:///a.md"],"more":2}`), CreatedAt: "2026-01-01T00:00:03Z",
+	}
+	snapshot := validTranscriptSnapshot()
+	snapshot.Messages = append(snapshot.Messages, message)
+	if err := snapshot.Validate(); err != nil {
+		t.Fatalf("Validate() rejected a resource update: %v", err)
+	}
+	for name, details := range map[string]string{
+		"wrong version":    `{"version":2,"server":"filesystem","uris":["file:///a.md"]}`,
+		"another server":   `{"version":1,"server":"github","uris":["file:///a.md"]}`,
+		"no resources":     `{"version":1,"server":"filesystem","uris":[]}`,
+		"control in a uri": `{"version":1,"server":"filesystem","uris":["file:///a\n.md"]}`,
+		"negative more":    `{"version":1,"server":"filesystem","uris":["file:///a.md"],"more":-1}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			invalid := validTranscriptSnapshot()
+			candidate := message
+			candidate.Details = json.RawMessage(details)
+			invalid.Messages = append(invalid.Messages, candidate)
+			if err := invalid.Validate(); err == nil {
+				t.Fatalf("Validate() accepted resource update details %s", details)
+			}
+		})
+	}
+}
+
 func TestTranscriptValidationAcceptsLargeMessages(t *testing.T) {
 	t.Parallel()
 	large := strings.Repeat("x", 9<<20)

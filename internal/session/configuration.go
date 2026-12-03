@@ -232,6 +232,7 @@ func (m *Manager) ConfigureSession(ctx context.Context, sessionID string, input 
 		return ConfigureSessionResult{}, fmt.Errorf("build replacement runtime bundle for session %q: %w", sessionID, err)
 	}
 	attachInteractions(&replacement, sessionID, loaded.interactions)
+	m.attachResourceUpdates(&replacement, sessionID)
 	replacement.Tools = append(replacement.Tools, m.boundSessionTools(targetRecord, loaded.workspace)...)
 	nextEvents, err := newEventLog()
 	if err != nil {
