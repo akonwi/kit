@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Put Kit Server in an app bundle at Contents/Helpers/Server.kit (ADR 0076),
-# signed ad hoc with the hardened runtime; package_app.sh signs it again with
-# Kit's Developer ID.
+# Put Kit Server in an app bundle at Contents/Helpers/Server.kit (ADR 0076).
+# A release's Kit Server is the one it published, signed with Kit's Developer
+# ID and notarized (ADR 0079); otherwise it is made from kit and signed ad hoc
+# with the hardened runtime, and package_app.sh signs it with Kit's
+# Developer ID.
 #
 #   include_kit.sh --release APP COMMIT BUILD
 #     The published CLI release: the newest vX.Y.Z tag merged into COMMIT,
 #     downloaded from its GitHub release and checked against the asset digest
-#     GitHub reports. Fails when offline or when the asset is missing.
+#     GitHub reports: its Kit Server, else its kit. Fails when offline or
+#     when the release has neither.
 #   include_kit.sh --channel APP NAME BUILD
 #     kit built from this checkout for channel NAME, which installs only in
 #     that channel's Kit home.
@@ -63,13 +66,16 @@ case "$mode" in
   if [[ "$app_protocol" != "$kit_protocol" ]]; then
     refuse "$tag speaks session protocol $kit_protocol, but the app speaks $app_protocol; release the CLI first"
   fi
-  asset="kit_${tag}_darwin_arm64.tar.gz"
   auth=()
   [[ -z "${GH_TOKEN:-}" ]] || auth=(-H "Authorization: Bearer $GH_TOKEN")
-  curl -fsSL --retry 3 "${auth[@]}" -H 'Accept: application/vnd.github+json' \
+  curl -fsSL --retry 3 "${auth[@]+"${auth[@]}"}" -H 'Accept: application/vnd.github+json' \
     "https://api.github.com/repos/$ASSET_REPO/releases/tags/$tag" -o "$work/release.json" ||
     { echo "Couldn't read the $tag release from GitHub" >&2; exit 1; }
-  found="$(python3 - "$work/release.json" "$tag" "$asset" <<'PY'
+  # download NAME downloads the release's asset NAME into $work, checked
+  # against the digest GitHub reports, and fails when it has none.
+  download() {
+    local found url digest
+    found="$(python3 - "$work/release.json" "$tag" "$1" <<'PY'
 import json, re, sys
 release = json.load(open(sys.argv[1]))
 tag, name = sys.argv[2], sys.argv[3]
@@ -83,13 +89,36 @@ if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
     sys.exit(f"GitHub reports no sha256 digest for {name}")
 print(assets[0]["browser_download_url"], digest.removeprefix("sha256:"))
 PY
-  )" || exit 1
-  read -r url digest <<<"$found"
-  curl -fsSL --retry 3 "$url" -o "$work/$asset" || { echo "Couldn't download $asset" >&2; exit 1; }
-  [[ "$(shasum -a 256 "$work/$asset" | awk '{print $1}')" == "$digest" ]] ||
-    { echo "$asset doesn't match the digest GitHub reports" >&2; exit 1; }
-  [[ "$(tar -tzf "$work/$asset")" == kit ]] || { echo "$asset holds more than kit" >&2; exit 1; }
-  tar -xzf "$work/$asset" -C "$work" kit
+    )" || return 1
+    read -r url digest <<<"$found"
+    curl -fsSL --retry 3 "$url" -o "$work/$1" || { echo "Couldn't download $1" >&2; return 1; }
+    [[ "$(shasum -a 256 "$work/$1" | awk '{print $1}')" == "$digest" ]] ||
+      { echo "$1 doesn't match the digest GitHub reports" >&2; return 1; }
+  }
+  # The release's own Kit Server, signed and notarized when the CLI release
+  # published it (ADR 0079), so the app includes what Kit for Mac installs
+  # on its own. A release from before those has only its tarball, which
+  # package_app.sh signs.
+  signed_zip="kit-server_${tag}_darwin_arm64.zip"
+  if python3 -c 'import json, sys; sys.exit(not any(a.get("name") == sys.argv[2] for a in json.load(open(sys.argv[1])).get("assets", [])))' \
+      "$work/release.json" "$signed_zip"; then
+    download "$signed_zip" || exit 1
+    "$APP_ROOT/script/check_server_archive.sh" "$work/$signed_zip"
+    mkdir "$work/unpacked"
+    ditto -x -k "$work/$signed_zip" "$work/unpacked"
+    signed="$work/unpacked/Kit Server.app"
+    "$APP_ROOT/script/sign_server.sh" --check "$signed" >/dev/null
+    xcrun stapler validate "$signed" >/dev/null
+    plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$signed/Contents/Info.plist" 2>/dev/null; }
+    [[ "$(plist CFBundleShortVersionString)" == "$version" && "$(plist KitSourceCommit)" == "$tag_commit" &&
+       "$(plist KitSessionProtocol)" == "$kit_protocol" && -z "$(plist KitChannel)" ]] ||
+      { echo "$signed_zip doesn't carry Kit $version ($tag_commit), protocol $kit_protocol" >&2; exit 1; }
+  else
+    tarball="kit_${tag}_darwin_arm64.tar.gz"
+    download "$tarball" || exit 1
+    [[ "$(tar -tzf "$work/$tarball")" == kit ]] || { echo "$tarball holds more than kit" >&2; exit 1; }
+    tar -xzf "$work/$tarball" -C "$work" kit
+  fi
   expected="kit $version ($tag_commit)"
   channel=""
   ;;
@@ -108,7 +137,11 @@ esac
 
 rm -rf "$server"
 mkdir -p "$(dirname "$server")"
-"$APP_ROOT/script/make_server_bundle.sh" "$work/kit" "$server" "$version" "$tag_commit" "$build" "$kit_protocol" ${channel:+"$channel"}
+if [[ -n "${signed:-}" ]]; then
+  ditto "$signed" "$server"
+else
+  "$APP_ROOT/script/make_server_bundle.sh" "$work/kit" "$server" "$version" "$tag_commit" "$build" "$kit_protocol" ${channel:+"$channel"}
+fi
 # The included kit is the build it claims to be, before anything trusts it.
 "$APP_ROOT/script/check_included_kit.sh" "$app" "$expected"
 /usr/libexec/PlistBuddy -c "Delete :KitServerVersion" "$app/Contents/Info.plist" >/dev/null 2>&1 || true
