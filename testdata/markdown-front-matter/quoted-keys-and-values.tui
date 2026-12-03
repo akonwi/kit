@@ -1,0 +1,12 @@
+drawn 48
+ quoted key    a "quoted" value        with a
+ mmmmmm mmm
+               tab
+ single        it's single # not a comment
+ mmmmmm
+ colon         a: b
+ mmmmm
+ url           https://example.com/a#b
+ mmm
+ spaced title  kept
+ mmmmmm mmmmm

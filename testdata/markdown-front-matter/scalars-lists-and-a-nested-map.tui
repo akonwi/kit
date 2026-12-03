@@ -1,0 +1,22 @@
+drawn 48
+ title    Front matter in file previews
+ mmmmm
+ status   draft
+ mmmmmm
+ tags     markdown, preview, yaml
+ mmmm
+ updated  2026-11-21
+ mmmmmmm
+ summary  Show a document's YAML front matter
+ mmmmmmm
+          as a compact table of properties
+          above it, on the Mac, iPhone and
+          terminal clients.
+ author   name: Akonwi
+ mmmmmm
+          handle: akonwi
+
+Front matter in file previews
+
+Kit's file previews render Markdown as the
+transcript does.

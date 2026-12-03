@@ -1,0 +1,9 @@
+drawn 48
+ literal  First line
+ mmmmmmm
+            indented line
+
+          After a blank line
+ folded   These lines fold into one,
+ mmmmmm
+          then a break.

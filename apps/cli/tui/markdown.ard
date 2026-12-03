@@ -330,6 +330,7 @@ fn block_texts(document: parser::Document, index: Int, fence_open: Bool) [Str] {
         block.Kind == parser::BlockCode and diff_fence::is_diff(block.Language) => [],
         block.Kind == parser::BlockCode => [code::shown_source(block.Language, "", block.Code)],
         block.Kind == parser::BlockRule => [],
+        block.Kind == parser::BlockFrontMatter => front_matter_texts(block),
         block.Kind == parser::BlockTable => {
           let columns = table_layout(block).columns
           let texts = &mut List::new<Str>()
@@ -369,6 +370,7 @@ private fn document_text(document: parser::Document) Str {
     match {
       block.Kind == parser::BlockCode => blocks.push(block.Code),
       block.Kind == parser::BlockRule => blocks.push("────────"),
+      block.Kind == parser::BlockFrontMatter => blocks.push(front_matter_text(block)),
       block.Kind == parser::BlockTable => {
         for row in block.Rows {
           blocks.push(row_text(row))
@@ -432,6 +434,9 @@ private fn inline_runs(source: Str, document: parser::Document) [parser::Run] {
     match {
       block.Kind == parser::BlockCode => runs.push(parser::Run{Text: block.Code, Code: true}),
       block.Kind == parser::BlockRule => runs.push(parser::Run{Text: source}),
+      block.Kind == parser::BlockFrontMatter => {
+        runs.push(parser::Run{Text: one_line(front_matter_text(block))})
+      },
       block.Kind == parser::BlockTable => {
         mut row_index = 0
         for row in block.Rows {
@@ -549,6 +554,7 @@ private fn render_block(
       )
     },
     block.Kind == parser::BlockRule => cui::divider(styles: ui::style(border_color: colors.border)),
+    block.Kind == parser::BlockFrontMatter => front_matter_view(colors, base, semantic, block, marks),
     block.Kind == parser::BlockTable => {
       table_view(colors, "{id}:{block_index}", base, semantic, block, marks)
     },
@@ -716,6 +722,124 @@ private struct TableLayout {
   width: Int,
   height: Int,
   tsv: Str,
+}
+
+// The text a front matter property's value shows: a list's items joined
+// with commas, or the text or YAML lines as they are.
+fn property_value(property: parser::Property) Str {
+  match property.Kind == parser::PropertyList {
+    true => strings::Join(property.Values, ", "),
+    false => property.Values.at(0).or(""),
+  }
+}
+
+// The texts a file's front matter shows, which find searches: each key,
+// then its value.
+private fn front_matter_texts(block: parser::Block) [Str] {
+  let texts = &mut List::new<Str>()
+  for property in block.Properties {
+    texts.push(property.Key)
+    texts.push(property_value(property))
+  }
+  texts.*
+}
+
+// A file's front matter as plain text, a `key: value` line for each property.
+private fn front_matter_text(block: parser::Block) Str {
+  let lines = &mut List::new<Str>()
+  for property in block.Properties {
+    lines.push("{property.Key}: {property_value(property)}")
+  }
+  strings::Join(lines, "\n")
+}
+
+// The widest a front matter key's column grows, as a share of the block.
+let front_matter_key_share = 33.0
+
+// A file's front matter, read as properties, on the code block's fill: each
+// key, muted, in a column as wide as the longest key but no wider than a
+// third of the block, then two cells, then its value, wrapping under
+// itself. `marks[i]` draws find matches over the `i`th text
+// `front_matter_texts` lists.
+private fn front_matter_view(
+  colors: theme::Theme,
+  base: ui::TextStyle,
+  semantic: Bool,
+  block: parser::Block,
+  marks: [[file_find::Mark]],
+) cui::View {
+  mut base = base
+  let fill = &mut base
+  fill.background = Maybe::new(colors.surface)
+  let value_style = fill.*
+  let muted = &mut base
+  muted.background = Maybe::new(colors.surface)
+  muted.foreground = Maybe::new(colors.muted)
+  let key_style = muted.*
+  mut key_width = 1
+  for property in block.Properties {
+    key_width = maximum(key_width, ui::text_width(property.Key))
+  }
+  let rows = &mut List::new<cui::View>()
+  mut index = 0
+  for property in block.Properties {
+    rows.push(
+      cui::box(
+        [
+          cui::text(
+            ui::styled_text(
+              markdown_spans(
+                colors,
+                semantic,
+                [parser::Run{Text: property.Key}],
+                false,
+                marks.at(index * 2).or([]),
+              ),
+            ),
+            styles: ui::style(
+              width: ui::cells(key_width),
+              max_width: ui::percent(front_matter_key_share),
+              flex_shrink: 0.0,
+            ),
+            text_style: key_style,
+            selectable: true,
+            selection_style: theme::selection_style(colors),
+          ),
+          cui::box([], styles: ui::style(width: ui::cells(2), flex_shrink: 0.0)),
+          cui::text(
+            ui::styled_text(
+              markdown_spans(
+                colors,
+                semantic,
+                [parser::Run{Text: property_value(property)}],
+                false,
+                marks.at(index * 2 + 1).or([]),
+              ),
+            ),
+            styles: ui::style(flex_grow: 1.0, flex_shrink: 1.0, min_width: ui::cells(0)),
+            text_style: value_style,
+            selectable: true,
+            selection_style: theme::selection_style(colors),
+          ),
+        ],
+        styles: ui::style(flex_direction: ui::FlexDirection::row),
+      ),
+    )
+    index =+ 1
+  }
+  cui::box(
+    rows.*,
+    styles: ui::style(
+      flex_direction: ui::FlexDirection::column,
+      background: Maybe::new(colors.surface),
+      padding: ui::Edges{
+        top: ui::cells(0),
+        right: ui::cells(1),
+        bottom: ui::cells(0),
+        left: ui::cells(1),
+      },
+    ),
+  )
 }
 
 private fn table_text(runs: [parser::Run]) Str {

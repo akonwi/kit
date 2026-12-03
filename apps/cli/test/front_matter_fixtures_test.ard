@@ -1,0 +1,163 @@
+use ard/testing
+
+use go:bytes
+use cooper
+use cooper/cui
+use cooper/testing as headless
+use cooper/ui
+use kit/tui/file_find
+use kit/tui/markdown
+use kit/tui/theme
+use go:os
+use go:path/filepath
+use go:sort
+use go:strings
+
+// The shared front matter fixtures in `testdata/markdown-front-matter`: each
+// `.md` file and, in the matching `.tui`, the File tab preview this client
+// draws of it in a narrow pane, with the cells drawn in the muted color
+// marked under each row. The Go reader's records of the same files are in
+// the `.txt` files. Set KIT_UPDATE_FRONT_MATTER_FIXTURES=1 to write what
+// this client draws.
+
+let fixtures = "../../testdata/markdown-front-matter"
+
+// The width a preview is drawn at in a fixture, narrow enough that a long
+// value wraps.
+let preview_width = 48
+
+let preview_height = 40
+
+// A file's preview, its blocks drawn as a File tab draws them, as rows of
+// text with trailing spaces and the blank rows below removed, each followed
+// by a row marking its muted cells with `m`.
+fn drawn(source: Str) Str {
+  let terminal = headless::new(preview_width, preview_height)
+  defer terminal.destroy()
+  let app = cooper::App{context: terminal.context, root: terminal.root}
+  let themes = theme::context(theme::store(theme::system()))
+  let document = markdown::parse_file(source)
+  let fence_open = markdown::ends_inside_fence(source)
+  let blocks = &mut List::new<cui::View>()
+  mut index = 0
+  for block in document.Blocks {
+    blocks.push(
+      markdown::document_block(
+        themes,
+        "fixture",
+        ui::text_style(),
+        document,
+        index,
+        fence_open,
+        Maybe::new<[[file_find::Mark]]>(),
+      ),
+    )
+    index =+ 1
+  }
+  let renderer = cui::mount(
+    app,
+    cui::box(
+      blocks.*,
+      styles: ui::style(flex_direction: ui::FlexDirection::column, width: ui::cells(preview_width)),
+    ),
+  )
+  defer renderer.destroy()
+  terminal.flush()
+  let frame = terminal.frame()
+  let muted = themes.current().muted
+  let rows = &mut List::new<Str>()
+  mut y = 0
+  while y < preview_height {
+    let cells = &mut List::new<Str>()
+    let marks = &mut List::new<Str>()
+    mut x = 0
+    while x < preview_width {
+      let cell = frame.cell(x, y).expect("cell")
+      cells.push(cell.grapheme)
+      let is_muted = match cell.style.foreground {
+        color => {
+          cell.grapheme != " " and color.red == muted.red and color.green == muted.green and color.blue == muted.blue
+        },
+        _ => false,
+      }
+      marks.push(
+        match is_muted {
+          true => "m",
+          false => " ",
+        },
+      )
+      x =+ 1
+    }
+    rows.push(strings::TrimRight(strings::Join(cells, ""), " "))
+    rows.push(strings::TrimRight(strings::Join(marks, ""), " "))
+    y =+ 1
+  }
+  // The rows up to the last one with anything in it, without mark rows
+  // that mark nothing.
+  mut count = 0
+  mut row_index = 0
+  for row in rows {
+    row_index =+ 1
+    if row != "" {
+      count = row_index
+    }
+  }
+  let kept = &mut List::new<Str>()
+  row_index = 0
+  for row in rows {
+    if row_index < count and (row_index % 2 == 0 or row != "") {
+      kept.push(row)
+    }
+    row_index =+ 1
+  }
+  "drawn {preview_width}\n{strings::Join(kept, "\n")}\n"
+}
+
+private fn read(path: Str) Str!Str {
+  match os::ReadFile(path) {
+    ok(content) => Result::ok(bytes::NewBuffer(content).String()),
+    err(failure) => Result::err("{path}: {failure.error()}"),
+  }
+}
+
+private fn write(path: Str, content: Str) Void!Str {
+  match os::Create(path) {
+    ok(file) => {
+      let written = file.WriteString(content)
+      let closed = file.Close()
+      match {
+        written.is_err() => Result::err("{path}: couldn't write"),
+        closed.is_err() => Result::err("{path}: couldn't close"),
+        _ => Result::ok(()),
+      }
+    },
+    err(failure) => Result::err("{path}: {failure.error()}"),
+  }
+}
+
+test fn the_preview_draws_each_shared_front_matter_fixture() Void!Str {
+  let update = os::Getenv("KIT_UPDATE_FRONT_MATTER_FIXTURES") == "1"
+  mut found = filepath::Glob(filepath::Join(fixtures, "*.md")).or([])
+  let sources = &mut found
+  sort::Strings(sources)
+  try testing::assert(sources.size() > 0, "no fixtures in {fixtures}")
+  let failures = &mut List::new<Str>()
+  for path in sources {
+    let source = try read(path)
+    let want_path = strings::TrimSuffix(path, ".md") + ".tui"
+    let got = drawn(source)
+    match update {
+      true => try write(want_path, got),
+      false => {
+        let want = read(want_path).or("(missing)\n")
+        if got != want {
+          failures.push("{filepath::Base(path)}:\ngot:\n{got}want:\n{want}")
+        }
+      },
+    }
+  }
+  testing::assert(
+    failures.size() == 0,
+    "{failures.size()} fixtures differ; regenerate with KIT_UPDATE_FRONT_MATTER_FIXTURES=1 after reviewing:\n{strings::Join(failures, "\n")}",
+  )
+}

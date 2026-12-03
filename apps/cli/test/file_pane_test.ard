@@ -968,6 +968,92 @@ test fn the_preview_annotates_a_hovered_block() Void!Str {
   )
 }
 
+let planned = "---\ntitle: Plan\ntags: [one, two]\n---\n# Plan\n\nShip it.\n"
+
+test fn a_markdown_file_shows_its_front_matter_as_properties() Void!Str {
+  let shown = show_file(48, 9, "PLAN.md", planned, 0)
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  try expect_rows(
+    rows(shown.terminal),
+    [
+      " PLAN.md              7 lines · 54 B   Preview",
+      "────────────────────────────────────────────────",
+      "                                               ┃",
+      "    title  Plan                                ┃",
+      "    tags   one, two                            ┃",
+      "                                               ┃",
+      "   Plan                                        ┃",
+      "                                               ┃",
+      "   Ship it.                                    │",
+    ],
+  )
+  let colors = theme::system()
+  let key = shown.terminal.frame().cell(4, 3).expect("a key")
+  try testing::assert(
+    same_color(key.style.foreground, colors.muted) and same_color(key.style.background, colors.surface),
+    "a key is muted on the code block's fill",
+  )
+  let value = shown.terminal.frame().cell(11, 4).expect("a value")
+  try testing::assert(
+    same_color(value.style.foreground, colors.foreground) and same_color(value.style.background, colors.surface),
+    "a value reads as text on the fill",
+  )
+  let edge = shown.terminal.frame().cell(3, 3).expect("the fill's edge")
+  try testing::assert(
+    same_color(edge.style.background, colors.surface),
+    "the fill takes a cell either side",
+  )
+  let heading = shown.terminal.frame().cell(3, 6).expect("the heading")
+  testing::assert(heading.style.bold, "the document starts after the front matter")
+}
+
+test fn the_preview_annotates_front_matter_as_one_block() Void!Str {
+  let recorded = calls()
+  let shown = annotated_file(
+    48,
+    12,
+    "PLAN.md",
+    planned,
+    [plan_note(1, 5, 5, "why now?")],
+    recorded,
+    "",
+  )
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  shown.terminal.mouse_move(10, 4)
+  shown.terminal.flush()
+  // The note on the line after the closing fence stays with the heading there.
+  try expect_rows(
+    rows(shown.terminal),
+    [
+      " PLAN.md              7 lines · 54 B   Preview",
+      "────────────────────────────────────────────────",
+      "",
+      " +  title  Plan",
+      "    tags   one, two",
+      "",
+      "   Plan",
+      " ×  🗨️ why now?",
+      "",
+      "   Ship it.",
+      "",
+      "",
+    ],
+  )
+  shown.terminal.click(1, 3)
+  shown.terminal.flush()
+  typed(shown.terminal, "rename")
+  press(shown.terminal, "return")
+  wait_until(shown.terminal, fn() Bool {
+    recorded.saved.size() > 0
+  })
+  testing::assert(
+    recorded.saved.at(0).or("") == "create workspace_a PLAN.md@rev-1 1-4: rename",
+    "the note covers the front matter through its closing fence: {recorded.saved.at(0).or("")}",
+  )
+}
+
 test fn dragging_down_the_preview_gutter_annotates_the_blocks_it_crosses() Void!Str {
   let recorded = calls()
   let shown = annotated_file(48, 14, "PLAN.md", plan, [], recorded, "")

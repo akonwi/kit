@@ -1,0 +1,13 @@
+drawn 48
+ flow      a, b, c, d
+ mmmm
+ empty
+ mmmmm
+ block     one, two
+ mmmmm
+ indented  three, four
+ mmmmmmmm
+ people    - name: Ada
+ mmmmmm
+             role: author
+           - name: Grace

@@ -642,3 +642,39 @@ test fn rendered_markdown_tints_its_text_code_and_cells() Void!Str {
     "from the heading's: {fills(shown.terminal, 4, 0, 2, colors.primary_text)}",
   )
 }
+
+let planned = "---\ntitle: Handler\nowner: the handler team\n---\n\nThe handler runs.\n"
+
+test fn rendered_markdown_finds_in_front_matter_keys_and_values() Void!Str {
+  let shown = show(56, 9, "PLAN.md", planned)
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  open_find(shown)
+  typed(shown.terminal, "handler")
+  try expect_rows(
+    rows(shown.terminal),
+    [
+      " PLAN.md                      6 lines · 66 B   Preview",
+      " Find  handler                 1 of 3  Aa   ab   ‹ ›  ×",
+      "────────────────────────────────────────────────────────",
+      "",
+      "    title  Handler",
+      "    owner  the handler team",
+      "",
+      "   The handler runs.",
+      "",
+    ],
+  )
+  try testing::assert(
+    marks(shown.terminal, 4, 10, 18) == ".#######.",
+    "the title's value holds the current match: {marks(shown.terminal, 4, 10, 18)}",
+  )
+  try testing::assert(
+    marks(shown.terminal, 5, 14, 22) == ".=======.",
+    "the owner's is tinted: {marks(shown.terminal, 5, 14, 22)}",
+  )
+  testing::assert(
+    marks(shown.terminal, 7, 6, 14) == ".=======.",
+    "and so is the paragraph's: {marks(shown.terminal, 7, 6, 14)}",
+  )
+}
