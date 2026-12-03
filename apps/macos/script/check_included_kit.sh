@@ -19,7 +19,8 @@ kit="$server/Contents/MacOS/kit"
   { echo "Server.kit isn't Kit Server" >&2; exit 1; }
 while IFS= read -r -d '' entry; do
   case "${entry#"$server"/}" in
-  Contents/Info.plist | Contents/MacOS/kit | Contents/_CodeSignature/CodeResources) ;;
+  # Contents/CodeResources is the notarization ticket stapler adds.
+  Contents/Info.plist | Contents/MacOS/kit | Contents/_CodeSignature/CodeResources | Contents/CodeResources) ;;
   *) echo "Unexpected file in Server.kit: ${entry#"$server"/}" >&2; exit 1 ;;
   esac
 done < <(find "$server" -type f -print0)
@@ -58,6 +59,10 @@ fi
 "$run" server --help >/dev/null
 
 if [[ -n "$protocol" ]]; then
+  # The protocol the bundle claims, which installers trust once it verifies
+  # (ADR 0079), is the one its server speaks.
+  claimed="$(/usr/libexec/PlistBuddy -c 'Print :KitSessionProtocol' "$server/Contents/Info.plist" 2>/dev/null || true)"
+  [[ "$claimed" == "$protocol" ]] || { echo "Server.kit claims session protocol ${claimed:-none}; want $protocol" >&2; exit 1; }
   "$run" server run --listen 127.0.0.1:0 >"$scratch/server.log" 2>&1 &
   pid=$!
   status=""

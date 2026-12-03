@@ -141,7 +141,33 @@ Kit's command line and server); see `apps/cli/README.md`. A release candidate
    ```
    Platforms: `darwin_arm64`, `darwin_amd64`, `linux_arm64`, `linux_amd64`.
 
-7. Update `../homebrew-tap/Formula/kit.rb` using downloaded release assets and
+7. Publish the release's **Kit Server**, which Kit for Mac installs and
+   includes ([ADR 0079](../../../docs/adrs/0079-update-kit-server-independently-of-kit-for-mac.md)).
+   On the operator's Mac, from a clean checkout at the tag, with the
+   Developer ID identity in the keychain and the `kit` notarytool profile
+   (see the `apple-developer-credentials` skill; never print a key):
+   ```sh
+   KIT_DEVELOPER_ID_APPLICATION='Developer ID Application: Akonwi Ngoh (M7B73F53MK)' \
+     KIT_NOTARY_KEYCHAIN_PROFILE=kit \
+     apps/macos/script/package_server.sh vX.Y.Z --upload
+   ```
+   It downloads the published `kit_vX.Y.Z_darwin_arm64.tar.gz`, checks
+   GitHub's digest, refuses a tag that isn't above every earlier release or
+   whose session protocol is lower than theirs, wraps `kit` as `Kit
+   Server.app`, signs it with the hardened runtime and Kit Server's
+   entitlements, checks it serves the release's protocol in a temporary Kit
+   home, notarizes and staples it, checks Gatekeeper on it and on a
+   quarantined copy, and uploads `kit-server_vX.Y.Z_darwin_arm64.zip`. Without
+   `--upload` it only writes `apps/macos/dist/servers/`. Uploading needs the
+   release's authorization; it refuses to replace an asset the release
+   already has. Confirm the asset and its digest:
+   ```sh
+   gh release view vX.Y.Z --json assets --jq '.assets[] | select(.name | startswith("kit-server_")) | .name + " " + .digest'
+   ```
+   A release without its Kit Server still installs everywhere else; Kit for
+   Mac takes the next release that has one.
+
+8. Update `../homebrew-tap/Formula/kit.rb` using downloaded release assets and
    their SHA-256 hashes. Update version, all four URLs/hashes, install logic
    (the archive now contains only `kit`, no `runtime`), OS requirements, and
    the version test. Keep the Apple Silicon caveat from
@@ -155,8 +181,9 @@ Kit's command line and server); see `apps/cli/README.md`. A release candidate
    report any unverified distribution behavior without treating open issues
    as release gates.
 
-8. Report the version, validation results and platform limits, release commit,
-   tag, GitHub release URL, and Homebrew tap commit. Never imply a local dry run
+9. Report the version, validation results and platform limits, release commit,
+   tag, GitHub release URL, the Kit Server asset and its digest, and Homebrew
+   tap commit. Never imply a local dry run
    published a release or verified other platforms.
 
 ### Release candidates
@@ -166,7 +193,9 @@ it. Tag it `vX.Y.Z-rc.N` (the workflow rejects other prerelease forms), with
 notes in `docs/releases/vX.Y.Z-rc.N.md` that say what the candidate tests and
 how to try it. The workflow publishes it as a GitHub **prerelease**, so it never
 becomes the latest release that in-app release history and the OpenAPI
-compatibility gate read. Do not update the Homebrew formula for a candidate.
+compatibility gate read. Publish its Kit Server with `package_server.sh
+vX.Y.Z-rc.N --upload` as for a release; the script checks the candidate is a
+prerelease. Do not update the Homebrew formula for a candidate.
 
 Client/server compatibility depends only on the session protocol
 (`internal/clienttransport`), so a candidate that keeps the stable
@@ -257,7 +286,9 @@ and every archive are signed with Kit's update key,
 3. Verify generated OpenAPI code (`apps/apple/KitShared/script/generate_openapi.sh --check`), shell syntax (`bash -n apps/macos/script/build_and_run.sh
    apps/macos/script/package_app.sh apps/macos/script/make_appcast.sh`),
    `git diff --check`, the feed tooling's own test
-   (`apps/macos/script/test_update_feed.sh`, throwaway keys only), and the
+   (`apps/macos/script/test_update_feed.sh`, throwaway keys only), the Kit
+   Server packaging test (`apps/macos/script/test_server_packaging.sh`, no
+   keys), and the
    full macOS suite from `apps/macos`:
    ```sh
    xcodebuild -scheme Kit -destination 'platform=macOS' \

@@ -91,7 +91,7 @@ PY
   [[ "$(tar -tzf "$work/$asset")" == kit ]] || { echo "$asset holds more than kit" >&2; exit 1; }
   tar -xzf "$work/$asset" -C "$work" kit
   expected="kit $version ($tag_commit)"
-  channel_entry=""
+  channel=""
   ;;
 --channel)
   channel="$3"
@@ -101,48 +101,14 @@ PY
   (cd "$REPO/apps/cli" && ard deps fetch >/dev/null &&
     CGO_ENABLED=1 ard build main.ard --define channel="$channel" --define commit="$tag_commit" --out "$work/kit")
   expected="kit dev ($tag_commit)"
-  channel_entry="<key>KitChannel</key><string>$channel</string>"
+  kit_protocol="$(python3 -c 'import json, sys; print(int(json.load(open(sys.argv[1]))["info"]["version"]))' "$REPO/api/kit-session.openapi.json")"
   ;;
 *) usage ;;
 esac
 
-[[ "$(file -b "$work/kit")" == "Mach-O 64-bit executable arm64" ]] || { echo "kit isn't an arm64 executable" >&2; exit 1; }
 rm -rf "$server"
-mkdir -p "$server/Contents/MacOS"
-cp "$work/kit" "$server/Contents/MacOS/kit"
-chmod 755 "$server/Contents/MacOS/kit"
-cat > "$server/Contents/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>kit</string>
-<key>CFBundleIdentifier</key><string>com.akonwi.kit.server</string>
-<key>CFBundleName</key><string>Kit Server</string>
-<key>CFBundleDisplayName</key><string>Kit Server</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>$build</string>
-<key>KitSourceCommit</key><string>$tag_commit</string>
-$channel_entry
-<key>LSUIElement</key><true/>
-<key>LSMinimumSystemVersion</key><string>15.0</string>
-<key>NSAppleEventsUsageDescription</key><string>A program running in a Kit session wants to use AppleScript to control other apps.</string>
-<key>NSBluetoothAlwaysUsageDescription</key><string>A program running in a Kit session wants to use Bluetooth.</string>
-<key>NSCalendarsUsageDescription</key><string>A program running in a Kit session wants to access your calendars.</string>
-<key>NSCalendarsFullAccessUsageDescription</key><string>A program running in a Kit session wants to access your calendars.</string>
-<key>NSCameraUsageDescription</key><string>A program running in a Kit session wants to use the camera.</string>
-<key>NSContactsUsageDescription</key><string>A program running in a Kit session wants to access your contacts.</string>
-<key>NSLocalNetworkUsageDescription</key><string>A program running in a Kit session wants to access the local network.</string>
-<key>NSLocationUsageDescription</key><string>A program running in a Kit session wants to access your location.</string>
-<key>NSMicrophoneUsageDescription</key><string>A program running in a Kit session wants to use the microphone.</string>
-<key>NSAudioCaptureUsageDescription</key><string>A program running in a Kit session wants to record your computer's audio.</string>
-<key>NSPhotoLibraryUsageDescription</key><string>A program running in a Kit session wants to access your photo library.</string>
-<key>NSRemindersUsageDescription</key><string>A program running in a Kit session wants to access your reminders.</string>
-<key>NSSpeechRecognitionUsageDescription</key><string>A program running in a Kit session wants to use speech recognition.</string>
-</dict></plist>
-PLIST
-codesign --force --options runtime --entitlements "$APP_ROOT/Server.entitlements" --sign - "$server"
-codesign --verify --strict "$server"
+mkdir -p "$(dirname "$server")"
+"$APP_ROOT/script/make_server_bundle.sh" "$work/kit" "$server" "$version" "$tag_commit" "$build" "$kit_protocol" ${channel:+"$channel"}
 # The included kit is the build it claims to be, before anything trusts it.
 "$APP_ROOT/script/check_included_kit.sh" "$app" "$expected"
 /usr/libexec/PlistBuddy -c "Delete :KitServerVersion" "$app/Contents/Info.plist" >/dev/null 2>&1 || true

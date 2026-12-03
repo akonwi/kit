@@ -140,20 +140,13 @@ done < <(find "$app/Contents" -type f -print0)
 # under its name, so it carries its own entitlements and hardened runtime.
 # Sign inside-out; never rely on --deep to repair nested code at
 # verification time.
-codesign --force --options runtime --timestamp --entitlements "$APP_ROOT/Server.entitlements" --sign "$identity" "$server"
-codesign --verify --strict --verbose=2 "$server"
-server_signature="$(codesign --display --verbose=4 "$server" 2>&1)"
-[[ "$server_signature" == *"Identifier=com.akonwi.kit.server"* && "$server_signature" == *"TeamIdentifier=$expected_team"* &&
-   "$server_signature" == *"Authority=$identity"* && "$server_signature" == *"flags=0x10000(runtime)"* ]] || {
-  echo "Unexpected Kit Server identifier, Developer ID authority, team, or hardened runtime" >&2
-  exit 1
-}
-server_entitlements="$(codesign --display --entitlements - --xml "$server" 2>/dev/null)"
-[[ "$server_entitlements" == *com.apple.security.automation.apple-events* &&
-   "$server_entitlements" == *com.apple.security.device.camera* ]] || {
-  echo "Kit Server is missing its entitlements" >&2
-  exit 1
-}
+# A Kit Server the CLI release published is already signed and notarized
+# (ADR 0079); a Kit Server made from the release's tarball is signed here.
+if [[ "$(codesign --display --verbose=2 "$server" 2>&1)" == *$'\nSignature=adhoc'* ]]; then
+  "$APP_ROOT/script/sign_server.sh" "$server" "$identity"
+else
+  "$APP_ROOT/script/sign_server.sh" --check "$server"
+fi
 # Resource bundles can carry signatures of their own.
 while IFS= read -r -d '' bundle; do
   codesign --force --timestamp --sign "$identity" "$bundle"
@@ -198,22 +191,9 @@ xcrun notarytool submit "$submission" --keychain-profile "$profile" --wait
 xcrun stapler staple "$app"
 xcrun stapler validate "$app"
 spctl --assess --type execute --verbose=2 "$app"
-spctl --assess --type execute --verbose=2 "$server"
 # Kit.app installs Kit Server into a Kit home as Kit Server.app. A copy that
 # arrived with a quarantine flag must pass Gatekeeper and still run.
-quarantined="$staging/quarantine/Kit Server.app"
-mkdir -p "$(dirname "$quarantined")"
-ditto "$server" "$quarantined"
-xattr -w com.apple.quarantine "0081;$(printf '%x' "$(date +%s)");Kit;" "$quarantined"
-spctl --assess --type execute --verbose=2 "$quarantined"
-quarantine_home="$staging/quarantine/home"
-version_output="$(KIT_HOME="$quarantine_home" "$quarantined/Contents/MacOS/kit" version)"
-[[ "${version_output%%$'\n'*}" == "kit $kit_version ($kit_commit)" ]] || {
-  echo "The quarantined Kit Server reports ${version_output%%$'\n'*}" >&2
-  exit 1
-}
-KIT_HOME="$quarantine_home" "$quarantined/Contents/MacOS/kit" server --help >/dev/null
-rm -rf "$staging/quarantine"
+"$APP_ROOT/script/check_server_gatekeeper.sh" "$server" "kit $kit_version ($kit_commit)"
 
 ditto -c -k --keepParent "$app" "$staging/$artifact"
 (cd "$staging" && shasum -a 256 "$artifact" > "$artifact.sha256" && shasum -c "$artifact.sha256")
