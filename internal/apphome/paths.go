@@ -54,13 +54,15 @@ type Paths struct {
 	Skills                string
 	Themes                string
 
-	// Server holds the server versions Kit for Mac installed (ADR 0076):
+	// Server holds the installed Kit Server versions (ADR 0076):
 	// ServerVersions holds each version, ServerCurrent links the one that
-	// runs, and ServerInstallLock serializes installing and activating them.
+	// runs, ServerInstallLock serializes installing and activating them, and
+	// ServerUpdateLock is held through a whole server update (ADR 0079).
 	Server            string
 	ServerVersions    string
 	ServerCurrent     string
 	ServerInstallLock string
+	ServerUpdateLock  string
 
 	Run              string
 	ServerExecutable string
@@ -198,6 +200,7 @@ func FromHome(home string) Paths {
 		ServerVersions:    filepath.Join(home, "server", "Versions"),
 		ServerCurrent:     filepath.Join(home, "server", "Current"),
 		ServerInstallLock: filepath.Join(home, "server", "install.lock"),
+		ServerUpdateLock:  filepath.Join(home, "server", "update.lock"),
 
 		Run:              run,
 		ServerExecutable: filepath.Join(run, "kit-daemon"),

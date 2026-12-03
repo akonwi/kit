@@ -1,7 +1,7 @@
-// Package serverbundle installs and activates the Kit Server bundles that
-// Kit for Mac carries (ADR 0076). A Kit home holds at most two versions: the
-// one that runs, which Current links, and one newer version waiting for the
-// server to restart.
+// Package serverbundle installs and activates Kit Server bundles: the one
+// Kit for Mac carries (ADR 0076) and the ones a server update downloads (ADR
+// 0079). A Kit home holds at most two versions: the one that runs, which
+// Current links, and one newer version waiting for the server to restart.
 //
 //	<home>/server/Versions/<version>/Kit Server.app
 //	<home>/server/Current -> Versions/<version>
@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -58,6 +59,19 @@ type Bundle struct {
 	// Channel is the Kit home channel its kit is bound to, KitChannel, or
 	// empty for a release.
 	Channel string
+	// Protocol is the session protocol its kit speaks, KitSessionProtocol,
+	// or empty for a bundle that doesn't say.
+	Protocol string
+}
+
+// SessionProtocol returns the session protocol the bundle's signed
+// Info.plist names, or false when it names none.
+func (b Bundle) SessionProtocol() (int, bool) {
+	protocol, err := strconv.Atoi(b.Protocol)
+	if err != nil || protocol < 1 || strconv.Itoa(protocol) != b.Protocol {
+		return 0, false
+	}
+	return protocol, true
 }
 
 // Executable is the bundle's kit executable.
@@ -94,8 +108,8 @@ func OpenApp(ctx context.Context, bundle Bundle) error {
 	return nil
 }
 
-// Release returns the bundle's release version, or false for a development
-// build.
+// Release returns the bundle's release version, a release or a release
+// candidate, or false for a development build.
 func (b Bundle) Release() (selfupdate.Version, bool) {
 	return selfupdate.ParseVersion(b.Version)
 }
@@ -129,7 +143,10 @@ func Read(path string) (Bundle, error) {
 	if info["CFBundleIdentifier"] != Identifier {
 		return Bundle{}, fmt.Errorf("%s isn't a Kit Server bundle", path)
 	}
-	bundle := Bundle{Path: path, Version: info["CFBundleShortVersionString"], Build: info["CFBundleVersion"], Commit: info["KitSourceCommit"], Channel: info["KitChannel"]}
+	bundle := Bundle{
+		Path: path, Version: info["CFBundleShortVersionString"], Build: info["CFBundleVersion"],
+		Commit: info["KitSourceCommit"], Channel: info["KitChannel"], Protocol: info["KitSessionProtocol"],
+	}
 	if bundle.Version == "" {
 		return Bundle{}, fmt.Errorf("%s has no version", path)
 	}
@@ -233,15 +250,29 @@ func Inspect(paths apphome.Paths) (Installed, error) {
 
 // Installer installs Kit Server bundles into a home.
 type Installer struct {
-	// Verify checks an installed copy of a release before it is kept, such as
-	// against Kit's Developer ID. Nil keeps copies unchecked.
+	// Verify checks the installed copy of a release, or of a release
+	// candidate, before it is kept. Every release is checked: nil checks it
+	// with VerifyInstalled.
 	Verify func(ctx context.Context, bundle string) error
+	// Assess checks a release copy that carries a quarantine flag, as Kit.app
+	// downloaded in a browser does, before the flag is cleared. Nil asks
+	// Gatekeeper with AssessGatekeeper.
+	Assess func(ctx context.Context, bundle string) error
+	// Expect checks the home's next version, or nil when none is installed,
+	// under the install lock before anything is copied, such as that it
+	// still speaks the protocol an update was chosen for. Nil accepts any.
+	Expect func(next *Bundle) error
 }
 
 // Install copies source into paths as a waiting version when it is newer
 // than the version installed there, and reports whether it did. It never
 // changes Current or the running server. A development build is never
 // installed into the default Kit home, which is production state.
+//
+// The copy loses any quarantine flag source carries, such as one Kit.app's
+// download left on it, since a kit that launchd runs from the home must not
+// carry one (ADR 0079). A quarantined release is first assessed as a
+// download, so clearing the flag never skips Gatekeeper.
 func (in Installer) Install(ctx context.Context, paths apphome.Paths, source Bundle) (bool, error) {
 	if runtime.GOOS != "darwin" {
 		return false, errors.New("Kit Server bundles are installed only on macOS")
@@ -257,6 +288,11 @@ func (in Installer) Install(ctx context.Context, paths apphome.Paths, source Bun
 	installed, err := Inspect(paths)
 	if err != nil {
 		return false, err
+	}
+	if in.Expect != nil {
+		if err := in.Expect(installed.Next()); err != nil {
+			return false, err
+		}
 	}
 	if reference := installed.Next(); reference != nil && !source.newer(*reference) {
 		return false, nil
@@ -274,8 +310,29 @@ func (in Installer) Install(ctx context.Context, paths apphome.Paths, source Bun
 	if err := copyBundle(ctx, source.Path, copied); err != nil {
 		return false, fmt.Errorf("copy Kit Server %s: %w", source.Version, err)
 	}
-	if _, release := source.Release(); release && in.Verify != nil {
-		if err := in.Verify(ctx, copied); err != nil {
+	_, release := source.Release()
+	quarantined, err := Quarantined(copied)
+	if err != nil {
+		return false, fmt.Errorf("copy Kit Server %s: %w", source.Version, err)
+	}
+	if quarantined != "" && release {
+		assess := in.Assess
+		if assess == nil {
+			assess = AssessGatekeeper
+		}
+		if err := assess(ctx, copied); err != nil {
+			return false, fmt.Errorf("check Kit Server %s: %w", source.Version, err)
+		}
+	}
+	if err := ClearQuarantine(copied); err != nil {
+		return false, fmt.Errorf("copy Kit Server %s: %w", source.Version, err)
+	}
+	if release {
+		verify := in.Verify
+		if verify == nil {
+			verify = VerifyInstalled
+		}
+		if err := verify(ctx, copied); err != nil {
 			return false, fmt.Errorf("check Kit Server %s: %w", source.Version, err)
 		}
 	}
@@ -330,7 +387,9 @@ func Activate(ctx context.Context, paths apphome.Paths) (Bundle, error) {
 	// version and one waiting version.
 	prune(paths, next.directory())
 	current := filepath.Join(paths.ServerVersions, next.directory(), InstalledName)
-	return Bundle{Path: current, Version: next.Version, Build: next.Build, Commit: next.Commit}, nil
+	activated := *next
+	activated.Path = current
+	return activated, nil
 }
 
 // DeveloperIDRequirement is the code requirement of Kit Server release
@@ -348,6 +407,32 @@ func VerifyDeveloperID(ctx context.Context, path string) error {
 		"-R="+DeveloperIDRequirement, path).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%s isn't signed by Kit's Developer ID: %s", path, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
+// VerifyInstalled checks an installed copy of a Kit Server release: it is
+// signed by Kit's Developer ID and carries no quarantine flag.
+func VerifyInstalled(ctx context.Context, path string) error {
+	if err := VerifyDeveloperID(ctx, path); err != nil {
+		return err
+	}
+	quarantined, err := Quarantined(path)
+	if err != nil {
+		return err
+	}
+	if quarantined != "" {
+		return fmt.Errorf("%s carries a quarantine flag", quarantined)
+	}
+	return nil
+}
+
+// AssessGatekeeper checks that Gatekeeper lets the bundle at path run, as
+// it would a downloaded copy: Kit's notarized Developer ID build.
+func AssessGatekeeper(ctx context.Context, path string) error {
+	output, err := exec.CommandContext(ctx, "/usr/sbin/spctl", "--assess", "--type", "execute", "--verbose=2", path).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("Gatekeeper rejects %s: %s", path, strings.TrimSpace(string(output)))
 	}
 	return nil
 }

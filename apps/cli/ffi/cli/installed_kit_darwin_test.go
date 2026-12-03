@@ -45,7 +45,7 @@ func writeIncludedBuild(t *testing.T, kitVersion, build string) serverbundle.Bun
 func TestAnInstalledKitThatAStartReplacedRunsTheCurrentOne(t *testing.T) {
 	ctx := context.Background()
 	paths := apphome.FromHome(filepath.Join(t.TempDir(), "home"))
-	if _, err := (serverbundle.Installer{}).Install(ctx, paths, writeIncludedServer(t, "0.68.0")); err != nil {
+	if _, err := unsignedInstaller.Install(ctx, paths, writeIncludedServer(t, "0.68.0")); err != nil {
 		t.Fatal(err)
 	}
 	first, err := serverbundle.Activate(ctx, paths)
@@ -56,7 +56,7 @@ func TestAnInstalledKitThatAStartReplacedRunsTheCurrentOne(t *testing.T) {
 	if _, ok := currentKit(paths, own); ok {
 		t.Fatal("the current kit runs another in its place")
 	}
-	if _, err := (serverbundle.Installer{}).Install(ctx, paths, writeIncludedServer(t, "0.69.0")); err != nil {
+	if _, err := unsignedInstaller.Install(ctx, paths, writeIncludedServer(t, "0.69.0")); err != nil {
 		t.Fatal(err)
 	}
 	second, err := serverbundle.Activate(ctx, paths)
@@ -78,7 +78,7 @@ func TestAnInstalledKitThatAStartReplacedRunsTheCurrentOne(t *testing.T) {
 func TestAnInstalledDevelopmentKitThatAStartReplacedRunsTheCurrentBuild(t *testing.T) {
 	ctx := context.Background()
 	paths := apphome.FromHome(filepath.Join(t.TempDir(), "home"))
-	if _, err := (serverbundle.Installer{}).Install(ctx, paths, writeIncludedBuild(t, "dev", "5")); err != nil {
+	if _, err := unsignedInstaller.Install(ctx, paths, writeIncludedBuild(t, "dev", "5")); err != nil {
 		t.Fatal(err)
 	}
 	first, err := serverbundle.Activate(ctx, paths)
@@ -89,7 +89,7 @@ func TestAnInstalledDevelopmentKitThatAStartReplacedRunsTheCurrentBuild(t *testi
 	if _, ok := currentKit(paths, own); ok {
 		t.Fatal("the current kit runs another in its place")
 	}
-	if _, err := (serverbundle.Installer{}).Install(ctx, paths, writeIncludedBuild(t, "dev", "6")); err != nil {
+	if _, err := unsignedInstaller.Install(ctx, paths, writeIncludedBuild(t, "dev", "6")); err != nil {
 		t.Fatal(err)
 	}
 	second, err := serverbundle.Activate(ctx, paths)
@@ -111,3 +111,6 @@ func startedKit(t *testing.T, bundle serverbundle.Bundle) os.FileInfo {
 	}
 	return info
 }
+
+// unsignedInstaller installs test bundles, which no Developer ID signed.
+var unsignedInstaller = serverbundle.Installer{Verify: func(context.Context, string) error { return nil }}

@@ -46,8 +46,9 @@ func forwardToInstalledKit(ctx context.Context, stderr io.Writer) bool {
 		}
 		return true
 	}
-	installer := serverbundle.Installer{Verify: serverbundle.VerifyDeveloperID}
-	if _, err := installer.Install(ctx, paths, bundle); err != nil {
+	// A release's installed copy must be Kit's Developer ID build and carry
+	// no quarantine flag (serverbundle.VerifyInstalled).
+	if _, err := (serverbundle.Installer{}).Install(ctx, paths, bundle); err != nil {
 		fmt.Fprintf(stderr, "kit: install Kit Server %s: %v\n", bundle.Version, err)
 		return false
 	}
