@@ -4,10 +4,13 @@ package mcpruntime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +19,7 @@ import (
 	droidsmcp "github.com/akonwi/kit/droids/mcp"
 	kitauth "github.com/akonwi/kit/internal/auth"
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/oauth2"
 )
 
@@ -163,6 +167,7 @@ func TestOAuthRefusesAnAuthorizationPageThatIsNotHTTPS(t *testing.T) {
 type fakeOAuthHandler struct {
 	token      *oauth2.Token
 	nextToken  *oauth2.Token
+	err        error
 	authorizes int
 }
 
@@ -175,7 +180,7 @@ func (h *fakeOAuthHandler) Authorize(_ context.Context, _ *http.Request, respons
 		h.token = h.nextToken
 	}
 	response.Body.Close()
-	return nil
+	return h.err
 }
 
 func TestLogoutOAuthDeletesOnlyTheConfiguredServerIdentity(t *testing.T) {
@@ -294,5 +299,78 @@ func TestRejectedSavedOAuthIsKeptWhenNoOneCanAuthorize(t *testing.T) {
 		t.Fatalf("deletes = %d, authorizations = %d", store.deletes, delegate.authorizes)
 	}
 }
+
+// A client connecting to a server that refuses it sends server/discover and
+// then initialize. Declining to authorize the first ends the connection
+// attempt without asking again for the second.
+func TestDecliningAuthorizationWhileConnectingAsksOnce(t *testing.T) {
+	var (
+		mu      sync.Mutex
+		methods []string
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		var message struct {
+			Method string `json:"method"`
+		}
+		_ = json.NewDecoder(request.Body).Decode(&message)
+		mu.Lock()
+		methods = append(methods, message.Method)
+		mu.Unlock()
+		writer.Header().Set("WWW-Authenticate", `Bearer resource_metadata="https://auth.example/.well-known/oauth-protected-resource"`)
+		writer.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+	delegate := &fakeOAuthHandler{err: errDeclinedForTest}
+	handler := &recoveringOAuthHandler{delegate: delegate, state: &oauthSessionState{}, server: "docs"}
+	client := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "kit-test", Version: "1"}, nil)
+
+	_, err := client.Connect(t.Context(), &sdkmcp.StreamableClientTransport{Endpoint: server.URL, OAuthHandler: handler}, nil)
+
+	if !errors.Is(err, errDeclinedForTest) {
+		t.Fatalf("connect error = %v, want the declined authorization", err)
+	}
+	if delegate.authorizes != 1 {
+		t.Fatalf("authorizations = %d, want one", delegate.authorizes)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !slices.Equal(methods, []string{"server/discover", "initialize"}) {
+		t.Fatalf("requests = %q, want server/discover then initialize", methods)
+	}
+}
+
+// Only the initialize that follows a declined server/discover reuses its
+// answer. The next refused request asks again.
+func TestDeclinedDiscoverAuthorizationAnswersOnlyTheFollowingInitialize(t *testing.T) {
+	delegate := &fakeOAuthHandler{err: errDeclinedForTest}
+	handler := &recoveringOAuthHandler{delegate: delegate, state: &oauthSessionState{}}
+	refuse := func(method string) error {
+		body := `{"jsonrpc":"2.0","id":1,"method":"` + method + `"}`
+		request, _ := http.NewRequest(http.MethodPost, "https://example.com/mcp", strings.NewReader(body))
+		response := &http.Response{StatusCode: http.StatusUnauthorized, Body: io.NopCloser(strings.NewReader("unauthorized"))}
+		return handler.Authorize(t.Context(), request, response)
+	}
+
+	for _, step := range []struct {
+		method     string
+		authorizes int
+	}{
+		{"server/discover", 1},
+		{"tools/list", 2},
+		{"initialize", 3},
+		{"server/discover", 4},
+		{"initialize", 4},
+		{"initialize", 5},
+	} {
+		if err := refuse(step.method); !errors.Is(err, errDeclinedForTest) {
+			t.Fatalf("%s error = %v, want the declined authorization", step.method, err)
+		}
+		if delegate.authorizes != step.authorizes {
+			t.Fatalf("after %s, authorizations = %d, want %d", step.method, delegate.authorizes, step.authorizes)
+		}
+	}
+}
+
+var errDeclinedForTest = errors.New("the user declined")
 
 var _ sdkauth.OAuthHandler = (*fakeOAuthHandler)(nil)

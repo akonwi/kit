@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -193,16 +195,68 @@ type recoveringOAuthHandler struct {
 
 	mu       sync.Mutex
 	hadSaved bool
+	// discoverFailed is the error that ended authorization of a
+	// server/discover request. It answers the initialize request that
+	// follows it, and only that one.
+	discoverFailed error
 }
 
 func (h *recoveringOAuthHandler) TokenSource(ctx context.Context) (oauth2.TokenSource, error) {
 	return h.delegate.TokenSource(ctx)
 }
 
+// Authorize authorizes the server after request was refused with response.
+//
+// A client connects by sending server/discover and, when that fails for any
+// reason, initialize, and both are refused before authorization. A user who
+// declines authorizing the first is not asked again for the second: it fails
+// with the same error.
 func (h *recoveringOAuthHandler) Authorize(ctx context.Context, request *http.Request, response *http.Response) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
+	method := mcpRequestMethod(request)
+	failed := h.discoverFailed
+	h.discoverFailed = nil
+	if failed != nil && method == "initialize" {
+		response.Body.Close()
+		return failed
+	}
+	err := h.authorize(ctx, request, response)
+	if err != nil && method == "server/discover" {
+		h.discoverFailed = err
+	}
+	return err
+}
+
+// maxMCPRequestProbeBytes bounds the request body read to find its method.
+const maxMCPRequestProbeBytes = 64 << 10
+
+// mcpRequestMethod returns the JSON-RPC method of an MCP request: from its
+// Mcp-Method header, which requests at protocol 2026-07-28 and later carry,
+// or else from its body. It returns "" when neither names one.
+func mcpRequestMethod(request *http.Request) string {
+	if method := request.Header.Get("Mcp-Method"); method != "" {
+		return method
+	}
+	if request.GetBody == nil {
+		return ""
+	}
+	body, err := request.GetBody()
+	if err != nil {
+		return ""
+	}
+	defer body.Close()
+	var message struct {
+		Method string `json:"method"`
+	}
+	if err := json.NewDecoder(io.LimitReader(body, maxMCPRequestProbeBytes)).Decode(&message); err != nil {
+		return ""
+	}
+	return message.Method
+}
+
+func (h *recoveringOAuthHandler) authorize(ctx context.Context, request *http.Request, response *http.Response) error {
 	// A concurrent request may have completed authorization while this response
 	// waited for the single-flight lock. Retry it with the newer token instead of
 	// opening a second browser flow.
