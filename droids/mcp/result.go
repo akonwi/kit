@@ -32,16 +32,32 @@ func convertCallResult(namespace, tool string, result *sdkmcp.CallToolResult) (d
 	}
 
 	content := make([]droids.ResultContent, 0, len(result.Content))
+	// Embedded resources share one budget, like a read.
+	embedded := newReadBudget(defaultMaxReadBytes)
+	embeddedCut := false
 	for _, block := range result.Content {
 		switch block := block.(type) {
 		case *sdkmcp.TextContent:
 			content = append(content, droids.TextContent{Text: block.Text})
 		case *sdkmcp.ImageContent:
 			content = append(content, droids.NewImageData(block.MIMEType, block.Data))
+		case *sdkmcp.ResourceLink:
+			line := "Resource link: " + formatResource(block.Title, block.Name, block.URI, block.MIMEType, block.Description)[2:]
+			content = append(content, droids.TextContent{Text: line + "\nRead it with action read and this URI."})
+		case *sdkmcp.EmbeddedResource:
+			if embeddedCut {
+				continue
+			}
+			shown, complete := resourceContent(block.Resource, embedded)
+			content = append(content, shown...)
+			if !complete {
+				content = append(content, embedded.note()...)
+				embeddedCut = true
+			}
 		default:
 			// Droids providers currently support text and image tool-result blocks.
-			// Preserve other MCP content (audio, resources, and links) as JSON text
-			// rather than silently discarding it.
+			// Preserve other MCP content, such as audio, as JSON text rather than
+			// silently discarding it.
 			raw, err := json.Marshal(block)
 			if err != nil {
 				return droids.ToolResult{}, fmt.Errorf("encode MCP content from %s.%s: %w", namespace, tool, err)

@@ -565,12 +565,23 @@ one per second. The call's final result replaces them.
 resources and templates) and `read` (one URI). Text contents become text,
 image blobs become images, other blobs a one-line description, all bounded
 like schemas. Resource links and embedded resources in tool results become
-short text the model can follow with `read`. Tools whose
-`execution.taskSupport` is `required` are hidden, since they can only fail.
-Lists honour `ttlMs` and are refreshed on `toolsListChanged` and
-`resourcesListChanged`, so a server whose listen stream dropped is still
-re-read when its lists expire. `read` can return `input_required`, which the
-existing elicitation handling covers.
+short text the model can follow with `read`. Lists honour `ttlMs` and are
+refreshed on `toolsListChanged` and `resourcesListChanged`, so a server whose
+listen stream dropped is still re-read when its lists expire. `read` can
+return `input_required`, which the existing elicitation handling covers.
+
+As built:
+- droids caches a `2026-07-28` server's tool list for its `ttlMs`, as go-sdk's
+  own client cache does. An older server's list is cached until it says the
+  list changed, as before, because older results carry no `ttlMs` and go-sdk
+  decodes a missing one as 0.
+- Lists are read across at most 100 pages. A read shows at most
+  `MaxReadBytes` of text, headers and notes included, and at most 5 MiB of
+  images.
+- Resources aren't cached in droids; go-sdk caches them by `ttlMs`.
+- Tools whose `execution.taskSupport` is `required` can't be hidden: go-sdk's
+  `Tool` type has no `execution` field, so it drops it while decoding. Such a
+  call fails with the server's own error, which says the tool needs tasks.
 
 **C. Resource updates.** The namespace tool gains `subscribe` and
 `unsubscribe` for a URI, bounded per namespace. A manager hook, like the

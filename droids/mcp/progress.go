@@ -71,7 +71,7 @@ func (ns *namespace) receiveProgress(_ context.Context, request *sdkmcp.Progress
 	}
 	ns.mu.Lock()
 	sink := ns.progress[token]
-	now := ns.now
+	at := ns.clock()
 	ns.mu.Unlock()
 	if sink == nil {
 		return
@@ -79,10 +79,6 @@ func (ns *namespace) receiveProgress(_ context.Context, request *sdkmcp.Progress
 	line, key := progressLine(request.Params)
 	if line == "" {
 		return
-	}
-	at := time.Now()
-	if now != nil {
-		at = now()
 	}
 	sink.mu.Lock()
 	defer sink.mu.Unlock()

@@ -22,6 +22,8 @@ const (
 	defaultMaxResults     = 20
 	defaultMaxTools       = 1000
 	defaultMaxSchemaBytes = 256 << 10
+	defaultMaxResources   = 1000
+	defaultMaxReadBytes   = 256 << 10
 	maxToolNameLength     = 64
 )
 
@@ -56,6 +58,10 @@ type Server struct {
 	MaxTools int
 	// MaxSchemaBytes bounds a schema returned by describe. Defaults to 256 KiB.
 	MaxSchemaBytes int
+	// MaxResources bounds the resources and templates listed. Defaults to 1000.
+	MaxResources int
+	// MaxReadBytes bounds the text a read returns. Defaults to 256 KiB.
+	MaxReadBytes int
 }
 
 // Manager owns lazy MCP connections and exposes one droids tool per server.
@@ -84,6 +90,9 @@ type namespace struct {
 	tools           map[string]*sdkmcp.Tool
 	toolGeneration  uint64
 	cacheGeneration uint64
+	// toolsStale is when the cached tools expire; zero means they last
+	// until the server says they changed.
+	toolsStale time.Time
 	// calls are the remote tool calls in flight, by registration number, so
 	// that an elicitation a server sends outside any call's request can be
 	// attributed to the only call that could have caused it.
@@ -132,6 +141,12 @@ func NewManager(servers ...Server) (*Manager, error) {
 		}
 		if server.MaxSchemaBytes <= 0 {
 			server.MaxSchemaBytes = defaultMaxSchemaBytes
+		}
+		if server.MaxResources <= 0 {
+			server.MaxResources = defaultMaxResources
+		}
+		if server.MaxReadBytes <= 0 {
+			server.MaxReadBytes = defaultMaxReadBytes
 		}
 		lifetime, cancel := context.WithCancel(context.Background())
 		m.namespaces = append(m.namespaces, &namespace{
@@ -298,14 +313,15 @@ type namespaceRequest struct {
 	Query     string         `json:"query,omitempty"`
 	Tool      string         `json:"tool,omitempty"`
 	Arguments map[string]any `json:"arguments,omitempty"`
+	URI       string         `json:"uri,omitempty"`
 }
 
 func namespaceSchema(managedAuth bool) map[string]any {
-	actions := []string{"list", "search", "describe", "call"}
-	actionDescription := "List tools, search tools, inspect one tool's schema, or call one tool."
+	actions := []string{"list", "search", "describe", "call", "resources", "read"}
+	actionDescription := "List tools, search tools, inspect one tool's schema, call one tool, list resources, or read one resource."
 	if managedAuth {
 		actions = append(actions, "logout")
-		actionDescription = "List tools, search tools, inspect or call one tool, or clear this namespace's managed login."
+		actionDescription = "List tools, search tools, inspect or call one tool, list or read resources, or clear this namespace's managed login."
 	}
 	return map[string]any{
 		"type":                 "object",
@@ -318,7 +334,7 @@ func namespaceSchema(managedAuth bool) map[string]any {
 			},
 			"query": map[string]any{
 				"type":        "string",
-				"description": "Search query. Required when action is search.",
+				"description": "Search query. Required when action is search; narrows resources.",
 			},
 			"tool": map[string]any{
 				"type":        "string",
@@ -328,6 +344,10 @@ func namespaceSchema(managedAuth bool) map[string]any {
 				"type":                 "object",
 				"description":          "Remote tool arguments. Used when action is call.",
 				"additionalProperties": true,
+			},
+			"uri": map[string]any{
+				"type":        "string",
+				"description": "Resource URI. Required when action is read.",
 			},
 		},
 		"required": []string{"action"},
@@ -339,9 +359,9 @@ func namespaceDescription(server Server) string {
 	if strings.TrimSpace(server.Description) != "" {
 		description += " " + strings.TrimSpace(server.Description) + "."
 	}
-	actions := " Use list or search to discover tools, describe to inspect a tool's input schema, and call to run it."
+	actions := " Use list or search to discover tools, describe to inspect a tool's input schema, and call to run it. Use resources to list the server's resources and read to read one by URI."
 	if server.Logout != nil {
-		actions = " Use list or search to discover tools, describe to inspect a tool's input schema, call to run it, and logout to clear managed authentication."
+		actions = " Use list or search to discover tools, describe to inspect a tool's input schema, call to run it, and logout to clear managed authentication. Use resources to list the server's resources and read to read one by URI."
 	}
 	return description + actions
 }
@@ -415,8 +435,15 @@ func (ns *namespace) execute(ctx context.Context, req namespaceRequest) (result 
 			return droids.ToolResult{}, fmt.Errorf("tool is required when action is call")
 		}
 		return ns.call(ctx, req.Tool, req.Arguments)
+	case "resources":
+		return ns.resources(ctx, req.Query)
+	case "read":
+		if strings.TrimSpace(req.URI) == "" {
+			return droids.ToolResult{}, fmt.Errorf("uri is required when action is read")
+		}
+		return ns.read(ctx, req.URI)
 	default:
-		return droids.ToolResult{}, fmt.Errorf("unknown action %q; use list, search, describe, call, or logout", req.Action)
+		return droids.ToolResult{}, fmt.Errorf("unknown action %q; use list, search, describe, call, resources, read, or logout", req.Action)
 	}
 }
 
@@ -455,6 +482,9 @@ func (ns *namespace) connect(ctx context.Context) (*sdkmcp.ClientSession, error)
 			ns.toolGeneration++
 			ns.mu.Unlock()
 		},
+		// Declaring it asks a 2026-07-28 server for resource list changes,
+		// which keeps go-sdk's resource caches fresh.
+		ResourceListChangedHandler:  func(context.Context, *sdkmcp.ResourceListChangedRequest) {},
 		ProgressNotificationHandler: ns.receiveProgress,
 	}
 	if ns.manager != nil && ns.manager.canAsk() {
@@ -502,7 +532,8 @@ func (ns *namespace) loadTools(ctx context.Context) (map[string]*sdkmcp.Tool, er
 		ns.mu.Unlock()
 		return nil, fmt.Errorf("MCP namespace %q is closed", ns.config.Name)
 	}
-	if ns.tools != nil && ns.cacheGeneration == ns.toolGeneration {
+	now := ns.clock()
+	if ns.tools != nil && ns.cacheGeneration == ns.toolGeneration && (ns.toolsStale.IsZero() || now.Before(ns.toolsStale)) {
 		tools := copyTools(ns.tools)
 		ns.mu.Unlock()
 		return tools, nil
@@ -511,26 +542,39 @@ func (ns *namespace) loadTools(ctx context.Context) (map[string]*sdkmcp.Tool, er
 	ns.mu.Unlock()
 
 	tools := make(map[string]*sdkmcp.Tool)
-	for tool, err := range session.Tools(ctx, nil) {
+	// Only 2026-07-28 and later results say how long they stay fresh. Older
+	// servers' lists last until they say they changed.
+	freshness := time.Duration(-1)
+	err = eachPage("tools", func(cursor string) (string, error) {
+		result, err := session.ListTools(ctx, &sdkmcp.ListToolsParams{Cursor: cursor})
 		if err != nil {
-			if isConnectionError(err) && ns.invalidateSession(session) && errors.Is(err, ErrAuthenticationChanged) {
-				_ = closeSessionBounded(context.Background(), session)
+			return "", err
+		}
+		if declaresFreshness(session) {
+			ttl := time.Duration(max(result.TTLMs, 0)) * time.Millisecond
+			if freshness < 0 || ttl < freshness {
+				freshness = ttl
 			}
-			return nil, fmt.Errorf("list tools for MCP namespace %q: %w", ns.config.Name, err)
 		}
-		if tool == nil || (ns.config.Filter != nil && !ns.config.Filter(tool)) {
-			continue
+		for _, tool := range result.Tools {
+			if tool == nil || (ns.config.Filter != nil && !ns.config.Filter(tool)) {
+				continue
+			}
+			if strings.TrimSpace(tool.Name) == "" || strings.IndexFunc(tool.Name, unicode.IsControl) >= 0 {
+				return "", fmt.Errorf("MCP namespace %q returned an invalid tool name", ns.config.Name)
+			}
+			if _, exists := tools[tool.Name]; exists {
+				return "", fmt.Errorf("MCP namespace %q returned duplicate tool %q", ns.config.Name, tool.Name)
+			}
+			if len(tools) >= ns.config.MaxTools {
+				return "", fmt.Errorf("MCP namespace %q exceeds the %d tool discovery limit", ns.config.Name, ns.config.MaxTools)
+			}
+			tools[tool.Name] = tool
 		}
-		if strings.TrimSpace(tool.Name) == "" || strings.IndexFunc(tool.Name, unicode.IsControl) >= 0 {
-			return nil, fmt.Errorf("MCP namespace %q returned an invalid tool name", ns.config.Name)
-		}
-		if _, exists := tools[tool.Name]; exists {
-			return nil, fmt.Errorf("MCP namespace %q returned duplicate tool %q", ns.config.Name, tool.Name)
-		}
-		if len(tools) >= ns.config.MaxTools {
-			return nil, fmt.Errorf("MCP namespace %q exceeds the %d tool discovery limit", ns.config.Name, ns.config.MaxTools)
-		}
-		tools[tool.Name] = tool
+		return result.NextCursor, nil
+	})
+	if err != nil {
+		return nil, ns.listFailure("tools", session, err)
 	}
 	ns.mu.Lock()
 	if ns.closed {
@@ -540,6 +584,10 @@ func (ns *namespace) loadTools(ctx context.Context) (map[string]*sdkmcp.Tool, er
 	if ns.toolGeneration == generation {
 		ns.tools = tools
 		ns.cacheGeneration = generation
+		ns.toolsStale = time.Time{}
+		if freshness >= 0 {
+			ns.toolsStale = now.Add(freshness)
+		}
 		ns.state = "connected"
 		ns.lastError = ""
 	}
@@ -825,6 +873,7 @@ type DiscoveryDetails struct {
 	Namespace string
 	Action    string
 	Tool      string
+	URI       string `json:",omitempty"`
 	Count     int
 }
 
