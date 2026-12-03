@@ -74,14 +74,14 @@ func (l *Launcher) oauthHandler(ctx context.Context, serverName, endpoint string
 		}
 		refreshContext := context.WithValue(l.lifetime, oauth2.HTTPClient, client)
 		config.InitialTokenSource = newSavingTokenSource(
-			savedConfig.TokenSource(refreshContext, &savedToken), &savedConfig, &savedToken, state.save,
+			oauthTokenSource(refreshContext, &savedConfig, &savedToken), &savedConfig, &savedToken, state.save,
 		)
 	}
 	config.NewTokenSource = func(tokenCtx context.Context, oauthConfig *oauth2.Config, token *oauth2.Token) (oauth2.TokenSource, error) {
 		if err := state.save(oauthConfig, token); err != nil {
 			return nil, err
 		}
-		return newSavingTokenSource(oauthConfig.TokenSource(tokenCtx, token), oauthConfig, token, state.save), nil
+		return newSavingTokenSource(oauthTokenSource(tokenCtx, oauthConfig, token), oauthConfig, token, state.save), nil
 	}
 	delegate, err := sdkauth.NewAuthorizationCodeHandler(config)
 	if err != nil {
@@ -90,6 +90,17 @@ func (l *Launcher) oauthHandler(ctx context.Context, serverName, endpoint string
 	return &recoveringOAuthHandler{
 		delegate: delegate, state: state, hadSaved: record.Found, server: serverName, canAuthorize: l.canAuthorize,
 	}, nil
+}
+
+// oauthTokenSource returns a source of token that refreshes it when it can.
+// A token without a refresh token is returned as it is, even once it has
+// expired, so that the server refuses it and its 401 starts a new
+// authorization; refreshing it could only fail, before any request is sent.
+func oauthTokenSource(ctx context.Context, config *oauth2.Config, token *oauth2.Token) oauth2.TokenSource {
+	if token.RefreshToken == "" {
+		return oauth2.StaticTokenSource(token)
+	}
+	return config.TokenSource(ctx, token)
 }
 
 type savingTokenSource struct {

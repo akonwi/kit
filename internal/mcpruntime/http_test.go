@@ -342,6 +342,63 @@ func TestHTTPServerReusesPersistedOAuthToken(t *testing.T) {
 	}
 }
 
+// A saved token that can't be refreshed is still sent after it expires, so
+// the server's refusal starts a new authorization, which first discards the
+// saved credential.
+func TestHTTPServerExpiredTokenWithoutRefreshStartsReauthorization(t *testing.T) {
+	var sent atomic.Value
+	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		sent.CompareAndSwap(nil, r.Header.Get("Authorization"))
+		w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+"http://"+r.Host+`/.well-known/oauth-protected-resource"`)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	}))
+	defer endpoint.Close()
+
+	key := oauthServerKey("protected", endpoint.URL)
+	store := &memoryMCPAuthStore{records: map[string]auth.MCPOAuthRecord{
+		key: {
+			Found: true, Revision: "saved",
+			Session: auth.MCPOAuthSession{
+				Config: oauth2.Config{ClientID: "client", RedirectURL: oauthRedirectURL, Endpoint: oauth2.Endpoint{AuthURL: endpoint.URL + "/authorize", TokenURL: endpoint.URL + "/token"}},
+				Token:  oauth2.Token{AccessToken: "expired-access", TokenType: "Bearer", Expiry: time.Now().Add(-time.Hour)},
+			},
+		},
+	}}
+	launcher, err := NewLauncher(t.Context(), WithMCPAuthStore(store))
+	if err != nil {
+		t.Fatal(err)
+	}
+	launcher.canAuthorize = func(context.Context) bool { return true }
+	servers, err := launcher.Servers(t.TempDir(), []mcpconfig.Server{{
+		Name: "protected", Transport: mcpconfig.TransportHTTP, URL: endpoint.URL,
+		Auth: &mcpconfig.Auth{Kind: mcpconfig.AuthOAuth},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport, err := servers[0].Transport(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if session, err := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "test", Version: "0.1.0"}, nil).Connect(ctx, transport, nil); err == nil {
+		session.Close()
+		t.Fatal("connected without authorization")
+	}
+
+	if got := sent.Load(); got != "Bearer expired-access" {
+		t.Fatalf("first request authorization = %v, want the expired saved token", got)
+	}
+	if store.deletes != 1 {
+		t.Fatalf("saved credential deletes = %d, want one before reauthorizing", store.deletes)
+	}
+}
+
 func TestHTTPFactoryAttachesOAuthHandler(t *testing.T) {
 	store := &memoryMCPAuthStore{records: map[string]auth.MCPOAuthRecord{}}
 	launcher, err := NewLauncher(t.Context(), WithMCPAuthStore(store))
