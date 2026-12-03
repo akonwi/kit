@@ -50,9 +50,6 @@ if [[ "$(git -C "$repo" rev-parse --is-shallow-repository)" != false ]]; then
   echo "A full checkout is required to check release order and derive the build number" >&2
   exit 2
 fi
-# A higher version never speaks an older protocol; installers rely on it.
-protocol="$("$APP_ROOT/script/check_release_order.sh" "$tag" "$repo")"
-build="$(git -C "$repo" rev-list --count "$commit")"
 
 identity="${KIT_DEVELOPER_ID_APPLICATION:-}"
 profile="${KIT_NOTARY_KEYCHAIN_PROFILE:-kit}"
@@ -83,6 +80,36 @@ release_json() {
     "https://api.github.com/repos/$ASSET_REPO/releases/tags/$tag" -o "$staging/release.json" ||
     { echo "Couldn't read the $tag release from GitHub" >&2; exit 1; }
 }
+
+# A higher version never speaks an older protocol; installers rely on it.
+# Every published CLI release takes part, not only the tags here. A trial
+# with a local kit compares only the tags here.
+order=()
+if [[ -z "$local_kit" ]]; then
+  auth=()
+  [[ -z "${GH_TOKEN:-}" ]] || auth=(-H "Authorization: Bearer $GH_TOKEN")
+  : > "$staging/published"
+  for page in $(seq 1 20); do
+    curl -fsSL --retry 3 "${auth[@]+"${auth[@]}"}" -H 'Accept: application/vnd.github+json' \
+      "https://api.github.com/repos/$ASSET_REPO/releases?per_page=100&page=$page" -o "$staging/releases.json" ||
+      { echo "Couldn't list releases on GitHub" >&2; exit 1; }
+    count="$(python3 - "$staging/releases.json" "$staging/published" <<'PY'
+import json, re, sys
+releases = json.load(open(sys.argv[1]))
+with open(sys.argv[2], "a") as out:
+    for release in releases:
+        tag = release.get("tag_name", "")
+        if not release.get("draft") and re.fullmatch(r"v\d+\.\d+\.\d+(-rc\.[1-9]\d*)?", tag):
+            out.write(tag + "\n")
+print(len(releases))
+PY
+    )"
+    [[ "$count" == 100 ]] || break
+  done
+  order=(--published "$staging/published")
+fi
+protocol="$("$APP_ROOT/script/check_release_order.sh" "${order[@]+"${order[@]}"}" "$tag" "$repo")"
+build="$(git -C "$repo" rev-list --count "$commit")"
 
 if [[ -n "$local_kit" ]]; then
   cp "$local_kit" "$staging/kit"
@@ -115,18 +142,18 @@ PY
 fi
 expected="kit $version ($commit)"
 
-# Kit Server is checked inside a stand-in app, as an app includes it, then
-# signed, notarized and stapled on its own as Kit Server.app.
+# Kit Server is checked inside a stand-in app, as an app includes it, while
+# it is signed only ad hoc: it reports this release and serves its protocol
+# in a temporary Kit home. Only then is it signed with the Developer ID, so
+# nothing that fails these checks ever runs with Kit's signature.
 check_app="$staging/Check.app"
 server="$check_app/Contents/Helpers/Server.kit"
 mkdir -p "$check_app/Contents/Helpers"
 "$APP_ROOT/script/make_server_bundle.sh" "$staging/kit" "$server" "$version" "$commit" "$build" "$protocol"
-"$APP_ROOT/script/sign_server.sh" "$server" "$identity"
-# It reports this release and serves its protocol, in a temporary Kit home.
 "$APP_ROOT/script/check_included_kit.sh" "$check_app" "$expected" "$protocol"
 bundle="$staging/Kit Server.app"
 ditto "$server" "$bundle"
-"$APP_ROOT/script/sign_server.sh" --check "$bundle"
+"$APP_ROOT/script/sign_server.sh" "$bundle" "$identity"
 
 ditto -c -k --keepParent "$bundle" "$staging/notarization.zip"
 xcrun notarytool submit "$staging/notarization.zip" --keychain-profile "$profile" --wait

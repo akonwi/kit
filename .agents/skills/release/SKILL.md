@@ -313,9 +313,14 @@ and every archive are signed with Kit's update key,
      apps/macos/script/package_app.sh macos-vX.Y.Z
    ```
    The script needs GitHub access: it downloads the included CLI release's
-   `kit_vX.Y.Z_darwin_arm64.tar.gz` and checks it against the digest GitHub
-   reports, and fails rather than building `kit` when it can't. It builds
-   arm64 Release, signs Kit Server and then the app with hardened runtime,
+   Kit Server, `kit-server_vX.Y.Z_darwin_arm64.zip`, signed and notarized
+   when the CLI release published it, and checks it against the digest
+   GitHub reports. It refuses a release at or after `MIN_SERVER_ASSET`
+   (`apps/macos/script/include_kit.sh`) that has none. For an older release
+   it downloads `kit_vX.Y.Z_darwin_arm64.tar.gz` instead and signs Kit Server
+   itself. It fails rather than building `kit` when it can't download. It
+   builds arm64 Release, checks or signs Kit Server, signs the app with
+   hardened runtime,
    runs the included server in a temporary Kit home to check its protocol,
    notarizes, staples, assesses Gatekeeper for the app, Kit Server, and a
    quarantined copy of Kit Server, prints the included Kit version, and

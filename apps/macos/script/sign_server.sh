@@ -8,7 +8,8 @@
 #
 # IDENTITY is the Developer ID Application identity in the keychain. The
 # check is Kit Server's Developer ID requirement (serverbundle's
-# DeveloperIDRequirement), the hardened runtime and the entitlements.
+# DeveloperIDRequirement), the hardened runtime, a secure timestamp, and
+# exactly the entitlements in Server.entitlements.
 set -euo pipefail
 APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 expected_team='M7B73F53MK'
@@ -38,9 +39,14 @@ if [[ -n "$identity" && "$signature" != *"Authority=$identity"* ]]; then
   echo "Kit Server isn't signed by $identity" >&2
   exit 1
 fi
-entitlements="$(codesign --display --entitlements - --xml "$server" 2>/dev/null)"
-[[ "$entitlements" == *com.apple.security.automation.apple-events* &&
-   "$entitlements" == *com.apple.security.device.camera* ]] || {
-  echo "Kit Server is missing its entitlements" >&2
-  exit 1
-}
+# Exactly Kit Server's entitlements: none missing, none added.
+codesign --display --entitlements - --xml "$server" 2>/dev/null |
+  python3 -c '
+import plistlib, sys
+signed = plistlib.loads(sys.stdin.buffer.read() or plistlib.dumps({}))
+expected = plistlib.load(open(sys.argv[1], "rb"))
+if signed != expected:
+    missing = sorted(set(expected) - set(signed))
+    extra = sorted(set(signed) - set(expected))
+    sys.exit(f"Kit Server has other entitlements than Server.entitlements; missing {missing}, extra {extra}")
+' "$APP_ROOT/Server.entitlements"

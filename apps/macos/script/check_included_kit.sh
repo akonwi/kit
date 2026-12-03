@@ -37,7 +37,7 @@ trap cleanup EXIT
 # and ignores KIT_HOME (ADR 0047).
 export KIT_HOME="$scratch/home" KIT_DEV_HOME="$scratch/home"
 run="$kit"
-release_version='^[0-9]+\.[0-9]+\.[0-9]+$'
+release_version='^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$'
 if [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$server/Contents/Info.plist")" =~ $release_version &&
       "$(codesign --display --verbose=2 "$server" 2>&1)" == *$'\nSignature=adhoc'* ]]; then
   mkdir "$scratch/unbundled"

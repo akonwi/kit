@@ -20,6 +20,10 @@ APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$(cd "$APP_ROOT/../.." && pwd)"
 # The first CLI release whose kit installs and runs itself as Kit Server.
 MIN_KIT=0.68.0
+# The first CLI release that publishes its Kit Server (ADR 0079). An app
+# includes the Kit Server of this release or a later one as published,
+# never one it signs itself.
+MIN_SERVER_ASSET=0.71.0
 ASSET_REPO=akonwi/kit
 
 usage() { echo "usage: $0 --release APP COMMIT BUILD | --channel APP NAME BUILD" >&2; exit 2; }
@@ -97,8 +101,8 @@ PY
   }
   # The release's own Kit Server, signed and notarized when the CLI release
   # published it (ADR 0079), so the app includes what Kit for Mac installs
-  # on its own. A release from before those has only its tarball, which
-  # package_app.sh signs.
+  # on its own. A release before MIN_SERVER_ASSET has only its tarball,
+  # which package_app.sh signs.
   signed_zip="kit-server_${tag}_darwin_arm64.zip"
   if python3 -c 'import json, sys; sys.exit(not any(a.get("name") == sys.argv[2] for a in json.load(open(sys.argv[1])).get("assets", [])))' \
       "$work/release.json" "$signed_zip"; then
@@ -114,6 +118,9 @@ PY
        "$(plist KitSessionProtocol)" == "$kit_protocol" && -z "$(plist KitChannel)" ]] ||
       { echo "$signed_zip doesn't carry Kit $version ($tag_commit), protocol $kit_protocol" >&2; exit 1; }
   else
+    if [[ "$(printf '%s\n%s\n' "$MIN_SERVER_ASSET" "$version" | sort -V | head -n 1)" == "$MIN_SERVER_ASSET" ]]; then
+      refuse "$tag has no $signed_zip; publish it with package_server.sh first"
+    fi
     tarball="kit_${tag}_darwin_arm64.tar.gz"
     download "$tarball" || exit 1
     [[ "$(tar -tzf "$work/$tarball")" == kit ]] || { echo "$tarball holds more than kit" >&2; exit 1; }
