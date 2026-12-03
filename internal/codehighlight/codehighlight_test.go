@@ -152,29 +152,28 @@ func TestHighlightsReturnByTheDeadlineWhenTheHighlighterIgnoresIt(t *testing.T) 
 	}
 }
 
-func TestCodeKeepsBlockOrderAndBoundsParallelism(t *testing.T) {
+func TestHighlightsKeepTextOrderAndBoundParallelism(t *testing.T) {
 	t.Parallel()
 	recorder := &recordingHighlighter{inner: newScheduler(t, 2, 8)}
 	service := New(recorder, 5*time.Second, 2)
-	input := protocol.HighlightCodeInput{Blocks: []protocol.HighlightCodeBlock{
+	texts := []Text{
 		{Language: "go", Source: "package a\n"},
 		{Language: "", Source: "plain"},
 		{Language: "py", Source: "def f():\n    return 1\n"},
 		{Language: "cobol", Source: "x"},
 		{Language: "ts", Source: "const x = 1"},
 		{Language: "golang", Source: "func f() {}"},
-	}}
-	result := service.Code(t.Context(), input)
-	if err := result.Validate(input); err != nil {
-		t.Fatalf("Code() result is invalid: %v", err)
 	}
 	var languages []string
-	for _, block := range result.Blocks {
-		if block.Highlight == nil {
+	for i, highlight := range service.Highlights(t.Context(), texts) {
+		if highlight == nil {
 			languages = append(languages, "")
-		} else {
-			languages = append(languages, block.Highlight.Language)
+			continue
 		}
+		if err := highlight.ValidateText(texts[i].Source); err != nil {
+			t.Fatalf("Highlights()[%d] is invalid: %v", i, err)
+		}
+		languages = append(languages, highlight.Language)
 	}
 	if want := []string{"go", "", "python", "", "typescript", "go"}; !reflect.DeepEqual(languages, want) {
 		t.Fatalf("highlighted languages = %q, want %q", languages, want)

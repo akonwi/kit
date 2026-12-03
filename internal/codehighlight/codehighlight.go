@@ -88,20 +88,6 @@ func (s *Service) Highlights(ctx context.Context, texts []Text) []*protocol.High
 	return results
 }
 
-// Code highlights a batch of code blocks.
-func (s *Service) Code(ctx context.Context, input protocol.HighlightCodeInput) protocol.HighlightCodeResult {
-	texts := make([]Text, len(input.Blocks))
-	for i, block := range input.Blocks {
-		texts[i] = Text{Language: block.Language, Source: block.Source}
-	}
-	highlights := s.Highlights(ctx, texts)
-	result := protocol.HighlightCodeResult{Blocks: make([]protocol.HighlightedCode, len(highlights))}
-	for i, highlight := range highlights {
-		result.Blocks[i].Highlight = highlight
-	}
-	return result
-}
-
 func (s *Service) highlight(ctx context.Context, text Text) *protocol.Highlight {
 	// Text the highlighter cannot color never takes a scheduler slot.
 	if !highlight.Supported(text.Language, text.Path) || len(text.Source) > highlight.MaxSourceBytes {

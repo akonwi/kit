@@ -2,7 +2,6 @@ package contract
 
 import (
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 )
@@ -64,71 +63,6 @@ func TestHighlightAcceptsRolesItDoesNotKnow(t *testing.T) {
 	}
 }
 
-func TestHighlightCodeInputBounds(t *testing.T) {
-	t.Parallel()
-	block := func(language string, size int) HighlightCodeBlock {
-		return HighlightCodeBlock{Language: language, Source: strings.Repeat("a", size)}
-	}
-	for name, input := range map[string]HighlightCodeInput{
-		"no blocks":           {},
-		"empty language":      {Blocks: []HighlightCodeBlock{block("", 3)}},
-		"largest block":       {Blocks: []HighlightCodeBlock{block("go", MaxHighlightCodeBlockBytes)}},
-		"largest total":       {Blocks: []HighlightCodeBlock{block("go", MaxHighlightCodeBlockBytes), block("go", MaxHighlightCodeTotalBytes-MaxHighlightCodeBlockBytes)}},
-		"most blocks":         {Blocks: make([]HighlightCodeBlock, MaxHighlightCodeBlocks)},
-		"longest language":    {Blocks: []HighlightCodeBlock{block(strings.Repeat("l", MaxHighlightLanguageBytes), 1)}},
-		"non-ASCII in source": {Blocks: []HighlightCodeBlock{{Language: "go", Source: "\"😀\"\t\x1b\r\n"}}},
-	} {
-		if err := input.Validate(); err != nil {
-			t.Errorf("%s: Validate() = %v", name, err)
-		}
-	}
-	for name, test := range map[string]struct {
-		input HighlightCodeInput
-		limit HighlightCodeLimit
-	}{
-		"too many blocks":   {HighlightCodeInput{Blocks: make([]HighlightCodeBlock, MaxHighlightCodeBlocks+1)}, HighlightCodeLimitBlocks},
-		"block too large":   {HighlightCodeInput{Blocks: []HighlightCodeBlock{block("go", MaxHighlightCodeBlockBytes+1)}}, HighlightCodeLimitBlockBytes},
-		"total too large":   {HighlightCodeInput{Blocks: []HighlightCodeBlock{block("go", MaxHighlightCodeBlockBytes), block("go", MaxHighlightCodeTotalBytes-MaxHighlightCodeBlockBytes+1)}}, HighlightCodeLimitTotalBytes},
-		"language too long": {HighlightCodeInput{Blocks: []HighlightCodeBlock{block(strings.Repeat("l", MaxHighlightLanguageBytes+1), 1)}}, HighlightCodeLimitLanguageBytes},
-	} {
-		var limit *HighlightCodeLimitError
-		if err := test.input.Validate(); !errors.As(err, &limit) || limit.Limit != test.limit {
-			t.Errorf("%s: Validate() = %v, want limit %q", name, err, test.limit)
-		}
-	}
-	var limit *HighlightCodeLimitError
-	if err := (HighlightCodeInput{Blocks: []HighlightCodeBlock{{Language: "g\no", Source: "x"}}}).Validate(); err == nil || errors.As(err, &limit) {
-		t.Errorf("control character in language: Validate() = %v, want an invalid request", err)
-	}
-}
-
-func TestHighlightCodeResultMatchesItsRequest(t *testing.T) {
-	t.Parallel()
-	input := HighlightCodeInput{Blocks: []HighlightCodeBlock{{Language: "go", Source: "func main() {\n}\n"}, {Language: "text", Source: "plain"}}}
-	highlight := validHighlight()
-	valid := HighlightCodeResult{Blocks: []HighlightedCode{{Highlight: &highlight}, {}}}
-	if err := valid.Validate(input); err != nil {
-		t.Fatalf("Validate() = %v", err)
-	}
-	encoded, _ := json.Marshal(valid)
-	want := `{"blocks":[{"highlight":{"language":"go","lines":[[0,4,0,5,4,1],[]],"roles":["keyword","function"]}},{}]}`
-	if string(encoded) != want {
-		t.Fatalf("wire = %s, want %s", encoded, want)
-	}
-	for name, result := range map[string]HighlightCodeResult{
-		"null blocks":     {},
-		"too few blocks":  {Blocks: valid.Blocks[:1]},
-		"wrong text":      {Blocks: []HighlightedCode{{}, {Highlight: &highlight}}},
-		"too many blocks": {Blocks: append(append([]HighlightedCode(nil), valid.Blocks...), HighlightedCode{})},
-	} {
-		if err := result.Validate(input); err == nil {
-			t.Errorf("Validate() accepted %s", name)
-		}
-	}
-}
-
-// Clients that do not ask for highlighting, including every client built
-// before ADR 0062, must see exactly the JSON they did before (#238).
 func TestUnhighlightedDiffsKeepTheirWireShape(t *testing.T) {
 	t.Parallel()
 	old, newLine := 1, 1

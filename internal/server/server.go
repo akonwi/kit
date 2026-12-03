@@ -26,7 +26,6 @@ import (
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/attachment"
 	"github.com/akonwi/kit/internal/auth"
-	"github.com/akonwi/kit/internal/codehighlight"
 	"github.com/akonwi/kit/internal/devices"
 	"github.com/akonwi/kit/internal/githubpr"
 	"github.com/akonwi/kit/internal/httpapi"
@@ -48,7 +47,6 @@ import (
 	"github.com/akonwi/kit/internal/subagent"
 	"github.com/akonwi/kit/internal/systemprompt"
 	"github.com/akonwi/kit/internal/version"
-	"github.com/akonwi/kit/internal/webui"
 	"github.com/akonwi/kit/internal/workingdiff"
 	"github.com/akonwi/kit/internal/workspace"
 	"github.com/gofrs/flock"
@@ -466,7 +464,6 @@ func Run(ctx context.Context, options RunOptions) error {
 		devices:        deviceService,
 		pairing:        pairingRegistry,
 		servedURLs:     pairing.ServedURLs(allowed.hosts, allowed.origins, baseURL),
-		web:            webui.Embedded(),
 		store:          store,
 		logger:         logger,
 		sessions: runtimeSessionService{
@@ -572,9 +569,7 @@ type localHandlerOptions struct {
 	devices *devices.Service
 	pairing *pairing.Registry
 	// servedURLs are the origins pairing links can use, loopback last.
-	servedURLs []string
-	// web serves the browser client's pages and files; nil serves none.
-	web         *webui.Handler
+	servedURLs  []string
 	store       *storage.Store
 	sessions    sessionService
 	attachments attachmentService
@@ -595,8 +590,6 @@ type localHandlerOptions struct {
 	streamShutdown context.Context
 	// logger receives causes of failed requests; nil disables reporting.
 	logger *slog.Logger
-	// highlights serves highlightCode; nil uses the shared highlighter.
-	highlights *codehighlight.Service
 }
 
 // stopIfIdleTimeout bounds how long a shutdown-if-idle request counts the
@@ -665,10 +658,6 @@ func newHandler(options localHandlerOptions) http.Handler {
 	if options.attachments != nil {
 		registerAttachmentRoutes(mux, options.attachments)
 	}
-	if options.highlights == nil {
-		options.highlights = codehighlight.Default
-	}
-	registerHighlightRoutes(mux, options.highlights)
 	if options.pairing == nil {
 		options.pairing = pairing.NewRegistry(nil)
 	}
@@ -695,14 +684,6 @@ func newHandler(options localHandlerOptions) http.Handler {
 			httpapi.WriteError(writer, httpapi.NewAPIError(http.StatusForbidden, httpapi.ErrorForbidden, "forbidden", nil))
 			return
 		}
-		// The browser client's pages and files carry no data, and an unpaired
-		// browser must load them to pair, so they need no credential,
-		// instance, or protocol (ADR 0059). Every other path, including all
-		// of /v1, continues to those checks.
-		if options.web != nil && options.web.Match(request) {
-			options.web.ServeHTTP(writer, request)
-			return
-		}
 		request = withRequestAddress(request)
 		authenticated, release, ok := credentials.authenticate(writer, request)
 		if !ok {
@@ -723,7 +704,7 @@ func newHandler(options localHandlerOptions) http.Handler {
 			httpapi.WriteError(writer, httpapi.NewAPIError(http.StatusConflict, httpapi.ErrorInstanceMismatch, "daemon instance mismatch", nil))
 			return
 		}
-		if (strings.HasPrefix(request.URL.Path, "/v1/sessions") || strings.HasPrefix(request.URL.Path, "/v1/models") || request.URL.Path == httpapi.HighlightCode.Path) &&
+		if (strings.HasPrefix(request.URL.Path, "/v1/sessions") || strings.HasPrefix(request.URL.Path, "/v1/models")) &&
 			request.Header.Get(protocolHeader) != strconv.Itoa(version.SessionProtocolVersion) {
 			httpapi.WriteError(writer, httpapi.NewAPIError(http.StatusUpgradeRequired, httpapi.ErrorProtocolMismatch, "session protocol mismatch", nil))
 			return

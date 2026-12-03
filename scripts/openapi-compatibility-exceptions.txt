@@ -4,3 +4,9 @@
 # path, and complete text, so each entry excuses exactly one finding and no
 # other change. Remove an entry once the latest release publishes the change
 # it excuses; it no longer matches anything then.
+
+# highlightCode's only caller was the browser client, which shipped inside
+# the same server and is removed with it; no released Mac, iPhone, or terminal
+# client calls it (ADR 0083). Remove this line after the next release
+# publishes the removal.
+POST /v1/highlight api path removed without deprecation

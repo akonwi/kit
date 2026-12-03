@@ -99,13 +99,6 @@ type (
 	ForkSessionResult                 = contract.ForkSessionResult
 	GitHubPullRequest                 = contract.GitHubPullRequest
 	Highlight                         = contract.Highlight
-	HighlightCodeBlock                = contract.HighlightCodeBlock
-	HighlightCodeInput                = contract.HighlightCodeInput
-	HighlightCodeLimit                = contract.HighlightCodeLimit
-	HighlightCodeLimitDetails         = contract.HighlightCodeLimitDetails
-	HighlightCodeLimitError           = contract.HighlightCodeLimitError
-	HighlightCodeResult               = contract.HighlightCodeResult
-	HighlightedCode                   = contract.HighlightedCode
 	ImageContent                      = contract.ImageContent
 	InteractionAnswer                 = contract.InteractionAnswer
 	InteractionKind                   = contract.InteractionKind
@@ -344,10 +337,6 @@ const (
 	FirstTurnInvalidRequest                 = contract.FirstTurnInvalidRequest
 	FirstTurnNotFound                       = contract.FirstTurnNotFound
 	FirstTurnUnavailable                    = contract.FirstTurnUnavailable
-	HighlightCodeLimitBlockBytes            = contract.HighlightCodeLimitBlockBytes
-	HighlightCodeLimitBlocks                = contract.HighlightCodeLimitBlocks
-	HighlightCodeLimitLanguageBytes         = contract.HighlightCodeLimitLanguageBytes
-	HighlightCodeLimitTotalBytes            = contract.HighlightCodeLimitTotalBytes
 	InteractionAuthorize                    = contract.InteractionAuthorize
 	InteractionConfirm                      = contract.InteractionConfirm
 	InteractionGuided                       = contract.InteractionGuided
@@ -408,9 +397,6 @@ const (
 	MaxFileIndexEntries                     = contract.MaxFileIndexEntries
 	MaxFileIndexPathLen                     = contract.MaxFileIndexPathLen
 	MaxGuidedQuestions                      = contract.MaxGuidedQuestions
-	MaxHighlightCodeBlockBytes              = contract.MaxHighlightCodeBlockBytes
-	MaxHighlightCodeBlocks                  = contract.MaxHighlightCodeBlocks
-	MaxHighlightCodeTotalBytes              = contract.MaxHighlightCodeTotalBytes
 	MaxHighlightLanguageBytes               = contract.MaxHighlightLanguageBytes
 	MaxHighlightRoleBytes                   = contract.MaxHighlightRoleBytes
 	MaxHighlightRoles                       = contract.MaxHighlightRoles

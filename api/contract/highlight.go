@@ -4,16 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf16"
-	"unicode/utf8"
 )
 
 const (
-	// MaxHighlightCodeBlocks bounds the blocks of one highlightCode request.
-	MaxHighlightCodeBlocks = 128
-	// MaxHighlightCodeBlockBytes bounds the source of one block.
-	MaxHighlightCodeBlockBytes = 512 << 10
-	// MaxHighlightCodeTotalBytes bounds the source of all blocks of one request.
-	MaxHighlightCodeTotalBytes = 768 << 10
 	// MaxHighlightLanguageBytes bounds a language label or name.
 	MaxHighlightLanguageBytes = 64
 	// MaxHighlightRoles bounds the role table of one Highlight.
@@ -90,103 +83,6 @@ func utf16Width(text string) int {
 		width += utf16.RuneLen(r)
 	}
 	return width
-}
-
-// HighlightCodeBlock is one fenced code block to highlight.
-type HighlightCodeBlock struct {
-	// Language is the block's language label, such as a code fence's info
-	// word; the server resolves aliases. An empty label is never highlighted.
-	Language string `json:"language"`
-	Source   string `json:"source"`
-}
-
-// HighlightCodeInput requests the highlighting of a bounded batch of code
-// blocks, such as the fenced code of a completed message.
-type HighlightCodeInput struct {
-	Blocks []HighlightCodeBlock `json:"blocks"`
-}
-
-// HighlightCodeLimit names the bound a highlightCode request exceeds.
-type HighlightCodeLimit string
-
-const (
-	HighlightCodeLimitBlocks        HighlightCodeLimit = "blocks"
-	HighlightCodeLimitBlockBytes    HighlightCodeLimit = "block_bytes"
-	HighlightCodeLimitTotalBytes    HighlightCodeLimit = "total_bytes"
-	HighlightCodeLimitLanguageBytes HighlightCodeLimit = "language_bytes"
-)
-
-// EnumValues lists the highlightCode bounds.
-func (HighlightCodeLimit) EnumValues() []string {
-	return []string{"blocks", "block_bytes", "total_bytes", "language_bytes"}
-}
-
-// HighlightCodeLimitDetails are the details of a highlightCode request
-// rejected as limit_exceeded.
-type HighlightCodeLimitDetails struct {
-	Limit HighlightCodeLimit `json:"limit"`
-}
-
-// HighlightCodeLimitError reports the bound a highlightCode request exceeds.
-type HighlightCodeLimitError struct {
-	Limit HighlightCodeLimit
-}
-
-func (e *HighlightCodeLimitError) Error() string {
-	return fmt.Sprintf("highlight request exceeds the %s limit", e.Limit)
-}
-
-// Validate checks the request's bounds, returning a HighlightCodeLimitError
-// for a request over them.
-func (in HighlightCodeInput) Validate() error {
-	if len(in.Blocks) > MaxHighlightCodeBlocks {
-		return &HighlightCodeLimitError{Limit: HighlightCodeLimitBlocks}
-	}
-	total := 0
-	for _, block := range in.Blocks {
-		if len(block.Language) > MaxHighlightLanguageBytes {
-			return &HighlightCodeLimitError{Limit: HighlightCodeLimitLanguageBytes}
-		}
-		if len(block.Source) > MaxHighlightCodeBlockBytes {
-			return &HighlightCodeLimitError{Limit: HighlightCodeLimitBlockBytes}
-		}
-		total += len(block.Source)
-		if total > MaxHighlightCodeTotalBytes {
-			return &HighlightCodeLimitError{Limit: HighlightCodeLimitTotalBytes}
-		}
-		if block.Language != "" && !validRendererText(block.Language, MaxHighlightLanguageBytes) || !utf8.ValidString(block.Source) {
-			return fmt.Errorf("highlight block is invalid")
-		}
-	}
-	return nil
-}
-
-// HighlightedCode is the result for one requested block. Highlight is absent
-// when the server cannot color the block: its language is unsupported, it
-// exceeds the highlighter's bounds, or the highlighter is saturated or times
-// out.
-type HighlightedCode struct {
-	Highlight *Highlight `json:"highlight,omitempty"`
-}
-
-// HighlightCodeResult holds one result per requested block, in order.
-type HighlightCodeResult struct {
-	Blocks []HighlightedCode `json:"blocks"`
-}
-
-// Validate checks the result against the request it answers.
-func (r HighlightCodeResult) Validate(input HighlightCodeInput) error {
-	if r.Blocks == nil || len(r.Blocks) != len(input.Blocks) {
-		return fmt.Errorf("highlight result has %d blocks for %d requested", len(r.Blocks), len(input.Blocks))
-	}
-	for i, block := range r.Blocks {
-		if block.Highlight != nil {
-			if err := block.Highlight.ValidateText(input.Blocks[i].Source); err != nil {
-				return fmt.Errorf("highlight block %d: %w", i, err)
-			}
-		}
-	}
-	return nil
 }
 
 // FileDiffHighlight colors the lines of a file diff page. Old covers the
