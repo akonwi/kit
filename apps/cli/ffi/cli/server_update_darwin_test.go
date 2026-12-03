@@ -5,6 +5,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -101,5 +102,77 @@ func TestServerUpdateWithoutItsFeedExitsOneAndChangesNothing(t *testing.T) {
 				t.Fatalf("home = %+v, %v", installed, err)
 			}
 		})
+	}
+}
+
+// With an empty feed, as website/server.json is until a release offers a
+// Kit Server, a Kit Server is up to date: `kit server update` and `kit
+// update` say so and exit 0.
+func TestAnEmptyFeedLeavesAKitServerUpToDate(t *testing.T) {
+	published := []byte("{\n  \"servers\": []\n}\n")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/kit/server.json" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(published)
+	}))
+	defer server.Close()
+	paths := homeWithServer(t)
+	updater := serverupdate.Updater{Paths: paths, Feed: serverfeed.Fetcher{URL: server.URL + "/kit/server.json"}}
+
+	for _, c := range []struct {
+		options serverUpdateOptions
+		stdout  string
+	}{
+		{serverUpdateOptions{Check: true, JSON: true, Protocol: 53},
+			`{"type":"progress","phase":"checking"}` + "\n" + `{"type":"result","outcome":"up-to-date","next":"0.71.1","protocol":53}` + "\n"},
+		{serverUpdateOptions{Check: true}, "Kit Server 0.71.1 is up to date.\n"},
+		{serverUpdateOptions{}, "Kit Server 0.71.1 is up to date.\n"},
+	} {
+		var stdout, stderr bytes.Buffer
+		code := serverUpdateCommand{paths: paths, release: true, update: updater.Run}.run(context.Background(), c.options, &stdout, &stderr)
+		if code != 0 || stdout.String() != c.stdout || stderr.Len() != 0 {
+			t.Fatalf("kit server update %+v: exit %d, stdout %q, stderr %q", c.options, code, stdout.String(), stderr.String())
+		}
+	}
+
+	// `kit update` from the bundled kit, with the server already running
+	// the waiting version.
+	bundle, err := serverbundle.Read(filepath.Join(paths.ServerVersions, "0.71.1", serverbundle.InstalledName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	restarted := false
+	kitUpdate := bundledKitUpdate(bundle, updater.Run, func() { restarted = true })
+	var stdout, stderr bytes.Buffer
+	if code := kitUpdate.run(context.Background(), updateOptions{Yes: true}, &stdout, &stderr); code != 0 ||
+		stdout.String() != "Kit Server 0.71.1 is up to date.\n" || stderr.Len() != 0 || restarted {
+		t.Fatalf("kit update: exit %d, stdout %q, stderr %q, restarted %v", code, stdout.String(), stderr.String(), restarted)
+	}
+	if got := versionsOf(t, paths); !slices.Equal(got, []string{"0.71.0", "0.71.1"}) {
+		t.Fatalf("versions = %q", got)
+	}
+	if installed, err := serverbundle.Inspect(paths); err != nil || installed.Current.Version != "0.71.0" || installed.Waiting.Version != "0.71.1" {
+		t.Fatalf("home = %+v, %v", installed, err)
+	}
+}
+
+// bundledKitUpdate is `kit update` run by bundle's kit, while its home's
+// server runs 0.71.1.
+func bundledKitUpdate(bundle serverbundle.Bundle, run func(context.Context, serverupdate.Options, func(serverupdate.Progress)) serverupdate.Result, restarted func()) updater {
+	return updater{
+		current: "0.71.1",
+		stdin:   strings.NewReader(""),
+		managed: func() (serverbundle.Bundle, bool) { return bundle, true },
+		server: func(context.Context) (localServer, bool) {
+			return localServer{Version: "0.71.1"}, true
+		},
+		restart: func(context.Context, string, io.Writer, io.Writer) error {
+			restarted()
+			return nil
+		},
+		serverUpdate: run,
+		executable:   func() (string, error) { return bundle.Executable(), nil },
 	}
 }

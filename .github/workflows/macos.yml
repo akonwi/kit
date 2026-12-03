@@ -23,10 +23,12 @@ jobs:
       - name: Validate app packaging scripts
         run: |
           for script in build_and_run build_ghosttykit check_included_kit check_release_order check_server_archive \
-            check_server_gatekeeper check_terminal_bundle include_kit make_server_bundle package_app package_server \
-            sign_server test_server_packaging; do
+            check_server_gatekeeper check_terminal_bundle include_kit make_server_bundle make_server_feed package_app \
+            package_server sign_server test_server_feed test_server_packaging; do
             bash -n "apps/macos/script/$script.sh"
           done
+          # The server feed tools and website/server.json (ADR 0079), without keys.
+          apps/macos/script/test_server_feed.sh
 
   protocol:
     runs-on: macos-latest

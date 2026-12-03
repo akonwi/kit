@@ -193,6 +193,11 @@ Kit's command line and server); see `apps/cli/README.md`. A release candidate
    - `deploy.yml` deploys what `website/script/build.sh` copies, which
      refuses a feed `server_feed.py check` rejects. Other `website/` changes
      already on `main` go live with it; check what else is waiting.
+   - A feed that fails that check fails the **whole** site deploy, so
+     nothing in it goes live, an appcast change included. Run
+     `python3 apps/macos/script/server_feed.py check website/server.json`
+     before pushing, and when a deploy fails on it, fix or revert the feed
+     first; the next deploy then carries everything waiting.
    - Watch the deploy (`gh run list --workflow=deploy.yml`, then
      `gh run watch <id> --exit-status`), then check the live feed:
      ```sh
@@ -434,7 +439,9 @@ and every archive are signed with Kit's update key,
    - `deploy.yml` runs on any push to `main` that touches `website/`, and
      deploys what `website/script/build.sh` copies, an explicit file list
      that includes `appcast.xml`. Other `website/` changes already on `main`
-     go live with the feed. Check what else is waiting before pushing.
+     go live with the feed. Check what else is waiting before pushing; a
+     `website/server.json` that fails `server_feed.py check` fails the whole
+     deploy, this appcast included.
    - Watch the deploy (`gh run list --workflow=deploy.yml`, then
      `gh run watch <id> --exit-status`), then check that
      `curl -fsSL https://akonwi.io/kit/appcast.xml` matches the committed
