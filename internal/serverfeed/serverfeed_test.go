@@ -2,9 +2,12 @@ package serverfeed
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -153,5 +156,49 @@ func TestFetchReadsABoundedFeed(t *testing.T) {
 	}
 	if _, err := (Fetcher{URL: server.URL + "/missing.json"}).Fetch(context.Background()); err == nil || errors.Is(err, ErrMalformed) {
 		t.Fatalf("a missing feed = %v", err)
+	}
+}
+
+func TestThePublishedFeedParsesInFull(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "website", "server.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	feed, err := Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw struct {
+		Servers []json.RawMessage `json:"servers"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatal(err)
+	}
+	if len(feed.Items) != len(raw.Servers) {
+		t.Fatalf("website/server.json lists %d servers, and clients read %d", len(raw.Servers), len(feed.Items))
+	}
+}
+
+// testdata/largest.json holds the largest numbers server_feed.py writes,
+// which apps/macos/script/test_server_feed.sh checks it accepts: clients
+// read them all.
+func TestClientsReadTheLargestNumbersTheFeedToolWrites(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "largest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	feed, err := Parse(data)
+	if err != nil || len(feed.Items) != 1 {
+		t.Fatalf("Parse = %+v, %v", feed, err)
+	}
+	const largest = 1<<31 - 1
+	want := selfupdate.Version{Major: largest, Minor: largest, Patch: largest, Candidate: largest}
+	if item := feed.Items[0]; item.Version != want || item.Protocol != largest || item.Channel != ChannelBeta {
+		t.Fatalf("item = %+v", item)
+	}
+	// Beyond a Go int, an item is dropped, which is why the tool refuses it.
+	over, err := Parse([]byte(`{"servers":[` + item("0.9223372036854775808.0", 53) + `,` + item("0.72.0", 54) + `]}`))
+	if err != nil || len(over.Items) != 1 {
+		t.Fatalf("Parse(overflow) = %+v, %v", over, err)
 	}
 }

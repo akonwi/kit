@@ -1,0 +1,11 @@
+{
+  "servers": [
+    {
+      "version": "2147483647.2147483647.2147483647-rc.2147483647",
+      "tag": "v2147483647.2147483647.2147483647-rc.2147483647",
+      "protocol": 2147483647,
+      "channel": "beta",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  ]
+}
