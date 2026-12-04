@@ -71,12 +71,11 @@ final class BrowserScreenshotSession {
     }
 
     enum Feedback: Equatable {
-        case none, copied, saving, saved, added, failed(String)
+        case none, saving, saved, added, failed(String)
 
         var text: String? {
             switch self {
             case .none: nil
-            case .copied: "Copied"
             case .saving: "Saving…"
             case .saved: "Saved to Downloads"
             case .added: "Added to message"
@@ -167,7 +166,11 @@ final class BrowserScreenshotSession {
         return NSPasteboard.general.setData(png, forType: .png)
     }) {
         guard let screenshot, feedback != .saving else { return }
-        feedback = write(screenshot.png) ? .copied : .failed("Couldn’t copy the screenshot.")
+        if !write(screenshot.png) {
+            feedback = .failed("Couldn’t copy the screenshot.")
+        } else if feedback == .failed("Couldn’t copy the screenshot.") {
+            feedback = .none
+        }
     }
 
     func save(write: @escaping @Sendable (BrowserScreenshot) throws -> URL = { try $0.save() }) async {

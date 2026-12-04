@@ -284,8 +284,8 @@ text block (`DiagramAnnotationText`, held to `testdata/mermaid/annotations`).
 
 In a browser tab, use the camera button or **Tile → New Screenshot**
 (⇧⌘S). Click an outlined element, drag a region, or press Return to capture
-the visible area. The tab keeps the latest PNG in memory until replaced or
-closed. **Copy** puts it on the clipboard; **Save** writes to Downloads.
+the visible area. Closing the preview discards the capture. **Copy** puts
+it on the clipboard; **Save** writes to Downloads.
 **Add to message** uploads it as a regular attachment without sending the
 message. Copy and Save do not upload it.
 

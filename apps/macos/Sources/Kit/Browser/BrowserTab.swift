@@ -98,7 +98,6 @@ final class BrowserTab: Identifiable {
     /// Annotate mode, while it's on.
     private(set) var annotation: BrowserAnnotationSession?
     private(set) var screenshot: BrowserScreenshotSession?
-    private(set) var lastScreenshot: BrowserScreenshotSession?
 
     init(id: UUID = UUID(), url: URL? = nil, makeEngine: @escaping @MainActor () -> any BrowserEngine) {
         self.id = id
@@ -313,20 +312,18 @@ final class BrowserTab: Identifiable {
         screenshot = nil
     }
 
-    func captureScreenshot(_ target: BrowserScreenshotSession.Target) async -> Bool {
-        guard let active = screenshot else { return false }
+    func captureScreenshot(_ target: BrowserScreenshotSession.Target) async -> BrowserScreenshotSession? {
+        guard let active = screenshot else { return nil }
         await active.capture(target)
-        guard screenshot === active, active.state == .finished else { return false }
-        lastScreenshot = active
+        guard screenshot === active, active.state == .finished else { return nil }
         screenshot = nil
-        return true
+        return active
     }
 
     /// Stops the page before the tab is closed.
     func close() {
         stopAnnotating()
         cancelScreenshot()
-        lastScreenshot = nil
         closed = true
         pointerFade?.cancel()
         engine?.close()

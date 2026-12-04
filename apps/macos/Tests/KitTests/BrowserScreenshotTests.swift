@@ -41,7 +41,7 @@ import Testing
         }
         #expect(session.feedback.text == "Couldn’t copy the screenshot.")
         session.copy { $0 == shot.png }
-        #expect(session.feedback.text == "Copied")
+        #expect(session.feedback == .none)
 
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -81,15 +81,16 @@ import Testing
         #expect(engine.annotationScripts.first?.arguments["deep"] as? Bool == true)
     }
 
-    @Test func navigatingCancelsInProgressCaptureButKeepsThePreviousResult() async {
+    @Test func captureHandsOffTheResultAndNavigationCancelsTheNextPick() async throws {
         let engine = engine()
         let tab = BrowserTab(url: URL(string: "https://example.com")) { engine }
         tab.startScreenshot()
-        #expect(await tab.captureScreenshot(.viewport))
-        let previous = tab.lastScreenshot
+        let result = try #require(await tab.captureScreenshot(.viewport))
+        #expect(result.screenshot != nil)
+        #expect(tab.screenshot == nil)
         tab.startScreenshot()
         engine.change { $0.loading = true }
         #expect(tab.screenshot == nil)
-        #expect(tab.lastScreenshot === previous)
+        #expect(await tab.captureScreenshot(.viewport) == nil)
     }
 }

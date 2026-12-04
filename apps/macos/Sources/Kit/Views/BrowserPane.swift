@@ -25,6 +25,8 @@ struct BrowserPane: View {
     /// it while hidden.
     @State private var draft = ""
     @State private var showingScreenshot = false
+    @State private var screenshotPopover = AnchoredPopover()
+    @State private var screenshotAnchor = ComposerPickerAnchor()
     var attachScreenshot: (BrowserScreenshot) -> String? = { _ in "Can’t attach screenshots here." }
     private var pane: WorkspacePane { .browser(tab.id) }
 
@@ -38,8 +40,8 @@ struct BrowserPane: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            BrowserToolbar(workspace: workspace, tab: tab, draft: $draft, showingScreenshot: $showingScreenshot,
-                           attachScreenshot: attachScreenshot)
+            BrowserToolbar(workspace: workspace, tab: tab, draft: $draft, showingScreenshot: showingScreenshot,
+                           screenshotAnchor: screenshotAnchor, takeScreenshot: toggleCapture)
                 .overlay { MouseHistoryButtons(tab: tab).accessibilityHidden(true) }
             if tab.annotation != nil {
                 BrowserAnnotationStrip(added: workspace.browserAnnotations.items.count) { tab.stopAnnotating() }
@@ -71,23 +73,42 @@ struct BrowserPane: View {
             }
         }
         .onChange(of: tab.screenshot != nil) { _, active in
-            if active { showingScreenshot = false }
+            if active { screenshotPopover.dismiss() }
         }
+        .onChange(of: readOnly) { _, readOnly in if readOnly { screenshotPopover.dismiss() } }
         .onDisappear {
             tab.cancelScreenshot()
-            showingScreenshot = false
+            screenshotPopover.dismiss()
         }
     }
 
     private func capture(_ target: BrowserScreenshotSession.Target) {
         Task {
-            guard await tab.captureScreenshot(target) else { return }
+            guard let result = await tab.captureScreenshot(target) else { return }
             // The capture pointer view is about to disappear. Leave a valid
             // responder in the parent before the result card takes focus.
             let page = tab.view
             page.window?.makeFirstResponder(page)
-            showingScreenshot = true
+            showScreenshot(result)
         }
+    }
+
+    private func showScreenshot(_ result: BrowserScreenshotSession) {
+        guard let frame = screenshotAnchor.screenFrame, let window = screenshotAnchor.view?.window,
+              let image = result.screenshot else { return }
+        let content = BrowserScreenshotPopover(session: result, image: image, attach: attachScreenshot,
+                                               attachDisabled: readOnly)
+            .background(theme.raised)
+            .popoverCard(theme)
+        showingScreenshot = true
+        screenshotPopover.show(anchor: frame, parent: window, edge: .below, alignment: .trailing, content: content) {
+            showingScreenshot = false
+        }
+    }
+
+    private func toggleCapture() {
+        screenshotPopover.dismiss()
+        if tab.screenshot != nil { cancelCapture() } else { tab.startScreenshot() }
     }
 
     private func cancelCapture() {
@@ -104,10 +125,9 @@ private struct BrowserToolbar: View {
     let workspace: WorkspaceState
     let tab: BrowserTab
     @Binding var draft: String
-    @Binding var showingScreenshot: Bool
-    let attachScreenshot: (BrowserScreenshot) -> String?
-    @State private var screenshotPopover = AnchoredPopover()
-    @State private var screenshotAnchor = ComposerPickerAnchor()
+    let showingScreenshot: Bool
+    let screenshotAnchor: ComposerPickerAnchor
+    let takeScreenshot: () -> Void
     @FocusState private var addressFocused: Bool
     /// The copy of the address the field is confirming; 0 when none.
     @State private var confirmedCopy = 0
@@ -185,43 +205,10 @@ private struct BrowserToolbar: View {
     }
 
     private var screenshotButton: some View {
-        BrowserToolbarButton(icon: .camera, help: "Screenshot", active: tab.screenshot != nil || showingScreenshot) {
-            if tab.screenshot != nil {
-                tab.cancelScreenshot()
-                tab.view.window?.makeFirstResponder(tab.view)
-            } else if tab.lastScreenshot != nil {
-                // Clicking the anchor can resign the panel's key window before the button runs.
-                if let closed = screenshotPopover.closedAt, Date().timeIntervalSince(closed) < 0.3 { return }
-                showingScreenshot.toggle()
-            } else {
-                tab.startScreenshot()
-            }
-        }
-        .disabled(!tab.canScreenshot && tab.lastScreenshot == nil)
-        .background(ComposerPickerAnchorView(anchor: screenshotAnchor))
-        .onChange(of: showingScreenshot) { _, showing in
-            if showing { showScreenshot() } else { screenshotPopover.dismiss() }
-        }
-        .onChange(of: readOnly) { _, readOnly in if readOnly { showingScreenshot = false } }
-        .onDisappear { screenshotPopover.dismiss() }
-    }
-
-    private func showScreenshot() {
-        guard let frame = screenshotAnchor.screenFrame, let window = screenshotAnchor.view?.window,
-              let result = tab.lastScreenshot, let image = result.screenshot else {
-            showingScreenshot = false
-            return
-        }
-        let content = BrowserScreenshotPopover(session: result, image: image, attach: attachScreenshot,
-                                               attachDisabled: readOnly, tab: tab) {
-            screenshotPopover.dismiss()
-            tab.startScreenshot()
-        }
-        .background(theme.raised)
-        .popoverCard(theme)
-        screenshotPopover.show(anchor: frame, parent: window, edge: .below, alignment: .trailing, content: content) {
-            showingScreenshot = false
-        }
+        BrowserToolbarButton(icon: .camera, help: "Screenshot", active: tab.screenshot != nil || showingScreenshot,
+                             action: takeScreenshot)
+            .disabled(!tab.canScreenshot)
+            .background(ComposerPickerAnchorView(anchor: screenshotAnchor))
     }
 
     /// At rest the field shows the host, then the rest of the address in

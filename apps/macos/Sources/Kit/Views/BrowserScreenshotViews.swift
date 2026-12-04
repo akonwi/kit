@@ -85,8 +85,6 @@ struct BrowserScreenshotPopover: View {
     let image: BrowserScreenshot
     let attach: (BrowserScreenshot) -> String?
     let attachDisabled: Bool
-    let tab: BrowserTab
-    let newScreenshot: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -113,10 +111,6 @@ struct BrowserScreenshotPopover: View {
                     }
                 }
             }
-            Rule()
-            Button("New Screenshot", action: newScreenshot)
-                .buttonStyle(SmallButtonStyle())
-                .disabled(!tab.canScreenshot || session.feedback == .saving)
         }
         .padding(12)
         .frame(width: 264, alignment: .leading)
