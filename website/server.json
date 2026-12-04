@@ -1,3 +1,11 @@
 {
-  "servers": []
+  "servers": [
+    {
+      "version": "0.71.0",
+      "tag": "v0.71.0",
+      "protocol": 52,
+      "channel": "stable",
+      "sha256": "e96b18a4af319c017001d1c5fca47a046163b7dc7184eba6804e4d3c4a571bf2"
+    }
+  ]
 }
