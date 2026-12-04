@@ -80,7 +80,14 @@ struct BrowserPane: View {
     }
 
     private func capture(_ target: BrowserScreenshotSession.Target) {
-        Task { if await tab.captureScreenshot(target) { showingScreenshot = true } }
+        Task {
+            guard await tab.captureScreenshot(target) else { return }
+            // The capture pointer view is about to disappear. Leave a valid
+            // responder in the parent before the result card takes focus.
+            let page = tab.view
+            page.window?.makeFirstResponder(page)
+            showingScreenshot = true
+        }
     }
 
     private func cancelCapture() {
@@ -195,7 +202,7 @@ private struct BrowserToolbar: View {
         .onChange(of: showingScreenshot) { _, showing in
             if showing { showScreenshot() } else { screenshotPopover.dismiss() }
         }
-        .onChange(of: readOnly) { showingScreenshot = false }
+        .onChange(of: readOnly) { _, readOnly in if readOnly { showingScreenshot = false } }
         .onDisappear { screenshotPopover.dismiss() }
     }
 
