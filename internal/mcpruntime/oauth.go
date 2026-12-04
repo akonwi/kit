@@ -54,7 +54,12 @@ func (l *Launcher) oauthHandler(ctx context.Context, serverName, endpoint string
 			TokenEndpointAuthMethod: "none",
 		}},
 		RequestRefreshToken: true,
-		Client:              client,
+		// Some authorization servers name themselves in the authorization
+		// response (RFC 9207) without advertising that they do. The name must
+		// still match the issuer Kit discovered, so accepting it keeps the
+		// protection against mixed-up servers.
+		AcceptUnadvertisedIss: true,
+		Client:                client,
 		AuthorizationCodeFetcher: func(fetchCtx context.Context, args *sdkauth.AuthorizationArgs) (*sdkauth.AuthorizationResult, error) {
 			result, err := l.fetchAuthorizationCode(fetchCtx, serverName, args.URL)
 			if err == nil {
