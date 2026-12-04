@@ -165,7 +165,7 @@ struct BrowserAnnotationOverlay: View {
 }
 
 /// The selection's box: a solid outline with a square handle at each corner.
-private struct SelectionBox: View {
+struct SelectionBox: View {
     let color: Color
 
     var body: some View {
@@ -338,11 +338,13 @@ private struct StepButton: View {
 /// leaves the selection and then the mode, and the arrows step out and in.
 /// While the comment is dictated the arrows wait, Esc throws the recording
 /// away, and a click throws it away before picking anything.
-private struct AnnotationPointerLayer: NSViewRepresentable {
+struct AnnotationPointerLayer: NSViewRepresentable {
     let session: BrowserAnnotationSession
     let page: NSView
     let focusRequest: Int
-    let dictation: DictationSlot
+    var dictation: DictationSlot? = nil
+    var screenshot: BrowserScreenshotSession? = nil
+    var capture: ((BrowserScreenshotSession.Target) -> Void)? = nil
     let escape: () -> Void
 
     func makeNSView(context: Context) -> PointerView {
@@ -350,6 +352,8 @@ private struct AnnotationPointerLayer: NSViewRepresentable {
         view.session = session
         view.page = page
         view.dictation = dictation
+        view.screenshot = screenshot
+        view.capture = capture
         view.escape = escape
         DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
         return view
@@ -359,6 +363,8 @@ private struct AnnotationPointerLayer: NSViewRepresentable {
         view.session = session
         view.page = page
         view.dictation = dictation
+        view.screenshot = screenshot
+        view.capture = capture
         view.escape = escape
         if view.focusRequest != focusRequest {
             view.focusRequest = focusRequest
@@ -370,6 +376,10 @@ private struct AnnotationPointerLayer: NSViewRepresentable {
         weak var session: BrowserAnnotationSession?
         weak var page: NSView?
         var dictation: DictationSlot?
+        weak var screenshot: BrowserScreenshotSession?
+        var capture: ((BrowserScreenshotSession.Target) -> Void)?
+        private var down: CGPoint?
+        private var dragging = false
         var escape: () -> Void = {}
         var focusRequest = 0
         private var tracking: NSTrackingArea?
@@ -399,6 +409,7 @@ private struct AnnotationPointerLayer: NSViewRepresentable {
         }
 
         override func mouseMoved(with event: NSEvent) {
+            guard !dragging, screenshot?.state != .capturing else { return }
             session?.hover(at: point(event), deep: event.modifierFlags.contains(.command))
         }
 
@@ -411,6 +422,12 @@ private struct AnnotationPointerLayer: NSViewRepresentable {
 
         override func mouseDown(with event: NSEvent) {
             window?.makeFirstResponder(self)
+            if screenshot != nil {
+                guard screenshot?.state != .capturing else { return }
+                down = point(event)
+                dragging = false
+                return
+            }
             // Before the click picks anything, so words said about this
             // element can't land on the next.
             dictation?.reset()
@@ -418,21 +435,43 @@ private struct AnnotationPointerLayer: NSViewRepresentable {
             Task { @MainActor [weak self] in await self?.session?.click(at: location, deep: deep) }
         }
 
-        override func mouseDragged(with event: NSEvent) {}
-        override func mouseUp(with event: NSEvent) {}
+        override func mouseDragged(with event: NSEvent) {
+            guard let screenshot, let down else { return }
+            let rect = BrowserScreenshotSession.region(from: down, to: point(event))
+            guard dragging || max(rect.width, rect.height) >= 4 else { return }
+            dragging = true
+            screenshot.dragRect = rect
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            guard let screenshot, let down else { return }
+            self.down = nil
+            defer { dragging = false; screenshot.dragRect = nil }
+            let end = point(event)
+            if dragging {
+                capture?(.region(BrowserScreenshotSession.region(from: down, to: end)))
+            } else if bounds.contains(end) {
+                capture?(.element(end, deep: event.modifierFlags.contains(.command)))
+            }
+        }
         override func rightMouseDown(with event: NSEvent) {}
         override func otherMouseDown(with event: NSEvent) {}
 
         override func scrollWheel(with event: NSEvent) {
+            guard !dragging, screenshot?.state != .capturing else { return }
             page?.scrollWheel(with: event)
             if let pointer { session?.hover(at: pointer, deep: event.modifierFlags.contains(.command)) }
         }
 
-        override func magnify(with event: NSEvent) { page?.magnify(with: event) }
+        override func magnify(with event: NSEvent) {
+            guard !dragging, screenshot?.state != .capturing else { return }
+            page?.magnify(with: event)
+        }
 
         override func keyDown(with event: NSEvent) {
             switch event.keyCode {
             case 53: escape()
+            case 36 where screenshot != nil, 76 where screenshot != nil: capture?(.viewport)
             case 126 where session?.page.selected != nil && dictation?.isActive != true: Task { @MainActor [weak self] in await self?.session?.step(.parent) }
             case 125 where session?.page.selected != nil && dictation?.isActive != true: Task { @MainActor [weak self] in await self?.session?.step(.child) }
             default: super.keyDown(with: event)

@@ -15,6 +15,7 @@ enum Icon: String, CaseIterable, Sendable {
     case arrowsOutSimple = "arrows-out-simple"
     case arrowSquareOut = "arrow-square-out"
     case browser
+    case camera
     case caretDown = "caret-down"
     case caretLeft = "caret-left"
     case caretRight = "caret-right"

@@ -520,6 +520,20 @@ final class SessionStore {
             return self.imageRejectingModel
         })
     }
+    /// Uses an ordinary attachment slot; no upload happens until the user adds it.
+    func attachBrowserScreenshot(_ image: BrowserScreenshot) -> String? {
+        guard !offline, !unavailable, let client = composerClient else { return "Connect to add to message." }
+        if let model = imageRejectingModel { return "\(model) doesn’t accept images." }
+        let uploads = ui.uploads
+        guard let slot = uploads.reserve(filename: image.filename) else { return uploads.error }
+        let session = selectedID
+        uploads.add(filename: image.filename, data: image.png, client: client, session: session, reserved: slot,
+                    imageRejectingModel: { [weak self] in
+            guard let self, self.selectedID == session else { return nil }
+            return self.imageRejectingModel
+        })
+        return nil
+    }
     var thinking: String { demo?.thinking ?? selected?.thinking ?? "" }
     var connectionState: SessionConnectionState { replica.connectionState }
     /// Whether the session's server can't serve it now, as when it can't be

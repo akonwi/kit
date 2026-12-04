@@ -554,7 +554,7 @@ import UniformTypeIdentifiers
         return resize(image, width: max(1, Int(Double(image.width) * factor)), height: max(1, Int(Double(image.height) * factor)))
     }
 
-    private static func resize(_ image: CGImage, width: Int, height: Int) -> CGImage? {
+    nonisolated static func resize(_ image: CGImage, width: Int, height: Int) -> CGImage? {
         guard image.width != width || image.height != height else { return image }
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,

@@ -97,6 +97,17 @@ final class BrowserAnnotationSession {
         clicks += 1
     }
 
+    /// Resolves a fresh pick without mutating the script's selection.
+    func target(at point: CGPoint, deep: Bool) async -> BrowserAnnotationTarget? {
+        let generation = self.generation
+        let point = css(point)
+        guard let json = try? await engine.runAnnotationScript("hover", arguments: ["x": point.x, "y": point.y, "deep": deep]),
+              let picked = try? JSONDecoder().decode(BrowserAnnotationPageState.self, from: Data(json.utf8)),
+              self.generation == generation else { return nil }
+        page.viewport = picked.viewport
+        return picked.hovered
+    }
+
     enum Step { case parent, child }
 
     func step(_ step: Step) async {

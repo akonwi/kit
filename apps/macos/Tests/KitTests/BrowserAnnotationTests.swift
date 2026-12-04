@@ -379,3 +379,27 @@ private actor SendingClient: SessionMutationClient, ComposerClient {
         #expect(engine.imagedRects.count == 1)
     }
 }
+
+extension BrowserScreenshotTests {
+    @Test func addToMessageUploadsAsAnOrdinaryComposerAttachment() async throws {
+        let client = SendingClient()
+        let session = try await client.snapshot("s")
+        let store = SessionStore(fixture: Fixture(sessions: [session]), client: client)
+        store.attach()
+        defer { store.detach() }
+        try await eventually { store.connectionState == .connected }
+        let engine = FakeBrowserEngine()
+        engine.view.frame.size = CGSize(width: 20, height: 20)
+        engine.pageImage = NSImage(data: BrowserAnnotationTests.png)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        let capture = BrowserScreenshotSession(engine: engine)
+        await capture.capture(.viewport)
+        let screenshot = try #require(capture.screenshot)
+        #expect(await client.uploaded == [])
+        capture.add(to: store.attachBrowserScreenshot)
+        let attachments = store.ui.uploads
+        try await eventually { attachments.ready }
+        #expect(await client.uploaded == [screenshot.filename])
+        #expect(attachments.items.map(\.data) == [screenshot.png])
+        #expect(attachments.readyIDs == ["attachment_1"])
+    }
+}

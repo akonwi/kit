@@ -24,6 +24,8 @@ struct BrowserPane: View {
     /// What the address field holds while it's edited. A blank tab keeps
     /// it while hidden.
     @State private var draft = ""
+    @State private var showingScreenshot = false
+    var attachScreenshot: (BrowserScreenshot) -> String? = { _ in "Can’t attach screenshots here." }
     private var pane: WorkspacePane { .browser(tab.id) }
 
     var body: some View {
@@ -36,10 +38,14 @@ struct BrowserPane: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            BrowserToolbar(workspace: workspace, tab: tab, draft: $draft)
+            BrowserToolbar(workspace: workspace, tab: tab, draft: $draft, showingScreenshot: $showingScreenshot,
+                           attachScreenshot: attachScreenshot)
                 .overlay { MouseHistoryButtons(tab: tab).accessibilityHidden(true) }
             if tab.annotation != nil {
                 BrowserAnnotationStrip(added: workspace.browserAnnotations.items.count) { tab.stopAnnotating() }
+            }
+            if let screenshot = tab.screenshot {
+                BrowserScreenshotStrip(session: screenshot, capture: { capture(.viewport) }, cancel: cancelCapture)
             }
             ZStack {
                 theme.surface
@@ -53,6 +59,9 @@ struct BrowserPane: View {
                         BrowserAnnotationOverlay(session: annotation, page: tab.view, attach: attach) { tab.stopAnnotating() }
                             .disabled(readOnly).allowsHitTesting(!readOnly)
                     }
+                    if let screenshot = tab.screenshot, tab.failure == nil {
+                        BrowserScreenshotOverlay(session: screenshot, page: tab.view, capture: capture, cancel: cancelCapture)
+                    }
                     AgentPointerOverlay(pointer: tab.failure == nil ? tab.agentPointer : nil)
                 }
                 if let failure = tab.failure {
@@ -61,6 +70,23 @@ struct BrowserPane: View {
                 }
             }
         }
+        .onChange(of: tab.screenshot != nil) { _, active in
+            if active { showingScreenshot = false }
+        }
+        .onDisappear {
+            tab.cancelScreenshot()
+            showingScreenshot = false
+        }
+    }
+
+    private func capture(_ target: BrowserScreenshotSession.Target) {
+        Task { if await tab.captureScreenshot(target) { showingScreenshot = true } }
+    }
+
+    private func cancelCapture() {
+        tab.cancelScreenshot()
+        let page = tab.view
+        page.window?.makeFirstResponder(page)
     }
 }
 
@@ -71,6 +97,8 @@ private struct BrowserToolbar: View {
     let workspace: WorkspaceState
     let tab: BrowserTab
     @Binding var draft: String
+    @Binding var showingScreenshot: Bool
+    let attachScreenshot: (BrowserScreenshot) -> String?
     @FocusState private var addressFocused: Bool
     /// The copy of the address the field is confirming; 0 when none.
     @State private var confirmedCopy = 0
@@ -105,6 +133,7 @@ private struct BrowserToolbar: View {
                                  active: tab.annotation != nil) { tab.toggleAnnotating() }
                 .disabled(!tab.canAnnotate || (readOnly && tab.annotation == nil))
                 .padding(.leading, 2)
+            screenshotButton
             BrowserToolbarButton(icon: .copy, size: 13, help: "Copy Address") { tab.copyAddress() }
                 .disabled(tab.copyableAddress == nil)
             BrowserToolbarButton(icon: .arrowSquareOut, help: "Open in Default Browser") {
@@ -144,6 +173,30 @@ private struct BrowserToolbar: View {
             guard !Task.isCancelled else { return }
             confirmedCopy = 0
         }
+    }
+
+    private var screenshotButton: some View {
+        let button = BrowserToolbarButton(icon: .camera, help: "Screenshot", active: tab.screenshot != nil || showingScreenshot) {
+            if tab.screenshot != nil {
+                tab.cancelScreenshot()
+                tab.view.window?.makeFirstResponder(tab.view)
+            } else if tab.lastScreenshot != nil {
+                showingScreenshot.toggle()
+            } else {
+                tab.startScreenshot()
+            }
+        }
+        .disabled(!tab.canScreenshot && tab.lastScreenshot == nil)
+        .popover(isPresented: $showingScreenshot, arrowEdge: .bottom) {
+            if let result = tab.lastScreenshot, let image = result.screenshot {
+                BrowserScreenshotPopover(session: result, image: image, attach: attachScreenshot,
+                                         attachDisabled: readOnly, canCapture: tab.canScreenshot) {
+                    showingScreenshot = false
+                    tab.startScreenshot()
+                }
+            }
+        }
+        return button
     }
 
     /// At rest the field shows the host, then the rest of the address in

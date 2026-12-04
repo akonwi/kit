@@ -320,6 +320,10 @@ private struct TileCommands: Commands {
         return store
     }
     private var workspace: WorkspaceState? { store?.ui.workspace }
+    private var browser: BrowserTab? {
+        guard let workspace else { return nil }
+        return workspace.browser(workspace.selected)
+    }
 
     var body: some Commands {
         CommandMenu("Tile") {
@@ -338,6 +342,9 @@ private struct TileCommands: Commands {
             }
             .keyboardShortcut("m", modifiers: [.command, .shift])
             .disabled(workspace?.selected.isMarkdown != true)
+            Button("New Screenshot") { browser?.startScreenshot() }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(browser?.canScreenshot != true || browser?.screenshot != nil)
             Divider()
             Button("Split Right") { if let workspace { workspace.split(workspace.selected, .right) } }
                 .keyboardShortcut("d", modifiers: .command)

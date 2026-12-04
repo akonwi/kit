@@ -282,6 +282,13 @@ outlines the part under the pointer; a click opens a comment box, and the
 comment waits in the composer as a chip until the message is sent with its
 text block (`DiagramAnnotationText`, held to `testdata/mermaid/annotations`).
 
+In a browser tab, use the camera button or **Tile → New Screenshot**
+(⇧⌘S). Click an outlined element, drag a region, or press Return to capture
+the visible area. The tab keeps the latest PNG in memory until replaced or
+closed. **Copy** puts it on the clipboard; **Save** writes to Downloads.
+**Add to message** uploads it as a regular attachment without sending the
+message. Copy and Save do not upload it.
+
 Other opt-in integration checks are documented at their test declarations;
 some create temporary sessions and invoke model or shell work. Ordinary tests
 use synthetic clients. `Fixtures/Themes` contains Flexoki import-regression

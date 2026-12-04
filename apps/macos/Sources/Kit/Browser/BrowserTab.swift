@@ -97,6 +97,8 @@ final class BrowserTab: Identifiable {
     static let pointerLinger: Duration = .seconds(2)
     /// Annotate mode, while it's on.
     private(set) var annotation: BrowserAnnotationSession?
+    private(set) var screenshot: BrowserScreenshotSession?
+    private(set) var lastScreenshot: BrowserScreenshotSession?
 
     init(id: UUID = UUID(), url: URL? = nil, makeEngine: @escaping @MainActor () -> any BrowserEngine) {
         self.id = id
@@ -143,6 +145,7 @@ final class BrowserTab: Identifiable {
         guard let url = BrowserAddress.url(from: input) else {
             let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { return }
+            cancelScreenshot()
             failure = BrowserFailure(title: "Can’t open ‘\(text)’", detail: "That isn’t a web address or a file.", retry: nil)
             return
         }
@@ -151,6 +154,7 @@ final class BrowserTab: Identifiable {
 
     /// Loads `url`, telling its site the page that linked to it, if any.
     func load(_ url: URL, referrer: URL? = nil) {
+        cancelScreenshot()
         pending = nil
         self.url = url
         failure = nil
@@ -284,6 +288,7 @@ final class BrowserTab: Identifiable {
 
     func startAnnotating() {
         guard annotation == nil, canAnnotate else { return }
+        cancelScreenshot()
         annotation = BrowserAnnotationSession(engine: liveEngine)
     }
 
@@ -293,9 +298,35 @@ final class BrowserTab: Identifiable {
         annotation = nil
     }
 
+    // MARK: Screenshot
+
+    var canScreenshot: Bool { canAnnotate && !loading && pageDialog == nil && waitingDownload == nil }
+
+    func startScreenshot() {
+        guard canScreenshot, screenshot == nil else { return }
+        stopAnnotating()
+        screenshot = BrowserScreenshotSession(engine: liveEngine)
+    }
+
+    func cancelScreenshot() {
+        screenshot?.end()
+        screenshot = nil
+    }
+
+    func captureScreenshot(_ target: BrowserScreenshotSession.Target) async -> Bool {
+        guard let active = screenshot else { return false }
+        await active.capture(target)
+        guard screenshot === active, active.state == .finished else { return false }
+        lastScreenshot = active
+        screenshot = nil
+        return true
+    }
+
     /// Stops the page before the tab is closed.
     func close() {
         stopAnnotating()
+        cancelScreenshot()
+        lastScreenshot = nil
         closed = true
         pointerFade?.cancel()
         engine?.close()
@@ -342,11 +373,13 @@ final class BrowserTab: Identifiable {
     private func handle(_ event: BrowserEngineEvent) {
         switch event {
         case .changed(let state):
+            if state.loading && !page.loading { cancelScreenshot() }
             if page != state { page = state }
             if let next = state.url, next != url, failure == nil || state.loading { url = next }
         case .committed:
             failure = nil
             annotation?.pageChanged()
+            cancelScreenshot()
             if let next = engine?.state.url, next.host() != url?.host() { favicon = nil }
         case .failed(let failed, let message):
             let target = failed ?? url
@@ -354,6 +387,7 @@ final class BrowserTab: Identifiable {
             failure = BrowserFailure(title: "Can’t reach " + (target.map(BrowserAddress.hostLabel) ?? "the page"),
                                      detail: message, retry: target)
             stopAnnotating()
+            cancelScreenshot()
         case .favicon(let data):
             if let image = Self.icon(from: data) { favicon = image }
         case .openedWindow(let child):
@@ -375,8 +409,10 @@ final class BrowserTab: Identifiable {
         case .downloadFailed(let filename, let message):
             onRequest?(.downloadFailed(filename: filename, message: message))
         case .dialogChanged(let dialog):
+            if dialog != nil { cancelScreenshot() }
             pageDialog = dialog
         case .downloadWaiting(let request):
+            if request != nil { cancelScreenshot() }
             waitingDownload = request
         case .historyButton(let step):
             take(step)
