@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -38,6 +40,13 @@ type interactionHarness struct {
 
 func newInteractionHarness(t *testing.T, probe func(context.Context, droids.ToolContext) string, hook droids.BeforeToolCallHook) *interactionHarness {
 	t.Helper()
+	return newInteractionHarnessOn(t, droids.NewMemoryStore(), probe, hook)
+}
+
+// newInteractionHarnessOn spawns the harness's droid on store, reopening the
+// session's conversation if store holds it.
+func newInteractionHarnessOn(t *testing.T, store droids.Store, probe func(context.Context, droids.ToolContext) string, hook droids.BeforeToolCallHook) *interactionHarness {
+	t.Helper()
 	harness := &interactionHarness{}
 	harness.interactions = newSessionInteractions(interactionTestSession, func(event NewEvent) {
 		harness.mu.Lock()
@@ -59,7 +68,7 @@ func newInteractionHarness(t *testing.T, probe func(context.Context, droids.Tool
 	tool := droids.MustTool(droids.Tool[struct{}]{Name: "probe", Execute: func(ctx context.Context, call droids.ToolContext, _ struct{}, _ droids.ToolUpdate) (droids.ToolResult, error) {
 		return droids.ToolText(probe(ctx, call)), nil
 	}})
-	config := droids.Config{Store: droids.NewMemoryStore(), Model: model, Tools: []droids.AnyTool{tool}}
+	config := droids.Config{Store: store, Model: model, Tools: []droids.AnyTool{tool}}
 	if hook != nil {
 		config.BeforeToolCall = hook
 		config.BeforeToolCallIdentity = func() string { return "policy" }
@@ -210,6 +219,68 @@ func TestMCPServerQuestionsAreAskedOnTheToolCall(t *testing.T) {
 	if _, err := handle.Wait(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// Kit 0.70.0 recorded a server's choice question with options numbered 1, 2,
+// and so on, which the session can't show, so the session stopped loading
+// while the question was pending. A server's question is asked live, so the
+// restart that installs the fix settles it as unavailable, and the session
+// loads with its turn interrupted.
+func TestANumberedServerQuestionSavedBeforeTheFixSettlesWhenTheSessionReopens(t *testing.T) {
+	store := droids.NewMemoryStore()
+	var crashed atomic.Bool
+	harness := &interactionHarness{}
+	harness = newInteractionHarnessOn(t, crashingStore{store, &crashed}, func(ctx context.Context, call droids.ToolContext) string {
+		// 0.70.0's asker checked only authorization requests.
+		_, _ = harness.interactions.ask(ctx, droids.Question{
+			Kind: droids.QuestionGuided, Title: "The booking MCP server asks", Questions: []droids.GuidedQuestion{{
+				ID: "time", Prompt: "Time", Kind: droids.GuidedSelect,
+				Options: []droids.Option{{ID: "1", Label: "6 pm", Value: "18"}, {ID: "2", Label: "8 pm", Value: "20"}},
+			}},
+		}, droids.AskOptions{Call: &call})
+		return "asked"
+	}, nil)
+	harness.prompt(t, "book", false)
+	saved := harness.waitPending(t)
+	if err := validateInteractionRequest(saved); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("0.70.0's question = %v, want one the session can't show", err)
+	}
+	// The server stops without settling it, as if it crashed.
+	crashed.Store(true)
+	_ = harness.droid.Close()
+	state, err := store.State(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(state.RuntimeState, func(record droids.EncodedRecord) bool { return record.ID == saved.ID }) {
+		t.Fatalf("saved state = %+v; want the question pending", state.RuntimeState)
+	}
+
+	reopened := newInteractionHarnessOn(t, store, func(context.Context, droids.ToolContext) string { return "unused" }, nil)
+	if pending, err := reopened.interactions.pending(t.Context()); err != nil || len(pending) != 0 {
+		t.Fatalf("pending after reopening = %#v, %v", pending, err)
+	}
+	snapshot, err := reopened.droid.Snapshot(t.Context(), droids.SnapshotOptions{RecentMessageLimit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Active == nil || snapshot.Active.Status != droids.ExecutionInterrupted || len(snapshot.Pending.Interactions) != 0 {
+		t.Fatalf("turn after reopening = %#v, pending %#v; want it interrupted with nothing to answer", snapshot.Active, snapshot.Pending.Interactions)
+	}
+}
+
+// crashingStore commits to Store until crashed is set, then fails every
+// commit, keeping the state it held.
+type crashingStore struct {
+	droids.Store
+	crashed *atomic.Bool
+}
+
+func (s crashingStore) Commit(ctx context.Context, request droids.CommitRequest) (droids.CommitResult, error) {
+	if s.crashed.Load() {
+		return droids.CommitResult{}, errors.New("crashed")
+	}
+	return s.Store.Commit(ctx, request)
 }
 
 func TestMCPAuthorizationEndsWithItsContext(t *testing.T) {
