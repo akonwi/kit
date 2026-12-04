@@ -4,23 +4,23 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Kit for Mac</title>
     <item>
-      <title>Kit 0.26.0-beta.1</title>
-      <sparkle:version>1497.1</sparkle:version>
-      <sparkle:shortVersionString>0.26.0-beta.1</sparkle:shortVersionString>
+      <title>Kit 0.26.0</title>
+      <sparkle:version>1520</sparkle:version>
+      <sparkle:shortVersionString>0.26.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <pubDate>Thu, 03 Dec 2026 21:10:13 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[# Kit for macOS 0.26.0-beta.1
+      <pubDate>Fri, 04 Dec 2026 04:36:40 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[# Kit for macOS 0.26.0
 
-**A beta of Kit for Mac 0.26.0.** It includes kit and Kit Server 0.70.0, so MCP servers can ask you questions mid-call and report progress, sessions exchange plain messages, and Codex lists your account's own models. Code blocks in the transcript scroll faster, and Markdown file previews show front matter as properties. It's offered only to copies with Settings › Updates › **Get beta updates** turned on. After updating, restart this Mac's server onto Kit Server 0.70.0 to get the server's changes.
+**Kit for Mac now keeps Kit Server up to date between its own releases.** It includes kit and Kit Server 0.71.0, and from now on downloads each new Kit Server on its session protocol as it comes out, then offers to restart onto it. MCP servers can ask you questions mid-call and report progress, sessions exchange plain messages, and Codex lists your account's own models. Code blocks in the transcript scroll faster, and Markdown file previews show front matter as properties. After updating, restart this Mac's server onto Kit Server 0.71.0 to get the server's changes.
 
-Source commit: `f01f32244d83c99b4fed0e4faf7c6cefb72b6686`  
-Bundle build: `1497.1`  
-Included Kit: `0.70.0` (`f01f32244d83c99b4fed0e4faf7c6cefb72b6686`)
+Source commit: `a2890af35b6650a613474ec4f024a6518d48890e`  
+Bundle build: `1520`  
+Included Kit: `0.71.0` (`a2890af35b6650a613474ec4f024a6518d48890e`)
 
 ## What's changed
 
-- **Kit for Mac includes kit and Kit Server 0.70.0.** When it launches, it installs Kit Server 0.70.0 into `~/.kit/server`. Until this Mac's server runs it, Settings › Servers says the new version is waiting; restart with **Restart Server…** there, or let **Restart automatically when idle** do it. Its changes are in the [Kit 0.70.0 release notes](https://github.com/akonwi/kit/releases/tag/v0.70.0); the ones below show in Kit for Mac.
+- **Kit for Mac includes kit and Kit Server 0.71.0.** When it launches, it installs Kit Server 0.71.0 into `~/.kit/server`. Until this Mac's server runs it, Settings › Servers says the new version is waiting; restart with **Restart Server…** there, or let **Restart automatically when idle** do it. Its changes are in the [Kit 0.70.0](https://github.com/akonwi/kit/releases/tag/v0.70.0) and [Kit 0.71.0](https://github.com/akonwi/kit/releases/tag/v0.71.0) release notes; the ones below show in Kit for Mac.
+- **Kit Server updates on its own.** Kit for Mac checks for a newer Kit Server at launch, every two hours, and from **Kit › Check for Updates…**, and downloads one on this Mac's session protocol without asking. While it downloads, Settings › Servers shows its progress; the running server keeps running. If a download fails, Settings › Servers says why, with **Try Again**. A Kit Server on a newer protocol comes with the next Kit for Mac, and Settings › Servers says so. Once a new version is waiting, a **Restart to update server** chip offers to restart onto it, unless **Restart automatically when idle** will. Settings › Updates › **Get beta updates** also takes Kit Server release candidates.
 - **Code blocks scroll faster.** Code in the transcript (fenced code, shell commands, and file snippets in tool calls) is laid out by a faster text view, so long sessions with a lot of code scroll more smoothly. It looks, selects, and reads to VoiceOver as before.
 - **Markdown file previews show front matter as properties.** A Markdown file's YAML front matter shows first, as a card of properties, keys on the left and values on the right. Find searches them, and a comment on the card covers the front matter's lines. Front matter that isn't a simple map shows as YAML.
 - **MCP servers can ask you questions mid-call.** When an MCP server asks for input during a tool call, the session that made the call asks you, as a confirmation, a text field, a choice or a short questionnaire. Answers that don't fit what the server asked for are asked again.
@@ -28,72 +28,24 @@ Included Kit: `0.70.0` (`f01f32244d83c99b4fed0e4faf7c6cefb72b6686`)
 - **MCP resource updates show in the transcript.** The model can list and read an MCP server's resources and subscribe to them. When subscribed resources change, the session shows a "↻ *server* updated …" marker, which opens to the list when several changed, and the change informs the next turn without starting one.
 - **Sessions exchange plain messages.** A message from another session shows as a "Message from …" card titled with its sender; the sender's name opens that session. A session's send shows as a "Message session" row reading "Delivered" or "Delivered · busy". A message to a busy session waits until its model can read it, and an idle session starts a turn for it. Peer questions from servers before Kit 0.70.0 keep their rows.
 - **Codex lists your account's own models.** With a ChatGPT subscription, the Codex model list is the one your account offers, refreshed at startup, daily, from Refresh models, and right after you sign in. New sessions default to `gpt-6.1-sol`. Sessions on a model that's no longer listed still open and can switch away.
-- **MCP sign-in asks less.** Declining an MCP sign-in while Kit connects asks once, not twice, and a sign-in that expired and can't be refreshed asks you to sign in again instead of failing every call.
+- **MCP sign-in asks less.** Declining an MCP sign-in while Kit connects asks once, not twice, and a sign-in that expired and can't be refreshed asks you to sign in again instead of failing every call. Sign-in to MCP servers such as Rex that name themselves in the sign-in response no longer fails after you approve.
 - **The server no longer serves the browser client.** Old browser pages, bookmarks and the `/pair` link opened by scanning a pairing code with the Camera app now return 404. Pairing in Kit for Mac and the iPhone app is unchanged.
 
-The MCP, message and Codex changes come from the server, so they apply to sessions on servers running Kit 0.70.0 or newer.
+The MCP, message and Codex changes come from the server, so they apply to sessions on servers running Kit 0.70.0 or newer; the MCP question and sign-in fixes need Kit 0.71.0.
 
 ## Compatibility
 
-Kit for macOS 0.26.0-beta.1 requires Apple Silicon and macOS 15 or newer; the Liquid Glass frame needs macOS 26 or newer.
+Kit for macOS 0.26.0 requires Apple Silicon and macOS 15 or newer; the Liquid Glass frame needs macOS 26 or newer.
 
-It includes Kit 0.70.0 and speaks session protocol 52, unchanged from 0.25.x, so it works with Kit 0.69.0 and newer servers. Kit 0.68.0 and older servers speak protocol 51 and can't be attached. This beta adds no database migration, so a server can go back to Kit 0.69.x.
+It includes Kit 0.71.0 and speaks session protocol 52, unchanged from 0.25.x, so it works with Kit 0.69.0 and newer servers. Kit 0.68.0 and older servers speak protocol 51 and can't be attached. This release adds no database migration, so a server can go back to Kit 0.70.x or 0.69.x.
 
-## Install or try it
-
-- **From Kit for Mac 0.25.x:** turn on Settings › Updates › **Get beta updates**, then choose **Check Now** (or **Kit › Check for Updates…**) and **Relaunch to update**. Turning the setting off later never downgrades: you keep the beta until Kit for Mac 0.26.0 or newer arrives.
-- **Manually:** download `kit_macos-v0.26.0-beta.1_darwin_arm64.zip`, open it, and move `Kit.app` to `/Applications`, replacing the previous version.
-
-The Homebrew cask stays on Kit for Mac 0.25.1, and Kit for Mac's GitHub release check doesn't offer betas.
-
-## Limitations
-
-The limitations of [Kit for Mac 0.25.0](https://github.com/akonwi/kit/releases/tag/macos-v0.25.0) still apply.
-
-## Validation
-
-- The full macOS test suite ran under `xcodebuild` with the display kept awake on the source commit. Of 1776 tests in 301 suites, 17 opt-in tests were skipped (they need a live Kit server with model access, or a benchmark), and 2 failed under the full run's load and passed when rerun alone: `KitScrollerTests.theKnobWidensUnderThePointer` and `RepositoryStatusTests.initialStatusPushUpdatesAndReconnectWithoutPolling`. Every other test passed.
-- The generated Swift protocol client matches the committed session OpenAPI document; the app and Kit 0.70.0's server speak session protocol 52.
-- The update feed tooling's own tests passed with throwaway keys.
-- An arm64 Release staging build of the source commit had the expected architecture, version 0.26.0-beta.1, build 1497.1, source commit, release icon, Kit's update feed and key, and no development fixtures; its terminal bundle check passed. It included Kit 0.70.0, whose server ran in a temporary Kit home and reported protocol 52.
-- Packaging downloaded `kit_v0.70.0_darwin_arm64.tar.gz`, checked it against the SHA-256 digest GitHub reports, and signed it as Kit Server. Notarization was accepted and the app stapled.
-- The notarized ZIP was checked after extraction from a quarantined copy: the app's Developer ID signature with hardened runtime, stapled ticket, Gatekeeper assessment, architecture, version, build, source commit, and Kit's update feed and key. Kit Server was checked the same way: Developer ID signature with hardened runtime and its entitlements, and a Gatekeeper assessment. In a temporary Kit home, its `kit version` reported `kit 0.70.0 (f01f32244d83c99b4fed0e4faf7c6cefb72b6686)`.
-- **Not checked before publishing:** the beta wasn't run against a live server, and updating from 0.25.1 through the beta channel wasn't tried on a throwaway copy; the beta itself is that test. Set up Kit wasn't checked by hand on a separate account; it is unchanged since 0.24.0.]]></description>
-      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.26.0-beta.1/kit_macos-v0.26.0-beta.1_darwin_arm64.zip" length="52002731" type="application/octet-stream" sparkle:edSignature="H39lnFWkQBZ5Pez1klMEpgoqcObsqUduGP8ZpLiWjdcPgunB6B8SjZlLSE9s1zX1JIW/qt2HsT8IXxz7kotCBA=="></enclosure>
-    </item>
-    <item>
-      <title>Kit 0.25.1</title>
-      <sparkle:version>1460</sparkle:version>
-      <sparkle:shortVersionString>0.25.1</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <pubDate>Thu, 03 Dec 2026 00:08:35 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[# Kit for macOS 0.25.1
-
-**Kit for Mac now includes kit and Kit Server 0.69.1.** Gemini sessions no longer fail after a tool prints nothing, and figures in the transcript can have a label that contains ": ". After updating, restart this Mac's server onto Kit Server 0.69.1 to get the Gemini fix.
-
-Source commit: `91bf44d0c8675913afd543c77c175cdf0dee328c`  
-Bundle build: `1460`  
-Included Kit: `0.69.1` (`75424d9469f6c7bc91b01fd75f5f9ce3345ee6b8`)
-
-## What's changed
-
-- **Kit for Mac includes kit and Kit Server 0.69.1.** When it launches, it installs Kit Server 0.69.1 into `~/.kit/server`. Until this Mac's server runs it, Settings › Servers says the new version is waiting; restart with **Restart Server…** there, or let **Restart automatically when idle** do it.
-- **Gemini sessions no longer fail after a tool prints nothing.** Gemini rejected empty tool output ("file data and URI are both empty"), so a Gemini session that ran a command that prints nothing (such as `mkdir`, `cp`, `git add` or quiet tests), read an empty file, or used a plugin or MCP tool with no output failed on every later turn. Affected sessions recover on their next request once the server runs 0.69.1; there is nothing to clean up. The fix is in the server, so it applies to sessions on servers running Kit 0.69.1 or newer.
-- **A figure's label can contain ": ".** In bars, delta, meter, score and stack figures, a row such as `- Up: text layout: 5.91 → 0.89` is now drawn, with `Up: text layout` as its label. Spec and timeline figures still end the label at the first ": ".
-
-## Compatibility
-
-Kit for macOS 0.25.1 requires Apple Silicon and macOS 15 or newer; the Liquid Glass frame needs macOS 26 or newer.
-
-It includes Kit 0.69.1 and speaks session protocol 52, unchanged from 0.25.0, so it works with Kit 0.69.0 and newer servers. Kit 0.68.0 and older servers speak protocol 51 and can't be attached. This release adds no database migration.
-
-**SSH hosts and Linux keep using the `kit` formula or the release tarballs**, with Kit 0.69.0 or newer; upgrade them to 0.69.1 for the Gemini fix. Kit never installs or updates a server on another machine. Intel Macs keep using the formula.
+**SSH hosts and Linux keep using the `kit` formula or the release tarballs**, with Kit 0.69.0 or newer. Kit never installs or updates a server on another machine. Intel Macs keep using the formula.
 
 ## Install or upgrade
 
-- **From Kit for Mac 0.25.0 or 0.25.1-beta.1:** Kit updates itself. Choose **Kit › Check for Updates…**, or wait for the update chip, then **Relaunch to update**.
+- **From Kit for Mac 0.25.x or 0.26.0-beta.1:** Kit updates itself. Choose **Kit › Check for Updates…**, or wait for the update chip, then **Relaunch to update**.
 - **From 0.5.0 through 0.24.x:** use the in-app updater: choose **Kit › Check for Updates…**, or wait for the update chip, then **Update** and **Relaunch to update**. From 0.4.0 or earlier, which have no updater, upgrade manually or with Homebrew.
-- **Manually:** download `kit_macos-v0.25.1_darwin_arm64.zip`, open it, and move `Kit.app` to `/Applications`, replacing the previous version.
+- **Manually:** download `kit_macos-v0.26.0_darwin_arm64.zip`, open it, and move `Kit.app` to `/Applications`, replacing the previous version.
 
 With Homebrew:
 
@@ -114,22 +66,21 @@ To undo it, remove the link with `rm ~/.local/bin/kit`, and reinstall the formul
 
 ## Limitations
 
-The limitations of [Kit for Mac 0.25.0](https://github.com/akonwi/kit/releases/tag/macos-v0.25.0) still apply.
+The limitations of [Kit for Mac 0.25.0](https://github.com/akonwi/kit/releases/tag/macos-v0.25.0) still apply. Kit Server updates reach only Kit for Mac's own Kit Server on this Mac; the Homebrew formula and release tarballs update with `kit update` as before.
 
 ## Validation
 
-- Kit for Mac 0.25.1-beta.1, built from the same app source, was used on real sessions before this release, and the Gemini fix was confirmed there.
-- The full macOS test suite ran under `xcodebuild` on the beta's source commit, `75424d9469f6c7bc91b01fd75f5f9ce3345ee6b8`. Of 1751 tests in 297 suites, 16 opt-in tests were skipped (they need a live Kit server with model access, or a browser benchmark), and 1 failed under the full run's load and passed when rerun alone: `KitScrollerTests.theKnobWidensUnderThePointer`. Every other test passed. The release commit changes only the website's update feed since then, so the suite wasn't run again.
-- The generated Swift protocol client matches the committed session OpenAPI document; the app and Kit 0.69.1's server speak session protocol 52.
-- The update feed tooling's own tests passed with throwaway keys.
-- An arm64 Release staging build of the release commit had the expected architecture, version 0.25.1, build 1460, source commit, release icon, Kit's update feed and key, and no development fixtures; its terminal bundle check passed. It included Kit 0.69.1, whose server ran in a temporary Kit home and reported protocol 52.
-- Packaging downloaded `kit_v0.69.1_darwin_arm64.tar.gz`, checked it against the SHA-256 digest GitHub reports, and signed it as Kit Server. Notarization was accepted and the app stapled.
-- The notarized ZIP was checked after extraction from a quarantined copy: the app's Developer ID signature with hardened runtime, stapled ticket, Gatekeeper assessment, architecture, version, build, source commit, and Kit's update feed and key. Kit Server was checked the same way: Developer ID signature with hardened runtime and its entitlements, and a Gatekeeper assessment. In a temporary Kit home, its `kit version` reported `kit 0.69.1 (75424d9469f6c7bc91b01fd75f5f9ce3345ee6b8)`.
-- **Not checked before publishing:** this build wasn't run against a live server, and updating to it through Sparkle wasn't tried on a throwaway copy. Set up Kit wasn't checked by hand on a separate account; it is unchanged since 0.24.0.]]></description>
-      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.25.1/kit_macos-v0.25.1_darwin_arm64.zip" length="52906415" type="application/octet-stream" sparkle:edSignature="DaTG+dEf8deTdhfuhhMorOdzAlNN/+UTjoLezvyL8DOGnhqxhHl1F1XDSeVi2A2mOX/XqSt/RM6wu0gQ8hqiCA=="></enclosure>
+- Kit for Mac 0.26.0-beta.1 was used on real sessions before this release. The full macOS test suite ran under `xcodebuild` on the beta's source commit, `f01f32244d83c99b4fed0e4faf7c6cefb72b6686`; every test passed except 17 opt-in tests that were skipped and 2 that failed under the full run's load and passed when rerun alone. Since then, the app's changes are the Kit Server updates. Their suites ran on the release commit, covering Kit Server, its updater, Settings › Servers and Settings › Updates: 78 tests in 13 suites passed. The full suite wasn't run again.
+- The generated Swift protocol client matches the committed session OpenAPI document; the app and Kit 0.71.0's server speak session protocol 52.
+- The update feed, Kit Server packaging and server feed tooling tests passed with throwaway keys or none.
+- An arm64 Release staging build of the release commit had the expected architecture, version 0.26.0, build 1520, source commit, release icon, Kit's update feed and key, and no development fixtures; its terminal bundle check passed. It included Kit 0.71.0, whose server ran in a temporary Kit home and reported protocol 52.
+- Packaging included the Kit Server that Kit 0.71.0 published, `kit-server_v0.71.0_darwin_arm64.zip`, checked against the SHA-256 digest GitHub reports, and checked its Developer ID signature, hardened runtime and entitlements. Notarization was accepted and the app stapled.
+- The notarized ZIP was checked after extraction from a quarantined copy: the app's Developer ID signature with hardened runtime, stapled ticket, Gatekeeper assessment, architecture, version, build, source commit, and Kit's update feed and key. Its Kit Server is identical to the published Kit Server 0.71.0, passes the Developer ID signature, hardened runtime and entitlements check and a Gatekeeper assessment, and in a temporary Kit home its `kit version` reported `kit 0.71.0 (a2890af35b6650a613474ec4f024a6518d48890e)`.
+- **Not checked before publishing:** this build wasn't run against a live server, and neither updating to it through Sparkle nor a Kit Server update from the live feed was tried on a throwaway copy. Set up Kit wasn't checked by hand on a separate account; it is unchanged since 0.24.0.]]></description>
+      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.26.0/kit_macos-v0.26.0_darwin_arm64.zip" length="52095472" type="application/octet-stream" sparkle:edSignature="KLAF0iS9mdq0xwD3TiDMFPcsXSSZZpopqPoM0Chr1958razEKZEiRx7+XjWhTn1B1Tw3hMuG2KCUcHWCFejWCQ=="></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: ikqwm7eE4ZyBORQYrGxfHFMjnAEIAlicYyyF8Ac2Vp3VagOovXJ0NeApX6C2m16Pzw2gWjFN5eX9MREkUHzlBQ==
-length: 15184
+edSignature: iL43uvKbZgjDaZ6zMQsoO7tsQVjNrdNEJQkhk4h6QO8Z/Oh4AUTULeolW2GHn7OXzb+/MfGEnzEyM2x8GYCXCw==
+length: 11112
 -->
