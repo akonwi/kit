@@ -85,7 +85,7 @@ struct BrowserScreenshotPopover: View {
     let image: BrowserScreenshot
     let attach: (BrowserScreenshot) -> String?
     let attachDisabled: Bool
-    let canCapture: Bool
+    let tab: BrowserTab
     let newScreenshot: () -> Void
 
     var body: some View {
@@ -116,13 +116,12 @@ struct BrowserScreenshotPopover: View {
             Rule()
             Button("New Screenshot", action: newScreenshot)
                 .buttonStyle(SmallButtonStyle())
-                .disabled(!canCapture || session.feedback == .saving)
+                .disabled(!tab.canScreenshot || session.feedback == .saving)
         }
         .padding(12)
         .frame(width: 264, alignment: .leading)
         .font(.kit(size: 12))
         .foregroundStyle(theme.text)
-        .background(theme.surface)
         .onChange(of: session.feedback) {
             if let text = session.feedback.text { AccessibilityAnnouncement.post(text) }
         }

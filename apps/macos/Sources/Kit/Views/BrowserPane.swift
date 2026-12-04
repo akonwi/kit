@@ -99,6 +99,8 @@ private struct BrowserToolbar: View {
     @Binding var draft: String
     @Binding var showingScreenshot: Bool
     let attachScreenshot: (BrowserScreenshot) -> String?
+    @State private var screenshotPopover = AnchoredPopover()
+    @State private var screenshotAnchor = ComposerPickerAnchor()
     @FocusState private var addressFocused: Bool
     /// The copy of the address the field is confirming; 0 when none.
     @State private var confirmedCopy = 0
@@ -176,27 +178,43 @@ private struct BrowserToolbar: View {
     }
 
     private var screenshotButton: some View {
-        let button = BrowserToolbarButton(icon: .camera, help: "Screenshot", active: tab.screenshot != nil || showingScreenshot) {
+        BrowserToolbarButton(icon: .camera, help: "Screenshot", active: tab.screenshot != nil || showingScreenshot) {
             if tab.screenshot != nil {
                 tab.cancelScreenshot()
                 tab.view.window?.makeFirstResponder(tab.view)
             } else if tab.lastScreenshot != nil {
+                // Clicking the anchor can resign the panel's key window before the button runs.
+                if let closed = screenshotPopover.closedAt, Date().timeIntervalSince(closed) < 0.3 { return }
                 showingScreenshot.toggle()
             } else {
                 tab.startScreenshot()
             }
         }
         .disabled(!tab.canScreenshot && tab.lastScreenshot == nil)
-        .popover(isPresented: $showingScreenshot, arrowEdge: .bottom) {
-            if let result = tab.lastScreenshot, let image = result.screenshot {
-                BrowserScreenshotPopover(session: result, image: image, attach: attachScreenshot,
-                                         attachDisabled: readOnly, canCapture: tab.canScreenshot) {
-                    showingScreenshot = false
-                    tab.startScreenshot()
-                }
-            }
+        .background(ComposerPickerAnchorView(anchor: screenshotAnchor))
+        .onChange(of: showingScreenshot) { _, showing in
+            if showing { showScreenshot() } else { screenshotPopover.dismiss() }
         }
-        return button
+        .onChange(of: readOnly) { showingScreenshot = false }
+        .onDisappear { screenshotPopover.dismiss() }
+    }
+
+    private func showScreenshot() {
+        guard let frame = screenshotAnchor.screenFrame, let window = screenshotAnchor.view?.window,
+              let result = tab.lastScreenshot, let image = result.screenshot else {
+            showingScreenshot = false
+            return
+        }
+        let content = BrowserScreenshotPopover(session: result, image: image, attach: attachScreenshot,
+                                               attachDisabled: readOnly, tab: tab) {
+            screenshotPopover.dismiss()
+            tab.startScreenshot()
+        }
+        .background(theme.raised)
+        .popoverCard(theme)
+        screenshotPopover.show(anchor: frame, parent: window, edge: .below, alignment: .trailing, content: content) {
+            showingScreenshot = false
+        }
     }
 
     /// At rest the field shows the host, then the rest of the address in
