@@ -212,9 +212,12 @@ command's flags, exit codes and JSON fields.
 
 ### The update chip offers a server restart
 
-When a Kit Server version is waiting and idle restart won't run it, the
-update chip reads **Restart to update server** and opens the Restart Kit
-Server confirmation, with the count of sessions a restart stops. The app's
+When a Kit Server version is waiting, the update chip reads **Restart to
+update server** and opens the Restart Kit Server confirmation, with the
+count of sessions a restart stops. It shows while idle restart waits for
+sessions to finish too, since a session that stays busy or waiting on the
+user keeps the version waiting; then its tooltip says the server restarts on
+its own once no session is working or waiting on the user. The app's
 own states (**Update available**, **Updating… N%**, **Relaunch to update**,
 **Update failed**) take precedence. Relaunching the app doesn't restart
 the server.

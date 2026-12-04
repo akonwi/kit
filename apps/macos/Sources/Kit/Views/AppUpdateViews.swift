@@ -5,7 +5,8 @@ import SwiftUI
 /// the tab-placement toggle with top tabs (ADR 0048). It shows nothing while
 /// Kit is up to date, or while Sparkle downloads an update on its own
 /// (ADR 0078). With the app up to date, it offers to restart this Mac's
-/// Kit Server onto a version waiting for it (ADR 0079).
+/// Kit Server onto a version waiting for it, even while idle restart waits
+/// for sessions to finish (ADR 0079).
 struct AppUpdateChip: View {
     @Environment(\.mica) private var theme
     @Environment(\.controlActiveState) private var activeState
@@ -16,30 +17,74 @@ struct AppUpdateChip: View {
     @State private var restartSheet = false
     @State private var hovering = false
 
-    /// The Kit Server version the chip offers to restart onto: one waiting
-    /// that idle restart won't run.
+    /// What the chip shows: the app's own update first, then a Kit Server
+    /// version waiting for a restart.
+    struct Presentation: Equatable {
+        enum Kind: Equatable {
+            /// Opens the Restart Kit Server confirmation.
+            case restartServer
+            /// Opens the update sheet.
+            case available
+            /// A spinner, with the download's fraction once known.
+            case updating(progress: Double?)
+            case ready
+            case failed
+        }
+
+        let kind: Kind
+        let label: String
+        let help: String
+
+        init(kind: Kind, label: String, help: String) {
+            (self.kind, self.label, self.help) = (kind, label, help)
+        }
+
+        @MainActor init?(_ state: AppUpdater.State, server: KitServerModel) {
+            switch state {
+            case .idle:
+                guard let waiting = AppUpdateChip.serverRestart(server) else { return nil }
+                kind = .restartServer
+                label = "Restart to update server"
+                help = server.waitsForIdle
+                    ? "Restart this Mac’s Kit Server to run \(waiting) now, or it restarts on its own once no session is working or waiting on you"
+                    : "Restart this Mac’s Kit Server to run \(waiting)"
+            case .available:
+                (kind, label, help) = (.available, "Update available", "See what’s new in Kit and update")
+            case .updating(let release, let progress):
+                kind = .updating(progress: progress)
+                label = "Updating…"
+                help = release.appArchive.map { "Downloading Kit \(release.version), \(ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file))" }
+                    ?? "Downloading Kit \(release.version)"
+            case .ready:
+                (kind, label, help) = (.ready, "Relaunch to update", "Quit Kit, install the update, and open it again")
+            case .failed:
+                (kind, label, help) = (.failed, "Update failed", "See why the update failed")
+            }
+        }
+    }
+
+    /// The Kit Server version the chip offers to restart onto, whether or
+    /// not idle restart will run it once nothing is busy.
     static func serverRestart(_ server: KitServerModel) -> String? {
-        guard server.included != nil, server.phase == .idle, !server.waitsForIdle else { return nil }
+        guard server.included != nil, server.phase == .idle else { return nil }
         return server.status?.waitingVersion
     }
 
     var body: some View {
         Group {
-            switch updater.state {
-            case .idle:
-                if let waiting = Self.serverRestart(server) {
-                    chip(label: "Restart to update server", help: "Restart this Mac’s Kit Server to run \(waiting)",
-                         filled: true) { restartSheet = true }
+            if let presentation = Presentation(updater.state, server: server) {
+                switch presentation.kind {
+                case .restartServer:
+                    chip(presentation, filled: true) { restartSheet = true }
+                case .available:
+                    chip(presentation) { sheet = true }
+                case .updating(let progress):
+                    updating(presentation, progress: progress)
+                case .ready:
+                    chip(presentation, filled: true) { updater.relaunch() }
+                case .failed:
+                    chip(presentation, dot: theme.warning) { sheet = true }
                 }
-            case .available:
-                chip(label: "Update available", help: "See what’s new in Kit and update") { sheet = true }
-            case .updating(let release, let progress):
-                updating(release, progress: progress)
-            case .ready:
-                chip(label: "Relaunch to update", help: "Quit Kit, install the update, and open it again",
-                     filled: true) { updater.relaunch() }
-            case .failed:
-                chip(label: "Update failed", dot: theme.warning, help: "See why the update failed") { sheet = true }
             }
         }
         .sheet(isPresented: $sheet) {
@@ -65,32 +110,31 @@ struct AppUpdateChip: View {
         sheet = true
     }
 
-    private func chip(label: String, dot: Color? = nil, help: String, filled: Bool = false,
+    private func chip(_ presentation: Presentation, dot: Color? = nil, filled: Bool = false,
                       action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 7) {
                 Circle().fill(dot ?? theme.accent).frame(width: 6, height: 6)
-                Text(label).font(.kit(size: 12)).foregroundStyle(theme.text).lineLimit(1)
+                Text(presentation.label).font(.kit(size: 12)).foregroundStyle(theme.text).lineLimit(1)
             }
             .modifier(ChipFrame(filled: filled || hovering))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(help)
-        .accessibilityLabel(label)
+        .help(presentation.help)
+        .accessibilityLabel(presentation.label)
     }
 
-    private func updating(_ release: KitRelease, progress: Double?) -> some View {
+    private func updating(_ presentation: Presentation, progress: Double?) -> some View {
         HStack(spacing: 7) {
             KitSpinner().foregroundStyle(theme.accent)
-            Text("Updating…").font(.kit(size: 12)).foregroundStyle(theme.text).lineLimit(1)
+            Text(presentation.label).font(.kit(size: 12)).foregroundStyle(theme.text).lineLimit(1)
             if let progress {
                 Text("\(Int(progress * 100))%").font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.muted)
             }
         }
         .modifier(ChipFrame(filled: false))
-        .help(release.appArchive.map { "Downloading Kit \(release.version), \(ByteCountFormatter.string(fromByteCount: $0.size, countStyle: .file))" }
-              ?? "Downloading Kit \(release.version)")
+        .help(presentation.help)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(progress.map { "Updating Kit, \(Int($0 * 100)) percent" } ?? "Updating Kit")
     }

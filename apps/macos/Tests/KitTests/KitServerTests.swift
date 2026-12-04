@@ -79,13 +79,14 @@ struct KitServerModelTests {
                                               activity: .init(working: 2, waiting: 1), pid: 4242)
     private static let current = KitServerStatus(kitVersion: "0.69.0", protocolVersion: 52, activity: .init(working: 0, waiting: 0))
 
-    @Test func theUpdateChipOffersARestartOnlyWhenIdleRestartWont() async {
+    @Test func theUpdateChipOffersARestartWheneverAVersionWaits() async {
         let ready = model(ScriptedKitServer(statuses: [Self.busy]))
         await ready.refresh()
         #expect(AppUpdateChip.serverRestart(ready) == "0.69.0")
         let waitsForIdle = model(ScriptedKitServer(statuses: [Self.busy]), restartsWhenIdle: true)
         await waitsForIdle.refresh()
-        #expect(AppUpdateChip.serverRestart(waitsForIdle) == nil)
+        #expect(waitsForIdle.waitsForIdle)
+        #expect(AppUpdateChip.serverRestart(waitsForIdle) == "0.69.0")
         let upToDate = model(ScriptedKitServer(statuses: [Self.current]))
         await upToDate.refresh()
         #expect(AppUpdateChip.serverRestart(upToDate) == nil)
@@ -97,6 +98,71 @@ struct KitServerModelTests {
                                   defaults: UserDefaults(suiteName: "KitServerModelTests-\(UUID().uuidString)")!)
         await none.refresh()
         #expect(AppUpdateChip.serverRestart(none) == nil)
+    }
+
+    /// With the app up to date and a version waiting, the chip reads
+    /// Restart to update server; its tooltip says when idle restart will
+    /// run it anyway.
+    @Test func theUpdateChipSaysWhetherIdleRestartWillRunTheWaitingVersion() async {
+        let off = model(ScriptedKitServer(statuses: [Self.busy]))
+        await off.refresh()
+        #expect(AppUpdateChip.Presentation(.idle, server: off)
+            == expectedChip(.restartServer, "Restart to update server", "Restart this Mac’s Kit Server to run 0.69.0"))
+
+        let on = model(ScriptedKitServer(statuses: [Self.busy]), restartsWhenIdle: true)
+        await on.refresh()
+        #expect(on.waitsForIdle)
+        #expect(AppUpdateChip.Presentation(.idle, server: on)
+            == expectedChip(.restartServer, "Restart to update server",
+                            "Restart this Mac’s Kit Server to run 0.69.0 now, or it restarts on its own once no session is working or waiting on you"))
+
+        let upToDate = model(ScriptedKitServer(statuses: [Self.current]), restartsWhenIdle: true)
+        await upToDate.refresh()
+        #expect(AppUpdateChip.Presentation(.idle, server: upToDate) == nil)
+    }
+
+    /// A version that didn't come up after an idle restart isn't tried
+    /// again on its own, so once the panel's Try Again settles, the chip
+    /// offers it without the idle restart in its tooltip.
+    @Test func theUpdateChipOffersAnAbandonedVersionAsAManualRestart() async {
+        let commands = ScriptedKitServer(statuses: [Self.waiting], restart: .failed("stop server: timed out"))
+        let abandoned = model(commands, restartsWhenIdle: true)
+        await abandoned.refresh()
+        #expect(await commands.restarts == [.restart(.ifIdle(pid: 4242))])
+        #expect(AppUpdateChip.Presentation(.idle, server: abandoned) == nil)
+
+        await abandoned.tryAgain()
+        #expect(abandoned.phase == .idle)
+        #expect(!abandoned.waitsForIdle)
+        #expect(AppUpdateChip.Presentation(.idle, server: abandoned)
+            == expectedChip(.restartServer, "Restart to update server", "Restart this Mac’s Kit Server to run 0.69.0"))
+    }
+
+    /// The app's own update takes precedence over a waiting server version,
+    /// whether or not idle restart will run it.
+    @Test func theAppsOwnUpdateTakesPrecedenceOverTheServerRestart() async {
+        let release = KitRelease(tag: "macos-v0.5.1", version: ReleaseVersion("0.5.1")!, notes: "- Faster tabs",
+                                 url: URL(string: "https://github.com/akonwi/kit/releases/tag/macos-v0.5.1")!,
+                                 publishedAt: nil, assets: [])
+        let failure = AppUpdateFailure(title: "The download didn’t finish.", detail: "Try again later.")
+        for restartsWhenIdle in [false, true] {
+            let server = model(ScriptedKitServer(statuses: [Self.busy]), restartsWhenIdle: restartsWhenIdle)
+            await server.refresh()
+            #expect(AppUpdateChip.serverRestart(server) == "0.69.0")
+            #expect(AppUpdateChip.Presentation(.available(release), server: server)
+                == expectedChip(.available, "Update available", "See what’s new in Kit and update"))
+            #expect(AppUpdateChip.Presentation(.updating(release, progress: 0.4), server: server)
+                == expectedChip(.updating(progress: 0.4), "Updating…", "Downloading Kit 0.5.1"))
+            #expect(AppUpdateChip.Presentation(.ready(release), server: server)
+                == expectedChip(.ready, "Relaunch to update", "Quit Kit, install the update, and open it again"))
+            #expect(AppUpdateChip.Presentation(.failed(release, failure), server: server)
+                == expectedChip(.failed, "Update failed", "See why the update failed"))
+        }
+    }
+
+    private func expectedChip(_ kind: AppUpdateChip.Presentation.Kind, _ label: String,
+                              _ help: String) -> AppUpdateChip.Presentation {
+        AppUpdateChip.Presentation(kind: kind, label: label, help: help)
     }
 
     @Test func launchingKeepsARunningServerWithAVersionWaitingRunning() async {
