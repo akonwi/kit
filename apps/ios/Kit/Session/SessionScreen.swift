@@ -87,7 +87,18 @@ struct SessionScreen: View {
     }
 
     var body: some View {
-        content
+        VStack(spacing: 0) {
+            if feed.session != nil {
+                if let status = repository.status {
+                    RepositoryStrip(status: status) { showingChecks = true }
+                }
+                if !agents.strip.isEmpty {
+                    AgentStrip(focus: agents, mainNeedsYou: interactions.docked != nil)
+                }
+            }
+            // Keep scrollable transcript controls out of the pinned strips.
+            content.clipped()
+        }
             // A session mention opens its session over this one, and a file
             // link its file at its lines; other links open as before.
             .environment(\.openURL, OpenURLAction { url in
@@ -122,18 +133,6 @@ struct SessionScreen: View {
                                     openFile: { openingFile = true },
                                     openScratchpad: { showingScratchpad = true },
                                     confirmDelete: { confirmingDelete = true })
-                    }
-                }
-            }
-            .safeAreaBar(edge: .top, spacing: 0) {
-                if feed.session != nil {
-                    VStack(spacing: 0) {
-                        if let status = repository.status {
-                            RepositoryStrip(status: status) { showingChecks = true }
-                        }
-                        if !agents.strip.isEmpty {
-                            AgentStrip(focus: agents, mainNeedsYou: interactions.docked != nil)
-                        }
                     }
                 }
             }

@@ -49,9 +49,11 @@ final class SubagentsUITests: XCTestCase {
         attach(app, "reviewer menu")
         XCTAssertFalse(model.isEnabled)
         XCTAssertEqual(model.label, "Model, Can change once reviewer’s work finishes")
-        XCTAssertTrue(app.buttons["dismiss-agent"].exists)
+        // SwiftUI menus may expose the visible label but not the identifier.
+        let dismiss = app.buttons["Dismiss reviewer…"]
+        XCTAssertTrue(dismiss.exists)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        XCTAssertTrue(waitForAbsence(app.buttons["dismiss-agent"]))
+        XCTAssertTrue(waitForAbsence(dismiss))
 
         // A failed agent's transcript.
         chips[1].tap()
@@ -85,7 +87,7 @@ final class SubagentsUITests: XCTestCase {
         XCTAssertTrue(waitForSelection(designer))
 
         app.buttons["agent-menu"].tap()
-        let dismiss = app.buttons["dismiss-agent"]
+        let dismiss = app.buttons["Dismiss designer…"]
         XCTAssertTrue(dismiss.waitForExistence(timeout: 5))
         dismiss.tap()
         let alert = app.alerts["Dismiss “designer”?"]
@@ -97,9 +99,14 @@ final class SubagentsUITests: XCTestCase {
         XCTAssertTrue(waitForAbsence(designer, timeout: 15))
         XCTAssertTrue(app.buttons["agent-Main"].isSelected)
         // The strip is back at its start.
-        XCTAssertTrue(app.buttons["agent-tester"].isHittable)
+        let tester = app.buttons["agent-tester"]
+        let stripReset = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: tester)
+        XCTAssertEqual(XCTWaiter().wait(for: [stripReset], timeout: 5), .completed)
         XCTAssertTrue(app.textViews["composer"].exists || app.textFields["composer"].exists)
         attach(app, "Dismissed")
+        // The transcript can scroll under the strip, but it must not take the tap.
+        tester.tap()
+        XCTAssertTrue(waitForSelection(tester))
     }
 
     // MARK: Helpers
