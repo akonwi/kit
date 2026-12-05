@@ -1,5 +1,6 @@
 use ard/async
 use ard/testing
+use ard/unsafe
 
 use go:api/contract as protocol
 use go:context
@@ -134,10 +135,15 @@ private fn report(conversation: protocol::SubagentConversation) Str {
 // history does not have yet.
 fn merged(durable: [transcript::Message], live: [transcript::Message]) [transcript::Message] {
   let ids = &mut Map::new<Bool>()
+  let boundaries = &mut Map::new<Bool>()
   let calls = &mut Map::new<Bool>()
   let results = &mut Map::new<Bool>()
   for message in durable {
     ids.set(message.id, true)
+    match message.subagent_boundary {
+      exchange => boundaries.set(exchange.ID, true),
+      _ => (),
+    }
     for call in message.tool_calls {
       calls.set(call.id, true)
     }
@@ -177,6 +183,16 @@ fn merged(durable: [transcript::Message], live: [transcript::Message]) [transcri
       transcript::Role::tool => {
         if not results.get(message.tool_call_id).or(false) {
           result.push(message)
+        }
+      },
+      transcript::Role::subagent_boundary => {
+        match message.subagent_boundary {
+          exchange => {
+            if not boundaries.get(exchange.ID).or(false) {
+              result.push(message)
+            }
+          },
+          _ => (),
         }
       },
       _ => {
@@ -452,7 +468,11 @@ impl Pane {
                   }
                   mut settled = false
                   for event in if_current(current, page.Events) {
-                    let _ = self.live.apply_event(event)
+                    if event.Kind == "boundary.created" and not unsafe::is_nil(event.SubagentBoundary) {
+                      self.show_subagent_boundary(event.SubagentBoundary.*)
+                    } else {
+                      let _ = self.live.apply_event(event)
+                    }
                     let kind = transcript::classify(event.Kind)
                     if kind == transcript::Event::assistant_completed or kind == transcript::Event::tool_completed or kind == transcript::Event::run_finished {
                       settled = true
@@ -470,6 +490,10 @@ impl Pane {
       },
       _ => (),
     }
+  }
+
+  private fn mut show_subagent_boundary(exchange: sessionbridge::SubagentBoundary) {
+    self.live.messages = with_subagent_boundary(self.durable, self.live.messages, exchange)
   }
 
   private fn mut toggle_work(key: Str, open: Bool) {
@@ -786,6 +810,52 @@ impl cui::Component for Pane {
       ),
     )
   }
+}
+
+private fn with_subagent_boundary(
+  durable: [transcript::Message],
+  live: [transcript::Message],
+  exchange: sessionbridge::SubagentBoundary,
+) [transcript::Message] {
+  mut shown = false
+  for message in durable {
+    shown = shown or transcript::shows_subagent_boundary(message, exchange.ID)
+  }
+  for message in live {
+    shown = shown or transcript::shows_subagent_boundary(message, exchange.ID)
+  }
+  match shown {
+    true => live,
+    false => {
+      let result = &mut List::new<transcript::Message>()
+      for message in live {
+        result.push(message)
+      }
+      result.push(transcript::subagent_boundary_message(exchange, ""))
+      result.*
+    },
+  }
+}
+
+test fn a_live_subagent_exchange_is_deduplicated_against_live_and_history() Void!Str {
+  let exchange = sessionbridge::SubagentBoundary{
+    ID: "submsg_1",
+    Kind: "message",
+    Sender: "reviewer",
+    Text: "Look.",
+    InReplyTo: "",
+    Outcomes: [],
+  }
+  let once = with_subagent_boundary([], [], exchange)
+  let twice = with_subagent_boundary([], once, exchange)
+  try testing::assert(twice.size() == 1, "live duplicate")
+  let durable = &mut transcript::subagent_boundary_message(exchange, "")
+  durable.id = "history_1"
+  try testing::assert(with_subagent_boundary([durable.*], [], exchange).size() == 0, "durable duplicate")
+  testing::assert(
+    merged([durable.*], [transcript::subagent_boundary_message(exchange, "")]).size() == 1,
+    "a refreshed durable boundary replaces its live row by boundary ID",
+  )
 }
 
 private fn reply(id: Str, calls: [transcript::ToolCall]) transcript::Message {

@@ -24,6 +24,36 @@ struct TranscriptMarkerRow: View {
             } else {
                 resourcesUpdated(server: server, uris: uris, more: more)
             }
+        case .subagentOutcomes(let outcomes):
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(outcomes.enumerated()), id: \.offset) { _, outcome in outcomeLine(outcome) }
+            }
+        }
+    }
+
+    /// How a subagent's task or a request to it ended: a quiet line whose
+    /// icon alone marks a failure, with the first line of the result or the
+    /// error after it.
+    private func outcomeLine(_ outcome: SubagentOutcome) -> some View {
+        let detail = outcome.detail.flatMap { $0.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) }
+        return line(icon: Self.icon(outcome.tone), iconColor: outcome.tone == .failed ? theme.danger : theme.muted) {
+            Text(outcome.title).foregroundStyle(theme.muted).lineLimit(1).fixedSize()
+            if let detail {
+                Text("·").foregroundStyle(theme.muted).fixedSize()
+                Text(detail).foregroundStyle(theme.muted)
+                    .lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+                    .help(outcome.detail ?? detail)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    static func icon(_ tone: SubagentOutcome.Tone) -> Icon {
+        switch tone {
+        case .done: .check
+        case .failed: .warningCircle
+        case .stopped: .prohibit
         }
     }
 
@@ -262,13 +292,29 @@ struct SubagentInboxRow: View {
     }
 }
 
-/// A message another session sent to this one: a card titled with the
-/// sender, whose name opens its session, and the full message as Markdown.
+/// A message another session, the parent, or a sibling subagent sent to
+/// this one: a card titled with the sender and the full message as Markdown.
+/// A session sender's name opens its session; an agent's is plain.
 struct PeerMessageRow: View {
     @Environment(\.mica) private var theme
     @Environment(\.transcriptSessionLink) private var sessionLink
-    let message: PeerMessage
+    let sender: String
+    /// The sending session, when a session sent the message.
+    let senderSessionID: String?
+    let text: String
     @State private var hovering = false
+
+    init(message: PeerMessage) {
+        sender = message.sender
+        senderSessionID = message.senderSessionID
+        text = message.text
+    }
+
+    init(message: SubagentMessage) {
+        sender = message.sender
+        senderSessionID = nil
+        text = message.text
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -276,33 +322,33 @@ struct PeerMessageRow: View {
                 IconView(.arrowsLeftRight).foregroundStyle(theme.muted)
                 HStack(spacing: 4) {
                     Text("Message from").foregroundStyle(theme.muted).fixedSize()
-                    sender
+                    senderLabel
                 }
                 .lineLimit(1)
             }
             .font(.kit(size: 12))
             .frame(height: 16)
-            MarkdownView(source: message.text)
+            MarkdownView(source: text)
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(theme.border) }
-        .background(MessageCopyRegion(markdown: message.text))
+        .background(MessageCopyRegion(markdown: text))
     }
 
-    @ViewBuilder private var sender: some View {
-        if let sessionLink {
-            Button { sessionLink.open(message.senderSessionID) } label: {
-                Text(message.sender).foregroundStyle(theme.accent).underline(hovering).truncationMode(.middle)
+    @ViewBuilder private var senderLabel: some View {
+        if let sessionLink, let senderSessionID {
+            Button { sessionLink.open(senderSessionID) } label: {
+                Text(sender).foregroundStyle(theme.accent).underline(hovering).truncationMode(.middle)
             }
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
             .pointerStyle(TranscriptClickable.peerSender.pointerStyle)
-            .help("Open \(message.sender)")
-            .accessibilityLabel("Message from \(message.sender)")
+            .help("Open \(sender)")
+            .accessibilityLabel("Message from \(sender)")
             .accessibilityHint("Opens the sending session")
         } else {
-            Text(message.sender).foregroundStyle(theme.text).truncationMode(.middle)
+            Text(sender).foregroundStyle(theme.text).truncationMode(.middle)
         }
     }
 }

@@ -158,13 +158,16 @@ func present(call Call, arguments map[string]any, path string, result Result) Pr
 		action, _ := arguments["action"].(string)
 		title := map[string]string{
 			"start": "Start agent", "run": "Start agent", "spawn": "Start agent",
-			"message": "Message agent", "send": "Message agent", "wait": "Wait for agent",
+			"message": "Message agent", "send": "Message agent", "post": "Message agent", "wait": "Wait for agent",
 			"cancel": "Cancel agent", "dismiss": "Dismiss agent", "inspect": "Inspect agent",
 		}[action]
 		if title == "" {
 			title = "Inspect agents"
 		}
 		agent, _ := arguments["agent"].(string)
+		if action == "post" {
+			return presentSubagentPost(call, result, title, strings.TrimSpace(agent))
+		}
 		return Presentation{Title: title, Summary: summaryOrFallback(call, strings.TrimSpace(agent))}
 	case "read_scratchpad":
 		return Presentation{Title: "Read scratchpad"}
@@ -189,6 +192,13 @@ func present(call Call, arguments map[string]any, path string, result Result) Pr
 	case "subagent_send":
 		agent, _ := arguments["agent"].(string)
 		return Presentation{Title: "Message sibling", Summary: summaryOrFallback(call, strings.TrimSpace(agent))}
+	case "subagent_post":
+		agent, _ := arguments["agent"].(string)
+		target := strings.TrimSpace(agent)
+		if target == "" {
+			target = "Main"
+		}
+		return presentSubagentPost(call, result, "Message agent", target)
 	case "subagent_reply", "subagent_inspect":
 		title := "Reply"
 		if strings.ToLower(call.Name) == "subagent_inspect" {
@@ -665,6 +675,34 @@ func bashExecutable(command string) string {
 		return base
 	}
 	return "shell"
+}
+
+// presentSubagentPost names the recipient and the server-reported delivery
+// fact. Child delivery is queued; delivery to Main starts immediately or waits
+// behind its active turn.
+func presentSubagentPost(call Call, result Result, title, target string) Presentation {
+	var response struct {
+		Delivery string `json:"delivery"`
+		Message  *struct {
+			Delivery string `json:"delivery"`
+		} `json:"message"`
+	}
+	if result.Succeeded && json.Unmarshal([]byte(result.Text), &response) == nil {
+		delivery := response.Delivery
+		if delivery == "" && response.Message != nil {
+			delivery = response.Message.Delivery
+		}
+		fact := map[string]string{
+			"queued": "Queued", "started": "Delivered", "pending": "Delivered " + middleDot + " busy",
+		}[delivery]
+		if fact != "" {
+			if target != "" {
+				target += " " + middleDot + " "
+			}
+			target += fact
+		}
+	}
+	return Presentation{Title: title, Summary: summaryOrFallback(call, target)}
 }
 
 // presentDeleteSession names the deleted sessions once the result reports

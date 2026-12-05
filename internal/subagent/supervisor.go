@@ -39,6 +39,7 @@ type Supervisor struct {
 	cursor               string
 	deletingOwners       map[string]struct{}
 	ownerAdmissions      map[string]int
+	parentPostFences     map[ConversationID]struct{}
 	running              map[TaskID]*worker
 	live                 map[ConversationID]*liveEventJournal
 	conversationLocks    map[ConversationID]*conversationLock
@@ -151,6 +152,7 @@ func NewSupervisor(repository Repository, factory ChildRuntimeFactory, limits Li
 		running: make(map[TaskID]*worker), live: make(map[ConversationID]*liveEventJournal),
 		deletingOwners:    make(map[string]struct{}),
 		ownerAdmissions:   make(map[string]int),
+		parentPostFences:  make(map[ConversationID]struct{}),
 		conversationLocks: make(map[ConversationID]*conversationLock), configurationLocks: make(map[ConversationID]*conversationLock),
 		ownerTransitionLocks: make(map[string]*conversationLock), changed: make(chan struct{}),
 	}, nil
@@ -727,7 +729,11 @@ func (s *Supervisor) Dismiss(ctx context.Context, conversationID ConversationID,
 		return nil, err
 	}
 	defer s.endOwnerOperation(conversation.OwnerSessionID)
+	if !s.tryParentPostFence(conversationID) {
+		return nil, ErrConflict
+	}
 	tasks, err := s.repository.Dismiss(ctx, conversationID, expectedGeneration, reason, time.Now().UTC())
+	s.releaseParentPostFence(conversationID)
 	if err != nil {
 		return nil, err
 	}

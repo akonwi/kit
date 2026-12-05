@@ -455,8 +455,10 @@ func mailboxBoundary(items []subagent.MailboxItem) (droids.BoundaryMessage, erro
 		}
 	}
 	type detailItem struct {
-		Agent string `json:"agent"`
-		State string `json:"state"`
+		Agent   string `json:"agent"`
+		State   string `json:"state"`
+		Summary string `json:"summary,omitempty"`
+		Error   string `json:"error,omitempty"`
 	}
 	var text strings.Builder
 	detailsItems := make([]detailItem, 0, len(items))
@@ -470,21 +472,31 @@ func mailboxBoundary(items []subagent.MailboxItem) (droids.BoundaryMessage, erro
 		} else {
 			fmt.Fprintf(&text, "Subagent %s finished with state %s.", item.AgentName, item.State)
 		}
-		if summary := boundedMailboxContext(item.Summary); summary != "" {
+		summary := boundedMailboxContext(item.Summary)
+		if summary != "" {
 			text.WriteString("\nResult: ")
 			text.WriteString(summary)
 		}
-		if terminalError := boundedMailboxContext(subagent.RedactInternalIdentities(item.Error)); terminalError != "" {
+		terminalError := boundedMailboxContext(subagent.RedactInternalIdentities(item.Error))
+		if terminalError != "" {
 			text.WriteString("\nError: ")
 			text.WriteString(terminalError)
 		}
-		detailsItems = append(detailsItems, detailItem{Agent: item.AgentName, State: string(item.State)})
+		detailsItems = append(detailsItems, detailItem{Agent: item.AgentName, State: string(item.State), Summary: summary, Error: terminalError})
 		receipts = append(receipts, item.ID)
 	}
-	details, err := droids.EncodeDetails(struct {
+	detailsValue := struct {
 		Version int          `json:"version"`
 		Items   []detailItem `json:"items"`
-	}{Version: 2, Items: detailsItems})
+	}{Version: 2, Items: detailsItems}
+	details, err := json.Marshal(detailsValue)
+	// Large batches retain their metadata and the full bounded context body.
+	if err == nil && len(details) > 16<<10 {
+		for i := range detailsItems {
+			detailsItems[i].Summary, detailsItems[i].Error = "", ""
+		}
+		details, err = json.Marshal(detailsValue)
+	}
 	if err != nil {
 		return droids.BoundaryMessage{}, err
 	}

@@ -63,7 +63,7 @@ struct ToolCallDetail: View {
             case "edit", "edit_scratchpad":
                 if value.edits.isEmpty { padded { mono(output) } }
                 else { edits }
-            case "subagent": padded { agent }
+            case "subagent", "subagent_post": padded { agent }
             case "grep":
                 if let matches = value.matches, !matches.isEmpty { padded { searchResults(matches) } }
                 else { padded { mono(output) } }
@@ -202,11 +202,13 @@ struct ToolCallDetail: View {
         VStack(alignment: .leading, spacing: 10) {
             if let task = value.string("message"), !task.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
-                    caption("Task")
+                    caption(value.isSubagentPost ? "Message" : "Task")
                     MarkdownView(source: task)
                 }
             }
-            if !tool.output.isEmpty {
+            // A delivered message's output is only its delivery, which the
+            // row's fact shows.
+            if !tool.output.isEmpty, !value.isSubagentPost {
                 if value.string("message")?.isEmpty == false { Rule() }
                 VStack(alignment: .leading, spacing: 3) {
                     caption("Result")

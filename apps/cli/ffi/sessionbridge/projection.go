@@ -1,6 +1,7 @@
 package sessionbridge
 
 import (
+	"strings"
 	"time"
 
 	protocol "github.com/akonwi/kit/api/contract"
@@ -63,6 +64,9 @@ type Event struct {
 	// MCP server said subscribed resources changed. A later event with the
 	// same boundary ID replaces it.
 	ResourceUpdate *ResourceUpdate
+	// SubagentBoundary is a visible message or outcome exchanged with a
+	// subagent.
+	SubagentBoundary *SubagentBoundary
 	// SessionName is the session's new name after session.name.changed.
 	SessionName string
 	// Configuration is the session's applied configuration after
@@ -121,6 +125,9 @@ type Message struct {
 	// ResourceUpdate is set for resources an MCP server said changed, whose
 	// Role is then "resource_update".
 	ResourceUpdate *ResourceUpdate
+	// SubagentBoundary is set for a visible subagent exchange, whose Role is
+	// then "subagent_boundary".
+	SubagentBoundary *SubagentBoundary
 }
 
 // Events projects canonical event unions for the Ard client.
@@ -221,6 +228,8 @@ func Events(source []protocol.SessionEvent) []Event {
 				projected.Peer = &peer
 			} else if update, ok := resourceUpdateBoundary(payload.BoundaryID, payload.BoundaryKind, payload.BoundarySource, payload.Details); ok {
 				projected.ResourceUpdate = &update
+			} else if exchange, ok := subagentBoundary(payload.BoundaryID, payload.BoundaryKind, payload.BoundarySource, boundaryBody(content(payload.Content)), payload.Details); ok {
+				projected.SubagentBoundary = &exchange
 			}
 		}
 		result = append(result, projected)
@@ -250,6 +259,8 @@ func Messages(source []protocol.TranscriptMessage) []Message {
 				projected.Content = []Content{{Kind: "text", Text: peer.Text}}
 			} else if update, ok := resourceUpdateBoundary(message.BoundaryID, message.BoundaryKind, message.BoundarySource, message.Details); ok {
 				projected.Role, projected.ResourceUpdate = "resource_update", &update
+			} else if exchange, ok := subagentBoundary(message.BoundaryID, message.BoundaryKind, message.BoundarySource, boundaryBody(projected.Content), message.Details); ok {
+				projected.Role, projected.SubagentBoundary = "subagent_boundary", &exchange
 			}
 		}
 		result = append(result, projected)
@@ -290,6 +301,24 @@ func startedBefore(started, created string) bool {
 	}
 	creation, err := time.Parse(time.RFC3339Nano, created)
 	return err == nil && start.Before(creation)
+}
+
+func boundaryBody(source []Content) string {
+	last := ""
+	for _, block := range source {
+		if block.Kind == "text" && strings.TrimSpace(block.Text) != "" {
+			last = block.Text
+		}
+	}
+	// Child live events flatten the model-facing heading and its following
+	// body into one string. Persisted records keep the body as its own block.
+	lines := strings.Split(last, "\n")
+	for index, line := range lines {
+		if strings.HasPrefix(line, "Message submsg_") && strings.HasSuffix(line, ":") && index+1 < len(lines) {
+			return strings.Join(lines[index+1:], "\n")
+		}
+	}
+	return last
 }
 
 func content(source []protocol.TranscriptContent) []Content {

@@ -175,8 +175,11 @@ public struct TranscriptMessage: Decodable, Identifiable, Sendable, Equatable {
     public var inbox: SubagentInboxMessage? = nil
     /// Set on a message from another session, which presents as a "peer" row.
     public var peer: PeerMessage? = nil
+    /// Set on a plain message from the parent or a sibling subagent, which
+    /// presents as an "agent_message" row.
+    public var agentMessage: SubagentMessage? = nil
 
-    public init(id: String, role: String, text: String, tools: [ToolActivity], attachments: [TranscriptAttachment]? = nil, annotations: [FileAnnotation]? = nil, bash: BashExecution? = nil, plugin: PluginMessageOrigin? = nil, marker: TranscriptMarker? = nil, inbox: SubagentInboxMessage? = nil, peer: PeerMessage? = nil) {
+    public init(id: String, role: String, text: String, tools: [ToolActivity], attachments: [TranscriptAttachment]? = nil, annotations: [FileAnnotation]? = nil, bash: BashExecution? = nil, plugin: PluginMessageOrigin? = nil, marker: TranscriptMarker? = nil, inbox: SubagentInboxMessage? = nil, peer: PeerMessage? = nil, agentMessage: SubagentMessage? = nil) {
         self.id = id
         self.role = role
         self.text = text
@@ -188,6 +191,7 @@ public struct TranscriptMessage: Decodable, Identifiable, Sendable, Equatable {
         self.marker = marker
         self.inbox = inbox
         self.peer = peer
+        self.agentMessage = agentMessage
     }
 }
 

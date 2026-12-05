@@ -189,15 +189,28 @@ struct SessionProjectionTests {
                     details: ["version": 1, "receipt": "subrequest_3", "kind": "reply", "from": "tester", "failure": "request expired"]),
             message("older", turn: "t4", role: "context", content: framed("subagent_inbox", from: "subagent", "Subagent reply to subrequest_4 from tester:\nDone."),
                     boundary: "subagent_inbox", source: "subagent", boundaryID: "inbox_task_4",
-                    details: ["version": 1, "receipt": "subrequest_4", "kind": "reply"])
+                    details: ["version": 1, "receipt": "subrequest_4", "kind": "reply"]),
+            message("unavailable", turn: "t5", role: "context", content: framed("subagent_inbox", from: "subagent", "Subagent request subrequest_5 failed: recipient unavailable"),
+                    boundary: "subagent_inbox", source: "subagent", boundaryID: "inbox_task_5",
+                    details: ["version": 1, "receipt": "subrequest_5", "kind": "reply", "failure": "recipient unavailable"])
         ])
-        #expect(rows.map(\.role) == ["inbox", "inbox", "inbox", "inbox"])
+        // A failed request reads as a quiet outcome; requests and replies keep their cards.
+        #expect(rows.map(\.id) == ["inbox_task_1", "inbox_task_2", "inbox_task_3", "inbox_task_4", "inbox_task_5"])
+        #expect(rows.map(\.role) == ["inbox", "inbox", "marker", "inbox", "marker"])
         #expect(rows.map(\.inbox) == [
             SubagentInboxMessage(kind: .request, from: "reviewer", text: "Is shell exit covered?", failed: false),
             SubagentInboxMessage(kind: .reply, from: "tester", text: "Yes.", failed: false),
-            SubagentInboxMessage(kind: .reply, from: "tester", text: "request expired", failed: true),
-            SubagentInboxMessage(kind: .reply, from: nil, text: "Subagent reply to subrequest_4 from tester:\nDone.", failed: false)
+            nil,
+            SubagentInboxMessage(kind: .reply, from: nil, text: "Subagent reply to subrequest_4 from tester:\nDone.", failed: false),
+            nil
         ])
+        let expired = SubagentOutcome(kind: .request, agent: "tester", state: "expired", error: "request expired")
+        let unavailable = SubagentOutcome(kind: .request, agent: "another subagent", state: "failed", error: "recipient unavailable")
+        #expect(rows.map(\.marker) == [nil, nil, .subagentOutcomes([expired]), nil, .subagentOutcomes([unavailable])])
+        #expect([expired, unavailable].map(\.title) == ["Request to tester expired", "Request to another subagent failed"])
+        #expect([expired, unavailable].map(\.tone) == [.failed, .failed])
+        // An expired request's recorded failure only restates its title.
+        #expect([expired, unavailable].map(\.reason) == [nil, "recipient unavailable"])
     }
 
     @Test func peerMessagesProjectAsCardsFromTheirSender() throws {
@@ -229,6 +242,101 @@ struct SessionProjectionTests {
         ])
         #expect(rows.compactMap(\.peer).map(\.sender) == ["Coordinator", sender])
         #expect(rows[0].text == "Run the **API** tests.")
+    }
+
+    @Test func subagentMessagesProjectAsCardsFromTheirSender() throws {
+        func post(_ id: String, source: String = "Reviewer", heading: String? = nil, body: String = "The notes are ready.",
+                  details: [String: Any]?) throws -> WireTranscriptMessage {
+            try message("m_" + id, turn: "t_" + id, role: "context",
+                        content: framed("subagent_message", from: source, heading ?? "Message \(id) from \(source):")
+                            + [["kind": "text", "text": body]],
+                        boundary: "subagent_message", source: source, boundaryID: id, details: details)
+        }
+        let rows = try SessionProjection.transcript([
+            try post("submsg_1", details: ["version": 1, "messageId": "submsg_1", "sender": "Reviewer",
+                                           "text": "The **release notes** are ready."]),
+            // A reply's heading names what it answers; the text left the details.
+            try post("submsg_2", source: "Main", heading: "Message submsg_2 from Main, in reply to submsg_1:", body: "Thanks.",
+                     details: ["version": 1, "messageId": "submsg_2", "sender": "Main", "inReplyTo": "submsg_1"]),
+            // A sender the details leave out is the boundary's source.
+            try post("submsg_3", source: "scout", details: ["version": 1, "messageId": "submsg_3", "text": "Found it."]),
+            try post("submsg_4", details: ["version": 2, "messageId": "submsg_4", "sender": "Reviewer", "text": "Later format"])
+        ])
+        #expect(rows.map(\.id) == ["submsg_1", "submsg_2", "submsg_3"])
+        #expect(rows.map(\.role) == ["agent_message", "agent_message", "agent_message"])
+        #expect(rows.map(\.agentMessage) == [
+            SubagentMessage(id: "submsg_1", sender: "Reviewer", text: "The **release notes** are ready."),
+            SubagentMessage(id: "submsg_2", sender: "Main", text: "Thanks.", inReplyTo: "submsg_1"),
+            SubagentMessage(id: "submsg_3", sender: "scout", text: "Found it.")
+        ])
+        #expect(rows.map(\.text) == ["The **release notes** are ready.", "Thanks.", "Found it."])
+    }
+
+    @Test func subagentResultsProjectAsOutcomeMarkers() throws {
+        func delivered(_ id: String, kind: String = "subagent_result", text: String, items: [[String: Any]]) throws -> WireTranscriptMessage {
+            try message("m_" + id, turn: "t_" + id, role: "context", content: framed(kind, from: "subagent", text),
+                        boundary: kind, source: "subagent", boundaryID: id, details: ["version": 2, "items": items])
+        }
+        let rows = try SessionProjection.transcript([
+            try delivered("mailbox_1", text: "Subagent Reviewer finished with state completed.\nResult: Checked all links.",
+                          items: [["agent": "Reviewer", "state": "completed", "summary": "Checked all release-note links."]]),
+            // A delivery before structured items keeps each item's result and error from its text.
+            try delivered("mailbox_2", text: """
+                Subagent scout finished with state completed.
+                Result: First line.
+
+                Second paragraph.
+
+                Subagent tester finished with state failed.
+                Error: provider timed out
+                """, items: [["agent": "scout", "state": "completed"], ["agent": "tester", "state": "failed"]]),
+            try delivered("mailbox_3", text: "Subagent ops finished with state aborted.", items: [["agent": "ops", "state": "aborted"]]),
+            try delivered("mailbox_4", kind: "subagent_request_result",
+                          text: "Subagent Reviewer replied to request subrequest_1 with state expired.\nError: request expired",
+                          items: [["agent": "Reviewer", "state": "expired"]]),
+            try delivered("mailbox_5", kind: "subagent_request_result",
+                          text: "Subagent Reviewer replied to request subrequest_2 with state replied.\nResult: Looks right.",
+                          items: [["agent": "Reviewer", "state": "replied", "summary": "Looks right."]]),
+            try delivered("mailbox_6", text: "Subagent nobody finished.", items: [["agent": "", "state": "completed"]])
+        ])
+        #expect(rows.map(\.id) == ["mailbox_1", "mailbox_2", "mailbox_3", "mailbox_4", "mailbox_5"])
+        #expect(rows.map(\.role) == ["marker", "marker", "marker", "marker", "marker"])
+        let outcomes = [
+            SubagentOutcome(kind: .task, agent: "Reviewer", state: "completed", summary: "Checked all release-note links."),
+            SubagentOutcome(kind: .task, agent: "scout", state: "completed", summary: "First line.\n\nSecond paragraph."),
+            SubagentOutcome(kind: .task, agent: "tester", state: "failed", error: "provider timed out"),
+            SubagentOutcome(kind: .task, agent: "ops", state: "aborted"),
+            SubagentOutcome(kind: .request, agent: "Reviewer", state: "expired", error: "request expired"),
+            SubagentOutcome(kind: .request, agent: "Reviewer", state: "replied", summary: "Looks right.")
+        ]
+        #expect(rows.map(\.marker) == [.subagentOutcomes([outcomes[0]]), .subagentOutcomes([outcomes[1], outcomes[2]]),
+                                       .subagentOutcomes([outcomes[3]]), .subagentOutcomes([outcomes[4]]), .subagentOutcomes([outcomes[5]])])
+        #expect(outcomes.map(\.title) == ["Reviewer finished", "scout finished", "tester failed", "ops was cancelled",
+                                          "Request to Reviewer expired", "Reviewer replied"])
+        #expect(outcomes.map(\.tone) == [.done, .done, .failed, .stopped, .failed, .done])
+        #expect(outcomes.map(\.detail) == ["Checked all release-note links.", "First line.\n\nSecond paragraph.",
+                                           "provider timed out", nil, nil, "Looks right."])
+    }
+
+    @Test func subagentPostsShowTheirRecipientAndDelivery() throws {
+        func post(_ name: String, _ arguments: String, _ output: String) -> ToolPresentation {
+            ToolPresentation(ToolActivity(id: name, name: name, summary: "", output: output, arguments: arguments, failed: false))
+        }
+        let tools = [
+            post("subagent", #"{"action":"post","agent":"Reviewer","message":"Check the notes."}"#,
+                 #"{"action":"post","messageId":"submsg_1","delivery":"queued"}"#),
+            post("subagent_post", #"{"message":"Done."}"#, #"{"messageId":"submsg_2","delivery":"started"}"#),
+            post("subagent_post", #"{"agent":"parent","message":"Ready?"}"#, #"{"messageId":"submsg_3","delivery":"queued"}"#),
+            post("subagent_post", #"{"message":"Busy?"}"#, #"{"messageId":"submsg_4","delivery":"pending"}"#)
+        ]
+        #expect(tools.map(\.title) == ["Message agent", "Message agent", "Message agent", "Message agent"])
+        #expect(tools.map(\.chip) == ["Reviewer", "Main", "parent", "Main"])
+        #expect(tools.map(\.facts) == [[ToolFact(text: "Queued", monospaced: false)], [ToolFact(text: "Delivered", monospaced: false)],
+                                        [ToolFact(text: "Queued", monospaced: false)], [ToolFact(text: "Delivered · busy", monospaced: false)]])
+        #expect(tools.map(\.header) == ["Check the notes.", "Done.", "Ready?", "Busy?"])
+        #expect(tools.map(\.isSubagentPost) == [true, true, true, true])
+        #expect(tools.map(\.showsDuration) == [false, false, false, false])
+        #expect(tools.map(\.link) == [.agent("Reviewer"), nil, nil, nil])
     }
 
     @Test func mcpResourceUpdatesProjectAsMarkersNamingTheirServer() throws {

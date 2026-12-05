@@ -85,6 +85,22 @@ Only persisted sessions expose configured subagents and the `subagent` tool.
 Temporary sessions omit that capability because their process-local lifecycle
 cannot provide the durability promised by this feature.
 
+## Exchanges
+
+Use `subagent` with `action: post`, `agent`, and `message` to send a plain
+message to a named child. A child uses `subagent_post` with `agent` to
+message a sibling, or leaves `agent` out to message Main. These sends don't
+wait for an answer. The recipient can post back with optional `inReplyTo`
+set to the message ID. A post to a child is queued; one to Main starts a
+reaction or is pending for its next model boundary. See
+[ADR 0084](../adrs/0084-post-plain-messages-with-subagents.md).
+
+A plain post is distinct from `message` (steering/follow-up), `start`
+(delegation), and `send`/`ask` (tracked requests). A tracked request gets an
+explicit `subagent_reply`; the child finishing a turn does not answer it.
+Parent `ask` waits for the reply as its tool result. Parent `inspect_request`
+and child `subagent_inspect`/`subagent_inbox` still handle tracked receipts.
+
 ## Scheduling and recovery
 
 Kit runs one daemon-wide scheduler with fixed bounded global, per-session, and
@@ -103,7 +119,7 @@ Each conversation has its own droids SQLite store under
 `$KIT_HOME/droids/subagents/`. Kit's main SQLite database owns conversation and
 task lifecycle, scheduling, bounded summaries, and the parent mailbox.
 
-A terminal internal task atomically creates an idempotent mailbox item. If the parent is
+A terminal parent-assigned task atomically creates an idempotent mailbox item. If the parent is
 active, Kit admits that item as a droids boundary for the next safe model
 boundary. If the parent is idle or unloaded, Kit loads it and starts an
 autonomous context-only reaction turn. The model sees the bounded completion

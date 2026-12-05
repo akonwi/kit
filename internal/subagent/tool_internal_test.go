@@ -25,7 +25,7 @@ func TestRedactInternalIdentities(t *testing.T) {
 func TestModelToolUsesAgentNameWithoutStorageIdentities(t *testing.T) {
 	t.Parallel()
 	properties := modelToolParameters()["properties"].(map[string]any)
-	if len(properties) != 4 || properties["action"] == nil || properties["agent"] == nil || properties["message"] == nil || properties["receipt"] == nil {
+	if len(properties) != 5 || properties["inReplyTo"] == nil || properties["action"] == nil || properties["agent"] == nil || properties["message"] == nil || properties["receipt"] == nil {
 		t.Fatalf("model tool properties = %#v", properties)
 	}
 	projected := projectModelConversation(Conversation{

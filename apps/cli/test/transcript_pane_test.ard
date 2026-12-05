@@ -1843,6 +1843,164 @@ test fn a_peer_message_from_an_unnamed_session_names_its_id() Void!Str {
   )
 }
 
+fn subagent_exchange(exchange: sessionbridge::SubagentBoundary) transcript::Message {
+  transcript::subagent_boundary_message(exchange, "turn_1")
+}
+
+test fn an_incoming_subagent_message_reuses_the_peer_frame() Void!Str {
+  let terminal = headless::new(50, 8)
+  defer terminal.destroy()
+  let model = bash_model(
+    [
+      subagent_exchange(
+        sessionbridge::SubagentBoundary{
+          ID: "submsg_1",
+          Kind: "message",
+          Sender: "reviewer",
+          Text: "Check the **auth** path.\n\n- Report risks.",
+          InReplyTo: "",
+          Outcomes: [],
+        },
+      ),
+    ],
+  )
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+  expect_rows(
+    rows(terminal),
+    [
+      "",
+      "",
+      " │ ⇄ Message from reviewer",
+      " │",
+      " │ Check the auth path.",
+      " │",
+      " │ • Report risks.",
+      "",
+    ],
+  )
+}
+
+test fn legacy_subagent_requests_and_replies_are_named_distinctly() Void!Str {
+  let terminal = headless::new(50, 10)
+  defer terminal.destroy()
+  let model = bash_model(
+    [
+      subagent_exchange(
+        sessionbridge::SubagentBoundary{
+          ID: "inbox_1",
+          Kind: "request",
+          Sender: "planner",
+          Text: "Review this.",
+          InReplyTo: "",
+          Outcomes: [],
+        },
+      ),
+      subagent_exchange(
+        sessionbridge::SubagentBoundary{
+          ID: "inbox_2",
+          Kind: "reply",
+          Sender: "reviewer",
+          Text: "Done.",
+          InReplyTo: "",
+          Outcomes: [],
+        },
+      ),
+    ],
+  )
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+  expect_rows(
+    rows(terminal),
+    [
+      "",
+      "",
+      " │ ⇄ Request from planner",
+      " │",
+      " │ Review this.",
+      "",
+      " │ ⇄ Reply from reviewer",
+      " │",
+      " │ Done.",
+      "",
+    ],
+  )
+}
+
+test fn a_legacy_failed_reply_is_a_compact_request_failure() Void!Str {
+  let terminal = headless::new(60, 4)
+  defer terminal.destroy()
+  let model = bash_model(
+    [
+      subagent_exchange(
+        sessionbridge::SubagentBoundary{
+          ID: "inbox_2",
+          Kind: "request_result",
+          Sender: "",
+          Text: "",
+          InReplyTo: "",
+          Outcomes: [
+            sessionbridge::SubagentOutcome{
+              Kind: "request",
+              Agent: "reviewer",
+              State: "expired",
+              Summary: "",
+              Error: "request expired",
+            },
+          ],
+        },
+      ),
+    ],
+  )
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+  expect_rows(rows(terminal), ["", "", " ✗ Request to reviewer expired", ""])
+}
+
+test fn subagent_outcomes_are_compact_task_and_failure_rows() Void!Str {
+  let terminal = headless::new(60, 5)
+  defer terminal.destroy()
+  let model = bash_model(
+    [
+      subagent_exchange(
+        sessionbridge::SubagentBoundary{
+          ID: "mail_1",
+          Kind: "result",
+          Sender: "",
+          Text: "",
+          InReplyTo: "",
+          Outcomes: [
+            sessionbridge::SubagentOutcome{
+              Kind: "task",
+              Agent: "reviewer",
+              State: "completed",
+              Summary: "Looks good.",
+              Error: "",
+            },
+            sessionbridge::SubagentOutcome{
+              Kind: "task",
+              Agent: "tester",
+              State: "failed",
+              Summary: "",
+              Error: "Build failed.",
+            },
+          ],
+        },
+      ),
+    ],
+  )
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+  expect_rows(
+    rows(terminal),
+    ["", "", " ✓ reviewer finished · Looks good.", " ✗ tester failed · Build failed.", ""],
+  )
+}
+
 fn plugin_message(text: Str) [transcript::Message] {
   transcript::project(
     [

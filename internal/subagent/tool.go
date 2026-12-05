@@ -45,7 +45,7 @@ func (s *ToolService) Tool(ownerSessionID string, catalog Catalog) (droids.AnyTo
 	}
 	return droids.NewTool(droids.Tool[toolArguments]{
 		Name:        "subagent",
-		Description: "Work with durable named child-agent sessions. Address subagents only by configured agent name. Ask waits for an explicit reply; send returns a reply-capable receipt immediately. Messages steer a running child or start a turn when idle. Actions: list_agents, start, message, inspect, wait, cancel, dismiss, ask, send, inspect_request.",
+		Description: "Work with durable named child-agent sessions. Address subagents only by configured agent name. Ask waits for an explicit reply; send returns a reply-capable receipt immediately. Use post for routine updates and questions that can be answered later. It queues a plain message without waiting; do not poll or reply to acknowledgements. Message steers active work or queues a follow-up. Actions: list_agents, start, message, inspect, wait, cancel, dismiss, post, ask, send, inspect_request.",
 		Parameters:  modelToolParameters(),
 		Mode:        droids.ModeSequential,
 		Execute: func(ctx context.Context, call droids.ToolContext, arguments toolArguments, _ droids.ToolUpdate) (droids.ToolResult, error) {
@@ -140,10 +140,11 @@ func modelToolParameters() map[string]any {
 	return map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"action":  map[string]any{"type": "string", "enum": []string{"list_agents", "start", "message", "inspect", "wait", "cancel", "dismiss", "ask", "send", "inspect_request"}},
-			"agent":   map[string]any{"type": "string", "description": "Configured agent name."},
-			"message": map[string]any{"type": "string", "description": "Initial instructions, steering message, or reply-capable request."},
-			"receipt": map[string]any{"type": "string", "description": "Receipt for inspect_request."},
+			"action":    map[string]any{"type": "string", "enum": []string{"list_agents", "start", "message", "inspect", "wait", "cancel", "dismiss", "post", "ask", "send", "inspect_request"}},
+			"agent":     map[string]any{"type": "string", "description": "Configured agent name."},
+			"message":   map[string]any{"type": "string", "description": "Initial instructions, steering message, plain post, or tracked request."},
+			"inReplyTo": map[string]any{"type": "string", "description": "Optional message ID a plain post answers."},
+			"receipt":   map[string]any{"type": "string", "description": "Receipt for inspect_request."},
 		},
 		"required":             []string{"action"},
 		"additionalProperties": false,
@@ -151,10 +152,11 @@ func modelToolParameters() map[string]any {
 }
 
 type toolArguments struct {
-	Action  string `json:"action"`
-	Agent   string `json:"agent,omitempty"`
-	Message string `json:"message,omitempty"`
-	Receipt string `json:"receipt,omitempty"`
+	Action    string `json:"action"`
+	Agent     string `json:"agent,omitempty"`
+	Message   string `json:"message,omitempty"`
+	Receipt   string `json:"receipt,omitempty"`
+	InReplyTo string `json:"inReplyTo,omitempty"`
 }
 
 type agentMetadata struct {
@@ -173,6 +175,7 @@ type modelConversation struct {
 }
 
 type toolResponse struct {
+	PostResult
 	Action       string             `json:"action"`
 	Agents       []agentMetadata    `json:"agents,omitempty"`
 	Conversation *modelConversation `json:"conversation,omitempty"`
@@ -224,6 +227,25 @@ func (s *ToolService) execute(ctx context.Context, ownerSessionID string, catalo
 		err = s.cancel(ctx, ownerSessionID, arguments.Agent, &response)
 	case "dismiss":
 		err = s.dismiss(ctx, ownerSessionID, arguments.Agent, &response)
+	case "post":
+		args := postArguments{Agent: arguments.Agent, Message: arguments.Message, InReplyTo: arguments.InReplyTo}
+		var post Post
+		post, err = newPost(ownerSessionID, call, args)
+		if err == nil {
+			name := strings.TrimSpace(args.Agent)
+			response.PostResult, err = s.Supervisor.postToChild(ctx, ownerSessionID, "", name, args.Message, post, func() (Definition, Owner, string, string, error) {
+				definition, ok := catalog.Lookup(name)
+				if !ok {
+					return Definition{}, Owner{}, "", "", ErrNotFound
+				}
+				owner, err := s.Owners.SubagentOwner(ctx, ownerSessionID)
+				if err != nil {
+					return Definition{}, Owner{}, "", "", err
+				}
+				model, thinking, _, err := resolveChildConfiguration(ctx, name, definition.Model, owner.Model, owner.ThinkingLevel, s.ResolveConfiguration)
+				return definition, owner, model, thinking, err
+			})
+		}
 	case "ask", "send":
 		err = s.requestModel(ctx, ownerSessionID, catalog, call, arguments, &response)
 	case "inspect_request":

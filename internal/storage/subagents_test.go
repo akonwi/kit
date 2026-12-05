@@ -424,3 +424,67 @@ func testAdmission(owner, message string) subagent.Admission {
 		Now: time.Now(),
 	}
 }
+
+func TestPlainSubagentPostReplaysWithoutRequestOrParentResult(t *testing.T) {
+	store, owner := newSubagentStore(t)
+	limits := subagent.DefaultLimits()
+	args := testAdmission(owner, "a plain note")
+	args.Post = &subagent.Post{Version: 1, ID: "submsg_1234567890abcdef1234567890abcdef", InReplyTo: "submsg_abcdef0123456789abcdef0123456789"}
+	conversation, task, err := store.Admit(t.Context(), args, limits)
+	if err != nil || task.Post == nil || task.Post.Sender != "Main" || task.RequestID != "" || task.ReportsToParent() {
+		t.Fatalf("post = %#v, %v", task, err)
+	}
+	_, repeated, err := store.Admit(t.Context(), args, limits)
+	if err != nil || repeated.ID != task.ID {
+		t.Fatalf("replayed post = %#v, %v", repeated, err)
+	}
+	args.Message = "different body"
+	if _, _, err := store.Admit(t.Context(), args, limits); !errors.Is(err, subagent.ErrConflict) {
+		t.Fatalf("conflicting replay = %v", err)
+	}
+	claim, err := store.ClaimNext(t.Context(), owner, limits, time.Now())
+	if err != nil || claim.Task.Post == nil || claim.Task.Post.InReplyTo != args.Post.InReplyTo {
+		t.Fatalf("claim = %#v, %v", claim, err)
+	}
+	_, mail, err := store.Complete(t.Context(), subagent.Completion{TaskID: task.ID, ConversationID: conversation.ID, CancellationGeneration: claim.Task.CancellationGeneration, State: subagent.TaskCompleted, ResultSummary: "not a reply"})
+	if err != nil || mail != nil {
+		t.Fatalf("plain reaction made parent delivery: %#v, %v", mail, err)
+	}
+	var requests int
+	if err := store.db.QueryRow(`SELECT count(*) FROM subagent_requests`).Scan(&requests); err != nil || requests != 0 {
+		t.Fatalf("plain message created request: %d, %v", requests, err)
+	}
+}
+
+func TestChildPostCannotAddressItselfOrRecreateDismissedSibling(t *testing.T) {
+	store, owner := newSubagentStore(t)
+	limits := subagent.DefaultLimits()
+	sender, _, err := store.Admit(t.Context(), testAdmission(owner, "sender task"), limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := &subagent.Post{Version: 1, ID: "submsg_abcdef0123456789abcdef0123456789"}
+	args := testAdmission(owner, "note")
+	args.Post, args.PostSender = post, sender.ID
+	if _, _, err := store.Admit(t.Context(), args, limits); !errors.Is(err, subagent.ErrInvalidInput) {
+		t.Fatalf("self-post error = %v", err)
+	}
+	sibling := testAdmission(owner, "sibling task")
+	sibling.Definition.Name = "reviewer"
+	recipient, _, err := store.Admit(t.Context(), sibling, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Dismiss(t.Context(), recipient.ID, recipient.Generation, "dismiss", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	args.Definition.Name = sibling.Definition.Name
+	if _, _, err := store.Admit(t.Context(), args, limits); !errors.Is(err, subagent.ErrNotFound) {
+		t.Fatalf("dismissed destination error = %v", err)
+	}
+	args.Definition.Name = "unstarted"
+	_, task, err := store.Admit(t.Context(), args, limits)
+	if err != nil || task.Post == nil || task.Post.Sender != sender.Agent.Name {
+		t.Fatalf("sibling post = %#v, %v", task, err)
+	}
+}

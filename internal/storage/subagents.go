@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -30,7 +31,7 @@ const taskColumns = `
 	t.state, COALESCE(t.retry_of_task_id, ''), COALESCE(t.child_turn_id, ''),
 	t.cancellation_generation, t.queued_at, t.started_at, t.finished_at,
 	COALESCE(t.result_summary, ''), COALESCE(t.terminal_error, ''),
-	t.origin_kind, COALESCE(t.request_id, '')`
+	t.origin_kind, COALESCE(t.request_id, ''), t.post_details`
 
 // Admit creates or continues the one active conversation for an agent and
 // transactionally inserts a queued task before returning its identity.
@@ -65,6 +66,44 @@ func (s *Store) Admit(ctx context.Context, admission subagent.Admission, limits 
 		return subagent.Conversation{}, subagent.Task{}, subagent.ErrTemporaryUnavailable
 	}
 
+	var postDetails []byte
+	if admission.Post != nil {
+		post := *admission.Post
+		post.Sender = "Main"
+		if admission.PostSender != "" {
+			sender, err := loadSubagentConversation(ctx, tx, admission.PostSender, false)
+			if err != nil {
+				return subagent.Conversation{}, subagent.Task{}, err
+			}
+			if sender.OwnerSessionID != admission.OwnerSessionID || sender.DismissedAt != nil {
+				return subagent.Conversation{}, subagent.Task{}, subagent.ErrNotFound
+			}
+			if sender.Agent.Name == admission.Definition.Name {
+				return subagent.Conversation{}, subagent.Task{}, subagent.ErrInvalidInput
+			}
+			post.Sender = sender.Agent.Name
+		}
+		taskID = string(post.TaskID())
+		previous, err := loadSubagentTask(ctx, tx, post.TaskID())
+		if err == nil {
+			target, err := loadSubagentConversation(ctx, tx, previous.ConversationID, false)
+			if err != nil {
+				return subagent.Conversation{}, subagent.Task{}, err
+			}
+			if target.DismissedAt != nil || previous.OwnerSessionID != admission.OwnerSessionID || previous.Post == nil || *previous.Post != post || previous.Message != admission.Message || target.Agent.Name != admission.Definition.Name || (admission.ConversationID != "" && target.ID != admission.ConversationID) {
+				return subagent.Conversation{}, subagent.Task{}, subagent.ErrConflict
+			}
+			return target, previous, nil
+		}
+		if !errors.Is(err, subagent.ErrNotFound) && !errors.Is(err, sql.ErrNoRows) {
+			return subagent.Conversation{}, subagent.Task{}, err
+		}
+		postDetails, err = json.Marshal(post)
+		if err != nil {
+			return subagent.Conversation{}, subagent.Task{}, err
+		}
+	}
+
 	var conversation subagent.Conversation
 	if admission.ConversationID != "" {
 		conversation, err = scanSubagentConversation(tx.QueryRowContext(ctx, `SELECT `+conversationColumns+`
@@ -84,6 +123,16 @@ func (s *Store) Admit(ctx context.Context, admission subagent.Admission, limits 
 			FROM subagent_conversations c
 			WHERE c.owner_session_id = ? AND c.agent_name = ? AND c.dismissed_at IS NULL`, admission.OwnerSessionID, admission.Definition.Name))
 		if errors.Is(err, sql.ErrNoRows) {
+			if admission.PostSender != "" {
+				var dismissed int
+				err := tx.QueryRowContext(ctx, `SELECT 1 FROM subagent_conversations WHERE owner_session_id = ? AND agent_name = ? AND dismissed_at IS NOT NULL LIMIT 1`, admission.OwnerSessionID, admission.Definition.Name).Scan(&dismissed)
+				if err == nil {
+					return subagent.Conversation{}, subagent.Task{}, subagent.ErrNotFound
+				}
+				if !errors.Is(err, sql.ErrNoRows) {
+					return subagent.Conversation{}, subagent.Task{}, err
+				}
+			}
 			conversationID, idErr := identifier.New("subagent_")
 			if idErr != nil {
 				return subagent.Conversation{}, subagent.Task{}, idErr
@@ -132,10 +181,10 @@ func (s *Store) Admit(ctx context.Context, admission subagent.Admission, limits 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO subagent_tasks(
 			id, conversation_id, owner_session_id, sequence, message, state,
-			retry_of_task_id, cancellation_generation, queued_at
-		) VALUES (?, ?, ?, ?, ?, 'queued', NULLIF(?, ''), 1, ?)`,
+			retry_of_task_id, cancellation_generation, queued_at, post_details
+		) VALUES (?, ?, ?, ?, ?, 'queued', NULLIF(?, ''), 1, ?, ?)`,
 		taskID, conversation.ID, admission.OwnerSessionID, sequence, admission.Message,
-		admission.RetryOf, formatTimestamp(now)); err != nil {
+		admission.RetryOf, formatTimestamp(now), postDetails); err != nil {
 		return subagent.Conversation{}, subagent.Task{}, fmt.Errorf("queue subagent task: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
@@ -161,6 +210,9 @@ func (s *Store) Admit(ctx context.Context, admission subagent.Admission, limits 
 }
 
 func validateSubagentAdmission(admission subagent.Admission, limits subagent.Limits) error {
+	if (admission.Post == nil && admission.PostSender != "") || (admission.Post != nil && (!admission.Post.Valid() || admission.RetryOf != "" || len(admission.Message) > 16<<10)) {
+		return subagent.ErrInvalidInput
+	}
 	if err := limits.Validate(); err != nil {
 		return err
 	}
@@ -506,7 +558,7 @@ func (s *Store) Complete(ctx context.Context, completion subagent.Completion) (s
 		return subagent.Task{}, nil, err
 	}
 	var mailbox *subagent.MailboxItem
-	if task.Origin == subagent.TaskOriginParent {
+	if task.ReportsToParent() {
 		item, mailboxErr := insertMailbox(ctx, tx, task, completion.State, completion.ResultSummary, completion.Error, finishedAt)
 		if mailboxErr != nil {
 			return subagent.Task{}, nil, mailboxErr
@@ -662,7 +714,7 @@ func (s *Store) Dismiss(ctx context.Context, conversationID subagent.Conversatio
 			return nil, err
 		}
 		changed = append(changed, task)
-		if previous.State == subagent.TaskRunning && task.Origin == subagent.TaskOriginParent {
+		if previous.State == subagent.TaskRunning && task.ReportsToParent() {
 			if _, err := insertMailbox(ctx, tx, task, subagent.TaskAborted, "", reason, dismissedAt); err != nil {
 				return nil, err
 			}
@@ -828,7 +880,7 @@ func (s *Store) RecoverRunning(ctx context.Context, recoveredAt time.Time) (suba
 		if err != nil {
 			return subagent.Recovery{}, err
 		}
-		if task.Origin == subagent.TaskOriginParent {
+		if task.ReportsToParent() {
 			if _, err := insertMailbox(ctx, tx, task, subagent.TaskInterrupted, "", task.Error, recoveredAt); err != nil {
 				return subagent.Recovery{}, err
 			}
@@ -1084,11 +1136,17 @@ func scanSubagentTask(scanner rowScanner) (subagent.Task, error) {
 	var task subagent.Task
 	var queued string
 	var started, finished sql.NullString
+	var postDetails []byte
 	if err := scanner.Scan(&task.ID, &task.ConversationID, &task.OwnerSessionID, &task.Sequence,
 		&task.Message, &task.State, &task.RetryOf, &task.ChildTurnID,
 		&task.CancellationGeneration, &queued, &started, &finished,
-		&task.ResultSummary, &task.Error, &task.Origin, &task.RequestID); err != nil {
+		&task.ResultSummary, &task.Error, &task.Origin, &task.RequestID, &postDetails); err != nil {
 		return subagent.Task{}, err
+	}
+	if len(postDetails) != 0 {
+		if err := json.Unmarshal(postDetails, &task.Post); err != nil {
+			return subagent.Task{}, err
+		}
 	}
 	var err error
 	task.QueuedAt, err = parseTimestamp(queued)
@@ -1174,7 +1232,7 @@ func archiveOwnedSubagents(ctx context.Context, tx *sql.Tx, ownerSessionID strin
 		if err != nil {
 			return err
 		}
-		if task.Origin == subagent.TaskOriginParent {
+		if task.ReportsToParent() {
 			if _, err := insertMailbox(ctx, tx, task, subagent.TaskAborted, "", reason, archivedAt); err != nil {
 				return err
 			}

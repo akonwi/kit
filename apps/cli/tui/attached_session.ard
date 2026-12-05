@@ -823,6 +823,11 @@ impl Controller {
       if event.Kind == "boundary.created" and not unsafe::is_nil(event.ResourceUpdate) {
         self.show_resource_update(event.ResourceUpdate.*, event.TurnID)
       }
+      // Messages and outcomes exchanged with subagents show at creation and
+      // reconcile with their durable record by boundary ID.
+      if event.Kind == "boundary.created" and not unsafe::is_nil(event.SubagentBoundary) {
+        self.show_subagent_boundary(event.SubagentBoundary.*, event.TurnID)
+      }
       // Every client's shell commands, including those kept from the model,
       // start and settle on the stream (ADR 0072).
       if event.Kind == "bash.started" and not unsafe::is_nil(event.Bash) {
@@ -1502,6 +1507,23 @@ impl Controller {
     }
     if not shown {
       let row = transcript::peer_message(sent, turn_id)
+      match self.run_id != "" {
+        true => self.live.messages.push(row),
+        false => self.messages.push(row),
+      }
+    }
+  }
+
+  private fn mut show_subagent_boundary(exchange: sessionbridge::SubagentBoundary, turn_id: Str) {
+    mut shown = false
+    for message in self.messages {
+      shown = shown or transcript::shows_subagent_boundary(message, exchange.ID)
+    }
+    for message in self.live.messages {
+      shown = shown or transcript::shows_subagent_boundary(message, exchange.ID)
+    }
+    if not shown {
+      let row = transcript::subagent_boundary_message(exchange, turn_id)
       match self.run_id != "" {
         true => self.live.messages.push(row),
         false => self.messages.push(row),
@@ -6104,6 +6126,12 @@ private fn shown_roles(subject: &mut Controller) Str {
           _ => "resources",
         }
       },
+      transcript::Role::subagent_boundary => {
+        match message.subagent_boundary {
+          exchange => "subagent:{exchange.ID}",
+          _ => "subagent",
+        }
+      },
       transcript::Role::other => "other",
     }
     joined = match joined == "" {
@@ -6197,6 +6225,31 @@ test fn a_peer_message_shows_once_when_it_arrives() Void!Str {
   testing::assert(
     shown_roles(subject) == "peer:Run the tests. assistant",
     "the message shows once, ahead of the reply: {shown_roles(subject)}",
+  )
+}
+
+test fn a_subagent_exchange_shows_once_when_it_arrives() Void!Str {
+  let effects = &mut Effects{
+    toasts: [],
+    drafts: [],
+    alerts: [],
+  }
+  let subject = active_controller(effects)
+  subject.apply_snapshot(protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1"}})
+  subject.follow_run("turn-1")
+  let exchange = sessionbridge::SubagentBoundary{
+    ID: "submsg_1",
+    Kind: "message",
+    Sender: "reviewer",
+    Text: "Please inspect this.",
+    InReplyTo: "",
+    Outcomes: [],
+  }
+  subject.show_subagent_boundary(exchange, "turn-1")
+  subject.show_subagent_boundary(exchange, "turn-1")
+  testing::assert(
+    shown_roles(subject) == "subagent:submsg_1",
+    "the exchange shows once by boundary ID: {shown_roles(subject)}",
   )
 }
 

@@ -275,7 +275,7 @@ private struct ToolCallRow: View {
         case "find", "glob": return .files
         case "ls", "change_cwd": return .folder
         case "activate_skill": return .sparkle
-        case "subagent", "subagent_send", "subagent_reply", "subagent_inspect", "subagent_inbox": return .robot
+        case "subagent", "subagent_send", "subagent_post", "subagent_reply", "subagent_inspect", "subagent_inbox": return .robot
         case "edit_scratchpad": return .notePencil
         case "read_scratchpad": return .note
         case "confirm_from_user", "input_from_user", "select_from_user", "guided_questions": return .chatCircleDots

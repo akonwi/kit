@@ -39,6 +39,8 @@ type Admission struct {
 	ThinkingLevel      string
 	Message            string
 	RetryOf            TaskID
+	Post               *Post
+	PostSender         ConversationID
 	Now                time.Time
 }
 

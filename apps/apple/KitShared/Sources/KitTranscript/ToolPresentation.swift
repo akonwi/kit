@@ -150,7 +150,7 @@ public struct ToolPresentation {
         case "subagent":
             switch string("action") {
             case "start", "run", "spawn": return "Start agent"
-            case "message", "send": return "Message agent"
+            case "message", "send", "post": return "Message agent"
             case "wait": return "Wait for agent"
             case "cancel": return "Cancel agent"
             case "dismiss": return "Dismiss agent"
@@ -165,6 +165,7 @@ public struct ToolPresentation {
         case "inspect_image": return "Inspect image"
         case "subagent_inbox": return "Check inbox"
         case "subagent_send": return "Message sibling"
+        case "subagent_post": return "Message agent"
         case "subagent_reply": return "Reply"
         case "subagent_inspect": return "Inspect request"
         default: return Self.humanize(pluginTool?.tool ?? tool.name)
@@ -195,6 +196,8 @@ public struct ToolPresentation {
             return text("pattern").map { "\($0) in \(scope)" } ?? scope
         case "activate_skill": return text("name")
         case "subagent", "subagent_send": return text("agent")
+        // A child's message without an agent goes to the parent, Main.
+        case "subagent_post": return text("agent") ?? "Main"
         case "subagent_reply", "subagent_inspect": return text("receipt")
         case "subagent_inbox", "read_scratchpad": return nil
         case "edit_scratchpad": return edits.count == 1 ? "1 edit" : "\(edits.count) edits"
@@ -278,6 +281,9 @@ public struct ToolPresentation {
         case "peer_session":
             let status = PeerSessionPresentation(tool).status
             return status == "Completed" ? [] : [ToolFact(text: status, monospaced: false)]
+        case "subagent", "subagent_post":
+            guard isSubagentPost, let delivery = postDelivery else { return [] }
+            return [ToolFact(text: delivery, monospaced: false)]
         default:
             if Self.interactionTools.contains(kind), let outcome = ask.outcome {
                 return [ToolFact(text: outcome, tone: outcome == "Cancelled" ? .muted : .text, monospaced: false)]
@@ -286,9 +292,25 @@ public struct ToolPresentation {
         }
     }
 
+    /// Whether the call sent a plain message to the parent or a subagent,
+    /// whose output is only its delivery.
+    public var isSubagentPost: Bool { kind == "subagent_post" || (kind == "subagent" && string("action") == "post") }
+
+    /// How a subagent message was delivered. Main starts reading it, or
+    /// reads it at its next model boundary when busy, as a peer session
+    /// does; a subagent's queue holds it for its next turn.
+    private var postDelivery: String? {
+        switch Self.object(tool.output)["delivery"] as? String {
+        case "started": return "Delivered"
+        case "pending": return "Delivered · busy"
+        case "queued": return "Queued"
+        default: return nil
+        }
+    }
+
     /// Whether the row shows how long the call ran: slow, external work.
     public var showsDuration: Bool {
-        tool.bashCommand != nil || server != nil || pluginTool != nil || kind == "subagent"
+        tool.bashCommand != nil || server != nil || pluginTool != nil || (kind == "subagent" && !isSubagentPost)
             || (kind == "peer_session" && string("action") == "wait")
     }
 
@@ -306,7 +328,7 @@ public struct ToolPresentation {
 
     public var header: String {
         if let command = tool.bashCommand { return command }
-        if tool.name == "subagent" { return string("message") ?? "" }
+        if tool.name == "subagent" || tool.name == "subagent_post" { return string("message") ?? "" }
         if tool.name == "activate_skill" { return skill.description ?? "" }
         return ""
     }

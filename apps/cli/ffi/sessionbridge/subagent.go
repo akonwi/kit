@@ -47,6 +47,14 @@ func subagentPage(page protocol.SubagentLiveEventPage) SubagentPage {
 	result := SubagentPage{StreamID: page.StreamID, LastSequence: page.LastSequence, ResyncRequired: page.ResyncRequired}
 	result.Events = make([]Event, 0, len(page.Events))
 	for _, event := range page.Events {
+		if event.Kind == "boundary.created" {
+			if exchange, ok := subagentBoundary(event.BoundaryID, event.BoundaryKind, event.BoundarySource, boundaryBody([]Content{{Kind: "text", Text: event.Text}}), event.Details); ok {
+				result.Events = append(result.Events, Event{
+					StreamID: page.StreamID, Sequence: event.Sequence, Kind: "boundary.created", SubagentBoundary: &exchange,
+				})
+			}
+			continue
+		}
 		kind, known := subagentKinds[event.Kind]
 		if !known {
 			continue

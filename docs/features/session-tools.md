@@ -37,6 +37,9 @@ A send is refused, as a tool error, when the recipient is the caller, unknown,
 temporary, archived, being deleted, or already holds 64 unread messages and
 other pending context.
 
+For exchanges between Main and its subagents, see
+[Subagents](subagents.md#exchanges).
+
 ## Creating a session
 
 `create_session` requires an existing absolute working directory and a name. It

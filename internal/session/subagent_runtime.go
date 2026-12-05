@@ -488,9 +488,16 @@ func (r *childRuntime) Run(ctx context.Context, task subagent.Task, admitted fun
 	if err != nil {
 		return subagent.ChildOutcome{}, err
 	}
+	// ReactTo can publish its first turn event before it returns. Put the
+	// post's boundary before those events in the child's journal.
+	drainReady := make(chan struct{})
+	if task.Post == nil {
+		close(drainReady)
+	}
 	drainDone := make(chan struct{})
 	go func() {
 		defer close(drainDone)
+		<-drainReady
 		for envelope := range subscription.Events() {
 			if emit != nil {
 				if event, ok := projectChildLiveEvent(envelope); ok {
@@ -500,24 +507,31 @@ func (r *childRuntime) Run(ctx context.Context, task subagent.Task, admitted fun
 		}
 	}()
 	var handle droids.ExecutionHandle
-	if task.Origin == subagent.TaskOriginParent {
+	if task.ReportsToParent() {
 		handle, err = r.droid.Prompt(ctx, droids.Input{Content: []droids.InputContent{droids.TextInput{Text: task.Message}}}, droids.PromptOptions{AdmissionKey: string(task.ID)})
-	} else {
-		boundaryID := "inbox_" + string(task.ID)
-		details, encodeErr := droids.EncodeDetails(r.inboxDetails(ctx, task))
-		if encodeErr != nil {
-			err = encodeErr
-		} else {
-			boundary := droids.BoundaryMessage{
-				ID: boundaryID, Kind: "subagent_inbox", Source: "subagent",
-				Content: []droids.InputContent{droids.TextInput{Text: task.Message}}, Details: details,
-			}
-			err = r.droid.Inform(ctx, boundary)
+	} else if task.Post != nil {
+		// A cancellation or crash must not strand a pending post that would
+		// otherwise appear in an unrelated child turn.
+		var boundary droids.BoundaryMessage
+		boundary, err = task.Post.Boundary(task.Message)
+		if err == nil {
+			handle, err = r.droid.ReactTo(ctx, boundary)
 			if err == nil && emit != nil {
 				emit(childBoundaryEvent(boundary, time.Now()))
 			}
+		}
+	} else {
+		var details json.RawMessage
+		details, err = droids.EncodeDetails(r.inboxDetails(ctx, task))
+		boundary := droids.BoundaryMessage{ID: "inbox_" + string(task.ID), Kind: "subagent_inbox", Source: "subagent", Content: []droids.InputContent{droids.TextInput{Text: task.Message}}, Details: details}
+		if err == nil {
+			alreadyReceived, _ := r.droid.BoundaryReceived(ctx, boundary.ID)
+			err = r.droid.Inform(ctx, boundary)
+			if err == nil && !alreadyReceived && emit != nil {
+				emit(childBoundaryEvent(boundary, time.Now()))
+			}
 			if err != nil {
-				if received, reconcileErr := r.droid.BoundaryReceived(context.Background(), boundaryID); reconcileErr == nil && received {
+				if received, reconcileErr := r.droid.BoundaryReceived(context.WithoutCancel(ctx), boundary.ID); reconcileErr == nil && received {
 					err = nil
 				}
 			}
@@ -525,13 +539,16 @@ func (r *childRuntime) Run(ctx context.Context, task subagent.Task, admitted fun
 				key := "inbox:" + string(task.ID)
 				handle, _, err = r.droid.React(ctx, key)
 				if err != nil {
-					status, reconcileErr := r.droid.BoundaryStatus(context.Background(), boundaryID)
+					status, reconcileErr := r.droid.BoundaryStatus(context.WithoutCancel(ctx), boundary.ID)
 					if reconcileErr == nil && status.TurnID != "" {
-						handle, _, err = r.droid.React(context.Background(), key)
+						handle, _, err = r.droid.React(context.WithoutCancel(ctx), key)
 					}
 				}
 			}
 		}
+	}
+	if task.Post != nil {
+		close(drainReady)
 	}
 	if err != nil {
 		subscription.Close()
@@ -543,6 +560,8 @@ func (r *childRuntime) Run(ctx context.Context, task subagent.Task, admitted fun
 		if err := admitted(turnID); err != nil {
 			_ = r.droid.Abort(context.Background())
 			_, _ = handle.Wait(context.Background())
+			subscription.Close()
+			<-drainDone
 			return subagent.ChildOutcome{TurnID: turnID, State: subagent.TaskAborted}, err
 		}
 	}
@@ -660,6 +679,7 @@ func boundedChildDetails(details json.RawMessage) json.RawMessage {
 		return nil
 	}
 	delete(fields, "message")
+	delete(fields, "text")
 	shortened, err := json.Marshal(fields)
 	if err != nil || len(shortened) > maxChildBoundaryDetailsBytes {
 		return nil

@@ -112,6 +112,7 @@ type Task struct {
 	OwnerSessionID         string
 	Origin                 TaskOrigin
 	RequestID              string
+	Post                   *Post
 	Sequence               uint64
 	Message                string
 	State                  TaskState
@@ -124,6 +125,9 @@ type Task struct {
 	ResultSummary          string
 	Error                  string
 }
+
+// ReportsToParent distinguishes delegated work from message reactions.
+func (t Task) ReportsToParent() bool { return t.Origin == TaskOriginParent && t.Post == nil }
 
 // LiveEvent is one bounded transient or durable child activity update.
 type LiveEvent struct {

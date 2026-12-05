@@ -13,6 +13,7 @@ import (
 	"github.com/akonwi/kit/droids"
 	"github.com/akonwi/kit/internal/identifier"
 	"github.com/akonwi/kit/internal/peer"
+	"github.com/akonwi/kit/internal/subagent"
 )
 
 // A peer message is a context boundary in the recipient's droid (ADR 0080).
@@ -406,7 +407,7 @@ func pendingPeerMessage(ctx context.Context, droid *droids.Droid) (string, error
 		return "", err
 	}
 	for _, pending := range snapshot.Pending.Boundaries {
-		if pending.Message.Kind == peer.BoundaryKind {
+		if pending.Message.Kind == peer.BoundaryKind || pending.Message.Kind == subagent.PostKind {
 			return pending.Message.ID, nil
 		}
 	}

@@ -118,9 +118,10 @@ func TestPresentTitlesInteractionScratchpadAndIntegrationTools(t *testing.T) {
 	t.Parallel()
 	servers := []string{"Cloudflare API", "everything"}
 	for _, test := range []struct {
-		name string
-		call Call
-		want Presentation
+		name   string
+		call   Call
+		result Result
+		want   Presentation
 	}{
 		{name: "read scratchpad", call: Call{Name: "read_scratchpad", Arguments: `{}`}, want: Presentation{Title: "Read scratchpad"}},
 		{name: "confirm", call: Call{Name: "confirm_from_user", Arguments: `{"title":"Push the branch?"}`}, want: Presentation{Title: "Confirm", Summary: "Push the branch?"}},
@@ -131,6 +132,10 @@ func TestPresentTitlesInteractionScratchpadAndIntegrationTools(t *testing.T) {
 		{name: "inspect image", call: Call{Name: "inspect_image", Arguments: `{"path":"shots/home.png"}`}, want: Presentation{Title: "Inspect image", Summary: "shots/home.png", Path: "shots/home.png", PathFirst: true}},
 		{name: "inbox", call: Call{Name: "subagent_inbox", Arguments: `{}`}, want: Presentation{Title: "Check inbox"}},
 		{name: "message sibling", call: Call{Name: "subagent_send", Arguments: `{"agent":"reviewer","message":"Look"}`}, want: Presentation{Title: "Message sibling", Summary: "reviewer"}},
+		{name: "post child queued", call: Call{Name: "subagent", Arguments: `{"action":"post","agent":"reviewer","message":"Look"}`}, result: Result{Succeeded: true, Text: `{"delivery":"queued"}`}, want: Presentation{Title: "Message agent", Summary: "reviewer · Queued"}},
+		{name: "post sibling queued", call: Call{Name: "subagent_post", Arguments: `{"agent":"reviewer","message":"Look"}`}, result: Result{Succeeded: true, Text: `{"delivery":"queued"}`}, want: Presentation{Title: "Message agent", Summary: "reviewer · Queued"}},
+		{name: "post main started", call: Call{Name: "subagent_post", Arguments: `{"message":"Done"}`}, result: Result{Succeeded: true, Text: `{"delivery":"started"}`}, want: Presentation{Title: "Message agent", Summary: "Main · Delivered"}},
+		{name: "post main pending", call: Call{Name: "subagent_post", Arguments: `{"message":"Done"}`}, result: Result{Succeeded: true, Text: `{"delivery":"pending"}`}, want: Presentation{Title: "Message agent", Summary: "Main · Delivered · busy"}},
 		{name: "reply", call: Call{Name: "subagent_reply", Arguments: `{"receipt":"req_1","message":"Done"}`}, want: Presentation{Title: "Reply", Summary: "req_1"}},
 		{name: "inspect request", call: Call{Name: "subagent_inspect", Arguments: `{"receipt":"req_1"}`}, want: Presentation{Title: "Inspect request", Summary: "req_1"}},
 		{name: "mcp list", call: Call{Name: "cloudflare_api", Arguments: `{"action":"list"}`}, want: Presentation{Title: "List Cloudflare API"}},
@@ -148,7 +153,7 @@ func TestPresentTitlesInteractionScratchpadAndIntegrationTools(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if got := Present(test.call, Result{}, servers); got != test.want {
+			if got := Present(test.call, test.result, servers); got != test.want {
 				t.Fatalf("Present() = %+v, want %+v", got, test.want)
 			}
 		})

@@ -13,8 +13,9 @@ import (
 
 // SiblingToolService binds request and reply capabilities to one child.
 type SiblingToolService struct {
-	Repository RequestRepository
-	Supervisor *Supervisor
+	Repository   RequestRepository
+	Supervisor   *Supervisor
+	PostToParent func(context.Context, Conversation, Post, string) (PostResult, error)
 	// ResolveRecipient authorizes and resolves only an owner's configured,
 	// never-started recipient. The model cannot provide a definition or model.
 	ResolveRecipient func(context.Context, string, string) (Definition, Owner, string, string, error)
@@ -120,7 +121,49 @@ func (s *SiblingToolService) Tools(conversation Conversation) ([]droids.AnyTool,
 	if err != nil {
 		return nil, err
 	}
-	return []droids.AnyTool{send, reply, inspect, inbox}, nil
+	post, err := droids.NewTool(droids.Tool[postArguments]{
+		Name: "subagent_post", Description: "Send a plain message without waiting. Name a configured sibling with agent, or omit agent to message Main. Reply with a later post using inReplyTo if useful. Do not poll or reply to acknowledgements.",
+		Parameters: objectParameters(map[string]any{"agent": stringParameter("Configured sibling name; omit for Main."), "message": stringParameter("Message body."), "inReplyTo": stringParameter("Optional message ID being answered.")}, "message"),
+		Mode:       droids.ModeSequential,
+		Execute: func(ctx context.Context, call droids.ToolContext, args postArguments, _ droids.ToolUpdate) (droids.ToolResult, error) {
+			message, err := newPost(string(conversation.ID), call, args)
+			if err != nil {
+				return siblingResult(nil, err), nil
+			}
+			name := strings.TrimSpace(args.Agent)
+			if name == "" {
+				if s.PostToParent == nil {
+					return siblingResult(nil, ErrNotFound), nil
+				}
+				if err := s.Supervisor.beginOwnerOperation(conversation.OwnerSessionID); err != nil {
+					return siblingResult(nil, err), nil
+				}
+				defer s.Supervisor.endOwnerOperation(conversation.OwnerSessionID)
+				if !s.Supervisor.tryParentPostFence(conversation.ID) {
+					return siblingResult(nil, ErrConflict), nil
+				}
+				defer s.Supervisor.releaseParentPostFence(conversation.ID)
+				current, err := s.Supervisor.Conversation(ctx, conversation.ID)
+				if err != nil {
+					return siblingResult(nil, err), nil
+				}
+				if current.OwnerSessionID != conversation.OwnerSessionID || current.DismissedAt != nil {
+					return siblingResult(nil, ErrNotFound), nil
+				}
+				message.Sender = current.Agent.Name
+				result, err := s.PostToParent(ctx, current, message, args.Message)
+				return siblingResult(result, err), nil
+			}
+			result, err := s.Supervisor.postToChild(ctx, conversation.OwnerSessionID, conversation.ID, name, args.Message, message, func() (Definition, Owner, string, string, error) {
+				return s.resolveUnstartedSibling(ctx, conversation.OwnerSessionID, name)
+			})
+			return siblingResult(result, err), nil
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	return []droids.AnyTool{send, reply, inspect, inbox, post}, nil
 }
 
 func (s *SiblingToolService) resolveUnstartedSibling(ctx context.Context, ownerID, name string) (Definition, Owner, string, string, error) {

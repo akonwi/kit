@@ -44,13 +44,21 @@ func TestParentDeliveriesMigrationPreservesBoundariesAndAcknowledgements(t *test
 	}); err != nil {
 		t.Fatal(err)
 	}
-	conversation, pendingTask, err := legacy.Admit(t.Context(), testAdmission(owner, "pending task"), subagent.DefaultLimits())
-	if err != nil {
+	// Write old rows in the historical schema, without relying on the
+	// current task repository or its post_details column.
+	conversation := subagent.Conversation{ID: "subagent_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+	timestamp := formatTimestamp(time.Now().UTC())
+	if _, err := legacyDB.ExecContext(t.Context(), `INSERT INTO subagent_conversations (
+ id,owner_session_id,agent_name,agent_description,agent_instructions,source_kind,source_path,cwd,model,state,generation,created_at,updated_at
+ ) VALUES (?,?,'scout','Scout','Scout work','user','/scout.md','/tmp','test/model','running',1,?,?)`, conversation.ID, owner, timestamp, timestamp); err != nil {
 		t.Fatal(err)
 	}
-	_, deliveredTask, err := legacy.Admit(t.Context(), testAdmission(owner, "delivered task"), subagent.DefaultLimits())
-	if err != nil {
-		t.Fatal(err)
+	pendingTask := subagent.Task{ID: "task_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Message: "pending task"}
+	deliveredTask := subagent.Task{ID: "task_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", Message: "delivered task"}
+	for i, task := range []subagent.Task{pendingTask, deliveredTask} {
+		if _, err := legacyDB.ExecContext(t.Context(), `INSERT INTO subagent_tasks (id,conversation_id,owner_session_id,sequence,message,state,cancellation_generation,queued_at) VALUES (?,?,?,?,?,'queued',1,?)`, task.ID, conversation.ID, owner, i+1, task.Message, timestamp); err != nil {
+			t.Fatal(err)
+		}
 	}
 	definition := testAdmission(owner, "request recipient").Definition
 	definition.Name = "reviewer"
@@ -125,7 +133,7 @@ func TestParentDeliveriesMigrationPreservesBoundariesAndAcknowledgements(t *test
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	if version, err := store.CurrentMigration(t.Context()); err != nil || version != 16 {
+	if version, err := store.CurrentMigration(t.Context()); err != nil || version != 17 {
 		t.Fatalf("migration version = %d, %v", version, err)
 	}
 	pending, err := store.PendingMailbox(t.Context(), owner, 8)

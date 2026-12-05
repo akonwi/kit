@@ -351,6 +351,7 @@ func Run(ctx context.Context, options RunOptions) error {
 	childFactory.SiblingTools = &subagent.SiblingToolService{
 		Repository: store, Supervisor: subagents,
 		ResolveRecipient: subagentTools.ResolveConfiguredRecipient,
+		PostToParent:     sessionManager.PostToSubagentParent,
 	}
 	annotationService.SetObserver(sessionManager)
 	peerTools.Service = sessionManager

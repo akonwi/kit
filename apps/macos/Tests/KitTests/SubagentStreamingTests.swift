@@ -72,6 +72,47 @@ struct SubagentStreamingTests {
         #expect(throws: ClientError.self) { try invalid.accept(page([created])) }
     }
 
+    @Test func failedRequestShowsAsAnOutcomeBeforeTheTurnIsStored() throws {
+        var state = SubagentStreamProjection()
+        var created = event(1, "boundary.created", fields: [
+            "boundaryId": "inbox_task_2", "boundaryKind": "subagent_inbox", "boundarySource": "subagent",
+            "text": "Subagent request subrequest_2 failed: request expired", "createdAt": "2026-01-01T00:00:00Z",
+            "details": ["version": 1, "kind": "reply", "from": "Reviewer", "failure": "request expired"],
+        ])
+        created["turnId"] = nil
+        #expect(try state.accept(page([created, event(2, "turn.started")])))
+        let live = try state.project(history()).messages
+        #expect(live.map(\.id) == ["inbox_task_2"])
+        #expect(live.map(\.marker) == [.subagentOutcomes([SubagentOutcome(kind: .request, agent: "Reviewer", state: "expired",
+                                                                             error: "request expired")])])
+        #expect(live.first?.inbox == nil)
+    }
+
+    @Test func plainMessageShowsAsItsCardWhenItsDetailsLeaveOutTheText() throws {
+        var state = SubagentStreamProjection()
+        // A nested event joins the heading and body blocks with a newline.
+        var created = event(1, "boundary.created", fields: [
+            "boundaryId": "submsg_1", "boundaryKind": "subagent_message", "boundarySource": "Main",
+            "text": "Message submsg_1 from Main:\nCheck the release notes.\n\nThen report back.", "createdAt": "2026-01-01T00:00:00Z",
+            "details": ["version": 1, "messageId": "submsg_1", "sender": "Main"],
+        ])
+        created["turnId"] = nil
+        #expect(try state.accept(page([created, event(2, "turn.started")])))
+        let live = try state.project(history())
+        #expect(live.messages.map(\.id) == ["submsg_1"])
+        #expect(live.messages.first?.agentMessage == SubagentMessage(id: "submsg_1", sender: "Main",
+                                                                     text: "Check the release notes.\n\nThen report back."))
+
+        let stored = try history([["id": "message_post", "turnId": "turn", "sequence": 1, "role": "context", "createdAt": "",
+            "boundaryId": "submsg_1", "boundaryKind": "subagent_message", "boundarySource": "Main",
+            "details": ["version": 1, "messageId": "submsg_1", "sender": "Main", "text": "Check the release notes.\n\nThen report back."],
+            "content": [["kind": "text", "text": "[subagent_message from Main]"], ["kind": "text", "text": "Message submsg_1 from Main:"],
+                        ["kind": "text", "text": "Check the release notes.\n\nThen report back."]]]])
+        let durable = try state.project(stored).messages
+        #expect(durable.map(\.id) == ["submsg_1"])
+        #expect(durable.first?.agentMessage == live.messages.first?.agentMessage)
+    }
+
     @Test func proseIsBufferedAndDurableCompletionWins() throws {
         var state = SubagentStreamProjection()
         #expect(try state.accept(page([event(1, "message.text.delta", fields: ["messageId": "m", "delta": "Hello"]) ])))

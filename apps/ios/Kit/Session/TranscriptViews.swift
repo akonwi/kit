@@ -11,7 +11,8 @@ struct TranscriptRow: View {
 
     /// Whether a message draws anything, so it takes a row.
     static func draws(_ message: TranscriptMessage) -> Bool {
-        message.bash != nil || message.marker != nil || message.inbox != nil || message.peer != nil || message.role == "tools"
+        message.bash != nil || message.marker != nil || message.inbox != nil || message.peer != nil || message.agentMessage != nil
+            || message.role == "tools"
             || message.role == "user" || message.plugin != nil
             || !message.text.isEmpty || !(message.attachments ?? []).isEmpty
     }
@@ -28,6 +29,9 @@ struct TranscriptRow: View {
         } else if let peer = message.peer {
             PeerMessageRow(message: peer)
                 .modifier(MessageMenu(text: peer.text))
+        } else if let sent = message.agentMessage {
+            PeerMessageRow(message: sent)
+                .modifier(MessageMenu(text: sent.text))
         } else if message.role == "tools" {
             VStack(alignment: .leading, spacing: 12) {
                 ToolBatch(tools: message.tools, live: live)
@@ -359,7 +363,7 @@ private struct ToolRow: View {
         case "find", "glob": return "doc.on.doc"
         case "ls", "change_cwd": return "folder"
         case "activate_skill": return "sparkles"
-        case "subagent", "subagent_send", "subagent_reply", "subagent_inspect", "subagent_inbox": return "person.2"
+        case "subagent", "subagent_send", "subagent_post", "subagent_reply", "subagent_inspect", "subagent_inbox": return "person.2"
         case "edit_scratchpad": return "square.and.pencil"
         case "read_scratchpad": return "note.text"
         case "confirm_from_user", "input_from_user", "select_from_user", "guided_questions": return "bubble.left.and.text.bubble.right"
@@ -397,7 +401,8 @@ private struct ToolDetail: View {
                 output(presentation.readContent, syntax: presentation.language)
             } else if name == "write", let content = presentation.string("content"), !content.isEmpty {
                 output(content, syntax: presentation.language)
-            } else if !tool.output.isEmpty {
+            } else if !tool.output.isEmpty, !presentation.isSubagentPost {
+                // A sent message's output is only its delivery, which the row shows.
                 output(tool.output, syntax: nil)
             }
             // A shown image sits under its batch instead.
@@ -572,6 +577,10 @@ private struct MarkerRow: View {
                     }
                 }
             }
+        case .subagentOutcomes(let outcomes):
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(outcomes.enumerated()), id: \.offset) { _, outcome in OutcomeLine(outcome: outcome) }
+            }
         case .turnEnded(let end, let message):
             VStack(alignment: .leading, spacing: 4) {
                 line(end == .stopped ? "Stopped" : end == .interrupted ? "Interrupted" : "The turn failed",
@@ -594,6 +603,58 @@ private struct MarkerRow: View {
     }
 }
 
+/// How a subagent's task or a request to it ended: a quiet line whose icon
+/// alone marks a failure, with a failure's reason beneath it. A result opens
+/// beneath the line, as a compaction's summary does.
+private struct OutcomeLine: View {
+    let outcome: SubagentOutcome
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let summary {
+                Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+                    HStack(spacing: 8) {
+                        title
+                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                .accessibilityHint("Shows the result")
+                if expanded { MarkdownBlocks(source: summary).padding(.leading, 24) }
+            } else {
+                title
+                if let reason = outcome.reason {
+                    Text(reason).font(.system(size: 13)).foregroundStyle(Theme.muted).textSelection(.enabled).padding(.leading, 24)
+                }
+            }
+        }
+    }
+
+    /// The result to open, when no failure's reason takes its place.
+    private var summary: String? { outcome.reason == nil ? outcome.summary : nil }
+
+    private var title: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).frame(width: 16)
+                .foregroundStyle(outcome.tone == .failed ? Theme.danger : Theme.muted)
+            Text(outcome.title).font(.system(size: 14)).foregroundStyle(Theme.muted)
+        }
+        .frame(minHeight: 24)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var symbol: String {
+        switch outcome.tone {
+        case .done: "checkmark"
+        case .failed: "exclamationmark"
+        case .stopped: "stop.circle"
+        }
+    }
+}
+
 /// A note from another agent.
 private struct NoteRow: View {
     let title: String
@@ -611,30 +672,46 @@ private struct NoteRow: View {
     }
 }
 
-/// A message another session sent to this one, as a note titled with its
-/// sender, whose name opens the sender's session.
+/// A message another session, Main, or a sibling subagent sent to this one,
+/// as a note titled with its sender. A session sender's name opens its
+/// session; an agent's is plain.
 private struct PeerMessageRow: View {
     @Environment(\.sessionLinks) private var sessionLinks
-    let message: PeerMessage
+    let sender: String
+    /// The sending session, when a session sent the message.
+    let senderSessionID: String?
+    let text: String
+
+    init(message: PeerMessage) {
+        sender = message.sender
+        senderSessionID = message.senderSessionID
+        text = message.text
+    }
+
+    init(message: SubagentMessage) {
+        sender = message.sender
+        senderSessionID = nil
+        text = message.text
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
                 Text("Message from").foregroundStyle(Theme.muted)
-                if let links = sessionLinks, message.senderSessionID != links.current {
-                    Button(message.sender) { links.open(message.senderSessionID) }
+                if let links = sessionLinks, let senderSessionID, senderSessionID != links.current {
+                    Button(sender) { links.open(senderSessionID) }
                         .buttonStyle(.plain)
                         .foregroundStyle(Theme.accent)
-                        .accessibilityLabel("Open \(message.sender)")
-                        .accessibilityIdentifier("open-session-\(message.senderSessionID)")
+                        .accessibilityLabel("Open \(sender)")
+                        .accessibilityIdentifier("open-session-\(senderSessionID)")
                 } else {
-                    Text(message.sender).foregroundStyle(Theme.text)
+                    Text(sender).foregroundStyle(Theme.text)
                 }
             }
             .font(.system(size: 13, weight: .semibold))
             .lineLimit(1)
             .truncationMode(.middle)
-            MarkdownBlocks(source: message.text)
+            MarkdownBlocks(source: text)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

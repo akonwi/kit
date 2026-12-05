@@ -627,6 +627,7 @@ private fn renders(message: transcript::Message) Bool {
     transcript::Role::plugin => message.text != "",
     transcript::Role::peer => message.peer.is_some(),
     transcript::Role::resource_update => message.resource_update.is_some(),
+    transcript::Role::subagent_boundary => message.subagent_boundary.is_some(),
     transcript::Role::other => false,
   }
 }
@@ -707,6 +708,12 @@ private fn entry_view(
     transcript::Role::resource_update => {
       match message.resource_update {
         update => Maybe::new(resource_update_entry(themes, plugins, update)),
+        _ => Maybe::new<cui::View>(),
+      }
+    },
+    transcript::Role::subagent_boundary => {
+      match message.subagent_boundary {
+        exchange => Maybe::new(subagent_boundary_entry(themes, key, exchange)),
         _ => Maybe::new<cui::View>(),
       }
     },
@@ -1181,18 +1188,40 @@ private fn bash_entry(colors: theme::Theme, bash: Bash, run: sessionbridge::Bash
 // A message another session sent: a header naming the sender, then the whole
 // message as Markdown, beside a left rule that spans both.
 fn peer_entry(themes: theme::Context, key: Str, sent: sessionbridge::Peer) cui::View {
+  incoming_message(themes, key, "Message from", sent.Sender(), sent.Text)
+}
+
+// An incoming subagent message uses the peer-message frame. Legacy inbox
+// records name requests and replies distinctly; outcomes stay compact.
+fn subagent_boundary_entry(
+  themes: theme::Context,
+  key: Str,
+  exchange: sessionbridge::SubagentBoundary,
+) cui::View {
+  match exchange.Kind {
+    "message" => incoming_message(themes, key, "Message from", exchange.Sender, exchange.Text),
+    "request" => incoming_message(themes, key, "Request from", exchange.Sender, exchange.Text),
+    "reply" => incoming_message(themes, key, "Reply from", exchange.Sender, exchange.Text),
+    _ => subagent_outcomes(themes, exchange.Outcomes),
+  }
+}
+
+fn incoming_message(themes: theme::Context, key: Str, label: Str, sender: Str, text: Str) cui::View {
   let colors = themes.current()
-  let muted = ui::text_style(foreground: colors.muted)
+  let named = match strings::TrimSpace(sender) == "" {
+    true => "subagent",
+    false => sender,
+  }
   let header = cui::box(
     [
       cui::text(
-        "⇄ Message from ",
+        "⇄ {label} ",
         styles: ui::style(flex_shrink: 0.0),
-        text_style: muted,
+        text_style: ui::text_style(foreground: colors.muted),
         wrap: ui::TextWrap::none,
       ),
       cui::text(
-        sent.Sender(),
+        named,
         styles: ui::style(flex_shrink: 1.0, min_width: ui::cells(0)),
         text_style: ui::text_style(foreground: colors.accent_text),
         wrap: ui::TextWrap::none,
@@ -1209,7 +1238,6 @@ fn peer_entry(themes: theme::Context, key: Str, sent: sessionbridge::Peer) cui::
   )
   cui::box(
     [
-      // The rule spans the message without adding to its height.
       cui::text(
         strings::Repeat("│\n", 1023) + "│",
         styles: ui::style(
@@ -1224,10 +1252,7 @@ fn peer_entry(themes: theme::Context, key: Str, sent: sessionbridge::Peer) cui::
         wrap: ui::TextWrap::none,
       ),
       cui::box(
-        [
-          header,
-          markdown::view(themes, key, sent.Text, base: ui::text_style(foreground: colors.foreground)),
-        ],
+        [header, markdown::view(themes, key, text, base: ui::text_style(foreground: colors.foreground))],
         styles: ui::style(
           flex_direction: ui::FlexDirection::column,
           gap: ui::cells(1),
@@ -1247,6 +1272,77 @@ fn peer_entry(themes: theme::Context, key: Str, sent: sessionbridge::Peer) cui::
       overflow: ui::Overflow::hidden,
     ),
   )
+}
+
+fn subagent_outcomes(themes: theme::Context, outcomes: [sessionbridge::SubagentOutcome]) cui::View {
+  let colors = themes.current()
+  let rows = &mut List::new<cui::View>()
+  for outcome in outcomes {
+    let done = outcome.Kind == "task" and outcome.State == "completed" or outcome.Kind == "request" and outcome.State == "replied"
+    let failed = outcome.Kind == "task" and outcome.State == "failed" or outcome.Kind == "request" and (outcome.State == "failed" or outcome.State == "expired")
+    let title = match {
+      outcome.Kind == "task" and outcome.State == "completed" => "{outcome.Agent} finished",
+      outcome.Kind == "task" and outcome.State == "failed" => "{outcome.Agent} failed",
+      outcome.Kind == "task" and outcome.State == "aborted" => "{outcome.Agent} was cancelled",
+      outcome.Kind == "task" and outcome.State == "interrupted" => "{outcome.Agent} was interrupted",
+      outcome.Kind == "task" => "{outcome.Agent} {outcome.State}",
+      outcome.State == "replied" => "{outcome.Agent} replied",
+      _ => "Request to {outcome.Agent} {outcome.State}",
+    }
+    let error = match outcome.Error == "request {outcome.State}" {
+      true => "",
+      false => outcome.Error,
+    }
+    let fact = match error == "" {
+      true => outcome.Summary,
+      false => error,
+    }
+    let detail = strings::Split(fact, "\n").at(0).or("")
+    let icon = match {
+      done => "✓",
+      failed => "✗",
+      _ => "⊘",
+    }
+    let children = &mut [
+      cui::text(
+        "{icon} ",
+        styles: ui::style(flex_shrink: 0.0),
+        text_style: ui::text_style(
+          foreground: match failed {
+            true => colors.danger_text,
+            false => colors.muted,
+          },
+        ),
+      ),
+      cui::text(
+        title,
+        styles: ui::style(flex_shrink: 0.0),
+        text_style: ui::text_style(foreground: colors.muted),
+        selectable: true,
+        selection_style: theme::selection_style(colors),
+      ),
+    ]
+    if detail != "" {
+      children.push(
+        cui::text(
+          " · {detail}",
+          styles: ui::style(flex_shrink: 1.0, min_width: ui::cells(0)),
+          text_style: ui::text_style(foreground: colors.muted),
+          wrap: ui::TextWrap::none,
+          overflow: ui::TextOverflow::ellipsis,
+          selectable: true,
+          selection_style: theme::selection_style(colors),
+        ),
+      )
+    }
+    rows.push(
+      cui::box(
+        children.*,
+        styles: ui::style(height: ui::cells(1), flex_direction: ui::FlexDirection::row),
+      ),
+    )
+  }
+  cui::box(rows.*, styles: ui::style(flex_direction: ui::FlexDirection::column))
 }
 
 // Resources an MCP server said changed: one quiet marker naming the server.
