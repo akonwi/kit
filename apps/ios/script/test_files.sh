@@ -7,7 +7,9 @@
 #   (create a session named "Files demo" in that folder)
 #   KIT_HOME=/tmp/kit-ios-dev apps/ios/script/test_files.sh "Files demo" [simulator-udid]
 #
-# No model is needed. Screenshots of each step are kept in the result bundle.
+# Run the server with the stand-in model in fixtures/long_reply_model.py
+# (see apps/ios/README.md) for the transcript file link and sent comment.
+# Screenshots of each step are kept in the result bundle.
 set -eu
 
 : "${KIT_HOME:?Set KIT_HOME to an isolated Kit home whose server is running}"

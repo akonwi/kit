@@ -6,7 +6,7 @@ import UIKit
 /// One file as last downloaded from the server (ADR 0074): its text or
 /// image, or why it can't be shown. A file in the session's folder is a
 /// workspace file; one elsewhere on the server, view-only, a host file (ADR
-/// 0050), which may be a supported image. Downloads again on refresh,
+/// 0050). Downloads again on refresh,
 /// keeping what it has until the new copy lands; the server answers with
 /// nothing new while the file is unchanged.
 @MainActor @Observable
@@ -38,7 +38,7 @@ final class FileReader {
     /// a host file, or a copy that changed while it downloaded.
     private(set) var file: WorkspaceFile?
     private(set) var text: Text?
-    /// An image elsewhere on the server.
+    /// A supported image, without line comments.
     private(set) var image: UIImage?
     /// The path the server read, absolute, for a file elsewhere.
     private(set) var readPath: String?
@@ -120,16 +120,15 @@ final class FileReader {
             }
             try Task.checkCancellation()
             guard self.token == token else { return }
-            let decode: (@Sendable (Data) -> DecodedImage?)? = onServer ? Self.decodeImage : nil
-            let outcome = try await FileContent.load(target, session: session, textLimit: Self.textLimit(path), decodeImage: decode,
-                                                     client: client, store: store, progress: report)
+            let outcome = try await FileContent.load(target, session: session, textLimit: Self.textLimit(path), decodeImage: Self.decodeImage,
+                                                     prefersImageByteLimit: onServer, client: client, store: store, progress: report)
             try Task.checkCancellation()
             guard self.token == token else { return }
             switch outcome {
             case .binary:
                 throw onServer ? ViewedFileError.unsupported : WorkspaceFileError.response(415)
             case .image(let viewed, let decoded, _, let changed):
-                readPath = viewed.path
+                if onServer { readPath = viewed.path }
                 size = viewed.size
                 image = decoded.image
                 self.changed = changed

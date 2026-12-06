@@ -5,7 +5,8 @@ import XCTest
 /// reads it, comments on its lines and finds the comment again from its
 /// chip, wraps its lines, reads a Markdown file rendered and as source, and
 /// sees why a binary file can't be shown, then sends a comment and opens
-/// its file from the card in the message. Run by script/test_files.sh,
+/// its file from the card in the message. Also opens a workspace image from
+/// an assistant transcript link. Run by script/test_files.sh,
 /// whose session's folder is made by fixtures/make_files_demo.py.
 final class FilesUITests: XCTestCase {
     override func setUp() {
@@ -109,7 +110,7 @@ final class FilesUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
 
         // A binary file says why it can't be shown.
-        openFile(app, search: "logo.png")
+        openFile(app, search: "sample.zip")
         results.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Binary files cannot be previewed."].waitForExistence(timeout: 10))
         attach(app, "Binary")
@@ -143,6 +144,33 @@ final class FilesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["HTTPClient.swift"].waitForExistence(timeout: 10))
         XCTAssertTrue(line(app, 7).waitForExistence(timeout: 10))
         attach(app, "Sent comment opened")
+    }
+
+    @MainActor
+    func testTranscriptFileReferenceOpensWorkspaceImage() throws {
+        guard let title = ProcessInfo.processInfo.environment["KIT_FILES_SESSION"], !title.isEmpty else {
+            throw XCTSkip("Run script/test_files.sh against an isolated server.")
+        }
+        let app = XCUIApplication.withoutDrafts()
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "No session named \(title)")
+        row.tap()
+
+        let composer = app.descendants(matching: .any)["composer"].firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 15))
+        composer.tap()
+        composer.typeText("Show the workspace logo")
+        app.buttons["composer-action"].tap()
+        let link = app.links["workspace logo"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 30))
+        link.tap()
+        XCTAssertTrue(app.navigationBars.staticTexts["logo.png"].waitForExistence(timeout: 10))
+        let image = app.descendants(matching: .any)["file-image"].firstMatch
+        XCTAssertTrue(image.waitForExistence(timeout: 10))
+        XCTAssertTrue(image.isHittable)
+        attach(app, "Workspace image from transcript")
     }
 
     @MainActor

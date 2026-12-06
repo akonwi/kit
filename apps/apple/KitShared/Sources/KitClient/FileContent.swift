@@ -62,22 +62,24 @@ public enum FileContent {
     /// it decodes one for display, inside the retry, so a copy that can't
     /// show fails rather than replacing one that can. Throws why the file
     /// couldn't be downloaded or an image can't show, and on cancellation.
+    /// Set `prefersImageByteLimit` to false to start at the text limit even
+    /// for image names, raising the limit only for a recognized image.
     public static func load<Image: Sendable>(
         _ target: FileDownloadTarget, session: String, textLimit: Int64,
-        decodeImage: (@Sendable (Data) -> Image?)?, client: any FileDownloadClient, store: FileDownloadStore,
-        progress: @escaping @Sendable (Int64, Int64) -> Void
+        decodeImage: (@Sendable (Data) -> Image?)?, prefersImageByteLimit: Bool = true,
+        client: any FileDownloadClient, store: FileDownloadStore, progress: @escaping @Sendable (Int64, Int64) -> Void
     ) async throws -> Outcome<Image> {
         let path: String
         switch target {
         case .workspace(_, let name), .host(let name): path = name
         }
         let imageLimit = Int64(ViewedFile.maxImageBytes)
-        let limit = decodeImage != nil && namesImage(path) ? imageLimit : textLimit
+        let limit = decodeImage != nil && prefersImageByteLimit && namesImage(path) ? imageLimit : textLimit
         if let outcome = try await fetch(target, session: session, limit: limit, decodeImage: decodeImage, client: client,
                                          store: store, progress: progress) {
             return outcome
         }
-        // An image named as something else, past the text limit.
+        // A recognized image cut at the text limit.
         return try await fetch(target, session: session, limit: imageLimit, decodeImage: decodeImage, client: client,
                                store: store, progress: progress) ?? .binary
     }

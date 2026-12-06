@@ -1,7 +1,8 @@
 """A stand-in for the OpenAI Responses API that answers each message with a
 reply: a long one, several screens tall with a nested list near its top,
 when the message asks for "long",
-and a one-line one otherwise. A reply starts with the message's #tag, so a
+a file link for the files test, and a one-line reply otherwise. A reply
+starts with the message's #tag, so a
 test can tell its reply from earlier ones. It lets script/test_long_reply.sh run turns
 without a real model or API key.
 
@@ -59,6 +60,8 @@ class Handler(BaseHTTPRequestHandler):
         # while the reader waits at the end.
         time.sleep(1.5)
         message = last_user_text(body)
+        if message == "Show the workspace logo":
+            return self.stream(model, "Open the [workspace logo](./logo.png).")
         tag = (re.search(r"#(\w+)", message) or [None, ""])[1]
         self.stream(model, (LONG if "long" in message.lower() else SHORT).replace("{tag}", tag))
 

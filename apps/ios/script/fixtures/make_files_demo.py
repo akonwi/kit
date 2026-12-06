@@ -1,12 +1,14 @@
 """Makes the project script/test_files.sh opens files in: a long Swift file,
 a line wider than the screen, a Markdown file, an Ard file, an empty file,
-and a binary one, committed in a new git repository.
+an image, and an unsupported binary file, committed in a new git repository.
 
     python3 apps/ios/script/fixtures/make_files_demo.py /tmp/kit-ios-files-demo
 """
+import base64
 import os
 import subprocess
 import sys
+import zipfile
 
 root = sys.argv[1]
 if os.path.exists(root):
@@ -62,7 +64,9 @@ write("std/list.ard", 'use ard/io\n\nfn greet(name: Str) Str {\n  let message = 
 write("README.md", "# Demo\n\nA project for the iOS Files test.\n")
 write("empty.txt", "")
 with open(os.path.join(root, "logo.png"), "wb") as file:
-    file.write(bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + bytes(range(256)))
+    file.write(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGNQSLjgMOEBAAinAwHSPhIUAAAAAElFTkSuQmCC"))
+with zipfile.ZipFile(os.path.join(root, "sample.zip"), "w") as archive:
+    archive.writestr(zipfile.ZipInfo("hello.txt"), "Hello from the file fixture.\n")
 
 git = ["git", "-C", root, "-c", "user.email=demo@example.com", "-c", "user.name=Demo"]
 subprocess.run(git + ["init", "-q"], check=True)

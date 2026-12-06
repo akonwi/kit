@@ -1,5 +1,6 @@
 import Foundation
 import KitClient
+import KitTranscript
 import Testing
 import UIKit
 @testable import Kit
@@ -47,6 +48,69 @@ struct WorkspaceFilesTests {
 /// A file pane downloads the whole file (ADR 0074).
 @MainActor
 struct FileReaderTests {
+    // Two blue pixels in a complete 2 × 1 PNG.
+    private static let tinyPNG = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGNQSLjgMOEBAAinAwHSPhIUAAAAAElFTkSuQmCC"
+
+    @Test func aWorkspaceFileReferenceOpensAnImageWithoutCommentLines() async throws {
+        let client = FakeFileClient(index: FileIndex(paths: []))
+        let png = try #require(Data(base64Encoded: Self.tinyPNG))
+        client.put("docs/logo.png", png)
+        let link = try #require(FilePaths.link("/repo/docs/logo.png"))
+        let file = try #require(OpenedFile.linked(link, cwd: "/repo"))
+        let reader = FileReader(path: file.path, onServer: file.onServer, store: client.store)
+        await reader.load(client: client, session: "s", cwd: "/repo")
+        await reader.load(client: client, session: "s", cwd: "/repo")
+        #expect(reader.error == nil)
+        #expect(reader.image?.cgImage?.width == 2)
+        #expect(reader.image?.cgImage?.height == 1)
+        #expect(reader.text == nil)
+        #expect(reader.file == nil)
+        #expect(reader.readPath == nil)
+        let target = FileDownloadTarget.workspace(id: FakeFileClient.workspaceID, path: "docs/logo.png")
+        #expect(client.downloads == [.init(target: target, cachedRevision: nil),
+                                     .init(target: target, cachedRevision: FakeFileClient.revision(1))])
+    }
+
+    @Test func aWorkspaceImageCutAtTheTextLimitDownloadsAtTheImageLimit() async throws {
+        let client = FakeFileClient(index: FileIndex(paths: []))
+        let png = try #require(Data(base64Encoded: Self.tinyPNG))
+        // PNG decoders ignore trailing bytes, but the download still has to
+        // fit in the image budget before we try to decode it.
+        client.put("large.png", png + Data(count: Int(FileReader.maxTextBytes)))
+        let reader = FileReader(path: "large.png", store: client.store)
+        await reader.load(client: client, session: "s", cwd: "/repo")
+        #expect(reader.image?.cgImage?.width == 2)
+        #expect(reader.error == nil)
+        let target = FileDownloadTarget.workspace(id: FakeFileClient.workspaceID, path: "large.png")
+        #expect(client.downloads == [.init(target: target, cachedRevision: nil),
+                                     .init(target: target, cachedRevision: nil)])
+    }
+
+    @Test func anImageSuffixDoesNotRaiseTheWorkspaceTextLimit() async {
+        let client = FakeFileClient(index: FileIndex(paths: []))
+        let line = String(repeating: "x", count: 1023) + "\n"
+        client.put("notes.png", String(repeating: line, count: 9 * 1024))
+        let reader = FileReader(path: "notes.png", store: client.store)
+        await reader.load(client: client, session: "s", cwd: "/repo")
+        #expect(reader.lines.count == 8 * 1024)
+        #expect(reader.file?.truncated == true)
+        #expect(reader.file?.revision == FakeFileClient.revision(1))
+    }
+
+    @Test func corruptAndOversizedWorkspaceImagesDoNotOpen() async {
+        let client = FakeFileClient(index: FileIndex(paths: []))
+        let header = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        client.put("corrupt.png", header)
+        client.put("oversized.png", header + Data(count: ViewedFile.maxImageBytes))
+        for (path, error) in [("corrupt.png", ViewedFileError.unsupported), ("oversized.png", .imageTooLarge)] {
+            let reader = FileReader(path: path, store: client.store)
+            await reader.load(client: client, session: "s", cwd: "/repo")
+            #expect(reader.image == nil)
+            #expect(reader.file == nil)
+            #expect(reader.error == error.errorDescription)
+        }
+    }
+
     @Test func downloadsTheFilesLines() async throws {
         let client = FakeFileClient(index: FileIndex(paths: []))
         client.put("main.swift", "let a = 1\r\nlet b = 2\n")

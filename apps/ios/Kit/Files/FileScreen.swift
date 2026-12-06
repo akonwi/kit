@@ -8,7 +8,8 @@ import SwiftUI
 /// with its source one tap away.
 ///
 /// A file elsewhere on the session's server (ADR 0050) shows the same way
-/// but view-only: no comments, and a supported image shows as an image.
+/// but view-only: no comments. Supported images from either location use
+/// the image viewer instead of the line view.
 ///
 /// The magnifier, or ⌘F, puts a find bar in the composer's place. It
 /// searches what shows: the lines, or the rendered Markdown's text. Done
