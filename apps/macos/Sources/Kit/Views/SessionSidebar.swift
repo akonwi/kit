@@ -1,0 +1,534 @@
+import SwiftUI
+
+/// The window's tabs and the saved catalog share one tree. Listing a
+/// session never attaches it; only selecting the row does.
+struct SessionSidebar: View {
+    let model: SessionWindowModel
+    @Binding var placement: SessionTabPlacement
+    @State private var drag = SessionTreeDrag()
+    @State private var scroll = ScrollPosition(idType: String.self)
+    @State private var overflow = ListOverflow()
+
+    static let inset: CGFloat = 8
+    /// How far the list fades at an edge with rows hidden past it.
+    static let fade: CGFloat = 24
+
+    var body: some View {
+        let connected = model.servers.connections.filter(\.status.isConnected)
+        VStack(spacing: 0) {
+            Color.clear.frame(maxWidth: .infinity).frame(height: SessionChrome.rowHeight)
+                .background(WindowTitlebarRegion())
+            // The list works out its rows itself, so scrolling, which
+            // changes this view's state, doesn't rebuild the inventory.
+            KitScrollView { SessionSidebarList(model: model, drag: drag) }
+            .scrollPosition($scroll)
+            .onScrollGeometryChange(for: SessionTreeDrag.Viewport.self) {
+                SessionTreeDrag.Viewport(visible: $0.visibleRect, contentHeight: $0.contentSize.height)
+            } action: { _, viewport in
+                drag.viewport = viewport
+                overflow = ListOverflow(visible: viewport.visible, contentHeight: viewport.contentHeight)
+            }
+            // Fades the edges where rows are scrolled out of view, as the
+            // tab strips do.
+            .mask {
+                TabStripEdgeMask(hiddenBefore: overflow.hiddenAbove, hiddenAfter: overflow.hiddenBelow,
+                                 leading: Self.fade, trailing: Self.fade, axis: .vertical)
+            }
+            HStack(spacing: 8) {
+                AppUpdateChip()
+                Spacer(minLength: 0)
+                SessionTabPlacementToggle(placement: $placement)
+            }
+            .padding(.leading, 8).padding(.trailing, 4)
+            .frame(height: 32)
+        }
+        .padding(.horizontal, Self.inset).padding(.bottom, 10)
+        .background(DragCancellation(active: drag.id != nil) { drag.cancel() })
+        .onAppear {
+            let position = $scroll
+            drag.scroll = { position.wrappedValue.scrollTo(y: $0) }
+        }
+        // Its gesture never ends when the sidebar goes mid-drag, as when
+        // it's hidden, so the drag and any autoscroll end here.
+        .onDisappear { drag.abandon() }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sessions")
+        .task(id: connected.map { Route(name: $0.name, route: $0.route) }) {
+            await refresh(connected)
+        }
+    }
+
+    private struct Route: Equatable { let name: String; let route: Int }
+
+    private func refresh(_ servers: [ServerConnection]) async {
+        guard !servers.isEmpty else { return }
+        while !Task.isCancelled {
+            await withTaskGroup(of: Void.self) { group in
+                for server in servers { group.addTask { await server.catalog.refreshSidebar() } }
+            }
+            do { try await Task.sleep(for: SessionCatalog.sidebarRefreshInterval) } catch { return }
+        }
+    }
+}
+
+/// The sidebar's rows: the inventory in the sidebar's order.
+private struct SessionSidebarList: View {
+    @Environment(\.mica) private var theme
+    @Environment(\.sessionNavigation) private var navigation
+    let model: SessionWindowModel
+    let drag: SessionTreeDrag
+
+    var body: some View {
+        let servers = model.servers.connections
+        let connected = servers.filter(\.status.isConnected)
+        let stale = Set(servers.filter { !$0.status.isConnected || $0.catalog.error != nil }.map(\.name))
+        let tabs = model.tabs.filter { !$0.isLauncher }
+        let entries = model.sidebarEntries
+        let order = model.sidebarKeys(entries)
+        let rows = SessionSidebarInventory.rows(entries, order: order, collapsed: model.collapsed)
+        let activity = activity(connected: connected, tabs: tabs, stale: stale)
+        let dragged = drag.family(in: rows)
+        let numbers = model.tabNumberHints(.side)
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(servers.filter { stale.contains($0.name) && $0.status != .connecting }) { server in
+                serverNotice(server)
+            }
+            if rows.isEmpty {
+                if servers.contains(where: { $0.status == .connecting || ($0.status.isConnected && !$0.catalog.loaded && $0.catalog.error == nil) }) { message("Loading sessions…") }
+                else if connected.contains(where: { $0.catalog.loaded && $0.catalog.error == nil }) { message("No sessions") }
+            }
+            ForEach(rows, id: \.id) { row in
+                let identity = SessionWindowModel.identity(treeKey: row.id)
+                let tab = model.tab(for: identity)
+                if let session = row.tab {
+                    inventoryRow(row, session: session, activity: activity, identity: identity, tab: tab,
+                                 number: tab.flatMap { numbers.tabs[$0.id] }, stale: stale.contains(identity.server),
+                                 connected: connected.contains { $0.name == identity.server })
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SessionTreeDrag.space)) } action: {
+                            drag.frames[row.id] = $0
+                        }
+                        .onDisappear { drag.frames[row.id] = nil }
+                        .opacity(dragged.contains(row.id) ? 0.4 : 1)
+                }
+            }
+            ForEach(model.tabs.filter(\.isLauncher)) { tab in
+                launcher(tab, number: numbers.tabs[tab.id])
+            }
+        }
+        // On the list rather than each row, so a drag outlives its
+        // row scrolling out of view.
+        .simultaneousGesture(reorder(rows: rows))
+        .coordinateSpace(.named(SessionTreeDrag.space))
+        .overlay(alignment: .topLeading) { SessionTreeDropMarker(drag: drag, rows: rows) }
+        .onChange(of: order, initial: true) { _, keys in model.rememberSidebarOrder(keys) }
+    }
+
+    /// Dragging a row moves its family among its siblings. Holding the
+    /// pointer near the list's top or bottom edge scrolls it.
+    private func reorder(rows: [SessionSidebarInventory.Tree.Row]) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(SessionTreeDrag.space))
+            .onChanged { value in
+                drag.changed(from: value.startLocation.y, to: value.location.y, rows: rows)
+            }
+            .onEnded { value in
+                if let (id, target) = drag.end(y: value.location.y, rows: rows) {
+                    model.moveSidebarFamily(id, beside: target.id, after: target.after)
+                }
+            }
+    }
+
+    private func activity(connected: [ServerConnection], tabs: [SessionTab], stale: Set<String>) -> [String: SessionTabStatus] {
+        var statuses: [String: SessionTabStatus] = [:]
+        for server in connected where !stale.contains(server.name) {
+            for (id, status) in server.catalog.sidebarActivity {
+                statuses[SessionWindowModel.treeKey(SessionIdentity(server: server.name, session: id))] = status
+            }
+        }
+        for tab in tabs where !tab.opening && !stale.contains(tab.identity.server) {
+            statuses[SessionWindowModel.treeKey(tab.identity)] = tab.status
+        }
+        return statuses
+    }
+
+    private func message(_ title: String) -> some View {
+        Text(title).font(.kit(size: 13)).foregroundStyle(theme.muted).padding(8)
+    }
+
+    private func serverNotice(_ server: ServerConnection) -> some View {
+        HStack {
+            let reason = server.status.isConnected ? "Couldn’t load sessions" : server.status.sessionIssue ?? "Reconnecting…"
+            Text(server.name == SessionWindowModel.defaultServer ? reason : "\(server.name) · \(reason)")
+                .font(.kit(size: 11)).foregroundStyle(theme.muted).lineLimit(2)
+            Spacer(minLength: 0)
+            Button("Retry") {
+                if server.status.isConnected { Task { await server.catalog.refreshSidebar(force: true) } } else { server.checkNow() }
+            }
+            .buttonStyle(.plain).font(.kit(size: 11)).foregroundStyle(theme.accent)
+        }
+        .padding(8)
+    }
+
+    private func inventoryRow(_ row: SessionSidebarInventory.Tree.Row, session: SessionExcerpt, activity: [String: SessionTabStatus], identity: SessionIdentity, tab: SessionTab?, number: Int?, stale: Bool, connected: Bool) -> some View {
+        let catalogStatus = activity[row.id] ?? .idle
+        // A collapsed family shows its most urgent hidden child, counting
+        // children whose tabs finished while you were elsewhere.
+        let hidden = SessionTreeRollUp(row.hiddenTabs.map { child in
+            let childTab = model.tab(for: SessionWindowModel.identity(treeKey: child.id))
+            return (stale ? .idle : activity[child.id] ?? .idle, !stale && childTab?.finished == true)
+        }).marker.map { SessionSidebarMarker(status: $0.status, finished: $0.finished) }
+        let current = tab?.id == model.selectedTabID
+        let elsewhere = tab == nil && model.showsElsewhere(identity)
+        let status = stale ? SessionTabStatus.idle : (tab?.opening == false ? tab?.status ?? catalogStatus : catalogStatus)
+        let openState: String? = current ? "Current" : tab != nil ? "Open" : elsewhere ? "Other window" : nil
+        let open = {
+            model.sidebarPeek.close()
+            navigation.openSession(identity)
+        }
+        let enabled = connected || tab != nil || elsewhere
+        let menu = tab.map { model.menuItems(for: $0) } ?? model.menuItems(closedParent: row.id)
+        return SessionSidebarInventoryRow(title: session.title, depth: row.depth,
+            secondary: row.depth == 0 ? identity.serverLabel : nil,
+            selected: current, openState: openState, number: number,
+            status: status, hidden: hidden, finished: !stale && tab?.finished == true,
+            collapsed: row.collapsed, toggle: row.hasChildren ? { model.toggleCollapsed(row.id) } : nil,
+            enabled: enabled, open: open)
+            .help([session.title, identity.serverLabel, session.cwd ?? session.workspace, status.label].compactMap { $0 }.joined(separator: " · "))
+            .sessionTabMenu(enabled ? menu : menu.filter { $0 != .open },
+                            open: open,
+                            rename: { model.requestCatalogAction(.rename, for: identity) },
+                            close: { if let tab { model.requestClose(tab, from: .side) } },
+                            delete: { model.requestCatalogAction(.delete, for: identity) })
+    }
+
+    private func launcher(_ tab: SessionTab, number: Int?) -> some View {
+        let current = tab.id == model.selectedTabID
+        return SessionSidebarInventoryRow(title: tab.title, depth: 0, secondary: nil,
+            selected: current, openState: current ? "Current" : "Open", number: number,
+            status: .idle, hidden: nil, finished: false, collapsed: false, toggle: nil, enabled: true,
+            open: { model.sidebarPeek.close(); model.select(tab) })
+            .sessionTabMenu(model.menuItems(for: tab), rename: {}, close: { model.requestClose(tab, from: .side) }, delete: {})
+    }
+
+}
+
+/// What a sidebar row's marker shows and VoiceOver reads: the session's
+/// own activity, else its unseen finish, else the most urgent child a
+/// collapsed family hides.
+struct SessionSidebarMarker: Equatable {
+    var status: SessionTabStatus
+    var finished: Bool
+
+    static func shown(status: SessionTabStatus, finished: Bool, hidden: SessionSidebarMarker?) -> SessionSidebarMarker? {
+        if status != .idle { return SessionSidebarMarker(status: status, finished: false) }
+        if finished { return SessionSidebarMarker(status: .idle, finished: true) }
+        return hidden
+    }
+
+    var label: String? { status == .idle && finished ? "Finished" : status.label }
+
+    static func accessibilityValue(openState: String?, status: SessionTabStatus, finished: Bool,
+                                   secondary: String?, hidden: SessionSidebarMarker?) -> String {
+        let own = SessionSidebarMarker(status: status, finished: finished).label
+        return [openState, own, secondary, hidden?.label.map { "Child session: \($0)" }].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+private struct SessionSidebarInventoryRow: View {
+    @Environment(\.mica) private var theme
+    let title: String
+    let depth: Int
+    let secondary: String?
+    let selected: Bool
+    let openState: String?
+    let number: Int?
+    let status: SessionTabStatus
+    let hidden: SessionSidebarMarker?
+    let finished: Bool
+    let collapsed: Bool
+    let toggle: (() -> Void)?
+    let enabled: Bool
+    let open: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 2) {
+            if let toggle {
+                ChromeIconButton(icon: collapsed ? .caretRight : .caretDown, size: 9, frame: 18,
+                                 help: collapsed ? "Show child sessions" : "Hide child sessions", action: toggle)
+            } else {
+                Color.clear.frame(width: 18).accessibilityHidden(true)
+            }
+            Button(action: open) {
+                HStack(spacing: 5) {
+                    Text(title).font(.kit(size: 13)).lineLimit(1).truncationMode(.tail)
+                        .foregroundStyle(!enabled ? theme.muted : theme.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let secondary {
+                        Text(secondary).font(.kit(size: 10)).foregroundStyle(theme.muted).lineLimit(1)
+                            .frame(maxWidth: 54, alignment: .trailing)
+                    }
+                    if let marker = SessionSidebarMarker.shown(status: status, finished: finished, hidden: hidden) {
+                        SessionTabStatusMarker(status: marker.status, finished: marker.finished)
+                            .frame(width: 12).accessibilityHidden(true)
+                    }
+                    if let number { TabNumberHint(number: number) }
+                }
+                .frame(height: 30).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!enabled)
+            .accessibilityLabel(title)
+            .accessibilityValue(SessionSidebarMarker.accessibilityValue(openState: openState, status: status, finished: finished,
+                                                                       secondary: secondary, hidden: hidden))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+        .padding(.leading, CGFloat(min(depth, SessionTreeRails.maximumLevel)) * 12)
+        .padding(.trailing, 8)
+        .background(selected || hovering ? theme.frameHover : .clear, in: RoundedRectangle(cornerRadius: 3))
+        .onHover { hovering = $0 && enabled }
+        .padding(.bottom, 2)
+    }
+}
+
+/// A family being dragged among its siblings in the sidebar.
+@MainActor @Observable
+final class SessionTreeDrag {
+    struct Target: Equatable {
+        let id: String
+        let after: Bool
+    }
+
+    static let space = "SessionSidebar"
+    /// The dragged row.
+    private(set) var id: String?
+    private(set) var target: Target?
+    /// Where each visible row sits in the list. Not observed: geometry
+    /// changes shouldn't re-render the list.
+    @ObservationIgnored var frames: [String: CGRect] = [:]
+    /// A row whose drag was cancelled with Esc; its gesture ignores the rest
+    /// of the drag.
+    @ObservationIgnored private var cancelled: String?
+    /// The row the drag started on, until it ends.
+    @ObservationIgnored private var pressed: String?
+    /// Where in the list the drag started.
+    @ObservationIgnored private var origin: CGFloat = 0
+    /// The latest rows, for targets found while the list scrolls itself.
+    @ObservationIgnored private var rows: [SessionSidebarInventory.Tree.Row] = []
+
+    /// The list's visible part, in its own coordinates, and its height.
+    struct Viewport: Equatable {
+        var visible: CGRect = .zero
+        var contentHeight: CGFloat = 0
+    }
+    @ObservationIgnored var viewport = Viewport()
+    /// Scrolls the list to a content offset.
+    @ObservationIgnored var scroll: ((CGFloat) -> Void)?
+    /// The pointer's distance below the list's visible top.
+    @ObservationIgnored private var pointer: CGFloat = 0
+    @ObservationIgnored private var autoscroll: Task<Void, Never>?
+
+    /// How close to an edge, in points, the pointer starts scrolling, and
+    /// the most it scrolls per frame.
+    static let edge: CGFloat = 28
+    static let maximumStep: CGFloat = 14
+
+    /// How far to scroll this frame for the pointer at `y`, in a drag that
+    /// started at `origin`: toward the edge it's near, faster the closer it
+    /// is or the further past it. A drag that starts near an edge scrolls
+    /// toward it only once it has moved that way.
+    static func autoscrollStep(y: CGFloat, visible: CGRect, from origin: CGFloat) -> CGFloat {
+        guard visible.height > 2 * edge else { return 0 }
+        if y < visible.minY + edge, y < origin { return -maximumStep * min(1, (visible.minY + edge - y) / edge) }
+        if y > visible.maxY - edge, y > origin { return maximumStep * min(1, (y - visible.maxY + edge) / edge) }
+        return 0
+    }
+
+    /// The row a drag that starts at `y` moves.
+    func row(at y: CGFloat, in rows: [SessionSidebarInventory.Tree.Row]) -> String? {
+        rows.first { frames[$0.id].map { $0.minY <= y && y <= $0.maxY } == true }?.id
+    }
+
+    /// Follows the pointer, starting from the row under the drag's start.
+    func changed(from start: CGFloat, to y: CGFloat, rows: [SessionSidebarInventory.Tree.Row]) {
+        if pressed == nil {
+            pressed = row(at: start, in: rows) ?? ""
+            origin = start
+        }
+        guard let pressed, !pressed.isEmpty else { return }
+        self.rows = rows
+        update(pressed, y: y, rows: rows)
+        pointer = y - viewport.visible.minY
+        follow()
+    }
+
+    /// Scrolls while the pointer is near an edge, keeping the target under it.
+    private func follow() {
+        guard autoscroll == nil, id != nil,
+              Self.autoscrollStep(y: viewport.visible.minY + pointer, visible: viewport.visible, from: origin) != 0 else { return }
+        autoscroll = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let self, let id = self.id else { return }
+                let top = self.viewport.visible.minY
+                let step = Self.autoscrollStep(y: top + self.pointer, visible: self.viewport.visible, from: self.origin)
+                let next = min(max(top + step, 0), max(0, self.viewport.contentHeight - self.viewport.visible.height))
+                guard step != 0, next != top else { self.autoscroll = nil; return }
+                self.scroll?(next)
+                // Assume the offset took; the next geometry change corrects it.
+                self.viewport.visible.origin.y = next
+                self.update(id, y: next + self.pointer, rows: self.rows)
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
+    }
+
+    /// Whether the list is scrolling itself toward an edge.
+    var scrolling: Bool { autoscroll != nil }
+
+    /// Forgets a drag whose list went away before its gesture ended.
+    func abandon() {
+        stopScrolling()
+        id = nil
+        target = nil
+        pressed = nil
+        cancelled = nil
+    }
+
+    private func stopScrolling() {
+        autoscroll?.cancel()
+        autoscroll = nil
+    }
+
+    /// The dragged family's row IDs.
+    func family(in rows: [SessionSidebarInventory.Tree.Row]) -> Set<String> {
+        guard let id else { return [] }
+        let layout = layout(for: rows)
+        guard let index = layout.index[id] else { return [] }
+        return Set(layout.ids[index..<layout.end[index]])
+    }
+
+    /// Each row's parent and the end of its family, worked out once for a
+    /// list rather than rescanned on every pointer move.
+    struct Layout {
+        let ids: [String]
+        let index: [String: Int]
+        let parent: [Int?]
+        /// Where each row's family ends: the index after its last descendant.
+        let end: [Int]
+        /// Each parent's children in order, top-level rows under nil.
+        let children: [Int?: [Int]]
+
+        init(_ rows: [SessionSidebarInventory.Tree.Row]) {
+            ids = rows.map(\.id)
+            index = Dictionary(ids.enumerated().map { ($1, $0) }) { first, _ in first }
+            var parent = [Int?](repeating: nil, count: rows.count)
+            var end = [Int](repeating: rows.count, count: rows.count)
+            var children: [Int?: [Int]] = [:]
+            var open: [Int] = []
+            for row in rows.indices {
+                while let last = open.last, rows[last].depth >= rows[row].depth {
+                    end[last] = row
+                    open.removeLast()
+                }
+                parent[row] = open.last
+                children[open.last, default: []].append(row)
+                open.append(row)
+            }
+            self.parent = parent
+            self.end = end
+            self.children = children
+        }
+    }
+
+    @ObservationIgnored private var cachedLayout: Layout?
+
+    func layout(for rows: [SessionSidebarInventory.Tree.Row]) -> Layout {
+        if let cachedLayout, cachedLayout.ids.count == rows.count, cachedLayout.ids.elementsEqual(rows.lazy.map(\.id)) {
+            return cachedLayout
+        }
+        let layout = Layout(rows)
+        cachedLayout = layout
+        return layout
+    }
+
+    func update(_ id: String, y: CGFloat, rows: [SessionSidebarInventory.Tree.Row]) {
+        guard cancelled != id else { return }
+        self.id = id
+        let next = resolve(id, y: y, rows: rows)
+        if target != next { target = next }
+    }
+
+    /// Ends the drag, returning the dragged row and where to drop it.
+    func end(y: CGFloat, rows: [SessionSidebarInventory.Tree.Row]) -> (String, Target)? {
+        defer { id = nil; target = nil; cancelled = nil; pressed = nil; stopScrolling() }
+        guard let pressed, !pressed.isEmpty, cancelled != pressed,
+              let target = resolve(pressed, y: y, rows: rows) else { return nil }
+        return (pressed, target)
+    }
+
+    func cancel() -> Bool {
+        guard let id else { return false }
+        cancelled = id
+        stopScrolling()
+        self.id = nil
+        target = nil
+        return true
+    }
+
+    /// The sibling family under the pointer, and which half of it.
+    func resolve(_ id: String, y: CGFloat, rows: [SessionSidebarInventory.Tree.Row]) -> Target? {
+        let layout = layout(for: rows)
+        guard let index = layout.index[id] else { return nil }
+        let spans: [(id: String, span: ClosedRange<CGFloat>)] = layout.children[layout.parent[index], default: []].compactMap { sibling in
+            guard let span = span(of: sibling, in: layout) else { return nil }
+            return (layout.ids[sibling], span)
+        }
+        guard let first = spans.first, let last = spans.last else { return nil }
+        let hit = spans.first { $0.span.contains(y) }
+            ?? (y < first.span.lowerBound ? first : last)
+        guard hit.id != id else { return nil }
+        return Target(id: hit.id, after: y > (hit.span.lowerBound + hit.span.upperBound) / 2)
+    }
+
+    /// Where a family sits: from its row's top to its last laid-out row's
+    /// bottom. A family whose row isn't laid out has none.
+    private func span(of row: Int, in layout: Layout) -> ClosedRange<CGFloat>? {
+        guard let top = frames[layout.ids[row]],
+              let bottom = (row..<layout.end[row]).reversed().lazy.compactMap({ self.frames[layout.ids[$0]] }).first else { return nil }
+        return top.minY...bottom.maxY
+    }
+
+    /// Where the marker for a target goes: the family's leading edge, and
+    /// the gap before or after it.
+    func marker(for target: Target, rows: [SessionSidebarInventory.Tree.Row]) -> CGPoint? {
+        let layout = layout(for: rows)
+        guard let index = layout.index[target.id], let left = frames[target.id]?.minX,
+              let span = span(of: index, in: layout) else { return nil }
+        return CGPoint(x: left + CGFloat(min(rows[index].depth, SessionTreeRails.maximumLevel)) * 12,
+                       y: target.after ? span.upperBound + 1 : span.lowerBound - 1)
+    }
+}
+
+/// The line where a dragged family will land.
+struct SessionTreeDropMarker: View {
+    @Environment(\.mica) private var theme
+    let drag: SessionTreeDrag
+    let rows: [SessionSidebarInventory.Tree.Row]
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let target = drag.target, let point = drag.marker(for: target, rows: rows) {
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(theme.accent)
+                    .frame(width: max(proxy.size.width - point.x, 0), height: 2)
+                    .offset(x: point.x, y: Self.lineTop(point.y, height: proxy.size.height))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// The 2 pt line's top for a gap at `y`, kept inside the list so the
+    /// gap before the first row or after the last one doesn't clip it.
+    static func lineTop(_ y: CGFloat, height: CGFloat) -> CGFloat {
+        min(max(y - 1, 0), max(height - 2, 0))
+    }
+}

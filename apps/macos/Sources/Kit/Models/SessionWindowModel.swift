@@ -120,6 +120,7 @@ final class SessionWindowModel: Identifiable {
     var sidebar: SessionSidebarLayout { SessionSidebarLayout(width: sidebarWidth, hidden: sidebarHidden) }
     /// The hidden sidebar, shown over the tiles while its toggle is hovered.
     let sidebarPeek: SessionSidebarPeek
+    private(set) var sidebarOrder: [String]
     /// Counts the times hiding the sidebar asked for keyboard focus to move
     /// to the selected tile, so a row that held it doesn't strand it.
     private(set) var sidebarFocusHandoffs = 0
@@ -146,12 +147,13 @@ final class SessionWindowModel: Identifiable {
 
     init(id: UUID, servers: ServerDirectory = .inert(), sessions: [SessionIdentity] = [], selected: SessionIdentity? = nil,
          layouts: [SessionIdentity: TileArrangement] = [:], collapsed: Set<String> = [],
-         titles: [SessionIdentity: String] = [:], sidebar: SessionSidebarLayout = SessionSidebarLayout(),
+         titles: [SessionIdentity: String] = [:], sidebar: SessionSidebarLayout = SessionSidebarLayout(), sidebarOrder: [String] = [],
          sleep: @escaping Sleeper = realTimeSleeper) {
         self.id = id
         self.sleeper = sleep
         self.servers = servers
         self.collapsed = collapsed
+        self.sidebarOrder = sidebarOrder
         sidebarWidth = sidebar.width
         sidebarHidden = sidebar.hidden
         sidebarPeek = SessionSidebarPeek(sleep: sleep)
@@ -200,18 +202,26 @@ final class SessionWindowModel: Identifiable {
     /// The sidebar's session tree, with collapsed families folded.
     var rows: [SessionTreeRow] { tree(collapsed: collapsed) }
     /// Every tab in family order, as the sidebar lists them unfolded.
-    var familyOrder: [SessionTab] { tree(collapsed: []).compactMap(\.tab) }
+    var familyOrder: [SessionTab] { sidebarOpenTabs(collapsed: []) }
+
+    private func sidebarOpenTabs(collapsed: Set<String>) -> [SessionTab] {
+        guard !sidebarOrder.isEmpty else { return tree(collapsed: collapsed).compactMap(\.tab) }
+        let entries = sidebarEntries
+        return SessionSidebarInventory.rows(entries, order: sidebarKeys(entries), collapsed: collapsed)
+            .compactMap { tab(for: Self.identity(treeKey: $0.id)) } + tabs.filter(\.isLauncher)
+    }
 
     /// The tabs next/previous follow: the sidebar's visible tab rows, or
     /// every top tab in the order the user arranged them.
     func navigableTabs(_ placement: SessionTabPlacement) -> [SessionTab] {
-        placement == .side ? rows.compactMap(\.tab) : tabs
+        placement == .side ? sidebarOpenTabs(collapsed: collapsed) : tabs
     }
 
-    /// What ⌘1–⌘9 reach: each visible sidebar row, including closed
-    /// parents, or every top tab, left to right.
+    /// What ⌘1–⌘9 reach: the open tabs the sidebar shows, top to bottom,
+    /// skipping those in collapsed families, or every top tab, left to
+    /// right. Sessions without a tab never get numbers.
     func numberedRows(_ placement: SessionTabPlacement) -> [SessionTreeRow.Content] {
-        placement == .side ? rows.map(\.content) : tabs.map { .tab($0) }
+        navigableTabs(placement).map { .tab($0) }
     }
 
     /// How many rows have a numbered shortcut, ⌘1 to ⌘9.
@@ -404,6 +414,33 @@ final class SessionWindowModel: Identifiable {
         onChange(self)
     }
 
+    var sidebarEntries: [SessionExcerpt] { SessionSidebarInventory.entries(servers.connections, tabs: tabs) }
+
+    func sidebarKeys(_ entries: [SessionExcerpt]) -> [String] {
+        SessionSidebarInventory.orderedKeys(entries, keeping: sidebarOrder, tabs: tabs)
+    }
+
+    func rememberSidebarOrder(_ keys: [String]) {
+        guard keys != sidebarOrder else { return }
+        sidebarOrder = keys
+        onChange(self)
+    }
+
+    func moveSidebarFamily(_ id: String, beside target: String, after: Bool) {
+        let entries = sidebarEntries
+        let keys = sidebarKeys(entries)
+        let rows = SessionSidebarInventory.rows(entries, order: keys)
+        guard let order = SessionSidebarInventory.Tree.order(moving: id, beside: target, after: after, in: rows)?.map(\.id),
+              order != rows.map(\.id) else { return }
+        // Keep positions for sessions temporarily missing from the catalog.
+        let shown = Set(order)
+        var arranged = order.makeIterator()
+        sidebarOrder = keys.map { shown.contains($0) ? arranged.next() ?? $0 : $0 }
+        let open = Dictionary(uniqueKeysWithValues: tabs.filter { !$0.isLauncher }.map { (Self.treeKey($0.identity), $0) })
+        tabs = order.compactMap { open[$0] } + tabs.filter(\.isLauncher)
+        onChange(self)
+    }
+
     /// Moves a family before or after a sibling family.
     func move(_ id: String, beside target: String, after: Bool) {
         guard let order = SessionTree.order(moving: id, beside: target, after: after, in: tree(collapsed: [])),
@@ -420,6 +457,12 @@ final class SessionWindowModel: Identifiable {
               gap != source, gap != source + 1 else { return }
         tabs.remove(at: source)
         tabs.insert(tab, at: gap > source ? gap - 1 : gap)
+        // The sidebar follows. Before it has listed anything, it shows tabs
+        // in tab order, so there's no saved order to update.
+        if !sidebarOrder.isEmpty {
+            let open = tabs.filter { !$0.isLauncher }.map { Self.treeKey($0.identity) }
+            sidebarOrder = SessionSidebarInventory.reordering(sidebarOrder, open: open)
+        }
         onChange(self)
     }
 
@@ -432,9 +475,10 @@ final class SessionWindowModel: Identifiable {
 
     /// Expands the families that hide a tab, so a selected tab is visible.
     private func reveal(_ tab: SessionTab) {
-        guard !collapsed.isEmpty else { return }
-        let all = tree(collapsed: [])
-        guard var index = all.firstIndex(where: { $0.tab === tab }) else { return }
+        guard !collapsed.isEmpty, !tab.isLauncher else { return }
+        let all = inventoryRows
+        let key = Self.treeKey(tab.identity)
+        guard var index = all.firstIndex(where: { $0.id == key }) else { return }
         var depth = all[index].depth
         var ancestors: [String] = []
         while index > 0, depth > 0 {
@@ -447,11 +491,20 @@ final class SessionWindowModel: Identifiable {
         collapsed.subtract(ancestors)
     }
 
-    /// Forgets collapsed families that no longer appear.
+    /// Forgets collapsed families that no longer appear. A server whose
+    /// catalog hasn't loaded keeps its families, which may be listed yet.
     private func pruneCollapsed() {
         guard !collapsed.isEmpty else { return }
-        let parents = Set(tree(collapsed: []).filter(\.hasChildren).map(\.id))
-        collapsed.formIntersection(parents)
+        let parents = Set(inventoryRows.filter(\.hasChildren).map(\.id))
+        collapsed = collapsed.filter { key in
+            parents.contains(key) || servers.connection(named: Self.identity(treeKey: key).server)?.catalog.loaded == false
+        }
+    }
+
+    /// The sidebar's whole inventory, every family unfolded, in its order.
+    private var inventoryRows: [SessionSidebarInventory.Tree.Row] {
+        let entries = sidebarEntries
+        return SessionSidebarInventory.rows(entries, order: sidebarKeys(entries))
     }
 
     /// Session identities to restore, in tab order; launcher tabs are not intent.
@@ -870,11 +923,19 @@ final class SessionWindowModel: Identifiable {
             tab.identity = SessionIdentity(server: newName, session: tab.identity.session)
             changed = true
         }
-        guard changed else { return }
-        collapsed = Set(collapsed.map { key in
+        // Folded families and the sidebar's order can name the server's
+        // sessions without tabs open, so they follow even when no tab does.
+        func renamed(_ key: String) -> String {
             let identity = Self.identity(treeKey: key)
             return identity.server == name ? Self.treeKey(SessionIdentity(server: newName, session: identity.session)) : key
-        })
+        }
+        let folded = Set(collapsed.map(renamed))
+        var seen = Set<String>()
+        let order = sidebarOrder.map(renamed).filter { seen.insert($0).inserted }
+        changed = changed || folded != collapsed || order != sidebarOrder
+        guard changed else { return }
+        collapsed = folded
+        sidebarOrder = order
         onChange(self)
     }
 

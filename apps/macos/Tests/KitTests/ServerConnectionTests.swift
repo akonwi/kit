@@ -46,6 +46,65 @@ import Testing
         func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {}
     }
 
+    private actor SlowActivityClient: SessionActivityClient {
+        nonisolated let serverID = "local"
+        nonisolated let isDemo = false
+        private var gate: CheckedContinuation<Void, Never>?
+        private(set) var waiting = false
+        private(set) var calls = 0
+        /// The first request waits for `release`; later ones answer at once.
+        func sessionActivity() async throws -> [String: SessionTabStatus] {
+            calls += 1
+            if calls == 1 {
+                waiting = true
+                await withCheckedContinuation { gate = $0 }
+            }
+            return ["a": .running]
+        }
+        func release() {
+            gate?.resume()
+            gate = nil
+        }
+        func sessions() async throws -> [SessionExcerpt] {
+            [SessionExcerpt(id: "a", title: "A", sourceTitle: "", model: "", thinking: "", workspace: "", date: "", messages: [])]
+        }
+        func snapshot(_ id: String) async throws -> SessionExcerpt { throw ClientError.missingSession }
+        func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {}
+    }
+
+    @Test func aSidebarThatGoesAwayDoesntCancelTheRefreshOthersWaitOn() async throws {
+        let client = SlowActivityClient()
+        let catalog = SessionCatalog(client: client)
+        let first = Task { await catalog.refreshSidebar() }
+        try await eventually { await client.waiting }
+        // Another window's sidebar asks while the first's request is out.
+        let second = Task { await catalog.refreshSidebar() }
+        first.cancel()
+        await client.release()
+        await second.value
+        #expect(catalog.sidebarActivity == ["a": .running])
+        #expect(catalog.sessions.map(\.id) == ["a"])
+        await first.value
+        #expect(await client.calls == 1)
+    }
+
+    @Test func resettingTheCatalogForgetsARefreshInFlight() async throws {
+        let client = SlowActivityClient()
+        let catalog = SessionCatalog(client: client)
+        let request = Task { await catalog.refreshSidebar() }
+        try await eventually { await client.waiting }
+        // The server's name now points at another home.
+        catalog.reset()
+        await client.release()
+        await request.value
+        #expect(catalog.sidebarActivity.isEmpty)
+        #expect(catalog.sessions.isEmpty)
+        // Its interval never started, so the next refresh asks again.
+        await catalog.refreshSidebar()
+        #expect(await client.calls == 2)
+        #expect(catalog.sidebarActivity == ["a": .running])
+    }
+
     @Test func cancellingARefreshReleasesTheCatalog() async throws {
         let client = SlowCatalogClient()
         let catalog = SessionCatalog(client: client)
@@ -656,6 +715,16 @@ struct ServerStatePresentationTests {
         #expect(model.tabs.map(\.identity) == [SessionIdentity(server: "box", session: "a"), SessionIdentity(server: "local", session: "b")])
         #expect(model.collapsed == ["box/a", "b"])
         #expect(model.titles[SessionIdentity(server: "box", session: "a")] == "Parser")
+    }
+
+    @Test func renamingAServerKeepsItsSessionsPlacesInTheSidebar() {
+        let servers = servers { Self.identity }
+        // No tab is open on devbox; its sessions are only listed.
+        let model = SessionWindowModel(id: UUID(), servers: servers, sessions: [SessionIdentity(server: "local", session: "b")],
+                                       collapsed: ["devbox/p"], sidebarOrder: ["devbox/p", "b", "devbox/q"])
+        model.serverRenamed(from: "devbox", to: "box")
+        #expect(model.sidebarOrder == ["box/p", "b", "box/q"])
+        #expect(model.collapsed == ["box/p"])
     }
 
     @Test func renamingAServerKeepsItsTabsStores() async throws {

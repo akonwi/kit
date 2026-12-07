@@ -88,7 +88,7 @@ final class SessionWindowRegistry: NSObject {
         let saved = restoration.window(request.windowID)
         let model = SessionWindowModel(id: request.windowID, servers: servers, sessions: saved?.sessions ?? [], selected: saved?.selected,
                                        layouts: saved?.layouts ?? [:], collapsed: saved?.collapsed ?? [],
-                                       titles: saved?.titles ?? [:], sidebar: saved?.sidebar ?? sidebarDefaults.load())
+                                       titles: saved?.titles ?? [:], sidebar: saved?.sidebar ?? sidebarDefaults.load(), sidebarOrder: saved?.sidebarOrder ?? [])
         model.onChange = { [weak self] in self?.capture($0) }
         model.onSidebarChange = { [sidebarDefaults] in sidebarDefaults.save($0) }
         model.showsElsewhere = { [weak self, weak model] identity in
@@ -132,7 +132,7 @@ final class SessionWindowRegistry: NSObject {
         guard !terminating else { return }
         restoration.update(.init(id: model.id, sessions: model.sessions, selected: model.selectedSession,
                                  layouts: model.layouts, collapsed: model.collapsed, titles: model.titles,
-                                 sidebar: model.sidebar))
+                                 sidebar: model.sidebar, sidebarOrder: model.sidebarOrder))
     }
 
     /// Records every window's intent before quitting, including layout

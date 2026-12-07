@@ -12,6 +12,10 @@ final class SessionCatalog {
     private(set) var error: String?
     private var generation = UUID()
     private var deletedIDs: Set<String> = []
+    private(set) var sidebarActivity: [String: SessionTabStatus] = [:]
+    @ObservationIgnored private var sidebarRefresh: (id: UUID, task: Task<Void, Never>)?
+    @ObservationIgnored private var sidebarRefreshedAt: ContinuousClock.Instant?
+    static let sidebarRefreshInterval: Duration = .seconds(15)
 
     init(client: any SessionClient) {
         self.client = client
@@ -42,12 +46,44 @@ final class SessionCatalog {
         loading = false
         error = nil
         deletedIDs = []
+        sidebarActivity = [:]
+        sidebarRefresh?.task.cancel()
+        sidebarRefresh = nil
+        sidebarRefreshedAt = nil
     }
 
     /// Loads the catalog. Overlapping requests coalesce.
     func refresh() async {
         guard !loading else { return }
         await load()
+    }
+
+    /// Visible sidebars share the last sample and at most one request per
+    /// server. A retry can bypass the interval, not a request in flight: it
+    /// waits for that one, as every other caller does.
+    func refreshSidebar(force: Bool = false) async {
+        if let sidebarRefresh {
+            await sidebarRefresh.task.value
+            return
+        }
+        guard force || sidebarRefreshedAt.map({ $0.duration(to: .now) >= Self.sidebarRefreshInterval }) != false else { return }
+        let attempt = UUID()
+        // The catalog owns the request, so a sidebar that goes away while
+        // it's in flight doesn't cancel it for the others waiting on it.
+        let task = Task { [weak self] in
+            guard let self else { return }
+            let reporter = self.client as? any SessionActivityClient
+            async let reported = try? reporter?.sessionActivity()
+            await self.refresh()
+            let statuses = await reported
+            // A reset since it started forgets it.
+            guard self.sidebarRefresh?.id == attempt, !Task.isCancelled else { return }
+            self.sidebarActivity = statuses ?? [:]
+            self.sidebarRefreshedAt = .now
+            self.sidebarRefresh = nil
+        }
+        sidebarRefresh = (attempt, task)
+        await task.value
     }
 
     /// Loads the catalog, superseding a load in progress.

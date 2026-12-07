@@ -46,20 +46,47 @@ struct TabOverflowCount: View {
 }
 
 /// The fades at a scrolled strip's edges, opaque where nothing is hidden.
-/// Apply it as the strip's mask.
+/// Apply it as the strip's mask. A vertical list fades its top and bottom.
 struct TabStripEdgeMask: View {
     let hiddenBefore: Bool
     let hiddenAfter: Bool
     let leading: CGFloat
     let trailing: CGFloat
+    var axis: Axis = .horizontal
 
     var body: some View {
-        HStack(spacing: 0) {
-            LinearGradient(colors: [.black.opacity(hiddenBefore ? 0 : 1), .black],
-                           startPoint: .leading, endPoint: .trailing).frame(width: leading)
-            Rectangle()
-            LinearGradient(colors: [.black, .black.opacity(hiddenAfter ? 0 : 1)],
-                           startPoint: .leading, endPoint: .trailing).frame(width: trailing)
+        let start: UnitPoint = axis == .horizontal ? .leading : .top
+        let end: UnitPoint = axis == .horizontal ? .trailing : .bottom
+        let before = LinearGradient(colors: [.black.opacity(hiddenBefore ? 0 : 1), .black], startPoint: start, endPoint: end)
+        let after = LinearGradient(colors: [.black, .black.opacity(hiddenAfter ? 0 : 1)], startPoint: start, endPoint: end)
+        if axis == .horizontal {
+            HStack(spacing: 0) {
+                before.frame(width: leading)
+                Rectangle()
+                after.frame(width: trailing)
+            }
+        } else {
+            VStack(spacing: 0) {
+                before.frame(height: leading)
+                Rectangle()
+                after.frame(height: trailing)
+            }
         }
+    }
+}
+
+/// Whether a vertical list has rows scrolled out of view above or below.
+struct ListOverflow: Equatable {
+    var hiddenAbove = false
+    var hiddenBelow = false
+
+    init(hiddenAbove: Bool = false, hiddenBelow: Bool = false) {
+        self.hiddenAbove = hiddenAbove
+        self.hiddenBelow = hiddenBelow
+    }
+
+    init(visible: CGRect, contentHeight: CGFloat) {
+        hiddenAbove = visible.minY > 1
+        hiddenBelow = visible.maxY < contentHeight - 1
     }
 }

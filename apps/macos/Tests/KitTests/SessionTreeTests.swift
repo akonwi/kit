@@ -147,21 +147,16 @@ struct SessionTreeTests {
         #expect(model.parentTitle(of: model.tabs[2]) == "A")
     }
 
-    @Test func numberedShortcutsFollowVisibleRowsAndReopenClosedParents() {
+    @Test func numberedShortcutsIgnoreClosedParentsAndDoNotShiftWhenCollapsed() {
         let model = model(["b", "p1", "p2", "c"], parents: ["p1": "p", "p2": "p"], selected: "b",
                           closed: ["p"], collapsed: [])
         #expect(model.rows.map(\.id) == ["b", "p", "p1", "p2", "c"])
-        #expect(model.select(index: 2, in: .side) == nil)
-        #expect(model.selectedSession == id("p1"))
-        // A closed parent is for the caller to open.
-        #expect(model.select(index: 1, in: .side) == id("p"))
+        #expect(model.select(index: 1, in: .side) == nil)
         #expect(model.selectedSession == id("p1"))
         model.toggleCollapsed("p")
         #expect(model.rows.map(\.id) == ["b", "p", "c"])
-        #expect(model.select(index: 2, in: .side) == nil)
-        #expect(model.selectedSession == id("c"))
-        // With top tabs, the strip has no closed parents.
-        #expect(model.select(index: 1, in: .top) == nil)
+        #expect(model.select(index: 1, in: .side) == nil)
+        #expect(model.rows.map(\.id) == ["b", "p", "p1", "p2", "c"])
         #expect(model.selectedSession == id("p1"))
     }
 
@@ -207,23 +202,6 @@ struct SessionTreeTests {
         model.move("b", beside: "a", after: false)
         #expect(model.sessions == [id("b"), id("a"), id("a1")])
         #expect(model.rows.map(\.id) == ["b", "a", "a1"])
-    }
-
-    @Test func aDropLandsBesideTheSiblingFamilyUnderThePointer() {
-        let model = model(["a", "a1", "b", "c"], parents: ["a1": "a"], selected: "a")
-        let rows = model.rows
-        let drag = SessionTreeDrag()
-        // a 0–32, a1 34–66, b 74–106, c 114–146.
-        for (row, top) in zip(rows.map(\.id), [0, 34, 74, 114] as [CGFloat]) {
-            drag.frames[row] = CGRect(x: 0, y: top, width: 200, height: 32)
-        }
-        #expect(drag.resolve("c", y: 10, rows: rows) == .init(id: "a", after: false))
-        // The family spans its child, so its lower half is past the child.
-        #expect(drag.resolve("c", y: 50, rows: rows) == .init(id: "a", after: true))
-        #expect(drag.resolve("a", y: 200, rows: rows) == .init(id: "c", after: true))
-        #expect(drag.resolve("b", y: 80, rows: rows) == nil)
-        // A child only finds its own siblings.
-        #expect(drag.resolve("a1", y: 120, rows: rows) == nil)
     }
 
     @Test func collapsedFamiliesAreRestorationIntent() {

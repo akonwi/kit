@@ -27,6 +27,33 @@ import Testing
         #expect(store.error == nil)
     }
 
+    @Test func sidebarOrdersAreBoundedSoTheFileStillRestores() throws {
+        let url = temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = WindowRestorationStore(url: url)
+        let long = String(repeating: "k", count: WindowRestorationStore.maximumSidebarKeyLength)
+        // The most windows a file can hold, each with an order longer than it keeps.
+        let windows = (0..<WindowRestorationStore.maximumSessions).map { index in
+            WindowRestorationStore.Window(id: UUID(), sessions: [id("s\(index)")], selected: nil,
+                                          titles: [id("s\(index)"): String(repeating: "t", count: WindowRestorationStore.maximumTitleLength)],
+                                          sidebarOrder: ["a", long + "k", long, "a"]
+                                              + (0..<1500).map { "\(index)-\($0)-" + long.dropLast(12) })
+        }
+        for window in windows { store.update(window) }
+        let saved = store.windows.map(\.sidebarOrder)
+        // Keys over the length bound and repeats go; each window keeps up to its bound,
+        // in order, until the file's bound is spent.
+        #expect(saved[0].count == WindowRestorationStore.maximumSidebarKeysPerWindow)
+        #expect(saved[0].prefix(3) == ["a", long, "0-0-" + long.dropLast(12)])
+        #expect(saved.map(\.count).reduce(0, +) == WindowRestorationStore.maximumSidebarKeys)
+        #expect(saved[3].isEmpty)
+        let size = try #require(try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int)
+        #expect(size < 1024 * 1024)
+        let reloaded = WindowRestorationStore(url: url)
+        #expect(reloaded.error == nil)
+        #expect(reloaded.windows.map(\.sidebarOrder) == saved)
+    }
+
     @Test func sessionMovesToTheWindowThatLastShowedIt() {
         let store = WindowRestorationStore(url: temporaryURL())
         let first = UUID(), second = UUID()

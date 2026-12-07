@@ -156,20 +156,20 @@ that these gates have passed.
 
 ## Navigation
 
-Each window holds session tabs, listed in a sidebar as a tree with each session
-under the one it came from, or shown in a strip along the top; the toggle beside the tabs, or Session > Session Tabs,
-switches between them. Open windows, their tabs, and each tab's tile layout restore on launch. Without a
-saved layout, Kit shows the session launcher rather than selecting a session
-itself. Cmd+T opens the launcher in a new tab, Cmd+W closes the tab, Cmd+1–9
-select tabs by position, and Cmd+Shift+[ and ] move between them. Drag the sidebar's
-edge to resize it between 200 and 400 points; double-click the edge to reset it, or
-let go short of 120 points to hide it. Cmd+S (View > Hide Sidebar) or the toggle
-beside the traffic lights hides and shows it, and each window keeps its own. While
-it is hidden, resting on the toggle or holding Cmd alone for 0.3 seconds shows it
-over the tiles, with its tab numbers while Cmd is held. Opening a session that
-another window already shows brings that window forward. Search matches session names and paths;
-arrow keys navigate and Return opens. New session accepts a working directory,
-optional name, model, and thinking level.
+The session sidebar lists the inventory of known servers, with children under
+parents. Drag a session to move it among siblings; descendants move with it.
+Activity doesn't change the order, and new sessions follow existing siblings.
+Closing a tab leaves its session in the list. Opening a session that another
+window already shows brings that window forward. The placement toggle or
+Session > Session Tabs switches to a top strip of open tabs only.
+
+Open windows, tabs, and tile layouts restore on launch. Without a saved layout,
+Kit shows the launcher. Cmd+T opens it in a new tab; Cmd+W closes the current
+tab. Cmd+1–9 select open tabs, and Cmd+Shift+[ and ] move between them. Drag
+the sidebar edge to resize it between 200 and 400 points, double-click it to
+reset, or let go short of 120 points to hide it. Cmd+S (View > Hide Sidebar) or
+the toggle beside the traffic lights hides or shows it. While hidden, hover
+over the toggle or hold Cmd to peek; tab numbers appear while Cmd is held.
 
 Within a session, the workspace is a split tree of tiles, and each tile holds tabs
 for Agent, files, Diff, Scratchpad, and subagents. New panes open in the focused

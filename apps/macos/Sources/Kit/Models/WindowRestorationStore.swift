@@ -23,10 +23,11 @@ final class WindowRestorationStore {
         /// The sidebar's width and visibility. Windows saved before the
         /// sidebar could change have none, and start as new windows do.
         var sidebar: SessionSidebarLayout?
+        var sidebarOrder: [String] = []
 
         init(id: UUID, sessions: [SessionIdentity], selected: SessionIdentity?,
              layouts: [SessionIdentity: TileArrangement] = [:], collapsed: Set<String> = [],
-             titles: [SessionIdentity: String] = [:], sidebar: SessionSidebarLayout? = nil) {
+             titles: [SessionIdentity: String] = [:], sidebar: SessionSidebarLayout? = nil, sidebarOrder: [String] = []) {
             self.id = id
             self.sessions = sessions
             self.selected = selected
@@ -34,6 +35,7 @@ final class WindowRestorationStore {
             self.collapsed = collapsed
             self.titles = titles
             self.sidebar = sidebar
+            self.sidebarOrder = sidebarOrder
         }
 
         private struct Layout: Codable {
@@ -44,7 +46,7 @@ final class WindowRestorationStore {
             var session: SessionIdentity
             var title: String
         }
-        private enum CodingKeys: String, CodingKey { case id, sessions, selected, layouts, collapsed, titles, sidebar }
+        private enum CodingKeys: String, CodingKey { case id, sessions, selected, layouts, collapsed, titles, sidebar, sidebarOrder }
 
         init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -61,6 +63,7 @@ final class WindowRestorationStore {
             titles = Dictionary(named.map { ($0.session, $0.title) }) { first, _ in first }
             // So is the sidebar's layout.
             sidebar = try? container.decodeIfPresent(SessionSidebarLayout.self, forKey: .sidebar)
+            sidebarOrder = (try? container.decodeIfPresent([String].self, forKey: .sidebarOrder)) ?? []
         }
 
         func encode(to encoder: any Encoder) throws {
@@ -75,6 +78,7 @@ final class WindowRestorationStore {
             let named = sessions.compactMap { session in titles[session].map { Title(session: session, title: $0) } }
             if !named.isEmpty { try container.encode(named, forKey: .titles) }
             try container.encodeIfPresent(sidebar, forKey: .sidebar)
+            if !sidebarOrder.isEmpty { try container.encode(sidebarOrder, forKey: .sidebarOrder) }
         }
     }
     /// Version 1 saved one session per window, grouped by native window tabs.
@@ -90,6 +94,12 @@ final class WindowRestorationStore {
     }
     static let maximumSessions = 100
     static let maximumTitleLength = 200
+    /// Bounds on the sidebar orders saved, per window and in all, and on a
+    /// key's length, so a large catalog can't push the file past what a
+    /// launch reads. Sessions past the bound fall back to recency order.
+    static let maximumSidebarKeysPerWindow = 1000
+    static let maximumSidebarKeys = 3000
+    static let maximumSidebarKeyLength = 128
 
     private(set) var windows: [Window] = []
     private(set) var error: String?
@@ -148,6 +158,7 @@ final class WindowRestorationStore {
         var seen = Set<SessionIdentity>()
         var windowIDs = Set<UUID>()
         var count = 0
+        var sidebarKeys = 0
         return source.compactMap { window in
             guard windowIDs.insert(window.id).inserted else { return nil }
             let members = window.sessions.filter { identity in
@@ -162,8 +173,15 @@ final class WindowRestorationStore {
             let collapsed = Set(window.collapsed.filter { !$0.isEmpty }.sorted().prefix(maximumSessions))
             let titles = window.titles.filter { members.contains($0.key) && !$0.value.isEmpty }
                 .mapValues { String($0.prefix(maximumTitleLength)) }
+            var ordered = Set<String>()
+            // A key too long to keep is dropped, not cut, which would name
+            // another session.
+            let sidebarOrder = Array(window.sidebarOrder.filter { key in
+                !key.isEmpty && key.count <= maximumSidebarKeyLength && ordered.insert(key).inserted
+            }.prefix(min(maximumSidebarKeysPerWindow, maximumSidebarKeys - sidebarKeys)))
+            sidebarKeys += sidebarOrder.count
             return Window(id: window.id, sessions: members, selected: selected, layouts: layouts, collapsed: collapsed,
-                          titles: titles, sidebar: window.sidebar)
+                          titles: titles, sidebar: window.sidebar, sidebarOrder: sidebarOrder)
         }
     }
 

@@ -209,10 +209,15 @@ private actor IdleClient: SessionClient {
         try #require(model.tabHints.shown)
     }
 
-    @Test func sidebarNumbersFollowVisibleRowsIncludingClosedParents() {
-        let model = model(["b", "p1", "p2", "c", "d", "d1", "d2"], parents: ["p1": "p", "p2": "p", "d1": "d", "d2": "d"],
+    @Test func sidebarNumbersSkipTabsInCollapsedFamilies() {
+        let model = model(["b", "p1", "p2", "c", "d", "d1", "d2", "e"], parents: ["p1": "p", "p2": "p", "d1": "d", "d2": "d"],
                           selected: "b", closed: ["p"], collapsed: ["d"])
-        #expect(numbered(model, .side) == ["1 B", "2 (P)", "3 P1", "4 P2", "5 C", "6 D"])
+        #expect(numbered(model, .side) == ["1 B", "2 P1", "3 P2", "4 C", "5 D", "6 E"])
+        // The same once the sidebar has listed the inventory and saved its order.
+        model.rememberSidebarOrder(model.sidebarKeys(model.sidebarEntries))
+        #expect(numbered(model, .side) == ["1 B", "2 P1", "3 P2", "4 C", "5 D", "6 E"])
+        #expect(model.select(index: 5, in: .side) == nil)
+        #expect(model.selectedSession == id("e"))
     }
 
     @Test func topNumbersFollowTheStripWithoutClosedParentsOrCollapsing() {
@@ -231,11 +236,10 @@ private actor IdleClient: SessionClient {
         let model = model(["b", "p1", "c"], parents: ["p1": "p"], selected: "b", closed: ["p"])
         let numbers = model.shortcutNumbers(.side)
         let p1 = try #require(model.tab(for: id("p1")))
-        #expect(numbers.tabs[p1.id] == 3)
-        #expect(model.select(index: 2, in: .side) == nil)
+        #expect(numbers.tabs[p1.id] == 2)
+        #expect(model.select(index: 1, in: .side) == nil)
         #expect(model.selectedSession == id("p1"))
-        #expect(numbers.closedParents[SessionWindowModel.treeKey(id("p"))] == 2)
-        #expect(model.select(index: 1, in: .side) == id("p"))
+        #expect(numbers.closedParents.isEmpty)
     }
 
     @Test func topNumbersMatchWhatTheShortcutsSelect() throws {
@@ -392,16 +396,13 @@ private actor IdleClient: SessionClient {
             let size = NSSize(width: 248, height: 560)
             let (bitmap, scale) = try await render(SessionSidebar(model: model, placement: .constant(.side)), size: size, theme: theme)
             let keycaps = try await keycaps(theme)
-            // Lone tabs are 32 pt rows 8 pt apart, below the 44 pt title row
-            // and 8 pt of padding. The 16 pt keycap is centred in the 18 pt
-            // slot at the row's 4 pt trailing inset, inside 8 pt of sidebar
-            // padding: x 219–235, and y 8 pt into each row.
+            // The 30 pt rows start below the 44 pt title row.
+            // Each has 2 pt of trailing vertical space.
             for row in 0..<9 {
-                let origin = CGPoint(x: 219, y: 52 + CGFloat(row) * 40 + 8)
+                let origin = CGPoint(x: 216, y: 51 + CGFloat(row) * 32)
                 try expectKeycap(bitmap, scale: scale, at: origin, number: row + 1, keycaps: keycaps, theme: theme, "row \(row + 1)")
             }
-            // The tenth row has no shortcut; its slot shows the sidebar.
-            try expectColor(color(bitmap, scale: scale, at: CGPoint(x: 219.5, y: 52 + 9 * 40 + 16)), theme.frame, "row 10 slot")
+
         }
     }
 

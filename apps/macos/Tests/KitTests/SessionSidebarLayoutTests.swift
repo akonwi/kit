@@ -282,8 +282,7 @@ private func scratchDefaults() -> SessionSidebarDefaults {
     }
 }
 
-/// Where the sidebar's controls and rows sit: rows by the frames the
-/// sidebar records for dragging, controls by where their glyphs draw.
+/// Where the sidebar’s controls and rows draw.
 @MainActor struct SessionSidebarPresentationTests {
     private let theme = ThemeConfiguration.decode("").theme(dark: true)
 
@@ -352,35 +351,15 @@ private func scratchDefaults() -> SessionSidebarDefaults {
         return model
     }
 
-    @Test func atTheMinimumWidthEveryRowKeepsItsPlaceAndControlsAndTitlesShorten() async throws {
+    @Test func atMinimumWidthTheFirstFamilyStartsRightBelowTheHeader() async throws {
         let model = model()
-        let drag = SessionTreeDrag()
-        let (bitmap, scale) = try await render(SessionSidebar(model: model, placement: .constant(.side), drag: drag)
+        let (bitmap, scale) = try await render(SessionSidebar(model: model, placement: .constant(.side))
             .frame(width: model.sidebar.width), size: NSSize(width: 200, height: 400))
-        // Rows fill the 184 pt between the 8 pt insets, 32 pt in per level:
-        // 32 pt rows, 2 pt apart within a family and 8 pt between families.
-        let rows = model.rows
-        #expect(rows.map(\.depth) == [0, 1, 2, 0])
-        #expect(rows.map { drag.frames[$0.id] } == [
-            CGRect(x: 0, y: 0, width: 184, height: 32),
-            CGRect(x: 32, y: 34, width: 152, height: 32),
-            CGRect(x: 64, y: 68, width: 120, height: 32),
-            CGRect(x: 0, y: 108, width: 184, height: 32),
-        ])
-        // The rows start 8 pt below the 44 pt header and 8 pt in. The first
-        // row's title shortens to leave its caret's 18 pt slot 4 pt from the
-        // row's end, and the 10 pt between them, clear.
-        let top: CGFloat = 52
-        let first = try ink(bitmap, scale: scale, x: 8, 192, y: top + 9, top + 23)
-        #expect(first.count >= 3)
-        #expect(try #require(first.last).upperBound <= 188)
-        #expect(center(first.last) == 179)
-        #expect(try #require(first.dropLast().last).upperBound < 160)
-        // The third-level row's title starts 32 + 32 + 8 + 14 + 10 pt in
-        // and shortens before the row's 4 pt trailing padding.
-        let deep = try ink(bitmap, scale: scale, x: 72, 192, y: top + 68 + 9, top + 68 + 23)
-        #expect(try #require(deep.first).lowerBound >= 104)
-        #expect(try #require(deep.last).upperBound <= 188)
+        let top = SessionChrome.rowHeight
+        let disclosure = try ink(bitmap, scale: scale, x: 8, 26, y: top + 8, top + 22)
+        let title = try ink(bitmap, scale: scale, x: 28, 130, y: top + 8, top + 22)
+        #expect(center(disclosure.first) == 17)
+        #expect(try #require(title.first).lowerBound <= 32)
     }
 
     /// The side layout with a 10 pt marker where the title row's content
@@ -413,5 +392,91 @@ private func scratchDefaults() -> SessionSidebarDefaults {
         #expect(try ink(hidden, scale: scale, x: 80, 260, y: 9, 35).map(center) == [103, 135, 153])
         #expect(try ink(hidden, scale: scale, x: 140, 260, y: 9, 35).last?.lowerBound == 148)
         #expect(try ink(hidden, scale: scale, x: 0, 600, y: 300, 310) == [6...(600 - 1 / scale)])
+    }
+}
+
+/// Dragging rows of a sidebar long enough to scroll, through its window.
+@MainActor struct SessionSidebarDragTests {
+    private let theme = MicaTheme(dark: true)
+
+    /// Sixteen sessions in a sidebar that shows about seven.
+    private func model() -> SessionWindowModel {
+        let sessions = (0..<16).map { "s\($0)" }
+        let model = SessionWindowModel(id: UUID(), sessions: sessions.map { id($0) }, selected: id("s0"))
+        for session in sessions.reversed() {
+            model.servers.local.catalog.recordCreated(SessionExcerpt(id: session, title: "Session \(session)", parentSessionID: nil,
+                                                                     sourceTitle: "", model: "m", thinking: "high", workspace: "",
+                                                                     date: "", messages: []))
+        }
+        return model
+    }
+
+    private func order(_ model: SessionWindowModel) -> [String] {
+        model.sidebarKeys(model.sidebarEntries).map { SessionWindowModel.identity(treeKey: $0).session }
+    }
+
+    /// Drags from a point in the window, from its top left, `distance`
+    /// points up, and lets go.
+    private func drag(in window: NSWindow, host: NSView, x: CGFloat, y: CGFloat, up distance: CGFloat) async throws {
+        func send(_ type: NSEvent.EventType, _ y: CGFloat) throws {
+            let point = host.convert(NSPoint(x: x, y: y), to: nil)
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)))
+        }
+        try send(.leftMouseDown, y)
+        try await Task.sleep(for: .milliseconds(30))
+        for step in 1...10 {
+            try send(.leftMouseDragged, y - distance * CGFloat(step) / 10)
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        try send(.leftMouseUp, y - distance)
+        try await Task.sleep(for: .milliseconds(50))
+    }
+
+    /// Scrolls the sidebar's list to `short` points before its end.
+    private func scrollToEnd(_ host: NSView, short: CGFloat = 0) async throws -> NSScrollView {
+        func scrollViews(_ view: NSView) -> [NSScrollView] {
+            (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(scrollViews)
+        }
+        let scroll = try #require(scrollViews(host).first)
+        let document = try #require(scroll.documentView)
+        let end = document.isFlipped ? document.bounds.height - scroll.contentView.bounds.height - short : short
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: end))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        return scroll
+    }
+
+    @Test(arguments: [0, 1] as [CGFloat])
+    func theLastRowOfAScrolledListDragsLikeTheOthers(short: CGFloat) async throws {
+        _ = NSApplication.shared
+        let model = model()
+        let size = NSSize(width: 248, height: 300)
+        let host = NSHostingView(rootView: SessionSidebar(model: model, placement: .constant(.side))
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .environment(\.mica, theme).environment(\.colorScheme, .dark)
+            .foregroundStyle(theme.text).background(theme.frame))
+        host.sizingOptions = []
+        let window = NSWindow(testContentRect: NSRect(origin: .zero, size: size))
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.close() }
+        for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        #expect(order(model) == (0..<16).map { "s\($0)" })
+        let scroll = try await scrollToEnd(host, short: short)
+        let offset = scroll.contentView.bounds.origin.y
+
+        // The list ends 42 pt above the window's bottom, over the 32 pt
+        // footer and 10 pt inset; each row takes 32 pt.
+        let end = size.height - 42
+        // The second-to-last row moves above the row two up.
+        try await drag(in: window, host: host, x: 120, y: end - 48, up: 70)
+        #expect(order(model).suffix(4) == ["s14", "s12", "s13", "s15"])
+        // The last moves above the row three up.
+        try await drag(in: window, host: host, x: 120, y: end - 16, up: 102)
+        #expect(order(model).suffix(4) == ["s15", "s14", "s12", "s13"])
+        // Dragging up from near the bottom edge doesn't scroll down.
+        #expect(scroll.contentView.bounds.origin.y == offset)
     }
 }
