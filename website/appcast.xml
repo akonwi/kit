@@ -4,61 +4,40 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Kit for Mac</title>
     <item>
-      <title>Kit 0.28.0-beta.1</title>
-      <sparkle:version>1536.1</sparkle:version>
-      <sparkle:shortVersionString>0.28.0-beta.1</sparkle:shortVersionString>
+      <title>Kit 0.28.0</title>
+      <sparkle:version>1539</sparkle:version>
+      <sparkle:shortVersionString>0.28.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <pubDate>Mon, 07 Dec 2026 15:02:23 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.28.0-beta.1
+      <pubDate>Mon, 07 Dec 2026 18:29:53 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.28.0
 
-- **Play videos in Kit.** Click Play on a transcript clip to open it beside the conversation. Linked MP4 files open in a File tab. Supported clips use H.264 video with optional AAC audio, up to 64 MiB. With Kit Server 0.72.0-rc.1, you can attach clips to a message or ask Kit to show a clip in the transcript. Clips attached for playback aren’t sent to the model; include text or another model-readable attachment when you send a message.
-- **Follow subagent exchanges.** With Kit Server 0.72.0-rc.1, Kit can send a subagent a plain message without assigning a task. The transcript shows who sent and received each message and distinguishes messages from task requests and results.
-- **Open workspace image links.** Clicking an image file reference opens a preview in its File tab instead of treating it as text.
+- **Play videos in Kit.** Attach a clip to a message, or ask Kit to show one in the transcript. Click Play to watch it beside the conversation. Linked MP4 files open in a File tab. Supported clips use H.264 video with optional AAC audio, up to 64 MiB. Clips attached for playback aren’t sent to the model; include text or another model-readable attachment when you send a message.
+- **Follow subagent exchanges.** Kit can send a subagent a plain message without assigning a task. The transcript shows who sent and received each message and distinguishes messages from task requests and results.
+- **Open workspace image links.** Clicking an image file reference opens a preview in its File tab.
 
 ## Compatibility
 
-Requires Apple Silicon and macOS 15 or newer. This beta bundles Kit Server **0.71.0** and uses session protocol **52**. To try transcript video uploads and subagent exchanges, connect to a test server running **0.72.0-rc.1**. On a test Mac, turn on **Settings › Updates › Get beta updates** to let Kit offer the local server beta, or connect to a separate test server already running it. Don’t reopen a Kit home used by 0.72.0-rc.1 with 0.71.0.
+Requires Apple Silicon and macOS 15 or newer. This release bundles **Kit Server 0.72.0** and speaks session protocol **52**. Remote servers must also speak protocol 52; use 0.72.0 on those servers for video attachments and subagent exchanges. Kit for Mac does not update remote servers.
 
-Source commit: `6c32c9e58b82596ba105c171aa2dc2fbff78c999` · Build `1536.1`.
+## Upgrade guide
+
+Kit Server 0.72.0 updates the Kit database. Back up your Kit home before upgrading if you may need to go back. To return to 0.71.0, stop the newer server and restore your pre-upgrade Kit home before starting 0.71.0; it cannot open the upgraded database.
+
+Source commit: `f3ae3dc799f8f9c2a22be4ccac329fef53004fb9` · Build `1539`.
 
 ## Install or upgrade
 
-Download `kit_macos-v0.28.0-beta.1_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications. The Homebrew cask stays on the stable release.
+Download `kit_macos-v0.28.0_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. Use the ZIP if the in-app updater or the Homebrew cask doesn’t offer 0.28.0 yet. The cask remains on 0.27.0 at publication.
 
 If **Set up Kit** appears, it asks before restarting the local server onto the included version or replacing Homebrew’s `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
 
 ## Validation scope
 
-Targeted no-window tests replace the full macOS suite for this beta. The signed app wasn’t tested against live compatible and incompatible servers, for upgrade retention, or through the Set up Kit/Homebrew migration.]]></description>
-      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.28.0-beta.1/kit_macos-v0.28.0-beta.1_darwin_arm64.zip" length="52374235" type="application/octet-stream" sparkle:edSignature="PUif5Grjg09JYdYdb6T4GPiVMkHTFteFnJeE+r2sJKsrP3A/Tt2E42DDdaSuacBo9+bhsn5Z30BxpdpkkZKZCQ=="></enclosure>
-    </item>
-    <item>
-      <title>Kit 0.27.0</title>
-      <sparkle:version>1527</sparkle:version>
-      <sparkle:shortVersionString>0.27.0</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <pubDate>Sat, 05 Dec 2026 00:48:33 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[# Kit for macOS 0.27.0
-
-- **Take screenshots in browser tabs.** Click the camera button or choose **Tile › New Screenshot** (⇧⌘S). Click an outlined element, drag a region, or press Return for the visible area. The preview lets you copy the PNG, save it to Downloads, or add it to your draft as an attachment without sending the message. Copy and Save don’t upload it. Close the preview to discard the capture and return to browsing.
-- **Restart Kit Server when you’re ready.** The **Restart to update server** chip now appears even when automatic restart is waiting for sessions to finish. Click it to review and confirm a restart now, or let Kit wait until your sessions are idle.
-
-## Compatibility
-
-Kit for Mac requires Apple Silicon and macOS 15 or newer. This release includes Kit Server 0.71.0 and uses the same session protocol (52) as 0.26.0. Remote servers must also speak protocol 52; Kit for Mac does not update servers on other machines.
-
-Source commit: `7813232167d99855bd68fe1a9c6f2ee7684cf7e8` · Build `1527`.
-
-## Install or upgrade
-
-Download `kit_macos-v0.27.0_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. Use the ZIP if your in-app updater or the Homebrew cask doesn’t offer 0.27.0 yet. The cask remains on 0.26.0 at publication.
-
-If **Set up Kit** appears, it can restart this Mac’s server onto the included version and replace Homebrew’s `kit` formula with a `~/.local/bin/kit` link, asking before either action. To go back to the formula, remove that link and run `brew install akonwi/tap/kit`.]]></description>
-      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.27.0/kit_macos-v0.27.0_darwin_arm64.zip" length="52188327" type="application/octet-stream" sparkle:edSignature="bNutnEb5nyhfYNjCFYUemOiJejOh/K+KefC0VlnFcmvi4iANxx3dKDpF6Ys1T6plHfqV1iS1xISnXGP2AUmZBA=="></enclosure>
+Targeted no-window tests replace the full macOS suite for this release. The signed app wasn’t tested against live compatible and incompatible servers, for upgrade retention, or through the Set up Kit/Homebrew migration.]]></description>
+      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.28.0/kit_macos-v0.28.0_darwin_arm64.zip" length="52443175" type="application/octet-stream" sparkle:edSignature="E7SQIUNApWzKRfC9gj21cDjh0K4JHjbGkqcZL74U2VzbHjc3VFob0+1dl6jkSuDti+swq6Oxj2XS6cAJCQR6Cg=="></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: S2qzd1bo50AJViIE1TZ95PIPcYgdnGACLLNIQQiurunL7e2a17zMyzicd9vbU2q8VRAMO42ik9U+opSPptniCw==
-length: 5491
+edSignature: cNahEAw9KIVdZsX/t22m3qYTyriZqxbA0249xQfvSaAqErVy/wJ/dhg0PYiKdyCJKm09NF8tyt+onIS9dnvPDA==
+length: 3251
 -->
