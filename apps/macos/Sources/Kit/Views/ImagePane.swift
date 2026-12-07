@@ -549,22 +549,13 @@ struct ImageCanvas: NSViewRepresentable {
     /// Whether the overlay takes the pointer; otherwise clicks and drags
     /// reach the image beneath it.
     var overlayTakesPointer: @MainActor () -> Bool = { false }
+    /// Use a mouse's vertical wheel to zoom instead of pan.
+    var wheelZooms = false
 
     func makeCoordinator() -> Coordinator { Coordinator(zoom: zoom) }
 
-    func makeNSView(context: Context) -> NSScrollView {
-        let scroll = ImageScrollView()
-        scroll.contentView = CenteringClipView()
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.hasHorizontalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
-        scroll.allowsMagnification = true
-        scroll.minMagnification = ImageZoom.range.lowerBound
-        scroll.maxMagnification = ImageZoom.range.upperBound
-        let document = ImageDocumentView(frame: CGRect(origin: .zero, size: size))
-        scroll.documentView = document
+    func makeNSView(context: Context) -> ImageScrollView {
+        let scroll = ImageScrollView(size: size)
         scroll.onResize = { [weak coordinator = context.coordinator] in coordinator?.refit() }
         context.coordinator.scroll = scroll
         NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.magnified),
@@ -572,7 +563,8 @@ struct ImageCanvas: NSViewRepresentable {
         return scroll
     }
 
-    func updateNSView(_ scroll: NSScrollView, context: Context) {
+    func updateNSView(_ scroll: ImageScrollView, context: Context) {
+        scroll.onWheelZoom = wheelZooms ? { [weak coordinator = context.coordinator] in coordinator?.magnified() } : nil
         scroll.useKitScrollers(theme)
         guard let document = scroll.documentView as? ImageDocumentView else { return }
         document.image = image
@@ -640,12 +632,58 @@ final class ImageOverlayHost: NSHostingView<AnyView> {
     }
 }
 
-/// Reports size changes so a fitted image follows the pane.
-private final class ImageScrollView: NSScrollView {
+/// Reports size changes for Fit and optionally magnifies on mouse-wheel input.
+final class ImageScrollView: NSScrollView {
+    private static let wheelZoomFactor: CGFloat = 1.2
     var onResize: (() -> Void)?
+    var onWheelZoom: (() -> Void)?
+
+    init(size: CGSize) {
+        super.init(frame: .zero)
+        contentView = CenteringClipView()
+        drawsBackground = false
+        hasVerticalScroller = true
+        hasHorizontalScroller = true
+        autohidesScrollers = true
+        scrollerStyle = .overlay
+        allowsMagnification = true
+        minMagnification = ImageZoom.range.lowerBound
+        maxMagnification = ImageZoom.range.upperBound
+        documentView = ImageDocumentView(frame: CGRect(origin: .zero, size: size))
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         onResize?()
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        if zoomForWheel(vertical: event.scrollingDeltaY, horizontal: event.scrollingDeltaX,
+                        precise: event.hasPreciseScrollingDeltas, phase: event.phase.union(event.momentumPhase),
+                        shifted: event.modifierFlags.contains(.shift), inverted: event.isDirectionInvertedFromDevice,
+                        at: event.locationInWindow) { return }
+        super.scrollWheel(with: event)
+    }
+
+    /// Returns whether this scroll belongs to wheel zoom. Trackpad and
+    /// horizontal scrolls keep their native panning behavior.
+    func zoomForWheel(vertical: CGFloat, horizontal: CGFloat = 0, precise: Bool = false, phase: NSEvent.Phase = [],
+                      shifted: Bool = false, inverted: Bool = false, at windowPoint: CGPoint) -> Bool {
+        guard let onWheelZoom, !precise, phase.isEmpty, !shifted, horizontal == 0, vertical != 0 else { return false }
+        // Undo natural scrolling's inversion so the physical wheel direction
+        // always determines zoom direction.
+        let zoomIn = (vertical > 0) != inverted
+        let factor = Self.wheelZoomFactor
+        let wanted = zoomIn ? magnification * factor : magnification / factor
+        let scale = min(max(wanted, minMagnification), maxMagnification)
+        if scale != magnification {
+            setMagnification(scale, centeredAt: contentView.convert(windowPoint, from: nil))
+            onWheelZoom()
+        }
+        // At a zoom limit a wheel tick still belongs to zoom, not pan.
+        return true
     }
 }
 

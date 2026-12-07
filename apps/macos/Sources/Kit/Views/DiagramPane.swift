@@ -41,7 +41,8 @@ struct DiagramPane: View {
                     if let image {
                         ImageCanvas(image: image, size: picture.size, zoom: zoom, checker: (theme.raised, theme.raised),
                                     smoothsEnlarged: true, overlay: annotationLayer(picture),
-                                    overlayTakesPointer: { [annotator] in annotator.annotating })
+                                    overlayTakesPointer: { [annotator] in annotator.annotating },
+                                    wheelZooms: workspace.isVisible(pane))
                     }
                 }
                 .accessibilityElement(children: .ignore)

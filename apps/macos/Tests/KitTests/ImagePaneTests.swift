@@ -65,6 +65,68 @@ struct ImagePaneTests {
         #expect(zoom.fitted)
     }
 
+    @Test func wheelZoomKeepsThePointUnderThePointerAndUpdatesFit() throws {
+        let scroll = wheelCanvas()
+        let zoom = ImageZoom()
+        let coordinator = ImageCanvas.Coordinator(zoom: zoom)
+        coordinator.scroll = scroll
+        scroll.onWheelZoom = coordinator.magnified
+        scroll.contentView.scroll(to: CGPoint(x: 300, y: 400))
+        let pointer = CGPoint(x: 160, y: 130)
+        let document = try #require(scroll.documentView)
+        let anchor = document.convert(pointer, from: nil)
+
+        #expect(scroll.zoomForWheel(vertical: 1, at: pointer))
+        #expect(abs(scroll.magnification - 1.2) < 0.001)
+        #expect(!zoom.fitted)
+        #expect(zoom.scale == scroll.magnification)
+        #expect(zoom.request == 0) // No command to reapply the zoom around the pane center.
+        let anchored = document.convert(anchor, to: nil)
+        #expect(abs(anchored.x - pointer.x) < 1)
+        #expect(abs(anchored.y - pointer.y) < 1)
+
+        #expect(scroll.zoomForWheel(vertical: -1, at: pointer))
+        #expect(abs(scroll.magnification - 1) < 0.001)
+        #expect(scroll.zoomForWheel(vertical: -1, inverted: true, at: pointer))
+        #expect(abs(scroll.magnification - 1.2) < 0.001)
+    }
+
+    @Test func wheelZoomClampsAndDoesNotPanAtEitherLimit() {
+        let scroll = wheelCanvas()
+        var changes = 0
+        scroll.onWheelZoom = { changes += 1 }
+        for (start, direction, limit) in [(CGFloat(15), CGFloat(1), scroll.maxMagnification),
+                                           (0.055, -1, scroll.minMagnification)] {
+            scroll.magnification = start
+            #expect(scroll.zoomForWheel(vertical: direction, at: .zero))
+            #expect(scroll.magnification == limit)
+            let bounds = scroll.contentView.bounds
+            #expect(scroll.zoomForWheel(vertical: direction, at: .zero))
+            #expect(scroll.contentView.bounds == bounds)
+        }
+        #expect(changes == 2)
+    }
+
+    @Test func wheelZoomDeclinesInputThatShouldPan() {
+        let scroll = wheelCanvas()
+        #expect(!scroll.zoomForWheel(vertical: 1, at: .zero))
+        scroll.onWheelZoom = { Issue.record("Unexpected wheel zoom") }
+        #expect(!scroll.zoomForWheel(vertical: 1, precise: true, at: .zero))
+        #expect(!scroll.zoomForWheel(vertical: 1, phase: .changed, at: .zero))
+        #expect(!scroll.zoomForWheel(vertical: 0, horizontal: 1, at: .zero))
+        #expect(!scroll.zoomForWheel(vertical: 0, at: .zero))
+        #expect(!scroll.zoomForWheel(vertical: 1, shifted: true, at: .zero))
+        scroll.onWheelZoom = nil
+        #expect(!scroll.zoomForWheel(vertical: 1, at: .zero))
+        #expect(scroll.magnification == 1)
+    }
+
+    private func wheelCanvas() -> ImageScrollView {
+        let scroll = ImageScrollView(size: CGSize(width: 2_000, height: 2_000))
+        scroll.frame = CGRect(x: 30, y: 20, width: 400, height: 300)
+        return scroll
+    }
+
     @Test func decodesThePixelSizeAndRejectsData() throws {
         let context = try #require(CGContext(data: nil, width: 30, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
                                              space: CGColorSpaceCreateDeviceRGB(),
