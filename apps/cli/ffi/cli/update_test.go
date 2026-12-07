@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -288,16 +289,78 @@ func TestUpdateWhenUpToDateStillOffersToRestartAnOlderServer(t *testing.T) {
 	}
 }
 
-func TestUpdateDeclinedOrUnattendedDoesNotInstall(t *testing.T) {
+func TestUpdateWithRedirectedStdin(t *testing.T) {
+	for _, source := range []string{"null device", "pipe"} {
+		t.Run(source, func(t *testing.T) {
+			t.Setenv("KIT_HOME", t.TempDir())
+			var stdin *os.File
+			var err error
+			if source == "null device" {
+				stdin, err = os.Open(os.DevNull)
+			} else {
+				var writer *os.File
+				stdin, writer, err = os.Pipe()
+				if err == nil {
+					_ = writer.Close() // deliver EOF without writing any input
+				}
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stdin.Close()
+
+			// Use the real standard-input wiring with a fixture release and
+			// fake installation and server effects.
+			originalStdin := os.Stdin
+			os.Stdin = stdin
+			defer func() { os.Stdin = originalStdin }()
+			streams := defaultUpdater()
+
+			for _, yes := range []bool{false, true} {
+				args := []string{"update"}
+				wantCode := 2
+				wantStderr := "kit: kit update asks before installing; run it in a terminal or pass --yes\n"
+				if yes {
+					args = append(args, "--yes")
+					wantCode, wantStderr = 0, ""
+				}
+				fake := &fakeUpdate{latest: release049}
+				u := fake.updater("0.48.0", "", false)
+				u.stdin, u.interactive = streams.stdin, streams.interactive
+				var stdout, stderr bytes.Buffer
+				code := executeCommand(t.Context(), args, &stdout, &stderr, commandDependencies{update: u.run})
+				if code != wantCode || stderr.String() != wantStderr || fake.installed != yes {
+					t.Errorf("%v: exit %d, installed %v, stderr %q, stdout %q; want exit %d, installed %v, stderr %q",
+						args, code, fake.installed, stderr.String(), stdout.String(), wantCode, yes, wantStderr)
+				}
+				if strings.Contains(stdout.String(), "[Y/n]") {
+					t.Errorf("%v: unexpected interactive prompt in %q", args, stdout.String())
+				}
+			}
+		})
+	}
+}
+
+func TestUpdateRedirectedStdoutDoesNotRedrawProgress(t *testing.T) {
+	stdout, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stdout.Close()
+	originalStdout := os.Stdout
+	os.Stdout = stdout
+	defer func() { os.Stdout = originalStdout }()
+
+	if defaultUpdater().progressLine {
+		t.Fatal("the null device cannot redraw progress")
+	}
+}
+
+func TestUpdateDeclinedDoesNotInstall(t *testing.T) {
 	fake := &fakeUpdate{latest: release049}
 	var stdout, stderr bytes.Buffer
 	if code := fake.updater("0.48.0", "n\n", true).run(context.Background(), updateOptions{}, &stdout, &stderr); code != 0 || fake.installed {
 		t.Fatalf("declined: exit %d, installed %v", code, fake.installed)
-	}
-	stdout.Reset()
-	code := fake.updater("0.48.0", "", false).run(context.Background(), updateOptions{}, &stdout, &stderr)
-	if code != 2 || fake.installed || stderr.String() != "kit: kit update asks before installing; run it in a terminal or pass --yes\n" {
-		t.Fatalf("unattended: exit %d, installed %v, stderr %q", code, fake.installed, stderr.String())
 	}
 }
 

@@ -57,6 +57,11 @@ older page leaves its releases out of the notes.
   GitHub reports for it, and the extracted executable must report the expected
   version, before it atomically replaces the old one in its directory.
 
+When an update is available and stdin is not a terminal, `kit update` refuses
+to install without `--yes`. It exits with status 2 and prints
+`kit: kit update asks before installing; run it in a terminal or pass --yes`
+to stderr.
+
 After installing, `kit update` offers to restart the local server when it runs
 an older version. It says how many sessions are working or waiting on the user,
 because a restart interrupts them, and restarts only when the user agrees.

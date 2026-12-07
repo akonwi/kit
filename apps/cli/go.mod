@@ -7,6 +7,7 @@ replace github.com/akonwi/kit => ../..
 require (
 	github.com/akonwi/kit v0.0.0
 	github.com/gofrs/flock v0.13.1
+	github.com/mattn/go-isatty v0.0.24
 	github.com/rockorager/go-uucode v1.2.2
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	github.com/spf13/cobra v1.10.2
@@ -26,7 +27,6 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
-	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mattn/go-pointer v0.0.1 // indirect
 	github.com/modelcontextprotocol/go-sdk v1.9.0 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
