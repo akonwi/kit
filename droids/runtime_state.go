@@ -502,6 +502,11 @@ func inputToMessage(input Input) (UserMessage, error) {
 	content := make([]InputContent, 0, len(input.Content))
 	for _, block := range input.Content {
 		switch value := block.(type) {
+		case DisplayAttachmentInput:
+			if err := validateDisplayAttachment(value); err != nil {
+				return UserMessage{}, err
+			}
+			content = append(content, value)
 		case TextInput:
 			if value.Text == "" {
 				return UserMessage{}, fmt.Errorf("droids: prompt text is empty")
@@ -534,6 +539,9 @@ func inputToMessage(input Input) (UserMessage, error) {
 			return UserMessage{}, fmt.Errorf("droids: unsupported input content %T", block)
 		}
 	}
+	if len(modelInputContent(content)) == 0 {
+		return UserMessage{}, fmt.Errorf("droids: model-visible prompt content is required")
+	}
 	return UserMessage{Content: content, Timestamp: time.Now().UnixMilli()}, nil
 }
 
@@ -541,6 +549,11 @@ func inputToWire(content []InputContent) ([]wireInputContent, error) {
 	out := make([]wireInputContent, 0, len(content))
 	for _, block := range content {
 		switch value := block.(type) {
+		case DisplayAttachmentInput:
+			if err := validateDisplayAttachment(value); err != nil {
+				return nil, err
+			}
+			out = append(out, wireInputContent{Type: "text", AttachmentID: value.AttachmentID, Filename: value.Filename, MediaType: value.MediaType})
 		case TextInput:
 			if value.Text == "" {
 				return nil, fmt.Errorf("droids: input text is empty")
@@ -575,7 +588,15 @@ func inputFromWire(content []wireInputContent) ([]InputContent, error) {
 	for _, block := range content {
 		switch block.Type {
 		case "text":
-			out = append(out, TextInput{Text: block.Text, AttachmentID: block.AttachmentID, Filename: block.Filename, MediaType: block.MediaType})
+			if block.Text != "" || block.AttachmentID == "" || block.MediaType == "" {
+				out = append(out, TextInput{Text: block.Text, AttachmentID: block.AttachmentID, Filename: block.Filename, MediaType: block.MediaType})
+				continue
+			}
+			value := DisplayAttachmentInput{AttachmentID: block.AttachmentID, Filename: block.Filename, MediaType: block.MediaType}
+			if err := validateDisplayAttachment(value); err != nil {
+				return nil, err
+			}
+			out = append(out, value)
 		case "annotations":
 			value := AnnotationInput{SubmissionID: block.SubmissionID, Text: block.Text, Annotations: append([]SubmittedAnnotation(nil), block.Annotations...)}
 			if err := validateAnnotationInput(value); err != nil {

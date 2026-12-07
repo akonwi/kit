@@ -55,6 +55,33 @@ struct FileDownloadTests {
         FileManager.default.temporaryDirectory.appendingPathComponent("kit-download-test-" + UUID().uuidString)
     }
 
+    @Test func aVideoChangedDuringDownloadIsNotPlayed() async throws {
+        let path = "clip.mp4"
+        let server = try await Server([
+            Self.response(headers: Self.identity(path: path), body: "test bytes"),
+            Self.response(headers: Self.identity(revision: Self.changed, path: path), length: 10),
+        ])
+        let client = try server.client()
+        await #expect(throws: FileDownloadError.response(409)) {
+            try await VideoPlaybackFile.download(.workspace(id: Self.workspace, path: path), session: Self.session, client: client)
+        }
+        #expect(server.http.requests.count == 2)
+        #expect(server.http.requests.first?.contains("path=clip.mp4 ") == true)
+        #expect(server.http.requests.last?.hasPrefix("HEAD ") == true)
+    }
+
+    @Test func aRejectedVideoReleasesItsStagedCopy() async throws {
+        let location = Mutex<URL?>(nil)
+        await #expect(throws: VideoPlaybackFile.Failure.unsupported) {
+            try await VideoPlaybackFile.prepare { destination in
+                location.withLock { $0 = destination }
+                try Data("not a movie".utf8).write(to: destination)
+            }
+        }
+        let url = try #require(location.withLock { $0 })
+        #expect(!FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path))
+    }
+
     @Test func downloadsAWholeFileAndChecksItsIdentity() async throws {
         let server = try await Server([Self.response(headers: Self.identity(), body: "0123456789")])
         let destination = Self.destination()

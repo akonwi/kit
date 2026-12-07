@@ -34,6 +34,7 @@ use kit/tui/text_notes
 use kit/tui/toast
 use kit/tui/transcript
 use kit/tui/turn_follower
+use kit/tui/workspace
 use go:os
 use go:path/filepath
 use go:strings
@@ -3387,6 +3388,7 @@ impl Controller {
             transcript::Attachment{
               id: item.id,
               image: item.is_image(),
+              video: item.media_type == "video/mp4",
               filename: item.filename,
             },
           )
@@ -4111,9 +4113,41 @@ impl Controller {
     }
   }
 
+  fn mut open_video_file(tab: workspace::Tab, open: Bool) {
+    match self.lifetime {
+      lifetime => {
+        match self.session {
+          session => {
+            let ctx = lifetime.Context
+            let dispatch = self.host.dispatch
+            let input = protocol::DownloadFileInput{
+              WorkspaceID: tab.workspace_id,
+              Path: tab.path,
+              HasWorkspace: tab.kind == workspace::Kind::file,
+            }
+            async::start(fn() {
+              let saved = filedownload::SaveVideo(ctx, session, input)
+              let _ = dispatch(fn() {
+                if self.active {
+                  self.finish_media_download(saved, true, open)
+                }
+              })
+            })
+          },
+          _ => (),
+        }
+      },
+      _ => (),
+    }
+  }
+
   // Opens an image in the system's default application from a private
   // temporary copy.
   fn mut open_image(attachment_id: Str) {
+    self.open_attachment(attachment_id, false, true)
+  }
+
+  fn mut open_attachment(attachment_id: Str, video: Bool, open: Bool) {
     match self.lifetime {
       lifetime => {
         match self.session {
@@ -4121,7 +4155,11 @@ impl Controller {
             let ctx = lifetime.Context
             let dispatch = self.host.dispatch
             async::start(fn() {
-              let saved = match attachmentbridge::Open(session, ctx, attachment_id) {
+              let download = match video {
+                true => attachmentbridge::OpenVideo(session, ctx, attachment_id),
+                false => attachmentbridge::Open(session, ctx, attachment_id),
+              }
+              let saved = match download {
                 ok(download) => {
                   let path = image_preview::materialize(download)
                   let _ = download.Content.Close()
@@ -4131,23 +4169,7 @@ impl Controller {
               }
               let _ = dispatch(fn() {
                 if self.active {
-                  let opened = match saved {
-                    ok(path) => (self.host.open_url)(path),
-                    err(failure) => Result::err(failure),
-                  }
-                  match opened {
-                    err(failure) => {
-                      if not self.absorbs(failure) {
-                        (self.host.toast)(
-                          "Could not open image",
-                          failure.error(),
-                          toast::Variant::error,
-                          false,
-                        )
-                      }
-                    },
-                    ok(_) => (),
-                  }
+                  self.finish_media_download(saved, video, open)
                 }
               })
             })
@@ -4156,6 +4178,36 @@ impl Controller {
         }
       },
       _ => (),
+    }
+  }
+
+  private fn mut finish_media_download(saved: Str!Error, video: Bool, open: Bool) {
+    let opened: Void!Error = match saved {
+      ok(path) => {
+        if open {
+          (self.host.open_url)(path)
+        } else {
+          (self.host.toast)("Video downloaded", path, toast::Variant::info, false)
+          Result::ok(())
+        }
+      },
+      err(failure) => Result::err(failure),
+    }
+    match opened {
+      err(failure) => {
+        if not self.absorbs(failure) {
+          (self.host.toast)(
+            match video {
+              true => "Could not open or download video",
+              false => "Could not open image",
+            },
+            failure.error(),
+            toast::Variant::error,
+            false,
+          )
+        }
+      },
+      ok(_) => (),
     }
   }
 }
@@ -4199,7 +4251,11 @@ private fn upload(session: &mut api::Session, ctx: context::Context, path: Str) 
   match os::Open(path) {
     ok(file) => {
       let timeout = contextbridge::WithTimeout(ctx, Int64::from(attachments::upload_timeout))
-      let result = session.UploadAttachment(timeout.Context, filepath::Base(path), file)
+      let filename = filepath::Base(path)
+      let result = match strings::ToLower(filepath::Ext(filename)) == ".mp4" {
+        true => attachmentbridge::UploadVideo(session, timeout.Context, filename, file),
+        false => session.UploadAttachment(timeout.Context, filename, file),
+      }
       timeout.Cancel()
       let _ = file.Close()
       result

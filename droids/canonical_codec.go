@@ -189,6 +189,11 @@ func contentToWire[T any](content []T) ([]wireContent, error) {
 	out := make([]wireContent, 0, len(content))
 	for _, block := range content {
 		switch value := any(block).(type) {
+		case DisplayAttachmentInput:
+			if err := validateDisplayAttachment(value); err != nil {
+				return nil, err
+			}
+			out = append(out, wireContent{Type: "text", AttachmentID: value.AttachmentID, Filename: value.Filename, MediaType: value.MediaType})
 		case TextInput:
 			out = append(out, wireContent{Type: "text", Text: value.Text, AttachmentID: value.AttachmentID, Filename: value.Filename, MediaType: value.MediaType})
 		case AnnotationInput:
@@ -239,7 +244,15 @@ func inputContentFromWire(content []wireContent) ([]InputContent, error) {
 	for _, block := range content {
 		switch block.Type {
 		case "text":
-			out = append(out, TextInput{Text: block.Text, AttachmentID: block.AttachmentID, Filename: block.Filename, MediaType: block.MediaType})
+			if block.Text != "" || block.AttachmentID == "" || block.MediaType == "" {
+				out = append(out, TextInput{Text: block.Text, AttachmentID: block.AttachmentID, Filename: block.Filename, MediaType: block.MediaType})
+				continue
+			}
+			value := DisplayAttachmentInput{AttachmentID: block.AttachmentID, Filename: block.Filename, MediaType: block.MediaType}
+			if err := validateDisplayAttachment(value); err != nil {
+				return nil, err
+			}
+			out = append(out, value)
 		case "annotations":
 			value := AnnotationInput{SubmissionID: block.SubmissionID, Text: block.Text, Annotations: append([]SubmittedAnnotation(nil), block.Annotations...)}
 			if err := validateAnnotationInput(value); err != nil {

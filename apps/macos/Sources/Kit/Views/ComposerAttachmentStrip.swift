@@ -19,6 +19,9 @@ struct ComposerAttachmentStrip: View {
                                 Button { uploads.remove(item.id) } label: { IconView(.x, size: 10) }
                                     .accessibilityLabel("Remove \(item.filename)")
                             }
+                            if item.isVideo {
+                                Text("Only you can view this video").foregroundStyle(theme.muted)
+                            }
                             if item.isImage, let model = state.imageRejectingModel {
                                 Text("Not supported by \(model)").foregroundStyle(theme.warning)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -29,7 +32,7 @@ struct ComposerAttachmentStrip: View {
                             }
                             if let error = item.error {
                                 Text(error).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
-                                if item.data != nil, let client = state.composerClient {
+                                if item.canRetry, let client = state.composerClient {
                                     Button("Retry upload") { uploads.retry(item.id, client: client, session: state.selectedID) }
                                 }
                             }

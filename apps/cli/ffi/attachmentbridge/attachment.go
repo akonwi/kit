@@ -39,6 +39,18 @@ func Open(session *kit.Session, ctx context.Context, attachmentID string) (Downl
 	return Download{Info: info, Content: content}, nil
 }
 
+// UploadVideo stores a display-only MP4 with the common staged-file metadata shape.
+func UploadVideo(session *kit.Session, ctx context.Context, filename string, reader io.Reader) (protocol.AttachmentInfo, error) {
+	info, err := session.UploadVideo(ctx, filename, reader)
+	return protocol.AttachmentInfo(info), err
+}
+
+// OpenVideo starts a verified video download from the separate video store.
+func OpenVideo(session *kit.Session, ctx context.Context, attachmentID string) (Download, error) {
+	info, content, err := session.OpenVideo(ctx, attachmentID)
+	return Download{Info: protocol.AttachmentInfo(info), Content: content}, err
+}
+
 // Bytes is the attachment's stored size.
 func (d Download) Bytes() int {
 	return int(d.Info.Size)

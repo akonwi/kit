@@ -140,8 +140,8 @@ struct AttachmentStrip: View {
             .accessibilityLabel(item.error == nil ? item.filename : "\(item.filename), didn’t upload")
         } else {
             FileChip(name: item.filename, detail: item.error != nil
-                ? (item.data != nil ? .failed { composer.retryUpload(item.id) } : .text(item.error ?? ""))
-                : item.busy ? .uploading : .text(item.data.map { ByteCountFormatter.string(fromByteCount: Int64($0.count), countStyle: .file) } ?? ""))
+                ? (item.canRetry ? .failed { composer.retryUpload(item.id) } : .text(item.error ?? ""))
+                : item.busy ? .uploading : item.isVideo ? .text("Not sent to the model") : .text(item.data.map { ByteCountFormatter.string(fromByteCount: Int64($0.count), countStyle: .file) } ?? ""))
         }
     }
 }

@@ -369,6 +369,7 @@ fn media_type(path: Str) Str? {
                     "image/jpeg",
                     "image/gif",
                     "image/webp",
+                    "video/mp4",
                   ]
                   match bytes.size() > 0 and includes(supported, detected) {
                     true => Maybe::new(detected),

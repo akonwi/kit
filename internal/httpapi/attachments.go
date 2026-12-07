@@ -37,6 +37,15 @@ var (
 		ID: "uploadAttachment", Tag: "attachments", Method: http.MethodPost, Path: "/v1/sessions/{sessionID}/attachments", Success: http.StatusCreated,
 		Errors: attachmentErrors(), RequestMediaType: "multipart/form-data",
 	}
+	UploadVideo = Operation[SessionPath, AttachmentUpload, protocol.VideoInfo]{
+		ID: "uploadVideo", Tag: "attachments", Method: http.MethodPost, Path: "/v1/sessions/{sessionID}/videos", Success: http.StatusCreated,
+		Errors: attachmentErrors(), RequestMediaType: "multipart/form-data",
+	}
+	ReadVideo = Operation[AttachmentPath, NoBody, AttachmentContent]{
+		ID: "readVideo", Tag: "attachments", Method: http.MethodGet, Path: "/v1/sessions/{sessionID}/videos/{attachmentID}", Success: http.StatusOK,
+		Errors: attachmentErrors(), ResponseMediaTypes: []string{"video/mp4"},
+	}
+
 	ResolveAttachments = Operation[SessionPath, protocol.AttachmentResolutionInput, protocol.AttachmentResolution]{
 		ID: "resolveAttachments", Tag: "attachments", Method: http.MethodPost, Path: "/v1/sessions/{sessionID}/attachments/resolve", Success: http.StatusOK, Errors: attachmentErrors(),
 	}

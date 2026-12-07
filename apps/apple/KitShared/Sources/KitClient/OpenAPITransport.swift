@@ -126,6 +126,22 @@ public final class TransportFailures: Sendable {
         action.withLock { $0 }?(failure)
     }
 
+    public static func upload(_ session: URLSession, _ request: URLRequest, file: URL,
+                              reporting failures: TransportFailures?) async throws -> (Data, URLResponse) {
+        let result: (Data, URLResponse)
+        do { result = try await session.upload(for: request, fromFile: file) }
+        catch {
+            if !isCancellation(error) { failures?.report(.unreachable) }
+            throw error
+        }
+        switch (result.1 as? HTTPURLResponse)?.statusCode {
+        case 401: failures?.report(.refused)
+        case 409, 421: failures?.report(.changed)
+        default: break
+        }
+        return result
+    }
+
     /// Sends a request, reporting a failure to `failures`. Cancellation is
     /// not a failure.
     public static func bytes(_ session: URLSession, _ request: URLRequest,

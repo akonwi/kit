@@ -795,7 +795,12 @@ private fn user_entry(
       }
       for attachment in message.attachments {
         if not attachment.image and attachment.id != "" {
-          body.push(attachment_label(colors, attachment))
+          body.push(
+            match attachment.video.or(false) {
+              true => video_label(colors, images, attachment, true),
+              false => attachment_label(colors, attachment),
+            },
+          )
         }
       }
       if message.annotations.size() > 0 {
@@ -1053,6 +1058,49 @@ private fn attachment_label(colors: theme::Theme, attachment: transcript::Attach
   layout::line(
     "{attachments::glyph} {attachment.filename}",
     ui::text_style(foreground: colors.primary_text, background: colors.user_fill),
+  )
+}
+
+// Terminal playback is delegated to the default app. Download keeps a local copy.
+private fn video_label(
+  colors: theme::Theme,
+  images: image_gallery::Images,
+  attachment: transcript::Attachment,
+  user: Bool,
+) cui::View {
+  let id = attachment.id
+  let background = match user {
+    true => colors.user_fill,
+    false => colors.background,
+  }
+  let button = fn(title: Str, open: Bool) cui::View {
+    cui::box(
+      [
+        layout::line(title, ui::text_style(foreground: colors.primary_text, background: background)),
+      ],
+      styles: ui::style(flex_shrink: 0.0),
+      on_mouse: fn(received: &mut cooper::MouseEvent, ctx: cui::Context) {
+        if received.event_type == cooper::MouseEventType::up and received.button == cooper::MouseButton::left {
+          match images.video {
+            action => action(id, open),
+            _ => (),
+          }
+          received.prevent_default()
+        }
+      },
+    )
+  }
+  cui::box(
+    [
+      layout::line(
+        "▶ {attachment.filename}  ",
+        ui::text_style(foreground: colors.foreground, background: background),
+      ),
+      button("[Open]", true),
+      layout::line(" ", ui::text_style(background: background)),
+      button("[Download]", false),
+    ],
+    styles: ui::style(flex_direction: ui::FlexDirection::row, flex_shrink: 0.0),
   )
 }
 
@@ -1707,6 +1755,38 @@ fn work_view(
 ) cui::View {
   let live = work_is_live(work, run, last)
   let shown = shown_images(run)
+  let videos = &mut List::new<cui::View>()
+  let colors = themes.current()
+  for tool in run.tools {
+    if tool.tool_name == "show_video" and tool.tool_state == transcript::ToolState::completed {
+      for attachment in tool.attachments {
+        if attachment.video.or(false) {
+          videos.push(video_label(colors, images, attachment, false))
+        }
+      }
+    }
+  }
+  if videos.size() > 0 {
+    let body = &mut List::new<cui::View>()
+    body.push(work_with_images(themes, images, work, run, live, comments, shown))
+    for video in videos.* {
+      body.push(video)
+    }
+    cui::box(body.*, styles: ui::style(flex_direction: ui::FlexDirection::column))
+  } else {
+    work_with_images(themes, images, work, run, live, comments, shown)
+  }
+}
+
+private fn work_with_images(
+  themes: theme::Context,
+  images: image_gallery::Images,
+  work: Work,
+  run: transcript::Work,
+  live: Bool,
+  comments: Comments?,
+  shown: [toolpresentation::ShownImage],
+) cui::View {
   match shown.size() == 0 {
     true => work_activity(themes, work, run, live, comments: comments),
     false => {

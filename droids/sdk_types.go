@@ -26,6 +26,16 @@ type TextInput struct {
 
 func (TextInput) isInputContent() {}
 
+// DisplayAttachmentInput retains an attachment reference in the conversation without
+// including it in requests, context measurement, or compaction summaries.
+type DisplayAttachmentInput struct {
+	AttachmentID string
+	Filename     string
+	MediaType    string
+}
+
+func (DisplayAttachmentInput) isInputContent() {}
+
 // AnnotationInput is one canonical model-facing annotation bundle plus the
 // immutable structured snapshots retained with the user message.
 type AnnotationInput struct {

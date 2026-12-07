@@ -3,6 +3,8 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
+
 	"encoding/json"
 	"errors"
 	"image"
@@ -21,6 +23,7 @@ import (
 	protocol "github.com/akonwi/kit/api/contract"
 	"github.com/akonwi/kit/internal/attachment"
 	"github.com/akonwi/kit/internal/localimage"
+	kitsession "github.com/akonwi/kit/internal/session"
 )
 
 type recordingAttachmentService struct {
@@ -271,5 +274,82 @@ func TestAttachmentRoutesServeAShownImageLargerThanAModelImage(t *testing.T) {
 	}
 	if got := response.Header().Get("Content-Disposition"); got != `inline; filename*=utf-8''Explore%20%C2%B7%20shell%20commands%402x.png` {
 		t.Fatalf("Content-Disposition = %q", got)
+	}
+}
+
+// Protocol 52 clients see the existing file arm, while the legacy attachment
+// endpoints still report the ID missing rather than serving an unknown MIME.
+func TestVideoUsesLegacyFileArmAndSeparateRoutes(t *testing.T) {
+	legacy, err := attachment.NewFilesystem(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	videos, err := attachment.NewVideoFilesystem(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	registerAttachmentRoutes(mux, storeAttachmentService{legacy})
+	registerVideoRoutes(mux, storeAttachmentService{videos})
+	box := func(kind string, parts ...[]byte) []byte {
+		body := bytes.Join(parts, nil)
+		header := []byte{0, 0, 0, 0, kind[0], kind[1], kind[2], kind[3]}
+		binary.BigEndian.PutUint32(header, uint32(8+len(body)))
+		return append(header, body...)
+	}
+	sample := box("avc1", make([]byte, 86))
+	track := box("trak", box("mdia", box("minf", box("stbl", box("stsd", []byte{0, 0, 0, 0, 0, 0, 0, 1}, sample)))))
+	clip := bytes.Join([][]byte{box("ftyp", []byte("mp42\x00\x00\x00\x00mp42")), box("moov", track), box("mdat", []byte{0})}, nil)
+	const session = "/v1/sessions/session_one"
+	var multipartBody bytes.Buffer
+	writer := multipart.NewWriter(&multipartBody)
+	part, err := writer.CreateFormFile("file", "clip.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = part.Write(clip)
+	_ = writer.Close()
+	send := func(method, path, contentType string, body io.Reader) *httptest.ResponseRecorder {
+		response := httptest.NewRecorder()
+		req := httptest.NewRequest(method, session+path, body)
+		if contentType != "" {
+			req.Header.Set("Content-Type", contentType)
+		}
+		mux.ServeHTTP(response, req)
+		return response
+	}
+	upload := send(http.MethodPost, "/videos", writer.FormDataContentType(), &multipartBody)
+	var video protocol.VideoInfo
+	if upload.Code != http.StatusCreated || json.Unmarshal(upload.Body.Bytes(), &video) != nil || video.Validate() != nil {
+		t.Fatalf("upload = %d %s", upload.Code, upload.Body.String())
+	}
+	read := send(http.MethodGet, "/videos/"+video.ID, "", nil)
+	if read.Code != http.StatusOK || read.Header().Get("Content-Type") != "video/mp4" || !bytes.Equal(read.Body.Bytes(), clip) {
+		t.Fatalf("read = %d headers %v", read.Code, read.Header())
+	}
+	if read := send(http.MethodGet, "/attachments/"+video.ID, "", nil); read.Code != http.StatusNotFound {
+		t.Fatalf("legacy read = %d %s", read.Code, read.Body.String())
+	}
+	resolve := send(http.MethodPost, "/attachments/resolve", "application/json", strings.NewReader(`{"attachmentIds":["`+video.ID+`"]}`))
+	var result protocol.AttachmentResolution
+	if resolve.Code != http.StatusOK || json.Unmarshal(resolve.Body.Bytes(), &result) != nil || len(result.Attachments) != 0 || len(result.MissingAttachmentIDs) != 1 || result.MissingAttachmentIDs[0] != video.ID {
+		t.Fatalf("legacy resolve = %d %s", resolve.Code, resolve.Body.String())
+	}
+	projected := projectTranscriptContent([]kitsession.TranscriptContent{{Kind: kitsession.TranscriptContentFile, AttachmentID: video.ID, MediaType: video.MediaType, Filename: video.Filename}})
+	encoded, err := json.Marshal(projected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The protocol-52 file arm has exactly these fields; no new union arm or field.
+	var old []struct {
+		Kind         string `json:"kind"`
+		Filename     string `json:"filename"`
+		MediaType    string `json:"mediaType"`
+		AttachmentID string `json:"attachmentId"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&old); err != nil || len(old) != 1 || old[0].Kind != "file" || old[0].AttachmentID != video.ID || old[0].MediaType != "video/mp4" {
+		t.Fatalf("legacy transcript decode = %#v, %v (%s)", old, err, encoded)
 	}
 }

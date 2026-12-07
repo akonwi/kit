@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import KitTranscript
 import SwiftUI
 import Testing
@@ -34,6 +35,53 @@ import Testing
         context.fill(CGRect(origin: .zero, size: size))
         return context.makeImage()!
     }
+}
+
+/// Videos for galleries: each staged at once, or failing with `failure`.
+@MainActor final class FixtureGalleryVideos: GalleryVideoLoading {
+    var failure: (any Error)?
+    private(set) var requests: [String] = []
+    private(set) var players: [RecordingPlayer] = []
+
+    func playable(_ video: GalleryImage,
+                  progress: @escaping @Sendable (Int64, Int64?) -> Void) async throws -> any GalleryPlayableVideo {
+        requests.append(video.id)
+        progress(5, 10)
+        if let failure { throw failure }
+        return FixturePlayableVideo { [weak self] in
+            let player = RecordingPlayer()
+            self?.players.append(player)
+            return player
+        }
+    }
+}
+
+final class FixturePlayableVideo: GalleryPlayableVideo, @unchecked Sendable {
+    private let make: @MainActor () -> AVPlayer
+    init(make: @escaping @MainActor () -> AVPlayer) { self.make = make }
+    @MainActor func makePlayer() -> AVPlayer { make() }
+}
+
+/// Videos staged only when `finish` is called, to end loads out of order.
+@MainActor final class GatedGalleryVideos: GalleryVideoLoading {
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    var pending: Int { waiting.count }
+
+    func playable(_ video: GalleryImage,
+                  progress: @escaping @Sendable (Int64, Int64?) -> Void) async throws -> any GalleryPlayableVideo {
+        await withCheckedContinuation { waiting.append($0) }
+        return FixturePlayableVideo { RecordingPlayer() }
+    }
+
+    func finish() { waiting.removeFirst().resume() }
+}
+
+/// A player that records being played and paused, without media.
+final class RecordingPlayer: AVPlayer, @unchecked Sendable {
+    private(set) var played = 0
+    private(set) var paused = 0
+    override func play() { played += 1 }
+    override func pause() { paused += 1 }
 }
 
 /// Several images in a message or a run of tool calls show as one gallery:
@@ -92,6 +140,118 @@ import Testing
             GalleryImage(id: "error", filename: "error.png", mediaType: "image/png"),
         ])
         #expect(TranscriptGalleries.caption("not json") == nil)
+    }
+
+    /// An MP4 the server identifies joins its message's gallery where it
+    /// arrived; other videos and unidentified files keep their cards.
+    @Test func aMessagesVideosJoinItsGalleryInOrder() {
+        let attachments = [
+            TranscriptAttachment(id: "a", filename: "settings.png", mediaType: "image/png", isImage: true),
+            TranscriptAttachment(id: "log", filename: "crash.log", mediaType: "text/plain", isImage: false),
+            TranscriptAttachment(id: "v", filename: "walkthrough.mp4", mediaType: "video/mp4", isImage: false),
+            TranscriptAttachment(id: "mov", filename: "clip.mov", mediaType: "video/quicktime", isImage: false),
+            TranscriptAttachment(id: nil, filename: "lost.mp4", mediaType: "video/mp4", isImage: false),
+            TranscriptAttachment(id: "b", filename: "after.jpg", mediaType: "image/jpeg", isImage: true),
+            TranscriptAttachment(id: "w", filename: "upper.mp4", mediaType: "Video/MP4; codecs=avc1", isImage: false),
+        ]
+        let parts = TranscriptGalleries.split(attachments)
+        #expect(parts.images.map(\.id) == ["a", "v", "b", "w"])
+        #expect(parts.images.map(\.kind) == [.image, .video, .image, .video])
+        #expect(parts.images[1] == GalleryImage(id: "v", filename: "walkthrough.mp4", mediaType: "video/mp4", kind: .video))
+        #expect(parts.others.map(\.filename) == ["crash.log", "clip.mov", "lost.mp4"])
+        #expect(TranscriptGalleries.describe(parts.images) == "4 images and videos")
+        #expect(TranscriptGalleries.describe(Array(parts.images.filter(\.isVideo))) == "2 videos")
+        #expect(TranscriptGalleries.label(parts.images[1], index: 1, of: 4) == "Video 2 of 4, walkthrough.mp4")
+        #expect(TranscriptGalleries.label(parts.images[0], index: 0, of: 1) == "Image, settings.png")
+    }
+
+    /// A run's show_image and show_video calls form one gallery in call order.
+    @Test func aRunsShownImagesAndVideosFormOneGallery() {
+        let image = ToolActivity(id: "i", name: "show_image", summary: "", output: "", arguments: #"{"caption":"Before"}"#, failed: false,
+                                 attachments: [TranscriptAttachment(id: "i", filename: "before.png", mediaType: "image/png", isImage: true)])
+        let video = ToolActivity(id: "v", name: "show_video", summary: "", output: "", arguments: #"{"caption":"Walkthrough"}"#, failed: false,
+                                 attachments: [TranscriptAttachment(id: "v", filename: "walk.mp4", mediaType: "video/mp4", isImage: false)])
+        #expect(TranscriptGalleries.shownImages([video, image]) == [
+            GalleryImage(id: "v", filename: "walk.mp4", mediaType: "video/mp4", caption: "Walkthrough", kind: .video),
+            GalleryImage(id: "i", filename: "before.png", mediaType: "image/png", caption: "Before"),
+        ])
+    }
+
+    /// A restored tab keeps only its item's name, so an MP4's is a video.
+    @Test func aRestoredTabsKindFollowsItsName() {
+        #expect(GalleryMediaKind(restoredFilename: "walk.MP4") == .video)
+        #expect(GalleryMediaKind(restoredFilename: "shot.png") == .image)
+        #expect(GalleryMediaKind(restoredFilename: "mp4") == .image)
+    }
+
+    /// Opening a gallery at a video is its tile's Play, asked once; moving
+    /// through the gallery never starts one.
+    @Test func onlyPlayStartsAVideo() {
+        let items = [GalleryImage(id: "a", filename: "a.png"), GalleryImage(id: "v", filename: "v.mp4", kind: .video),
+                     GalleryImage(id: "w", filename: "w.mp4", kind: .video)]
+        let opened = ImageGallery(images: items, index: 1)
+        #expect(!opened.takePlayRequest("w"))
+        #expect(opened.takePlayRequest("v"))
+        #expect(!opened.takePlayRequest("v"))
+
+        let stepped = ImageGallery(images: items, index: 1)
+        stepped.step(1)
+        #expect(!stepped.takePlayRequest("w") && !stepped.takePlayRequest("v"))
+
+        let fromImage = ImageGallery(images: items, index: 0)
+        fromImage.step(1)
+        #expect(!fromImage.takePlayRequest("v"))
+        // Opening it again at a video, as a tab already showing the
+        // gallery does for its tile's Play, asks again.
+        fromImage.present(2)
+        #expect(fromImage.current.id == "w" && fromImage.takePlayRequest("w"))
+    }
+
+    /// A shown video is staged, played only when Play asked, and paused and
+    /// let go when it's left; without a loader it says it's unavailable.
+    @Test func aVideosPlayerIsStagedPlayedAndLetGo() async {
+        let video = GalleryImage(id: "v", filename: "v.mp4", kind: .video)
+        let videos = FixtureGalleryVideos()
+        let playback = GalleryVideoPlayback()
+
+        await playback.load(video, from: videos, play: false)
+        #expect(playback.phase == .ready && videos.requests == ["v"])
+        #expect(videos.players.first?.played == 0)
+
+        await playback.load(video, from: videos, play: true)
+        #expect(videos.players.first?.paused == 1, "the earlier player is paused before another is made")
+        #expect(videos.players.last?.played == 1)
+        playback.release()
+        #expect(playback.phase == .idle && playback.player == nil)
+        #expect(videos.players.last?.paused == 1)
+
+        videos.failure = VideoPlaybackFile.Failure.tooLarge
+        await playback.load(video, from: videos, play: true)
+        #expect(playback.phase == .failed("Video exceeds the 64 MiB playback limit.") && playback.player == nil)
+
+        await playback.load(video, from: nil, play: true)
+        #expect(playback.phase == .failed(GalleryVideoPlayback.unavailable))
+        #expect(GalleryVideoStage.progress(written: 0, total: nil) == "Preparing video…")
+        #expect(GalleryVideoStage.progress(written: 8_000_000, total: 18_000_000) == "Preparing video… 8 MB of 18 MB")
+    }
+
+    /// A load that `release` or a later load replaced changes nothing when
+    /// it ends, so it can't hide the player that replaced it.
+    @Test func aReplacedVideoLoadLeavesTheCurrentPlayer() async throws {
+        let video = GalleryImage(id: "v", filename: "v.mp4", kind: .video)
+        let gated = GatedGalleryVideos()
+        let playback = GalleryVideoPlayback()
+        let stale = Task { await playback.load(video, from: gated, play: true) }
+        for _ in 0..<100 where gated.pending == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        playback.release()
+        await playback.load(video, from: FixtureGalleryVideos(), play: false)
+        #expect(playback.phase == .ready)
+        let current = playback.player
+        gated.finish()
+        await stale.value
+        #expect(playback.phase == .ready && playback.player === current)
+        playback.release()
+        #expect(playback.phase == .idle && playback.player == nil)
     }
 
     @Test func aGalleryStepsWithinItsEnds() {
@@ -306,6 +466,45 @@ import Testing
         // The caption's line sits 6 pt below the image.
         let caption = AskRowLayoutTests.runs(view, y: 252, background: theme.surface)
         #expect(!caption.isEmpty && caption.last!.upperBound < 200, "caption \(caption)")
+    }
+
+    /// A screenshot then a video: the video's tile takes the 16:10
+    /// placeholder's 240 pt with Play in the accent at its centre, and
+    /// neither its tile nor the tab's strip fetches the video.
+    @Test func aVideoTileShowsPlayWithoutFetchingTheVideo() async throws {
+        let theme = MicaTheme(dark: true)
+        let loader = FixtureGalleryImages([("a", Self.screenshot, .systemRed)])
+        let images = [GalleryImage(id: "a", filename: "settings.png"),
+                      GalleryImage(id: "v", filename: "walkthrough.mp4", mediaType: "video/mp4", kind: .video)]
+        let (view, window) = host(TranscriptFilmstrip(images: images), loader: loader, width: 716, height: 170, theme: theme)
+        defer { window.close() }
+        try await eventually { AskRowLayoutTests.runs(view, y: 10, background: theme.surface).count == 2 && loader.thumbnailRequests["a"] != nil }
+        let runs = AskRowLayoutTests.runs(view, y: 10, background: theme.surface)
+        let expected: [ClosedRange<CGFloat>] = [0...240, 246...486]
+        #expect(runs.count == 2, "runs \(runs)")
+        for (run, want) in zip(runs, expected) {
+            #expect(abs(run.lowerBound - want.lowerBound) <= 1 && abs(run.upperBound - want.upperBound) <= 1, "runs \(runs)")
+        }
+        let bitmap = try #require(Self.bitmap(view))
+        // The accent as this window draws it, from a swatch.
+        let (swatch, swatchWindow) = host(theme.accent, loader: loader, width: 10, height: 10, theme: theme)
+        defer { swatchWindow.close() }
+        let swatchBitmap = try #require(Self.bitmap(swatch))
+        let accent = try #require(Self.color(swatchBitmap, x: 5, y: 5, view: swatch))
+        let play = stride(from: 50, through: 80, by: 1).contains { y in
+            stride(from: 356, through: 376, by: 1).contains { x in
+                Self.color(bitmap, x: CGFloat(x), y: CGFloat(y), view: view).map { Self.close($0, accent) } == true
+            }
+        }
+        #expect(play, "no Play in the accent at the video tile's centre")
+        #expect(loader.thumbnailRequests["v"] == nil, "\(loader.thumbnailRequests)")
+
+        let gallery = ImageGallery(images: images, index: 1, loader: loader)
+        let (strip, stripWindow) = host(ImageGalleryStrip(gallery: gallery), loader: loader, width: 600, height: 59, theme: theme)
+        defer { stripWindow.close() }
+        _ = Self.bitmap(strip)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(loader.thumbnailRequests["v"] == nil, "\(loader.thumbnailRequests)")
     }
 
     /// A tile that fails says so with Retry, at the size it would have had.

@@ -17,6 +17,9 @@ public final class ComposerAttachments {
         public var busy = true
         /// Whether the prepared file is an image; false until preparation finishes.
         public var isImage = false
+        public var isVideo: Bool { VideoPlaybackFile.namesVideo(filename) }
+        fileprivate var videoSource: URL?
+        public var canRetry: Bool { data != nil || videoSource != nil }
 
         public init(id: UUID, filename: String, data: Data? = nil, preview: CGImage? = nil,
                     uploaded: WireAttachmentInfo? = nil, error: String? = nil, busy: Bool = true, isImage: Bool = false) {
@@ -33,6 +36,7 @@ public final class ComposerAttachments {
         return values.filter { seen.insert($0).inserted }
     }
     public var readyIDs: [String] { items.compactMap { $0.uploaded?.id } }
+    public var hasVideo: Bool { items.contains(where: \.isVideo) }
     public var ready: Bool { items.allSatisfy { $0.uploaded != nil } }
     deinit { for task in tasks.values { task.cancel() } }
 
@@ -57,6 +61,18 @@ public final class ComposerAttachments {
     /// images; a prepared image is then removed with a notice instead of uploaded.
     public func add(url: URL, client: any ComposerClient, session: String, reserved id: UUID? = nil,
              imageRejectingModel: @escaping @MainActor () -> String? = { nil }) {
+        if VideoPlaybackFile.namesVideo(url.path) {
+            guard let id = id ?? reserve(filename: url.lastPathComponent),
+                  let index = items.firstIndex(where: { $0.id == id }) else { return }
+            guard !items.contains(where: { $0.id != id && $0.isVideo }) else {
+                fail(id, error: MutationNotSent(reason: "Attach one video per message."))
+                return
+            }
+            items[index].filename = url.lastPathComponent
+            items[index].videoSource = url
+            retry(id, client: client, session: session)
+            return
+        }
         add(filename: url.lastPathComponent, client: client, session: session, reserved: id, imageRejectingModel: imageRejectingModel) {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
@@ -81,6 +97,10 @@ public final class ComposerAttachments {
         } else {
             guard let newID = reserve(filename: filename) else { return }
             id = newID
+        }
+        if VideoPlaybackFile.namesVideo(filename) {
+            fail(id, error: MutationNotSent(reason: "Choose the MP4 using Attach File."))
+            return
         }
         tasks[id] = Task { [weak self] in
             do {
@@ -144,19 +164,25 @@ public final class ComposerAttachments {
         return Prepared(filename: name, data: data, preview: preview, isImage: true)
     }
     public func retry(_ id: UUID, client: any ComposerClient, session: String) {
-        guard items.first(where: { $0.id == id })?.data != nil else { return }
+        guard items.first(where: { $0.id == id })?.canRetry == true else { return }
         tasks[id]?.cancel()
         tasks[id] = Task { [weak self] in await self?.upload(id, client: client, session: session) }
     }
     private func upload(_ id: UUID, client: any ComposerClient, session: String) async {
-        guard let index = items.firstIndex(where: { $0.id == id }), let data = items[index].data else { return }
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         items[index].busy = true; items[index].error = nil
         let filename = items[index].filename
         do {
-            let info = try await client.upload(session, filename: filename, data: data)
+            let info: WireAttachmentInfo
+            if let source = items[index].videoSource {
+                info = try await client.uploadVideo(session, file: source)
+            } else if let data = items[index].data {
+                info = try await client.upload(session, filename: filename, data: data)
+            } else { return }
             try Task.checkCancellation()
             guard let index = items.firstIndex(where: { $0.id == id }) else { return }
             items[index].uploaded = info; items[index].busy = false
+            items[index].videoSource = nil
         } catch is CancellationError {} catch { fail(id, error: error) }
         tasks[id] = nil
     }

@@ -49,6 +49,8 @@ func followUpFromContent(content []droids.InputContent) queuedFollowUp {
 			for _, annotation := range value.Annotations {
 				followUp.input.AnnotationIDs = append(followUp.input.AnnotationIDs, annotation.ID)
 			}
+		case droids.DisplayAttachmentInput:
+			followUp.input.AttachmentIDs = append(followUp.input.AttachmentIDs, value.AttachmentID)
 		case droids.FileInput:
 			if value.AttachmentID != "" {
 				followUp.input.AttachmentIDs = append(followUp.input.AttachmentIDs, value.AttachmentID)

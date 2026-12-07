@@ -99,6 +99,7 @@ struct Message {
 struct Attachment {
   id: Str,
   image: Bool,
+  video: Bool?,
   filename: Str,
 }
 
@@ -296,11 +297,12 @@ private fn project_sources(sources: [sessionbridge::Message]) [Message] {
             },
           )
         },
-        user and block.AttachmentID != "" and (block.Kind == "image" or block.Kind == "file") => {
+        block.AttachmentID != "" and (user and (block.Kind == "image" or block.Kind == "file") or block.Kind == "file" and block.MediaType == "video/mp4") => {
           attached.push(
             Attachment{
               id: block.AttachmentID,
               image: block.Kind == "image",
+              video: block.MediaType == "video/mp4",
               filename: block.Filename,
             },
           )
@@ -1170,6 +1172,20 @@ impl Live {
           current.output_truncated = event.ContentTruncated
           current.details_omitted = event.DetailsOmitted
           current.details = event.Details
+          let attached = &mut List::new<Attachment>()
+          for block in event.Content {
+            if block.Kind == "file" and block.MediaType == "video/mp4" and block.AttachmentID != "" {
+              attached.push(
+                Attachment{
+                  id: block.AttachmentID,
+                  filename: block.Filename,
+                  image: false,
+                  video: true,
+                },
+              )
+            }
+          }
+          current.attachments = attached.*
           current.is_error = event.IsError
           current.pending = false
           current.tool_state = match event.IsError {

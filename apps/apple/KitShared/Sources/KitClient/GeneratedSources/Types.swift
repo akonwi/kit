@@ -227,6 +227,12 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/sessions/{sessionID}/vcs/events`.
     /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/vcs/events/get(streamSessionVCS)`.
     func streamSessionVCS(_ input: Operations.StreamSessionVCS.Input) async throws -> Operations.StreamSessionVCS.Output
+    /// - Remark: HTTP `POST /v1/sessions/{sessionID}/videos`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/videos/post(uploadVideo)`.
+    func uploadVideo(_ input: Operations.UploadVideo.Input) async throws -> Operations.UploadVideo.Output
+    /// - Remark: HTTP `GET /v1/sessions/{sessionID}/videos/{attachmentID}`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/videos/{attachmentID}/get(readVideo)`.
+    func readVideo(_ input: Operations.ReadVideo.Input) async throws -> Operations.ReadVideo.Output
     /// - Remark: HTTP `GET /v1/sessions/{sessionID}/views/{viewID}/events`.
     /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/views/{viewID}/events/get(streamViewReveals)`.
     func streamViewReveals(_ input: Operations.StreamViewReveals.Input) async throws -> Operations.StreamViewReveals.Output
@@ -1083,6 +1089,30 @@ extension APIProtocol {
         headers: Operations.StreamSessionVCS.Input.Headers
     ) async throws -> Operations.StreamSessionVCS.Output {
         try await streamSessionVCS(Operations.StreamSessionVCS.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `POST /v1/sessions/{sessionID}/videos`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/videos/post(uploadVideo)`.
+    public func uploadVideo(
+        path: Operations.UploadVideo.Input.Path,
+        headers: Operations.UploadVideo.Input.Headers,
+        body: Operations.UploadVideo.Input.Body
+    ) async throws -> Operations.UploadVideo.Output {
+        try await uploadVideo(Operations.UploadVideo.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// - Remark: HTTP `GET /v1/sessions/{sessionID}/videos/{attachmentID}`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/videos/{attachmentID}/get(readVideo)`.
+    public func readVideo(
+        path: Operations.ReadVideo.Input.Path,
+        headers: Operations.ReadVideo.Input.Headers
+    ) async throws -> Operations.ReadVideo.Output {
+        try await readVideo(Operations.ReadVideo.Input(
             path: path,
             headers: headers
         ))

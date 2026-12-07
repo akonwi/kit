@@ -105,7 +105,18 @@ type AttachmentInfo struct {
 	Height    int    `json:"height,omitempty"`
 }
 
-func (info AttachmentInfo) Validate() error {
+// VideoInfo describes a display-only MP4. It is kept separate from the
+// legacy image and text attachment operations.
+type VideoInfo AttachmentInfo
+
+// MaxVideoAttachmentBytes is the maximum size of a display-only MP4.
+const MaxVideoAttachmentBytes = 64 << 20
+
+func (info VideoInfo) Validate() error { return AttachmentInfo(info).validate(true) }
+
+func (info AttachmentInfo) Validate() error { return info.validate(false) }
+
+func (info AttachmentInfo) validate(video bool) error {
 	if !identifier.Valid(info.ID, "attachment_") {
 		return fmt.Errorf("attachment id is invalid")
 	}
@@ -116,12 +127,19 @@ func (info AttachmentInfo) Validate() error {
 		return fmt.Errorf("attachment filename is invalid")
 	}
 	mediaType := info.MediaType
-	if !attachmentmeta.SupportedMediaType(mediaType) {
-		return fmt.Errorf("attachment media type is invalid")
-	}
 	limit := int64(MaxTextAttachmentBytes)
-	if strings.HasPrefix(mediaType, "image/") {
-		limit = MaxStoredImageBytes
+	if video {
+		if mediaType != "video/mp4" {
+			return fmt.Errorf("video media type is invalid")
+		}
+		limit = MaxVideoAttachmentBytes
+	} else {
+		if !attachmentmeta.SupportedMediaType(mediaType) {
+			return fmt.Errorf("attachment media type is invalid")
+		}
+		if strings.HasPrefix(mediaType, "image/") {
+			limit = MaxStoredImageBytes
+		}
 	}
 	if info.Size <= 0 || info.Size > limit {
 		return fmt.Errorf("attachment size is invalid")

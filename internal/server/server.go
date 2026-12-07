@@ -187,6 +187,11 @@ func Run(ctx context.Context, options RunOptions) error {
 	if err != nil {
 		return err
 	}
+	videoStore, err := attachment.NewVideoFilesystem(filepath.Join(paths.Home, "videos"))
+	if err != nil {
+		return err
+	}
+
 	providers := options.Providers
 	customProviders := providers != nil
 	credentialSources := cloneCredentialSources(options.CredentialSources)
@@ -301,10 +306,12 @@ func Run(ctx context.Context, options RunOptions) error {
 	if err != nil {
 		return fmt.Errorf("create MCP launcher: %w", err)
 	}
+	workspaceService := workspace.NewService()
 	bundleBuilder, err := kitsession.NewRuntimeBundleBuilder(kitsession.RuntimeBundleOptions{
 		Core: systemPrompt, SkillLoader: skillLoader, PromptCommandLoader: promptCommandLoader,
 		SubagentLoader: subagentLoader, SubagentToolFactory: subagentTools, PeerToolFactory: peerTools, SessionToolFactory: sessionTools,
-		AttachmentStore:     attachmentStore,
+		AttachmentStore: attachmentStore,
+		VideoStore:      videoStore, VideoFiles: workspaceService,
 		PresentImageEnabled: func(kitsession.SessionRecord) bool { return true },
 		InspectImageEnabled: inspectImageEnabled(providers),
 		AttachmentProtected: []string{paths.Home},
@@ -315,7 +322,6 @@ func Run(ctx context.Context, options RunOptions) error {
 	if err != nil {
 		return fmt.Errorf("create runtime bundle builder: %w", err)
 	}
-	workspaceService := workspace.NewService()
 	diffService, err := workingdiff.NewService(workspaceService)
 	if err != nil {
 		return fmt.Errorf("configure working-tree diff service: %w", err)
@@ -329,6 +335,7 @@ func Run(ctx context.Context, options RunOptions) error {
 		store, providers, bundleBuilder,
 		kitsession.WithDroidStoreDirectory(paths.Droids),
 		kitsession.WithAttachmentStore(attachmentStore),
+		kitsession.WithVideoStore(videoStore),
 		kitsession.WithAnnotationService(annotationService),
 		kitsession.WithModelContextWindow(modelContextWindow),
 		kitsession.WithCompactionModel(compactionModel),
@@ -476,6 +483,7 @@ func Run(ctx context.Context, options RunOptions) error {
 			logger: logger,
 		},
 		attachments: runtimeAttachmentService{manager: sessionManager, store: attachmentStore},
+		videos:      runtimeAttachmentService{manager: sessionManager, store: videoStore},
 		providers:   providerAvailability,
 		activity:    sessionManager.ActivityCount, stopIfIdle: sessionManager.StopIfIdle,
 		environmentWarning: environmentWarning(options.EnvironmentWarning),
@@ -577,6 +585,7 @@ type localHandlerOptions struct {
 	store       *storage.Store
 	sessions    sessionService
 	attachments attachmentService
+	videos      runtimeAttachmentService
 	providers   func(context.Context) []string
 	// providerAccess serves provider credentials and logins; nil omits them.
 	providerAccess *providerAccess
@@ -661,6 +670,9 @@ func newHandler(options localHandlerOptions) http.Handler {
 	}
 	if options.attachments != nil {
 		registerAttachmentRoutes(mux, options.attachments)
+	}
+	if options.videos.store != nil {
+		registerVideoRoutes(mux, options.videos)
 	}
 	if options.pairing == nil {
 		options.pairing = pairing.NewRegistry(nil)

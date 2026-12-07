@@ -1,3 +1,4 @@
+import AVKit
 import KitClient
 import KitTranscript
 import SwiftUI
@@ -123,6 +124,7 @@ struct FileScreen: View {
                 }
             }
             .task { await load() }
+            .onDisappear { reader.releaseVideo() }
             // Whether comments' lines changed is known when they're read.
             .task(id: reader.text?.revision) {
                 guard reader.file != nil, !onServer else { return }
@@ -130,7 +132,7 @@ struct FileScreen: View {
             }
             // Read again when a turn ends, since the agent may have changed it.
             .onChange(of: feed.session?.activeRunID == nil) { _, idle in
-                if idle { Task { await load() } }
+                if idle && !VideoPlaybackFile.namesVideo(path) { Task { await load() } }
             }
             .task(id: scenePhase == .active) {
                 guard scenePhase == .active else { return }
@@ -274,7 +276,15 @@ struct FileScreen: View {
 
     @ViewBuilder
     private var content: some View {
-        if let image = reader.image {
+        if let video = reader.video {
+            VStack(spacing: 0) {
+                if let error = reader.error {
+                    FileNote(text: "Couldn’t refresh. \(error)", warning: true)
+                }
+                FileVideoPlayer(file: video)
+                    .id(video.id)
+            }
+        } else if let image = reader.image {
             VStack(spacing: 0) {
                 if let error = reader.error {
                     FileNote(text: "Couldn’t refresh. \(error)", warning: true)
@@ -377,7 +387,13 @@ struct FileScreen: View {
             }
         } else {
             Group {
-                if let progress = reader.progress {
+                if VideoPlaybackFile.namesVideo(path) {
+                    VStack(spacing: 12) {
+                        Text("Preparing video…").foregroundStyle(Theme.muted)
+                        if let progress = reader.progress { ProgressView(value: progress).frame(maxWidth: 200) }
+                        else { ProgressView() }
+                    }
+                } else if let progress = reader.progress {
                     ProgressView(value: progress).frame(maxWidth: 200)
                 } else {
                     ProgressView()
@@ -396,6 +412,26 @@ extension FileScreen {
                                  starts: previewStarts, marks: marking ? { findMarks($0) } : nil,
                                  current: marking ? (find.isOpen ? find.currentMatch : kept)
                                      .map { MarkdownFind.block(of: $0.piece, starts: previewStarts) } : nil)
+    }
+}
+
+private struct FileVideoPlayer: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var player: AVPlayer?
+    let file: VideoPlaybackFile
+
+    var body: some View {
+        VideoPlayer(player: player)
+            .accessibilityIdentifier("file-video")
+            .task { player = file.makePlayer() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { player?.pause() }
+            }
+            .onDisappear {
+                player?.pause()
+                player?.replaceCurrentItem(with: nil)
+                player = nil
+            }
     }
 }
 

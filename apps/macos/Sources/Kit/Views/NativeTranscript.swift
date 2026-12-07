@@ -49,10 +49,14 @@ struct NativeTranscript: NSViewRepresentable {
     private(set) var messages: [TranscriptMessage] = []
     private var liveGroups: Set<String> = []
     private var attachments: TranscriptAttachmentStore? {
-        didSet { images = attachments.map(TranscriptImages.init(store:)) }
+        didSet {
+            images = attachments.map(TranscriptImages.init(store:))
+            videos = attachments.map(TranscriptVideos.init(store:))
+        }
     }
     /// The galleries' sizes and tiles, over the attachment store.
     private var images: TranscriptImages?
+    private var videos: TranscriptVideos?
     private var heights: [String: CGFloat] = [:]
     private var heightOrder: [String] = []
     private var stopped = false
@@ -203,9 +207,9 @@ struct NativeTranscript: NSViewRepresentable {
             .environment(\.transcriptAttachments, attachments)
             .environment(\.transcriptImages, images)
             .environment(\.transcriptImageActions, TranscriptImageActions(
-                open: { [workspace = input.workspace, pane = input.pane, images] gallery, index in
+                open: { [workspace = input.workspace, pane = input.pane, images, videos] gallery, index in
                     guard !gallery.isEmpty else { return }
-                    workspace.openImages(ImageGallery(images: gallery, index: index, loader: images), beside: pane)
+                    workspace.openImages(ImageGallery(images: gallery, index: index, loader: images, videos: videos), beside: pane)
                 },
                 fail: { [workspace = input.workspace] message in
                     workspace.feedback?.show(title: message, tone: .error, persistent: true)

@@ -1,10 +1,13 @@
 import AppKit
+import AVKit
 import ImageIO
+import KitClient
 import SwiftUI
 
 /// A transcript image at full size, loaded from its attachment and shown in
-/// an `ImageViewer`. A tab opened from a gallery steps through its images;
-/// a restored tab shows the one image its identity names.
+/// an `ImageViewer`, or a transcript video in its player. A tab opened from
+/// a gallery steps through its items; a restored tab shows the one item its
+/// identity names, a video by its name's extension.
 struct ImagePane: View {
     let state: SessionStore
     let id: String
@@ -13,16 +16,23 @@ struct ImagePane: View {
     @State private var loaded: [String: LoadedImage] = [:]
     @State private var error: String?
     @State private var attempt = 0
+    @State private var restoredVideos: TranscriptVideos?
 
     private var pane: WorkspacePane { .image(id: id, filename: filename) }
     private var gallery: ImageGallery? { state.ui.workspace.imageGallery(pane) }
-    private var shown: GalleryImage { gallery?.current ?? GalleryImage(id: id, filename: filename) }
+    private var shown: GalleryImage {
+        gallery?.current ?? GalleryImage(id: id, filename: filename, kind: GalleryMediaKind(restoredFilename: filename))
+    }
 
     var body: some View {
         ImageViewer(workspace: state.ui.workspace, pane: pane, image: loaded[shown.id], title: shown.filename,
-                    gallery: gallery, caption: shown.caption, failure: error, retry: { attempt += 1 })
+                    gallery: gallery, caption: shown.caption, failure: error, retry: { attempt += 1 },
+                    video: shown.isVideo ? shown : nil, videoLoader: gallery?.videos ?? restoredVideos)
             .task(id: Request(server: state.serverID, session: state.selectedID, image: shown.id,
                               gallery: gallery.map { ObjectIdentifier($0) }, attempt: attempt)) {
+                if shown.isVideo, gallery?.videos == nil, let client = state.attachmentClient {
+                    restoredVideos = TranscriptVideos(store: TranscriptAttachmentStore(client: client, session: state.selectedID))
+                } else { restoredVideos = nil }
                 await load(shown)
             }
     }
@@ -33,6 +43,8 @@ struct ImagePane: View {
 
     private func load(_ image: GalleryImage) async {
         error = nil
+        // A video is staged by its player, not fetched as an image.
+        guard !image.isVideo else { return }
         let order = gallery?.images ?? [image]
         if loaded[image.id] != nil { loaded = Self.keeping(loaded, near: image.id, in: order); return }
         do {
@@ -81,7 +93,8 @@ struct ImagePane: View {
 /// A decoded image fitted to its pane, zoomable, and pannable, with its
 /// size, Copy, and Save As in the header. `leading` labels where the image
 /// came from, such as a file's machine. With a gallery, ‹ › and ← → step
-/// through its images and a strip of them runs along the bottom.
+/// through its items and a strip of them runs along the bottom. A gallery's
+/// video plays in the native player in the image's place, without zoom.
 struct ImageViewer<Leading: View>: View {
     @Environment(\.mica) private var theme
     let workspace: WorkspaceState
@@ -97,15 +110,19 @@ struct ImageViewer<Leading: View>: View {
     /// Why the image isn't shown, with Retry.
     var failure: String?
     var retry: (() -> Void)?
+    /// The gallery's video shown in the image's place.
+    var video: GalleryImage?
+    var videoLoader: (any GalleryVideoLoading)?
     @ViewBuilder var leading: () -> Leading
     @State private var zoom = ImageZoom()
     @State private var error: String?
 
     init(workspace: WorkspaceState, pane: WorkspacePane, image: LoadedImage?, title: String, note: String? = nil,
          gallery: ImageGallery? = nil, caption: String? = nil, failure: String? = nil, retry: (() -> Void)? = nil,
-         @ViewBuilder leading: @escaping () -> Leading = { EmptyView() }) {
+         video: GalleryImage? = nil, videoLoader: (any GalleryVideoLoading)? = nil, @ViewBuilder leading: @escaping () -> Leading = { EmptyView() }) {
         self.workspace = workspace; self.pane = pane; self.image = image; self.title = title; self.note = note
-        self.gallery = gallery; self.caption = caption; self.failure = failure; self.retry = retry; self.leading = leading
+        self.gallery = gallery; self.caption = caption; self.failure = failure; self.retry = retry
+        self.video = video; self.videoLoader = videoLoader; self.leading = leading
     }
 
     /// Zoom and step shortcuts apply only to the image in the focused tile.
@@ -134,7 +151,7 @@ struct ImageViewer<Leading: View>: View {
         }
         .background {
             if focused {
-                ZoomShortcuts(zoom: zoom)
+                if video == nil { ZoomShortcuts(zoom: zoom) }
                 if let stepping { StepShortcuts(gallery: stepping) }
             }
         }
@@ -143,7 +160,13 @@ struct ImageViewer<Leading: View>: View {
     }
 
     @ViewBuilder private var stage: some View {
-        if let image {
+        if let video {
+            // Keyed by the video, so leaving it lets its player go.
+            GalleryVideoStage(video: video, loader: videoLoader ?? gallery?.videos, visible: workspace.isVisible(pane),
+                              playRevision: gallery?.playRevision ?? 0,
+                              takePlayRequest: { gallery?.takePlayRequest(video.id) ?? false })
+                .id(video.id)
+        } else if let image {
             ImageCanvas(image: image.cgImage, size: CGSize(width: image.cgImage.width, height: image.cgImage.height),
                         zoom: zoom, checker: (theme.raised, theme.surface))
                 .accessibilityLabel("Image: " + title)
@@ -172,7 +195,7 @@ struct ImageViewer<Leading: View>: View {
             Text(title).font(.kit(size: 11, design: .monospaced)).lineLimit(1).truncationMode(.middle)
             Text(details).font(.kit(size: 11)).foregroundStyle(theme.muted).lineLimit(1)
             Spacer(minLength: 8)
-            if let image {
+            if video == nil, let image {
                 ZoomControls(zoom: zoom)
                 Button { copy(image) } label: { IconView(.copy, size: 12) }
                     .buttonStyle(.plain).foregroundStyle(theme.muted)
@@ -188,7 +211,11 @@ struct ImageViewer<Leading: View>: View {
     private var details: String {
         var parts: [String] = []
         if let stepping { parts.append("\(stepping.index + 1) of \(stepping.images.count)") }
-        if let image {
+        if let video {
+            if let bytes = gallery?.loader?.cachedByteCount(video) {
+                parts.append(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+            }
+        } else if let image {
             parts.append("\(image.width) × \(image.height)")
             parts.append(ByteCountFormatter.string(fromByteCount: Int64(image.data.count), countStyle: .file))
         }
@@ -210,6 +237,66 @@ struct ImageViewer<Leading: View>: View {
             do { try data.write(to: url, options: .atomic) }
             catch { self.error = "Couldn’t save the image: " + error.localizedDescription }
         }
+    }
+}
+
+/// A gallery's video in its tab: staged through the gallery's video loader
+/// while its tab is visible, then shown in the native player, which starts
+/// only when Play asked for it. Hiding the tab or leaving the video pauses
+/// it and lets its copy go.
+struct GalleryVideoStage: View {
+    @Environment(\.mica) private var theme
+    let video: GalleryImage
+    let loader: (any GalleryVideoLoading)?
+    let visible: Bool
+    var playRevision = 0
+    let takePlayRequest: () -> Bool
+    @State private var playback = GalleryVideoPlayback()
+    @State private var attempt = 0
+
+    private struct Request: Equatable { let attempt: Int; let loader: ObjectIdentifier? }
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .task(id: visible ? Request(attempt: attempt, loader: loader.map { ObjectIdentifier($0) }) : nil) {
+                guard visible else { playback.release(); return }
+                await playback.load(video, from: loader, play: takePlayRequest())
+                playIfReady()
+            }
+            .onChange(of: playRevision) { playIfReady() }
+            .onDisappear { playback.release() }
+    }
+
+    private func playIfReady() {
+        if visible, let player = playback.player, takePlayRequest() { player.play() }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch playback.phase {
+        case .ready:
+            if let player = playback.player {
+                MacVideoPlayer(player: player).accessibilityLabel("Video: " + video.filename)
+            }
+        case .failed(let message):
+            VStack(spacing: 10) {
+                Text(message).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+                if loader != nil { Button("Retry") { attempt += 1 }.buttonStyle(FormButtonStyle()) }
+            }
+            .font(.kit(size: 12)).padding(16)
+        case .preparing(let written, let total):
+            KitSpinner(Self.progress(written: written, total: total)).font(.kit(size: 12)).foregroundStyle(theme.muted)
+        case .idle:
+            Color.clear
+        }
+    }
+
+    /// "Preparing video… 8 MB of 18 MB", as far as it's known.
+    static func progress(written: Int64, total: Int64?) -> String {
+        guard written > 0 else { return "Preparing video…" }
+        let done = ByteCountFormatter.string(fromByteCount: written, countStyle: .file)
+        guard let total, total > 0 else { return "Preparing video… \(done)" }
+        return "Preparing video… \(done) of \(ByteCountFormatter.string(fromByteCount: total, countStyle: .file))"
     }
 }
 
@@ -271,7 +358,7 @@ struct ImageGalleryStrip: View {
                         }
                         .buttonStyle(.plain)
                         .help(image.filename)
-                        .accessibilityLabel("Image \(index + 1) of \(gallery.images.count), \(image.filename)")
+                        .accessibilityLabel(TranscriptGalleries.label(image, index: index, of: gallery.images.count))
                         .accessibilityAddTraits(index == gallery.index ? .isSelected : [])
                         .id(index)
                     }
@@ -286,7 +373,8 @@ struct ImageGalleryStrip: View {
     }
 }
 
-/// One small picture in the image tab's strip.
+/// One small picture in the image tab's strip, or Play for a video, which
+/// isn't fetched for it.
 private struct GalleryStripThumbnail: View {
     @Environment(\.mica) private var theme
     @Environment(\.displayScale) private var scale
@@ -299,7 +387,9 @@ private struct GalleryStripThumbnail: View {
     var body: some View {
         theme.raised
             .overlay {
-                if let picture = picture ?? loader?.cachedThumbnail(image, maxPixel: pixels) {
+                if image.isVideo {
+                    PlayGlyph().fill(theme.accent).frame(width: 9, height: 10)
+                } else if let picture = picture ?? loader?.cachedThumbnail(image, maxPixel: pixels) {
                     Image(decorative: picture, scale: 1).resizable().aspectRatio(contentMode: .fill)
                 } else {
                     IconView(.image, size: 12).foregroundStyle(theme.muted)
@@ -307,7 +397,7 @@ private struct GalleryStripThumbnail: View {
             }
             .clipped()
             .task(id: image.id) {
-                guard picture == nil, let loader else { return }
+                guard !image.isVideo, picture == nil, let loader else { return }
                 let decoded = try? await loader.thumbnail(image, maxPixel: pixels)
                 if !Task.isCancelled { picture = decoded }
             }

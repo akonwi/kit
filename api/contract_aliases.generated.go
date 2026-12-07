@@ -257,6 +257,7 @@ type (
 	VCSHead                           = contract.VCSHead
 	VCSHeadKind                       = contract.VCSHeadKind
 	VCSStatus                         = contract.VCSStatus
+	VideoInfo                         = contract.VideoInfo
 	ViewReveal                        = contract.ViewReveal
 	ViewRevealInput                   = contract.ViewRevealInput
 	ViewRevealResult                  = contract.ViewRevealResult
@@ -422,6 +423,7 @@ const (
 	MaxStoredImageSide                      = contract.MaxStoredImageSide
 	MaxSubmittedAnnotationJSONBytes         = contract.MaxSubmittedAnnotationJSONBytes
 	MaxTextAttachmentBytes                  = contract.MaxTextAttachmentBytes
+	MaxVideoAttachmentBytes                 = contract.MaxVideoAttachmentBytes
 	MaxViewRevealLine                       = contract.MaxViewRevealLine
 	MaxWorkspaceActiveRequests              = contract.MaxWorkspaceActiveRequests
 	MaxWorkspaceCursorBytes                 = contract.MaxWorkspaceCursorBytes

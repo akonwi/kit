@@ -8,7 +8,7 @@ func Catalog() []Descriptor {
 		ListDiffTargets.Describe(), ObserveDiff.Describe(), ObserveWorkingTree.Describe(), ReadFileDiff.Describe(),
 		ListAnnotations.Describe(), CreateAnnotation.Describe(), UpdateAnnotation.Describe(), DeleteAnnotation.Describe(),
 		GetBashHistory.Describe(), StartBash.Describe(), GetBash.Describe(), AbortBash.Describe(),
-		UploadAttachment.Describe(), ResolveAttachments.Describe(), ReadAttachment.Describe(),
+		UploadAttachment.Describe(), ResolveAttachments.Describe(), ReadAttachment.Describe(), UploadVideo.Describe(), ReadVideo.Describe(),
 		ConfigureSubagent.Describe(), GetSubagentEvents.Describe(), GetSubagentTranscript.Describe(), OperateSubagent.Describe(),
 		GetHealth.Describe(), Shutdown.Describe(), ShutdownIfIdle.Describe(), ListModels.Describe(), RefreshModels.Describe(),
 		RedeemPairing.Describe(), CreatePairing.Describe(), ListDevices.Describe(), RevokeDevice.Describe(),

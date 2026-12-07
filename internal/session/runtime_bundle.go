@@ -26,6 +26,7 @@ import (
 	"github.com/akonwi/kit/internal/skills"
 	"github.com/akonwi/kit/internal/subagent"
 	"github.com/akonwi/kit/internal/systemprompt"
+	"github.com/akonwi/kit/internal/workspace"
 )
 
 // MCPServerInfo is the credential-free MCP configuration retained for status presentation.
@@ -95,6 +96,8 @@ type RuntimeBundleOptions struct {
 	SubagentToolFactory subagent.ParentToolFactory
 	PeerToolFactory     peer.ToolFactory
 	SessionToolFactory  sessiontool.ToolFactory
+	VideoStore          attachment.Store
+	VideoFiles          *workspace.Service
 	AttachmentStore     attachment.Store
 	PresentImageEnabled func(SessionRecord) bool
 	InspectImageEnabled func(SessionRecord) bool
@@ -129,6 +132,8 @@ type defaultRuntimeBundleBuilder struct {
 	subagentToolFactory subagent.ParentToolFactory
 	peerToolFactory     peer.ToolFactory
 	sessionToolFactory  sessiontool.ToolFactory
+	videoStore          attachment.Store
+	videoFiles          *workspace.Service
 	attachmentStore     attachment.Store
 	presentImageEnabled func(SessionRecord) bool
 	inspectImageEnabled func(SessionRecord) bool
@@ -162,9 +167,10 @@ func NewRuntimeBundleBuilder(options RuntimeBundleOptions) (RuntimeBundleBuilder
 		composer: composer, registry: options.Registry, skillLoader: options.SkillLoader,
 		promptCommandLoader: options.PromptCommandLoader,
 		subagentLoader:      options.SubagentLoader, subagentToolFactory: options.SubagentToolFactory,
-		peerToolFactory:     options.PeerToolFactory,
-		sessionToolFactory:  options.SessionToolFactory,
-		attachmentStore:     options.AttachmentStore,
+		peerToolFactory:    options.PeerToolFactory,
+		sessionToolFactory: options.SessionToolFactory,
+		attachmentStore:    options.AttachmentStore,
+		videoStore:         options.VideoStore, videoFiles: options.VideoFiles,
 		presentImageEnabled: options.PresentImageEnabled,
 		inspectImageEnabled: options.InspectImageEnabled,
 		attachmentProtected: append([]string(nil), options.AttachmentProtected...),
@@ -254,6 +260,13 @@ func (b *defaultRuntimeBundleBuilder) Build(ctx context.Context, record SessionR
 	tools := codingtools.NewSession(record.ID, currentCWD)
 	if b.attachmentStore != nil && b.presentImageEnabled(record) {
 		tool, toolErr := showimage.New(showimage.Options{SessionID: record.ID, CWD: showimage.CWDProvider(currentCWD), Store: b.attachmentStore})
+		if toolErr != nil {
+			return RuntimeBundle{}, toolErr
+		}
+		tools = append(tools, tool)
+	}
+	if b.videoStore != nil && b.videoFiles != nil {
+		tool, toolErr := showVideoTool(record.ID, currentCWD, b.videoStore, b.videoFiles)
 		if toolErr != nil {
 			return RuntimeBundle{}, toolErr
 		}

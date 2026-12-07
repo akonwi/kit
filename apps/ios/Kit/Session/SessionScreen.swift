@@ -22,6 +22,7 @@ struct SessionScreen: View {
     @State private var attachments: TranscriptAttachmentStore
     /// The transcript's images for its galleries, through `attachments`.
     @State private var images: TranscriptImages
+    @State private var videos: TranscriptVideos
     @State private var sheet: Sheet?
     @State private var confirmingDelete = false
     @State private var selecting: SelectedText?
@@ -83,6 +84,7 @@ struct SessionScreen: View {
         let attachments = TranscriptAttachmentStore(client: client, session: identity.session)
         _attachments = State(initialValue: attachments)
         _images = State(initialValue: TranscriptImages(store: attachments))
+        _videos = State(initialValue: TranscriptVideos(store: attachments))
         self.client = client
     }
 
@@ -180,6 +182,7 @@ struct SessionScreen: View {
             .environment(\.selectText) { selecting = SelectedText(text: $0) }
             .environment(\.transcriptAttachments, attachments)
             .environment(\.transcriptImages, images)
+            .environment(\.transcriptVideos, videos)
             .environment(\.openComment, open)
             .environment(\.diagramAnnotations, composer.diagrams)
             // Whether comments' code changed is known when they're read.

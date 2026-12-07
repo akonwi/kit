@@ -821,6 +821,11 @@ impl Shell {
                   shown: shown,
                   read: reader,
                   read_host: host_reader,
+                  video_action: fn(open: Bool) {
+                    self.dispatch(fn() {
+                      self.attached.open_video_file(tab, open)
+                    })
+                  },
                   annotations: self.attached.annotations,
                   annotate: annotate,
                   remove_annotation: fn(id: Uint64) {
@@ -1300,6 +1305,11 @@ impl Shell {
           if self.modal_closed() {
             self.active_modal = ImageViewerModal{viewing: image_gallery::Viewing{items: items, index: index}}
           }
+        })
+      },
+      video: fn(id: Str, open: Bool) {
+        self.dispatch(fn() {
+          self.attached.open_attachment(id, true, open)
         })
       },
       retry: fn(id: Str) {

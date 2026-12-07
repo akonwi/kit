@@ -1188,7 +1188,10 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
             guard let response = response as? HTTPURLResponse else { throw ClientError.invalidPayload }
             guard response.statusCode == 201 else { throw ClientError.http(response.statusCode) }
             var data = Data()
-            for try await byte in bytes { data.append(byte) }
+            for try await byte in bytes {
+                guard data.count < 64 * 1024 else { throw ClientError.invalidPayload }
+                data.append(byte)
+            }
             return try JSONDecoder().decode(WireAttachmentInfo.self, from: data)
         } onCancel: { bytes.task.cancel() }
     }
@@ -1208,6 +1211,59 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         request.httpBody = body
         let info = try await sendAttachmentUpload(request)
         guard info.sessionId == id, info.id.hasPrefix("attachment_"), info.size == data.count,
+              !info.filename.isEmpty, info.sha256.count == 64 else { throw ClientError.invalidPayload }
+        return info
+    }
+
+    public func uploadVideo(_ id: String, file: URL) async throws -> WireAttachmentInfo {
+        guard !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }),
+              file.isFileURL, VideoPlaybackFile.namesVideo(file.path) else { throw ClientError.invalidPayload }
+        let boundary = "Kit-" + UUID().uuidString
+        let safeName = file.lastPathComponent.replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: "")
+            .replacingOccurrences(of: "\"", with: "_").replacingOccurrences(of: "\\", with: "_")
+        let directory = try VideoTemporaryDirectory.make()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let body = directory.appendingPathComponent("upload")
+        let copy = Task.detached {
+            let access = file.startAccessingSecurityScopedResource()
+            defer { if access { file.stopAccessingSecurityScopedResource() } }
+            let values = try file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard values.isRegularFile == true, let size = values.fileSize, size > 0,
+                  Int64(size) <= VideoPlaybackFile.maxBytes else { throw VideoPlaybackFile.Failure.tooLarge }
+            let input = try FileHandle(forReadingFrom: file)
+            defer { try? input.close() }
+            guard FileManager.default.createFile(atPath: body.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
+                throw ClientError.invalidPayload
+            }
+            let output = try FileHandle(forWritingTo: body)
+            defer { try? output.close() }
+            try output.write(contentsOf: Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\nContent-Type: video/mp4\r\n\r\n".utf8))
+            var count: Int64 = 0
+            while let chunk = try input.read(upToCount: 64 * 1024), !chunk.isEmpty {
+                try Task.checkCancellation()
+                count += Int64(chunk.count)
+                guard count <= VideoPlaybackFile.maxBytes else { throw VideoPlaybackFile.Failure.tooLarge }
+                try output.write(contentsOf: chunk)
+            }
+            guard count == size else { throw ClientError.invalidPayload }
+            try output.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
+            return count
+        }
+        let size = try await withTaskCancellationHandler { try await copy.value } onCancel: { copy.cancel() }
+        try Task.checkCancellation()
+        var request = try request("v1/sessions/" + id + "/videos")
+        request.httpMethod = "POST"
+        request.setValue("multipart/form-data; boundary=" + boundary, forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await TransportFailures.upload(session, request, file: body, reporting: failures)
+        guard let http = response as? HTTPURLResponse else { throw ClientError.invalidPayload }
+        if http.statusCode == 404,
+           (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] == nil {
+            throw MutationNotSent(reason: "Update the server to attach videos.")
+        }
+        guard http.statusCode == 201 else { throw ClientError.http(http.statusCode) }
+        guard data.count <= 64 * 1024 else { throw ClientError.oversized }
+        let info = try JSONDecoder().decode(WireAttachmentInfo.self, from: data)
+        guard info.sessionId == id, info.id.hasPrefix("attachment_"), info.size == size, info.mediaType == "video/mp4",
               !info.filename.isEmpty, info.sha256.count == 64 else { throw ClientError.invalidPayload }
         return info
     }
@@ -1245,6 +1301,50 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
             guard data.count == info.size,
                   SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == info.sha256 else { throw ClientError.invalidPayload }
             return data
+        } onCancel: { bytes.task.cancel() }
+    }
+
+    public func videoContent(_ id: String, attachmentID: String, to destination: URL) async throws {
+        guard !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }),
+              attachmentID.hasPrefix("attachment_"), attachmentID.utf8.count == 43,
+              attachmentID.dropFirst(11).allSatisfy({ $0.isASCII && $0.isHexDigit }) else { throw ClientError.invalidPayload }
+        let (bytes, response) = try await TransportFailures.bytes(session, request("v1/sessions/" + id + "/videos/" + attachmentID),
+                                                                  reporting: failures)
+        defer { bytes.task.cancel() }
+        try await withTaskCancellationHandler {
+            try check(response)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  http.value(forHTTPHeaderField: "X-Kit-Attachment-ID") == attachmentID,
+                  http.value(forHTTPHeaderField: "X-Kit-Session-ID") == id, http.mimeType == "video/mp4",
+                  let size = http.value(forHTTPHeaderField: "Content-Length").flatMap(Int64.init),
+                  size > 0, size <= VideoPlaybackFile.maxBytes,
+                  let etag = http.value(forHTTPHeaderField: "ETag"), etag.count == 73,
+                  etag.hasPrefix("\"sha256:"), etag.hasSuffix("\"") else { throw ClientError.invalidPayload }
+            guard FileManager.default.createFile(atPath: destination.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+                  let handle = try? FileHandle(forWritingTo: destination) else { throw ClientError.invalidPayload }
+            defer { try? handle.close() }
+            var complete = false
+            defer { if !complete { try? FileManager.default.removeItem(at: destination) } }
+            var count: Int64 = 0
+            var digest = SHA256()
+            var buffer = Data(capacity: 64 * 1024)
+            func flush() throws {
+                guard !buffer.isEmpty else { return }
+                try handle.write(contentsOf: buffer)
+                digest.update(data: buffer)
+                buffer.removeAll(keepingCapacity: true)
+            }
+            for try await byte in bytes {
+                guard count < size else { throw ClientError.oversized }
+                count += 1
+                buffer.append(byte)
+                if buffer.count == 64 * 1024 { try flush() }
+            }
+            try flush()
+            try Task.checkCancellation()
+            let hex = digest.finalize().map { String(format: "%02x", $0) }.joined()
+            guard count == size, etag == "\"sha256:" + hex + "\"" else { throw ClientError.invalidPayload }
+            complete = true
         } onCancel: { bytes.task.cancel() }
     }
 

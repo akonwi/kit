@@ -11,12 +11,17 @@ public protocol ComposerClient: SessionClient {
     func configure(_ session: String, input: WireConfigureSessionInput) async throws -> WireConfigureSessionResult
     func files(_ session: String) async throws -> [String]
     func files(_ session: String, refresh: Bool) async throws -> [String]
+    func uploadVideo(_ session: String, file: URL) async throws -> WireAttachmentInfo
     func upload(_ session: String, filename: String, data: Data) async throws -> WireAttachmentInfo
     func resolveAttachments(_ session: String, ids: [String]) async throws -> WireAttachmentResolution
     func respond(_ session: String, input: WireInteractionResponse) async throws
 }
 
 extension ComposerClient {
+    public func uploadVideo(_ session: String, file: URL) async throws -> WireAttachmentInfo {
+        throw MutationNotSent(reason: "Update the server to attach videos.")
+    }
+
     public func fileIndex(_ session: String, refresh: Bool) async throws -> FileIndex {
         FileIndex(paths: try await files(session, refresh: refresh))
     }
@@ -36,6 +41,9 @@ extension ServerClient: ComposerClient {
     }
     public func files(_ session: String) async throws -> [String] { try await resolve().files(session) }
     public func files(_ session: String, refresh: Bool) async throws -> [String] { try await resolve().files(session, refresh: refresh) }
+    public func uploadVideo(_ session: String, file: URL) async throws -> WireAttachmentInfo {
+        try await resolve().uploadVideo(session, file: file)
+    }
     public func upload(_ session: String, filename: String, data: Data) async throws -> WireAttachmentInfo {
         try await resolve().upload(session, filename: filename, data: data)
     }

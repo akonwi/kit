@@ -1,7 +1,9 @@
 package session_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -18,6 +20,7 @@ type forkPromptHarness struct {
 	manager     *session.Manager
 	providers   *authorityProviders
 	attachments *attachment.Filesystem
+	videos      *attachment.Filesystem
 	parent      session.SessionRecord
 }
 
@@ -33,9 +36,13 @@ func newForkPromptHarness(t *testing.T) forkPromptHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	videos, err := attachment.NewVideoFilesystem(filepath.Join(root, "videos"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	providers := &authorityProviders{}
 	manager, err := session.NewManager(store, providers, staticRuntimeBundleBuilder("system"),
-		session.WithDroidStoreDirectory(filepath.Join(root, "droids")), session.WithAttachmentStore(attachments))
+		session.WithDroidStoreDirectory(filepath.Join(root, "droids")), session.WithAttachmentStore(attachments), session.WithVideoStore(videos))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +51,7 @@ func newForkPromptHarness(t *testing.T) forkPromptHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return forkPromptHarness{manager: manager, providers: providers, attachments: attachments, parent: parent}
+	return forkPromptHarness{manager: manager, providers: providers, attachments: attachments, videos: videos, parent: parent}
 }
 
 func (h forkPromptHarness) providerCalls() int {
@@ -169,6 +176,64 @@ func TestForkPromptResolvesInheritedAttachments(t *testing.T) {
 		if !ok || !strings.Contains(text.Text, want) {
 			t.Fatalf("content[%d] = %#v, want %q", index, user.Content[index], want)
 		}
+	}
+}
+
+func TestForkVideoOwnershipSurvivesParentDeletion(t *testing.T) {
+	t.Parallel()
+	h := newForkPromptHarness(t)
+	ctx := t.Context()
+	// Structural MP4 fixture, without encoded samples.
+	box := func(kind string, parts ...[]byte) []byte {
+		body := bytes.Join(parts, nil)
+		head := binary.BigEndian.AppendUint32(nil, uint32(8+len(body)))
+		return append(append(head, kind...), body...)
+	}
+	sample := box("avc1", make([]byte, 86))
+	track := box("trak", box("mdia", box("minf", box("stbl", box("stsd", []byte{0, 0, 0, 0, 0, 0, 0, 1}, sample)))))
+	clip := bytes.Join([][]byte{box("ftyp", []byte("mp42\x00\x00\x00\x00mp42")), box("moov", track), box("mdat", []byte{0})}, nil)
+	input := attachment.InspectVideo("clip.mp4", bytes.NewReader(clip))
+	input.SessionID = h.parent.ID
+	video, err := h.videos.Put(ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := h.manager.Fork(ctx, h.parent.ID, session.ForkInput{Prompt: &session.PromptInput{Text: "review", AttachmentIDs: []string{video.ID}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForSettledUserMessages(t, h.manager, child.Session.ID)
+	user := h.lastUserMessage(t)
+	if len(user.Content) != 1 || user.Content[0] != (droids.TextInput{Text: "review"}) {
+		t.Fatalf("provider got more than the prompt text: %#v", user.Content)
+	}
+	snapshot, err := h.manager.Snapshot(ctx, child.Session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, message := range snapshot.Messages {
+		for _, block := range message.Content {
+			found = found || message.Role == "user" && block.Kind == session.TranscriptContentFile && block.AttachmentID == video.ID && block.MediaType == attachment.VideoMediaType
+		}
+	}
+	if !found {
+		t.Fatal("child transcript did not retain its display-only video")
+	}
+	if err := h.manager.Delete(ctx, h.parent.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.videos.Stat(ctx, h.parent.ID, video.ID); !errors.Is(err, attachment.ErrNotFound) {
+		t.Fatalf("deleted parent lookup = %v", err)
+	}
+	if _, err := h.videos.Stat(ctx, child.Session.ID, video.ID); err != nil {
+		t.Fatalf("inherited child lookup = %v", err)
+	}
+	if err := h.manager.Delete(ctx, child.Session.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.videos.Stat(ctx, child.Session.ID, video.ID); !errors.Is(err, attachment.ErrNotFound) {
+		t.Fatalf("deleted child lookup = %v", err)
 	}
 }
 

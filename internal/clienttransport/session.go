@@ -658,26 +658,43 @@ func (c *Client) Subagent(ctx context.Context, sessionID string, input protocol.
 
 // UploadAttachment streams one image or text file into session-owned storage.
 func (c *Client) UploadAttachment(ctx context.Context, sessionID, filename string, content io.Reader) (protocol.AttachmentInfo, error) {
+	return uploadSessionAttachment(ctx, c, httpapi.UploadAttachment, sessionID, filename, content, protocol.AttachmentInfo.Validate, func(info protocol.AttachmentInfo) string { return info.SessionID })
+}
+
+// ErrVideoUnsupported indicates a protocol-compatible daemon predating the video routes.
+var ErrVideoUnsupported = errors.New("daemon does not support video attachments")
+
+func missingVideoRoute(status int, body []byte) bool {
+	return status == http.StatusNotFound && strings.TrimSpace(string(body)) == "404 page not found"
+}
+
+// UploadVideo streams a display-only video into session-owned storage.
+func (c *Client) UploadVideo(ctx context.Context, sessionID, filename string, content io.Reader) (protocol.VideoInfo, error) {
+	return uploadSessionAttachment(ctx, c, httpapi.UploadVideo, sessionID, filename, content, protocol.VideoInfo.Validate, func(info protocol.VideoInfo) string { return info.SessionID })
+}
+
+func uploadSessionAttachment[T any](ctx context.Context, c *Client, op httpapi.Operation[httpapi.SessionPath, httpapi.AttachmentUpload, T], sessionID, filename string, content io.Reader, validate func(T) error, owner func(T) string) (T, error) {
+	var zero T
 	if content == nil || filename == "" {
-		return protocol.AttachmentInfo{}, fmt.Errorf("attachment filename and content are required")
+		return zero, fmt.Errorf("attachment filename and content are required")
 	}
 	ctx, cleanup := c.operationContext(ctx)
 	defer cleanup()
 	connection, err := c.connection(ctx)
 	if err != nil {
-		return protocol.AttachmentInfo{}, err
+		return zero, err
 	}
 	if err := CheckCompatibility(connection.ProtocolVersion, connection.KitVersion); err != nil {
-		return protocol.AttachmentInfo{}, err
+		return zero, err
 	}
 
 	bodyReader, bodyWriter := io.Pipe()
 	multipartWriter := multipart.NewWriter(bodyWriter)
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, connection.URL+"/v1/sessions/"+url.PathEscape(sessionID)+"/attachments", bodyReader)
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, connection.URL+strings.Replace(op.Path, "{sessionID}", url.PathEscape(sessionID), 1), bodyReader)
 	if err != nil {
 		bodyReader.Close()
 		bodyWriter.Close()
-		return protocol.AttachmentInfo{}, fmt.Errorf("create attachment upload request: %w", err)
+		return zero, fmt.Errorf("create attachment upload request: %w", err)
 	}
 	request.Header.Set("Authorization", "Bearer "+connection.Token)
 	request.Header.Set(instanceHeader, connection.InstanceID)
@@ -697,25 +714,28 @@ func (c *Client) UploadAttachment(ctx context.Context, sessionID, filename strin
 	response, err := c.sessionHTTP.Do(request)
 	if err != nil {
 		bodyReader.CloseWithError(err)
-		return protocol.AttachmentInfo{}, transportError("upload attachment", err)
+		return zero, transportError("upload attachment", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusCreated {
-		body, _ := io.ReadAll(response.Body)
+		body, _ := io.ReadAll(io.LimitReader(response.Body, 64<<10))
 		if rejectedInstance(response.StatusCode, body) {
 			c.instanceRejected(connection)
 		}
-		return protocol.AttachmentInfo{}, DecodeAPIError(response.StatusCode, body)
+		if op.ID == httpapi.UploadVideo.ID && missingVideoRoute(response.StatusCode, body) {
+			return zero, ErrVideoUnsupported
+		}
+		return zero, httpapi.DecodeOperationError(op, response.StatusCode, body)
 	}
-	var output protocol.AttachmentInfo
-	if err := json.NewDecoder(response.Body).Decode(&output); err != nil {
-		return protocol.AttachmentInfo{}, protocolErrorf("decode attachment response: %w", err)
+	var output T
+	if err := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&output); err != nil {
+		return zero, protocolErrorf("decode attachment response: %w", err)
 	}
-	if err := output.Validate(); err != nil {
-		return protocol.AttachmentInfo{}, protocolErrorf("validate daemon attachment: %w", err)
+	if err := validate(output); err != nil {
+		return zero, protocolErrorf("validate daemon attachment: %w", err)
 	}
-	if output.SessionID != sessionID {
-		return protocol.AttachmentInfo{}, protocolErrorf("daemon attachment session identity mismatch")
+	if owner(output) != sessionID {
+		return zero, protocolErrorf("daemon attachment session identity mismatch")
 	}
 	return output, nil
 }
@@ -777,6 +797,16 @@ func (r *attachmentReadCloser) Read(buffer []byte) (int, error) {
 
 // OpenAttachment opens verified session-owned attachment bytes from the daemon.
 func (c *Client) OpenAttachment(ctx context.Context, sessionID, attachmentID string) (protocol.AttachmentInfo, io.ReadCloser, error) {
+	return c.openSessionAttachment(ctx, httpapi.ReadAttachment, sessionID, attachmentID, false)
+}
+
+// OpenVideo opens a verified display-only video stream.
+func (c *Client) OpenVideo(ctx context.Context, sessionID, attachmentID string) (protocol.VideoInfo, io.ReadCloser, error) {
+	info, reader, err := c.openSessionAttachment(ctx, httpapi.ReadVideo, sessionID, attachmentID, true)
+	return protocol.VideoInfo(info), reader, err
+}
+
+func (c *Client) openSessionAttachment(ctx context.Context, op httpapi.Operation[httpapi.AttachmentPath, httpapi.NoBody, httpapi.AttachmentContent], sessionID, attachmentID string, video bool) (protocol.AttachmentInfo, io.ReadCloser, error) {
 	ctx, cleanup := c.operationContext(ctx)
 	keepContext := false
 	defer func() {
@@ -791,7 +821,7 @@ func (c *Client) OpenAttachment(ctx context.Context, sessionID, attachmentID str
 	if err := CheckCompatibility(connection.ProtocolVersion, connection.KitVersion); err != nil {
 		return protocol.AttachmentInfo{}, nil, err
 	}
-	path := "/v1/sessions/" + url.PathEscape(sessionID) + "/attachments/" + url.PathEscape(attachmentID)
+	path := strings.NewReplacer("{sessionID}", url.PathEscape(sessionID), "{attachmentID}", url.PathEscape(attachmentID)).Replace(op.Path)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, connection.URL+path, nil)
 	if err != nil {
 		return protocol.AttachmentInfo{}, nil, fmt.Errorf("create attachment request: %w", err)
@@ -805,11 +835,14 @@ func (c *Client) OpenAttachment(ctx context.Context, sessionID, attachmentID str
 	}
 	if response.StatusCode != http.StatusOK {
 		defer response.Body.Close()
-		body, _ := io.ReadAll(response.Body)
+		body, _ := io.ReadAll(io.LimitReader(response.Body, 64<<10))
 		if rejectedInstance(response.StatusCode, body) {
 			c.instanceRejected(connection)
 		}
-		return protocol.AttachmentInfo{}, nil, DecodeAPIError(response.StatusCode, body)
+		if video && missingVideoRoute(response.StatusCode, body) {
+			return protocol.AttachmentInfo{}, nil, ErrVideoUnsupported
+		}
+		return protocol.AttachmentInfo{}, nil, httpapi.DecodeOperationError(op, response.StatusCode, body)
 	}
 	disposition, parameters, dispositionErr := mime.ParseMediaType(response.Header.Get("Content-Disposition"))
 	width, widthErr := strconv.Atoi(response.Header.Get("X-Kit-Image-Width"))
@@ -820,11 +853,17 @@ func (c *Client) OpenAttachment(ctx context.Context, sessionID, attachmentID str
 		SHA256:    strings.TrimSuffix(strings.TrimPrefix(response.Header.Get("ETag"), `"sha256:`), `"`),
 		CreatedAt: response.Header.Get("X-Kit-Attachment-Created-At"), Width: width, Height: height,
 	}
-	if dispositionErr != nil || disposition != "inline" || widthErr != nil || heightErr != nil {
+	expectedDisposition := "inline"
+	validate := info.Validate
+	if video {
+		expectedDisposition = "attachment"
+		validate = protocol.VideoInfo(info).Validate
+	}
+	if dispositionErr != nil || disposition != expectedDisposition || widthErr != nil || heightErr != nil {
 		response.Body.Close()
 		return protocol.AttachmentInfo{}, nil, protocolErrorf("daemon attachment returned malformed metadata")
 	}
-	if err := info.Validate(); err != nil {
+	if err := validate(); err != nil {
 		response.Body.Close()
 		return protocol.AttachmentInfo{}, nil, protocolErrorf("validate daemon attachment: %w", err)
 	}

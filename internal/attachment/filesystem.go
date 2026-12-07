@@ -28,23 +28,33 @@ const (
 )
 
 type Filesystem struct {
-	root string
-	now  func() time.Time
-	mu   sync.Mutex
+	root      string
+	videoOnly bool
+	now       func() time.Time
+	mu        sync.Mutex
 }
 
 func NewFilesystem(root string) (*Filesystem, error) {
+	return newFilesystem(root, false)
+}
+
+// NewVideoFilesystem uses a distinct storage root for display-only video.
+func NewVideoFilesystem(root string) (*Filesystem, error) {
+	return newFilesystem(root, true)
+}
+
+func newFilesystem(root string, videoOnly bool) (*Filesystem, error) {
 	if strings.TrimSpace(root) == "" {
 		return nil, fmt.Errorf("%w: empty storage root", ErrInvalidInput)
 	}
 	if err := securefs.MakePrivateDir(root); err != nil {
 		return nil, fmt.Errorf("prepare attachment storage: %w", err)
 	}
-	return &Filesystem{root: filepath.Clean(root), now: time.Now}, nil
+	return &Filesystem{root: filepath.Clean(root), videoOnly: videoOnly, now: time.Now}, nil
 }
 
 func (store *Filesystem) Put(ctx context.Context, input PutInput) (record Record, resultErr error) {
-	if err := validatePutInput(input); err != nil {
+	if err := store.validatePutInput(input); err != nil {
 		return Record{}, err
 	}
 	id, err := identifier.New(IDPrefix)
@@ -74,6 +84,12 @@ func (store *Filesystem) Put(ctx context.Context, input PutInput) (record Record
 	written, copyErr := io.Copy(io.MultiWriter(content, hash), io.LimitReader(contextReader{ctx: ctx, reader: input.Content}, input.MaxBytes+1))
 	if copyErr == nil && written > input.MaxBytes {
 		copyErr = ErrTooLarge
+	}
+	if copyErr == nil && store.videoOnly {
+		copyErr = validateVideo(content)
+		if copyErr != nil {
+			copyErr = fmt.Errorf("%w: %v", ErrInvalidInput, copyErr)
+		}
 	}
 	if copyErr == nil && input.Validate != nil {
 		if _, seekErr := content.Seek(0, io.SeekStart); seekErr != nil {
@@ -146,7 +162,7 @@ func (store *Filesystem) Stat(ctx context.Context, sessionID, id string) (Record
 	if err := json.Unmarshal(manifestBytes, &record); err != nil {
 		return Record{}, fmt.Errorf("decode attachment manifest: %w", err)
 	}
-	if err := validateRecord(record); err != nil {
+	if err := store.validateRecord(record); err != nil {
 		return Record{}, fmt.Errorf("validate attachment manifest: %w", err)
 	}
 	if record.ID != id || !store.recordOwnedBy(record, sessionID) {
@@ -196,7 +212,7 @@ func (store *Filesystem) Open(ctx context.Context, sessionID, id string) (Record
 	if err := json.Unmarshal(manifestBytes, &record); err != nil {
 		return Record{}, nil, fmt.Errorf("decode attachment manifest: %w", err)
 	}
-	if err := validateRecord(record); err != nil {
+	if err := store.validateRecord(record); err != nil {
 		return Record{}, nil, fmt.Errorf("validate attachment manifest: %w", err)
 	}
 	if record.ID != id || !store.recordOwnedBy(record, sessionID) {
@@ -266,7 +282,7 @@ func (store *Filesystem) RemoveSession(ctx context.Context, sessionID string) er
 		if err := json.Unmarshal(data, &record); err != nil {
 			return fmt.Errorf("decode attachment %q manifest: %w", entry.Name(), err)
 		}
-		if err := validateRecord(record); err != nil || record.ID != entry.Name() {
+		if err := store.validateRecord(record); err != nil || record.ID != entry.Name() {
 			return fmt.Errorf("validate attachment %q manifest: %w", entry.Name(), errors.Join(err, ErrInvalidInput))
 		}
 		owners, err := store.readOwners(record.ID)
@@ -318,7 +334,7 @@ func (store *Filesystem) ForkSession(ctx context.Context, sourceSessionID, child
 			continue
 		}
 		var record Record
-		if json.Unmarshal(data, &record) != nil || validateRecord(record) != nil || !store.recordOwnedBy(record, sourceSessionID) || store.recordOwnedBy(record, childSessionID) {
+		if json.Unmarshal(data, &record) != nil || store.validateRecord(record) != nil || !store.recordOwnedBy(record, sourceSessionID) || store.recordOwnedBy(record, childSessionID) {
 			continue
 		}
 		owners, err := store.readOwners(record.ID)
@@ -349,7 +365,7 @@ func (store *Filesystem) removeOwner(ctx context.Context, sessionID, id string) 
 		return err
 	}
 	var record Record
-	if json.Unmarshal(data, &record) != nil || validateRecord(record) != nil || record.ID != id || !store.recordOwnedBy(record, sessionID) {
+	if json.Unmarshal(data, &record) != nil || store.validateRecord(record) != nil || record.ID != id || !store.recordOwnedBy(record, sessionID) {
 		return ErrNotFound
 	}
 	owners, err := store.readOwners(id)
@@ -450,7 +466,7 @@ func replaceManifest(path string, record Record) error {
 	return syncDirectory(filepath.Dir(path))
 }
 
-func validatePutInput(input PutInput) error {
+func (store *Filesystem) validatePutInput(input PutInput) error {
 	if input.SessionID == "" || input.Content == nil || input.MaxBytes <= 0 || input.MaxBytes == math.MaxInt64 ||
 		input.Width < 0 || input.Height < 0 || (input.Width == 0) != (input.Height == 0) || input.Width > 8192 || input.Height > 8192 {
 		return ErrInvalidInput
@@ -459,7 +475,16 @@ func validatePutInput(input PutInput) error {
 		return fmt.Errorf("%w: invalid filename", ErrInvalidInput)
 	}
 	mediaType, parameters, err := mime.ParseMediaType(input.MediaType)
-	if err != nil || mediaType != input.MediaType || len(parameters) != 0 || !attachmentmeta.SupportedMediaType(mediaType) {
+	if err != nil || mediaType != input.MediaType || len(parameters) != 0 {
+		return fmt.Errorf("%w: invalid media type", ErrInvalidInput)
+	}
+	if store.videoOnly {
+		if mediaType != VideoMediaType || input.Width != 0 || input.MaxBytes > MaxVideoBytes {
+			return fmt.Errorf("%w: invalid video metadata", ErrInvalidInput)
+		}
+		return nil
+	}
+	if !attachmentmeta.SupportedMediaType(mediaType) {
 		return fmt.Errorf("%w: invalid media type", ErrInvalidInput)
 	}
 	if strings.HasPrefix(mediaType, "image/") != (input.Width > 0) {
@@ -468,11 +493,14 @@ func validatePutInput(input PutInput) error {
 	return nil
 }
 
-func validateRecord(record Record) error {
+func (store *Filesystem) validateRecord(record Record) error {
 	if !identifier.Valid(record.ID, IDPrefix) || record.SessionID == "" || record.Size < 0 || record.CreatedAt.IsZero() {
 		return ErrInvalidInput
 	}
-	if err := validatePutInput(PutInput{
+	if store.videoOnly && (record.Size <= 0 || record.Size > MaxVideoBytes) {
+		return ErrInvalidInput
+	}
+	if err := store.validatePutInput(PutInput{
 		SessionID: record.SessionID, Filename: record.Filename, MediaType: record.MediaType,
 		Content: strings.NewReader(""), MaxBytes: 1, Width: record.Width, Height: record.Height,
 	}); err != nil {

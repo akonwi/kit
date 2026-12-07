@@ -71,6 +71,38 @@ struct FileReaderTests {
                                      .init(target: target, cachedRevision: FakeFileClient.revision(1))])
     }
 
+    @Test func corruptVideoLinksDoNotProducePlayersOrCommentLines() async throws {
+        let client = FakeFileClient(index: FileIndex(paths: []))
+        client.put("docs/clip.MP4", Data("not a video".utf8))
+        let url = try #require(FilePaths.link("/repo/docs/clip.MP4"))
+        let file = try #require(OpenedFile.linked(url, cwd: "/repo"))
+        let reader = FileReader(path: file.path, onServer: file.onServer, store: client.store)
+        await reader.load(client: client, session: "s", cwd: "/repo")
+        #expect(reader.error == VideoPlaybackFile.Failure.unsupported.errorDescription)
+        #expect(reader.video == nil)
+        #expect(reader.file == nil)
+        #expect(client.downloads == [.init(target: .workspace(id: FakeFileClient.workspaceID, path: "docs/clip.MP4"),
+                                           cachedRevision: nil)])
+    }
+
+    /// Leaving a video's screen cancels its download, even one a refresh
+    /// started outside the view's task, so it holds no staging slot.
+    @Test func leavingAVideoCancelsARefreshsDownload() async throws {
+        let client = FakeFileClient(index: FileIndex(paths: []))
+        client.put("docs/clip.mp4", Data("not a video".utf8))
+        client.downloadHold = .seconds(30)
+        let reader = FileReader(path: "docs/clip.mp4", store: client.store)
+        // As Refresh, Try Again, and pull to refresh start it.
+        let refresh = Task { await reader.load(client: client, session: "s", cwd: "/repo") }
+        for _ in 0..<100 where client.downloads.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(reader.loading)
+        let left = ContinuousClock.now
+        reader.releaseVideo()
+        await refresh.value
+        #expect(ContinuousClock.now - left < .seconds(5), "the download ran on after the screen left")
+        #expect(reader.video == nil && !reader.loading && reader.error == nil)
+    }
+
     @Test func aWorkspaceImageCutAtTheTextLimitDownloadsAtTheImageLimit() async throws {
         let client = FakeFileClient(index: FileIndex(paths: []))
         let png = try #require(Data(base64Encoded: Self.tinyPNG))
@@ -320,6 +352,7 @@ final class FakeFileClient: FileBrowsingClient, @unchecked Sendable {
     private var _changes: [String: [Data]] = [:]
     private var _downloads: [Download] = []
     private var _downloadError: (any Error)?
+    private var _downloadHold: Duration?
     private var revisions = 0
 
     init(index: FileIndex) {
@@ -346,6 +379,11 @@ final class FakeFileClient: FileBrowsingClient, @unchecked Sendable {
     var downloadError: (any Error)? {
         get { lock.withLock { _downloadError } }
         set { lock.withLock { _downloadError = newValue } }
+    }
+    /// How long a download waits before it writes, cancellably.
+    var downloadHold: Duration? {
+        get { lock.withLock { _downloadHold } }
+        set { lock.withLock { _downloadHold = newValue } }
     }
     var indexReads: [Bool] { lock.withLock { _indexReads } }
     var downloads: [Download] { lock.withLock { _downloads } }
@@ -401,6 +439,7 @@ final class FakeFileClient: FileBrowsingClient, @unchecked Sendable {
             }
             return (stored, workspace)
         }
+        if let hold = downloadHold { try await Task.sleep(for: hold) }
         let info = FileDownloadInfo(session: session, workspace: workspace, path: stored.resolved, revision: stored.revision,
                                     size: stored.revision == nil ? nil : Int64(stored.data.count), modifiedAt: "2026-11-22T12:00:00Z")
         if let revision = stored.revision, cachedRevision == revision {

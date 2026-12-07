@@ -1,5 +1,6 @@
 @preconcurrency import CodeEditSourceEditor
 import AppKit
+import KitClient
 import SwiftUI
 
 /// Space between tiles.
@@ -111,8 +112,13 @@ struct WorkspaceLayout: View {
         case .review: ReviewPane(state: state)
         case .scratchpad: ScratchpadPane(state: state)
         case .agent(let name): AgentPane(state: state, name: name)
-        case .file(let path): FilePane(state: state, path: path)
-        case .hostFile, .localFile: ExternalFilePane(state: state, pane: pane)
+        case .file(let path):
+            if VideoPlaybackFile.namesVideo(path) { VideoFilePane(state: state, pane: pane, path: path, host: false) }
+            else { FilePane(state: state, path: path) }
+        case .hostFile(let path):
+            if VideoPlaybackFile.namesVideo(path) { VideoFilePane(state: state, pane: pane, path: path, host: true) }
+            else { ExternalFilePane(state: state, pane: pane) }
+        case .localFile: ExternalFilePane(state: state, pane: pane)
         case .image(let id, let filename): ImagePane(state: state, id: id, filename: filename)
         case .browser:
             if let tab = state.ui.workspace.browser(pane) {

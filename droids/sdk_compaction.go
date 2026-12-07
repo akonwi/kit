@@ -157,6 +157,7 @@ func (rt *sdkRuntime) measureContextWithConfiguration(
 	if model.Provider == rt.droid.model.Provider && model.ID == rt.droid.model.ID {
 		model = configuredContextModel(model, configuration)
 	}
+	messages = modelMessages(messages)
 	tools := append([]ToolSchema(nil), configuration.toolSchemas...)
 	// Measure the request Kit would send: a projected epoch carries its
 	// dispatched effective effort, not a pending or configured selection.

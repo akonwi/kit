@@ -119,6 +119,7 @@ struct Props {
   // Reads a host file within image bounds in pixels, given the revision of
   // the text shown, or ""; blocks.
   read_host: (fn(Str, Int, Int, Str) hostfilebridge::File!Error)?,
+  video_action: fn(Bool)?,
   // The session's annotations, and what saves them; without it, lines can't
   // be annotated.
   annotations: [sessionbridge::Annotation],
@@ -681,7 +682,7 @@ impl Pane {
     }
     // Rendering precedes mounting; transitions wait for the context.
     if self.context.is_some() {
-      if self.props.shown and not self.was_shown {
+      if self.props.shown and not self.was_shown and not is_video(tab.path) {
         self.load()
       }
       self.was_shown = self.props.shown
@@ -2261,9 +2262,39 @@ impl Pane {
 
   private fn mut body() cui::View {
     match {
+      is_video(self.props.tab.path) => self.video_file(),
       self.image.is_some() => self.image_view(self.image.expect("the image")),
       self.showing_rendered() => self.rendered_view(),
       _ => self.lines_view(),
+    }
+  }
+
+  private fn video_file() cui::View {
+    let colors = self.props.themes.current()
+    let button = fn(label: Str, open: Bool) cui::View {
+      cui::box(
+        [layout::line(label, ui::text_style(foreground: colors.primary_text))],
+        on_mouse: fn(received: &mut event::MouseEvent, ctx: cui::Context) {
+          if received.event_type == event::MouseEventType::up and received.button == event::MouseButton::left {
+            match self.props.video_action {
+              action => action(open),
+              _ => (),
+            }
+            received.prevent_default()
+          }
+        },
+      )
+    }
+    if self.props.stale {
+      self.message("Stale workspace", "This tab belongs to a different workspace.")
+    } else {
+      cui::box(
+        [
+          layout::line("Video file", ui::text_style(foreground: colors.foreground)),
+          cui::box([button("[Open]", true), layout::line(" ", ui::text_style()), button("[Download]", false)]),
+        ],
+        styles: ui::style(flex_direction: ui::FlexDirection::column, padding: layout::inset()),
+      )
     }
   }
 
@@ -2358,6 +2389,10 @@ impl Pane {
       },
     }
   }
+}
+
+private fn is_video(file: Str) Bool {
+  strings::ToLower(path::Ext(file)) == ".mp4"
 }
 
 impl cui::Component for Pane {

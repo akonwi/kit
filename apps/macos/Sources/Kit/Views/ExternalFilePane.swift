@@ -325,7 +325,7 @@ enum ExternalFilePhase: Equatable {
 }
 
 /// The machine an external file is on, ahead of its path.
-private struct LocationTag: View {
+struct LocationTag: View {
     @Environment(\.mica) private var theme
     let location: ViewedFileLocation
 

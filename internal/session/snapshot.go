@@ -850,7 +850,7 @@ func projectTranscriptMessage(envelope droids.MessageEnvelope, sequence int64) (
 		projected.ToolName = typed.ToolName
 		projected.Details = append(json.RawMessage(nil), typed.Details...)
 		projected.IsError = typed.IsError
-		projected.Content = projectToolImagePresentation(projected.Content, typed.ToolName, typed.IsError, typed.Details)
+		projected.Content = projectToolPresentation(projected.Content, typed.ToolName, typed.IsError, typed.Details)
 	case droids.ContextMessage:
 		projected.Role = "context"
 		projected.BoundaryID = typed.BoundaryID
@@ -861,6 +861,11 @@ func projectTranscriptMessage(envelope droids.MessageEnvelope, sequence int64) (
 		return TranscriptMessage{}, fmt.Errorf("unsupported message %T", envelope.Message)
 	}
 	return projected, nil
+}
+
+func projectToolPresentation(content []TranscriptContent, toolName string, isError bool, raw json.RawMessage) []TranscriptContent {
+	content = projectToolImagePresentation(content, toolName, isError, raw)
+	return projectVideoPresentation(content, toolName, isError, raw)
 }
 
 func projectToolImagePresentation(content []TranscriptContent, toolName string, isError bool, raw json.RawMessage) []TranscriptContent {
@@ -980,6 +985,8 @@ func projectDroidContent[T any](content []T) ([]TranscriptContent, error) {
 	result := make([]TranscriptContent, 0, len(content))
 	for _, raw := range content {
 		switch block := any(raw).(type) {
+		case droids.DisplayAttachmentInput:
+			result = append(result, TranscriptContent{Kind: TranscriptContentFile, Filename: block.Filename, MediaType: block.MediaType, AttachmentID: block.AttachmentID})
 		case droids.TextInput:
 			if block.AttachmentID != "" {
 				result = append(result, TranscriptContent{Kind: TranscriptContentFile, Filename: block.Filename, MediaType: block.MediaType, AttachmentID: block.AttachmentID})

@@ -131,35 +131,13 @@ func registerAttachmentRoutes(mux *http.ServeMux, service attachmentService) {
 	})
 
 	httpapi.HandleRaw(mux, httpapi.UploadAttachment, func(writer http.ResponseWriter, request *http.Request) {
-		request.Body = http.MaxBytesReader(writer, request.Body, maxAttachmentRequestBytes)
-		mediaType, parameters, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
-		if err != nil || mediaType != "multipart/form-data" || parameters["boundary"] == "" {
-			writeSessionError(writer, fmt.Errorf("%w: attachment upload must be multipart/form-data", errInvalidSessionRequest))
-			return
-		}
-		if err := request.ParseMultipartForm(protocol.MaxTextAttachmentBytes); err != nil {
-			writeAttachmentError(writer, err)
-			return
-		}
-		defer request.MultipartForm.RemoveAll()
-		files := request.MultipartForm.File["file"]
-		if len(files) != 1 || len(request.MultipartForm.File) != 1 || len(request.MultipartForm.Value) != 0 || files[0].Filename == "" {
-			writeSessionError(writer, fmt.Errorf("%w: attachment upload requires exactly one file part", errInvalidSessionRequest))
-			return
-		}
-		part, err := files[0].Open()
+		input, err := multipartAttachment(writer, request, maxAttachmentRequestBytes, inspectAttachment)
 		if err != nil {
 			writeAttachmentError(writer, err)
 			return
 		}
-		defer part.Close()
-
-		input, err := inspectAttachment(files[0].Filename, part)
-		if err != nil {
-			writeAttachmentError(writer, err)
-			return
-		}
-		result, err := service.Put(request.Context(), request.PathValue("sessionID"), input)
+		defer input.close()
+		result, err := service.Put(request.Context(), request.PathValue("sessionID"), input.PutInput)
 		if err != nil {
 			writeAttachmentError(writer, err)
 			return
@@ -194,6 +172,93 @@ func registerAttachmentRoutes(mux *http.ServeMux, service attachmentService) {
 		// Attachment bytes are user content. A browser that opens one
 		// directly must neither sniff another type nor run it with the
 		// server's origin.
+		writer.Header().Set("Content-Security-Policy", attachmentContentSecurityPolicy)
+		writer.Header().Set("X-Content-Type-Options", "nosniff")
+		writer.WriteHeader(http.StatusOK)
+		_, _ = io.Copy(writer, content)
+	})
+}
+
+type multipartAttachmentInput struct {
+	attachment.PutInput
+	close func()
+}
+
+func multipartAttachment(writer http.ResponseWriter, request *http.Request, limit int64,
+	inspect func(string, io.Reader) (attachment.PutInput, error)) (multipartAttachmentInput, error) {
+	request.Body = http.MaxBytesReader(writer, request.Body, limit)
+	mediaType, parameters, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
+	if err != nil || mediaType != "multipart/form-data" || parameters["boundary"] == "" {
+		return multipartAttachmentInput{}, fmt.Errorf("%w: attachment upload must be multipart/form-data", errInvalidSessionRequest)
+	}
+	if err := request.ParseMultipartForm(protocol.MaxTextAttachmentBytes); err != nil {
+		return multipartAttachmentInput{}, err
+	}
+	form := request.MultipartForm
+	files := form.File["file"]
+	if len(files) != 1 || len(form.File) != 1 || len(form.Value) != 0 || files[0].Filename == "" {
+		_ = form.RemoveAll()
+		return multipartAttachmentInput{}, fmt.Errorf("%w: attachment upload requires exactly one file part", errInvalidSessionRequest)
+	}
+	part, err := files[0].Open()
+	if err != nil {
+		_ = form.RemoveAll()
+		return multipartAttachmentInput{}, err
+	}
+	cleanup := func() { _ = part.Close(); _ = form.RemoveAll() }
+	input, err := inspect(files[0].Filename, part)
+	if err != nil {
+		cleanup()
+		return multipartAttachmentInput{}, err
+	}
+	return multipartAttachmentInput{PutInput: input, close: cleanup}, nil
+}
+
+func registerVideoRoutes(mux *http.ServeMux, service attachmentService) {
+	httpapi.HandleRaw(mux, httpapi.UploadVideo, func(writer http.ResponseWriter, request *http.Request) {
+		input, err := multipartAttachment(writer, request, protocol.MaxVideoAttachmentBytes+64<<10,
+			func(name string, data io.Reader) (attachment.PutInput, error) {
+				return attachment.InspectVideo(name, data), nil
+			})
+		if err != nil {
+			writeAttachmentError(writer, err)
+			return
+		}
+		defer input.close()
+		stored, err := service.Put(request.Context(), request.PathValue("sessionID"), input.PutInput)
+		if err != nil {
+			writeAttachmentError(writer, err)
+			return
+		}
+		info := protocol.VideoInfo(stored)
+		if err := info.Validate(); err != nil {
+			writeSessionError(writer, fmt.Errorf("invalid video metadata: %w", err))
+			return
+		}
+		writer.Header().Set("Cache-Control", "private, no-store")
+		writeJSON(writer, http.StatusCreated, info)
+	})
+	httpapi.HandleRaw(mux, httpapi.ReadVideo, func(writer http.ResponseWriter, request *http.Request) {
+		stored, content, err := service.Open(request.Context(), request.PathValue("sessionID"), request.PathValue("attachmentID"))
+		if err != nil {
+			writeAttachmentError(writer, err)
+			return
+		}
+		defer content.Close()
+		if err := protocol.VideoInfo(stored).Validate(); err != nil {
+			writeSessionError(writer, fmt.Errorf("invalid video metadata: %w", err))
+			return
+		}
+		writer.Header().Set("Content-Type", attachment.VideoMediaType)
+		writer.Header().Set("Content-Length", strconv.FormatInt(stored.Size, 10))
+		writer.Header().Set("ETag", `"sha256:`+stored.SHA256+`"`)
+		writer.Header().Set("X-Kit-Attachment-ID", stored.ID)
+		writer.Header().Set("X-Kit-Session-ID", stored.SessionID)
+		writer.Header().Set("X-Kit-Attachment-Created-At", stored.CreatedAt)
+		writer.Header().Set("X-Kit-Image-Width", strconv.Itoa(stored.Width))
+		writer.Header().Set("X-Kit-Image-Height", strconv.Itoa(stored.Height))
+		writer.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": stored.Filename}))
+		writer.Header().Set("Cache-Control", "private, no-store")
 		writer.Header().Set("Content-Security-Policy", attachmentContentSecurityPolicy)
 		writer.Header().Set("X-Content-Type-Options", "nosniff")
 		writer.WriteHeader(http.StatusOK)

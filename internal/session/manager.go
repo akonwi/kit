@@ -189,6 +189,7 @@ type Manager struct {
 	compactionModel       func() string
 	autoName              bool
 	attachments           attachment.Store
+	videos                attachment.Store
 	annotations           *kitannotation.Service
 	mailbox               subagent.Repository
 	// peerDeliveries counts the peer messages being delivered to or from
@@ -466,6 +467,7 @@ type managerOptions struct {
 	pluginSubagents    PluginSubagentCatalogRegistry
 	droidDirectory     string
 	attachments        attachment.Store
+	videos             attachment.Store
 	annotations        *kitannotation.Service
 	modelContextWindow func(string) int
 	compactionModel    func() string
@@ -537,6 +539,17 @@ func WithAttachmentStore(store attachment.Store) ManagerOption {
 	}
 }
 
+// WithVideoStore adds a separate store for display-only video attachments.
+func WithVideoStore(store attachment.Store) ManagerOption {
+	return func(options *managerOptions) error {
+		if _, ok := store.(attachment.SessionForker); !ok {
+			return fmt.Errorf("video store must support session forks")
+		}
+		options.videos = store
+		return nil
+	}
+}
+
 func WithDroidStoreDirectory(directory string) ManagerOption {
 	return func(options *managerOptions) error {
 		if strings.TrimSpace(directory) == "" {
@@ -590,7 +603,7 @@ func NewManager(store Repository, providers droids.Providers, bundleBuilder Runt
 	mailboxContext, cancelMailbox := context.WithCancel(context.Background())
 	pluginContext, cancelPlugins := context.WithCancel(context.Background())
 	manager := &Manager{
-		store: store, providers: providers, bundleBuilder: bundleBuilder, modelContextWindow: options.modelContextWindow, compactionModel: options.compactionModel, attachments: options.attachments, annotations: options.annotations, autoName: options.autoName,
+		store: store, providers: providers, bundleBuilder: bundleBuilder, modelContextWindow: options.modelContextWindow, compactionModel: options.compactionModel, attachments: options.attachments, videos: options.videos, annotations: options.annotations, autoName: options.autoName,
 		droidDirectory: options.droidDirectory, temporaryDroids: temporary,
 		pluginFactory: options.pluginFactory, pluginSubagents: options.pluginSubagents, pluginContext: pluginContext, cancelPlugins: cancelPlugins,
 		bashContext: bashContext, cancelBash: cancelBash,
@@ -894,11 +907,13 @@ func (m *Manager) fork(ctx context.Context, sourceSessionID string, input ForkIn
 		return ForkResult{}, fmt.Errorf("open child droid store: %w", err)
 	}
 	published := false
-	attachmentsForked := false
+	var forkedStores []attachment.Store
 	defer func() {
 		_ = destination.Close()
-		if !published && attachmentsForked {
-			_ = m.attachments.RemoveSession(context.Background(), childID)
+		if !published {
+			for _, store := range forkedStores {
+				_ = store.RemoveSession(context.Background(), childID)
+			}
 		}
 		if !published {
 			_ = os.Remove(path)
@@ -936,12 +951,15 @@ func (m *Manager) fork(ctx context.Context, sourceSessionID string, input ForkIn
 	if err := destination.Close(); err != nil {
 		return ForkResult{}, fmt.Errorf("close child droid store: %w", err)
 	}
-	if m.attachments != nil {
-		forker, ok := m.attachments.(attachment.SessionForker)
+	for _, store := range []attachment.Store{m.attachments, m.videos} {
+		if store == nil {
+			continue
+		}
+		forker, ok := store.(attachment.SessionForker)
 		if !ok {
 			return ForkResult{}, fmt.Errorf("fork attachments: attachment store does not support session forks")
 		}
-		attachmentsForked = true
+		forkedStores = append(forkedStores, store)
 		if err := forker.ForkSession(ctx, sourceSessionID, childID); err != nil {
 			return ForkResult{}, fmt.Errorf("fork attachments: %w", err)
 		}
@@ -1345,6 +1363,9 @@ func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool) error
 	if m.attachments != nil {
 		cleanupErr = errors.Join(cleanupErr, m.attachments.RemoveSession(context.Background(), sessionID))
 	}
+	if m.videos != nil {
+		cleanupErr = errors.Join(cleanupErr, m.videos.RemoveSession(context.Background(), sessionID))
+	}
 	if cleanupErr == nil {
 		cleanupErr = m.store.CompleteSessionDeletion(context.Background(), sessionID)
 	}
@@ -1710,11 +1731,26 @@ func (m *Manager) resolvePromptContent(ctx context.Context, sessionID string, mo
 	if len(input.AttachmentIDs) == 0 {
 		return content, nil
 	}
-	if m.attachments == nil {
+	if m.attachments == nil && m.videos == nil {
 		return nil, fmt.Errorf("%w: attachments are unavailable", ErrInvalidInput)
 	}
 	var totalBytes, textBytes int64
+	var displayOnly int
 	for _, id := range input.AttachmentIDs {
+		if m.videos != nil {
+			video, err := m.videos.Stat(ctx, sessionID, id)
+			if err == nil {
+				displayOnly++
+				content = append(content, droids.DisplayAttachmentInput{AttachmentID: video.ID, Filename: video.Filename, MediaType: video.MediaType})
+				continue
+			}
+			if !errors.Is(err, attachment.ErrNotFound) {
+				return nil, err
+			}
+		}
+		if m.attachments == nil {
+			return nil, fmt.Errorf("%w: attachment %q is unavailable", ErrInvalidInput, id)
+		}
 		record, reader, err := m.attachments.Open(ctx, sessionID, id)
 		if err != nil {
 			if errors.Is(err, attachment.ErrNotFound) || errors.Is(err, attachment.ErrInvalidInput) {
@@ -1761,6 +1797,9 @@ func (m *Manager) resolvePromptContent(ctx context.Context, sessionID string, mo
 			file.AttachmentID = record.ID
 			content = append(content, file)
 		}
+	}
+	if displayOnly > 0 && len(content) == displayOnly {
+		return nil, fmt.Errorf("%w: add a message to send a video", ErrInvalidInput)
 	}
 	return content, nil
 }

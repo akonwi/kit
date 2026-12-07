@@ -17872,6 +17872,121 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/VideoInfo`.
+        public struct VideoInfo: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VideoInfo/createdAt`.
+            public var createdAt: Swift.String
+            /// - Remark: Generated from `#/components/schemas/VideoInfo/filename`.
+            public var filename: Swift.String
+            /// - Remark: Generated from `#/components/schemas/VideoInfo/height`.
+            public var height: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/VideoInfo/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/VideoInfo/mediaType`.
+            public var mediaType: Swift.String
+            /// - Remark: Generated from `#/components/schemas/VideoInfo/sessionId`.
+            public var sessionId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/VideoInfo/sha256`.
+            public var sha256: Swift.String
+            /// - Remark: Generated from `#/components/schemas/VideoInfo/size`.
+            public var size: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/VideoInfo/width`.
+            public var width: Swift.Int?
+            /// Creates a new `VideoInfo`.
+            ///
+            /// - Parameters:
+            ///   - createdAt:
+            ///   - filename:
+            ///   - height:
+            ///   - id:
+            ///   - mediaType:
+            ///   - sessionId:
+            ///   - sha256:
+            ///   - size:
+            ///   - width:
+            public init(
+                createdAt: Swift.String,
+                filename: Swift.String,
+                height: Swift.Int? = nil,
+                id: Swift.String,
+                mediaType: Swift.String,
+                sessionId: Swift.String,
+                sha256: Swift.String,
+                size: Swift.Int64,
+                width: Swift.Int? = nil
+            ) {
+                self.createdAt = createdAt
+                self.filename = filename
+                self.height = height
+                self.id = id
+                self.mediaType = mediaType
+                self.sessionId = sessionId
+                self.sha256 = sha256
+                self.size = size
+                self.width = width
+            }
+            public enum CodingKeys: String, CodingKey {
+                case createdAt
+                case filename
+                case height
+                case id
+                case mediaType
+                case sessionId
+                case sha256
+                case size
+                case width
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.createdAt = try container.decode(
+                    Swift.String.self,
+                    forKey: .createdAt
+                )
+                self.filename = try container.decode(
+                    Swift.String.self,
+                    forKey: .filename
+                )
+                self.height = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .height
+                )
+                self.id = try container.decode(
+                    Swift.String.self,
+                    forKey: .id
+                )
+                self.mediaType = try container.decode(
+                    Swift.String.self,
+                    forKey: .mediaType
+                )
+                self.sessionId = try container.decode(
+                    Swift.String.self,
+                    forKey: .sessionId
+                )
+                self.sha256 = try container.decode(
+                    Swift.String.self,
+                    forKey: .sha256
+                )
+                self.size = try container.decode(
+                    Swift.Int64.self,
+                    forKey: .size
+                )
+                self.width = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .width
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "createdAt",
+                    "filename",
+                    "height",
+                    "id",
+                    "mediaType",
+                    "sessionId",
+                    "sha256",
+                    "size",
+                    "width"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ViewReveal`.
         public struct ViewReveal: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ViewReveal/annotation`.

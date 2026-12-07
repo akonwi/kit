@@ -305,6 +305,47 @@ func (c *Session) OpenAttachment(ctx context.Context, attachmentID string) (prot
 	return info, &sessionReadCloser{ReadCloser: content, cancel: cancel}, nil
 }
 
+// UploadVideo streams a display-only MP4 into the session.
+func (c *Session) UploadVideo(ctx context.Context, filename string, content io.Reader) (VideoInfo, error) {
+	return sessionResult(c, ctx, func(operation context.Context) (VideoInfo, error) {
+		transport, ok := c.transport.(interface {
+			UploadVideo(context.Context, string, string, io.Reader) (VideoInfo, error)
+		})
+		if !ok {
+			return VideoInfo{}, &UnsupportedError{Capability: "video uploads"}
+		}
+		info, err := transport.UploadVideo(operation, c.id, filename, content)
+		if errors.Is(err, clienttransport.ErrVideoUnsupported) {
+			return VideoInfo{}, &UnsupportedError{Capability: "video uploads; update the server"}
+		}
+		return info, err
+	})
+}
+
+// OpenVideo opens a verified display-only MP4. The caller closes the stream.
+func (c *Session) OpenVideo(ctx context.Context, attachmentID string) (VideoInfo, io.ReadCloser, error) {
+	transport, ok := c.transport.(interface {
+		OpenVideo(context.Context, string, string) (VideoInfo, io.ReadCloser, error)
+	})
+	if !ok {
+		return VideoInfo{}, nil, &UnsupportedError{Capability: "video downloads"}
+	}
+	operation, cancel, err := c.operationContext(ctx)
+	if err != nil {
+		return VideoInfo{}, nil, err
+	}
+	info, content, err := transport.OpenVideo(operation, c.id, attachmentID)
+	if errors.Is(err, clienttransport.ErrVideoUnsupported) {
+		cancel()
+		return VideoInfo{}, nil, &UnsupportedError{Capability: "video downloads; update the server"}
+	}
+	if err != nil {
+		cancel()
+		return info, nil, projectError(err)
+	}
+	return info, &sessionReadCloser{ReadCloser: content, cancel: cancel}, nil
+}
+
 func (c *Session) ResolveAttachments(ctx context.Context, attachmentIDs []string) (protocol.AttachmentResolution, error) {
 	return sessionResult(c, ctx, func(operation context.Context) (protocol.AttachmentResolution, error) {
 		return c.transport.ResolveAttachments(operation, c.id, attachmentIDs)

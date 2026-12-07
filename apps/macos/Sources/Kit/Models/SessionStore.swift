@@ -967,6 +967,9 @@ final class SessionStore {
         let text = TextAnnotationText.join(
             Self.joinBrowserAnnotations(Self.joinBrowserAnnotations(ui.draft + review, browser.messageText()), diagrams.messageText()),
             comments.messageText())
+        if ui.uploads.hasVideo, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            operations.reject("Add text to send a video."); return
+        }
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, attachmentIDs.isEmpty, annotationIDs.isEmpty {
             // As in the TUI, Return in an empty composer sends the queue to the running turn.
             if running, (operations.queue?.count ?? 0) > 0 { changeQueue(.promote) }

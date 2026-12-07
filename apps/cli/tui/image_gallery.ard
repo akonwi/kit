@@ -49,6 +49,7 @@ struct Images {
   view: fn([Item], Int),
   // Loads a failed image again.
   retry: fn(Str),
+  video: fn(Str, Bool)?,
 }
 
 // Images that never load, for a transcript that cannot fetch attachments.

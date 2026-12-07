@@ -15,36 +15,51 @@ extension EnvironmentValues {
     @Entry var transcriptImageActions: TranscriptImageActions? = nil
 }
 
-/// Which images form a gallery, from what the transcript holds.
+/// Which images and videos form a gallery, from what the transcript holds.
 enum TranscriptGalleries {
-    /// A message's image attachments that can be loaded, in order, and the
-    /// attachments that keep their cards.
+    /// The tools whose calls present their attachments as one gallery.
+    static let presentingTools: Set<String> = ["show_image", "show_video"]
+
+    /// A message's image and video attachments that can be loaded, in
+    /// order, and the attachments that keep their cards.
     static func split(_ attachments: [TranscriptAttachment]) -> (images: [GalleryImage], others: [TranscriptAttachment]) {
         var images: [GalleryImage] = [], others: [TranscriptAttachment] = []
         for attachment in attachments {
-            let image = attachment.isImage || attachment.mediaType?.hasPrefix("image/") == true
-            if image, let id = attachment.id, !id.isEmpty {
-                images.append(GalleryImage(id: id, filename: attachment.filename, mediaType: attachment.mediaType))
-            } else {
-                others.append(attachment)
-            }
+            if let item = item(attachment) { images.append(item) } else { others.append(attachment) }
         }
         return (images, others)
     }
 
-    /// The images a run's show_image calls presented, in call order, each
-    /// with the call's caption.
+    /// The images and videos a run's presenting calls showed, in call
+    /// order, each with the call's caption.
     static func shownImages(_ tools: [ToolActivity]) -> [GalleryImage] {
-        tools.filter { $0.name == "show_image" }.flatMap { tool in
+        tools.filter { presentingTools.contains($0.name) }.flatMap { tool in
             let caption = Self.caption(tool.arguments)
-            return (tool.attachments ?? []).filter(\.isImage).compactMap { attachment -> GalleryImage? in
-                guard let id = attachment.id, !id.isEmpty else { return nil }
-                return GalleryImage(id: id, filename: attachment.filename, mediaType: attachment.mediaType, caption: caption)
-            }
+            return (tool.attachments ?? []).compactMap { item($0, caption: caption) }
         }
     }
 
-    /// show_image's caption argument, when it has a non-empty one.
+    /// An attachment as a gallery item, or nil for one that keeps its card.
+    static func item(_ attachment: TranscriptAttachment, caption: String? = nil) -> GalleryImage? {
+        guard let kind = GalleryMediaKind(attachment), let id = attachment.id else { return nil }
+        return GalleryImage(id: id, filename: attachment.filename, mediaType: attachment.mediaType, caption: caption, kind: kind)
+    }
+
+    /// "3 images", "2 videos", or "3 images and videos", for VoiceOver.
+    static func describe(_ items: [GalleryImage]) -> String {
+        let videos = items.filter(\.isVideo).count
+        if videos == 0 { return "\(items.count) images" }
+        if videos == items.count { return "\(items.count) videos" }
+        return "\(items.count) images and videos"
+    }
+
+    /// What VoiceOver calls an item: "Image, a.png" or "Video 2 of 3, b.mp4".
+    static func label(_ item: GalleryImage, index: Int, of count: Int) -> String {
+        let kind = item.isVideo ? "Video" : "Image"
+        return count > 1 ? "\(kind) \(index + 1) of \(count), \(item.filename)" : "\(kind), \(item.filename)"
+    }
+
+    /// A presenting call's caption argument, when it has a non-empty one.
     static func caption(_ arguments: String?) -> String? {
         guard let data = arguments?.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -149,7 +164,7 @@ struct TranscriptFilmstrip: View {
             if extent.after { FilmstripPageButton(forward: true) { page(1) }.padding(.trailing, 6) }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(images.count) images")
+        .accessibilityLabel(TranscriptGalleries.describe(images))
         .task(id: images) {
             guard let loader else { return }
             let known = await loader.pixelSizes(images)
@@ -185,9 +200,11 @@ private struct FilmstripPageButton: View {
     }
 }
 
-/// One image in a gallery: its picture, filling the frame it's given, or a
-/// placeholder of that size while it loads, or the reason it didn't with
-/// Retry. A click opens the gallery at this image.
+/// One item in a gallery. An image shows its picture, filling the frame
+/// it's given, or a placeholder of that size while it loads, or the reason
+/// it didn't with Retry. A video shows Play over the raised fill and its
+/// name, and is never fetched for its tile. A click opens the gallery at
+/// this item, where a video starts playing.
 struct GalleryTile: View {
     @Environment(\.mica) private var theme
     @Environment(\.displayScale) private var scale
@@ -207,18 +224,23 @@ struct GalleryTile: View {
     private var pixels: Int { FilmstripLayout.decodePixels(points: decodePoints, scale: scale) }
     private var shown: CGImage? { picture ?? loader?.cachedThumbnail(image, maxPixel: pixels) }
 
+    /// Whether a click opens the gallery here.
+    private var opens: Bool { actions != nil && (image.isVideo || shown != nil) }
+
     var body: some View {
         Button(action: activate) { content }
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
-            .pointerStyle(shown != nil && actions != nil ? TranscriptClickable.imagePreview.pointerStyle : nil)
+            .pointerStyle(opens ? TranscriptClickable.imagePreview.pointerStyle : nil)
             .help(image.filename)
-            .contextMenu { if shown != nil { menu } }
-            .accessibilityLabel(images.count > 1 ? "Image \(index + 1) of \(images.count), \(image.filename)" : "Image, \(image.filename)")
+            .contextMenu { if image.isVideo || shown != nil { menu } }
+            .accessibilityLabel(TranscriptGalleries.label(image, index: index, of: images.count))
             .accessibilityValue(image.caption ?? "")
-            .accessibilityHint(failure != nil ? "Tries loading the image again" : "Opens the image in a viewer beside the transcript")
+            .accessibilityHint(hint)
             .task(id: Request(id: image.id, pixels: pixels, attempt: attempt, store: loader.map { ObjectIdentifier($0) })) {
                 failure = nil
+                // A video's tile is drawn without its file.
+                guard !image.isVideo else { return }
                 guard let loader else { failure = "Image unavailable"; return }
                 if let cached = loader.cachedThumbnail(image, maxPixel: pixels) { picture = cached; return }
                 do {
@@ -233,12 +255,19 @@ struct GalleryTile: View {
 
     private struct Request: Equatable { let id: String; let pixels: Int; let attempt: Int; let store: ObjectIdentifier? }
 
+    private var hint: String {
+        if image.isVideo { return "Plays the video in a viewer beside the transcript" }
+        return failure != nil ? "Tries loading the image again" : "Opens the image in a viewer beside the transcript"
+    }
+
     /// The raised fill sizes the tile to its frame; the picture fills it
     /// and is cut to it.
     private var content: some View {
         theme.raised
             .overlay {
-                if let shown {
+                if image.isVideo {
+                    GalleryVideoTileFace(filename: image.filename)
+                } else if let shown {
                     Image(decorative: shown, scale: 1).resizable().aspectRatio(contentMode: .fill)
                 } else if let failure {
                     VStack(spacing: 6) {
@@ -254,7 +283,7 @@ struct GalleryTile: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .overlay {
-                if hovering && shown != nil && actions != nil {
+                if hovering && opens {
                     RoundedRectangle(cornerRadius: 3).strokeBorder(theme.accent, lineWidth: 1)
                 }
             }
@@ -262,12 +291,22 @@ struct GalleryTile: View {
     }
 
     private func activate() {
+        if image.isVideo { actions?.open(images, index); return }
         if failure != nil { picture = nil; attempt += 1; return }
         guard shown != nil else { return }
         actions?.open(images, index)
     }
 
     @ViewBuilder private var menu: some View {
+        if image.isVideo {
+            // Saving a video goes through its player's loader, in the viewer.
+            if actions != nil { Button("Play Video") { actions?.open(images, index) } }
+        } else {
+            imageMenu
+        }
+    }
+
+    @ViewBuilder private var imageMenu: some View {
         if actions != nil { Button("Open Image") { actions?.open(images, index) } }
         Button("Copy Image") { withData { data in
             guard let picture = NSImage(data: data) else { throw TranscriptAttachmentStore.Failure.invalidImage }
@@ -295,6 +334,34 @@ struct GalleryTile: View {
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
             withData { data in try data.write(to: url, options: .atomic) }
+        }
+    }
+}
+
+/// A video tile's face: Play in the accent, its name under it.
+struct GalleryVideoTileFace: View {
+    @Environment(\.mica) private var theme
+    let filename: String
+
+    var body: some View {
+        VStack(spacing: 8) {
+            PlayGlyph().fill(theme.accent).frame(width: 14, height: 16)
+            Text(filename).font(.kit(size: 11)).foregroundStyle(theme.muted)
+                .lineLimit(1).truncationMode(.middle)
+        }
+        .padding(.horizontal, 8)
+        .accessibilityHidden(true)
+    }
+}
+
+/// ▶, pointing right, filling its frame.
+struct PlayGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
         }
     }
 }

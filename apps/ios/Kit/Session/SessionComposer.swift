@@ -297,6 +297,10 @@ final class SessionComposer {
         }
         // Diagram comments go as text after the message's own.
         let text = DiagramAnnotationDraft.join(draft, diagrams.messageText())
+        if uploads.hasVideo, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            operations.reject("Add text to send a video.")
+            return
+        }
         diagramsSent = diagrams.items.map(\.id)
         sends += 1
         operations.submit(client: client, session: id,

@@ -93,6 +93,7 @@ type Content struct {
 	Arguments          string
 	ArgumentsTruncated bool
 	Filename           string
+	MediaType          string
 	AttachmentID       string
 	// Annotations are those an "annotations" block sent with the message.
 	Annotations []Annotation
@@ -336,6 +337,7 @@ func content(source []protocol.TranscriptContent) []Content {
 		case protocol.ImageContent:
 			projected.Filename, projected.AttachmentID = payload.Filename, payload.AttachmentID
 		case protocol.FileContent:
+			projected.MediaType = payload.MediaType
 			projected.Filename, projected.AttachmentID = payload.Filename, payload.AttachmentID
 		case protocol.AnnotationsContent:
 			projected.Annotations = Submitted(payload.Annotations)

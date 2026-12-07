@@ -813,7 +813,7 @@ final class WorkspaceState {
         let ids = gallery.images.map(\.id)
         if let pane = candidates.first(where: { imageGalleries[$0]?.images.map(\.id) == ids }),
            let open = imageGalleries[pane] {
-            open.step(gallery.index - open.index)
+            open.present(gallery.index)
             self.open(pane, beside: anchor)
             return
         }

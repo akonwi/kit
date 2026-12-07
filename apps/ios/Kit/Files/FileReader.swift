@@ -40,6 +40,10 @@ final class FileReader {
     private(set) var text: Text?
     /// A supported image, without line comments.
     private(set) var image: UIImage?
+    private(set) var video: VideoPlaybackFile?
+    /// The video download under way, which leaving the file cancels even
+    /// when a refresh started it outside the view's own task.
+    private var videoLoad: Task<VideoPlaybackFile, any Error>?
     /// The path the server read, absolute, for a file elsewhere.
     private(set) var readPath: String?
     private(set) var loading = false
@@ -89,6 +93,18 @@ final class FileReader {
         return notes.isEmpty ? nil : notes.joined(separator: " ")
     }
 
+    /// Cancels an in-flight video load and releases any retained copy, so
+    /// a file no longer shown holds no staging slot.
+    func releaseVideo() {
+        guard VideoPlaybackFile.namesVideo(path) else { return }
+        token = UUID()
+        videoLoad?.cancel()
+        videoLoad = nil
+        video = nil
+        loading = false
+        progress = nil
+    }
+
     /// Downloads the file in `session`, whose working directory is `cwd`.
     func load(client: any FileDownloadClient, session: String, cwd: String?) async {
         let token = UUID()
@@ -120,6 +136,25 @@ final class FileReader {
             }
             try Task.checkCancellation()
             guard self.token == token else { return }
+            if VideoPlaybackFile.namesVideo(path) {
+                videoLoad?.cancel()
+                let download = Task {
+                    try await VideoPlaybackFile.download(target, session: session, client: client) { written, total in
+                        report(written, total ?? VideoPlaybackFile.maxBytes)
+                    }
+                }
+                videoLoad = download
+                let video = try await withTaskCancellationHandler {
+                    try await download.value
+                } onCancel: {
+                    download.cancel()
+                }
+                try Task.checkCancellation()
+                guard self.token == token else { return }
+                videoLoad = nil
+                self.video = video
+                return
+            }
             let outcome = try await FileContent.load(target, session: session, textLimit: Self.textLimit(path), decodeImage: Self.decodeImage,
                                                      prefersImageByteLimit: onServer, client: client, store: store, progress: report)
             try Task.checkCancellation()
