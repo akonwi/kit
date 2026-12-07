@@ -4,8 +4,16 @@ import Observation
 /// Owned by one session workspace; evicts content, never tabs or editor positions.
 @MainActor @Observable
 final class FilePreviewCache {
+    struct ImagePreview {
+        let loaded: LoadedImage
+        let changed: Bool
+    }
+
     struct Entry {
         var preview: WorkspaceFile?
+        var image: ImagePreview?
+        var hasContent: Bool { preview != nil || image != nil }
+        var bytes: Int { preview?.content.utf8.count ?? image?.loaded.cost ?? 0 }
         var error: String?
         /// The file is binary, or has a line too long to show, so it has no
         /// preview to retry for.
@@ -53,9 +61,9 @@ final class FilePreviewCache {
     /// Loads a file with one download (ADR 0074). `refresh` counts the
     /// pane's Refreshes.
     func load(_ path: String, session: String, cwd: String, client: any FileDownloadClient, force: Bool = false,
-              refresh: Int = 0) async {
+              refresh: Int = 0, isVisible: (String) -> Bool = { _ in false }) async {
         recent.removeAll { $0 == path }; recent.append(path)
-        if !force, entries[path]?.preview != nil, entries[path]?.stale == false { return }
+        if !force, entries[path]?.hasContent == true, entries[path]?.stale == false { return }
         if let cancelled = entries[path]?.cancelled, cancelled == refresh { return }
         let token = UUID()
         var entry = entries[path] ?? Entry()
@@ -70,10 +78,16 @@ final class FilePreviewCache {
             let download = downloads[path] ?? WholeFileDownload()
             downloads[path] = download
             let outcome = await download.load(.workspace(id: workspace.workspaceId, path: path), session: session, client: client,
-                                              store: downloadStore)
+                                              images: true, store: downloadStore)
             guard !Task.isCancelled, entries[path]?.token == token else { return }
             switch outcome {
-            case .binary, .image, .lineTooLong:
+            case .image(let image, _, let changed):
+                entries[path]?.preview = nil
+                entries[path]?.whole = nil
+                entries[path]?.image = ImagePreview(loaded: image.loaded, changed: changed)
+                entries[path]?.stale = false
+                trim(keeping: { $0 == path || isVisible($0) })
+            case .binary, .lineTooLong:
                 entries[path]?.error = outcome == .lineTooLong ? WholeFileDownload.lineTooLongMessage
                     : WorkspaceFileError.response(415).localizedDescription
                 entries[path]?.binary = true
@@ -98,8 +112,9 @@ final class FilePreviewCache {
                     workspace: workspace, path: path, revision: text.revision ?? "", content: text.content,
                     size: text.size ?? Int64(text.content.utf8.count), modifiedAt: text.modifiedAt, truncated: text.limited)
                 entries[path]?.whole = text
+                entries[path]?.image = nil
                 entries[path]?.stale = false
-                trim(keeping: path)
+                trim(keeping: { $0 == path || isVisible($0) })
             }
         } catch is CancellationError {} catch {
             guard !Task.isCancelled, entries[path]?.token == token else { return }
@@ -108,12 +123,15 @@ final class FilePreviewCache {
         }
     }
 
-    private func trim(keeping path: String) {
-        while entries.values.compactMap(\.preview).count > entryLimit ||
-                entries.values.compactMap(\.preview).reduce(0, { $0 + $1.content.utf8.count }) > byteLimit {
-            guard let victim = recent.first(where: { $0 != path && entries[$0]?.preview != nil }) else { break }
+    /// Visible previews stay on screen, even when together they exceed the
+    /// cache budget. Hidden previews can be evicted without closing their tabs.
+    func trim(keeping isKept: (String) -> Bool) {
+        while entries.values.filter(\.hasContent).count > entryLimit ||
+                entries.values.reduce(0, { $0 + $1.bytes }) > byteLimit {
+            guard let victim = recent.first(where: { entries[$0]?.hasContent == true && !isKept($0) }) else { break }
             entries[victim]?.preview = nil
             entries[victim]?.whole = nil
+            entries[victim]?.image = nil
             entries[victim]?.stale = true
             recent.removeAll { $0 == victim }
         }

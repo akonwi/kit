@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Kit
 
@@ -12,7 +13,7 @@ private actor LongFileClient: FileDownloadClient {
     static func revision(_ letter: Character) -> String { "file_" + String(repeating: letter, count: 43) }
     nonisolated let serverID = "test"
     nonisolated let isDemo = false
-    var whole: String
+    var whole: Data
     var revision = LongFileClient.revision("B")
     let olderServer: Bool
     /// Whether downloads carry a revision; a file of unknown length doesn't.
@@ -31,10 +32,13 @@ private actor LongFileClient: FileDownloadClient {
     /// Downloads and checks so far.
     var counts: Counts { Counts(downloads: downloads, checks: checks) }
     init(whole: String, olderServer: Bool = false, revisioned: Bool = true) {
-        self.whole = whole; self.olderServer = olderServer; self.revisioned = revisioned
+        self.whole = Data(whole.utf8); self.olderServer = olderServer; self.revisioned = revisioned
+    }
+    init(bytes: Data) {
+        whole = bytes; olderServer = false; revisioned = true
     }
     func change(to whole: String, revision: String? = nil) {
-        self.whole = whole
+        self.whole = Data(whole.utf8)
         if let revision { self.revision = revision }
     }
     func changeWhileDownloading(_ revisions: [String]) { changes = revisions }
@@ -61,14 +65,14 @@ private actor LongFileClient: FileDownloadClient {
             while true { try await Task.sleep(for: .milliseconds(5)) }
         }
         guard case .workspace(Self.workspace, let path) = target else { throw ClientError.invalidPayload }
-        var served = Data(whole.utf8)
+        var served = whole
         let truncated = maxBytes.map { served.count > $0 } ?? false
         if truncated, let maxBytes { served = served.prefix(Int(maxBytes)) }
         try served.write(to: destination)
         let info = FileDownloadInfo(session: session, workspace: Self.workspace, path: path, revision: revisioned ? revision : nil,
-                                    size: revisioned ? Int64(whole.utf8.count) : nil, modifiedAt: "2026-11-18T12:00:00Z")
+                                    size: revisioned ? Int64(whole.count) : nil, modifiedAt: "2026-11-18T12:00:00Z")
         if !changes.isEmpty { revision = changes.removeFirst() }
-        if let next { whole = next; self.next = nil }
+        if let next { whole = Data(next.utf8); self.next = nil }
         return FileDownloadResult(info: info, notModified: false, bytes: Int64(served.count), truncated: truncated)
     }
     func checkFile(_ session: String, target: FileDownloadTarget) async throws -> FileDownloadInfo {
@@ -108,6 +112,50 @@ private actor LongFileClient: FileDownloadClient {
         #expect(cache.entries["a"]?.preview?.revision == LongFileClient.revision("C"))
     }
 
+    @Test func aTranscriptWorkspaceImageReferenceLoadsAnImage() async throws {
+        // A 2 × 1 PNG with red and blue pixels.
+        let bytes = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGP4zwAE/wEHAAH/4iOeWQAAAABJRU5ErkJggg=="))
+        let workspace = WorkspaceState(demo: false)
+        workspace.currentDirectory = { "/tmp" }
+        let link = try #require(FilePaths.link("/tmp/art/preview.png"))
+        OpenURLAction.transcript(workspace, beside: .conversation, sessionLink: nil, externally: { _ in false })(link)
+        guard case .file(let path) = workspace.selected else {
+            Issue.record("Expected a workspace file pane, got \(workspace.selected)")
+            return
+        }
+        #expect(path == "art/preview.png")
+
+        let client = LongFileClient(bytes: bytes)
+        let cache = FilePreviewCache(byteLimit: bytes.count + 6, downloadStore: Self.store())
+        await cache.load(path, session: "s", cwd: "/tmp", client: client)
+        let image = try #require(cache.entries[path]?.image?.loaded)
+        #expect(image.data == bytes)
+        #expect(image.cgImage.width == 2 && image.cgImage.height == 1)
+        #expect(cache.entries[path]?.error == nil && cache.entries[path]?.binary == false)
+        #expect(cache.entries[path]?.preview == nil)
+        await cache.load(path, session: "s", cwd: "/tmp", client: client)
+        #expect(await client.counts == Counts(downloads: 1, checks: 1))
+
+        // A second visible tile doesn't displace the image. Once the image
+        // is hidden, eviction counts both its file bytes and decoded pixels.
+        await client.change(to: "notes\n")
+        await cache.load("notes.txt", session: "s", cwd: "/tmp", client: client, isVisible: { $0 == path })
+        #expect(cache.entries["notes.txt"]?.preview?.content == "notes\n")
+        #expect(cache.entries[path]?.image != nil)
+        cache.trim(keeping: { $0 == "notes.txt" })
+        #expect(cache.entries[path]?.image == nil && cache.entries[path]?.stale == true)
+    }
+
+    @Test func textNamedLikeAnImageKeepsTheEditorByteLimit() async {
+        let line = String(repeating: "x", count: (1 << 10) - 1) + "\n"
+        let content = String(repeating: line, count: Int(WholeFileDownload.maxEditorBytes) / line.utf8.count)
+        let client = LongFileClient(whole: content + "last line\n")
+        let cache = FilePreviewCache(downloadStore: Self.store())
+        await cache.load("notes.png", session: "s", cwd: "/tmp", client: client)
+        #expect(cache.entries["notes.png"]?.preview?.content == content)
+        #expect(cache.entries["notes.png"]?.preview?.truncated == true)
+    }
+
     @Test func aWholeFileWithoutARevisionIsDownloadedAgainOnReread() async {
         let client = LongFileClient(whole: "one\ntwo\n", revisioned: false), cache = FilePreviewCache(downloadStore: Self.store())
         await cache.load("a", session: "s", cwd: "/tmp", client: client)
@@ -129,16 +177,17 @@ private actor LongFileClient: FileDownloadClient {
     }
 
     @Test func aBinaryFileIsMarkedSoThePaneOffersNoRetry() async {
-        let client = LongFileClient(whole: "a\u{0}b"), cache = FilePreviewCache(downloadStore: Self.store())
-        await cache.load("a", session: "s", cwd: "/tmp", client: client)
-        #expect(cache.entries["a"]?.preview == nil)
-        #expect(cache.entries["a"]?.error == "Binary files cannot be previewed.")
-        #expect(cache.entries["a"]?.binary == true)
+        let client = LongFileClient(bytes: Data([0x00, 0x01, 0xff])), cache = FilePreviewCache(downloadStore: Self.store())
+        let path = "a.png"
+        await cache.load(path, session: "s", cwd: "/tmp", client: client)
+        #expect(cache.entries[path]?.preview == nil && cache.entries[path]?.image == nil)
+        #expect(cache.entries[path]?.error == "Binary files cannot be previewed.")
+        #expect(cache.entries[path]?.binary == true)
         // A file that becomes text shows once it is read again.
         await client.change(to: "one\n", revision: LongFileClient.revision("C"))
-        await cache.load("a", session: "s", cwd: "/tmp", client: client, force: true)
-        #expect(cache.entries["a"]?.preview?.content == "one\n")
-        #expect(cache.entries["a"]?.error == nil && cache.entries["a"]?.binary == false)
+        await cache.load(path, session: "s", cwd: "/tmp", client: client, force: true)
+        #expect(cache.entries[path]?.preview?.content == "one\n")
+        #expect(cache.entries[path]?.error == nil && cache.entries[path]?.binary == false)
     }
 
     @Test func aLineTooLongToShowIsMarkedSoThePaneOffersNoRetry() async {

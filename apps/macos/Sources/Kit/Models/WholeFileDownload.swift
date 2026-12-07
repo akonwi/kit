@@ -67,10 +67,18 @@ final class WholeFileDownload {
             }
         }
         let decode: (@Sendable (Data) -> DecodedImage?)? = images ? Self.decodeImage : nil
+        // Workspace text keeps its existing limit even when its name looks
+        // like an image. A recognized image can still use the image limit.
+        let prefersImageByteLimit: Bool
+        switch target {
+        case .workspace: prefersImageByteLimit = false
+        case .host: prefersImageByteLimit = true
+        }
         let task = Task<Outcome, Never> { [weak self] in
             do {
                 let outcome = try await FileContent.load(target, session: session, textLimit: Self.maxEditorBytes, decodeImage: decode,
-                                                         client: client, store: store, progress: progress)
+                                                         prefersImageByteLimit: prefersImageByteLimit, client: client,
+                                                         store: store, progress: progress)
                 let result: Outcome
                 switch outcome {
                 case .text(let text):

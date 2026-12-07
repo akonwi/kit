@@ -789,7 +789,33 @@ struct FilePane: View {
             startLine: lines.lowerBound, endLine: lines.upperBound), workingTreeDiff: nil))
     }
 
-    var body: some View {
+    private var refreshButton: some View {
+        Button { revision += 1 } label: { IconView(.arrowClockwise, size: 12) }
+            .buttonStyle(.plain).accessibilityLabel("Refresh file").help("Refresh file").disabled(loading || state.offline)
+    }
+
+    private func imagePane(_ image: FilePreviewCache.ImagePreview) -> some View {
+        let notes = [entry?.stale == true ? "Preview may be out of date" : nil,
+                     image.changed ? "Changed while loading" : nil].compactMap { $0 }
+        return VStack(spacing: 0) {
+            if let error { loadError(error, keepsContent: true) }
+            ImageViewer(workspace: workspace, pane: pane, image: image.loaded, title: path,
+                        note: notes.isEmpty ? nil : notes.joined(separator: " · ")) {
+                if loading { KitSpinner() }
+                refreshButton
+            }
+        }.workspaceFocusTarget(pane)
+    }
+
+    private func loadError(_ error: String, keepsContent: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text((keepsContent ? "Showing what loaded before. " : "") + error)
+                .font(.kit(size: 12)).foregroundStyle(theme.muted).padding(12)
+            Rule()
+        }
+    }
+
+    private var textPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(path).font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.muted).lineLimit(1).truncationMode(.middle)
@@ -805,19 +831,14 @@ struct FilePane: View {
                         .disabled(selectedLines == nil || !annotatable ||
                             state.annotationState.pending || state.annotationState.editor != nil)
                 }
-                Button { revision += 1 } label: { IconView(.arrowClockwise, size: 12) }
-                    .buttonStyle(.plain).accessibilityLabel("Refresh file").help("Refresh file").disabled(loading || state.offline)
+                refreshButton
             }.padding(.horizontal, 20).padding(.vertical, 10)
             Rule()
             if let find, find.isOpen {
                 FileFindBar(find: find)
                 Rule()
             }
-            if let error {
-                Text((preview == nil ? "" : "Showing what loaded before. ") + error)
-                    .font(.kit(size: 12)).foregroundStyle(theme.muted).padding(12)
-                Rule()
-            }
+            if let error { loadError(error, keepsContent: preview != nil) }
             ForEach(state.annotationState.records.filter { $0.path == path && $0.stale && !$0.isDiff }) { note in
                 Button {
                     state.annotationState.inspected = note
@@ -878,6 +899,13 @@ struct FilePane: View {
                        FileFooter.truncation(previewTruncated: preview?.truncated == true, whole: entry?.whole,
                                              download: workspace.filePreviews.downloads[path]),
                        download: workspace.filePreviews.downloads[path])
+        }
+    }
+
+    var body: some View {
+        Group {
+            if let image = entry?.image { imagePane(image) }
+            else { textPane }
         }.onChange(of: FileFind.searchedLines(preview?.content, truncated: preview?.truncated == true), initial: true) {
             find?.searchedLines = $1
         }.onChange(of: state.annotationState.evidenceConflict) {
@@ -885,11 +913,14 @@ struct FilePane: View {
                   state.annotationState.evidenceConflict == .staleFile || state.annotationState.evidenceConflict == .staleWorkspace else { return }
             workspace.filePreviews.invalidate(path)
         }.task(id: request) {
-            guard active, !state.isDemo, let client = state.catalogClient as? any FileDownloadClient else { return }
-            guard let cwd = state.selected?.cwd else { return }
+            let cache = workspace.filePreviews
+            let isVisible: (String) -> Bool = { workspace.isVisible(.file($0)) }
+            guard active else { cache.trim(keeping: isVisible); return }
+            guard !state.isDemo, let client = state.catalogClient as? any FileDownloadClient,
+                  let cwd = state.selected?.cwd else { return }
             do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
-            await workspace.filePreviews.load(path, session: state.selectedID, cwd: cwd,
-                client: client, force: revision > 0, refresh: revision)
+            await cache.load(path, session: state.selectedID, cwd: cwd,
+                client: client, force: revision > 0, refresh: revision, isVisible: isVisible)
             if let annotationClient = state.catalogClient as? any AnnotationClient {
                 let annotations = state.annotationState
                 try? await annotations.refresh(client: annotationClient, session: state.selectedID)
