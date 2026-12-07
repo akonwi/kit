@@ -529,7 +529,8 @@ build to the external group, which submits it for beta review.
 5. Set "What to Test" notes: what changed for someone using the app (or
    "no app changes since <build>"), and the oldest Kit server it works with,
    plus any feature that needs a newer one.
-6. Only when asked, add it to the external group (Private Testers, public
-   link); that submits it for beta review. Check the review state after.
+6. Only when asked, add it to the external TestFlight group with the public
+   link. Look up its current name and ID in `~/.apple-developer/README.md`.
+   Adding the build submits it for beta review; check the review state after.
 7. Remove the release worktree and its `.build` output, and report the build
    number, processing and review state, the commit, and the groups it's in.
