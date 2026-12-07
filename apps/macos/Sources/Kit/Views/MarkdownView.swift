@@ -561,19 +561,20 @@ private struct MarkdownPreviewRow: View {
     }
 }
 
-private struct MarkdownInline: View {
+struct MarkdownInline: View {
     @Environment(\.mica) private var theme
     @Environment(\.transcriptSessionLink) private var sessionLink
     @Environment(\.textCommentMarks) private var commentMarks
     let value: AttributedString
+    var expandsVertically = true
 
-    /// Every line, whatever height it's offered. A list is placed at its
+    /// By default, every line, whatever height it's offered. A list is placed at its
     /// height and its stack shares that out among the items; text that
     /// could shrink would let an item wrapping above a sublist, beside an
     /// item that wraps as much, take less than it needs and end in an
     /// ellipsis.
     var body: some View {
-        Text(styled).tint(theme.accent).fixedSize(horizontal: false, vertical: true)
+        Text(styled).tint(theme.accent).fixedSize(horizontal: false, vertical: expandsVertically)
     }
 
     private var styled: AttributedString {

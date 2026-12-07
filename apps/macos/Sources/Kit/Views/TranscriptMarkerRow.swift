@@ -1,3 +1,4 @@
+import KitTranscript
 import SwiftUI
 
 /// A one-line timeline event in the tool-row lane: a muted icon, muted words,
@@ -35,18 +36,25 @@ struct TranscriptMarkerRow: View {
     /// icon alone marks a failure, with the first line of the result or the
     /// error after it.
     private func outcomeLine(_ outcome: SubagentOutcome) -> some View {
-        let detail = outcome.detail.flatMap { $0.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) }
+        let detail = SubagentOutcomeDetail(outcome)
         return line(icon: Self.icon(outcome.tone), iconColor: outcome.tone == .failed ? theme.danger : theme.muted) {
             Text(outcome.title).foregroundStyle(theme.muted).lineLimit(1).fixedSize()
             if let detail {
                 Text("·").foregroundStyle(theme.muted).fixedSize()
-                Text(detail).foregroundStyle(theme.muted)
-                    .lineLimit(1).truncationMode(.tail).textSelection(.enabled)
-                    .help(outcome.detail ?? detail)
+                Group {
+                    if let markdown = detail.markdown {
+                        MarkdownInline(value: markdown, expandsVertically: false)
+                    } else {
+                        Text(detail.line)
+                    }
+                }
+                .foregroundStyle(theme.muted)
+                .lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+                .help(detail.source)
             }
             Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: detail?.hasLinks == true ? .contain : .combine)
     }
 
     static func icon(_ tone: SubagentOutcome.Tone) -> Icon {
@@ -207,6 +215,30 @@ struct TranscriptMarkerRow: View {
         .font(.kit(size: 12))
         .frame(height: 28)
         .padding(.horizontal, 8)
+    }
+}
+
+/// The Mac marker previews only one source line; the tooltip retains the
+/// entire detail. Failure reasons and non-prose Markdown stay literal.
+struct SubagentOutcomeDetail {
+    let source: String
+    let line: String
+    let markdown: AttributedString?
+
+    var hasLinks: Bool { markdown?.runs.contains { $0.link != nil } == true }
+
+    @MainActor init?(_ outcome: SubagentOutcome) {
+        guard let source = outcome.detail else { return nil }
+        let first = source.drop(while: \.isNewline).prefix(while: { !$0.isNewline })
+        guard !first.isEmpty else { return nil }
+        self.source = source
+        line = String(first)
+        if outcome.reason == nil,
+           case .paragraph(let value)? = MarkdownContentCache.shared.content(for: line).blocks.first {
+            markdown = value
+        } else {
+            markdown = nil
+        }
     }
 }
 
