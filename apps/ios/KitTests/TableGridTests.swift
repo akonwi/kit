@@ -139,6 +139,17 @@ struct TableGridTests {
         // The last column can't be frozen: one always scrolls.
         #expect(titles(controller.headerItems(2)).last == ["Unfreeze Columns"])
 
+        // The scroll indicators run beside what scrolls: below the titles,
+        // and past the row numbers and the frozen columns.
+        let geometry = controller.layout.geometry
+        #expect(controller.collection.verticalScrollIndicatorInsets.top == TableGridGeometry.headerHeight)
+        model.freezeColumns(0)
+        controller.update(grid(model, link: TableGridLink()))
+        #expect(controller.collection.horizontalScrollIndicatorInsets.left == geometry.gutter)
+        model.freezeColumns(1)
+        controller.update(grid(model, link: TableGridLink()))
+        #expect(controller.collection.horizontalScrollIndicatorInsets.left == geometry.gutter + controller.widths[0])
+
         controller.setWidth(10_000, column: 2)
         #expect(controller.widths[2] == TableGridController.widestWidth)
         controller.setWidth(1, column: 2)

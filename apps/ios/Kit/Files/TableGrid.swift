@@ -167,7 +167,10 @@ final class TableGridLayout: UICollectionViewLayout {
         // Rotating can change which column's edge shows; cells redraw
         // after the layout pass that found it.
         layout.frozenChanged = { [weak self] in
-            Task { @MainActor [weak self] in self?.reconfigureVisible() }
+            Task { @MainActor [weak self] in
+                self?.reconfigureVisible()
+                self?.placeIndicators()
+            }
         }
         handle.isHidden = true
         handle.layer.zPosition = 100
@@ -196,6 +199,7 @@ final class TableGridLayout: UICollectionViewLayout {
             shownFrozen = input.frozen
             layout.invalidateLayout()
             reconfigureVisible()
+            placeIndicators()
         }
         if input.notes != shownNotes {
             shownNotes = input.notes
@@ -265,6 +269,17 @@ final class TableGridLayout: UICollectionViewLayout {
         let gutter = ceil(CGFloat(String(max(1, rows)).count) * character) + Self.numberLeading + Self.numberTrailing
         layout.geometry = TableGridGeometry(widths: widths, gutter: gutter, rows: rows)
         layout.invalidateLayout()
+        placeIndicators()
+    }
+
+    /// Keeps the scroll indicators beside what scrolls: the vertical one
+    /// below the titles, the horizontal one past the row numbers and
+    /// frozen columns.
+    func placeIndicators() {
+        let geometry = layout.geometry
+        let left = geometry.lefts.indices.contains(layout.frozen) ? geometry.lefts[layout.frozen] : geometry.gutter
+        collection.verticalScrollIndicatorInsets = UIEdgeInsets(top: TableGridGeometry.headerHeight, left: 0, bottom: 0, right: 0)
+        collection.horizontalScrollIndicatorInsets = UIEdgeInsets(top: 0, left: left, bottom: 0, right: 0)
     }
 
     /// Sets a column's width, within bounds.
