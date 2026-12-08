@@ -77,6 +77,18 @@ final class TableGridLayout: UICollectionViewLayout {
     }
 
     var frozen: Int { geometry.frozen(chosenFrozen, viewWidth: viewWidth) }
+    /// Called when the width changes how many columns stay frozen.
+    var frozenChanged: (() -> Void)?
+    private var preparedFrozen = -1
+
+    override func prepare() {
+        super.prepare()
+        let frozen = frozen
+        if frozen != preparedFrozen {
+            preparedFrozen = frozen
+            frozenChanged?()
+        }
+    }
 
     override var collectionViewContentSize: CGSize { geometry.contentSize }
 
@@ -141,6 +153,11 @@ final class TableGridLayout: UICollectionViewLayout {
         collection.isDirectionalLockEnabled = true
         collection.alwaysBounceVertical = true
         collection.accessibilityIdentifier = "file-table"
+        // Rotating can change which column's edge shows; cells redraw
+        // after the layout pass that found it.
+        layout.frozenChanged = { [weak self] in
+            Task { @MainActor [weak self] in self?.reconfigureVisible() }
+        }
     }
 
     func update(_ input: TableGrid) {

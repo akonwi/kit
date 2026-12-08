@@ -201,7 +201,7 @@ struct FileLines<Below: View>: View {
         let isFlagged = flagged == index + 1
         return Text("\(index + 1)")
             .font(.system(size: 11, weight: isMarked || isFlagged ? .semibold : .regular, design: .monospaced))
-            .foregroundStyle(chosen(index) ? Color.white : isMarked ? Theme.accent : isFlagged ? Theme.warning : Theme.muted)
+            .foregroundStyle(chosen(index) ? Color.white : isFlagged ? Theme.warning : isMarked ? Theme.accent : Theme.muted)
             .padding(.trailing, 12)
             .frame(width: width, alignment: .trailing)
             .contentShape(Rectangle())

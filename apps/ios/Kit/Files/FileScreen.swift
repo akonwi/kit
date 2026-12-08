@@ -140,6 +140,8 @@ struct FileScreen: View {
             .onChange(of: find.revealRequest) { revealMatch() }
             .onChange(of: source) { kept = nil }
             .onChange(of: reader.text?.revision) { kept = nil }
+            // A sort renumbers the table's find pieces, so a kept match would mark another cell.
+            .onChange(of: table.version) { kept = nil }
             .onAppear {
                 find.visibleAnchor = { [viewport] in
                     if find.corpus == .rendered, showsTable, let index = table.findIndex {
