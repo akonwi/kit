@@ -15,6 +15,7 @@ import (
 
 	kit "github.com/akonwi/kit/api"
 	protocol "github.com/akonwi/kit/api/contract"
+	"github.com/akonwi/kit/internal/delimited"
 )
 
 // version is a file's content at a revision.
@@ -126,6 +127,49 @@ func TestAFilePastTheByteLimitStopsAtTheLastLineThatFits(t *testing.T) {
 	}
 	if session.served > MaxBytes+1+4096 {
 		t.Fatalf("the download served %d bytes", session.served)
+	}
+}
+
+func TestACSVFileDownloadsToATablesLimitPastTheTextLimits(t *testing.T) {
+	table := protocol.DownloadFileInput{HasWorkspace: true, WorkspaceID: "w", Path: "orders.CSV"}
+	line := "A-1,2\n"
+	within := strings.Repeat(line, (MaxBytes+MaxLines)/len(line)+10)
+	session := &fakeSession{versions: []version{{"file_1", within}}}
+	read, err := workspace(t.Context(), session, table, "")
+	if err != nil || read.File.Content != within || read.File.Truncated || read.File.ReturnedLines != len(within)/len(line) {
+		t.Fatalf("read = %d bytes, %d lines, %q, %v", read.File.ReturnedBytes, read.File.ReturnedLines, read.File.TruncationReason, err)
+	}
+	wide := strings.Repeat("x", 99) + "\n"
+	past := strings.Repeat(wide, TableMaxBytes/len(wide)+10)
+	session = &fakeSession{versions: []version{{"file_1", past}}}
+	read, err = workspace(t.Context(), session, protocol.DownloadFileInput{Path: "/tmp/big.tsv"}, "")
+	kept := TableMaxBytes / len(wide) * len(wide)
+	if err != nil || read.File.Content != past[:kept] || read.File.TruncationReason != "byte_limit" || read.File.Size != int64(len(past)) {
+		t.Fatalf("read = %d bytes, %q, size %d, %v", read.File.ReturnedBytes, read.File.TruncationReason, read.File.Size, err)
+	}
+	if session.served > TableMaxBytes+1+4096 {
+		t.Fatalf("the download served %d bytes", session.served)
+	}
+}
+
+func TestATableReadShowsAsTextWithinTheTextLimits(t *testing.T) {
+	whole := File{Path: "orders.csv", Size: 11, Content: "A,B\n1,\"2\n", ReturnedBytes: 11, ReturnedLines: 2}
+	if got := AsText(whole); got != whole {
+		t.Fatalf("a file within the limits = %+v", got)
+	}
+	wide := strings.Repeat("x", 99) + "\n"
+	big := strings.Repeat(wide, TableMaxBytes/len(wide))
+	cut := File{Path: "big.csv", Size: int64(len(big)) + 100, Content: big, ReturnedBytes: len(big), ReturnedLines: TableMaxBytes / len(wide), Truncated: true, TruncationReason: "byte_limit"}
+	kept := MaxBytes / len(wide) * len(wide)
+	want := File{Path: "big.csv", Size: cut.Size, Content: big[:kept], ReturnedBytes: kept, ReturnedLines: kept / len(wide), Truncated: true, TruncationReason: "byte_limit"}
+	if got := AsText(cut); got != want {
+		t.Fatalf("a file past the byte limit = %d bytes, %d lines, %q, size %d", got.ReturnedBytes, got.ReturnedLines, got.TruncationReason, got.Size)
+	}
+	short := strings.Repeat("1\n", MaxLines+5)
+	lines := File{Path: "n.csv", Size: int64(len(short)), Content: short, ReturnedBytes: len(short), ReturnedLines: MaxLines + 5}
+	want = File{Path: "n.csv", Size: lines.Size, Content: short[:2*MaxLines], ReturnedBytes: 2 * MaxLines, ReturnedLines: MaxLines, Truncated: true, TruncationReason: "line_limit"}
+	if got := AsText(lines); got != want {
+		t.Fatalf("a file past the line limit = %d bytes, %d lines, %q", got.ReturnedBytes, got.ReturnedLines, got.TruncationReason)
 	}
 }
 
@@ -273,7 +317,7 @@ func TestOtherFailuresAreReported(t *testing.T) {
 	if _, err := workspace(t.Context(), session, input, ""); err != failure {
 		t.Fatalf("err = %v", err)
 	}
-	if _, _, err := readBody(io.MultiReader(strings.NewReader("ab"), &failing{}), false); err == nil {
+	if _, _, err := readBody(io.MultiReader(strings.NewReader("ab"), &failing{}), false, MaxBytes); err == nil {
 		t.Fatal("a failed body read was not reported")
 	}
 }
@@ -361,4 +405,10 @@ func corruptPixels(t *testing.T) string {
 		t.Fatalf("the header doesn't decode: %v", err)
 	}
 	return string(data)
+}
+
+func TestATableReadsAsMuchAsItsParseHolds(t *testing.T) {
+	if TableMaxBytes != delimited.DefaultLimits.Bytes {
+		t.Fatalf("TableMaxBytes = %d, a parse holds %d", TableMaxBytes, delimited.DefaultLimits.Bytes)
+	}
 }

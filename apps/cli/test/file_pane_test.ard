@@ -1444,3 +1444,54 @@ test fn notes_sit_under_their_rows_and_past_the_last() Void!Str {
     "a noted row's number is filled",
   )
 }
+
+// A CSV file of `count` orders, each row 57 bytes.
+fn large_orders(count: Int) Str {
+  let lines = &mut List::new<Str>()
+  lines.push("Order,Units,Notes")
+  for number in 1..count {
+    lines.push("A-{number + 100000},{number % 90 + 10},{strings::Repeat("n", 44)}")
+  }
+  "{strings::Join(lines.*, "\n")}\n"
+}
+
+test fn a_csv_file_past_the_text_limit_shows_as_one_table() Void!Str {
+  let content = large_orders(40000)
+  try testing::assert(content.size() > filedownload::MaxBytes, "{content.size()} bytes")
+  let shown = show_file(48, 7, "big.csv", content, 0)
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  expect_rows(
+    rows(shown.terminal),
+    [
+      " big.csv                            40,000 rows",
+      "────────────────────────────────────────────────",
+      "       Order       Units  Notes                ›",
+      "────────────────────────────────────────────────",
+      "     1 A-100001       11  nnnnnnnnnnnnnnnnnnnnn┃",
+      "     2 A-100002       12  nnnnnnnnnnnnnnnnnnnnn│",
+      "     3 A-100003       13  nnnnnnnnnnnnnnnnnnnnn│",
+    ],
+  )
+}
+
+test fn a_large_csv_that_doesnt_parse_shows_as_much_source_as_text_does() Void!Str {
+  let content = "a,b\n1,x\"y\n{large_orders(40000)}"
+  let shown = show_file(48, 7, "broken.csv", content, 0)
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  // 2 MiB ends at the last whole line within it: the 3 lines before the
+  // orders, and 36,791 orders.
+  expect_rows(
+    rows(shown.terminal),
+    [
+      " broken.csv        Ln 1 · 36794 lines · 2.2 MiB",
+      " Can’t preview CSV: unexpected quote at line 2.",
+      "────────────────────────────────────────────────",
+      "     1 a,b                                     ┃",
+      "     2 1,x\"y                                   │",
+      "────────────────────────────────────────────────",
+      "Showing the first 2.0 MiB of 2.2 MiB",
+    ],
+  )
+}

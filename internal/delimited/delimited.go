@@ -147,8 +147,12 @@ type record struct {
 // Table is a file's records in file order: the first is the header. Sorting
 // makes an order of rows; it changes neither the records nor their lines.
 type Table struct {
-	fields  []string
-	records []record
+	// text is every field's value, one after another; fieldEnds is where
+	// each ends in it. Holding no pointer per field keeps a large table
+	// cheap for the garbage collector to scan.
+	text      string
+	fieldEnds []int
+	records   []record
 	// Columns is the most fields any record has.
 	Columns int
 	// Partial says why the table stops before the file's end, or is "".
@@ -171,7 +175,16 @@ func (t Table) Cell(row, column int) string {
 	if column < 0 || column >= r.count {
 		return ""
 	}
-	return t.fields[r.first+column]
+	return t.field(r.first + column)
+}
+
+// field is the value of field index, counted across records.
+func (t Table) field(index int) string {
+	start := 0
+	if index > 0 {
+		start = t.fieldEnds[index-1]
+	}
+	return t.text[start:t.fieldEnds[index]]
 }
 
 // Lines are the source lines of row, counted from 0 in file order; row -1
@@ -218,6 +231,8 @@ func ParseWithin(source string, format Format, truncated bool, limits Limits) (T
 		recordLn:  1,
 		quoteLine: 1,
 	}
+	// Values are at most the source's bytes, but for replaced invalid UTF-8.
+	p.text.Grow(end)
 	return p.parse()
 }
 
@@ -241,7 +256,8 @@ type parser struct {
 	line, recordLn, quoteLine int
 	state                     state
 	escaped                   bool
-	fields                    []string
+	text                      strings.Builder
+	fieldEnds                 []int
 	records                   []record
 	recordStart, columns      int
 	partial                   string
@@ -294,7 +310,7 @@ func (p *parser) parse() (Table, error) {
 					p.index++
 				}
 				recordByte = p.index + 1
-			} else if len(p.fields)-p.recordStart >= p.limits.Columns {
+			} else if len(p.fieldEnds)-p.recordStart >= p.limits.Columns {
 				p.partial = PartialColumns
 				return p.table(), nil
 			}
@@ -339,7 +355,14 @@ func (p *parser) finish(recordByte int) (Table, error) {
 }
 
 func (p *parser) table() Table {
-	return Table{fields: p.fields[:p.recordStart], records: p.records, Columns: p.columns, Partial: p.partial}
+	ends := p.fieldEnds[:p.recordStart]
+	text := p.text.String()
+	if len(ends) > 0 {
+		text = text[:ends[len(ends)-1]]
+	} else {
+		text = ""
+	}
+	return Table{text: text, fieldEnds: ends, records: p.records, Columns: p.columns, Partial: p.partial}
 }
 
 func (p *parser) finishField() bool {
@@ -347,11 +370,11 @@ func (p *parser) finishField() bool {
 		p.partial = PartialFieldBytes
 		return false
 	}
-	if len(p.fields) >= p.limits.Cells {
+	if len(p.fieldEnds) >= p.limits.Cells {
 		p.partial = PartialCells
 		return false
 	}
-	if len(p.fields)-p.recordStart >= p.limits.Columns {
+	if len(p.fieldEnds)-p.recordStart >= p.limits.Columns {
 		p.partial = PartialColumns
 		return false
 	}
@@ -362,16 +385,17 @@ func (p *parser) finishField() bool {
 	if p.escaped {
 		text = strings.ReplaceAll(text, `""`, `"`)
 	}
-	p.fields = append(p.fields, strings.ToValidUTF8(text, "\uFFFD"))
+	p.text.WriteString(strings.ToValidUTF8(text, "\uFFFD"))
+	p.fieldEnds = append(p.fieldEnds, p.text.Len())
 	p.escaped = false
 	return true
 }
 
 func (p *parser) finishRecord() {
-	count := len(p.fields) - p.recordStart
+	count := len(p.fieldEnds) - p.recordStart
 	p.records = append(p.records, record{first: p.recordStart, count: count, lines: Lines{Start: p.recordLn, End: p.line}})
 	p.columns = max(p.columns, count)
-	p.recordStart = len(p.fields)
+	p.recordStart = len(p.fieldEnds)
 }
 
 // Sorted is the rows in order of column's values, ascending or descending.

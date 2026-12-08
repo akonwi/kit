@@ -164,6 +164,33 @@ private fn read_table_if(
   }
 }
 
+// A read as its tab shows it: whole as a table, or, for a CSV or TSV file
+// that doesn't read as one, within a text pane's limits.
+private fn shown_read(file: filedownload::File, table: TableRead?) filedownload::File {
+  match table {
+    done => {
+      match done.table.is_some() {
+        true => file,
+        false => filedownload::AsText(file),
+      }
+    },
+    _ => file,
+  }
+}
+
+// The lines a read shows, before highlighting: none for a table, which
+// draws its rows itself.
+private fn prepare_read(file: filedownload::File, table: TableRead?) Prepared {
+  let tabled = match table {
+    done => done.table.is_some(),
+    _ => false,
+  }
+  match tabled {
+    true => Prepared{rows: [], widest: 0},
+    false => prepare_plain(file),
+  }
+}
+
 // An open menu over the table: a column's, from its title, or a cell's.
 struct TableMenu {
   column: Int,
@@ -663,6 +690,7 @@ private struct Pane {
   table_error: Str,
   order: [Int],
   positions: [Int],
+  row_keys: [Str],
   sort_column: Int,
   sort_descending: Bool,
   widths: [Int],
@@ -732,6 +760,7 @@ private fn new(props: &mut Props) &mut Pane {
     table_error: "",
     order: [],
     positions: [],
+    row_keys: [],
     sort_column: -1,
     sort_descending: false,
     widths: [],
@@ -873,10 +902,14 @@ impl Pane {
                 },
                 err(_) => Maybe::new<TableRead>(),
               }
+              let shown = match result {
+                ok(file) => shown_read(file.Text, table),
+                err(_) => filedownload::File{},
+              }
               let prepared = match result {
                 ok(file) => {
                   match text {
-                    true => prepare_plain(file.Text),
+                    true => prepare_read(shown, table),
                     false => Prepared{rows: [], widest: 0},
                   }
                 },
@@ -896,14 +929,7 @@ impl Pane {
                         },
                         _ => {
                           self.image = Maybe::new<ui::ImageData>()
-                          self.loaded(
-                            file.Text,
-                            file.Revision,
-                            file.Changed,
-                            parsed,
-                            prepared,
-                            table,
-                          )
+                          self.loaded(shown, file.Revision, file.Changed, parsed, prepared, table)
                         },
                       }
                     },
@@ -992,10 +1018,14 @@ impl Pane {
                   },
                   err(_) => Maybe::new<TableRead>(),
                 }
+                let shown = match result {
+                  ok(file) => shown_read(file.File, table),
+                  err(_) => filedownload::File{},
+                }
                 let prepared = match result {
                   ok(file) => {
                     match text {
-                      true => prepare_plain(file.File),
+                      true => prepare_read(shown, table),
                       false => Prepared{rows: [], widest: 0},
                     }
                   },
@@ -1008,7 +1038,7 @@ impl Pane {
                       ok(file) => {
                         match file.Unchanged {
                           true => { self.failed = Maybe::new<Failure>() },
-                          false => self.loaded(file.File, file.File.Revision, file.Changed, parsed, prepared, table),
+                          false => self.loaded(shown, file.File.Revision, file.Changed, parsed, prepared, table),
                         }
                       },
                       err(error) => self.load_failed(failure(error)),
@@ -1064,21 +1094,24 @@ impl Pane {
     self.show(prepared)
     self.stop_highlight()
     let generation = self.generation
-    match self.context {
-      context => {
-        self.highlighting = code::highlight_then(
-          request,
-          context.dispatch,
-          prepare,
-          fn(highlighted: Prepared) {
-            if self.generation == generation {
-              self.highlighting = Maybe::new<contextbridge::Cancellation>()
-              self.show(highlighted)
-            }
-          },
-        )
-      },
-      _ => (),
+    // A table has no lines to highlight.
+    if not self.showing_table() {
+      match self.context {
+        context => {
+          self.highlighting = code::highlight_then(
+            request,
+            context.dispatch,
+            prepare,
+            fn(highlighted: Prepared) {
+              if self.generation == generation {
+                self.highlighting = Maybe::new<contextbridge::Cancellation>()
+                self.show(highlighted)
+              }
+            },
+          )
+        },
+        _ => (),
+      }
     }
     if self.cursor > self.rows.size() {
       self.cursor = match self.rows.size() > 0 {
@@ -1620,7 +1653,7 @@ impl Pane {
     match item.kind {
       ItemKind::line => "{item.number}",
       ItemKind::block => "block:{item.number}",
-      ItemKind::record => "row:{item.number}",
+      ItemKind::record => self.row_keys.at(item.number).or("row:{item.number}"),
       ItemKind::note => "note:{item.note.or(sessionbridge::Annotation{}).ID}",
       ItemKind::editor => "editor",
     }
@@ -1816,9 +1849,15 @@ impl Pane {
   private fn mut find_row() cui::View {
     let searched_lines = match self.read {
       file => {
-        match file.Truncated {
-          true => self.rows.size(),
-          false => 0,
+        match {
+          // A table cut short searches through its last row's lines.
+          self.showing_table() and self.table_partial() => {
+            let table = self.table.or(delimited::Table{})
+            table.Lines(table.Rows() - 1).End
+          },
+          self.showing_table() => 0,
+          file.Truncated => self.rows.size(),
+          _ => 0,
         }
       },
       _ => 0,
@@ -2673,6 +2712,11 @@ impl Pane {
   private fn mut arrange(order: [Int]) {
     self.order = order
     self.positions = delimited::Positions(order)
+    let keys = &mut List::new<Str>()
+    for _, at in order {
+      keys.push("row:{at}")
+    }
+    self.row_keys = keys.*
     self.hovered_row = -1
     self.drag_row = -1
     self.find_texts_current = false

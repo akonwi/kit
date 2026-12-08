@@ -16,6 +16,7 @@ import (
 	kit "github.com/akonwi/kit/api"
 	protocol "github.com/akonwi/kit/api/contract"
 	"github.com/akonwi/kit/apps/cli/ffi/attachmentbridge"
+	"github.com/akonwi/kit/internal/delimited"
 )
 
 const (
@@ -25,6 +26,12 @@ const (
 	MaxBytes = 2 << 20
 	// MaxLines is the most lines a pane shows.
 	MaxLines = 65_536
+	// TableMaxBytes is the most of a CSV or TSV file a pane reads, as much
+	// as delimited.DefaultLimits lets its table hold. A table's frame time
+	// grows with its rows, not its bytes, and at the 100,000 rows a parse
+	// keeps it scrolls at about 16 ms. A file that doesn't read as a table
+	// shows as text within MaxBytes and MaxLines (AsText).
+	TableMaxBytes = 8 << 20
 	// MaxImageBytes and MaxImagePixels bound the images a pane shows.
 	MaxImageBytes  = 16 << 20
 	MaxImagePixels = 24_000_000
@@ -147,7 +154,8 @@ func fetch(ctx context.Context, source Downloader, input protocol.DownloadFileIn
 	if response.NotModified {
 		return Read{Unchanged: true}, false, nil
 	}
-	data, mediaType, err := readBody(body, images != nil)
+	limits := keepOf(input.Path)
+	data, mediaType, err := readBody(body, images != nil, limits.bytes)
 	body.Close()
 	if err != nil {
 		return Read{}, false, err
@@ -178,7 +186,7 @@ func fetch(ctx context.Context, source Downloader, input protocol.DownloadFileIn
 		}
 		return Read{File: file, Image: data, MediaType: mediaType, Width: config.Width, Height: config.Height, Pixels: pixels}, info.KnownLength(), nil
 	}
-	content, reason := text(data)
+	content, reason := text(data, limits)
 	file.Encoding, file.Content = "utf-8", string(content)
 	file.ReturnedBytes, file.ReturnedLines = len(content), lineCount(content)
 	file.Truncated, file.TruncationReason = reason != "", reason
@@ -211,11 +219,43 @@ func changed(ctx context.Context, source Downloader, input protocol.DownloadFile
 	return false, nil
 }
 
+// AsText is file as a text pane shows it: cut at MaxBytes and MaxLines, as
+// a CSV or TSV file read for a table shows when it doesn't read as one. A
+// file within them is unchanged.
+func AsText(file File) File {
+	content, reason := text([]byte(file.Content), textKeep)
+	if reason == "" {
+		return file
+	}
+	file.Content = string(content)
+	file.ReturnedBytes, file.ReturnedLines = len(content), lineCount(content)
+	file.Truncated, file.TruncationReason = true, reason
+	return file
+}
+
+// keep is the most bytes and lines a read keeps; lines of 0 keeps any
+// number.
+type keep struct {
+	bytes, lines int
+}
+
+var textKeep = keep{bytes: MaxBytes, lines: MaxLines}
+
+// keepOf is how much of the file at filePath a read keeps: a table's
+// bytes for a CSV or TSV file, whose parse bounds its rows, else a text
+// pane's.
+func keepOf(filePath string) keep {
+	if delimited.IsTable(filePath) {
+		return keep{bytes: TableMaxBytes}
+	}
+	return textKeep
+}
+
 // readBody reads a download, judging it by its first bytes: a supported
 // image, when images is set, up to one byte past MaxImageBytes; otherwise
-// UTF-8 text up to one byte past MaxBytes. Anything else stops after its
+// UTF-8 text up to one byte past limit. Anything else stops after its
 // first bytes as binary. It returns the image's media type, or "" for text.
-func readBody(body io.Reader, images bool) ([]byte, string, error) {
+func readBody(body io.Reader, images bool, limit int) ([]byte, string, error) {
 	reader := bufio.NewReaderSize(body, sniffBytes)
 	head, err := reader.Peek(sniffBytes)
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -240,15 +280,15 @@ func readBody(body io.Reader, images bool) ([]byte, string, error) {
 	if bytes.IndexByte(head, 0) >= 0 || !utf8.Valid(head) {
 		return nil, "", errBinary()
 	}
-	data, err := io.ReadAll(io.LimitReader(reader, MaxBytes+1))
+	data, err := io.ReadAll(io.LimitReader(reader, int64(limit)+1))
 	if err != nil {
 		return nil, "", err
 	}
 	// Only what can show is judged; a copy cut at the limit may end inside
 	// a character.
 	shown := data
-	if len(shown) > MaxBytes {
-		shown = cutAtCharacter(shown[:MaxBytes])
+	if len(shown) > limit {
+		shown = cutAtCharacter(shown[:limit])
 	}
 	if bytes.IndexByte(shown, 0) >= 0 || !utf8.Valid(shown) {
 		return nil, "", errBinary()
@@ -284,14 +324,14 @@ func cutAtCharacter(data []byte) []byte {
 	return data
 }
 
-// text is the part of valid UTF-8 data a pane shows, and why it stops
-// early, if it does. data past MaxBytes is cut at its last line's end in
-// MaxBytes, or, when its first line doesn't fit, at its last whole
-// character there.
-func text(data []byte) ([]byte, string) {
+// text is the part of valid UTF-8 data a pane shows within limits, and why
+// it stops early, if it does. data past the byte limit is cut at its last
+// line's end within it, or, when its first line doesn't fit, at its last
+// whole character there.
+func text(data []byte, limits keep) ([]byte, string) {
 	reason := ""
-	if len(data) > MaxBytes {
-		data = data[:MaxBytes]
+	if len(data) > limits.bytes {
+		data = data[:limits.bytes]
 		if end := bytes.LastIndexByte(data, '\n'); end >= 0 {
 			data = data[:end+1]
 		} else {
@@ -299,9 +339,9 @@ func text(data []byte) ([]byte, string) {
 		}
 		reason = "byte_limit"
 	}
-	if lineCount(data) > MaxLines {
+	if limits.lines > 0 && lineCount(data) > limits.lines {
 		end := 0
-		for range MaxLines {
+		for range limits.lines {
 			end += bytes.IndexByte(data[end:], '\n') + 1
 		}
 		data = data[:end]
