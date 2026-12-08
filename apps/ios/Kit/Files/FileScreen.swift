@@ -299,6 +299,12 @@ struct FileScreen: View {
         return editor
     }
 
+    /// The source lines the comment being written on this table is on.
+    private var tableCommentLines: ClosedRange<Int>? {
+        guard let editor = tableComment, let file = reader.file else { return nil }
+        return FileComments.lines(editor.anchor, path: file.path)
+    }
+
     /// The source lines of this file's comments.
     private var tableNotes: [ClosedRange<Int>] {
         annotations.records.filter { !$0.isDiff && $0.path == path }.map { $0.startLine...max($0.startLine, $0.endLine) }
@@ -308,6 +314,7 @@ struct FileScreen: View {
     private var commentOnRow: ((ClosedRange<Int>) -> Void)? {
         guard !onServer, let file = reader.file else { return nil }
         return { lines in
+            guard !annotations.pending else { return }
             if annotations.editor != nil { annotations.reselectEditor() }
             annotations.begin(anchor: FileComments.anchor(file, lines: lines))
         }
@@ -327,7 +334,8 @@ struct FileScreen: View {
             TableGrid(model: table, tableID: table.tableID, version: table.version, frozen: table.frozenColumns,
                       find: TableGridFind(searches: find.searches, current: find.current, open: find.isOpen, kept: kept),
                       marks: marking(.rendered) ? { findMarks($0) } : { _ in [] },
-                      notes: tableNotes, comment: commentOnRow, link: tableLink)
+                      notes: tableNotes, comment: commentOnRow,
+                      selected: tableCommentLines, link: tableLink)
             if let note = table.partialNote { FileNote(text: note) }
             if let notice = reader.notice { FileNote(text: notice) }
         }

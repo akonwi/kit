@@ -100,9 +100,9 @@ struct TableGridTests {
     }
 
     private func grid(_ model: DelimitedTableModel, comment: ((ClosedRange<Int>) -> Void)? = nil,
-                      link: TableGridLink) -> TableGrid {
+                      selected: ClosedRange<Int>? = nil, link: TableGridLink) -> TableGrid {
         TableGrid(model: model, tableID: model.tableID, version: model.version, frozen: model.frozenColumns,
-                  comment: comment, link: link)
+                  comment: comment, selected: selected, link: link)
     }
 
     private func titles(_ elements: [UIMenuElement]) -> [[String]] {
@@ -160,5 +160,59 @@ struct TableGridTests {
         // A file outside the session's folder takes no comments.
         let (viewOnly, _) = await self.controller("A\n1\n")
         #expect(viewOnly.actions(position: 0, column: 0).map(\.title) == ["Copy Cell", "Copy Row as TSV"])
+    }
+
+    @Test func chosenRowsRunOnInTheFileAndFitInAComment() {
+        // Ten one-line rows from line 2; sorted, the rows show as 3, 4, 5, 9, 1.
+        let lines = { (row: Int) in row + 2...row + 2 }
+        let fileOrder = { (position: Int) in (0..<10).contains(position) ? position : nil }
+        #expect(TableRowSelection.extend(from: 2, toward: 5, row: fileOrder, lines: lines, maximumLines: 100) == 2...5)
+        #expect(TableRowSelection.extend(from: 8, toward: 20, row: fileOrder, lines: lines, maximumLines: 100) == 8...9)
+        #expect(TableRowSelection.extend(from: 2, toward: 0, row: fileOrder, lines: lines, maximumLines: 100) == 2...2)
+        #expect(TableRowSelection.lines(2...5, row: fileOrder, lines: lines) == 4...7)
+
+        let sorted = [3, 4, 5, 9, 1]
+        let sortedOrder = { (position: Int) in sorted.indices.contains(position) ? sorted[position] : nil }
+        #expect(TableRowSelection.extend(from: 0, toward: 4, row: sortedOrder, lines: lines, maximumLines: 100) == 0...2)
+        #expect(TableRowSelection.lines(0...2, row: sortedOrder, lines: lines) == 5...7)
+        #expect(TableRowSelection.lines(0...3, row: sortedOrder, lines: lines) == nil)
+
+        // Rows of three lines each: four fit in twelve lines, not five.
+        let threeLines = { (row: Int) in 3 * row + 2...3 * row + 4 }
+        #expect(TableRowSelection.extend(from: 0, toward: 9, row: fileOrder, lines: threeLines, maximumLines: 12) == 0...3)
+
+        #expect(TableRowSelection.run([4, 5, 6]) == 4...6)
+        #expect(TableRowSelection.run([4, 6]) == nil)
+    }
+
+    @Test func aTapOnARowNumberChoosesItsRowAndTheHandleTakesInMore() async {
+        var commented: [ClosedRange<Int>] = []
+        let (controller, model) = await controller("Order,Notes\nA-105,\"two\nlines\"\nA-104,x\nA-106,y\n",
+                                                   comment: { commented.append($0) })
+        let height = TableGridGeometry.rowHeight, top = TableGridGeometry.headerHeight
+        #expect(controller.handle.isHidden)
+        controller.collectionView(controller.collection, didSelectItemAt: IndexPath(item: 0, section: 1))
+        #expect(commented == [2...3])
+
+        // With the comment open on the first row, the handle hangs under its number.
+        controller.update(grid(model, comment: { commented.append($0) }, selected: 2...3, link: TableGridLink()))
+        #expect(!controller.handle.isHidden)
+        #expect(controller.handle.center == CGPoint(x: controller.layout.geometry.gutter, y: top + height))
+        #expect(controller.handle.accessibilityValue == "1 row")
+        controller.handle.accessibilityIncrement()
+        #expect(commented == [2...3, 2...4])
+
+        // Sorted Z to A, the rows show as A-106, A-105, A-104: A-105 and
+        // A-104 run on in the file, A-106 and A-105 don't.
+        await model.cycleSort(0)?.value
+        await model.cycleSort(0)?.value
+        #expect(model.order == [2, 0, 1])
+        controller.update(grid(model, comment: { commented.append($0) }, selected: 2...3, link: TableGridLink()))
+        #expect(controller.handle.center.y == top + 2 * height)
+        controller.handle.accessibilityIncrement()
+        #expect(commented.last == 2...4)
+        controller.update(grid(model, comment: { commented.append($0) }, selected: 5...5, link: TableGridLink()))
+        controller.handle.accessibilityIncrement()
+        #expect(commented.count == 3)
     }
 }

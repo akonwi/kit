@@ -35,7 +35,9 @@ struct TableGridFind: Equatable {
 /// draws it: a header row and row numbers that stay in view while the
 /// values scroll both ways, and the columns the person froze. A tap on a
 /// title sorts the column, sizes it or freezes the columns up to it; a
-/// press on a value copies it or its row, or comments on the row.
+/// press on a value copies it or its row, or comments on the row. A tap on
+/// a row number chooses its row for a comment, and the handle under the
+/// chosen rows drags down over more, as in the line view.
 struct TableGrid: UIViewRepresentable {
     let model: DelimitedTableModel
     /// Change when the table, its order or its frozen columns do.
@@ -49,6 +51,8 @@ struct TableGrid: UIViewRepresentable {
     var notes: [ClosedRange<Int>] = []
     /// Begins a comment on 1-based source lines; nil when the file takes none.
     var comment: ((ClosedRange<Int>) -> Void)?
+    /// The 1-based source lines the comment being written is on.
+    var selected: ClosedRange<Int>?
     let link: TableGridLink
 
     func makeCoordinator() -> TableGridController { TableGridController() }
@@ -135,7 +139,14 @@ final class TableGridLayout: UICollectionViewLayout {
     private var shownFind = TableGridFind()
     private var shownNotes: [ClosedRange<Int>] = []
     private var shownReveal: UUID?
+    /// The comment's lines, and the arrangement its rows were found in.
+    private var shownSelected: [Int]?
     private var scrolledSideways = false
+    /// The display positions chosen for the comment, and those the handle
+    /// covers while it's dragged.
+    private var chosen: ClosedRange<Int>?
+    private var dragged: ClosedRange<Int>?
+    let handle = TableSelectionHandle()
     /// File-order rows with comments.
     private(set) var noteRows: Set<Int> = []
     private(set) var widths: [CGFloat] = []
@@ -158,6 +169,14 @@ final class TableGridLayout: UICollectionViewLayout {
         layout.frozenChanged = { [weak self] in
             Task { @MainActor [weak self] in self?.reconfigureVisible() }
         }
+        handle.isHidden = true
+        handle.layer.zPosition = 100
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(dragHandle(_:)))
+        handle.addGestureRecognizer(pan)
+        // A drag that starts on the handle moves it, not the grid.
+        collection.panGestureRecognizer.require(toFail: pan)
+        handle.adjust = { [weak self] by in self?.adjustSelection(by: by) }
+        collection.addSubview(handle)
     }
 
     func update(_ input: TableGrid) {
@@ -187,6 +206,12 @@ final class TableGridLayout: UICollectionViewLayout {
         }
         if input.find != shownFind {
             shownFind = input.find
+            reconfigureVisible()
+        }
+        let selected = input.selected.map { [$0.lowerBound, $0.upperBound, input.tableID, input.version] }
+        if selected != shownSelected {
+            shownSelected = selected
+            chosen = input.selected.flatMap { TableRowSelection.run(model?.positions(showing: $0) ?? []) }
             reconfigureVisible()
         }
         if let reveal = input.link.reveal, reveal.id != shownReveal {
@@ -273,6 +298,7 @@ final class TableGridLayout: UICollectionViewLayout {
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        placeHandle()
         let top = layout.visible.y + TableGridGeometry.headerHeight
         input?.link.topPosition = layout.geometry.rows(crossing: top, top).lowerBound
         // The frozen columns' edge shows only while the rest scrolls under it.
@@ -303,6 +329,82 @@ final class TableGridLayout: UICollectionViewLayout {
         for indexPath in collection.indexPathsForVisibleItems {
             if let cell = collection.cellForItem(at: indexPath) as? TableGridCell { configure(cell, at: indexPath) }
         }
+        placeHandle()
+    }
+
+    // MARK: Choosing rows
+
+    /// A tap on a row number chooses its row for a comment.
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: false)
+        guard indexPath.item == 0, indexPath.section > 0 else { return }
+        choose(indexPath.section - 1...indexPath.section - 1)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
+        indexPath.item == 0 && indexPath.section > 0 && input?.comment != nil
+    }
+
+    /// Opens the comment on the rows at `positions`, when they run on in the file.
+    private func choose(_ positions: ClosedRange<Int>) {
+        guard let comment = input?.comment, let lines = lines(positions),
+              lines.count <= AnnotationSelection.maximumLines else { return }
+        comment(lines)
+    }
+
+    private func lines(_ positions: ClosedRange<Int>) -> ClosedRange<Int>? {
+        guard let table, let model else { return nil }
+        return TableRowSelection.lines(positions, row: model.row(at:), lines: { table.record($0).lines })
+    }
+
+    /// The positions from the chosen rows' first down toward `target`.
+    private func extended(toward target: Int) -> ClosedRange<Int>? {
+        guard let start = chosen?.lowerBound, let table, let model else { return nil }
+        return TableRowSelection.extend(from: start, toward: target, row: model.row(at:),
+                                        lines: { table.record($0).lines },
+                                        maximumLines: AnnotationSelection.maximumLines)
+    }
+
+    @objc private func dragHandle(_ pan: UIPanGestureRecognizer) {
+        switch pan.state {
+        case .began, .changed:
+            let y = pan.location(in: collection).y - TableGridGeometry.headerHeight
+            let target = Int(floor(y / TableGridGeometry.rowHeight))
+            let next = extended(toward: target)
+            if next != dragged {
+                dragged = next
+                reconfigureVisible()
+            }
+        case .ended:
+            if let dragged, dragged != chosen { choose(dragged) }
+            dragged = nil
+            reconfigureVisible()
+        default:
+            dragged = nil
+            reconfigureVisible()
+        }
+    }
+
+    /// VoiceOver's swipe up and down on the handle: one row more or fewer.
+    private func adjustSelection(by rows: Int) {
+        guard let chosen, let next = extended(toward: max(chosen.lowerBound, chosen.upperBound + rows)),
+              next != chosen else { return }
+        choose(next)
+    }
+
+    /// Hangs the handle under the chosen rows, at the row numbers' edge,
+    /// while the comment is open and the rows show below the titles.
+    private func placeHandle() {
+        guard let rows = dragged ?? chosen, input?.comment != nil else {
+            handle.isHidden = true
+            return
+        }
+        let geometry = layout.geometry, visible = layout.visible
+        let center = CGPoint(x: visible.x + geometry.gutter,
+                             y: TableGridGeometry.headerHeight + CGFloat(rows.upperBound + 1) * TableGridGeometry.rowHeight)
+        handle.center = center
+        handle.isHidden = center.y < visible.y + TableGridGeometry.headerHeight
+        handle.accessibilityValue = rows.count == 1 ? "1 row" : "\(rows.count) rows"
     }
 
     /// The number a row shows: its place among the file's rows, from 1.
@@ -355,7 +457,8 @@ final class TableGridLayout: UICollectionViewLayout {
         if indexPath.item == 0 {
             let label = position < 0 ? "" : number(at: position).map(String.init) ?? ""
             let noted = position >= 0 && model?.row(at: position).map(noteRows.contains) == true
-            cell.configureNumber(label, noted: noted, header: position < 0)
+            let isChosen = (dragged ?? chosen)?.contains(position) == true
+            cell.configureNumber(label, noted: noted, chosen: isChosen, choosable: input?.comment != nil, header: position < 0)
             cell.accessibilityLabel = position < 0 ? nil : "Row \(label)"
         } else if position < 0 {
             let sort = model?.sort.flatMap { $0.column == column ? $0.direction : nil }
@@ -525,12 +628,13 @@ final class TableGridCell: UICollectionViewCell {
         accessibilityTraits = .staticText
     }
 
-    func configureNumber(_ number: String, noted: Bool, header: Bool) {
-        reset(background: header ? Theme.raised : Theme.surface)
+    func configureNumber(_ number: String, noted: Bool, chosen: Bool, choosable: Bool, header: Bool) {
+        reset(background: header ? Theme.raised : chosen ? Theme.accent : Theme.surface)
         inset = (TableGridController.numberLeading, TableGridController.numberTrailing)
         label.attributedText = NSAttributedString(string: number, attributes: [
-            .font: TableGridController.font, .foregroundColor: UIColor(Theme.text)])
-        bar.isHidden = !noted
+            .font: TableGridController.font, .foregroundColor: chosen ? UIColor.white : UIColor(Theme.text)])
+        accessibilityTraits = (choosable ? UIAccessibilityTraits.button : .staticText).union(chosen ? .selected : [])
+        bar.isHidden = !noted || chosen
         rule.isHidden = !header
         isAccessibilityElement = !header
         setNeedsLayout()
@@ -581,4 +685,39 @@ extension UIView {
         }
         return nil
     }
+}
+
+/// The handle under a table's chosen rows: the line view's, dragged down
+/// over more rows, or adjusted a row at a time with VoiceOver.
+final class TableSelectionHandle: UIView {
+    var adjust: ((Int) -> Void)?
+
+    init() {
+        super.init(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+        let dot = UIView(frame: CGRect(x: 22 - SelectionHandle.size / 2, y: 22 - SelectionHandle.size / 2,
+                                       width: SelectionHandle.size, height: SelectionHandle.size))
+        dot.backgroundColor = UIColor(Theme.accent)
+        dot.layer.cornerRadius = SelectionHandle.size / 2
+        dot.layer.borderWidth = 2
+        dot.isUserInteractionEnabled = false
+        addSubview(dot)
+        isAccessibilityElement = true
+        accessibilityLabel = "Selection handle"
+        accessibilityTraits = .adjustable
+        accessibilityIdentifier = "table-selection-handle"
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (handle: TableSelectionHandle, _) in
+            handle.ring()
+        }
+        ring()
+    }
+
+    /// The dot's ring, in the surface's color for the appearance.
+    private func ring() {
+        subviews.first?.layer.borderColor = UIColor(Theme.surface).resolvedColor(with: traitCollection).cgColor
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func accessibilityIncrement() { adjust?(1) }
+    override func accessibilityDecrement() { adjust?(-1) }
 }
