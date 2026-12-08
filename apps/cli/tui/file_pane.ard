@@ -191,11 +191,14 @@ private fn prepare_read(file: filedownload::File, table: TableRead?) Prepared {
   }
 }
 
-// An open menu over the table: a column's, from its title, or a cell's.
+// An open menu over the table: a column's, from its title, a cell's, or
+// the selected rows'.
 struct TableMenu {
   column: Int,
   // The cell's display position, or -1 for the column's menu.
   position: Int,
+  // Whether the menu is the selected rows'.
+  rows: Bool,
   pointer: ui::Point,
   viewport: ui::Rect,
 }
@@ -704,12 +707,17 @@ private struct Pane {
   // press started on while it is held; else -1.
   hovered_row: Int,
   drag_row: Int,
+  // The rows selected from their numbers, by display position: the row
+  // the selection started on and the one it extends to; else -1.
+  select_from: Int,
+  select_to: Int,
   // The column whose title is under the pointer, or -1.
   hovered_title: Int,
   table_menu: TableMenu?,
-  // A copy's pulse: the display position and column copied, -1 for the
-  // whole row, and what is left of it.
+  // A copy's pulse: the display positions and column copied, -1 for
+  // whole rows, and what is left of it.
   pulse_row: Int,
+  pulse_last: Int,
   pulse_column: Int,
   pulse: Float64,
 }
@@ -771,9 +779,12 @@ private fn new(props: &mut Props) &mut Pane {
     sorts: 0,
     hovered_row: -1,
     drag_row: -1,
+    select_from: -1,
+    select_to: -1,
     hovered_title: -1,
     table_menu: Maybe::new<TableMenu>(),
     pulse_row: -1,
+    pulse_last: -1,
     pulse_column: -1,
     pulse: 0.0,
   }
@@ -2719,6 +2730,8 @@ impl Pane {
     self.row_keys = keys.*
     self.hovered_row = -1
     self.drag_row = -1
+    self.select_from = -1
+    self.select_to = -1
     self.find_texts_current = false
     if self.finding.open {
       self.refind_later()
@@ -2753,42 +2766,47 @@ impl Pane {
     }
   }
 
-  // Whether the row at display position `position`, file row `row`, is
-  // being picked by a held gutter press or commented on in the open
-  // editor. A comment's rows run on in the file; sorted, they show where
-  // they are.
-  private fn picked_row(position: Int, row: Int) Bool {
-    match {
-      self.drag_row >= 0 => {
-        let pick = self.drag_pick()
-        position >= pick.first and position <= pick.last
+  // Whether the row at file row `row` is commented on in the open editor.
+  // A comment's rows run on in the file; sorted, they show where they are.
+  private fn commented_row(row: Int) Bool {
+    match self.editing.current {
+      draft => {
+        let span = self.table.or(delimited::Table{}).RowsIn(draft.start, draft.end)
+        row >= span.First and row <= span.Last
       },
-      _ => {
-        match self.editing.current {
-          draft => {
-            let span = self.table.or(delimited::Table{}).RowsIn(draft.start, draft.end)
-            row >= span.First and row <= span.Last
-          },
-          _ => false,
+      _ => false,
+    }
+  }
+
+  // The selected rows' display positions, first to last; -1 to -2 for none.
+  private fn selected() tables::Pick {
+    match self.select_from < 0 {
+      true => tables::Pick{first: -1, last: -2},
+      false => {
+        match self.select_from <= self.select_to {
+          true => tables::Pick{first: self.select_from, last: self.select_to},
+          false => tables::Pick{first: self.select_to, last: self.select_from},
         }
       },
     }
   }
 
-  // The rows a held gutter press covers: from its row to the row under the
-  // pointer while they run on in the file, within the lines one
-  // annotation may cover.
-  private fn drag_pick() tables::Pick {
-    let pick = tables::run(self.order, self.drag_row, self.hovered_row)
-    mut first = pick.first
-    mut last = pick.last
-    while first < last and self.lines_of(first, last).end - self.lines_of(first, last).start >= annotations::max_lines {
-      match self.drag_row == first {
-        true => { last = last - 1 },
-        false => { first = first + 1 },
-      }
-    }
-    tables::Pick{first: first, last: last}
+  private fn is_selected(position: Int) Bool {
+    let pick = self.selected()
+    position >= pick.first and position <= pick.last
+  }
+
+  // Whether the selected rows take a comment: rows that run on in the
+  // file, within the lines one note may cover.
+  private fn selection_commentable() Bool {
+    let pick = self.selected()
+    pick.first >= 0 and self.can_annotate() and (not self.editing.is_open()) and tables::run(self.order, pick.first, pick.last).last == pick.last and self.lines_of(pick.first, pick.last).end - self.lines_of(pick.first, pick.last).start < annotations::max_lines
+  }
+
+  // Selects the rows from `from` to `to`.
+  private fn mut select_rows(from: Int, to: Int) {
+    self.select_from = from
+    self.select_to = to
   }
 
   // The source lines of the rows shown from position `first` to `last`,
@@ -3002,7 +3020,7 @@ impl Pane {
     while column < end {
       let width = self.widths.at(column).or(tables::narrowest)
       let right = self.numeric.at(column).or(false)
-      let pulsed = self.pulse > 0.0 and position >= 0 and position == self.pulse_row and (self.pulse_column < 0 or self.pulse_column == column)
+      let pulsed = self.pulse > 0.0 and position >= 0 and position >= self.pulse_row and position <= self.pulse_last and (self.pulse_column < 0 or self.pulse_column == column)
       match row < 0 {
         true => {
           // A title keeps room for its sort arrow.
@@ -3156,7 +3174,7 @@ impl Pane {
         if kind == event::MouseEventType::up and received.button == event::MouseButton::left {
           let column = self.column_under(received.x)
           if column >= 0 {
-            self.open_table_menu(column, -1, received.x, received.y)
+            self.open_table_menu(column, -1, received.x, received.y, false)
             received.prevent_default()
           }
         } else if kind == event::MouseEventType::move or kind == event::MouseEventType::over {
@@ -3186,28 +3204,24 @@ impl Pane {
   // The gutter of the row at display position `position`, numbered for its
   // file row: filled where notes cover it, and offering a + over its last
   // three cells under the pointer while rows can be annotated.
-  private fn mut table_gutter(position: Int, row: Int, annotated: Bool, current: Bool) cui::View {
+  private fn mut table_gutter(position: Int, row: Int, annotated: Bool, lit: Bool) cui::View {
     let colors = self.props.themes.current()
     let label = "{row + 1}"
     let width = self.table_gutter_width()
     let padded = " {strings::Repeat(" ", width - 2 - label.size())}{label} "
     let style = match {
       annotated => ui::span_style(foreground: colors.foreground, background: colors.primary),
-      current => ui::span_style(foreground: colors.foreground),
+      lit => ui::span_style(foreground: colors.foreground),
       _ => ui::span_style(foreground: colors.muted),
     }
-    let offers = current and self.can_annotate() and (not self.editing.is_open())
-    let spans = match offers {
-      true => {
-        [
-          ui::span(padded.slice(0, padded.size() - 3).or(""), style: style),
-          ui::span(" + ", style: ui::span_style(foreground: colors.foreground, background: colors.primary)),
-        ]
-      },
-      false => [ui::span(padded, style: style)],
-    }
     cui::box(
-      [cui::text(ui::styled_text(spans), wrap: ui::TextWrap::none, selectable: false)],
+      [
+        cui::text(
+          ui::styled_text([ui::span(padded, style: style)]),
+          wrap: ui::TextWrap::none,
+          selectable: false,
+        ),
+      ],
       styles: ui::style(flex_shrink: 0.0),
       on_mouse: fn(received: &mut event::MouseEvent, context: cui::Context) {
         self.table_gutter_mouse(position, received)
@@ -3215,25 +3229,29 @@ impl Pane {
     )
   }
 
+  // A press on a row number selects its row, or with ⇧ extends the
+  // selection to it, and a drag selects the rows it crosses. A right-click
+  // opens the selected rows' menu, selecting the row first when it isn't.
   private fn mut table_gutter_mouse(position: Int, received: &mut event::MouseEvent) {
     let kind = received.event_type
     if kind == event::MouseEventType::down and received.button == event::MouseButton::left {
-      if self.can_annotate() and not self.editing.is_open() {
-        self.drag_row = position
-        self.hovered_row = position
-        received.prevent_default()
+      match received.modifiers.shift and self.select_from >= 0 {
+        true => { self.select_to = position },
+        false => self.select_rows(position, position),
       }
+      self.drag_row = position
+      self.hovered_row = position
+      received.prevent_default()
+      received.stop_propagation()
+    } else if kind == event::MouseEventType::down and received.button == event::MouseButton::right {
+      if not self.is_selected(position) {
+        self.select_rows(position, position)
+      }
+      self.open_table_menu(-1, position, received.x, received.y, true)
+      received.prevent_default()
+      received.stop_propagation()
     } else if kind == event::MouseEventType::up or kind == event::MouseEventType::drag_end {
-      self.finish_row_pick()
-    }
-  }
-
-  // Ends a gutter press, opening the editor on the rows it covered.
-  private fn mut finish_row_pick() {
-    if self.drag_row >= 0 {
-      let pick = self.drag_pick()
       self.drag_row = -1
-      self.comment_rows(pick.first, pick.last)
     }
   }
 
@@ -3243,23 +3261,39 @@ impl Pane {
       // A held press's drags go to the gutter it started in; the rows it
       // crosses learn of it as the pointer enters them.
       self.hovered_row = position
+      self.select_to = position
     } else if (kind == event::MouseEventType::move or kind == event::MouseEventType::over) and received.button == event::MouseButton::none and (not self.editing.is_open()) and self.drag_row < 0 {
       self.hovered_row = position
     } else if kind == event::MouseEventType::out and self.drag_row < 0 and self.hovered_row == position {
       self.hovered_row = -1
+    } else if kind == event::MouseEventType::down and received.button == event::MouseButton::left {
+      // A press on a cell leaves the rows selected.
+      self.select_rows(-1, -1)
     } else if kind == event::MouseEventType::down and received.button == event::MouseButton::right {
-      let column = self.column_under(received.x)
-      if column >= 0 {
-        self.open_table_menu(column, position, received.x, received.y)
-        received.prevent_default()
-        received.stop_propagation()
+      // Inside the selection, the menu is the selected rows'; outside it,
+      // the cell's.
+      match self.is_selected(position) {
+        true => {
+          self.open_table_menu(-1, position, received.x, received.y, true)
+          received.prevent_default()
+          received.stop_propagation()
+        },
+        false => {
+          let column = self.column_under(received.x)
+          if column >= 0 {
+            self.select_rows(-1, -1)
+            self.open_table_menu(column, position, received.x, received.y, false)
+            received.prevent_default()
+            received.stop_propagation()
+          }
+        },
       }
     }
   }
 
   // The row at display position `position`: its gutter and cells, on the
-  // fill of the rows being picked, the row under the pointer, or every
-  // other row.
+  // fill of the rows commented on, the rows selected, the row under the
+  // pointer, or every other row.
   private fn mut table_row(position: Int) cui::View {
     let colors = self.props.themes.current()
     let table = self.table.or(delimited::Table{})
@@ -3270,8 +3304,10 @@ impl Pane {
       annotated = annotated or note.StartLine <= lines.End and note.EndLine >= lines.Start
     }
     let current = position == self.hovered_row
+    let selected = self.is_selected(position)
     let background = match {
-      self.picked_row(position, row) => Maybe::new(colors.surface_hovered),
+      self.commented_row(row) => Maybe::new(colors.surface_hovered),
+      selected => Maybe::new(colors.selection),
       current => Maybe::new(colors.surface_pressed),
       position % 2 == 1 => Maybe::new(colors.surface),
       _ => Maybe::new<ui::Color>(),
@@ -3279,7 +3315,7 @@ impl Pane {
     cui::box(
       // The list's scrollbar column ends the row.
       [
-        self.table_gutter(position, row, annotated, current),
+        self.table_gutter(position, row, annotated, current or selected),
         cui::text(
           ui::styled_text(self.row_spans(row, position, false)),
           styles: ui::style(flex_grow: 1.0),
@@ -3348,13 +3384,14 @@ impl Pane {
 
   // Opens a column's menu, or a cell's for a row's display position, at a
   // screen cell.
-  private fn mut open_table_menu(column: Int, position: Int, x: Int, y: Int) {
+  private fn mut open_table_menu(column: Int, position: Int, x: Int, y: Int, rows: Bool) {
     match self.frame.current {
       frame => {
         self.table_menu = Maybe::new(
           TableMenu{
             column: column,
             position: position,
+            rows: rows,
             pointer: ui::Point{x: x, y: y},
             viewport: frame.layout().screen,
           },
@@ -3364,12 +3401,23 @@ impl Pane {
     }
   }
 
-  // A menu's actions: a column's sorts, widths, and freeze, or a cell's
-  // copies and comment.
+  // A menu's actions: a column's sorts, widths, and freeze, a cell's
+  // copies and comment, or the selected rows'.
   private fn table_menu_items(menu: TableMenu) [selection_menu::Item] {
     let items = &mut List::new<selection_menu::Item>()
-    match menu.position < 0 {
-      true => {
+    match {
+      menu.rows => {
+        let pick = self.selected()
+        let noun = match pick.first == pick.last {
+          true => "Row",
+          false => "Rows",
+        }
+        items.push(selection_menu::Item{key: "copy-rows", label: "Copy {noun} as TSV"})
+        if self.selection_commentable() {
+          items.push(selection_menu::Item{key: "comment-rows", label: "Comment on {noun}"})
+        }
+      },
+      menu.position < 0 => {
         let sorted = self.sort_column == menu.column
         let check = fn(on: Bool) Str {
           match on {
@@ -3402,7 +3450,7 @@ impl Pane {
           items.push(selection_menu::Item{key: "unfreeze", label: "Unfreeze Columns"})
         }
       },
-      false => {
+      _ => {
         items.push(selection_menu::Item{key: "copy-cell", label: "Copy Cell"})
         items.push(selection_menu::Item{key: "copy-row", label: "Copy Row as TSV"})
         if self.can_annotate() and not self.editing.is_open() {
@@ -3475,13 +3523,41 @@ impl Pane {
       "unfreeze" => { self.freeze = 0 },
       "copy-cell" => {
         let row = self.order.at(menu.position).or(-1)
-        self.copy_table(context, table.TSV([row], column, column), menu.position, column)
+        self.copy_table(
+          context,
+          table.TSV([row], column, column),
+          menu.position,
+          menu.position,
+          column,
+        )
       },
       "copy-row" => {
         let row = self.order.at(menu.position).or(-1)
-        self.copy_table(context, table.TSV([row], 0, table.Columns - 1), menu.position, -1)
+        self.copy_table(
+          context,
+          table.TSV([row], 0, table.Columns - 1),
+          menu.position,
+          menu.position,
+          -1,
+        )
       },
       "comment" => self.comment_rows(menu.position, menu.position),
+      "copy-rows" => {
+        // In the order they show.
+        let pick = self.selected()
+        let rows = &mut List::new<Int>()
+        mut position = pick.first
+        while position <= pick.last {
+          rows.push(self.order.at(position).or(-1))
+          position =+ 1
+        }
+        self.copy_table(context, table.TSV(rows.*, 0, table.Columns - 1), pick.first, pick.last, -1)
+      },
+      "comment-rows" => {
+        let pick = self.selected()
+        self.select_rows(-1, -1)
+        self.comment_rows(pick.first, pick.last)
+      },
       _ => (),
     }
   }
@@ -3501,10 +3577,12 @@ impl Pane {
     let _ = self.scroll_columns(0)
   }
 
-  // Copies text, pulsing the copied cell, or row for column -1.
-  private fn mut copy_table(context: cui::Context, text: Str, position: Int, column: Int) {
+  // Copies text, pulsing the copied cell, or rows `first` to `last` for
+  // column -1.
+  private fn mut copy_table(context: cui::Context, text: Str, first: Int, last: Int, column: Int) {
     context.copy(text)
-    self.pulse_row = position
+    self.pulse_row = first
+    self.pulse_last = last
     self.pulse_column = column
     self.pulse = 1.0
     let _ = context.animate(

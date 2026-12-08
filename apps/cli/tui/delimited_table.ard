@@ -191,9 +191,9 @@ fn grouped(value: Int) Str {
   out
 }
 
-// The rows a drag over the gutter takes, from display position `from` to
-// `to` either way: those whose records follow each other in the file, as a
-// comment covers a run of lines. `order` is the rows in display order.
+// The rows from display position `from` toward `to`, either way, whose
+// records follow each other in the file, as a comment covers a run of
+// lines. `order` is the rows in display order.
 fn run(order: [Int], from: Int, to: Int) Pick {
   let step = match to >= from {
     true => 1,

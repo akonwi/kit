@@ -1276,38 +1276,102 @@ test fn a_title_menu_sorts_its_column_and_rows_keep_their_numbers() Void!Str {
   )
 }
 
-test fn the_hovered_row_number_offers_a_plus_that_comments_on_its_lines() Void!Str {
+// The frame rows from `first` to `last` filled as selected, read at
+// column `x`.
+fn selected_rows(terminal: headless::TestApp, x: Int, first: Int, last: Int) [Int] {
+  let colors = theme::system()
+  let found = &mut List::new<Int>()
+  mut row = first
+  while row <= last {
+    match terminal.frame().cell(x, row) {
+      cell => {
+        if same_color(cell.style.background, colors.selection) {
+          found.push(row)
+        }
+      },
+      _ => (),
+    }
+    row =+ 1
+  }
+  found.*
+}
+
+// `count` frame rows from row `first`.
+fn rows_from(terminal: headless::TestApp, first: Int, count: Int) [Str] {
+  let all = rows(terminal)
+  let picked = &mut List::new<Str>()
+  for row, index in all {
+    if index >= first and index < first + count {
+      picked.push(row)
+    }
+  }
+  picked.*
+}
+
+fn same_ints(actual: [Int], expected: [Int]) Bool {
+  mut same = actual.size() == expected.size()
+  for value, index in expected {
+    same = same and actual.at(index).or(-1) == value
+  }
+  same
+}
+
+let shift = event::Modifiers{
+  shift: true,
+  ctrl: false,
+  alt: false,
+  super: false,
+}
+
+test fn clicking_row_numbers_selects_rows() Void!Str {
   let recorded = calls()
   let shown = annotated_file(48, 14, "orders.csv", orders, [], recorded, "")
   defer shown.terminal.destroy()
   defer shown.renderer.destroy()
-  shown.terminal.mouse_move(20, 5)
-  shown.terminal.flush()
-  try testing::assert(
-    rows(shown.terminal).at(5).or("") == "   + A-105          2  Deliver after 4, west do",
-    "the row under the pointer offers a +: {strings::Join(&mut rows(shown.terminal), "|\n")}",
-  )
   shown.terminal.click(3, 5)
   shown.terminal.flush()
-  typed(shown.terminal, "check")
-  press(shown.terminal, "return")
-  wait_until(shown.terminal, fn() Bool {
-    recorded.saved.size() > 0
-  })
+  try testing::assert(
+    rows(shown.terminal).at(5).or("") == "   2 A-105          2  Deliver after 4, west do",
+    "a row number shows no +: {rows(shown.terminal).at(5).or("")}|",
+  )
+  try testing::assert(same_ints(selected_rows(shown.terminal, 20, 4, 6), [5]), "a click selects its row")
+  shown.terminal.click(3, 6, received_modifiers: shift)
+  shown.terminal.flush()
+  try testing::assert(
+    same_ints(selected_rows(shown.terminal, 20, 4, 6), [5, 6]),
+    "⇧-click extends the selection",
+  )
+  shown.terminal.drag(3, 6, 3, 4)
+  shown.terminal.flush()
+  try testing::assert(
+    same_ints(selected_rows(shown.terminal, 20, 4, 6), [4, 5, 6]),
+    "a drag selects the rows it crosses",
+  )
+  shown.terminal.click(20, 5)
+  shown.terminal.flush()
   testing::assert(
-    recorded.saved.at(0).or("") == "create workspace_a orders.csv@rev-1 3-3: check",
-    "the comment anchors to the row's line: {recorded.saved.at(0).or("")}",
+    same_ints(selected_rows(shown.terminal, 20, 4, 6), []),
+    "a click on a cell leaves the selection",
   )
 }
 
-test fn a_drag_down_the_numbers_comments_on_rows_that_run_on() Void!Str {
+test fn the_selected_rows_menu_comments_on_rows_that_run_on() Void!Str {
   let recorded = calls()
   let shown = annotated_file(48, 14, "orders.csv", orders, [], recorded, "")
   defer shown.terminal.destroy()
   defer shown.renderer.destroy()
-  shown.terminal.mouse_move(20, 4)
-  shown.terminal.flush()
   shown.terminal.drag(3, 4, 3, 6)
+  shown.terminal.flush()
+  shown.terminal.click(30, 5, button: event::MouseButton::right)
+  shown.terminal.flush()
+  try testing::assert(
+    same_ints(selected_rows(shown.terminal, 20, 4, 6), [4, 5, 6]),
+    "a right-click in the selection keeps it: {strings::Join(&mut rows(shown.terminal), "|\n")}",
+  )
+  try testing::assert(row_with(shown.terminal, "Copy Rows as TSV") > 0, "the menu copies the rows")
+  let item = row_with(shown.terminal, "Comment on Rows")
+  try testing::assert(item > 0, "the menu comments on rows that run on")
+  shown.terminal.click(column_of(shown.terminal, item, "Comment"), item)
   shown.terminal.flush()
   typed(shown.terminal, "all")
   press(shown.terminal, "return")
@@ -1317,6 +1381,104 @@ test fn a_drag_down_the_numbers_comments_on_rows_that_run_on() Void!Str {
   testing::assert(
     recorded.saved.at(0).or("") == "create workspace_a orders.csv@rev-1 2-4: all",
     "the comment covers the rows' lines: {recorded.saved.at(0).or("")}",
+  )
+}
+
+test fn sorted_rows_copy_as_shown_and_dont_take_a_comment() Void!Str {
+  let recorded = calls()
+  let shown = annotated_file(48, 14, "orders.csv", orders, [], recorded, "")
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  shown.terminal.click(column_of(shown.terminal, 2, "Units"), 2)
+  shown.terminal.flush()
+  let sort = row_with(shown.terminal, "Sort Descending")
+  shown.terminal.click(column_of(shown.terminal, sort, "Sort Descending"), sort)
+  wait_until(shown.terminal, fn() Bool {
+    strings::Contains(rows(shown.terminal).at(4).or(""), "A-106")
+  })
+  // Rows 3 and 1 show together but don't run on in the file.
+  shown.terminal.click(3, 4)
+  shown.terminal.click(3, 5, received_modifiers: shift)
+  shown.terminal.flush()
+  shown.terminal.click(2, 5, button: event::MouseButton::right)
+  shown.terminal.flush()
+  // The menu only copies.
+  try expect_rows(
+    rows(shown.terminal),
+    [
+      " orders.csv                              3 rows",
+      "────────────────────────────────────────────────",
+      "     Order    Units ↓  Notes                   ›",
+      "────────────────────────────────────────────────",
+      "   3 A-106         24  Ready",
+      "   1 A-104         10  Backorder",
+      "  ┌───────────────────┐Deliver after 4, west do",
+      "  │ Copy Rows as TSV  │",
+      "  └───────────────────┘",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ],
+  )
+  let item = row_with(shown.terminal, "Copy Rows as TSV")
+  shown.terminal.click(column_of(shown.terminal, item, "Copy Rows"), item)
+  shown.terminal.flush()
+  let copied = match shown.terminal.context.clipboard.read() {
+    ok(text) => text,
+    err(_) => "",
+  }
+  testing::assert(
+    copied == "A-106\t24\tReady\nA-104\t10\tBackorder",
+    "the rows copy as they show: {copied}",
+  )
+}
+
+// A CSV file of `count` one-line rows.
+fn numbered(count: Int) Str {
+  let lines = &mut List::new<Str>()
+  lines.push("N")
+  for number in 1..count {
+    lines.push("{number}")
+  }
+  "{strings::Join(lines.*, "\n")}\n"
+}
+
+test fn a_comment_takes_at_most_two_hundred_lines() Void!Str {
+  let recorded = calls()
+  let shown = annotated_file(30, 260, "n.csv", numbered(250), [], recorded, "")
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  // Rows 1 to 200 cover lines 2 to 201.
+  shown.terminal.click(2, 4)
+  shown.terminal.click(2, 203, received_modifiers: shift)
+  shown.terminal.click(2, 100, button: event::MouseButton::right)
+  shown.terminal.flush()
+  let at = row_with(shown.terminal, "Copy Rows as TSV")
+  try expect_rows(
+    rows_from(shown.terminal, at - 1, 4),
+    [
+      "  ┌───────────────────┐",
+      "  │ Copy Rows as TSV  │",
+      " 1│ Comment on Rows   │",
+      " 1└───────────────────┘",
+    ],
+  )
+  press(shown.terminal, "escape")
+  shown.terminal.flush()
+  shown.terminal.click(2, 204, received_modifiers: shift)
+  shown.terminal.click(2, 100, button: event::MouseButton::right)
+  shown.terminal.flush()
+  let after = row_with(shown.terminal, "Copy Rows as TSV")
+  // The menu only copies.
+  expect_rows(
+    rows_from(shown.terminal, after - 1, 3),
+    [
+      "  ┌───────────────────┐",
+      "  │ Copy Rows as TSV  │",
+      " 1└───────────────────┘",
+    ],
   )
 }
 
