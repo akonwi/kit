@@ -806,8 +806,17 @@ final class DelimitedTableRowView: NSTableRowView {
 
     override func drawBackground(in dirtyRect: NSRect) {
         super.drawBackground(in: dirtyRect)
-        guard let colors, let selection, let rect = selectedRect else { return }
+        guard let colors else { return }
+        Self.drawRule(under: bounds, flipped: isFlipped, colors: colors)
+        guard let selection, let rect = selectedRect else { return }
         Self.draw(selection, in: rect, flipped: isFlipped, colors: colors)
+    }
+
+    /// The thin line under a row, as under the titles, so a row of a wide
+    /// table reads across.
+    static func drawRule(under row: NSRect, flipped: Bool, colors: DelimitedTableColors) {
+        colors.border.setFill()
+        NSRect(x: row.minX, y: flipped ? row.maxY - 1 : row.minY, width: row.width, height: 1).fill()
     }
 
     /// Tints a selection's span of a row and draws its outline: the sides
@@ -920,6 +929,7 @@ final class DelimitedTableRowNumbers: NSView {
                 colors.selection.setFill()
                 row.fill()
             }
+            DelimitedTableRowView.drawRule(under: row, flipped: true, colors: colors)
             if grid.hasNotes(at: position) {
                 colors.accent.setFill()
                 NSRect(x: 3, y: row.minY + 4, width: 2, height: row.height - 8).fill()
@@ -1034,6 +1044,7 @@ final class DelimitedTableFrozenColumns: NSView {
         if rows.length > 0, rows.location != NSNotFound {
             for position in rows.location..<NSMaxRange(rows) {
                 guard let row = rowRect(position), row.intersects(dirtyRect) else { continue }
+                DelimitedTableRowView.drawRule(under: row, flipped: true, colors: colors)
                 if let slice = grid.slice(position), slice.columns.overlaps(frozen) {
                     let first = columnRect(slice.columns.lowerBound)
                     let last = columnRect(min(slice.columns.upperBound, frozen.upperBound))

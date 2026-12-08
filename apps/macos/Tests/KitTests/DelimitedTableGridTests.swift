@@ -285,6 +285,24 @@ import Testing
         // A number's glyphs on the column's fill, and the selected row's own fill.
         #expect(colors(in: row(0)).count > 2)
         #expect(colors(in: row(0)).intersection(colors(in: row(1))).count < colors(in: row(0)).count)
+
+        // Each row ends in the line the header ends in, here and across the table.
+        func color(_ image: NSBitmapImageRep, _ point: NSPoint, scale: CGFloat) -> String? {
+            image.colorAt(x: Int(point.x * scale), y: Int(point.y * scale)).map {
+                String(format: "%.2f %.2f %.2f", $0.redComponent, $0.greenComponent, $0.blueComponent)
+            }
+        }
+        let rule = try #require(color(image, NSPoint(x: 4, y: row(0).minY - 0.5), scale: scale))
+        #expect(color(image, NSPoint(x: 4, y: row(2).maxY - 0.5), scale: scale) == rule)
+        #expect(color(image, NSPoint(x: 4, y: row(2).maxY - 2.5), scale: scale) != rule)
+        let rowView = try #require(table.rowView(atRow: 2, makeIfNecessary: false))
+        let rows = try #require(rowView.bitmapImageRepForCachingDisplay(in: rowView.bounds))
+        rowView.cacheDisplay(in: rowView.bounds, to: rows)
+        let rowScale = CGFloat(rows.pixelsWide) / rowView.bounds.width
+        let bottom = rowView.isFlipped ? rowView.bounds.maxY - 0.5 : rowView.bounds.minY + 0.5
+        // A bitmap's rows run top down.
+        let lineY = rowView.isFlipped ? bottom : rowView.bounds.maxY - bottom
+        #expect(color(rows, NSPoint(x: rowView.bounds.midX, y: lineY), scale: rowScale) == rule)
     }
 
     @Test func keysMoveAndExtendTheSelectionLikeASpreadsheet() async throws {
