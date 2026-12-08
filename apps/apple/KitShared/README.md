@@ -24,6 +24,10 @@ iOS app. It holds no AppKit or UIKit code.
   text for its find bar, by the rules and cases in `testdata/find`, and
   `FileFind` is the bar's state: its query, options, matches, and current
   match.
+  `DelimitedTable` parses a CSV or TSV file tab within fixed limits and
+  sorts, indexes for find, and copies its rows off the main actor;
+  `DelimitedTableModel` is a tab's table: the parsed file, its row order,
+  sort, find index and frozen columns. Each app draws its own grid.
   Regenerate the transport after changing
   `api/kit-session.openapi.json`:
 

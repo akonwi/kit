@@ -1,58 +1,68 @@
 import Foundation
-import KitClient
 import Observation
 
 /// A CSV or TSV file tab's table: the parsed file, the order its rows show
 /// in, and what Find searches. Parsing, sorting and indexing run off the main
 /// actor; a newer request cancels an older one, whose result is dropped.
-@MainActor @Observable final class DelimitedTableModel {
-    struct Sort: Equatable {
-        var column: Int
-        var direction: DelimitedTable.Direction
+@MainActor @Observable public final class DelimitedTableModel {
+    public struct Sort: Equatable {
+        public var column: Int
+        public var direction: DelimitedTable.Direction
+
+        public init(column: Int, direction: DelimitedTable.Direction) {
+            self.column = column
+            self.direction = direction
+        }
     }
 
     /// What a load parses. Equal inputs don't parse again.
-    struct Input: Equatable {
-        var source: String
-        var format: DelimitedTable.Format
-        var truncated: Bool
+    public struct Input: Equatable {
+        public var source: String
+        public var format: DelimitedTable.Format
+        public var truncated: Bool
+
+        public init(source: String, format: DelimitedTable.Format, truncated: Bool) {
+            self.source = source
+            self.format = format
+            self.truncated = truncated
+        }
     }
 
-    private(set) var table: DelimitedTable?
-    private(set) var hints: [DelimitedTable.ColumnHint] = []
+    public private(set) var table: DelimitedTable?
+    public private(set) var hints: [DelimitedTable.ColumnHint] = []
     /// Why the file doesn't show as a table, which then shows its text.
-    private(set) var failure: String?
-    private(set) var sort: Sort?
+    public private(set) var failure: String?
+    public private(set) var sort: Sort?
     /// Display position to file-order row.
-    private(set) var order: [Int] = []
+    public private(set) var order: [Int] = []
     /// File-order row to display position.
-    private(set) var positions: [Int] = []
-    private(set) var findIndex: DelimitedTable.FindIndex?
+    public private(set) var positions: [Int] = []
+    public private(set) var findIndex: DelimitedTable.FindIndex?
     /// Changes whenever the table, its order, or its find index changes.
-    private(set) var version = 0
+    public private(set) var version = 0
     /// Changes when a new table replaces the last, whose columns no longer apply.
-    private(set) var tableID = 0
-    private(set) var loading = false
+    public private(set) var tableID = 0
+    public private(set) var loading = false
     /// How many columns, from the first, stay in view as the grid scrolls
     /// sideways; 0 for none. At least one column always scrolls.
-    private(set) var frozenColumns = 0
+    public private(set) var frozenColumns = 0
 
     @ObservationIgnored private var input: Input?
     /// The sort in progress, if any.
-    @ObservationIgnored private(set) var sorting: Task<Void, Never>?
+    @ObservationIgnored public private(set) var sorting: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
-    nonisolated init() {}
+    public nonisolated init() {}
 
     /// The pane header's row count, once the file parses.
-    var status: String? {
+    public var status: String? {
         guard let table else { return nil }
         return DelimitedTableModel.count(table.rowCount, "row")
     }
 
     /// Why the table stops before the file's end, when the download itself
     /// reached the end. A truncated download already says so in the footer.
-    var partialNote: String? {
+    public var partialNote: String? {
         guard let table, let partial = table.partial else { return nil }
         let shown = "Showing the first " + DelimitedTableModel.count(table.rowCount, "row")
         switch partial {
@@ -65,7 +75,7 @@ import Observation
 
     /// Parses `input` unless it's what shows. A file that changes keeps its
     /// sort; the old table shows until the new one is ready.
-    func load(_ input: Input) async {
+    public func load(_ input: Input) async {
         guard input != self.input else { return }
         self.input = input
         generation += 1
@@ -111,12 +121,12 @@ import Observation
     }
 
     /// Keeps the first `count` columns in view as the grid scrolls sideways.
-    func freezeColumns(_ count: Int) {
+    public func freezeColumns(_ count: Int) {
         frozenColumns = max(0, min(count, (table?.columnCount ?? 0) - 1))
     }
 
     /// Sorts by `column` ascending, then descending, then back to file order.
-    @discardableResult func cycleSort(_ column: Int) -> Task<Void, Never>? {
+    @discardableResult public func cycleSort(_ column: Int) -> Task<Void, Never>? {
         guard let table, (0..<table.columnCount).contains(column) else { return nil }
         let next: Sort? = switch sort {
         case let sort? where sort.column == column && sort.direction == .ascending: Sort(column: column, direction: .descending)
@@ -142,13 +152,13 @@ import Observation
     }
 
     /// The file-order row at a display position.
-    func row(at position: Int) -> Int? { order.indices.contains(position) ? order[position] : nil }
+    public func row(at position: Int) -> Int? { order.indices.contains(position) ? order[position] : nil }
 
     /// The display position of a file-order row.
-    func position(of row: Int) -> Int? { positions.indices.contains(row) ? positions[row] : nil }
+    public func position(of row: Int) -> Int? { positions.indices.contains(row) ? positions[row] : nil }
 
     /// The display positions showing records that `lines` (1-based) touch, in display order.
-    func positions(showing lines: ClosedRange<Int>) -> [Int] {
+    public func positions(showing lines: ClosedRange<Int>) -> [Int] {
         guard let table else { return [] }
         // Record indices include the header at 0.
         return table.records(intersecting: lines).compactMap { $0 == 0 ? nil : position(of: $0 - 1) }.sorted()
@@ -170,7 +180,7 @@ import Observation
         Task.detached(priority: .background) { withExtendedLifetime(old) {} }
     }
 
-    static func message(_ error: DelimitedTable.ParseError, format: DelimitedTable.Format) -> String {
+    public static func message(_ error: DelimitedTable.ParseError, format: DelimitedTable.Format) -> String {
         let name = format == .csv ? "CSV" : "TSV"
         let reason = switch error {
         case .unclosedQuote(let line): "unclosed quote at line \(line)"
@@ -181,31 +191,12 @@ import Observation
         return "Can’t preview \(name): \(reason)."
     }
 
-    static func count(_ value: Int, _ noun: String) -> String {
+    public static func count(_ value: Int, _ noun: String) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.groupingSeparator = ","
         formatter.usesGroupingSeparator = true
         return (formatter.string(from: NSNumber(value: value)) ?? String(value)) + " " + noun + (value == 1 ? "" : "s")
-    }
-}
-
-extension DelimitedTable.Format {
-    /// The table format a file tab's path names, or nil for other files.
-    init?(pane: WorkspacePane) {
-        switch pane {
-        case .file(let path), .hostFile(let path), .localFile(let path): self.init(path: path)
-        default: return nil
-        }
-    }
-
-    /// Whether a file tab's header is a table's rather than a text file's.
-    /// A CSV or TSV heads as a table from its first read, so the header
-    /// doesn't change once the rows arrive; one that won't parse, or that
-    /// fails to load, heads as the text it falls back to.
-    static func headsTable(_ format: Self?, text: Bool, firstRead: Bool, failure: String?) -> Bool {
-        guard format != nil, failure == nil else { return false }
-        return text || firstRead
     }
 }

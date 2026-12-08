@@ -1,12 +1,11 @@
 import Foundation
-import KitClient
 
 /// Immutable records in file order. Sort changes an index, not the records or their line anchors.
-struct DelimitedTable: Sendable {
-    enum Format: Sendable {
+public struct DelimitedTable: Sendable {
+    public enum Format: Sendable {
         case csv, tsv
 
-        init?(path: String) {
+        public init?(path: String) {
             switch (path as NSString).pathExtension.lowercased() {
             case "csv": self = .csv
             case "tsv": self = .tsv
@@ -14,48 +13,57 @@ struct DelimitedTable: Sendable {
             }
         }
 
-        var separator: UInt8 { self == .csv ? 44 : 9 }
+        public var separator: UInt8 { self == .csv ? 44 : 9 }
     }
 
-    struct Limits: Sendable {
-        var bytes = 8 << 20
-        var rows = 100_000 // Data records; the header is separate.
-        var columns = 512
+    public struct Limits: Sendable {
+        public var bytes: Int
+        public var rows: Int // Data records; the header is separate.
+        public var columns: Int
         // Stored fields, including the header; missing fields cost nothing. With
         // the byte and row caps, a full table measures about 50 MB at most.
-        var cells = 1_000_000
-        var fieldBytes = 64 << 10 // Bound one noninterruptible decode or match.
+        public var cells: Int
+        public var fieldBytes: Int // Bound one noninterruptible decode or match.
+
+        public init(bytes: Int = 8 << 20, rows: Int = 100_000, columns: Int = 512, cells: Int = 1_000_000,
+                    fieldBytes: Int = 64 << 10) {
+            self.bytes = bytes
+            self.rows = rows
+            self.columns = columns
+            self.cells = cells
+            self.fieldBytes = fieldBytes
+        }
     }
 
-    enum Partial: Equatable, Sendable { case bytes, rows, columns, cells, fieldBytes }
-    enum ParseError: Error, Equatable, Sendable {
+    public enum Partial: Equatable, Sendable { case bytes, rows, columns, cells, fieldBytes }
+    public enum ParseError: Error, Equatable, Sendable {
         case unclosedQuote(line: Int), unexpectedQuote(line: Int), afterQuote(line: Int), bareCarriageReturn(line: Int)
     }
 
-    struct Record: Sendable {
-        let fields: Range<Int>
-        let lines: ClosedRange<Int>
+    public struct Record: Sendable {
+        public let fields: Range<Int>
+        public let lines: ClosedRange<Int>
     }
 
-    enum Direction: Sendable { case ascending, descending }
+    public enum Direction: Sendable { case ascending, descending }
 
     private let fields: [String]
     private let records: [Record] // Header followed by data records.
-    let columnCount: Int
-    let partial: Partial?
+    public let columnCount: Int
+    public let partial: Partial?
 
-    var rowCount: Int { max(0, records.count - 1) }
-    var header: Record? { records.first }
-    var fileOrder: Range<Int> { 0..<rowCount }
+    public var rowCount: Int { max(0, records.count - 1) }
+    public var header: Record? { records.first }
+    public var fileOrder: Range<Int> { 0..<rowCount }
 
     /// Call only with a row in `fileOrder`.
-    func record(_ row: Int) -> Record { records[row + 1] }
-    func cell(_ column: Int, in record: Record) -> String {
+    public func record(_ row: Int) -> Record { records[row + 1] }
+    public func cell(_ column: Int, in record: Record) -> String {
         (0..<record.fields.count).contains(column) ? fields[record.fields.lowerBound + column] : ""
     }
 
     /// Records overlapping a source range, as zero-based indices including header.
-    func records(intersecting lines: ClosedRange<Int>) -> Range<Int> {
+    public func records(intersecting lines: ClosedRange<Int>) -> Range<Int> {
         func lowerBound(where passes: (Record) -> Bool) -> Int {
             var low = 0, high = records.count
             while low < high {
@@ -69,7 +77,7 @@ struct DelimitedTable: Sendable {
 
     /// The download can already be truncated at a physical line boundary, which
     /// need not be a complete quoted record. Only publish complete records.
-    static func parse(_ source: String, as format: Format, truncated: Bool = false,
+    public static func parse(_ source: String, as format: Format, truncated: Bool = false,
                       limits: Limits = Limits()) async throws -> Self {
         try await worker {
             let bytes = Array(source.utf8.prefix(limits.bytes + 1))
@@ -82,7 +90,7 @@ struct DelimitedTable: Sendable {
 
     /// Numeric only when all nonblank fields are finite numbers. Blank fields
     /// sort last in both directions, then file order breaks equal-value ties.
-    func sorted(by column: Int, direction: Direction) async throws -> [Int] {
+    public func sorted(by column: Int, direction: Direction) async throws -> [Int] {
         try await Self.worker { try sortedOrder(by: column, direction: direction) }
     }
 
@@ -114,17 +122,22 @@ struct DelimitedTable: Sendable {
     /// row's in display order. `starts[position + 1]` is the first piece of
     /// display position `position`; the header's position is -1. Pieces share
     /// the table's strings, so this costs an array of references, not a copy.
-    struct FindIndex: Sendable {
-        let pieces: [String]
-        let starts: [Int]
+    public struct FindIndex: Sendable {
+        public let pieces: [String]
+        public let starts: [Int]
 
-        struct Cell: Equatable, Sendable {
-            let position: Int // -1 is the header.
-            let column: Int
+        public struct Cell: Equatable, Sendable {
+            public let position: Int // -1 is the header.
+            public let column: Int
+
+            public init(position: Int, column: Int) {
+                self.position = position
+                self.column = column
+            }
         }
 
         /// The display position and column of a piece; nil for one this index doesn't have.
-        func cell(of piece: Int) -> Cell? {
+        public func cell(of piece: Int) -> Cell? {
             guard pieces.indices.contains(piece), !starts.isEmpty else { return nil }
             var low = 0, high = starts.count - 1
             while low < high {
@@ -134,7 +147,7 @@ struct DelimitedTable: Sendable {
             return Cell(position: low - 1, column: piece - starts[low])
         }
 
-        func piece(position: Int, column: Int) -> Int? {
+        public func piece(position: Int, column: Int) -> Int? {
             guard starts.indices.contains(position + 1) else { return nil }
             let piece = starts[position + 1] + column
             let end = position + 2 < starts.count ? starts[position + 2] : pieces.count
@@ -144,14 +157,14 @@ struct DelimitedTable: Sendable {
 
     /// The rows in display order, each row's display position, and what
     /// Find searches in that order: all built off the caller's actor.
-    struct Arrangement: Sendable {
-        let order: [Int]
-        let positions: [Int]
-        let index: FindIndex
+    public struct Arrangement: Sendable {
+        public let order: [Int]
+        public let positions: [Int]
+        public let index: FindIndex
     }
 
     /// Arranges rows by `column` in `direction`, or in file order for nil.
-    func arrangement(by column: Int?, direction: Direction = .ascending) async throws -> Arrangement {
+    public func arrangement(by column: Int?, direction: Direction = .ascending) async throws -> Arrangement {
         try await Self.worker {
             let order = try column.map { try sortedOrder(by: $0, direction: direction) } ?? Array(fileOrder)
             var positions = Array(repeating: 0, count: rowCount)
@@ -160,7 +173,7 @@ struct DelimitedTable: Sendable {
         }
     }
 
-    func findIndex(order: [Int]) async throws -> FindIndex {
+    public func findIndex(order: [Int]) async throws -> FindIndex {
         try await Self.worker { try makeFindIndex(order: order) }
     }
 
@@ -184,14 +197,19 @@ struct DelimitedTable: Sendable {
 
     /// Display hints from the header and the first rows: each column's widest
     /// value in characters, capped, and whether its values all read as numbers.
-    struct ColumnHint: Equatable, Sendable {
-        var characters: Int
-        var numeric: Bool
+    public struct ColumnHint: Equatable, Sendable {
+        public var characters: Int
+        public var numeric: Bool
+
+        public init(characters: Int, numeric: Bool) {
+            self.characters = characters
+            self.numeric = numeric
+        }
     }
 
-    static let sampleRows = 200
+    public static let sampleRows = 200
 
-    func columnHints() async throws -> [ColumnHint] {
+    public func columnHints() async throws -> [ColumnHint] {
         try await Self.worker {
             var hints = Array(repeating: ColumnHint(characters: 0, numeric: true), count: columnCount)
             var seen = Array(repeating: false, count: columnCount)
@@ -214,13 +232,13 @@ struct DelimitedTable: Sendable {
         }
     }
 
-    func copyRow(_ row: Int) async throws -> String {
+    public func copyRow(_ row: Int) async throws -> String {
         try await copyBlock(rows: [row], columns: 0...max(0, columnCount - 1))
     }
 
     /// The rows at `positions` of a display `order`, by `columns`, as TSV;
     /// the positions are looked up off the caller's actor.
-    func copyBlock(order: [Int], positions: IndexSet, columns: ClosedRange<Int>) async throws -> String {
+    public func copyBlock(order: [Int], positions: IndexSet, columns: ClosedRange<Int>) async throws -> String {
         try await copyBlock(rows: DisplayRows(order: order, positions: positions), columns: columns)
     }
 
@@ -239,7 +257,7 @@ struct DelimitedTable: Sendable {
 
     /// `rows` (file order, in the order given) by `columns`, as TSV: one line
     /// per row, a value with a tab, line break or quote quoted.
-    func copyBlock<Rows: Collection<Int> & Sendable>(rows: Rows, columns: ClosedRange<Int>) async throws -> String {
+    public func copyBlock<Rows: Collection<Int> & Sendable>(rows: Rows, columns: ClosedRange<Int>) async throws -> String {
         try await Self.worker {
             guard columnCount > 0 else { return "" }
             let columns = max(0, columns.lowerBound)...min(columnCount - 1, columns.upperBound)
