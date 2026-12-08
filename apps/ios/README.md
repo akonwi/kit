@@ -89,6 +89,7 @@ default OpenAI model uses them:
 | `subagents_model.py` | subagents | Starts subagents |
 
 Other fixtures make demo content: `make_files_demo.py` (a folder to browse),
+`make_tables_demo.py` (CSV and TSV files for `test_tables.sh`),
 `make_gallery_images.py`, `make_subagents_demo.py`, `post_figures.py`.
 
 The essential flows before a release are pairing, shell commands, files,

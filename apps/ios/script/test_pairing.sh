@@ -37,5 +37,5 @@ done
 cd "$app_dir"
 TEST_RUNNER_KIT_PAIRING_LINK="$link" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
-  -skipPackagePluginValidation -resultBundlePath ".build/pairing-$(date +%s).xcresult" \
+  -skipPackagePluginValidation -parallel-testing-enabled NO -resultBundlePath ".build/pairing-$(date +%s).xcresult" \
   -only-testing:KitUITests/PairingUITests test
