@@ -18,6 +18,9 @@ struct ComposerBar: View {
     /// Opens the session menu's actions from the command search. Without
     /// it, the composer has no command button.
     var commands: ComposerCommands? = nil
+    /// Whether the field takes the keyboard while the session has no
+    /// messages yet. A file screen leaves it down, to read the file.
+    var focusesEmptySession = true
     let retryConnection: () -> Void
     @FocusState private var focused: Bool
     /// The command search, while it's open. The composer keeps it, so the
@@ -228,7 +231,7 @@ struct ComposerBar: View {
         }
         // A session with nothing in it yet, such as one just started, waits for its first message.
         .onChange(of: feed.session?.messages.isEmpty, initial: true) { _, empty in
-            if empty == true, composer.draft.isEmpty, composer.editable { focused = true }
+            if focusesEmptySession, empty == true, composer.draft.isEmpty, composer.editable { focused = true }
         }
     }
 

@@ -118,7 +118,8 @@ struct FileScreen: View {
                         FileFindBar(find: find, close: closeFind)
                     } else if !feed.unavailable {
                         ComposerBar(composer: composer, actions: actions, interactions: interactions, feed: feed,
-                                    revealComment: reveal, revealable: { !onServer && !$0.isDiff && $0.path == path }) {
+                                    revealComment: reveal, revealable: { !onServer && !$0.isDiff && $0.path == path },
+                                    focusesEmptySession: false) {
                             feed.reconnect()
                         }
                     }
