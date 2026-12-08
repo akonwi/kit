@@ -110,6 +110,9 @@ final class TableGridLayout: UICollectionViewLayout {
     static let font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
     static let headerFont = UIFont.monospacedSystemFont(ofSize: 13, weight: .semibold)
     static let padding: CGFloat = 8
+    /// A row number's room before and after it, in the gutter.
+    static let numberLeading: CGFloat = 16
+    static let numberTrailing: CGFloat = 12
 
     let layout = TableGridLayout()
     let collection: UICollectionView
@@ -198,7 +201,7 @@ final class TableGridLayout: UICollectionViewLayout {
     private func relayout() {
         let rows = model?.order.count ?? 0
         let character = ("0" as NSString).size(withAttributes: [.font: Self.font]).width
-        let gutter = ceil(CGFloat(String(max(1, rows)).count) * character) + 16 + 12
+        let gutter = ceil(CGFloat(String(max(1, rows)).count) * character) + Self.numberLeading + Self.numberTrailing
         layout.geometry = TableGridGeometry(widths: widths, gutter: gutter, rows: rows)
         layout.invalidateLayout()
     }
@@ -460,12 +463,14 @@ final class TableGridCell: UICollectionViewCell {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    private var inset: CGFloat = TableGridController.padding
+    /// The label's room before and after it.
+    private var inset = (leading: TableGridController.padding, trailing: TableGridController.padding)
 
     override func layoutSubviews() {
         super.layoutSubviews()
         let bounds = contentView.bounds
-        label.frame = bounds.insetBy(dx: inset, dy: 0)
+        label.frame = CGRect(x: inset.leading, y: 0,
+                             width: max(0, bounds.width - inset.leading - inset.trailing), height: bounds.height)
         bar.frame = CGRect(x: 3, y: 10, width: 2, height: max(0, bounds.height - 20))
         edge.frame = CGRect(x: bounds.maxX - 1, y: 0, width: 1, height: bounds.height)
         rule.frame = CGRect(x: 0, y: bounds.maxY - 1, width: bounds.width, height: 1)
@@ -486,7 +491,7 @@ final class TableGridCell: UICollectionViewCell {
 
     func configureNumber(_ number: String, noted: Bool, header: Bool) {
         reset(background: header ? Theme.raised : Theme.surface)
-        inset = 16
+        inset = (TableGridController.numberLeading, TableGridController.numberTrailing)
         label.attributedText = NSAttributedString(string: number, attributes: [
             .font: TableGridController.font, .foregroundColor: UIColor(Theme.text)])
         bar.isHidden = !noted
@@ -497,7 +502,7 @@ final class TableGridCell: UICollectionViewCell {
 
     func configureHeader(_ title: String, sort: DelimitedTable.Direction?, edge pinned: Bool, menu: UIMenu) {
         reset(background: Theme.raised)
-        inset = TableGridController.padding
+        inset = (TableGridController.padding, TableGridController.padding)
         let mark = switch sort {
         case .ascending: " ↑"
         case .descending: " ↓"
@@ -524,7 +529,7 @@ final class TableGridCell: UICollectionViewCell {
 
     func configureValue(_ text: NSAttributedString, edge pinned: Bool) {
         reset(background: Theme.surface)
-        inset = TableGridController.padding
+        inset = (TableGridController.padding, TableGridController.padding)
         label.attributedText = text
         edge.isHidden = !pinned
         isAccessibilityElement = true
