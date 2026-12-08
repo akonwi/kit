@@ -1,0 +1,37 @@
+{
+  "truncated": false,
+  "columns": 2,
+  "partial": "",
+  "records": [
+    {
+      "lines": [
+        1,
+        1
+      ],
+      "fields": [
+        "Name",
+        "Count"
+      ]
+    },
+    {
+      "lines": [
+        2,
+        2
+      ],
+      "fields": [
+        "alpha",
+        "1"
+      ]
+    },
+    {
+      "lines": [
+        3,
+        4
+      ],
+      "fields": [
+        "beta",
+        "2\r\nmore"
+      ]
+    }
+  ]
+}

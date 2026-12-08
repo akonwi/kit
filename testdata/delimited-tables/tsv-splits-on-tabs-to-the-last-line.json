@@ -1,0 +1,37 @@
+{
+  "truncated": false,
+  "columns": 2,
+  "partial": "",
+  "records": [
+    {
+      "lines": [
+        1,
+        1
+      ],
+      "fields": [
+        "Path",
+        "Note"
+      ]
+    },
+    {
+      "lines": [
+        2,
+        2
+      ],
+      "fields": [
+        "src/a.go",
+        "one, two"
+      ]
+    },
+    {
+      "lines": [
+        3,
+        3
+      ],
+      "fields": [
+        "src/b.go",
+        "tabbed\there"
+      ]
+    }
+  ]
+}

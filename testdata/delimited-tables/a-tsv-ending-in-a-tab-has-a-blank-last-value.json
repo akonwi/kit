@@ -1,0 +1,38 @@
+{
+  "truncated": false,
+  "columns": 3,
+  "partial": "",
+  "records": [
+    {
+      "lines": [
+        1,
+        1
+      ],
+      "fields": [
+        "Key",
+        "Value"
+      ]
+    },
+    {
+      "lines": [
+        2,
+        2
+      ],
+      "fields": [
+        "1",
+        "a\tb",
+        "x"
+      ]
+    },
+    {
+      "lines": [
+        3,
+        3
+      ],
+      "fields": [
+        "2",
+        ""
+      ]
+    }
+  ]
+}

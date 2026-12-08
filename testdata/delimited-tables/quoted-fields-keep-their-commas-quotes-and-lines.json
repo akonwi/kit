@@ -1,0 +1,62 @@
+{
+  "truncated": false,
+  "columns": 3,
+  "partial": "",
+  "records": [
+    {
+      "lines": [
+        1,
+        1
+      ],
+      "fields": [
+        "Order",
+        "Units",
+        "Notes"
+      ]
+    },
+    {
+      "lines": [
+        2,
+        2
+      ],
+      "fields": [
+        "A-104",
+        "10",
+        "Backorder"
+      ]
+    },
+    {
+      "lines": [
+        3,
+        3
+      ],
+      "fields": [
+        "A-105",
+        "2",
+        "Deliver after 4, use \"west\" door"
+      ]
+    },
+    {
+      "lines": [
+        4,
+        5
+      ],
+      "fields": [
+        "A-106",
+        "24",
+        "Two\nlines"
+      ]
+    },
+    {
+      "lines": [
+        6,
+        6
+      ],
+      "fields": [
+        "A-107",
+        "36",
+        "Label replaced"
+      ]
+    }
+  ]
+}

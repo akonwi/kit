@@ -1,0 +1,10 @@
+{
+  "truncated": false,
+  "error": {
+    "kind": "after_quote",
+    "line": 2
+  },
+  "columns": 0,
+  "partial": "",
+  "records": []
+}

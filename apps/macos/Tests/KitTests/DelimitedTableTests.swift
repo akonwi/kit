@@ -351,3 +351,76 @@ struct DelimitedTableSelectionTests {
         #expect(picked.clamped(to: .init(rows: 5, columns: 3)).rowSet == IndexSet(integer: 1))
     }
 }
+
+/// The Apple clients read each shared delimited table fixture exactly as the
+/// terminal client's parser in `internal/delimited` does. The fixtures'
+/// `.json` records are written by that parser:
+/// `go test ./internal/delimited -run TestFixtures -update`.
+struct DelimitedTableFixtureTests {
+    /// `testdata/delimited-tables` at the repository root, five levels above
+    /// this file.
+    static let directory = (0..<5).reduce(URL(fileURLWithPath: #filePath)) { url, _ in
+        url.deletingLastPathComponent()
+    }.appendingPathComponent("testdata/delimited-tables")
+
+    static var names: [String] {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return files.filter { $0.hasSuffix(".csv") || $0.hasSuffix(".tsv") }.sorted()
+    }
+
+    struct Expected: Decodable, Equatable {
+        struct Failure: Decodable, Equatable {
+            var kind: String
+            var line: Int
+        }
+
+        struct Record: Decodable, Equatable {
+            var lines: [Int]
+            var fields: [String]
+        }
+
+        var truncated: Bool
+        var error: Failure?
+        var columns: Int
+        var partial: String
+        var records: [Record]
+    }
+
+    @Test func fixturesArePresent() {
+        #expect(Self.names.count >= 15)
+    }
+
+    @Test(arguments: names) func readsLikeTheReference(_ name: String) async throws {
+        let source = try String(contentsOf: Self.directory.appendingPathComponent(name), encoding: .utf8)
+        let json = Self.directory.appendingPathComponent((name as NSString).deletingPathExtension + ".json")
+        let expected = try JSONDecoder().decode(Expected.self, from: Data(contentsOf: json))
+        let format = DelimitedTable.Format(path: name)!
+        var got = Expected(truncated: expected.truncated, error: nil, columns: 0, partial: "", records: [])
+        do {
+            let table = try await DelimitedTable.parse(source, as: format, truncated: expected.truncated)
+            got.columns = table.columnCount
+            got.partial = switch table.partial {
+            case nil: ""
+            case .bytes: "bytes"
+            case .rows: "rows"
+            case .columns: "columns"
+            case .cells: "cells"
+            case .fieldBytes: "field_bytes"
+            }
+            let records = (table.header.map { [$0] } ?? []) + table.fileOrder.map(table.record)
+            got.records = records.map { record in
+                .init(lines: [record.lines.lowerBound, record.lines.upperBound],
+                      fields: (0..<record.fields.count).map { table.cell($0, in: record) })
+            }
+        } catch let error as DelimitedTable.ParseError {
+            let kind = switch error {
+            case .unclosedQuote: "unclosed_quote"
+            case .unexpectedQuote: "unexpected_quote"
+            case .afterQuote: "after_quote"
+            case .bareCarriageReturn: "bare_carriage_return"
+            }
+            got.error = .init(kind: kind, line: error.line)
+        }
+        #expect(got == expected, "\(name)")
+    }
+}

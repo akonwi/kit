@@ -1,0 +1,18 @@
+{
+  "truncated": false,
+  "columns": 3,
+  "partial": "",
+  "records": [
+    {
+      "lines": [
+        1,
+        1
+      ],
+      "fields": [
+        "Only",
+        "A",
+        "Header"
+      ]
+    }
+  ]
+}

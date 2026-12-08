@@ -1,0 +1,58 @@
+{
+  "truncated": false,
+  "columns": 4,
+  "partial": "",
+  "records": [
+    {
+      "lines": [
+        1,
+        1
+      ],
+      "fields": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "lines": [
+        2,
+        2
+      ],
+      "fields": [
+        "1"
+      ]
+    },
+    {
+      "lines": [
+        3,
+        3
+      ],
+      "fields": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "lines": [
+        4,
+        4
+      ],
+      "fields": [
+        ""
+      ]
+    },
+    {
+      "lines": [
+        5,
+        5
+      ],
+      "fields": [
+        "5",
+        "6"
+      ]
+    }
+  ]
+}
