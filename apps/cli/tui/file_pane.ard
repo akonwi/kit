@@ -3,11 +3,13 @@ use ard/testing
 use ard/unsafe
 
 use go:api/contract as protocol
+use cooper/animation
 use cooper/cui
 use cooper/event
 use cooper/keymap
 use cooper/ui
 use go:fmt
+use go:github.com/akonwi/kit/internal/delimited
 use go:github.com/akonwi/kit/internal/highlight
 use go:github.com/akonwi/kit/internal/markdown as parser
 use go:kit/ffi/contextbridge
@@ -18,9 +20,11 @@ use kit/tui/after_commit
 use kit/tui/annotations
 use kit/tui/code
 use kit/tui/controls
+use kit/tui/delimited_table as tables
 use kit/tui/file_find
 use kit/tui/layout
 use kit/tui/markdown
+use kit/tui/selection_menu
 use kit/tui/theme
 use kit/tui/workspace
 use go:path
@@ -56,8 +60,18 @@ use go:strings
 // its source. Links show their labels; web links open as transcript links
 // do.
 //
+// A CSV or TSV file shows as a table (delimited_table.ard): a gutter of
+// row numbers, where 1 is the file's first record after the header and a
+// row keeps its number when sorted, then the columns under their titles,
+// every other row on the surface fill. A click on a title opens its menu,
+// which sorts, sizes, and freezes columns; a right-click on a cell copies
+// it or its row, or comments on the row. The row under the pointer offers
+// a + in the gutter that comments on it, and a drag down the gutter takes
+// in the rows that follow it in the file. A file that doesn't read as a
+// table shows its source and says why.
+//
 // Find opens a row under the header that searches what the tab shows: the
-// source's lines, or the rendered blocks' texts. Matches tint; the current
+// source's lines, the rendered blocks' texts, or the table's cells. Matches tint; the current
 // one takes the accent and scrolls into view, becoming the cursor line in
 // the source, and its block's gutter takes an accent bar in the preview.
 
@@ -99,6 +113,64 @@ private fn parse_if(wanted: Bool, content: Str) Parsed? {
     },
     false => Maybe::new<Parsed>(),
   }
+}
+
+// A CSV or TSV file's content read as a table off the UI thread, its rows
+// sorted as the tab sorts them and its columns' hints, or the message of
+// why it doesn't read as one.
+struct TableRead {
+  table: delimited::Table?,
+  error: Str,
+  hints: [delimited::Hint],
+  order: [Int],
+}
+
+// The table read from a file's content, for a CSV or TSV file; else none.
+private fn read_table_if(
+  wanted: Bool,
+  file_path: Str,
+  content: Str,
+  truncated: Bool,
+  column: Int,
+  descending: Bool,
+) TableRead? {
+  let format = delimited::FormatOf(file_path)
+  match wanted {
+    true => {
+      match delimited::Parse(content, format, truncated) {
+        ok(table) => {
+          Maybe::new(
+            TableRead{
+              table: Maybe::new(table),
+              error: "",
+              hints: table.Hints(),
+              order: table.Sorted(column, descending),
+            },
+          )
+        },
+        err(problem) => {
+          Maybe::new(
+            TableRead{
+              table: Maybe::new<delimited::Table>(),
+              error: delimited::Message(problem, format),
+              hints: [],
+              order: [],
+            },
+          )
+        },
+      }
+    },
+    false => Maybe::new<TableRead>(),
+  }
+}
+
+// An open menu over the table: a column's, from its title, or a cell's.
+struct TableMenu {
+  column: Int,
+  // The cell's display position, or -1 for the column's menu.
+  position: Int,
+  pointer: ui::Point,
+  viewport: ui::Rect,
 }
 
 // A host image is decoded to fit these pixels: twice the cell density of a
@@ -509,6 +581,7 @@ private enum ItemKind {
   note,
   editor,
   block,
+  record,
 }
 
 private struct Item {
@@ -582,6 +655,35 @@ private struct Pane {
   block_starts: [Int],
   // The virtual rows as last shown.
   shown_items: [Item],
+  // A CSV or TSV file's table as last read, or why it isn't one; its rows
+  // in display order and each row's display position; the column it sorts
+  // by, or -1, and which way; each column's width, its fitted width, and
+  // whether it holds numbers; and the columns chosen to stay frozen.
+  table: delimited::Table?,
+  table_error: Str,
+  order: [Int],
+  positions: [Int],
+  sort_column: Int,
+  sort_descending: Bool,
+  widths: [Int],
+  fitted: [Int],
+  numeric: [Bool],
+  freeze: Int,
+  table_list: &mut cui::VirtualListRef,
+  // Counts sorts, so a superseded one is ignored.
+  sorts: Int,
+  // By display position: the row under the pointer, and the row a gutter
+  // press started on while it is held; else -1.
+  hovered_row: Int,
+  drag_row: Int,
+  // The column whose title is under the pointer, or -1.
+  hovered_title: Int,
+  table_menu: TableMenu?,
+  // A copy's pulse: the display position and column copied, -1 for the
+  // whole row, and what is left of it.
+  pulse_row: Int,
+  pulse_column: Int,
+  pulse: Float64,
 }
 
 private fn new(props: &mut Props) &mut Pane {
@@ -626,6 +728,25 @@ private fn new(props: &mut Props) &mut Pane {
     find_texts_current: false,
     block_starts: [],
     shown_items: [],
+    table: Maybe::new<delimited::Table>(),
+    table_error: "",
+    order: [],
+    positions: [],
+    sort_column: -1,
+    sort_descending: false,
+    widths: [],
+    fitted: [],
+    numeric: [],
+    freeze: 0,
+    table_list: cui::virtual_list_ref(),
+    sorts: 0,
+    hovered_row: -1,
+    drag_row: -1,
+    hovered_title: -1,
+    table_menu: Maybe::new<TableMenu>(),
+    pulse_row: -1,
+    pulse_column: -1,
+    pulse: 0.0,
   }
 }
 
@@ -667,7 +788,12 @@ impl Pane {
     let tab = self.props.tab
     if tab.opening != self.opening {
       self.opening = tab.opening
-      if tab.line > 0 and tab.reveals_note and self.rendered and is_markdown(tab.path) {
+      if tab.line > 0 and delimited::IsTable(tab.path) {
+        // A line is in a row, or the source of a file that isn't a table.
+        self.cursor = tab.line
+        self.reveal_line = tab.line
+        self.reveal_table_line()
+      } else if tab.line > 0 and tab.reveals_note and self.rendered and is_markdown(tab.path) {
         // The preview shows a note in place.
         self.cursor = tab.line
         self.reveal_line = tab.line
@@ -720,6 +846,9 @@ impl Pane {
             let dispatch = context.dispatch
             let matte = self.props.themes.current().background
             let wanted = is_markdown(file_path)
+            let tabular = delimited::IsTable(file_path)
+            let column = self.sort_column
+            let descending = self.sort_descending
             let held = self.revision
             async::start(fn() {
               let result = read(file_path, image_width, image_height, held)
@@ -730,6 +859,19 @@ impl Pane {
               let parsed = match result {
                 ok(file) => parse_if(wanted and text, file.Text.Content),
                 err(_) => Maybe::new<Parsed>(),
+              }
+              let table = match result {
+                ok(file) => {
+                  read_table_if(
+                    tabular and text,
+                    file_path,
+                    file.Text.Content,
+                    file.Text.Truncated,
+                    column,
+                    descending,
+                  )
+                },
+                err(_) => Maybe::new<TableRead>(),
               }
               let prepared = match result {
                 ok(file) => {
@@ -754,7 +896,14 @@ impl Pane {
                         },
                         _ => {
                           self.image = Maybe::new<ui::ImageData>()
-                          self.loaded(file.Text, file.Revision, file.Changed, parsed, prepared)
+                          self.loaded(
+                            file.Text,
+                            file.Revision,
+                            file.Changed,
+                            parsed,
+                            prepared,
+                            table,
+                          )
                         },
                       }
                     },
@@ -815,6 +964,10 @@ impl Pane {
               }
               let dispatch = context.dispatch
               let wanted = is_markdown(self.props.tab.path)
+              let tabular = delimited::IsTable(self.props.tab.path)
+              let file_path = self.props.tab.path
+              let column = self.sort_column
+              let descending = self.sort_descending
               let held = self.revision
               async::start(fn() {
                 let result = read(input, held)
@@ -825,6 +978,19 @@ impl Pane {
                 let parsed = match result {
                   ok(file) => parse_if(wanted and text, file.File.Content),
                   err(_) => Maybe::new<Parsed>(),
+                }
+                let table = match result {
+                  ok(file) => {
+                    read_table_if(
+                      tabular and text,
+                      file_path,
+                      file.File.Content,
+                      file.File.Truncated,
+                      column,
+                      descending,
+                    )
+                  },
+                  err(_) => Maybe::new<TableRead>(),
                 }
                 let prepared = match result {
                   ok(file) => {
@@ -842,7 +1008,7 @@ impl Pane {
                       ok(file) => {
                         match file.Unchanged {
                           true => { self.failed = Maybe::new<Failure>() },
-                          false => self.loaded(file.File, file.File.Revision, file.Changed, parsed, prepared),
+                          false => self.loaded(file.File, file.File.Revision, file.Changed, parsed, prepared, table),
                         }
                       },
                       err(error) => self.load_failed(failure(error)),
@@ -874,8 +1040,10 @@ impl Pane {
     changed: Bool,
     parsed: Parsed?,
     prepared: Prepared,
+    table: TableRead?,
   ) {
     self.read = Maybe::new(file)
+    self.loaded_table(table)
     self.revision = match changed {
       true => "",
       false => revision,
@@ -934,6 +1102,9 @@ impl Pane {
   // file past the parser's budget, in the source. Before the file loads,
   // `loaded` does.
   private fn mut reveal_note() {
+    if delimited::IsTable(self.props.tab.path) {
+      self.reveal_table_line()
+    }
     match self.document {
       document => {
         match self.showing_rendered() {
@@ -1391,11 +1562,16 @@ impl Pane {
   // The texts find searches: the source's lines, or in the preview each
   // block's texts, noting where each block's start.
   private fn mut texts_to_find() [Str] {
-    let rendered = self.showing_rendered()
+    let rendered = self.showing_rendered() or self.showing_table()
     if (not self.find_texts_current) or self.find_texts_rendered != rendered {
       let texts = &mut List::new<Str>()
-      match rendered {
-        true => {
+      match {
+        self.showing_table() => {
+          for piece in self.table.or(delimited::Table{}).Pieces(self.order) {
+            texts.push(piece)
+          }
+        },
+        rendered => {
           let document = self.document.or(parser::Document{})
           let starts = &mut List::new<Int>()
           for block, index in document.Blocks {
@@ -1407,7 +1583,7 @@ impl Pane {
           starts.push(texts.size())
           self.block_starts = starts.*
         },
-        false => {
+        _ => {
           for row in self.rows {
             texts.push(line_text(row))
           }
@@ -1444,6 +1620,7 @@ impl Pane {
     match item.kind {
       ItemKind::line => "{item.number}",
       ItemKind::block => "block:{item.number}",
+      ItemKind::record => "row:{item.number}",
       ItemKind::note => "note:{item.note.or(sessionbridge::Annotation{}).ID}",
       ItemKind::editor => "editor",
     }
@@ -1451,9 +1628,10 @@ impl Pane {
 
   // The list showing the file: the preview's or the source's.
   private fn shown_list() &mut cui::VirtualListRef {
-    match self.showing_rendered() {
-      true => self.blocks,
-      false => self.list,
+    match {
+      self.showing_rendered() => self.blocks,
+      self.showing_table() => self.table_list,
+      _ => self.list,
     }
   }
 
@@ -1466,15 +1644,18 @@ impl Pane {
     }
     match self.shown_items.at(start) {
       item => {
-        let after = match item.kind == ItemKind::line or item.kind == ItemKind::block {
+        let after = match item.kind == ItemKind::line or item.kind == ItemKind::block or item.kind == ItemKind::record {
           true => 0,
           false => 1,
         }
-        match self.showing_rendered() {
-          true => {
+        match {
+          self.showing_rendered() => {
             file_find::Position{piece: self.block_starts.at(item.number + after).or(self.find_texts.size()), offset: 0}
           },
-          false => file_find::Position{piece: item.number + after - 1, offset: 0},
+          self.showing_table() => {
+            file_find::Position{piece: (item.number + after + 1) * self.table_columns(), offset: 0}
+          },
+          _ => file_find::Position{piece: item.number + after - 1, offset: 0},
         }
       },
       _ => file_find::Position{piece: 0, offset: 0},
@@ -1561,9 +1742,10 @@ impl Pane {
   private fn mut reveal_match() {
     match self.finding.current_match() {
       found => {
-        match self.showing_rendered() {
-          true => self.reveal_key(self.blocks, "block:{self.block_holding(found.piece)}"),
-          false => {
+        match {
+          self.showing_rendered() => self.reveal_key(self.blocks, "block:{self.block_holding(found.piece)}"),
+          self.showing_table() => self.reveal_cell(found),
+          _ => {
             self.cursor = found.piece + 1
             self.reveal_columns(found)
             self.reveal_key(self.list, "{found.piece + 1}")
@@ -1699,7 +1881,12 @@ impl Pane {
   }
 
   private fn max_column() Int {
-    let most = self.widest - self.text_width()
+    let most = match self.showing_table() {
+      true => {
+        tables::span(self.widths, self.widths.size()) - tables::span(self.widths, self.frozen_columns()) - self.scroll_width()
+      },
+      false => self.widest - self.text_width(),
+    }
     match most < 0 {
       true => 0,
       false => most,
@@ -1859,6 +2046,7 @@ impl Pane {
       },
       ItemKind::editor => self.editor_view(),
       ItemKind::block => self.block_row(item.number),
+      ItemKind::record => self.table_row(item.number),
     }
   }
 
@@ -2021,9 +2209,10 @@ impl Pane {
   // The gutter notes and the editor are indented by: the line numbers', or
   // the preview's.
   private fn note_indent() Int {
-    match self.showing_rendered() {
-      true => preview_gutter,
-      false => self.digits() + 2,
+    match {
+      self.showing_rendered() => preview_gutter,
+      self.showing_table() => self.table_gutter_width(),
+      _ => self.digits() + 2,
     }
   }
 
@@ -2135,6 +2324,7 @@ impl Pane {
     let right = match {
       self.locked() => "stale · frozen",
       self.image.is_some() => self.image_label,
+      self.showing_table() => tables::status(self.order.size(), self.table_partial()),
       _ => {
         match self.read {
           file => {
@@ -2161,11 +2351,16 @@ impl Pane {
       ),
     )
     if right != "" {
+      // A table stopped by a limit says so in the warning color.
+      let tone = match self.showing_table() and self.table_partial() and (not self.locked()) {
+        true => colors.warning_text,
+        false => colors.muted,
+      }
       parts.push(
         cui::text(
           right,
           styles: ui::style(flex_shrink: 0.0),
-          text_style: ui::text_style(foreground: colors.muted),
+          text_style: ui::text_style(foreground: tone),
         ),
       )
     }
@@ -2265,6 +2460,7 @@ impl Pane {
       is_video(self.props.tab.path) => self.video_file(),
       self.image.is_some() => self.image_view(self.image.expect("the image")),
       self.showing_rendered() => self.rendered_view(),
+      self.showing_table() => self.table_view(),
       _ => self.lines_view(),
     }
   }
@@ -2389,6 +2585,940 @@ impl Pane {
       },
     }
   }
+
+  // Whether the file shows as a table: a CSV or TSV file that read as one.
+  private fn showing_table() Bool {
+    self.table.is_some() and self.image.is_none()
+  }
+
+  // Whether the table stops before the file's end, at a limit of its own
+  // or the download's.
+  private fn table_partial() Bool {
+    let cut = match self.read {
+      file => file.Truncated,
+      _ => false,
+    }
+    cut or self.table.or(delimited::Table{}).Partial != ""
+  }
+
+  private fn table_columns() Int {
+    let count = self.table.or(delimited::Table{}).Columns
+    match count < 1 {
+      true => 1,
+      false => count,
+    }
+  }
+
+  private fn table_gutter_width() Int {
+    tables::gutter_width(self.order.size())
+  }
+
+  // The columns that stay frozen at the pane's width.
+  private fn frozen_columns() Int {
+    tables::frozen(self.freeze, self.widths, self.table_gutter_width(), self.width - 1)
+  }
+
+  // Cells left for the columns that scroll: the pane less the gutter, the
+  // frozen columns and the list's scrollbar.
+  private fn scroll_width() Int {
+    let width = self.width - 1 - self.table_gutter_width() - tables::span(self.widths, self.frozen_columns())
+    match width < 1 {
+      true => 1,
+      false => width,
+    }
+  }
+
+  // Takes a read table: its rows as sorted, and its columns' widths. A
+  // table with the columns it had keeps their widths and freeze.
+  private fn mut loaded_table(read: TableRead?) {
+    match read {
+      done => {
+        self.table = done.table
+        self.table_error = done.error
+        match done.table {
+          table => {
+            if table.Columns != self.widths.size() {
+              let fitted = &mut List::new<Int>()
+              let numeric = &mut List::new<Bool>()
+              for hint, column in done.hints {
+                fitted.push(tables::fitted_width(hint, table.Cell(-1, column)))
+                numeric.push(hint.Numeric)
+              }
+              self.fitted = fitted.*
+              self.widths = fitted.*
+              self.numeric = numeric.*
+              self.freeze = 0
+              self.column = 0
+              if self.sort_column >= table.Columns {
+                self.sort_column = -1
+              }
+            }
+            self.arrange(done.order)
+          },
+          _ => self.arrange([]),
+        }
+      },
+      _ => {
+        self.table = Maybe::new<delimited::Table>()
+        self.table_error = ""
+        self.arrange([])
+      },
+    }
+  }
+
+  // Shows the rows in `order`.
+  private fn mut arrange(order: [Int]) {
+    self.order = order
+    self.positions = delimited::Positions(order)
+    self.hovered_row = -1
+    self.drag_row = -1
+    self.find_texts_current = false
+    if self.finding.open {
+      self.refind_later()
+    }
+  }
+
+  // Sorts the rows by `column`, or back to file order for -1, off the UI
+  // thread.
+  private fn mut sort_by(column: Int, descending: Bool) {
+    match self.context {
+      context => {
+        match self.table {
+          table => {
+            self.sort_column = column
+            self.sort_descending = descending
+            self.sorts =+ 1
+            let sorts = self.sorts
+            let dispatch = context.dispatch
+            async::start(fn() {
+              let order = table.Sorted(column, descending)
+              let _ = dispatch(fn() {
+                if self.sorts == sorts {
+                  self.arrange(order)
+                }
+              })
+            })
+          },
+          _ => (),
+        }
+      },
+      _ => (),
+    }
+  }
+
+  // The rows a held gutter press, or the open editor, covers, by display
+  // position; first after last for none.
+  private fn picked_rows() tables::Pick {
+    match {
+      self.drag_row >= 0 => self.drag_pick(),
+      _ => {
+        match self.editing.current {
+          draft => {
+            match self.table {
+              table => {
+                let span = table.RowsIn(draft.start, draft.end)
+                // A comment's rows run on in the file, so they run on
+                // shown unsorted; sorted, they show where they are.
+                let first = self.positions.at(span.First).or(-1)
+                let last = self.positions.at(span.Last).or(-1)
+                match first <= last {
+                  true => tables::Pick{first: first, last: last},
+                  false => tables::Pick{first: last, last: first},
+                }
+              },
+              _ => tables::Pick{first: 0, last: -1},
+            }
+          },
+          _ => tables::Pick{first: 0, last: -1},
+        }
+      },
+    }
+  }
+
+  // The rows a held gutter press covers: from its row to the row under the
+  // pointer while they run on in the file, within the lines one
+  // annotation may cover.
+  private fn drag_pick() tables::Pick {
+    let pick = tables::run(self.order, self.drag_row, self.hovered_row)
+    mut first = pick.first
+    mut last = pick.last
+    while first < last and self.lines_of(first, last).end - self.lines_of(first, last).start >= annotations::max_lines {
+      match self.drag_row == first {
+        true => { last = last - 1 },
+        false => { first = first + 1 },
+      }
+    }
+    tables::Pick{first: first, last: last}
+  }
+
+  // The source lines of the rows shown from position `first` to `last`,
+  // which run on in the file.
+  private fn lines_of(first: Int, last: Int) Lines {
+    let table = self.table.or(delimited::Table{})
+    let top = table.Lines(self.order.at(first).or(0))
+    let bottom = table.Lines(self.order.at(last).or(0))
+    match top.Start <= bottom.Start {
+      true => Lines{start: top.Start, end: bottom.End},
+      false => Lines{start: bottom.Start, end: top.End},
+    }
+  }
+
+  // Opens the editor on the rows shown from `first` to `last`.
+  private fn mut comment_rows(first: Int, last: Int) {
+    match self.read {
+      file => {
+        if self.can_annotate() and not self.editing.is_open() and first >= 0 and first <= last {
+          let range = self.lines_of(first, last)
+          self.editing.begin(
+            file.Path,
+            "",
+            range.start,
+            range.end,
+            sessionbridge::FileAnchor(
+              file.Workspace.WorkspaceID,
+              file.Path,
+              file.Revision,
+              range.start,
+              range.end,
+            ),
+          )
+        }
+      },
+      _ => (),
+    }
+  }
+
+  // The display position a note sits under: its last line's row's, or -1
+  // for the header's.
+  private fn note_position(end: Int) Int {
+    let span = self.table.or(delimited::Table{}).RowsIn(end, end)
+    match span.Last < 0 {
+      true => -1,
+      false => self.positions.at(span.Last).or(-1),
+    }
+  }
+
+  // The table's virtual rows: each row, then the notes ending on it, with
+  // the editor in place of the note it edits or after a new one's rows.
+  // Notes on the header come first.
+  private fn mut table_items() [Item] {
+    let notes = self.notes()
+    let editing = self.editing.current
+    let edited = match editing {
+      open => open.id,
+      _ => Uint64::from(0),
+    }
+    let placed = &mut List::new<Int>()
+    mut empty: [Int: Bool] = [:]
+    let holding = &mut empty
+    for note in notes {
+      let position = self.note_position(note.EndLine)
+      placed.push(position)
+      holding.set(position, true)
+    }
+    let editor_at = match editing {
+      open => {
+        match self.lists(notes, edited) {
+          true => -2,
+          false => self.note_position(open.end),
+        }
+      },
+      _ => -2,
+    }
+    let made = &mut List::new<Item>()
+    let none = Maybe::new<sessionbridge::Annotation>()
+    mut position = -1
+    while position < self.order.size() {
+      if position >= 0 {
+        made.push(
+          Item{
+            kind: ItemKind::record,
+            number: position,
+            note: none,
+          },
+        )
+      }
+      if holding.has(position) {
+        for note, at in notes {
+          if placed.at(at).or(-2) == position {
+            match note.ID == edited {
+              true => {
+                made.push(
+                  Item{
+                    kind: ItemKind::editor,
+                    number: position,
+                    note: none,
+                  },
+                )
+              },
+              false => {
+                made.push(
+                  Item{
+                    kind: ItemKind::note,
+                    number: position,
+                    note: Maybe::new(note),
+                  },
+                )
+              },
+            }
+          }
+        }
+      }
+      if editor_at == position {
+        made.push(
+          Item{
+            kind: ItemKind::editor,
+            number: position,
+            note: none,
+          },
+        )
+      }
+      position =+ 1
+    }
+    made.*
+  }
+
+  // A cell's runs: its value on one line, fitted to `width`, with find's
+  // marks for piece `piece` and the copy pulse when `pulsed`.
+  private fn cell_segments(value: Str, width: Int, right: Bool, piece: Int, pulsed: Bool) [Segment] {
+    let kept = value.slice(0, tables::kept_bytes(value, width)).or("")
+    let cut = kept.size() < value.size()
+    let used = ui::text_width(kept)
+    let tail = match cut {
+      true => "…{strings::Repeat(" ", width - 1 - used)}",
+      false => strings::Repeat(" ", width - used),
+    }
+    let marks = self.find_marks(piece)
+    let text = match marks.size() == 0 {
+      true => {
+        [
+          Segment{
+            text: kept,
+            role: "",
+            mark: 0,
+          },
+        ]
+      },
+      false => {
+        marked(
+          [
+            Segment{
+              text: kept,
+              role: "",
+              mark: 0,
+            },
+          ],
+          marks,
+        )
+      },
+    }
+    let made = &mut List::new<Segment>()
+    let pulse_mark = match pulsed {
+      true => 3,
+      false => 0,
+    }
+    if right and not cut {
+      made.push(
+        Segment{
+          text: tail,
+          role: "",
+          mark: pulse_mark,
+        },
+      )
+    }
+    for segment in text {
+      made.push(
+        Segment{
+          text: segment.text,
+          role: "",
+          mark: match segment.mark == 0 {
+            true => pulse_mark,
+            false => segment.mark,
+          },
+        },
+      )
+    }
+    if cut or not right {
+      made.push(
+        Segment{
+          text: tail,
+          role: "",
+          mark: pulse_mark,
+        },
+      )
+    }
+    made.*
+  }
+
+  // The runs of row `row` (-1 for the titles) shown at display position
+  // `position`, by columns `first` up to `end`, with a gap after each.
+  private fn columns_segments(row: Int, position: Int, first: Int, end: Int) [Segment] {
+    let table = self.table.or(delimited::Table{})
+    let made = &mut List::new<Segment>()
+    mut column = first
+    while column < end {
+      let width = self.widths.at(column).or(tables::narrowest)
+      let right = self.numeric.at(column).or(false)
+      let pulsed = self.pulse > 0.0 and position >= 0 and position == self.pulse_row and (self.pulse_column < 0 or self.pulse_column == column)
+      match row < 0 {
+        true => {
+          // A title keeps room for its sort arrow.
+          let arrow = match column == self.sort_column {
+            true => {
+              match self.sort_descending {
+                true => " ↓",
+                false => " ↑",
+              }
+            },
+            false => "",
+          }
+          let title = table.Cell(-1, column)
+          let shown = tables::fit(title, width - ui::text_width(arrow), right and arrow == "")
+          let role = match column == self.sort_column {
+            true => "sorted",
+            false => "",
+          }
+          // A title under the pointer shows it can be clicked.
+          let hovered = match column == self.hovered_title {
+            true => 4,
+            false => 0,
+          }
+          made.push(
+            Segment{
+              text: "{shown}{arrow}",
+              role: role,
+              mark: hovered,
+            },
+          )
+        },
+        false => {
+          let piece = (position + 1) * self.table_columns() + column
+          for segment in self.cell_segments(delimited::OneLine(table.Cell(row, column)), width, right, piece, pulsed) {
+            made.push(segment)
+          }
+        },
+      }
+      made.push(
+        Segment{
+          text: strings::Repeat(" ", tables::gap),
+          role: "",
+          mark: 0,
+        },
+      )
+      column =+ 1
+    }
+    made.*
+  }
+
+  // A row's text: its frozen cells, then the scrolling ones from the pane's
+  // scroll.
+  private fn row_spans(row: Int, position: Int, title: Bool) [ui::Span] {
+    let frozen = self.frozen_columns()
+    let count = self.widths.size()
+    let pinned = self.columns_segments(row, position, 0, frozen)
+    let moving = visible(
+      self.columns_segments(row, position, frozen, count),
+      self.column,
+      self.scroll_width(),
+    )
+    let spans = &mut List::new<ui::Span>()
+    // Once the columns scroll, the titles' gap after the frozen ones shows ‹.
+    let marks_scroll = title and self.column > 0 and frozen > 0
+    for segment, index in pinned {
+      match marks_scroll and index == pinned.size() - 1 {
+        true => {
+          let colors = self.props.themes.current()
+          spans.push(ui::span("‹ ", style: ui::span_style(foreground: colors.muted)))
+        },
+        false => spans.push(self.cell_span(segment, title)),
+      }
+    }
+    for segment in moving {
+      spans.push(self.cell_span(segment, title))
+    }
+    spans.*
+  }
+
+  private fn cell_span(segment: Segment, title: Bool) ui::Span {
+    let colors = self.props.themes.current()
+    let background = match segment.mark {
+      3 => Maybe::new(theme::selection_pulse(colors, self.pulse)),
+      4 => Maybe::new(colors.surface_hovered),
+      _ => file_find::fill(colors, segment.mark, Maybe::new<ui::Color>()),
+    }
+    // The sorted column's title takes the accent.
+    let ink = match segment.role == "sorted" {
+      true => Maybe::new(colors.primary_text),
+      false => Maybe::new<ui::Color>(),
+    }
+    ui::span(
+      segment.text,
+      style: ui::span_style(
+        foreground: file_find::ink(colors, segment.mark, ink),
+        background: background,
+        bold: Maybe::new(title),
+      ),
+    )
+  }
+
+  // The titles over the rows: a blank gutter, with ‹ at its end once the
+  // columns scroll, then each column's title, the sorted one in the accent
+  // with its arrow, and › at the end while more columns are to the right.
+  // A click on a title opens its menu.
+  private fn mut title_row() cui::View {
+    let colors = self.props.themes.current()
+    let gutter = self.table_gutter_width()
+    // With no frozen columns, the gutter's end shows ‹ once they scroll.
+    let scrolled = match self.column > 0 and self.frozen_columns() == 0 {
+      true => "‹",
+      false => " ",
+    }
+    let spans = &mut List::new<ui::Span>()
+    spans.push(
+      ui::span(
+        "{strings::Repeat(" ", gutter - 2)}{scrolled} ",
+        style: ui::span_style(foreground: colors.muted),
+      ),
+    )
+    for span in self.row_spans(-1, -1, true) {
+      spans.push(span)
+    }
+    let more = self.column < self.max_column()
+    cui::box(
+      [
+        cui::text(
+          ui::styled_text(spans.*),
+          styles: ui::style(flex_grow: 1.0, flex_shrink: 1.0, min_width: ui::cells(0)),
+          wrap: ui::TextWrap::none,
+          selectable: false,
+        ),
+        cui::text(
+          match more {
+            true => "›",
+            false => " ",
+          },
+          styles: ui::style(width: ui::cells(1), flex_shrink: 0.0),
+          text_style: ui::text_style(foreground: colors.muted),
+          selectable: false,
+        ),
+      ],
+      key: "table-titles",
+      styles: ui::style(
+        height: ui::cells(1),
+        flex_shrink: 0.0,
+        flex_direction: ui::FlexDirection::row,
+      ),
+      on_mouse: fn(received: &mut event::MouseEvent, context: cui::Context) {
+        let kind = received.event_type
+        if kind == event::MouseEventType::up and received.button == event::MouseButton::left {
+          let column = self.column_under(received.x)
+          if column >= 0 {
+            self.open_table_menu(column, -1, received.x, received.y)
+            received.prevent_default()
+          }
+        } else if kind == event::MouseEventType::move or kind == event::MouseEventType::over {
+          self.hovered_title = self.column_under(received.x)
+        } else if kind == event::MouseEventType::out {
+          self.hovered_title = -1
+        }
+      },
+    )
+  }
+
+  // The column under screen column `x`, or -1.
+  private fn column_under(x: Int) Int {
+    let left = match self.frame.current {
+      frame => frame.layout().screen.x,
+      _ => 0,
+    }
+    tables::column_at(
+      x - left,
+      self.widths,
+      self.table_gutter_width(),
+      self.frozen_columns(),
+      self.column,
+    )
+  }
+
+  // The gutter of the row at display position `position`, numbered for its
+  // file row: filled where notes cover it, and offering a + over its last
+  // three cells under the pointer while rows can be annotated.
+  private fn mut table_gutter(position: Int, row: Int, annotated: Bool, current: Bool) cui::View {
+    let colors = self.props.themes.current()
+    let label = "{row + 1}"
+    let width = self.table_gutter_width()
+    let padded = " {strings::Repeat(" ", width - 2 - label.size())}{label} "
+    let style = match {
+      annotated => ui::span_style(foreground: colors.foreground, background: colors.primary),
+      current => ui::span_style(foreground: colors.foreground),
+      _ => ui::span_style(foreground: colors.muted),
+    }
+    let offers = current and self.can_annotate() and (not self.editing.is_open())
+    let spans = match offers {
+      true => {
+        [
+          ui::span(padded.slice(0, padded.size() - 3).or(""), style: style),
+          ui::span(" + ", style: ui::span_style(foreground: colors.foreground, background: colors.primary)),
+        ]
+      },
+      false => [ui::span(padded, style: style)],
+    }
+    cui::box(
+      [cui::text(ui::styled_text(spans), wrap: ui::TextWrap::none, selectable: false)],
+      styles: ui::style(flex_shrink: 0.0),
+      on_mouse: fn(received: &mut event::MouseEvent, context: cui::Context) {
+        self.table_gutter_mouse(position, received)
+      },
+    )
+  }
+
+  private fn mut table_gutter_mouse(position: Int, received: &mut event::MouseEvent) {
+    let kind = received.event_type
+    if kind == event::MouseEventType::down and received.button == event::MouseButton::left {
+      if self.can_annotate() and not self.editing.is_open() {
+        self.drag_row = position
+        self.hovered_row = position
+        received.prevent_default()
+      }
+    } else if kind == event::MouseEventType::up or kind == event::MouseEventType::drag_end {
+      self.finish_row_pick()
+    }
+  }
+
+  // Ends a gutter press, opening the editor on the rows it covered.
+  private fn mut finish_row_pick() {
+    if self.drag_row >= 0 {
+      let pick = self.drag_pick()
+      self.drag_row = -1
+      self.comment_rows(pick.first, pick.last)
+    }
+  }
+
+  private fn mut table_row_mouse(position: Int, received: &mut event::MouseEvent) {
+    let kind = received.event_type
+    if self.drag_row >= 0 and kind == event::MouseEventType::over {
+      // A held press's drags go to the gutter it started in; the rows it
+      // crosses learn of it as the pointer enters them.
+      self.hovered_row = position
+    } else if (kind == event::MouseEventType::move or kind == event::MouseEventType::over) and received.button == event::MouseButton::none and (not self.editing.is_open()) and self.drag_row < 0 {
+      self.hovered_row = position
+    } else if kind == event::MouseEventType::out and self.drag_row < 0 and self.hovered_row == position {
+      self.hovered_row = -1
+    } else if kind == event::MouseEventType::down and received.button == event::MouseButton::right {
+      let column = self.column_under(received.x)
+      if column >= 0 {
+        self.open_table_menu(column, position, received.x, received.y)
+        received.prevent_default()
+        received.stop_propagation()
+      }
+    }
+  }
+
+  // The row at display position `position`: its gutter and cells, on the
+  // fill of the rows being picked, the row under the pointer, or every
+  // other row.
+  private fn mut table_row(position: Int) cui::View {
+    let colors = self.props.themes.current()
+    let table = self.table.or(delimited::Table{})
+    let row = self.order.at(position).or(0)
+    let lines = table.Lines(row)
+    mut annotated = false
+    for note in self.notes() {
+      annotated = annotated or note.StartLine <= lines.End and note.EndLine >= lines.Start
+    }
+    let pick = self.picked_rows()
+    let current = position == self.hovered_row
+    let background = match {
+      position >= pick.first and position <= pick.last => Maybe::new(colors.surface_hovered),
+      current => Maybe::new(colors.surface_pressed),
+      position % 2 == 1 => Maybe::new(colors.surface),
+      _ => Maybe::new<ui::Color>(),
+    }
+    cui::box(
+      // The list's scrollbar column ends the row.
+      [
+        self.table_gutter(position, row, annotated, current),
+        cui::text(
+          ui::styled_text(self.row_spans(row, position, false)),
+          styles: ui::style(flex_grow: 1.0),
+          text_style: ui::text_style(foreground: colors.foreground),
+          wrap: ui::TextWrap::none,
+          selectable: true,
+          selection_style: theme::selection_style(colors),
+        ),
+      ],
+      styles: ui::style(
+        height: ui::cells(1),
+        flex_direction: ui::FlexDirection::row,
+        background: background,
+      ),
+      on_mouse: fn(received: &mut event::MouseEvent, context: cui::Context) {
+        self.table_row_mouse(position, received)
+      },
+    )
+  }
+
+  // The table: its titles and a rule over its rows, which scroll; an open
+  // menu floats over it.
+  private fn mut table_view() cui::View {
+    let colors = self.props.themes.current()
+    let table = self.table.or(delimited::Table{})
+    match table.Columns == 0 {
+      true => self.message("Empty table", "The file has no rows to show."),
+      false => {
+        self.shown_items = self.table_items()
+        let children = &mut List::new<cui::View>()
+        children.push(self.title_row())
+        children.push(layout::divider(colors.border))
+        children.push(
+          cui::virtual_list(
+            self.shown_items,
+            fn(item: Item) Str {
+              self.item_key(item)
+            },
+            fn(item: Item) cui::View {
+              self.item_view(item)
+            },
+            estimated_height: 1,
+            key: "file-table",
+            styles: ui::style(flex_grow: 1.0, flex_basis: ui::cells(0)),
+            ref: self.table_list,
+            on_mouse: fn(received: &mut event::MouseEvent, context: cui::Context) {
+              self.mouse(received)
+            },
+          ),
+        )
+        match self.table_menu {
+          menu => children.push(self.table_menu_view(menu)),
+          _ => (),
+        }
+        cui::box(
+          children.*,
+          styles: ui::style(
+            flex_grow: 1.0,
+            flex_basis: ui::cells(0),
+            flex_direction: ui::FlexDirection::column,
+          ),
+        )
+      },
+    }
+  }
+
+  // Opens a column's menu, or a cell's for a row's display position, at a
+  // screen cell.
+  private fn mut open_table_menu(column: Int, position: Int, x: Int, y: Int) {
+    match self.frame.current {
+      frame => {
+        self.table_menu = Maybe::new(
+          TableMenu{
+            column: column,
+            position: position,
+            pointer: ui::Point{x: x, y: y},
+            viewport: frame.layout().screen,
+          },
+        )
+      },
+      _ => (),
+    }
+  }
+
+  // A menu's actions: a column's sorts, widths, and freeze, or a cell's
+  // copies and comment.
+  private fn table_menu_items(menu: TableMenu) [selection_menu::Item] {
+    let items = &mut List::new<selection_menu::Item>()
+    match menu.position < 0 {
+      true => {
+        let sorted = self.sort_column == menu.column
+        let check = fn(on: Bool) Str {
+          match on {
+            true => "  ✓",
+            false => "",
+          }
+        }
+        items.push(
+          selection_menu::Item{key: "ascending", label: "Sort Ascending{check(sorted and not self.sort_descending)}"},
+        )
+        items.push(
+          selection_menu::Item{key: "descending", label: "Sort Descending{check(sorted and self.sort_descending)}"},
+        )
+        items.push(
+          selection_menu::Item{key: "file-order", label: "File Order{check(self.sort_column < 0)}"},
+        )
+        items.push(selection_menu::Item{key: "wider", label: "Wider"})
+        items.push(selection_menu::Item{key: "narrower", label: "Narrower"})
+        items.push(selection_menu::Item{key: "fit", label: "Fit Width"})
+        // The last column can't be frozen: one always scrolls.
+        if menu.column < self.widths.size() - 1 {
+          let title = self.table.or(delimited::Table{}).Cell(-1, menu.column)
+          let name = match title == "" {
+            true => "Column {menu.column + 1}",
+            false => delimited::OneLine(title),
+          }
+          items.push(selection_menu::Item{key: "freeze", label: "Freeze Through {name}"})
+        }
+        if self.freeze > 0 {
+          items.push(selection_menu::Item{key: "unfreeze", label: "Unfreeze Columns"})
+        }
+      },
+      false => {
+        items.push(selection_menu::Item{key: "copy-cell", label: "Copy Cell"})
+        items.push(selection_menu::Item{key: "copy-row", label: "Copy Row as TSV"})
+        if self.can_annotate() and not self.editing.is_open() {
+          items.push(selection_menu::Item{key: "comment", label: "Comment on Row"})
+        }
+      },
+    }
+    items.*
+  }
+
+  private fn mut table_menu_view(menu: TableMenu) cui::View {
+    selection_menu::view(
+      selection_menu::Props{
+        themes: self.props.themes,
+        items: self.table_menu_items(menu),
+        pointer: menu.pointer,
+        viewport: menu.viewport,
+        activate: fn(action: Str) {
+          self.choose_table_action(action, menu)
+        },
+        dismiss: fn() {
+          self.close_table_menu()
+        },
+        outside: fn(button: event::MouseButton, x: Int, y: Int) {
+          self.close_table_menu()
+        },
+      },
+    )
+  }
+
+  private fn mut close_table_menu() {
+    match self.context {
+      context => {
+        let _ = context.dispatch(fn() {
+          self.table_menu = Maybe::new<TableMenu>()
+          self.props.release_focus()
+        })
+      },
+      _ => (),
+    }
+  }
+
+  private fn mut choose_table_action(action: Str, menu: TableMenu) {
+    match self.context {
+      context => {
+        let _ = context.dispatch(fn() {
+          self.table_menu = Maybe::new<TableMenu>()
+          self.props.release_focus()
+          self.table_action(context, action, menu)
+        })
+      },
+      _ => (),
+    }
+  }
+
+  private fn mut table_action(context: cui::Context, action: Str, menu: TableMenu) {
+    let column = menu.column
+    let table = self.table.or(delimited::Table{})
+    match action {
+      "ascending" => self.sort_by(column, false),
+      "descending" => self.sort_by(column, true),
+      "file-order" => self.sort_by(-1, false),
+      "wider" => self.set_width(column, self.widths.at(column).or(0) + tables::width_step),
+      "narrower" => self.set_width(column, self.widths.at(column).or(0) - tables::width_step),
+      "fit" => self.set_width(column, self.fitted.at(column).or(tables::narrowest)),
+      "freeze" => {
+        self.freeze = column + 1
+        self.column = 0
+      },
+      "unfreeze" => { self.freeze = 0 },
+      "copy-cell" => {
+        let row = self.order.at(menu.position).or(-1)
+        self.copy_table(context, table.TSV([row], column, column), menu.position, column)
+      },
+      "copy-row" => {
+        let row = self.order.at(menu.position).or(-1)
+        self.copy_table(context, table.TSV([row], 0, table.Columns - 1), menu.position, -1)
+      },
+      "comment" => self.comment_rows(menu.position, menu.position),
+      _ => (),
+    }
+  }
+
+  // Sets a column's width, within bounds, keeping the scroll in range.
+  private fn mut set_width(column: Int, width: Int) {
+    let widths = &mut List::new<Int>()
+    for current, index in self.widths {
+      widths.push(
+        match index == column {
+          true => tables::clamp(width),
+          false => current,
+        },
+      )
+    }
+    self.widths = widths.*
+    let _ = self.scroll_columns(0)
+  }
+
+  // Copies text, pulsing the copied cell, or row for column -1.
+  private fn mut copy_table(context: cui::Context, text: Str, position: Int, column: Int) {
+    context.copy(text)
+    self.pulse_row = position
+    self.pulse_column = column
+    self.pulse = 1.0
+    let _ = context.animate(
+      350,
+      fn(frame: animation::Frame) {
+        self.pulse = 1.0 - frame.progress
+      },
+      ease: animation::in_out_sine,
+    )
+  }
+
+  // Shows the row holding the line an opening asked for, or the note
+  // starting on it, once the file loads; for a file that isn't a table,
+  // the line.
+  private fn mut reveal_table_line() {
+    if self.reveal_line > 0 and self.read.is_some() {
+      let line = self.reveal_line
+      self.reveal_line = 0
+      match self.showing_table() {
+        true => {
+          mut key = "row:{self.note_position(line)}"
+          for note in self.notes() {
+            if note.StartLine == line and key.starts_with("row:") {
+              key = "note:{note.ID}"
+            }
+          }
+          self.reveal_key(self.table_list, key)
+        },
+        false => {
+          self.reveal = true
+          self.reveal_cursor()
+        },
+      }
+    }
+  }
+
+  // Scrolls the current match's cell into view: its row, and sideways a
+  // scrolling column outside the cells shown, leaving a quarter of them
+  // before it.
+  private fn mut reveal_cell(found: file_find::Match) {
+    let columns = self.table_columns()
+    let position = found.piece / columns - 1
+    let column = found.piece % columns
+    let frozen = self.frozen_columns()
+    if column >= frozen {
+      let start = tables::span(self.widths, column) - tables::span(self.widths, frozen)
+      let end = start + self.widths.at(column).or(0)
+      let width = self.scroll_width()
+      if start < self.column or end > self.column + width {
+        let _ = self.scroll_columns(start - width / 4 - self.column)
+      }
+    }
+    if position >= 0 {
+      self.reveal_key(self.table_list, "row:{position}")
+    }
+  }
 }
 
 private fn is_video(file: Str) Bool {
@@ -2401,6 +3531,13 @@ impl cui::Component for Pane {
     let colors = self.props.themes.current()
     let children = &mut List::new<cui::View>()
     children.push(self.header())
+    // A CSV or TSV file that doesn't read as a table says why over its
+    // source.
+    if self.table_error != "" and self.image.is_none() and (not self.locked()) {
+      children.push(
+        layout::line(" {self.table_error}", ui::text_style(foreground: colors.warning_text)),
+      )
+    }
     if self.finding.open {
       children.push(self.find_row())
     }

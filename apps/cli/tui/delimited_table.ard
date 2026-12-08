@@ -1,0 +1,288 @@
+use ard/testing
+
+use cooper/ui
+use go:github.com/akonwi/kit/internal/delimited
+use go:strings
+
+// How a CSV or TSV file's table lays out in a File tab, in terminal cells.
+// The tab draws the table (file_pane.ard); internal/delimited reads, sorts
+// and copies it, as the Apple clients' DelimitedTable does.
+//
+// A row is the gutter, holding the row number, then each column's cell
+// followed by a gap. Frozen columns follow the gutter and stay put; the
+// rest scroll sideways under them.
+
+// Cells between columns.
+let gap = 2
+
+// The narrowest and widest a column grows, and how far Wider and Narrower
+// move it.
+let narrowest = 3
+let widest = 120
+let width_step = 4
+
+// Cells left to scroll beside frozen columns; past this, a pane freezes
+// fewer than chosen.
+let scroll_room = 12
+
+// Cells kept for a title's sort arrow: a space and the arrow.
+let arrow_room = 2
+
+// The gutter's width for a table of `rows`: the numbers, at least three
+// digits, and a cell either side.
+fn gutter_width(rows: Int) Int {
+  let digits = "{rows}".size()
+  match digits < 3 {
+    true => 5,
+    false => digits + 2,
+  }
+}
+
+// A column's width from its hint and its title: the wider, with room for
+// the sort arrow, within the narrowest and widest.
+fn fitted_width(hint: delimited::Hint, title: Str) Int {
+  mut width = hint.Characters
+  let titled = ui::text_width(title) + arrow_room
+  if titled > width {
+    width = titled
+  }
+  clamp(width)
+}
+
+// A width within the narrowest and widest a column grows.
+fn clamp(width: Int) Int {
+  match {
+    width < narrowest => narrowest,
+    width > widest => widest,
+    _ => width,
+  }
+}
+
+// The cells the first `count` columns take, gaps included.
+fn span(widths: [Int], count: Int) Int {
+  mut total = 0
+  for width, index in widths {
+    if index < count {
+      total =+ width + gap
+    }
+  }
+  total
+}
+
+// How many columns stay frozen in a pane `width` cells wide: as many as
+// chosen while the gutter and they leave room to scroll, and never the
+// last.
+fn frozen(chosen: Int, widths: [Int], gutter: Int, width: Int) Int {
+  mut count = chosen
+  if count > widths.size() - 1 {
+    count = widths.size() - 1
+  }
+  while count > 0 and gutter + span(widths, count) + scroll_room > width {
+    count = count - 1
+  }
+  match count < 0 {
+    true => 0,
+    false => count,
+  }
+}
+
+// The column at cell `x` of a row, counted from the row's start, with
+// `frozen` columns and the rest scrolled `scroll` cells; -1 in the gutter
+// or a gap.
+fn column_at(x: Int, widths: [Int], gutter: Int, frozen: Int, scroll: Int) Int {
+  mut found = -1
+  if x >= gutter {
+    let pinned = span(widths, frozen)
+    let at = match x - gutter < pinned {
+      true => x - gutter,
+      false => x - gutter + scroll,
+    }
+    // A scrolled column under the frozen ones can't be pointed at.
+    if x - gutter < pinned or at >= pinned {
+      mut start = 0
+      for width, index in widths {
+        if at >= start and at < start + width {
+          found = index
+        }
+        start =+ width + gap
+      }
+    }
+  }
+  found
+}
+
+// Text in `width` cells: cut with … when longer, else padded, on the left
+// for a number so it ends at the column's right edge.
+fn fit(text: Str, width: Int, right: Bool) Str {
+  let used = ui::text_width(text)
+  match {
+    width <= 0 => "",
+    used <= width => {
+      let padding = strings::Repeat(" ", width - used)
+      match right {
+        true => "{padding}{text}",
+        false => "{text}{padding}",
+      }
+    },
+    _ => {
+      mut kept = ""
+      mut at = 0
+      for character in ui::graphemes(text) {
+        if at + character.width <= width - 1 {
+          kept = "{kept}{character.text}"
+          at =+ character.width
+        } else {
+          break
+        }
+      }
+      "{kept}…{strings::Repeat(" ", width - 1 - at)}"
+    },
+  }
+}
+
+// The bytes of `text` that `fit` keeps before its …, so find marks past
+// them are left out.
+fn kept_bytes(text: Str, width: Int) Int {
+  match ui::text_width(text) <= width {
+    true => text.size(),
+    false => {
+      mut bytes = 0
+      mut at = 0
+      for character in ui::graphemes(text) {
+        if at + character.width <= width - 1 {
+          bytes =+ character.text.size()
+          at =+ character.width
+        } else {
+          break
+        }
+      }
+      bytes
+    },
+  }
+}
+
+// What the header says of a table: its rows, and whether it stops before
+// the file's end.
+fn status(rows: Int, partial: Bool) Str {
+  let noun = match rows == 1 {
+    true => "row",
+    false => "rows",
+  }
+  let count = grouped(rows)
+  match partial {
+    true => "{count} {noun} shown · file limit",
+    false => "{count} {noun}",
+  }
+}
+
+// A count with commas between thousands.
+fn grouped(value: Int) Str {
+  let digits = "{value}"
+  mut out = ""
+  mut index = 0
+  let size = digits.size()
+  while index < size {
+    if index > 0 and (size - index) % 3 == 0 {
+      out = "{out},"
+    }
+    out = "{out}{digits.slice(index, index + 1).or("")}"
+    index =+ 1
+  }
+  out
+}
+
+// The rows a drag over the gutter takes, from display position `from` to
+// `to` either way: those whose records follow each other in the file, as a
+// comment covers a run of lines. `order` is the rows in display order.
+fn run(order: [Int], from: Int, to: Int) Pick {
+  let step = match to >= from {
+    true => 1,
+    false => -1,
+  }
+  mut last = from
+  let start_row = order.at(from).or(-1)
+  while last != to {
+    let next = last + step
+    let expected = start_row + (next - from)
+    if order.at(next).or(-2) != expected {
+      break
+    }
+    last = next
+  }
+  match step > 0 {
+    true => Pick{first: from, last: last},
+    false => Pick{first: last, last: from},
+  }
+}
+
+// Display positions first through last.
+struct Pick {
+  first: Int,
+  last: Int,
+}
+
+test fn the_gutter_holds_at_least_three_digits() Void!Str {
+  try testing::assert(gutter_width(5) == 5, "few rows")
+  testing::assert(gutter_width(12345) == 7, "five digits")
+}
+
+test fn a_column_fits_its_values_and_title_within_bounds() Void!Str {
+  try testing::assert(
+    fitted_width(delimited::Hint{Characters: 10, Numeric: false}, "Units") == 10,
+    "values",
+  )
+  try testing::assert(
+    fitted_width(delimited::Hint{Characters: 2, Numeric: true}, "Units") == 7,
+    "title and arrow",
+  )
+  try testing::assert(
+    fitted_width(delimited::Hint{Characters: 0, Numeric: false}, "") == narrowest,
+    "narrowest",
+  )
+  testing::assert(clamp(500) == widest, "widest")
+}
+
+test fn a_narrow_pane_freezes_fewer_columns() Void!Str {
+  let widths = [8, 7, 26, 10]
+  try testing::assert(frozen(2, widths, 5, 120) == 2, "room for both")
+  try testing::assert(frozen(2, widths, 5, 30) == 1, "room for one")
+  try testing::assert(frozen(2, widths, 5, 20) == 0, "room for none")
+  testing::assert(frozen(9, widths, 5, 500) == 3, "never the last")
+}
+
+test fn a_cell_maps_to_its_column_under_scroll_and_freeze() Void!Str {
+  // Gutter 5; Order 8 frozen, then Units 7, Notes 26.
+  let widths = [8, 7, 26]
+  try testing::assert(column_at(2, widths, 5, 1, 0) == -1, "gutter")
+  try testing::assert(column_at(5, widths, 5, 1, 0) == 0, "frozen column")
+  try testing::assert(column_at(13, widths, 5, 1, 0) == -1, "gap")
+  try testing::assert(column_at(15, widths, 5, 1, 0) == 1, "scrolling column")
+  // Scrolled 9 cells: Units is under Order, and Notes starts at 15 + 9 - 9.
+  try testing::assert(column_at(15, widths, 5, 1, 9) == 2, "scrolled into Notes")
+  testing::assert(column_at(5, widths, 5, 0, 10) == 1, "nothing frozen")
+}
+
+test fn fit_cuts_and_pads_to_its_cells() Void!Str {
+  try testing::assert(fit("Ready", 8, false) == "Ready   ", "padded")
+  try testing::assert(fit("42", 5, true) == "   42", "a number on the right")
+  try testing::assert(fit("Deliver after 4", 8, false) == "Deliver…", "cut")
+  try testing::assert(fit("表格表格", 6, false) == "表格… ", "a wide character isn't split")
+  testing::assert(kept_bytes("Deliver after 4", 8) == 7, "bytes before the …")
+}
+
+test fn the_status_counts_rows() Void!Str {
+  try testing::assert(status(1842, false) == "1,842 rows", "rows")
+  try testing::assert(status(1, false) == "1 row", "one")
+  testing::assert(status(100000, true) == "100,000 rows shown · file limit", "partial")
+}
+
+test fn a_drag_takes_rows_that_run_on_in_the_file() Void!Str {
+  // Sorted: rows 1, 0, 2, 3, 4 by position.
+  let order = [1, 0, 2, 3, 4]
+  let down = run(order, 2, 4)
+  try testing::assert(down.first == 2 and down.last == 4, "2 through 4 run on: {down.first}-{down.last}")
+  let across = run(order, 1, 3)
+  try testing::assert(across.first == 1 and across.last == 1, "row 0 isn't followed by row 2")
+  let up = run(order, 4, 1)
+  testing::assert(up.first == 2 and up.last == 4, "up stops at the break: {up.first}-{up.last}")
+}

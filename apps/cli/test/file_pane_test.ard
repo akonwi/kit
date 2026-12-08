@@ -1182,3 +1182,227 @@ test fn a_long_markdown_file_scrolls_through_its_blocks() Void!Str {
     ],
   )
 }
+
+// A small order export, as a CSV file reads.
+let orders = "Order,Units,Notes\nA-104,10,Backorder\nA-105,2,\"Deliver after 4, west door\"\nA-106,24,Ready\n"
+
+// The row of the frame whose text holds `label`, or -1.
+fn row_with(terminal: headless::TestApp, label: Str) Int {
+  mut found = -1
+  for row, index in rows(terminal) {
+    if found < 0 and strings::Contains(row, label) {
+      found = index
+    }
+  }
+  found
+}
+
+// The column of the frame where `label` starts on row `row`, or -1.
+fn column_of(terminal: headless::TestApp, row: Int, label: Str) Int {
+  strings::Index(rows(terminal).at(row).or(""), label)
+}
+
+test fn a_csv_file_shows_as_a_table_of_numbered_rows() Void!Str {
+  let shown = show_file(48, 9, "orders.csv", orders, 0)
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  try expect_rows(
+    rows(shown.terminal),
+    [
+      " orders.csv                              3 rows",
+      "────────────────────────────────────────────────",
+      "     Order      Units  Notes                   ›",
+      "────────────────────────────────────────────────",
+      "   1 A-104         10  Backorder",
+      "   2 A-105          2  Deliver after 4, west do",
+      "   3 A-106         24  Ready",
+      "",
+      "",
+    ],
+  )
+  let colors = theme::system()
+  let second = shown.terminal.frame().cell(30, 5).expect("the second row")
+  try testing::assert(same_color(second.style.background, colors.surface), "every other row is filled")
+  let title = shown.terminal.frame().cell(5, 2).expect("a title")
+  testing::assert(title.style.bold, "titles are bold")
+}
+
+test fn a_title_menu_sorts_its_column_and_rows_keep_their_numbers() Void!Str {
+  let shown = show_file(48, 14, "orders.csv", orders, 0)
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  shown.terminal.click(column_of(shown.terminal, 2, "Units"), 2)
+  shown.terminal.flush()
+  let item = row_with(shown.terminal, "Sort Descending")
+  try testing::assert(
+    item > 0,
+    "a click on a title opens its menu: {strings::Join(&mut rows(shown.terminal), "|\n")}",
+  )
+  try testing::assert(
+    row_with(shown.terminal, "Freeze Through Units") > 0,
+    "the menu freezes through the column",
+  )
+  shown.terminal.click(column_of(shown.terminal, item, "Sort Descending"), item)
+  wait_until(shown.terminal, fn() Bool {
+    strings::Contains(rows(shown.terminal).at(4).or(""), "A-106")
+  })
+  try expect_rows(
+    rows(shown.terminal),
+    [
+      " orders.csv                              3 rows",
+      "────────────────────────────────────────────────",
+      "     Order    Units ↓  Notes                   ›",
+      "────────────────────────────────────────────────",
+      "   3 A-106         24  Ready",
+      "   1 A-104         10  Backorder",
+      "   2 A-105          2  Deliver after 4, west do",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ],
+  )
+  let colors = theme::system()
+  let sorted = shown.terminal.frame().cell(
+    column_of(shown.terminal, 2, "Units"),
+    2,
+  ).expect("the sorted title")
+  testing::assert(
+    same_color(sorted.style.foreground, colors.primary_text),
+    "the sorted title takes the accent",
+  )
+}
+
+test fn the_hovered_row_number_offers_a_plus_that_comments_on_its_lines() Void!Str {
+  let recorded = calls()
+  let shown = annotated_file(48, 14, "orders.csv", orders, [], recorded, "")
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  shown.terminal.mouse_move(20, 5)
+  shown.terminal.flush()
+  try testing::assert(
+    rows(shown.terminal).at(5).or("") == "   + A-105          2  Deliver after 4, west do",
+    "the row under the pointer offers a +: {strings::Join(&mut rows(shown.terminal), "|\n")}",
+  )
+  shown.terminal.click(3, 5)
+  shown.terminal.flush()
+  typed(shown.terminal, "check")
+  press(shown.terminal, "return")
+  wait_until(shown.terminal, fn() Bool {
+    recorded.saved.size() > 0
+  })
+  testing::assert(
+    recorded.saved.at(0).or("") == "create workspace_a orders.csv@rev-1 3-3: check",
+    "the comment anchors to the row's line: {recorded.saved.at(0).or("")}",
+  )
+}
+
+test fn a_drag_down_the_numbers_comments_on_rows_that_run_on() Void!Str {
+  let recorded = calls()
+  let shown = annotated_file(48, 14, "orders.csv", orders, [], recorded, "")
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  shown.terminal.mouse_move(20, 4)
+  shown.terminal.flush()
+  shown.terminal.drag(3, 4, 3, 6)
+  shown.terminal.flush()
+  typed(shown.terminal, "all")
+  press(shown.terminal, "return")
+  wait_until(shown.terminal, fn() Bool {
+    recorded.saved.size() > 0
+  })
+  testing::assert(
+    recorded.saved.at(0).or("") == "create workspace_a orders.csv@rev-1 2-4: all",
+    "the comment covers the rows' lines: {recorded.saved.at(0).or("")}",
+  )
+}
+
+test fn a_cell_menu_copies_a_row_as_tsv() Void!Str {
+  let recorded = calls()
+  let shown = annotated_file(48, 14, "orders.csv", orders, [], recorded, "")
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  shown.terminal.click(30, 5, button: event::MouseButton::right)
+  shown.terminal.flush()
+  let item = row_with(shown.terminal, "Copy Row as TSV")
+  try testing::assert(
+    item > 0,
+    "a right-click on a cell opens its menu: {strings::Join(&mut rows(shown.terminal), "|\n")}",
+  )
+  try testing::assert(row_with(shown.terminal, "Comment on Row") > 0, "the menu comments on the row")
+  shown.terminal.click(column_of(shown.terminal, item, "Copy Row"), item)
+  shown.terminal.flush()
+  let copied = match shown.terminal.context.clipboard.read() {
+    ok(text) => text,
+    err(_) => "",
+  }
+  try testing::assert(
+    copied == "A-105\t2\tDeliver after 4, west door",
+    "the row is copied as TSV: {copied}",
+  )
+  // The copy pulses the row it copied.
+  let colors = theme::system()
+  let pulsed = shown.terminal.frame().cell(
+    column_of(shown.terminal, 5, "A-105"),
+    5,
+  ).expect("the copied row")
+  testing::assert(
+    same_color(pulsed.style.background, theme::selection_pulse(colors, 1.0)),
+    "the copied row pulses",
+  )
+}
+
+test fn a_csv_that_doesnt_parse_shows_its_source_and_why() Void!Str {
+  let shown = show_file(48, 7, "broken.csv", "a,b\n1,\"open\n", 0)
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  expect_rows(
+    rows(shown.terminal),
+    [
+      " broken.csv               Ln 1 · 2 lines · 12 B",
+      " Can’t preview CSV: unclosed quote at line 2.",
+      "────────────────────────────────────────────────",
+      "   1 a,b",
+      "   2 1,\"open",
+      "",
+      "",
+    ],
+  )
+}
+
+test fn a_frozen_column_stays_as_the_rest_scroll_sideways() Void!Str {
+  let shown = show_file(48, 14, "orders.csv", orders, 0)
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  shown.terminal.click(column_of(shown.terminal, 2, "Order"), 2)
+  shown.terminal.flush()
+  let item = row_with(shown.terminal, "Freeze Through Order")
+  try testing::assert(item > 0, "the title's menu freezes through it")
+  shown.terminal.click(column_of(shown.terminal, item, "Freeze"), item)
+  shown.terminal.flush()
+  shown.terminal.scroll(30, 5, 0, delta_x: 1)
+  shown.terminal.flush()
+  // Order and its row numbers stay; Units scrolls under them.
+  expect_rows(
+    rows(shown.terminal),
+    [
+      " orders.csv                              3 rows",
+      "────────────────────────────────────────────────",
+      "     Order  ‹ its  Notes",
+      "────────────────────────────────────────────────",
+      "   1 A-104     10  Backorder",
+      "   2 A-105      2  Deliver after 4, west door",
+      "   3 A-106     24  Ready",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+    ],
+  )
+}
