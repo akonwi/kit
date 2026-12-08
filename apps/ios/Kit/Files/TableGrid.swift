@@ -635,7 +635,8 @@ final class TableGridCell: UICollectionViewCell {
             .font: TableGridController.font, .foregroundColor: chosen ? UIColor.white : UIColor(Theme.text)])
         accessibilityTraits = (choosable ? UIAccessibilityTraits.button : .staticText).union(chosen ? .selected : [])
         bar.isHidden = !noted || chosen
-        rule.isHidden = !header
+        // A line under every row, as under the titles.
+        rule.isHidden = false
         isAccessibilityElement = !header
         setNeedsLayout()
     }
@@ -666,6 +667,7 @@ final class TableGridCell: UICollectionViewCell {
         inset = (TableGridController.padding, TableGridController.padding)
         label.attributedText = text
         edge.isHidden = !pinned
+        rule.isHidden = false
         isAccessibilityElement = true
         setNeedsLayout()
     }
