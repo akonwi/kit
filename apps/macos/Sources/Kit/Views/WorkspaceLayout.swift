@@ -751,6 +751,7 @@ struct FilePane: View {
     let path: String
     @State private var revision = 0
     @State private var position = SourceEditorState()
+    @State private var table = DelimitedTableModel()
     private var entry: FilePreviewCache.Entry? { workspace.filePreviews.entries[path] }
     private var preview: WorkspaceFile? { entry?.preview }
     private var error: String? { entry?.error }
@@ -759,8 +760,20 @@ struct FilePane: View {
     private var pane: WorkspacePane { .file(path) }
     private var find: FileFind? { workspace.find(for: pane) }
     private var active: Bool { workspace.isVisible(pane) }
-    /// Whether the file shows its preview: Markdown, not switched to source.
-    private var rendered: Bool { pane.isMarkdown && !workspace.showsMarkdownSource(pane) }
+    /// Whether the file shows its preview: Markdown, not switched to source,
+    /// or a CSV or TSV file that reads as a table.
+    private var rendered: Bool { pane.isMarkdown && !workspace.showsMarkdownSource(pane) || readsAsTable }
+    private var tableFormat: DelimitedTable.Format? { DelimitedTable.Format(pane: pane) }
+    private var showsTable: Bool { tableFormat != nil && table.failure == nil && source != nil }
+    private var readsAsTable: Bool {
+        DelimitedTable.Format.headsTable(tableFormat, text: source != nil, firstRead: source == nil && error == nil, failure: table.failure)
+    }
+    /// The file's text as loaded, or a demo fixture's.
+    private var source: String? { preview?.content ?? workspace.fixture.files.first(where: { $0.path == path })?.content }
+    private var tableInput: DelimitedTableModel.Input? {
+        guard let tableFormat, let source else { return nil }
+        return .init(source: source, format: tableFormat, truncated: preview?.truncated == true)
+    }
     /// The comments the preview shows and takes, on the file as loaded.
     private var previewAnnotations: MarkdownPreviewAnnotations? {
         guard let preview, let client = state.catalogClient as? any AnnotationClient else { return nil }
@@ -818,9 +831,15 @@ struct FilePane: View {
     private var textPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(path).font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.muted).lineLimit(1).truncationMode(.middle)
+                // A table's tab names its file; its header holds what's about the rows.
+                if !readsAsTable {
+                    Text(path).font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.muted).lineLimit(1).truncationMode(.middle)
+                }
                 Spacer()
-                if loading { KitSpinner() }
+                if loading || showsTable && table.loading { KitSpinner() }
+                if showsTable, let status = table.status {
+                    Text(status).font(.kit(size: 11)).foregroundStyle(theme.muted)
+                }
                 if pane.isMarkdown {
                     MarkdownModeToggle(workspace: workspace, pane: pane)
                 }
@@ -863,14 +882,22 @@ struct FilePane: View {
             if state.annotationState.replacement?.path == path || state.annotationState.selectionDraft?.path == path {
                 HStack {
                     Text((state.annotationState.evidenceConflict == .staleFile ? "Refreshing the changed file. " : "") +
-                        (rendered ? "Choose a block with + for your comment, or select lines in Source." :
+                        (showsTable ? "Select rows, then right-click to comment on them." :
+                            rendered ? "Choose a block with + for your comment, or select lines in Source." :
                             "Select a new source range for your comment."))
                     Spacer()
                     Button("Cancel") { state.annotationState.cancelEditor() }
                 }.font(.kit(size: 11)).foregroundStyle(theme.muted).padding(12)
             }
+            if tableFormat != nil, let failure = table.failure {
+                Text(failure).font(.kit(size: 12)).foregroundStyle(theme.warning).padding(12)
+                Rule()
+            }
             Group {
-                if rendered, let source = preview?.content ?? workspace.fixture.files.first(where: { $0.path == path })?.content {
+                if showsTable {
+                    DelimitedTablePreview(model: table, find: find, lineReveal: workspace.lineReveal(for: pane),
+                                          lineRevealed: finishLineReveal, annotations: previewAnnotations)
+                } else if rendered, let source {
                     MarkdownFileText(workspace: workspace, pane: pane, source: source, cwd: state.selected?.cwd,
                                      annotations: previewAnnotations, find: find)
                 } else if let preview {
@@ -906,6 +933,8 @@ struct FilePane: View {
         Group {
             if let image = entry?.image { imagePane(image) }
             else { textPane }
+        }.task(id: tableInput) {
+            if let tableInput { await table.load(tableInput) }
         }.onChange(of: FileFind.searchedLines(preview?.content, truncated: preview?.truncated == true), initial: true) {
             find?.searchedLines = $1
         }.onChange(of: state.annotationState.evidenceConflict) {

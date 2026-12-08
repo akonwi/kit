@@ -47,6 +47,7 @@ struct ExternalFilePane: View {
     let pane: WorkspacePane
     @State private var loader = ExternalFileLoader()
     @State private var attempt = 0
+    @State private var table = DelimitedTableModel()
 
     private var workspace: WorkspaceState { state.ui.workspace }
     private var location: ViewedFileLocation { if case .localFile = pane { .thisMac } else { .server } }
@@ -62,6 +63,16 @@ struct ExternalFilePane: View {
     private var version: ExternalFileLoader.Version {
         .init(attempt: attempt, activity: workspace.filePreviews.revision)
     }
+    private var tableFormat: DelimitedTable.Format? { DelimitedTable.Format(pane: pane) }
+    private var tableInput: DelimitedTableModel.Input? {
+        guard let tableFormat, case .loaded(let file, nil) = loader.phase, case .text(let source, let truncated) = file.content
+        else { return nil }
+        return .init(source: source, format: tableFormat, truncated: truncated)
+    }
+    private var readsAsTable: Bool {
+        DelimitedTable.Format.headsTable(tableFormat, text: tableInput != nil, firstRead: loader.phase == .loading, failure: table.failure)
+    }
+    private var showsTable: Bool { tableInput != nil && table.failure == nil }
     private struct Request: Equatable {
         let server: String; let session: String; let version: ExternalFileLoader.Version; let active: Bool
     }
@@ -84,9 +95,16 @@ struct ExternalFilePane: View {
                             .font(.kit(size: 12)).foregroundStyle(theme.muted).padding(12)
                         Rule()
                     }
+                    if tableInput != nil, let failure = table.failure {
+                        Text(failure).font(.kit(size: 12)).foregroundStyle(theme.warning).padding(12)
+                        Rule()
+                    }
                     content
                 }
             }
+        }
+        .task(id: tableInput) {
+            if let tableInput { await table.load(tableInput) }
         }
         .task(id: Request(server: state.serverID, session: state.selectedID, version: version, active: active)) {
             let version = version
@@ -115,10 +133,16 @@ struct ExternalFilePane: View {
     private var header: some View {
         HStack(spacing: 12) {
             LocationTag(location: location)
-            Text(loader.phase.file?.path ?? path).font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.muted)
-                .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+            // A table's tab names its file; its header holds what's about the rows.
+            if !readsAsTable {
+                Text(loader.phase.file?.path ?? path).font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.muted)
+                    .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+            }
             Spacer()
-            if loader.reading { KitSpinner() }
+            if loader.reading || showsTable && table.loading { KitSpinner() }
+            if showsTable, let status = table.status {
+                Text(status).font(.kit(size: 11)).foregroundStyle(theme.muted)
+            }
             if pane.isMarkdown { MarkdownModeToggle(workspace: workspace, pane: pane) }
             Button { attempt += 1 } label: { IconView(.arrowClockwise, size: 12) }
                 .buttonStyle(.plain).accessibilityLabel("Refresh file").help("Refresh file")
@@ -141,7 +165,11 @@ struct ExternalFilePane: View {
         case .loaded(let file, _):
             if case .text(let source, let truncated) = file.content {
                 Group {
-                    if pane.isMarkdown && !workspace.showsMarkdownSource(pane) {
+                    if showsTable {
+                        DelimitedTablePreview(model: table, find: workspace.find(for: pane),
+                                              lineReveal: workspace.lineReveal(for: pane),
+                                              lineRevealed: { [workspace, pane] in workspace.finishLineReveal($0, in: pane) })
+                    } else if pane.isMarkdown && !workspace.showsMarkdownSource(pane) {
                         MarkdownFileText(workspace: workspace, pane: pane, source: source, cwd: state.selected?.cwd,
                                          find: workspace.find(for: pane))
                     } else {
