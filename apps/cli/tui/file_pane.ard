@@ -2637,16 +2637,18 @@ impl Pane {
         self.table_error = done.error
         match done.table {
           table => {
+            // A sort of the table this one replaces is moot.
+            self.sorts =+ 1
+            let fitted = &mut List::new<Int>()
+            let numeric = &mut List::new<Bool>()
+            for hint, column in done.hints {
+              fitted.push(tables::fitted_width(hint, table.Cell(-1, column)))
+              numeric.push(hint.Numeric)
+            }
+            self.fitted = fitted.*
+            self.numeric = numeric.*
             if table.Columns != self.widths.size() {
-              let fitted = &mut List::new<Int>()
-              let numeric = &mut List::new<Bool>()
-              for hint, column in done.hints {
-                fitted.push(tables::fitted_width(hint, table.Cell(-1, column)))
-                numeric.push(hint.Numeric)
-              }
-              self.fitted = fitted.*
               self.widths = fitted.*
-              self.numeric = numeric.*
               self.freeze = 0
               self.column = 0
               if self.sort_column >= table.Columns {
@@ -2659,6 +2661,7 @@ impl Pane {
         }
       },
       _ => {
+        self.sorts =+ 1
         self.table = Maybe::new<delimited::Table>()
         self.table_error = ""
         self.arrange([])
@@ -2706,30 +2709,23 @@ impl Pane {
     }
   }
 
-  // The rows a held gutter press, or the open editor, covers, by display
-  // position; first after last for none.
-  private fn picked_rows() tables::Pick {
+  // Whether the row at display position `position`, file row `row`, is
+  // being picked by a held gutter press or commented on in the open
+  // editor. A comment's rows run on in the file; sorted, they show where
+  // they are.
+  private fn picked_row(position: Int, row: Int) Bool {
     match {
-      self.drag_row >= 0 => self.drag_pick(),
+      self.drag_row >= 0 => {
+        let pick = self.drag_pick()
+        position >= pick.first and position <= pick.last
+      },
       _ => {
         match self.editing.current {
           draft => {
-            match self.table {
-              table => {
-                let span = table.RowsIn(draft.start, draft.end)
-                // A comment's rows run on in the file, so they run on
-                // shown unsorted; sorted, they show where they are.
-                let first = self.positions.at(span.First).or(-1)
-                let last = self.positions.at(span.Last).or(-1)
-                match first <= last {
-                  true => tables::Pick{first: first, last: last},
-                  false => tables::Pick{first: last, last: first},
-                }
-              },
-              _ => tables::Pick{first: 0, last: -1},
-            }
+            let span = self.table.or(delimited::Table{}).RowsIn(draft.start, draft.end)
+            row >= span.First and row <= span.Last
           },
-          _ => tables::Pick{first: 0, last: -1},
+          _ => false,
         }
       },
     }
@@ -2790,11 +2786,14 @@ impl Pane {
 
   // The display position a note sits under: its last line's row's, or -1
   // for the header's.
+  // A line past the table's last record, as a cut file has, puts its
+  // note after the rows.
   private fn note_position(end: Int) Int {
     let span = self.table.or(delimited::Table{}).RowsIn(end, end)
-    match span.Last < 0 {
-      true => -1,
-      false => self.positions.at(span.Last).or(-1),
+    match {
+      span.Last < span.First => self.order.size(),
+      span.Last < 0 => -1,
+      _ => self.positions.at(span.Last).or(-1),
     }
   }
 
@@ -2828,8 +2827,8 @@ impl Pane {
     let made = &mut List::new<Item>()
     let none = Maybe::new<sessionbridge::Annotation>()
     mut position = -1
-    while position < self.order.size() {
-      if position >= 0 {
+    while position <= self.order.size() {
+      if position >= 0 and position < self.order.size() {
         made.push(
           Item{
             kind: ItemKind::record,
@@ -3226,10 +3225,9 @@ impl Pane {
     for note in self.notes() {
       annotated = annotated or note.StartLine <= lines.End and note.EndLine >= lines.Start
     }
-    let pick = self.picked_rows()
     let current = position == self.hovered_row
     let background = match {
-      position >= pick.first and position <= pick.last => Maybe::new(colors.surface_hovered),
+      self.picked_row(position, row) => Maybe::new(colors.surface_hovered),
       current => Maybe::new(colors.surface_pressed),
       position % 2 == 1 => Maybe::new(colors.surface),
       _ => Maybe::new<ui::Color>(),

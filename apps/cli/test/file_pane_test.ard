@@ -1406,3 +1406,41 @@ test fn a_frozen_column_stays_as_the_rest_scroll_sideways() Void!Str {
     ],
   )
 }
+
+// A note on orders.csv at rev-1.
+fn table_note(id: Int, start: Int, end: Int, body: Str) sessionbridge::Annotation {
+  sessionbridge::Annotation{
+    ID: Uint64::fit(id),
+    Kind: "file",
+    WorkspaceID: "workspace_a",
+    Path: "orders.csv",
+    FileRevision: "rev-1",
+    StartLine: start,
+    EndLine: end,
+    Body: body,
+  }
+}
+
+test fn notes_sit_under_their_rows_and_past_the_last() Void!Str {
+  let recorded = calls()
+  let notes = [table_note(1, 3, 3, "after four"), table_note(2, 9, 9, "past the end")]
+  let shown = annotated_file(48, 14, "orders.csv", orders, notes, recorded, "")
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  let after = row_with(shown.terminal, "after four")
+  let past = row_with(shown.terminal, "past the end")
+  try testing::assert(
+    after > row_with(shown.terminal, "A-105") and after < row_with(shown.terminal, "A-106"),
+    "a note sits under its row: {strings::Join(&mut rows(shown.terminal), "|\n")}",
+  )
+  try testing::assert(past > row_with(shown.terminal, "A-106"), "a note past the rows follows them")
+  let colors = theme::system()
+  let number = shown.terminal.frame().cell(
+    3,
+    row_with(shown.terminal, "A-105"),
+  ).expect("the noted row's number")
+  testing::assert(
+    same_color(number.style.background, colors.primary),
+    "a noted row's number is filled",
+  )
+}
