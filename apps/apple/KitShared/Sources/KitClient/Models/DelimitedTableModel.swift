@@ -32,6 +32,8 @@ import Observation
     public private(set) var hints: [DelimitedTable.ColumnHint] = []
     /// Why the file doesn't show as a table, which then shows its text.
     public private(set) var failure: String?
+    /// The line, counted from 1, where the file stops parsing.
+    public private(set) var failureLine: Int?
     public private(set) var sort: Sort?
     /// Display position to file-order row.
     public private(set) var order: [Int] = []
@@ -101,6 +103,7 @@ import Observation
             self.sort = sort
             frozenColumns = min(frozenColumns, max(0, table.columnCount - 1))
             failure = nil
+            failureLine = nil
             apply(arrangement)
             Self.release(old)
             if wanted != sort { arrange(wanted) }
@@ -113,6 +116,7 @@ import Observation
             Self.release(old)
             tableID += 1
             failure = Self.message(error, format: input.format)
+            failureLine = error.line
             version += 1
         } catch {
             // Cancelled: a newer load or the view going away owns the state.

@@ -284,6 +284,9 @@ struct FileScreen: View {
     /// Whether the file shows as a table; one that won't parse shows its lines.
     private var showsTable: Bool { tableInput != nil && table.failure == nil && table.table != nil }
 
+    /// Where a CSV or TSV file that won't parse goes wrong.
+    private var failedLine: Int? { tableFormat != nil && table.failure != nil ? table.failureLine : nil }
+
     /// Whether the file's first parse is still under way.
     private var tableParsing: Bool { tableInput != nil && table.failure == nil && table.table == nil }
 
@@ -448,7 +451,7 @@ struct FileScreen: View {
                     // View-only: comments anchor to the session's own files.
                     ScrollViewReader { proxy in
                         FileLines(lines: reader.lines, longest: reader.longest, colored: colored?.revision == file.revision ? colored?.lines : nil,
-                                  wrap: wrapLines || markdown, marked: focus,
+                                  wrap: wrapLines || markdown, marked: focus, flagged: failedLine,
                                   findMarks: marking(.source) ? { findMarks($0) } : { _ in [] },
                                   reveal: findReveal, viewport: viewport,
                                   tap: { _ in }, drag: { _ in }, drop: {}) { _ in EmptyView() }
@@ -464,7 +467,7 @@ struct FileScreen: View {
                     ScrollViewReader { proxy in
                         CommentableFile(file: workspaceFile, lines: reader.lines, longest: reader.longest,
                                         colored: colored?.revision == file.revision ? colored?.lines : nil,
-                                        wrap: wrapLines || markdown, marked: focus,
+                                        wrap: wrapLines || markdown, marked: focus, flagged: failedLine,
                                         findMarks: marking(.source) ? { findMarks($0) } : { _ in [] },
                                         reveal: findReveal, viewport: viewport, annotations: annotations) { anchor, editor in
                             Task {

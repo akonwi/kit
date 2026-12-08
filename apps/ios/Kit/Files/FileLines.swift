@@ -23,6 +23,9 @@ struct FileLines<Below: View>: View {
     let wrap: Bool
     /// The lines to mark, counted from 1.
     var marked: ClosedRange<Int>?
+    /// The line, counted from 1, whose number shows in the warning color,
+    /// such as where a CSV file stops parsing.
+    var flagged: Int?
     /// The lines chosen for a comment, counted from 1.
     var selected: ClosedRange<Int>?
     /// The line the selection handle hangs under, when it can be dragged.
@@ -186,9 +189,10 @@ struct FileLines<Below: View>: View {
 
     private func number(_ index: Int, width: CGFloat) -> some View {
         let isMarked = marked?.contains(index + 1) == true
+        let isFlagged = flagged == index + 1
         return Text("\(index + 1)")
-            .font(.system(size: 11, weight: isMarked ? .semibold : .regular, design: .monospaced))
-            .foregroundStyle(chosen(index) ? Color.white : isMarked ? Theme.accent : Theme.muted)
+            .font(.system(size: 11, weight: isMarked || isFlagged ? .semibold : .regular, design: .monospaced))
+            .foregroundStyle(chosen(index) ? Color.white : isMarked ? Theme.accent : isFlagged ? Theme.warning : Theme.muted)
             .padding(.trailing, 12)
             .frame(width: width, alignment: .trailing)
             .contentShape(Rectangle())

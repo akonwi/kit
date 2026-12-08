@@ -234,11 +234,13 @@ struct DelimitedTableTests {
         await model.load(.init(source: "A,B\n1,\"open\n", format: .csv, truncated: false))
         #expect(model.table == nil)
         #expect(model.failure == "Can’t preview CSV: unclosed quote at line 2.")
+        #expect(model.failureLine == 2)
         #expect(model.status == nil)
         #expect(model.loading == false)
 
         await model.load(.init(source: "A\tB\n1\t2\n", format: .tsv, truncated: false))
         #expect(model.failure == nil)
+        #expect(model.failureLine == nil)
         #expect(model.status == "1 row")
     }
 

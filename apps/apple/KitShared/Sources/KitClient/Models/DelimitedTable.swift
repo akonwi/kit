@@ -38,6 +38,13 @@ public struct DelimitedTable: Sendable {
     public enum Partial: Equatable, Sendable { case bytes, rows, columns, cells, fieldBytes }
     public enum ParseError: Error, Equatable, Sendable {
         case unclosedQuote(line: Int), unexpectedQuote(line: Int), afterQuote(line: Int), bareCarriageReturn(line: Int)
+
+        /// The line, counted from 1, where the file stops parsing.
+        public var line: Int {
+            switch self {
+            case .unclosedQuote(let line), .unexpectedQuote(let line), .afterQuote(let line), .bareCarriageReturn(let line): line
+            }
+        }
     }
 
     public struct Record: Sendable {
