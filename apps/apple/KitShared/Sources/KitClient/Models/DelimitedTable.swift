@@ -276,6 +276,28 @@ public struct DelimitedTable: Sendable {
         }
     }
 
+    /// A value as one line of at most `limit` UTF-16 units, as a grid cell
+    /// shows it: each line break becomes one ↵ and a tab a space, so find
+    /// ranges still line up, and a cut value ends in …
+    public static func oneLine(_ value: String, limit: Int) -> String {
+        // One unit past the limit says whether there's more, without counting the rest.
+        var units = Array(value.utf16.prefix(limit + 1))
+        let cut = units.count > limit
+        if cut { units.removeLast() }
+        guard cut || units.contains(where: { $0 == 9 || $0 == 10 || $0 == 13 }) else { return value }
+        var out = units
+        for index in out.indices {
+            switch out[index] {
+            case 13: out[index] = index + 1 < out.count && out[index + 1] == 10 ? 32 : 0x21B5
+            case 10: out[index] = 0x21B5
+            case 9: out[index] = 32
+            default: break
+            }
+        }
+        if cut, let last = out.last, UTF16.isLeadSurrogate(last) { out.removeLast() }
+        return String(decoding: out, as: UTF16.self) + (cut ? "…" : "")
+    }
+
     private static func worker<T: Sendable>(_ operation: @escaping @Sendable () throws -> T) async throws -> T {
         try Task.checkCancellation()
         let job = Task.detached(priority: .userInitiated) {

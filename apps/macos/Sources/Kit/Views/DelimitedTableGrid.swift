@@ -693,26 +693,8 @@ struct DelimitedTableColors: Equatable {
         table.tableColumns[column].width = min(Self.fittedWidth, max(Self.minimumWidth, ceil(width)))
     }
 
-    /// A value as one line of at most `shownUnits` UTF-16 units: each line
-    /// break becomes one ↵ and a tab a space, so find ranges still line up.
-    static func oneLine(_ value: String) -> String {
-        // One unit past the limit says whether there's more, without counting the rest.
-        var units = Array(value.utf16.prefix(shownUnits + 1))
-        let cut = units.count > shownUnits
-        if cut { units.removeLast() }
-        guard cut || units.contains(where: { $0 == 9 || $0 == 10 || $0 == 13 }) else { return value }
-        var out = units
-        for index in out.indices {
-            switch out[index] {
-            case 13: out[index] = index + 1 < out.count && out[index + 1] == 10 ? 32 : 0x21B5
-            case 10: out[index] = 0x21B5
-            case 9: out[index] = 32
-            default: break
-            }
-        }
-        if cut, let last = out.last, UTF16.isLeadSurrogate(last) { out.removeLast() }
-        return String(decoding: out, as: UTF16.self) + (cut ? "…" : "")
-    }
+    /// A value as a cell shows it, on one line.
+    static func oneLine(_ value: String) -> String { DelimitedTable.oneLine(value, limit: shownUnits) }
 }
 
 /// A menu item that runs a closure. The closure rides in `representedObject`,

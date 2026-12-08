@@ -12,9 +12,14 @@ import SwiftUI
 /// but view-only: no comments. Supported images from either location use
 /// the image viewer instead of the line view.
 ///
+/// A CSV or TSV file shows as a table (`TableGrid`), or as its lines with
+/// the reason when it won't parse. A comment on a row docks its box at the
+/// bottom.
+///
 /// The magnifier, or ⌘F, puts a find bar in the composer's place. It
-/// searches what shows: the lines, or the rendered Markdown's text. Done
-/// brings the composer back and leaves the current match marked.
+/// searches what shows: the lines, the rendered Markdown's text, or the
+/// table's titles and values. Done brings the composer back and leaves the
+/// current match marked.
 struct FileScreen: View {
     let path: String
     /// The lines to bring into view and mark, counted from 1.
@@ -43,6 +48,9 @@ struct FileScreen: View {
     @State private var kept: FindMatch?
     /// In the preview, the index of each top-level block's first piece.
     @State private var previewStarts: [Int] = []
+    /// A CSV or TSV file's table, and what its grid and this screen tell each other.
+    @State private var table = DelimitedTableModel()
+    @State private var tableLink = TableGridLink()
     @Environment(\.scenePhase) private var scenePhase
 
     init(path: String, lines: FileLineRange? = nil, onServer: Bool = false, client: ServerClient, feed: SessionFeed,
@@ -91,8 +99,21 @@ struct FileScreen: View {
                 }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
-                // The comment box takes the keyboard while it's open.
-                if annotations.editor == nil {
+                // The comment box takes the keyboard while it's open: a
+                // table's docks here, as its rows have no room under them.
+                if let editor = tableComment, let file = reader.file {
+                    VStack(spacing: 0) {
+                        Divider().overlay(Theme.border)
+                        DiffCommentEditor(annotations: annotations, anchor: editor.anchor) {
+                            guard let lines = FileComments.lines(editor.anchor, path: file.path) else { return }
+                            Task {
+                                await annotations.save(client: client, session: session,
+                                                       anchor: FileComments.anchor(file, lines: lines),
+                                                       editing: editor.editing, replacing: editor.replacing)
+                            }
+                        }
+                    }
+                } else if annotations.editor == nil {
                     if find.isOpen {
                         FileFindBar(find: find, close: closeFind)
                     } else if !feed.unavailable {
@@ -104,8 +125,12 @@ struct FileScreen: View {
                 }
             }
             // What find searches follows what shows.
-            .task(id: FindSource(revision: reader.text?.revision, preview: showsPreview, open: find.isOpen)) {
+            .task(id: FindSource(revision: reader.text?.revision, preview: showsPreview,
+                                 table: showsTable ? table.version : nil, open: find.isOpen)) {
                 updateFindPieces()
+            }
+            .task(id: tableInput) {
+                if let tableInput { await table.load(tableInput) }
             }
             .task(id: find.isOpen ? find.request : nil) {
                 guard find.isOpen else { return }
@@ -116,6 +141,10 @@ struct FileScreen: View {
             .onChange(of: reader.text?.revision) { kept = nil }
             .onAppear {
                 find.visibleAnchor = { [viewport] in
+                    if find.corpus == .rendered, showsTable, let index = table.findIndex {
+                        let top = tableLink.topPosition + 1
+                        return FindPosition(piece: index.starts.indices.contains(top) ? index.starts[top] : 0, offset: 0)
+                    }
                     if find.corpus == .rendered {
                         return FindPosition(piece: previewStarts.indices.contains(viewport.topBlock)
                                             ? previewStarts[viewport.topBlock] : 0, offset: 0)
@@ -158,6 +187,8 @@ struct FileScreen: View {
     private struct FindSource: Equatable {
         var revision: String?
         var preview: Bool
+        /// The table's version while one shows.
+        var table: Int?
         var open: Bool
     }
 
@@ -181,7 +212,9 @@ struct FileScreen: View {
     private func updateFindPieces() {
         guard find.isOpen, let file = reader.text else { return }
         find.searchedLines = FileFind.searchedLines(file.content, truncated: file.truncated)
-        if showsPreview {
+        if showsTable, let index = table.findIndex {
+            find.setPieces(index.pieces, corpus: .rendered)
+        } else if showsPreview {
             let found = MarkdownFind.pieces(MarkdownContentCache.shared.content(forFile: file.content).blocks)
             previewStarts = found.starts
             find.setPieces(found.pieces, corpus: .rendered)
@@ -206,8 +239,14 @@ struct FileScreen: View {
         FindMarks.marks(in: piece, matches: find.matches, current: find.current, kept: find.isOpen ? nil : kept)
     }
 
-    /// Asks the lines to show the current match; the preview shows it itself.
+    /// Asks the lines or the table to show the current match; the preview
+    /// shows it itself.
     private func revealMatch() {
+        if showsTable, find.corpus == .rendered, let match = find.currentMatch,
+           let cell = table.findIndex?.cell(of: match.piece) {
+            tableLink.show(position: cell.position, column: cell.column, center: true)
+            return
+        }
         guard find.corpus == .source, let match = find.currentMatch,
               reader.lines.indices.contains(match.piece) else { return }
         let line = reader.lines[match.piece]
@@ -218,10 +257,74 @@ struct FileScreen: View {
                             start: characters(match.range.lowerBound), end: characters(match.range.upperBound))
     }
 
-    /// Brings a comment on this file into view, in the source.
+    /// Brings a comment on this file into view: its row in a table, or its
+    /// lines in the source.
     private func reveal(_ note: FileAnnotation) {
+        if showsTable {
+            if let position = table.positions(showing: note.startLine...note.endLine).first {
+                tableLink.show(position: position, column: nil, center: true)
+            }
+            return
+        }
         source = true
         focus = note.startLine...note.startLine
+    }
+
+    // MARK: Table
+
+    private var tableFormat: DelimitedTable.Format? { DelimitedTable.Format(path: path) }
+
+    /// What the table parses: a CSV or TSV file's text, once it's read.
+    private var tableInput: DelimitedTableModel.Input? {
+        guard let tableFormat, let file = reader.text, !file.content.isEmpty else { return nil }
+        return .init(source: file.content, format: tableFormat, truncated: file.truncated)
+    }
+
+    /// Whether the file shows as a table; one that won't parse shows its lines.
+    private var showsTable: Bool { tableInput != nil && table.failure == nil && table.table != nil }
+
+    /// Whether the file's first parse is still under way.
+    private var tableParsing: Bool { tableInput != nil && table.failure == nil && table.table == nil }
+
+    /// The comment being written on this table's rows.
+    private var tableComment: AnnotationState.Editor? {
+        guard showsTable, let editor = annotations.editor, let file = reader.file,
+              FileComments.lines(editor.anchor, path: file.path) != nil else { return nil }
+        return editor
+    }
+
+    /// The source lines of this file's comments.
+    private var tableNotes: [ClosedRange<Int>] {
+        annotations.records.filter { !$0.isDiff && $0.path == path }.map { $0.startLine...max($0.startLine, $0.endLine) }
+    }
+
+    /// Opens the comment box on a row's source lines, for a file in the session's folder.
+    private var commentOnRow: ((ClosedRange<Int>) -> Void)? {
+        guard !onServer, let file = reader.file else { return nil }
+        return { lines in
+            if annotations.editor != nil { annotations.reselectEditor() }
+            annotations.begin(anchor: FileComments.anchor(file, lines: lines))
+        }
+    }
+
+    private var tableView: some View {
+        VStack(spacing: 0) {
+            if let status = table.status {
+                Text(status)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.muted)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("file-table-status")
+            }
+            TableGrid(model: table, tableID: table.tableID, version: table.version, frozen: table.frozenColumns,
+                      find: TableGridFind(searches: find.searches, current: find.current, open: find.isOpen, kept: kept),
+                      marks: marking(.rendered) ? { findMarks($0) } : { _ in [] },
+                      notes: tableNotes, comment: commentOnRow, link: tableLink)
+            if let note = table.partialNote { FileNote(text: note) }
+            if let notice = reader.notice { FileNote(text: notice) }
+        }
     }
 
     // MARK: Header
@@ -258,8 +361,8 @@ struct FileScreen: View {
 
     private var viewMenu: some View {
         Menu {
-            // Markdown's source always wraps.
-            if !markdown {
+            // Markdown's source always wraps, and a table's values don't.
+            if !markdown && !showsTable {
                 Toggle("Wrap lines", systemImage: "text.word.spacing", isOn: $wrapLines)
             }
             Button("Refresh", systemImage: "arrow.clockwise") { Task { await load() } }
@@ -298,8 +401,15 @@ struct FileScreen: View {
                 if let error = reader.error {
                     FileNote(text: "Couldn’t refresh. \(error)", warning: true)
                 }
+                if tableFormat != nil, let failure = table.failure {
+                    FileNote(text: failure, warning: true)
+                }
                 if file.content.isEmpty {
                     ContentUnavailableView("This file is empty", systemImage: "doc")
+                } else if showsTable {
+                    tableView
+                } else if tableParsing {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if markdown && !source {
                     ScrollViewReader { proxy in
                     ScrollView {
