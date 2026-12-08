@@ -43,6 +43,8 @@ struct FileLines<Below: View>: View {
     /// How far the code has scrolled sideways, so the numbers stay put.
     @State private var offset: CGFloat = 0
     @State private var screenWidth: CGFloat = 0
+    /// The scroll view's whole height, which a short file fills from the top.
+    @State private var screenHeight: CGFloat = 0
     /// Where each line drawn ends, for the handle and what it's dragged over.
     @State private var bottoms: [Int: CGFloat] = [:]
 
@@ -59,7 +61,14 @@ struct FileLines<Below: View>: View {
         ScrollViewReader { proxy in
             Group {
                 if let width {
-                    ScrollView([.horizontal, .vertical]) { stack(gutter: gutter, width: width) }
+                    // A short file starts at the top: the scroll view centers
+                    // content shorter than its whole height, bars and all.
+                    ScrollView([.horizontal, .vertical]) {
+                        stack(gutter: gutter, width: width).frame(minHeight: screenHeight, alignment: .top)
+                    }
+                        .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, height in
+                            screenHeight = max(0, height)
+                        }
                         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x + $0.contentInsets.leading } action: { _, x in
                             offset = max(0, x)
                         }
