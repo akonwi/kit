@@ -212,7 +212,26 @@ final class TableGridLayout: UICollectionViewLayout {
     }
 
     private func titleWidth(_ column: Int) -> CGFloat {
-        ceil((title(column) + " ⌄" as NSString).size(withAttributes: [.font: Self.headerFont]).width) + Self.padding * 2
+        ceil(Self.headerText(title(column), sort: nil).size().width) + Self.padding * 2
+    }
+
+    /// A column's title and its menu's mark: a chevron, or the sort's arrow
+    /// in the accent. The mark is a symbol on the title's baseline, as a
+    /// text chevron sits below it.
+    static func headerText(_ title: String, sort: DelimitedTable.Direction?) -> NSAttributedString {
+        let color = UIColor(sort == nil ? Theme.text : Theme.accent)
+        let text = NSMutableAttributedString(string: title + " ", attributes: [.font: headerFont, .foregroundColor: color])
+        let name = switch sort {
+        case .ascending: "arrow.up"
+        case .descending: "arrow.down"
+        case nil: "chevron.down"
+        }
+        let configuration = UIImage.SymbolConfiguration(font: headerFont, scale: .small)
+        if let symbol = UIImage(systemName: name, withConfiguration: configuration)?
+            .withTintColor(color, renderingMode: .alwaysOriginal) {
+            text.append(NSAttributedString(attachment: NSTextAttachment(image: symbol)))
+        }
+        return text
     }
 
     private func relayout() {
@@ -520,13 +539,7 @@ final class TableGridCell: UICollectionViewCell {
     func configureHeader(_ title: String, sort: DelimitedTable.Direction?, edge pinned: Bool, menu: UIMenu) {
         reset(background: Theme.raised)
         inset = (TableGridController.padding, TableGridController.padding)
-        let mark = switch sort {
-        case .ascending: " ↑"
-        case .descending: " ↓"
-        case nil: " ⌄"
-        }
-        label.attributedText = NSAttributedString(string: title + mark, attributes: [
-            .font: TableGridController.headerFont, .foregroundColor: UIColor(sort == nil ? Theme.text : Theme.accent)])
+        label.attributedText = TableGridController.headerText(title, sort: sort)
         rule.isHidden = false
         edge.isHidden = !pinned
         let button = UIButton(type: .system)
