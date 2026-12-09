@@ -304,7 +304,7 @@ func completeMailboxTask(t *testing.T, store *storage.Store, owner, summary stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

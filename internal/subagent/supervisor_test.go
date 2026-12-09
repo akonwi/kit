@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -292,26 +294,32 @@ func TestWaitConversationDoesNotMissCompletionNotification(t *testing.T) {
 	}
 }
 
-func TestSupervisorSchedulesSessionFairFIFOAndSurvivesAdmissionContext(t *testing.T) {
+func TestSupervisorRunsEveryEligibleChildAtOnceInFairFIFOOrder(t *testing.T) {
 	store := openSupervisorStore(t)
 	ownerA := createSupervisorOwner(t, store, "a")
 	ownerB := createSupervisorOwner(t, store, "b")
-	limits := subagent.Limits{GlobalRunning: 1, PerSessionRunning: 1, PerConversationQueue: 8, PerSessionQueue: 8, GlobalQueue: 16}
+	limits := subagent.Limits{PerConversationQueue: 8, PerSessionQueue: 8, GlobalQueue: 16}
 	base := time.Now().Add(-time.Minute)
-	conversationA, a1, err := store.Admit(t.Context(), supervisorAdmission(ownerA, "a1", base), limits)
-	if err != nil {
-		t.Fatal(err)
+	admit := func(owner, agent, message string, offset time.Duration) (subagent.Conversation, subagent.Task) {
+		t.Helper()
+		admission := supervisorAdmission(owner, message, base.Add(offset))
+		admission.Definition.Name = agent
+		conversation, task, err := store.Admit(t.Context(), admission, limits)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return conversation, task
 	}
-	_, a2, err := store.Admit(t.Context(), supervisorAdmission(ownerA, "a2", base.Add(time.Second)), limits)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, b1, err := store.Admit(t.Context(), supervisorAdmission(ownerB, "b1", base.Add(2*time.Second)), limits)
-	if err != nil {
-		t.Fatal(err)
-	}
+	conversationAAlpha, aAlpha := admit(ownerA, "alpha", "a alpha", 0)
+	_, aBeta := admit(ownerA, "beta", "a beta", time.Second)
+	_, aGamma := admit(ownerA, "gamma", "a gamma", 2*time.Second)
+	_, bAlpha := admit(ownerB, "alpha", "b alpha", 3*time.Second)
+	_, bBeta := admit(ownerB, "beta", "b beta", 4*time.Second)
+	_, aAlphaFollowUp := admit(ownerA, "alpha", "a alpha follow-up", 5*time.Second)
+
+	repository := &claimRecordingRepository{Repository: store}
 	factory := newGatedChildFactory()
-	supervisor, err := subagent.NewSupervisor(store, factory, limits, nil)
+	supervisor, err := subagent.NewSupervisor(repository, factory, limits, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,26 +328,43 @@ func TestSupervisorSchedulesSessionFairFIFOAndSurvivesAdmissionContext(t *testin
 		t.Fatal(err)
 	}
 
-	first := waitStarted(t, factory.started)
-	if first != a1.ID {
-		t.Fatalf("first task = %s, want %s", first, a1.ID)
+	// Three children of one parent and five in all run together, held open by
+	// their gates; the follow-up waits behind its conversation's running task.
+	running := []subagent.TaskID{aAlpha.ID, bAlpha.ID, aBeta.ID, bBeta.ID, aGamma.ID}
+	started := make(map[subagent.TaskID]bool)
+	for range running {
+		started[waitStarted(t, factory.started)] = true
 	}
-	live, err := supervisor.LiveEvents(t.Context(), conversationA.ID, "", 0)
+	want := map[subagent.TaskID]bool{aAlpha.ID: true, aBeta.ID: true, aGamma.ID: true, bAlpha.ID: true, bBeta.ID: true}
+	if !maps.Equal(started, want) {
+		t.Fatalf("started children = %v, want %v", started, want)
+	}
+	if claims := repository.claims(); !slices.Equal(claims, running) {
+		t.Fatalf("claim order = %v, want owners alternating %v", claims, running)
+	}
+	for _, taskID := range running {
+		task, err := store.Task(t.Context(), taskID)
+		if err != nil || task.State != subagent.TaskRunning {
+			t.Fatalf("held child %s = %#v, %v", taskID, task, err)
+		}
+	}
+	followUp, err := store.Task(t.Context(), aAlphaFollowUp.ID)
+	if err != nil || followUp.State != subagent.TaskQueued {
+		t.Fatalf("follow-up behind running conversation task = %#v, %v", followUp, err)
+	}
+	live, err := supervisor.LiveEvents(t.Context(), conversationAAlpha.ID, "", 0)
 	if err != nil || len(live.Events) != 1 || live.Events[0].Delta != "working" || live.StreamID == "" {
 		t.Fatalf("live child events = %#v, %v", live, err)
 	}
-	factory.release(a1.ID)
-	second := waitStarted(t, factory.started)
-	if second != b1.ID {
-		t.Fatalf("second task = %s, want fair owner task %s", second, b1.ID)
+
+	factory.release(aAlpha.ID)
+	if next := waitStarted(t, factory.started); next != aAlphaFollowUp.ID {
+		t.Fatalf("next task = %s, want FIFO follow-up %s", next, aAlphaFollowUp.ID)
 	}
-	factory.release(b1.ID)
-	third := waitStarted(t, factory.started)
-	if third != a2.ID {
-		t.Fatalf("third task = %s, want FIFO task %s", third, a2.ID)
+	for _, taskID := range append(running[1:], aAlphaFollowUp.ID) {
+		factory.release(taskID)
 	}
-	factory.release(a2.ID)
-	for _, taskID := range []subagent.TaskID{a1.ID, b1.ID, a2.ID} {
+	for _, taskID := range append(running, aAlphaFollowUp.ID) {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		task, err := supervisor.WaitTask(ctx, taskID)
 		cancel()
@@ -528,7 +553,7 @@ func TestSupervisorReconcilesCancellationBetweenClaimAndWorkerPublication(t *tes
 func TestSupervisorShutdownInterruptsRunningAndLeavesQueuedDurable(t *testing.T) {
 	store := openSupervisorStore(t)
 	owner := createSupervisorOwner(t, store, "shutdown")
-	limits := subagent.Limits{GlobalRunning: 1, PerSessionRunning: 1, PerConversationQueue: 8, PerSessionQueue: 8, GlobalQueue: 16}
+	limits := subagent.Limits{PerConversationQueue: 8, PerSessionQueue: 8, GlobalQueue: 16}
 	factory := newGatedChildFactory()
 	supervisor, err := subagent.NewSupervisor(store, factory, limits, nil)
 	if err != nil {
@@ -636,14 +661,119 @@ func (r *conversationGateRepository) Conversation(ctx context.Context, id subage
 	return conversation, err
 }
 
+func TestSupervisorSettlesRequestsBetweenSchedulingSweeps(t *testing.T) {
+	store := openSupervisorStore(t)
+	owner := createSupervisorOwner(t, store, "sweeps")
+	base := time.Now().Add(-time.Minute)
+	var queued []subagent.TaskID
+	for index, agent := range []string{"alpha", "beta", "gamma"} {
+		admission := supervisorAdmission(owner, agent+" work", base.Add(time.Duration(index)*time.Second))
+		admission.Definition.Name = agent
+		_, task, err := store.Admit(t.Context(), admission, subagent.DefaultLimits())
+		if err != nil {
+			t.Fatal(err)
+		}
+		queued = append(queued, task.ID)
+	}
+	repository := &maintenanceRecordingRepository{Store: store}
+	factory := newGatedChildFactory()
+	supervisor, err := subagent.NewSupervisor(repository, factory, subagent.DefaultLimits(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = supervisor.Shutdown(context.Background()) })
+	if _, err := supervisor.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for range queued {
+		waitStarted(t, factory.started)
+	}
+	// One owner gets one claim per sweep, and request maintenance runs before
+	// every sweep, so no claim directly follows another.
+	events := repository.recorded()
+	var claims []string
+	for index, event := range events {
+		if event == "settle" {
+			continue
+		}
+		claims = append(claims, event)
+		if index == 0 || events[index-1] != "settle" {
+			t.Fatalf("events = %v, want settle before every claim", events)
+		}
+	}
+	want := []string{"claim " + string(queued[0]), "claim " + string(queued[1]), "claim " + string(queued[2])}
+	if !slices.Equal(claims, want) {
+		t.Fatalf("claims = %v, want %v", claims, want)
+	}
+	for _, taskID := range queued {
+		factory.release(taskID)
+	}
+}
+
+// maintenanceRecordingRepository records request settlement and successful
+// claims in the order the scheduler performs them.
+type maintenanceRecordingRepository struct {
+	*storage.Store
+	mu     sync.Mutex
+	events []string
+}
+
+func (r *maintenanceRecordingRepository) SettleSubagentRequests(ctx context.Context, at time.Time, limit int) (int, error) {
+	r.record("settle")
+	return r.Store.SettleSubagentRequests(ctx, at, limit)
+}
+
+func (r *maintenanceRecordingRepository) ClaimNext(ctx context.Context, owner string, at time.Time) (subagent.Claim, error) {
+	claim, err := r.Store.ClaimNext(ctx, owner, at)
+	if err == nil {
+		r.record("claim " + string(claim.Task.ID))
+	}
+	return claim, err
+}
+
+func (r *maintenanceRecordingRepository) record(event string) {
+	r.mu.Lock()
+	r.events = append(r.events, event)
+	r.mu.Unlock()
+}
+
+func (r *maintenanceRecordingRepository) recorded() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.events)
+}
+
+// claimRecordingRepository records the order of successful claims.
+type claimRecordingRepository struct {
+	subagent.Repository
+	mu      sync.Mutex
+	claimed []subagent.TaskID
+}
+
+func (r *claimRecordingRepository) ClaimNext(ctx context.Context, owner string, at time.Time) (subagent.Claim, error) {
+	claim, err := r.Repository.ClaimNext(ctx, owner, at)
+	if err == nil {
+		r.mu.Lock()
+		r.claimed = append(r.claimed, claim.Task.ID)
+		r.mu.Unlock()
+	}
+	return claim, err
+}
+
+func (r *claimRecordingRepository) claims() []subagent.TaskID {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.claimed)
+}
+
 type claimGateRepository struct {
 	subagent.Repository
 	claimed chan subagent.Claim
 	release chan struct{}
 }
 
-func (r *claimGateRepository) ClaimNext(ctx context.Context, owner string, limits subagent.Limits, at time.Time) (subagent.Claim, error) {
-	claim, err := r.Repository.ClaimNext(ctx, owner, limits, at)
+func (r *claimGateRepository) ClaimNext(ctx context.Context, owner string, at time.Time) (subagent.Claim, error) {
+	claim, err := r.Repository.ClaimNext(ctx, owner, at)
 	if err != nil {
 		return claim, err
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -29,21 +30,63 @@ func TestSubagentAdmissionPreservesConversationAndFIFO(t *testing.T) {
 	if secondConversation.QueuedTasks != 2 || secondConversation.State != subagent.ConversationRunning {
 		t.Fatalf("conversation = %#v", secondConversation)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, limits, time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if claim.Task.ID != first.ID || claim.Task.State != subagent.TaskRunning || claim.Conversation.ActiveTaskID != first.ID {
 		t.Fatalf("claim = %#v", claim)
 	}
-	if _, err := store.ClaimNext(t.Context(), owner, limits, time.Now()); !errors.Is(err, subagent.ErrNotFound) {
+	if _, err := store.ClaimNext(t.Context(), owner, time.Now()); !errors.Is(err, subagent.ErrNotFound) {
 		t.Fatalf("second claim error = %v, want no eligible task", err)
+	}
+}
+
+func TestClaimNextClaimsEveryConversationWithoutARunningTask(t *testing.T) {
+	store, owner := newSubagentStore(t)
+	limits := subagent.DefaultLimits()
+	base := time.Now().Add(-time.Minute)
+	var queued []subagent.TaskID
+	for index, agent := range []string{"alpha", "beta", "gamma", "delta", "epsilon"} {
+		admission := testAdmission(owner, agent+" work")
+		admission.Definition.Name = agent
+		admission.Now = base.Add(time.Duration(index) * time.Second)
+		_, task, err := store.Admit(t.Context(), admission, limits)
+		if err != nil {
+			t.Fatal(err)
+		}
+		queued = append(queued, task.ID)
+	}
+	followUp := testAdmission(owner, "alpha follow-up")
+	followUp.Definition.Name = "alpha"
+	followUp.Now = base.Add(10 * time.Second)
+	_, followUpTask, err := store.Admit(t.Context(), followUp, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var claimed []subagent.TaskID
+	for range queued {
+		claim, err := store.ClaimNext(t.Context(), owner, time.Now())
+		if err != nil {
+			t.Fatalf("claim %d: %v", len(claimed)+1, err)
+		}
+		claimed = append(claimed, claim.Task.ID)
+	}
+	if !slices.Equal(claimed, queued) {
+		t.Fatalf("claimed = %v, want every conversation's first task %v", claimed, queued)
+	}
+	if _, err := store.ClaimNext(t.Context(), owner, time.Now()); !errors.Is(err, subagent.ErrNotFound) {
+		t.Fatalf("follow-up claim error = %v, want it held behind its conversation's running task", err)
+	}
+	task, err := store.Task(t.Context(), followUpTask.ID)
+	if err != nil || task.State != subagent.TaskQueued {
+		t.Fatalf("follow-up = %#v, %v", task, err)
 	}
 }
 
 func TestSubagentQueueBoundsAreAtomic(t *testing.T) {
 	store, owner := newSubagentStore(t)
-	limits := subagent.Limits{GlobalRunning: 1, PerSessionRunning: 1, PerConversationQueue: 1, PerSessionQueue: 1, GlobalQueue: 1}
+	limits := subagent.Limits{PerConversationQueue: 1, PerSessionQueue: 1, GlobalQueue: 1}
 	conversation, first, err := store.Admit(t.Context(), testAdmission(owner, "first"), limits)
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +136,7 @@ func TestSubagentConcurrentClaimHasExactlyOneWinner(t *testing.T) {
 	for range 8 {
 		go func() {
 			defer wg.Done()
-			claim, err := store.ClaimNext(context.Background(), owner, subagent.DefaultLimits(), time.Now())
+			claim, err := store.ClaimNext(context.Background(), owner, time.Now())
 			if err != nil {
 				errs <- err
 				return
@@ -124,7 +167,7 @@ func TestSubagentCompletionAndMailboxAreAtomicAndIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +217,7 @@ func TestPendingMailboxOwnersExcludeArchivedSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +247,7 @@ func TestSubagentCancellationAndDismissal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.ID != first.ID {
 		t.Fatalf("claim = %#v, %v", claim, err)
 	}
@@ -267,7 +310,7 @@ func TestWorkingSessionsReportOwnersWithQueuedOrRunningTasks(t *testing.T) {
 	if owners := working(); len(owners) != 1 || owners[0] != owner {
 		t.Fatalf("owners with a queued task = %v, want [%s]", owners, owner)
 	}
-	if _, err := store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now()); err != nil {
+	if _, err := store.ClaimNext(t.Context(), owner, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if owners := working(); len(owners) != 1 || owners[0] != owner {
@@ -291,7 +334,7 @@ func TestSubagentRecoveryInterruptsRunningAndPreservesQueued(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.ID != first.ID {
 		t.Fatalf("claim = %#v, %v", claim, err)
 	}
@@ -307,7 +350,7 @@ func TestSubagentRecoveryInterruptsRunningAndPreservesQueued(t *testing.T) {
 	if err != nil || len(pending) != 1 || pending[0].State != subagent.TaskInterrupted {
 		t.Fatalf("mailbox = %#v, %v", pending, err)
 	}
-	next, err := store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+	next, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || next.Task.ID != second.ID || next.Conversation.ID != conversation.ID {
 		t.Fatalf("next claim = %#v, %v", next, err)
 	}
@@ -323,7 +366,7 @@ func TestSessionArchiveTransactionallyTombstonesOwnedSubagents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.ID != first.ID {
 		t.Fatalf("claim = %#v, %v", claim, err)
 	}
@@ -442,7 +485,7 @@ func TestPlainSubagentPostReplaysWithoutRequestOrParentResult(t *testing.T) {
 	if _, _, err := store.Admit(t.Context(), args, limits); !errors.Is(err, subagent.ErrConflict) {
 		t.Fatalf("conflicting replay = %v", err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, limits, time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.Post == nil || claim.Task.Post.InReplyTo != args.Post.InReplyTo {
 		t.Fatalf("claim = %#v, %v", claim, err)
 	}

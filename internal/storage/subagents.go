@@ -324,13 +324,12 @@ func (s *Store) WorkingSessions(ctx context.Context) ([]string, error) {
 	return owners, rows.Err()
 }
 
-// ClaimNext transactionally claims the oldest eligible task for one owner.
-func (s *Store) ClaimNext(ctx context.Context, ownerSessionID string, limits subagent.Limits, startedAt time.Time) (subagent.Claim, error) {
+// ClaimNext transactionally claims the oldest eligible task for one owner. A
+// task is eligible when no other task of its conversation is running; no
+// count of running tasks limits a claim.
+func (s *Store) ClaimNext(ctx context.Context, ownerSessionID string, startedAt time.Time) (subagent.Claim, error) {
 	if s == nil || s.db == nil {
 		return subagent.Claim{}, fmt.Errorf("store is closed")
-	}
-	if err := limits.Validate(); err != nil {
-		return subagent.Claim{}, err
 	}
 	startedAt = startedAt.UTC()
 	if startedAt.IsZero() {
@@ -341,19 +340,6 @@ func (s *Store) ClaimNext(ctx context.Context, ownerSessionID string, limits sub
 		return subagent.Claim{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var globalRunning, sessionRunning int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM subagent_tasks WHERE state = 'running'`).Scan(&globalRunning); err != nil {
-		return subagent.Claim{}, err
-	}
-	if globalRunning >= limits.GlobalRunning {
-		return subagent.Claim{}, subagent.ErrNotFound
-	}
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM subagent_tasks WHERE owner_session_id = ? AND state = 'running'`, ownerSessionID).Scan(&sessionRunning); err != nil {
-		return subagent.Claim{}, err
-	}
-	if sessionRunning >= limits.PerSessionRunning {
-		return subagent.Claim{}, subagent.ErrNotFound
-	}
 	var taskID string
 	if err := tx.QueryRowContext(ctx, `
 		SELECT t.id

@@ -4,7 +4,8 @@
 
 Accepted. Autonomous turn chains are governed by
 [ADR 0040](0040-do-not-limit-autonomous-turn-chains.md). Kit has no browser
-client ([ADR 0083](0083-remove-the-browser-client.md)).
+client ([ADR 0083](0083-remove-the-browser-client.md)). Subagent execution
+is not capped ([ADR 0086](0086-do-not-cap-running-subagents.md)).
 
 ## Context
 

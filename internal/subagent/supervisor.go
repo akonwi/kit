@@ -316,105 +316,109 @@ func (s *Supervisor) scheduleLoop() {
 				}
 			}
 		}
-		s.schedule()
+		if s.schedule() {
+			s.Wake()
+		}
 	}
 }
 
-func (s *Supervisor) schedule() {
-	for {
-		s.mu.Lock()
-		if s.closed || len(s.running) >= s.limits.GlobalRunning {
-			s.mu.Unlock()
-			return
-		}
-		cursor := s.cursor
+// schedule makes one fair sweep: it claims at most one eligible task for each
+// owner with queued work, in rotation after the owner last claimed for, and
+// reports whether it claimed any. Running children are not counted: a task is
+// eligible whenever its conversation has no running task. The schedule loop
+// sweeps again after a productive sweep, running request maintenance between
+// sweeps, so admissions arriving during a long drain cannot hold the loop in
+// one call. A finishing worker wakes the loop for its conversation's next task.
+func (s *Supervisor) schedule() bool {
+	s.mu.Lock()
+	if s.closed {
 		s.mu.Unlock()
+		return false
+	}
+	cursor := s.cursor
+	s.mu.Unlock()
 
-		owners, err := s.repository.QueuedSessions(s.ctx)
-		if err != nil || len(owners) == 0 {
-			return
+	owners, err := s.repository.QueuedSessions(s.ctx)
+	if err != nil || len(owners) == 0 {
+		return false
+	}
+	owners = rotateOwners(owners, cursor)
+	claimed := false
+	for _, owner := range owners {
+		s.mu.Lock()
+		if s.closed {
+			s.mu.Unlock()
+			return false
 		}
-		owners = rotateOwners(owners, cursor)
-		claimed := false
-		for _, owner := range owners {
-			s.mu.Lock()
-			if s.closed || len(s.running) >= s.limits.GlobalRunning {
-				s.mu.Unlock()
-				return
-			}
-			_, deleting := s.deletingOwners[owner]
-			s.mu.Unlock()
-			if deleting {
-				continue
-			}
-			// Cover the durable claim-to-worker-registration window. Owner deletion
-			// must not pass its admission check while a task can be claimed but has
-			// not yet entered the running map.
-			if err := s.beginOwnerOperation(owner); err != nil {
-				continue
-			}
-			transitionMu := s.retainOwnerTransitionLock(owner)
-			transitionMu.mu.Lock()
-			claim, err := s.repository.ClaimNext(s.ctx, owner, s.limits, time.Now().UTC())
-			if errors.Is(err, ErrNotFound) || errors.Is(err, ErrConflict) {
-				transitionMu.mu.Unlock()
-				s.releaseOwnerTransitionLock(owner, transitionMu)
-				s.endOwnerOperation(owner)
-				continue
-			}
-			if err != nil {
-				transitionMu.mu.Unlock()
-				s.releaseOwnerTransitionLock(owner, transitionMu)
-				s.endOwnerOperation(owner)
-				return
-			}
-			workerContext, cancel := context.WithCancelCause(s.ctx)
-			owned := &worker{claim: claim, ctx: workerContext, cancel: cancel}
-			owned.generation.Store(claim.Task.CancellationGeneration)
-			s.mu.Lock()
-			if s.closed {
-				s.mu.Unlock()
-				transitionMu.mu.Unlock()
-				s.releaseOwnerTransitionLock(owner, transitionMu)
-				cancel(errSupervisorStop)
-				s.endOwnerOperation(owner)
-				_, _ = s.repository.Cancel(context.Background(), claim.Task.ID, claim.Task.CancellationGeneration, "supervisor stopped", time.Now().UTC())
-				return
-			}
-			conversationMu := s.retainConversationLockLocked(claim.Task.ConversationID)
-			owned.conversationMu = conversationMu
-			s.running[claim.Task.ID] = owned
-			if streamID, streamErr := identifier.New("substream_"); streamErr == nil {
-				s.liveClock++
-				s.live[claim.Task.ConversationID] = &liveEventJournal{streamID: streamID, next: 1, updated: s.liveClock}
-			}
-			s.cursor = owner
-			s.workerWG.Add(1)
-			s.signalChangedLocked()
-			s.mu.Unlock()
+		_, deleting := s.deletingOwners[owner]
+		s.mu.Unlock()
+		if deleting {
+			continue
+		}
+		// Cover the durable claim-to-worker-registration window. Owner deletion
+		// must not pass its admission check while a task can be claimed but has
+		// not yet entered the running map.
+		if err := s.beginOwnerOperation(owner); err != nil {
+			continue
+		}
+		transitionMu := s.retainOwnerTransitionLock(owner)
+		transitionMu.mu.Lock()
+		claim, err := s.repository.ClaimNext(s.ctx, owner, time.Now().UTC())
+		if errors.Is(err, ErrNotFound) || errors.Is(err, ErrConflict) {
 			transitionMu.mu.Unlock()
 			s.releaseOwnerTransitionLock(owner, transitionMu)
 			s.endOwnerOperation(owner)
-			s.emitChanged(owner, claim.Task.ConversationID, claim.Task.ID)
-			// Cancellation or dismissal can commit after the claim but before the
-			// worker is published. Reconcile authoritative state now that later
-			// operations can find the worker in the running map.
-			if current, stateErr := s.repository.Task(context.Background(), claim.Task.ID); stateErr == nil {
-				owned.advanceGeneration(current.CancellationGeneration)
-				if TerminalTask(current.State) {
-					owned.cancel(errConversationGone)
-				} else if current.CancellationGeneration != claim.Task.CancellationGeneration {
-					owned.cancel(errTaskCanceled)
-				}
+			continue
+		}
+		if err != nil {
+			transitionMu.mu.Unlock()
+			s.releaseOwnerTransitionLock(owner, transitionMu)
+			s.endOwnerOperation(owner)
+			return claimed
+		}
+		workerContext, cancel := context.WithCancelCause(s.ctx)
+		owned := &worker{claim: claim, ctx: workerContext, cancel: cancel}
+		owned.generation.Store(claim.Task.CancellationGeneration)
+		s.mu.Lock()
+		if s.closed {
+			s.mu.Unlock()
+			transitionMu.mu.Unlock()
+			s.releaseOwnerTransitionLock(owner, transitionMu)
+			cancel(errSupervisorStop)
+			s.endOwnerOperation(owner)
+			_, _ = s.repository.Cancel(context.Background(), claim.Task.ID, claim.Task.CancellationGeneration, "supervisor stopped", time.Now().UTC())
+			return false
+		}
+		conversationMu := s.retainConversationLockLocked(claim.Task.ConversationID)
+		owned.conversationMu = conversationMu
+		s.running[claim.Task.ID] = owned
+		if streamID, streamErr := identifier.New("substream_"); streamErr == nil {
+			s.liveClock++
+			s.live[claim.Task.ConversationID] = &liveEventJournal{streamID: streamID, next: 1, updated: s.liveClock}
+		}
+		s.cursor = owner
+		s.workerWG.Add(1)
+		s.signalChangedLocked()
+		s.mu.Unlock()
+		transitionMu.mu.Unlock()
+		s.releaseOwnerTransitionLock(owner, transitionMu)
+		s.endOwnerOperation(owner)
+		s.emitChanged(owner, claim.Task.ConversationID, claim.Task.ID)
+		// Cancellation or dismissal can commit after the claim but before the
+		// worker is published. Reconcile authoritative state now that later
+		// operations can find the worker in the running map.
+		if current, stateErr := s.repository.Task(context.Background(), claim.Task.ID); stateErr == nil {
+			owned.advanceGeneration(current.CancellationGeneration)
+			if TerminalTask(current.State) {
+				owned.cancel(errConversationGone)
+			} else if current.CancellationGeneration != claim.Task.CancellationGeneration {
+				owned.cancel(errTaskCanceled)
 			}
-			go s.execute(owned)
-			claimed = true
-			break
 		}
-		if !claimed {
-			return
-		}
+		go s.execute(owned)
+		claimed = true
 	}
+	return claimed
 }
 
 func rotateOwners(owners []string, cursor string) []string {

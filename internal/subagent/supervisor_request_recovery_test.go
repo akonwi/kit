@@ -26,7 +26,7 @@ func TestSupervisorAdmitsPendingInboxAfterStoreReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.ID != parentTask.ID {
 		t.Fatalf("initial claim = %#v, %v", claim, err)
 	}
@@ -148,7 +148,7 @@ func TestDismissingRunningRequestInboxSettlesParentFailure(t *testing.T) {
 func TestSupervisorRetriesRequestInboxAfterQueueCapacityOpens(t *testing.T) {
 	store := openSupervisorStore(t)
 	owner := createSupervisorOwner(t, store, "request-capacity")
-	limits := subagent.Limits{GlobalRunning: 1, PerSessionRunning: 1, PerConversationQueue: 1, PerSessionQueue: 1, GlobalQueue: 1}
+	limits := subagent.Limits{PerConversationQueue: 1, PerSessionQueue: 1, GlobalQueue: 1}
 	factory := newGatedChildFactory()
 	supervisor, err := subagent.NewSupervisor(store, factory, limits, nil)
 	if err != nil {

@@ -102,7 +102,7 @@ func TestInterruptedInboxTaskLeavesRequestOpenUntilExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.ID != inbox.ID {
 		t.Fatalf("claimed inbox = %#v, %v", claim, err)
 	}

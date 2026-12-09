@@ -12,7 +12,6 @@ import (
 
 func requestQueueLimits() subagent.Limits {
 	return subagent.Limits{
-		GlobalRunning: 1, PerSessionRunning: 1,
 		PerConversationQueue: 1, PerSessionQueue: 2, GlobalQueue: 2,
 	}
 }
@@ -42,7 +41,7 @@ func TestFullRecipientQueueRetainsRequestUntilCapacityOpens(t *testing.T) {
 	if err != nil || pending.State != subagent.RequestOpen {
 		t.Fatalf("request retained while full = %#v, %v", pending, err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, limits, time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.ID != parentTask.ID {
 		t.Fatalf("claim original work = %#v, %v", claim, err)
 	}
@@ -90,7 +89,7 @@ func TestFullRecipientDoesNotBlockAnotherRecipientsRequest(t *testing.T) {
 	if _, err := store.AdmitPendingSubagentDelivery(t.Context(), owner, limits); !errors.Is(err, subagent.ErrNotFound) {
 		t.Fatalf("first request while still full = %v", err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, limits, time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.ID != fullTask.ID {
 		t.Fatalf("claim full recipient work = %#v, %v", claim, err)
 	}
@@ -122,7 +121,7 @@ func TestReturnReplyWaitsForSenderQueueCapacity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimNext(t.Context(), owner, limits, time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.ID != recipientParent.ID {
 		t.Fatalf("claim recipient parent work = %#v, %v", claim, err)
 	}
@@ -136,7 +135,7 @@ func TestReturnReplyWaitsForSenderQueueCapacity(t *testing.T) {
 	if err != nil || inbox.RequestID != request.ID || inbox.Origin != subagent.TaskOriginRequest {
 		t.Fatalf("recipient inbox = %#v, %v", inbox, err)
 	}
-	claim, err = store.ClaimNext(t.Context(), owner, limits, time.Now())
+	claim, err = store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.ID != senderParent.ID {
 		t.Fatalf("claim sender parent work = %#v, %v", claim, err)
 	}
@@ -152,7 +151,7 @@ func TestReturnReplyWaitsForSenderQueueCapacity(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	claim, err = store.ClaimNext(t.Context(), owner, limits, time.Now())
+	claim, err = store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.ID != inbox.ID {
 		t.Fatalf("recipient learns the receipt from inbox = %#v, %v", claim, err)
 	}
@@ -172,7 +171,7 @@ func TestReturnReplyWaitsForSenderQueueCapacity(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	claim, err = store.ClaimNext(t.Context(), owner, limits, time.Now())
+	claim, err = store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil || claim.Task.ID != queuedSender.ID {
 		t.Fatalf("claim sender queued work = %#v, %v", claim, err)
 	}
@@ -274,7 +273,7 @@ func TestRequestExpiresWhileRecipientQueueIsFull(t *testing.T) {
 	if settled, err := store.SettleSubagentRequests(t.Context(), deadline.Add(time.Second), 8); err != nil || settled != 1 {
 		t.Fatalf("expiration while blocked = %d, %v", settled, err)
 	}
-	if _, err := store.ClaimNext(t.Context(), owner, limits, time.Now()); err != nil {
+	if _, err := store.ClaimNext(t.Context(), owner, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.AdmitPendingSubagentDelivery(t.Context(), owner, limits); !errors.Is(err, subagent.ErrNotFound) {
@@ -296,7 +295,6 @@ func TestPerSessionAndGlobalQueueBoundsIndependentlyDeferRequests(t *testing.T) 
 		t.Fatal(err)
 	}
 	limits := subagent.Limits{
-		GlobalRunning: 1, PerSessionRunning: 1,
 		PerConversationQueue: 2, PerSessionQueue: 2, GlobalQueue: 3,
 	}
 	first, firstTask, err := store.Admit(t.Context(), testAdmission(firstOwner, "first parent work"), limits)
@@ -332,7 +330,7 @@ func TestPerSessionAndGlobalQueueBoundsIndependentlyDeferRequests(t *testing.T) 
 	if _, err := store.AdmitPendingSubagentDelivery(t.Context(), secondOwner, limits); !errors.Is(err, subagent.ErrNotFound) {
 		t.Fatalf("global-bound request admission = %v", err)
 	}
-	claim, err := store.ClaimNext(t.Context(), firstOwner, limits, time.Now())
+	claim, err := store.ClaimNext(t.Context(), firstOwner, time.Now())
 	if err != nil || claim.Task.ID != firstTask.ID {
 		t.Fatalf("first owner claim = %#v, %v", claim, err)
 	}
@@ -349,7 +347,7 @@ func TestPerSessionAndGlobalQueueBoundsIndependentlyDeferRequests(t *testing.T) 
 	}); err != nil {
 		t.Fatal(err)
 	}
-	claim, err = store.ClaimNext(t.Context(), secondOwner, limits, time.Now())
+	claim, err = store.ClaimNext(t.Context(), secondOwner, time.Now())
 	if err != nil || claim.Task.ID != secondTask.ID {
 		t.Fatalf("second owner claim = %#v, %v", claim, err)
 	}

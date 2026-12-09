@@ -116,7 +116,7 @@ func TestSubagentRequestDeliveryUsesChildQueueWithoutParentMailbox(t *testing.T)
 		t.Fatalf("return delivery = %#v, %v", outgoing, err)
 	}
 	// The ordinary child task ahead of it must settle before the inbox task can run.
-	claim, err := store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+	claim, err := store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestSubagentRequestDeliveryUsesChildQueueWithoutParentMailbox(t *testing.T)
 		t.Fatal(err)
 	}
 	// Mark the earlier parent task in the other conversation complete too.
-	claim, err = store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+	claim, err = store.ClaimNext(t.Context(), owner, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestSubagentRequestDeliveryUsesChildQueueWithoutParentMailbox(t *testing.T)
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
-		claim, err = store.ClaimNext(t.Context(), owner, subagent.DefaultLimits(), time.Now())
+		claim, err = store.ClaimNext(t.Context(), owner, time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}

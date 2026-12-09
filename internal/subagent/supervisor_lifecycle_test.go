@@ -359,8 +359,8 @@ type reconcileGateRepository struct {
 
 func (r *reconcileGateRepository) open() { r.releaseOnce.Do(func() { close(r.release) }) }
 
-func (r *reconcileGateRepository) ClaimNext(ctx context.Context, owner string, limits subagent.Limits, at time.Time) (subagent.Claim, error) {
-	claim, err := r.Repository.ClaimNext(ctx, owner, limits, at)
+func (r *reconcileGateRepository) ClaimNext(ctx context.Context, owner string, at time.Time) (subagent.Claim, error) {
+	claim, err := r.Repository.ClaimNext(ctx, owner, at)
 	if err == nil {
 		r.armed.Store(true)
 	}

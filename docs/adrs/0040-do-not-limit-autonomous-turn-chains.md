@@ -6,7 +6,9 @@ Accepted. Amends [ADR 0001](0001-native-go-architecture.md),
 [ADR 0014](0014-route-durable-peer-session-queries.md), and
 [ADR 0030](0030-route-explicit-subagent-requests-and-replies.md). Amended by
 [ADR 0080](0080-exchange-plain-messages-between-peer-sessions.md), which
-supersedes ADR 0014.
+supersedes ADR 0014, and by
+[ADR 0086](0086-do-not-cap-running-subagents.md), which removes subagent
+execution limits.
 
 ## Context
 

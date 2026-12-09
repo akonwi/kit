@@ -3,7 +3,8 @@
 ## Status
 
 Accepted. Autonomous turn chains are governed by
-[ADR 0040](0040-do-not-limit-autonomous-turn-chains.md).
+[ADR 0040](0040-do-not-limit-autonomous-turn-chains.md). Subagent execution
+is not capped ([ADR 0086](0086-do-not-cap-running-subagents.md)).
 
 ## Context
 

@@ -100,7 +100,9 @@ type Repository interface {
 	// WorkingSessions returns the owners of non-dismissed conversations with
 	// a queued or running task.
 	WorkingSessions(context.Context) ([]string, error)
-	ClaimNext(context.Context, string, Limits, time.Time) (Claim, error)
+	// ClaimNext claims the oldest queued task of the owner whose conversation
+	// has no running task.
+	ClaimNext(context.Context, string, time.Time) (Claim, error)
 	MarkConversationInitialized(context.Context, ConversationID, time.Time) error
 	ConfigureConversation(context.Context, ConversationID, uint64, Configuration, bool, time.Time) (Conversation, error)
 	BindChildTurn(context.Context, TaskID, uint64, string) (Task, error)

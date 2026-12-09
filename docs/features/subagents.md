@@ -103,10 +103,14 @@ and child `subagent_inspect`/`subagent_inbox` still handle tracked receipts.
 
 ## Scheduling and recovery
 
-Kit runs one daemon-wide scheduler with fixed bounded global, per-session, and
-queue limits. It preserves FIFO within each conversation and rotates among
-parent sessions with eligible work. One conversation never runs more than one
-task at a time.
+Kit runs one daemon-wide scheduler. It does not limit how many children run
+at once, per parent session or across the server
+([ADR 0086](../adrs/0086-do-not-cap-running-subagents.md)). One conversation
+never runs more than one task at a time and runs its queued tasks in FIFO
+order; a task starts as soon as its conversation has no running task. Queued
+tasks are bounded per conversation, per parent session, and across the server.
+When several parent sessions have work, the scheduler starts it in rotation
+among them.
 
 Client detachment does not cancel child work. During daemon shutdown or startup
 recovery, running tasks become `interrupted`; queued tasks remain queued and are
