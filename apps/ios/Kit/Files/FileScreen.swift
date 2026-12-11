@@ -8,9 +8,9 @@ import SwiftUI
 /// tap on a line number starts a comment; a Markdown file shows rendered,
 /// with its source one tap away.
 ///
-/// A file elsewhere on the session's server (ADR 0050) shows the same way
-/// but view-only: no comments. Supported images from either location use
-/// the image viewer instead of the line view.
+/// A file elsewhere on the session's server (ADR 0050) shows the same way,
+/// and its lines take comments by its absolute path (ADR 0087). Supported
+/// images from either location use the image viewer instead of the line view.
 ///
 /// A CSV or TSV file shows as a table (`TableGrid`), or as its lines with
 /// the reason when it won't parse. A comment on a row docks its box at the
@@ -101,7 +101,7 @@ struct FileScreen: View {
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 // The comment box takes the keyboard while it's open: a
                 // table's docks here, as its rows have no room under them.
-                if let editor = tableComment, let file = reader.file {
+                if let editor = tableComment, let file = reader.commentable {
                     VStack(spacing: 0) {
                         Divider().overlay(Theme.border)
                         DiffCommentEditor(annotations: annotations, anchor: editor.anchor) {
@@ -118,7 +118,7 @@ struct FileScreen: View {
                         FileFindBar(find: find, close: closeFind)
                     } else if !feed.unavailable {
                         ComposerBar(composer: composer, actions: actions, interactions: interactions, feed: feed,
-                                    revealComment: reveal, revealable: { !onServer && !$0.isDiff && $0.path == path },
+                                    revealComment: reveal, revealable: { !$0.isDiff && $0.path == commentPath },
                                     focusesEmptySession: false) {
                             feed.reconnect()
                         }
@@ -159,7 +159,7 @@ struct FileScreen: View {
             .onDisappear { reader.releaseVideo() }
             // Whether comments' lines changed is known when they're read.
             .task(id: reader.text?.revision) {
-                guard reader.file != nil, !onServer else { return }
+                guard reader.commentable != nil else { return }
                 try? await annotations.refresh(client: client, session: session)
             }
             // Read again when a turn ends, since the agent may have changed it.
@@ -294,25 +294,29 @@ struct FileScreen: View {
 
     /// The comment being written on this table's rows.
     private var tableComment: AnnotationState.Editor? {
-        guard showsTable, let editor = annotations.editor, let file = reader.file,
+        guard showsTable, let editor = annotations.editor, let file = reader.commentable,
               FileComments.lines(editor.anchor, path: file.path) != nil else { return nil }
         return editor
     }
 
     /// The source lines the comment being written on this table is on.
     private var tableCommentLines: ClosedRange<Int>? {
-        guard let editor = tableComment, let file = reader.file else { return nil }
+        guard let editor = tableComment, let file = reader.commentable else { return nil }
         return FileComments.lines(editor.anchor, path: file.path)
     }
 
+    /// The path this file's comments name: its workspace path, or the
+    /// absolute path the server read for a file elsewhere.
+    private var commentPath: String { reader.commentable?.path ?? reader.readPath ?? path }
+
     /// The source lines of this file's comments.
     private var tableNotes: [ClosedRange<Int>] {
-        annotations.records.filter { !$0.isDiff && $0.path == path }.map { $0.startLine...max($0.startLine, $0.endLine) }
+        annotations.records.filter { !$0.isDiff && $0.path == commentPath }.map { $0.startLine...max($0.startLine, $0.endLine) }
     }
 
-    /// Opens the comment box on a row's source lines, for a file in the session's folder.
+    /// Opens the comment box on a row's source lines, for a file as read with a revision.
     private var commentOnRow: ((ClosedRange<Int>) -> Void)? {
-        guard !onServer, let file = reader.file else { return nil }
+        guard let file = reader.commentable else { return nil }
         return { lines in
             guard !annotations.pending else { return }
             if annotations.editor != nil { annotations.reselectEditor() }
@@ -457,8 +461,9 @@ struct FileScreen: View {
                     .refreshable { await load() }
                     .accessibilityIdentifier("file-preview")
                     }
-                } else if onServer || reader.file == nil {
-                    // View-only: comments anchor to the session's own files.
+                } else if reader.commentable == nil {
+                    // Without a revision, as for a copy that changed while it
+                    // loaded, there's nothing to anchor comments to.
                     ScrollViewReader { proxy in
                         FileLines(lines: reader.lines, longest: reader.longest, colored: colored?.revision == file.revision ? colored?.lines : nil,
                                   wrap: wrapLines || markdown, marked: focus, flagged: failedLine,
@@ -473,9 +478,9 @@ struct FileScreen: View {
                         .accessibilityIdentifier("file-lines")
                     }
                     if let notice = reader.notice { FileNote(text: notice) }
-                } else if let workspaceFile = reader.file {
+                } else if let commentable = reader.commentable {
                     ScrollViewReader { proxy in
-                        CommentableFile(file: workspaceFile, lines: reader.lines, longest: reader.longest,
+                        CommentableFile(file: commentable, lines: reader.lines, longest: reader.longest,
                                         colored: colored?.revision == file.revision ? colored?.lines : nil,
                                         wrap: wrapLines || markdown, marked: focus, flagged: failedLine,
                                         findMarks: marking(.source) ? { findMarks($0) } : { _ in [] },
@@ -663,7 +668,7 @@ private struct FileNote: View {
 
 /// A file to show over the session, and the lines to bring into view: one
 /// in the session's folder, by its path there, or one elsewhere on the
-/// session's server, by its absolute or `~/` path, which shows view-only.
+/// session's server, by its absolute or `~/` path.
 struct OpenedFile: Hashable, Identifiable {
     let path: String
     var lines: FileLineRange?

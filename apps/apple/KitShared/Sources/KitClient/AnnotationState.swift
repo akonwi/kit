@@ -32,7 +32,7 @@ import Observation
         stageReselection()
     }
     private func stageReselection() {
-        guard let editor, let path = editor.anchor.workspaceFile?.path ?? editor.anchor.workingTreeDiff?.path else { return }
+        guard let editor, let path = editor.anchor.workspaceFile?.path ?? editor.anchor.hostFile?.path ?? editor.anchor.workingTreeDiff?.path else { return }
         selectionDraft = SelectionDraft(body: draft, replacing: acknowledgedCreation?.id ?? editor.editing ?? editor.replacing, path: path)
         self.editor = nil
     }

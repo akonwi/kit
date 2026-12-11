@@ -36,7 +36,7 @@ view of a session on this home's server. `kit attach SERVER --session ID
 | --- | --- | --- |
 | `diff` | the Diff view | `--annotation N` reveals an annotation's lines |
 | `file` | a file of the session's workspace | `--path` (required), `--line`, `--annotation` |
-| `host-file` | a file on the session's server outside its workspace | `--path` (required), `--line` |
+| `host-file` | a file on the session's server outside its workspace | `--path` (required), `--line`, `--annotation` |
 | `subagent` | a subagent conversation | `--conversation` (required) |
 | `scratchpad` | the session's Scratchpad | |
 

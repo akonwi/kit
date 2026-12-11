@@ -65,6 +65,35 @@ func (r annotationWorkspaceReader) ReadFile(ctx context.Context, sessionID, cwd 
 	}, nil
 }
 
+// ReadHostFile reads annotation evidence from a file on this machine outside
+// the session's workspace, as a host download of the same path may (ADR 0087).
+func (r annotationWorkspaceReader) ReadHostFile(ctx context.Context, sessionID string, anchor kitannotation.HostFileAnchor) (kitannotation.FileEvidence, error) {
+	read, err := r.service.ReadHostLineRange(ctx, sessionID, kitworkspace.HostLineRangeInput{
+		Path: anchor.Path, ExpectedFileRevision: anchor.FileRevision, StartLine: anchor.StartLine, EndLine: anchor.EndLine,
+	})
+	if err != nil {
+		var workspaceErr *kitworkspace.Error
+		if errors.As(err, &workspaceErr) {
+			kind := kitannotation.EvidenceUnavailable
+			switch workspaceErr.Code {
+			case kitworkspace.StaleFile, kitworkspace.NotFound:
+				kind = kitannotation.EvidenceStaleFile
+			case kitworkspace.PermissionDenied:
+				kind = kitannotation.EvidencePermission
+			case kitworkspace.LimitExceeded, kitworkspace.CapacityExceeded:
+				kind = kitannotation.EvidenceLimit
+			case kitworkspace.InvalidPath, kitworkspace.NotFile, kitworkspace.BinaryFile:
+				kind = kitannotation.EvidenceInvalid
+			}
+			return kitannotation.FileEvidence{}, &kitannotation.EvidenceError{Kind: kind}
+		}
+		return kitannotation.FileEvidence{}, err
+	}
+	return kitannotation.FileEvidence{
+		Content: read.Content, ContentStartLine: anchor.StartLine, CompleteLineCount: anchor.EndLine,
+	}, nil
+}
+
 func (r annotationDiffReader) ReadDiff(ctx context.Context, sessionID, cwd string, anchor kitannotation.WorkingTreeDiffAnchor, target *protocol.PinnedDiffTarget, deriveTarget bool) (kitannotation.FileEvidence, error) {
 	read, err := r.service.ReadLineRange(ctx, sessionID, cwd, kitworkingdiff.LineRangeInput{
 		TargetID: anchor.TargetID, TargetRevision: anchor.TargetRevision, Target: target, DeriveTarget: deriveTarget, Path: anchor.Path, FileRevision: anchor.FileRevision,
@@ -1423,6 +1452,10 @@ func projectTranscriptContent(content []kitsession.TranscriptContent) []protocol
 				anchor.WorkingTreeDiff = &protocol.WorkingTreeDiffAnnotationAnchor{
 					TargetID: annotation.TargetID, TargetRevision: annotation.TargetRevision, Path: annotation.Path,
 					FileRevision: annotation.FileRevision, Side: annotation.Side, StartLine: annotation.StartLine, EndLine: annotation.EndLine,
+				}
+			} else if anchor.Kind == protocol.AnnotationAnchorHostFile {
+				anchor.HostFile = &protocol.HostFileAnnotationAnchor{
+					Path: annotation.Path, FileRevision: annotation.FileRevision, StartLine: annotation.StartLine, EndLine: annotation.EndLine,
 				}
 			}
 			var diffTarget *protocol.PinnedDiffTarget

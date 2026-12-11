@@ -556,34 +556,9 @@ func (s *Service) ReadLineRange(ctx context.Context, sessionID, cwd string, inpu
 	if input.ExpectedFileRevision != "" && input.ExpectedFileRevision != revision {
 		return LineRangeRead{}, &Error{Code: StaleFile, Message: "workspace file changed", Details: map[string]string{"currentFileRevision": revision}}
 	}
-	reader := bufio.NewReaderSize(file, 32<<10)
-	var selected strings.Builder
-	totalRead := 0
-	for lineNumber := 1; lineNumber <= input.EndLine; lineNumber++ {
-		if err := ctx.Err(); err != nil {
-			return LineRangeRead{}, err
-		}
-		line, readErr := reader.ReadString('\n')
-		totalRead += len(line)
-		if totalRead > 64<<20 || len(line) > 1<<20 {
-			return LineRangeRead{}, &Error{Code: LimitExceeded, Message: "workspace line range exceeds read limits"}
-		}
-		if strings.IndexByte(line, 0) >= 0 || !utf8.ValidString(line) {
-			return LineRangeRead{}, &Error{Code: BinaryFile, Message: "binary files cannot be read as lines"}
-		}
-		if lineNumber >= input.StartLine {
-			selected.WriteString(strings.TrimSuffix(line, "\n"))
-			selected.WriteByte('\n')
-		}
-		if readErr == io.EOF {
-			if line == "" || lineNumber < input.EndLine {
-				return LineRangeRead{}, &Error{Code: NotFound, Message: "requested workspace lines are unavailable"}
-			}
-			break
-		}
-		if readErr != nil {
-			return LineRangeRead{}, classify(readErr, NotFile)
-		}
+	selected, err := readLineRange(ctx, file, input.StartLine, input.EndLine, func(err error) error { return classify(err, NotFile) })
+	if err != nil {
+		return LineRangeRead{}, err
 	}
 	after, err := file.Stat()
 	if err != nil || fileRevision(ref.WorkspaceID, after) != revision {
@@ -618,7 +593,43 @@ func (s *Service) ReadLineRange(ctx context.Context, sessionID, cwd string, inpu
 	if _, err := s.check(sessionID, cwd, input.WorkspaceID); err != nil {
 		return LineRangeRead{}, err
 	}
-	return LineRangeRead{Content: selected.String(), Revision: revision}, nil
+	return LineRangeRead{Content: selected, Revision: revision}, nil
+}
+
+// readLineRange reads the complete inclusive lines start through end from
+// file, each followed by "\n" even when the file's last line has none. A
+// CRLF line keeps its "\r". classifyRead classifies a failed read.
+func readLineRange(ctx context.Context, file io.Reader, start, end int, classifyRead func(error) error) (string, error) {
+	reader := bufio.NewReaderSize(file, 32<<10)
+	var selected strings.Builder
+	totalRead := 0
+	for lineNumber := 1; lineNumber <= end; lineNumber++ {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		line, readErr := reader.ReadString('\n')
+		totalRead += len(line)
+		if totalRead > 64<<20 || len(line) > 1<<20 {
+			return "", &Error{Code: LimitExceeded, Message: "line range exceeds read limits"}
+		}
+		if strings.IndexByte(line, 0) >= 0 || !utf8.ValidString(line) {
+			return "", &Error{Code: BinaryFile, Message: "binary files cannot be read as lines"}
+		}
+		if lineNumber >= start {
+			selected.WriteString(strings.TrimSuffix(line, "\n"))
+			selected.WriteByte('\n')
+		}
+		if readErr == io.EOF {
+			if line == "" || lineNumber < end {
+				return "", &Error{Code: NotFound, Message: "requested lines are unavailable"}
+			}
+			break
+		}
+		if readErr != nil {
+			return "", classifyRead(readErr)
+		}
+	}
+	return selected.String(), nil
 }
 
 func exactChild(root *os.Root, name string, checked *int) (fs.FileInfo, error) {

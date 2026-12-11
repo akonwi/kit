@@ -844,11 +844,8 @@ struct FilePane: View {
                     MarkdownModeToggle(workspace: workspace, pane: pane)
                 }
                 if state.catalogClient is any AnnotationClient && !rendered {
-                    Button(state.annotationState.replacement == nil && state.annotationState.selectionDraft == nil ? "Annotate selection" : "Use selected range") { beginAnnotation() }
-                        .font(.kit(size: 11)).buttonStyle(.plain)
-                        .help("Annotate up to 200 selected lines")
-                        .disabled(selectedLines == nil || !annotatable ||
-                            state.annotationState.pending || state.annotationState.editor != nil)
+                    AnnotateSelectionButton(annotations: state.annotationState, selectedLines: selectedLines,
+                                            annotatable: annotatable, begin: beginAnnotation)
                 }
                 refreshButton
             }.padding(.horizontal, 20).padding(.vertical, 10)
@@ -858,37 +855,8 @@ struct FilePane: View {
                 Rule()
             }
             if let error { loadError(error, keepsContent: preview != nil) }
-            ForEach(state.annotationState.records.filter { $0.path == path && $0.stale && !$0.isDiff }) { note in
-                Button {
-                    state.annotationState.inspected = note
-                } label: {
-                    HStack {
-                        Label { Text("File changed") } icon: { IconView(.warning, size: 12) }
-                        Text(note.body).lineLimit(1)
-                        Spacer()
-                        Text("View captured source")
-                    }.font(.kit(size: 11)).foregroundStyle(theme.muted).padding(12).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-            }
-            if let anchor = state.annotationState.editor?.anchor.workspaceFile,
-               anchor.path == path, let preview, anchor.fileRevision != preview.revision {
-                HStack {
-                    Text("File changed. Your unsaved comment is preserved.")
-                    Spacer()
-                    Button("Select new range") { state.annotationState.reselectEditor() }
-                    Button("Cancel") { state.annotationState.cancelEditor() }
-                }.font(.kit(size: 11)).foregroundStyle(theme.muted).padding(12)
-            }
-            if state.annotationState.replacement?.path == path || state.annotationState.selectionDraft?.path == path {
-                HStack {
-                    Text((state.annotationState.evidenceConflict == .staleFile ? "Refreshing the changed file. " : "") +
-                        (showsTable ? "Select rows, then right-click to comment on them." :
-                            rendered ? "Choose a block with + for your comment, or select lines in Source." :
-                            "Select a new source range for your comment."))
-                    Spacer()
-                    Button("Cancel") { state.annotationState.cancelEditor() }
-                }.font(.kit(size: 11)).foregroundStyle(theme.muted).padding(12)
-            }
+            FileAnnotationBanners(annotations: state.annotationState, path: path, revision: preview?.revision,
+                                  showsTable: showsTable, rendered: rendered)
             if tableFormat != nil, let failure = table.failure {
                 Text(failure).font(.kit(size: 12)).foregroundStyle(theme.warning).padding(12)
                 Rule()

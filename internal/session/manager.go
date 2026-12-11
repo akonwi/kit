@@ -1714,6 +1714,9 @@ func (m *Manager) resolvePromptContent(ctx context.Context, sessionID string, mo
 			if anchor := record.Anchor.WorkspaceFile; anchor != nil {
 				snapshot.WorkspaceID, snapshot.Path, snapshot.FileRevision = anchor.WorkspaceID, anchor.Path, anchor.FileRevision
 				snapshot.StartLine, snapshot.EndLine = anchor.StartLine, anchor.EndLine
+			} else if anchor := record.Anchor.HostFile; anchor != nil {
+				snapshot.Path, snapshot.FileRevision = anchor.Path, anchor.FileRevision
+				snapshot.StartLine, snapshot.EndLine = anchor.StartLine, anchor.EndLine
 			} else if anchor := record.Anchor.WorkingTreeDiff; anchor != nil {
 				snapshot.TargetID, snapshot.TargetRevision = anchor.TargetID, anchor.TargetRevision
 				snapshot.Path, snapshot.FileRevision, snapshot.Side = anchor.Path, anchor.FileRevision, anchor.Side

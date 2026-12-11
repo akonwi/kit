@@ -4,6 +4,8 @@
 
 Accepted. Extends the workspace files of the session API and the connection
 model of [ADR 0045](0045-connect-clients-to-local-ssh-and-network-servers.md).
+[ADR 0087](0087-annotate-files-outside-the-working-directory.md) lets host
+files take annotations.
 
 ## Context
 
@@ -56,8 +58,11 @@ suggest a boundary that does not exist.
   file locally with the same type and size bounds and labels the tab with the
   Mac's location. A typed path never silently changes machines.
 
-Host and local file tabs are view-only and cannot be annotated, because
-annotations are anchored to workspace file revisions.
+Host file lines take annotations as workspace file lines do, anchored to the
+host file's path and revision
+([ADR 0087](0087-annotate-files-outside-the-working-directory.md)). Files on
+the Mac are view-only and cannot be annotated, because the server can't read
+them to derive or revalidate an annotation's evidence.
 
 ## Consequences
 

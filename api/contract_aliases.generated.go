@@ -99,6 +99,7 @@ type (
 	ForkSessionResult                 = contract.ForkSessionResult
 	GitHubPullRequest                 = contract.GitHubPullRequest
 	Highlight                         = contract.Highlight
+	HostFileAnnotationAnchor          = contract.HostFileAnnotationAnchor
 	ImageContent                      = contract.ImageContent
 	InteractionAnswer                 = contract.InteractionAnswer
 	InteractionKind                   = contract.InteractionKind
@@ -277,6 +278,7 @@ type (
 )
 
 const (
+	AnnotationAnchorHostFile                = contract.AnnotationAnchorHostFile
 	AnnotationAnchorWorkingTreeDiff         = contract.AnnotationAnchorWorkingTreeDiff
 	AnnotationAnchorWorkspaceFile           = contract.AnnotationAnchorWorkspaceFile
 	AnnotationEvidenceErrorInvalid          = contract.AnnotationEvidenceErrorInvalid

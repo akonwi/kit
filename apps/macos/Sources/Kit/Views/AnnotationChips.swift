@@ -85,7 +85,7 @@ struct AnnotationNotices: View {
             state.ui.workspace.open(.review)
             state.ui.workspace.diff.reveal(note)
         } else {
-            if !note.isDiff { state.ui.workspace.open(.file(note.path)) }
+            if !note.isDiff { state.ui.workspace.open(note.filePane) }
             state.annotationState.reveal(note)
         }
     }
@@ -112,7 +112,7 @@ struct AnnotationNotices: View {
                             Task { await model.refresh(client: client, session: session) }
                         }
                     } else {
-                        state.ui.workspace.open(.file($0.path))
+                        state.ui.workspace.open($0.filePane)
                         state.ui.workspace.filePreviews.invalidate($0.path)
                     }
                 })
@@ -122,4 +122,11 @@ struct AnnotationNotices: View {
                 try? await annotations.refresh(client: client, session: state.selectedID)
             }
     }
+}
+
+extension FileAnnotation {
+    /// The tab a file's annotation shows in: its host File tab for a file
+    /// on the session's server outside its workspace (ADR 0087), and its
+    /// File tab otherwise.
+    var filePane: WorkspacePane { isHost ? .hostFile(path) : .file(path) }
 }

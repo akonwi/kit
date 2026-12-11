@@ -130,3 +130,75 @@ func TestHostDownloadRefusesSocketsWithoutOpeningThem(t *testing.T) {
 		t.Fatalf("socket = %+v", got)
 	}
 }
+
+func TestReadHostLineRangeReadsTheDownloadedRevision(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	target := filepath.Join(root, "target.txt")
+	if err := os.WriteFile(target, []byte("one\ntwo\r\nthree"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "link.txt")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService()
+	download, err := service.OpenHostDownload(t.Context(), "session_test", protocol.DownloadFileInput{Path: link})
+	if err != nil {
+		t.Fatal(err)
+	}
+	revision := download.Info.Revision
+	download.Close()
+
+	read, err := service.ReadHostLineRange(t.Context(), "session_test", HostLineRangeInput{Path: link, ExpectedFileRevision: revision, StartLine: 2, EndLine: 3})
+	if err != nil || read != (LineRangeRead{Content: "two\r\nthree\n", Revision: revision}) {
+		t.Fatalf("read = %+v, %v", read, err)
+	}
+	read, err = service.ReadHostLineRange(t.Context(), "session_test", HostLineRangeInput{Path: link, ExpectedFileRevision: revision, StartLine: 3, EndLine: 4})
+	if typed := (*Error)(nil); !errors.As(err, &typed) || typed.Code != NotFound {
+		t.Fatalf("past the end = %+v, %v", read, err)
+	}
+
+	// Retargeting the link names another file, whose revision differs.
+	other := filepath.Join(root, "other.txt")
+	if err := os.WriteFile(other, []byte("one\ntwo\r\nthree"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, link); err != nil {
+		t.Fatal(err)
+	}
+	read, err = service.ReadHostLineRange(t.Context(), "session_test", HostLineRangeInput{Path: link, ExpectedFileRevision: revision, StartLine: 1, EndLine: 1})
+	if typed := (*Error)(nil); !errors.As(err, &typed) || typed.Code != StaleFile {
+		t.Fatalf("retargeted link = %+v, %v", read, err)
+	}
+}
+
+func TestReadHostLineRangeRefusesWhatADownloadCantAnchor(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	empty := filepath.Join(root, "empty.txt")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	revision := "hostfile_" + strings.Repeat("A", 43)
+	for name, test := range map[string]struct {
+		input HostLineRangeInput
+		code  protocol.WorkspaceErrorCode
+	}{
+		"a relative path":     {HostLineRangeInput{Path: "empty.txt", ExpectedFileRevision: revision, StartLine: 1, EndLine: 1}, InvalidPath},
+		"a home path":         {HostLineRangeInput{Path: "~/empty.txt", ExpectedFileRevision: revision, StartLine: 1, EndLine: 1}, InvalidPath},
+		"no revision":         {HostLineRangeInput{Path: empty, StartLine: 1, EndLine: 1}, InvalidPath},
+		"too many lines":      {HostLineRangeInput{Path: empty, ExpectedFileRevision: revision, StartLine: 1, EndLine: 201}, InvalidPath},
+		"a file with no size": {HostLineRangeInput{Path: empty, ExpectedFileRevision: revision, StartLine: 1, EndLine: 1}, NotFile},
+		"a directory":         {HostLineRangeInput{Path: root, ExpectedFileRevision: revision, StartLine: 1, EndLine: 1}, NotFile},
+		"a missing file":      {HostLineRangeInput{Path: filepath.Join(root, "missing"), ExpectedFileRevision: revision, StartLine: 1, EndLine: 1}, NotFound},
+	} {
+		_, err := NewService().ReadHostLineRange(t.Context(), "session_test", test.input)
+		if typed := (*Error)(nil); !errors.As(err, &typed) || typed.Code != test.code {
+			t.Errorf("%s error = %v, want %s", name, err, test.code)
+		}
+	}
+}

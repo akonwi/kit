@@ -2,12 +2,18 @@ import KitClient
 import SwiftUI
 
 /// How a file's lines become a comment's range, and where its comments sit.
+/// A file in the session's folder anchors comments to its workspace; one
+/// elsewhere on the server, to its absolute path (ADR 0087).
 enum FileComments {
     /// The anchor for `lines` of the file as read.
     static func anchor(_ file: WorkspaceFile, lines: ClosedRange<Int>) -> WireAnnotationAnchor {
-        WireAnnotationAnchor(kind: .value0, workspaceFile: .init(
-            workspaceId: file.workspace.workspaceId, path: file.path, fileRevision: file.revision,
-            startLine: lines.lowerBound, endLine: lines.upperBound), workingTreeDiff: nil)
+        anchor(AnnotationDocument(file: file), lines: lines)
+    }
+
+    /// The anchor for `lines`, counted from 1, of the file as `document` reads it.
+    static func anchor(_ document: AnnotationDocument, lines: ClosedRange<Int>) -> WireAnnotationAnchor {
+        // A file's document, unlike a diff's, anchors any lines.
+        document.anchor((lines.lowerBound - 1)...(lines.upperBound - 1), side: nil)!
     }
 
     /// The lines from `start` toward `target`: never above `start`, and no
@@ -17,10 +23,12 @@ enum FileComments {
         return start...end
     }
 
-    /// The lines an anchor covers, when it's on `path`.
+    /// The lines an anchor covers, when it's on `path`: a workspace path,
+    /// or a host file's absolute path.
     static func lines(_ anchor: WireAnnotationAnchor, path: String) -> ClosedRange<Int>? {
-        guard let file = anchor.workspaceFile, file.path == path else { return nil }
-        return file.startLine...file.endLine
+        if let file = anchor.workspaceFile, file.path == path { return file.startLine...file.endLine }
+        if let host = anchor.hostFile, host.path == path { return host.startLine...host.endLine }
+        return nil
     }
 
     /// Where the file's comments sit, by the line each goes under; those
@@ -42,7 +50,8 @@ enum FileComments {
 /// what sits below the selection steps aside, so the lines stay put under
 /// the finger.
 struct CommentableFile: View {
-    let file: WorkspaceFile
+    /// The file as read, which comments anchor to.
+    let file: AnnotationDocument
     let lines: [String]
     var longest: Int?
     var colored: [AttributedString]?

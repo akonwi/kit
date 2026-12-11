@@ -630,7 +630,7 @@ fn show_host(
   Shown{terminal: terminal, renderer: renderer}
 }
 
-test fn a_host_file_shows_its_text_by_absolute_path_without_annotations() Void!Str {
+test fn a_host_file_without_a_revision_shows_its_text_without_annotations() Void!Str {
   let shown = show_host(
     48,
     6,
@@ -1655,5 +1655,135 @@ test fn a_large_csv_that_doesnt_parse_shows_as_much_source_as_text_does() Void!S
       "────────────────────────────────────────────────",
       "Showing the first 2.0 MiB of 2.2 MiB",
     ],
+  )
+}
+
+// Mounts a shown host File tab for path, at revision hostfile-1, with the
+// given annotations and a session that records what it is asked.
+fn annotated_host(
+  width: Int,
+  height: Int,
+  file_path: Str,
+  content: Str,
+  notes: [sessionbridge::Annotation],
+  calls: &mut Calls,
+) Shown {
+  let terminal = headless::new(width, height)
+  let tabs = workspace::tabs()
+  let _ = tabs.open(workspace::host_file(file_path, 0))
+  let renderer = cui::mount(
+    cooper::App{context: terminal.context, root: terminal.root},
+    file_pane::view(
+      file_pane::Props{
+        themes: theme::context(theme::store(theme::system())),
+        tab: tabs.current().expect("the host file tab"),
+        stale: false,
+        shown: true,
+        read_host: Maybe::new(fn(read_path: Str, width: Int, height: Int, held: Str) hostfilebridge::File!Error {
+          Result::ok(
+            hostfilebridge::File{
+              Text: filedownload::File{
+                Path: read_path,
+                Revision: "hostfile-1",
+                Content: content,
+                Size: Int64::from(content.size()),
+              },
+              Revision: "hostfile-1",
+            },
+          )
+        }),
+        annotations: notes,
+        annotate: Maybe::new(
+          annotations::Service{
+            create: fn(anchor: protocol::AnnotationAnchor, body: Str) Str {
+              let file = anchor.HostFile.*
+              calls.saved.push(
+                "create host {file.Path}@{file.FileRevision} {file.StartLine}-{file.EndLine}: {body}",
+              )
+              ""
+            },
+            update: fn(id: Uint64, body: Str) Str {
+              calls.saved.push("update {id}: {body}")
+              ""
+            },
+            remove: fn(id: Uint64) Str {
+              ""
+            },
+            body: fn(id: Uint64) Str!Str {
+              Result::ok("")
+            },
+          },
+        ),
+        remove_annotation: fn(id: Uint64) {
+          calls.removed.push(id)
+        },
+        release_focus: fn() {
+          calls.released =+ 1
+        },
+      },
+    ),
+  )
+  settle(terminal, "Loading file")
+  Shown{terminal: terminal, renderer: renderer}
+}
+
+fn host_note(id: Int, start: Int, end: Int, body: Str) sessionbridge::Annotation {
+  sessionbridge::Annotation{
+    ID: Uint64::fit(id),
+    Kind: "host",
+    Path: "/srv/notes.txt",
+    FileRevision: "hostfile-1",
+    StartLine: start,
+    EndLine: end,
+    Body: body,
+  }
+}
+
+test fn a_host_files_notes_sit_under_their_lines() Void!Str {
+  let recorded = calls()
+  let workspace_note = &mut note(5, 3, 3, "not this file")
+  workspace_note.Path = "/srv/notes.txt"
+  let shown = annotated_host(
+    40,
+    8,
+    "/srv/notes.txt",
+    "alpha\nbeta\ngamma\n",
+    [host_note(4, 1, 2, "check this"), workspace_note.*],
+    recorded,
+  )
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  expect_rows(
+    rows(shown.terminal),
+    [
+      " /srv/notes.txt   Ln 1 · 3 lines · 17 B",
+      "────────────────────────────────────────",
+      "   + alpha",
+      "   2 beta",
+      "   ×  🗨️ check this",
+      "   3 gamma",
+      "",
+      "",
+    ],
+  )
+}
+
+test fn a_host_files_lines_take_a_note_anchored_to_its_path() Void!Str {
+  let recorded = calls()
+  let shown = annotated_host(40, 14, "/srv/notes.txt", "alpha\nbeta\ngamma\n", [], recorded)
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  shown.terminal.mouse_move(10, 3)
+  shown.terminal.flush()
+  shown.terminal.click(3, 3)
+  shown.terminal.flush()
+  typed(shown.terminal, "tighten")
+  press(shown.terminal, "return")
+  wait_until(shown.terminal, fn() Bool {
+    recorded.saved.size() > 0
+  })
+  testing::assert(
+    recorded.saved.at(0).or("") == "create host /srv/notes.txt@hostfile-1 2-2: tighten",
+    "the note anchors to the host file's line: {recorded.saved.at(0).or("")}",
   )
 }

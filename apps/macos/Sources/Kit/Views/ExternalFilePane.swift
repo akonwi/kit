@@ -1,3 +1,4 @@
+@preconcurrency import CodeEditSourceEditor
 import AppKit
 import SwiftUI
 
@@ -33,14 +34,19 @@ enum ViewedFileLocation: Equatable {
     }
 }
 
-/// A view-only tab for a file outside the session's workspace (ADR 0050): a
-/// host file on the session's server, or a file on this Mac. Text shows in
-/// the read-only editor; a supported image shows in the image viewer. The
+/// A tab for a file outside the session's workspace (ADR 0050): a host file
+/// on the session's server, or a file on this Mac. Text shows in the
+/// read-only editor; a supported image shows in the image viewer. The
 /// header names the file's machine so the two never read alike. The file
 /// loads when the tab first shows, again on Refresh, and again after the
 /// session's activity changes, as a workspace file's preview does; a reload
 /// keeps the file on screen until the new read arrives. A Markdown file
 /// shows rendered until its header's toggle switches it to source.
+///
+/// A host file's lines take comments as a workspace file's do, in its
+/// source, Markdown preview, and table, anchored to its path and the
+/// revision its download named (ADR 0087). A file on this Mac is view-only:
+/// the server can't read it to check a comment's lines.
 struct ExternalFilePane: View {
     @Environment(\.mica) private var theme
     let state: SessionStore
@@ -48,6 +54,7 @@ struct ExternalFilePane: View {
     @State private var loader = ExternalFileLoader()
     @State private var attempt = 0
     @State private var table = DelimitedTableModel()
+    @State private var position = SourceEditorState()
 
     private var workspace: WorkspaceState { state.ui.workspace }
     private var location: ViewedFileLocation { if case .localFile = pane { .thisMac } else { .server } }
@@ -73,6 +80,46 @@ struct ExternalFilePane: View {
         DelimitedTable.Format.headsTable(tableFormat, text: tableInput != nil, firstRead: loader.phase == .loading, failure: table.failure)
     }
     private var showsTable: Bool { tableInput != nil && table.failure == nil }
+    /// Whether the file shows its preview: Markdown, not switched to source,
+    /// or a CSV or TSV file that reads as a table.
+    private var rendered: Bool { pane.isMarkdown && !workspace.showsMarkdownSource(pane) || readsAsTable }
+
+    // MARK: Comments
+
+    /// The session's comments client, for a host file: a file on this Mac
+    /// takes none.
+    private var annotationClient: (any AnnotationClient)? {
+        guard case .hostFile = pane, !state.isDemo else { return nil }
+        return state.catalogClient as? any AnnotationClient
+    }
+    /// The host file's text as comments anchor to it: the server's path for
+    /// it and the revision its download named. A copy that changed while it
+    /// downloaded has no revision.
+    private var document: AnnotationDocument? {
+        guard annotationClient != nil, case .loaded(let file, nil) = loader.phase,
+              case .text(let source, _) = file.content, let revision = loader.whole?.revision else { return nil }
+        return AnnotationDocument(hostFile: file.path, revision: revision, content: source)
+    }
+    /// Whether the file as shown takes comments: it is current, has a
+    /// revision to anchor them to, and its server can take them now.
+    private var annotatable: Bool {
+        document != nil && !loader.reading && loader.note == nil && !state.offline
+    }
+    /// The comments the preview or table shows and takes, on the file as shown.
+    private var previewAnnotations: MarkdownPreviewAnnotations? {
+        guard let document, let client = annotationClient else { return nil }
+        return MarkdownPreviewAnnotations(document: document, state: state.annotationState, client: client,
+                                          session: state.selectedID, canAnnotate: annotatable)
+    }
+    private var selectedLines: ClosedRange<Int>? {
+        guard let document, let ranges = position.cursorPositions, ranges.count == 1 else { return nil }
+        return AnnotationSelection.lines(in: document.content, selection: ranges[0].range)
+    }
+    private func beginAnnotation() {
+        guard let document, let lines = selectedLines,
+              let anchor = document.anchor((lines.lowerBound - 1)...(lines.upperBound - 1), side: nil) else { return }
+        state.annotationState.begin(anchor: anchor)
+    }
     private struct Request: Equatable {
         let server: String; let session: String; let version: ExternalFileLoader.Version; let active: Bool
     }
@@ -99,12 +146,24 @@ struct ExternalFilePane: View {
                         Text(failure).font(.kit(size: 12)).foregroundStyle(theme.warning).padding(12)
                         Rule()
                     }
+                    if annotationClient != nil, let file = loader.phase.file {
+                        FileAnnotationBanners(annotations: state.annotationState, path: file.path,
+                                              revision: loader.whole?.revision ?? "", showsTable: showsTable, rendered: rendered)
+                    }
                     content
                 }
             }
         }
         .task(id: tableInput) {
             if let tableInput { await table.load(tableInput) }
+        }
+        .onChange(of: state.annotationState.evidenceConflict) {
+            // A comment's lines changed under it: read the file again to
+            // choose new ones.
+            guard active, annotationClient != nil, let file = loader.phase.file,
+                  state.annotationState.selectionDraft?.path == file.path,
+                  state.annotationState.evidenceConflict == .staleFile else { return }
+            attempt += 1
         }
         .task(id: Request(server: state.serverID, session: state.selectedID, version: version, active: active)) {
             let version = version
@@ -118,6 +177,13 @@ struct ExternalFilePane: View {
                     return
                 }
                 await loader.load(version, download: .init(path: path, session: state.selectedID, client: client))
+                if let annotationClient {
+                    let annotations = state.annotationState
+                    try? await annotations.refresh(client: annotationClient, session: state.selectedID)
+                    if let id = annotations.revealed, let stale = annotations.records.first(where: { $0.id == id && $0.stale }) {
+                        annotations.inspected = stale; annotations.revealed = nil
+                    }
+                }
             } else {
                 await loader.load(version, read: reader())
             }
@@ -144,6 +210,10 @@ struct ExternalFilePane: View {
                 Text(status).font(.kit(size: 11)).foregroundStyle(theme.muted)
             }
             if pane.isMarkdown { MarkdownModeToggle(workspace: workspace, pane: pane) }
+            if annotationClient != nil && !rendered {
+                AnnotateSelectionButton(annotations: state.annotationState, selectedLines: selectedLines,
+                                        annotatable: annotatable, begin: beginAnnotation)
+            }
             Button { attempt += 1 } label: { IconView(.arrowClockwise, size: 12) }
                 .buttonStyle(.plain).accessibilityLabel("Refresh file").help("Refresh file")
                 .disabled(loader.reading)
@@ -168,10 +238,18 @@ struct ExternalFilePane: View {
                     if showsTable {
                         DelimitedTablePreview(model: table, find: workspace.find(for: pane),
                                               lineReveal: workspace.lineReveal(for: pane),
-                                              lineRevealed: { [workspace, pane] in workspace.finishLineReveal($0, in: pane) })
+                                              lineRevealed: { [workspace, pane] in workspace.finishLineReveal($0, in: pane) },
+                                              annotations: previewAnnotations)
                     } else if pane.isMarkdown && !workspace.showsMarkdownSource(pane) {
                         MarkdownFileText(workspace: workspace, pane: pane, source: source, cwd: state.selected?.cwd,
-                                         find: workspace.find(for: pane))
+                                         annotations: previewAnnotations, find: workspace.find(for: pane))
+                    } else if let document, let client = annotationClient {
+                        AnnotatedFileEditor(document: document, position: $position, annotations: state.annotationState,
+                                            client: client, session: state.selectedID, canAnnotate: annotatable,
+                                            lineReveal: workspace.lineReveal(for: pane),
+                                            lineRevealed: { [workspace, pane] in workspace.finishLineReveal($0, in: pane) },
+                                            find: workspace.find(for: pane))
+                            .id("host:" + document.revision + ":" + String(document.content.utf8.count)).clipped()
                     } else {
                         ReadOnlyFileEditor(path: file.path, source: source, lineReveal: workspace.lineReveal(for: pane),
                                            lineRevealed: { [workspace, pane] in workspace.finishLineReveal($0, in: pane) },

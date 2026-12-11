@@ -25,6 +25,16 @@ func TestSummariesFlattenFileAndDiffAnchors(t *testing.T) {
 	}
 }
 
+func TestSummariesFlattenHostFileAnchors(t *testing.T) {
+	got := Summaries([]protocol.AnnotationSummary{
+		{ID: 4, Anchor: HostFileAnchor("/var/log/kit/server.log", "hostfile_a", 2, 3), BodyPreview: "why twice?", Preview: "retry"},
+	})
+	want := Annotation{ID: 4, Kind: "host", Path: "/var/log/kit/server.log", FileRevision: "hostfile_a", StartLine: 2, EndLine: 3, Body: "why twice?", Preview: "retry"}
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("host file annotations = %+v, want %+v", got, want)
+	}
+}
+
 func TestRecordBoundsTheBodyWithoutSplittingACharacter(t *testing.T) {
 	body := strings.Repeat("a", protocol.MaxAnnotationSummaryTextBytes-1) + "é"
 	got := Record(protocol.Annotation{ID: 1, Anchor: FileAnchor("workspace_a", "a.go", "rev", 1, 1), Body: body})

@@ -25,6 +25,7 @@ func TestKitAndAttachParseAView(t *testing.T) {
 		{args: []string{"--view", "diff", "--annotation", "7"}, want: View{Kind: ViewDiff, Annotation: 7}},
 		{args: []string{"--view", "file", "--path", "internal/x.go", "--line", "40"}, want: View{Kind: ViewFile, Path: "internal/x.go", Line: 40}},
 		{args: []string{"--view", "host-file", "--path", "~/notes.md"}, want: View{Kind: ViewHostFile, Path: "~/notes.md"}},
+		{args: []string{"--view", "host-file", "--path", "/var/log/kit.log", "--annotation", "4"}, want: View{Kind: ViewHostFile, Path: "/var/log/kit.log", Annotation: 4}},
 		{args: []string{"--view", "subagent", "--conversation", "conversation_1"}, want: View{Kind: ViewSubagent, Conversation: "conversation_1"}},
 		{args: []string{"--view", "scratchpad"}, want: View{Kind: ViewScratchpad}},
 		{args: []string{"--view", "diff", "--view-id", testViewID}, want: View{Kind: ViewDiff, ID: testViewID}},
@@ -55,7 +56,7 @@ func TestAttachRejectsInvalidViews(t *testing.T) {
 		{args: []string{"--session", "s", "--view", "file", "--path", "x.go", "--line", "-1"}, stderr: "--line must not be negative"},
 		{args: []string{"--session", "s", "--view", "subagent"}, stderr: "--view subagent requires --conversation"},
 		{args: []string{"--session", "s", "--view", "diff", "--conversation", "c"}, stderr: "--conversation is only valid with --view subagent"},
-		{args: []string{"--session", "s", "--view", "host-file", "--path", "/x", "--annotation", "1"}, stderr: "--annotation is only valid with --view diff or file"},
+		{args: []string{"--session", "s", "--view", "scratchpad", "--annotation", "1"}, stderr: "--annotation is only valid with --view diff, file, or host-file"},
 		{args: []string{"--session", "s", "--view-id", testViewID}, stderr: "--view-id requires --view"},
 		{args: []string{"--session", "s", "--view", "diff", "--view-id", "view_1"}, stderr: "--view-id must be view_ and 32 lowercase hex digits"},
 	} {

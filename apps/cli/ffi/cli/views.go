@@ -24,7 +24,7 @@ func bindViewFlags(command *cobra.Command, view *View) {
 	flags.StringVar(&view.Path, "path", "", "with --view file or host-file, the file to show")
 	flags.IntVar(&view.Line, "line", 0, "with --view file or host-file, the line to show")
 	flags.StringVar(&view.Conversation, "conversation", "", "with --view subagent, the conversation to show")
-	flags.Uint64Var(&view.Annotation, "annotation", 0, "with --view diff or file, the annotation to reveal")
+	flags.Uint64Var(&view.Annotation, "annotation", 0, "with --view diff, file, or host-file, the annotation to reveal")
 	// The client that opens a view passes its identifier; people don't.
 	flags.StringVar(&view.ID, "view-id", "", "with --view, the identifier to watch for reveals from the client that opened it")
 	_ = flags.MarkHidden("view-id")
@@ -62,8 +62,8 @@ func validateView(view View, options interactiveOptions) error {
 		return usagef("--view subagent requires --conversation")
 	case view.Kind != ViewSubagent && view.Conversation != "":
 		return usagef("--conversation is only valid with --view subagent")
-	case view.Annotation != 0 && view.Kind != ViewDiff && view.Kind != ViewFile:
-		return usagef("--annotation is only valid with --view diff or file")
+	case view.Annotation != 0 && view.Kind != ViewDiff && !files:
+		return usagef("--annotation is only valid with --view diff, file, or host-file")
 	case view.ID != "" && !protocol.ValidViewID(view.ID):
 		return usagef("--view-id must be view_ and 32 lowercase hex digits")
 	}

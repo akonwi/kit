@@ -62,5 +62,8 @@ const (
 	// 52: A model capability's api is an open vocabulary of short identifiers
 	// rather than a closed set, and the catalog lists Gemini models with
 	// "google-interactions" (ADR 0077).
-	SessionProtocolVersion = 52
+	// 53: Annotation anchors add the host_file kind, which pins lines of a
+	// file on the server outside the session's workspace; live annotations,
+	// snapshots, events, and submitted annotations may carry it (ADR 0087).
+	SessionProtocolVersion = 53
 )

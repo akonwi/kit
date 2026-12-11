@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. [ADR 0087](0087-annotate-files-outside-the-working-directory.md)
+adds a host file anchor.
 
 ## Context
 
@@ -376,4 +377,5 @@ message, only the immutable submitted snapshot remains.
 
 - [ADR 0019: Expose session workspace files through bounded contracts](0019-expose-session-workspace-files.md)
 - [ADR 0020: Add file, diff, and review workspace surfaces](0020-file-diff-review-workspace-surfaces.md)
+- [ADR 0087: Annotate files outside the working directory](0087-annotate-files-outside-the-working-directory.md)
 - [Kit issues](https://github.com/akonwi/kit/issues)

@@ -89,9 +89,9 @@ enum DiffComments {
 
     /// What the comment box says it's about: `Comment on lines 1671–1673`.
     static func title(_ anchor: WireAnnotationAnchor) -> String {
-        if let file = anchor.workspaceFile {
-            if file.startLine == file.endLine { return "Comment on line \(file.startLine)" }
-            return "Comment on lines \(file.startLine)–\(file.endLine)"
+        if let lines = anchor.workspaceFile.map({ $0.startLine...$0.endLine }) ?? anchor.hostFile.map({ $0.startLine...$0.endLine }) {
+            if lines.lowerBound == lines.upperBound { return "Comment on line \(lines.lowerBound)" }
+            return "Comment on lines \(lines.lowerBound)–\(lines.upperBound)"
         }
         guard let diff = anchor.workingTreeDiff else { return "Comment" }
         let removed = diff.side == "old" ? "removed " : ""

@@ -11,7 +11,8 @@ use kit/tui/theme
 use go:path/filepath
 use go:strings
 
-// Annotations are notes on lines of a workspace file or a side of a diff.
+// Annotations are notes on lines of a workspace file, a file elsewhere on
+// the session's server (ADR 0087), or a side of a diff.
 // The session owns them: they wait above the composer as chips, show inline
 // in File and Diff tabs, and go out with the next prompt. Every attached
 // client sees the same set.
@@ -80,12 +81,18 @@ fn includes(ids: [Uint64], id: Uint64) Bool {
   found
 }
 
-// The annotations a file's tab shows inline: current ones on the revision
-// it shows.
-fn on_file(existing: [sessionbridge::Annotation], workspace_id: Str, file_path: Str, revision: Str) [sessionbridge::Annotation] {
+// The annotations a file's tab shows inline: current ones of its kind, "file"
+// or "host", on the revision it shows. A host file names no workspace.
+fn on_file(
+  existing: [sessionbridge::Annotation],
+  kind: Str,
+  workspace_id: Str,
+  file_path: Str,
+  revision: Str,
+) [sessionbridge::Annotation] {
   let shown = &mut List::new<sessionbridge::Annotation>()
   for current in existing {
-    if current.Kind == "file" and (not current.Stale) and current.WorkspaceID == workspace_id and current.Path == file_path and current.FileRevision == revision {
+    if current.Kind == kind and (not current.Stale) and current.WorkspaceID == workspace_id and current.Path == file_path and current.FileRevision == revision {
       shown.push(current)
     }
   }
@@ -572,9 +579,32 @@ test fn files_show_their_current_annotations() Void!Str {
   older.FileRevision = "rev-0"
   let shown = on_file(
     [note(1, 1, 1), stale.*, other.*, older.*],
+    "file",
     "workspace-a",
     "apps/cli/main.ard",
     "rev-1",
   )
   testing::assert(ids(shown) == "[1]", "only current ones on this file's revision: {ids(shown)}")
+}
+
+test fn host_files_show_their_own_annotations() Void!Str {
+  let host = &mut note(5, 2, 3)
+  host.Kind = "host"
+  host.WorkspaceID = ""
+  host.Path = "/var/log/kit/server.log"
+  let same_path = &mut note(6, 1, 1)
+  same_path.Path = "/var/log/kit/server.log"
+  let shown = on_file(
+    [note(1, 1, 1), host.*, same_path.*],
+    "host",
+    "",
+    "/var/log/kit/server.log",
+    "rev-1",
+  )
+  try testing::assert(ids(shown) == "[5]", "only the host file's own: {ids(shown)}")
+  try testing::assert(label(host.*) == "server.log:2–3", "a host file's chip names it: {label(host.*)}")
+  testing::assert(
+    location(host.*) == "/var/log/kit/server.log:2–3",
+    "a host file's location is its path: {location(host.*)}",
+  )
 }

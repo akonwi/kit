@@ -101,3 +101,50 @@ func TestAnnotationInputValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestHostFileAnnotationInputRoundTripsAndValidates(t *testing.T) {
+	annotation := SubmittedAnnotation{
+		ID: 9, Kind: "host_file", Path: "/var/log/kit/server.log", FileRevision: "hostfile_H3T9powiSBvNvpOX7c0rfRXfUK9elSR5ymvVeBfsi7A",
+		StartLine: 4, EndLine: 5, Preview: "four\nfive", Body: "Why does this repeat?",
+	}
+	envelope := MessageEnvelope{
+		ID: "message_host_annotation", ConversationID: "conversation_annotation", TurnID: "turn_annotation", CreatedAt: time.Unix(1, 0).UTC(),
+		Message: UserMessage{Content: []InputContent{AnnotationInput{SubmissionID: "annotation_submission_0123456789abcdef0123456789abcdef", Text: "projection", Annotations: []SubmittedAnnotation{annotation}}}},
+	}
+	encoded, err := encodeMessageEnvelope(envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := decodeMessageEnvelope(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decoded.Message.(UserMessage).Content[0].(AnnotationInput).Annotations[0]; got != annotation {
+		t.Fatalf("annotation = %+v", got)
+	}
+	for name, change := range map[string]func(*SubmittedAnnotation){
+		"a relative path":   func(a *SubmittedAnnotation) { a.Path = "var/log/kit/server.log" },
+		"an uncleaned path": func(a *SubmittedAnnotation) { a.Path = "/var/log/../kit.log" },
+		"the root":          func(a *SubmittedAnnotation) { a.Path = "/" },
+		"a control":         func(a *SubmittedAnnotation) { a.Path = "/var/\x1b.log" },
+		"a workspace":       func(a *SubmittedAnnotation) { a.WorkspaceID = "workspace_q910VG98LjAo2kcaf1zof8JyFwVkDF-ShNRhyZIDuC4" },
+		"a diff side":       func(a *SubmittedAnnotation) { a.Side = "new" },
+		"a workspace revision": func(a *SubmittedAnnotation) {
+			a.FileRevision = "file_H3T9powiSBvNvpOX7c0rfRXfUK9elSR5ymvVeBfsi7A"
+		},
+	} {
+		candidate := annotation
+		change(&candidate)
+		input := AnnotationInput{SubmissionID: "annotation_submission_0123456789abcdef0123456789abcdef", Text: "projection", Annotations: []SubmittedAnnotation{candidate}}
+		if err := validateAnnotationInput(input); err == nil {
+			t.Errorf("host file annotation with %s was accepted", name)
+		}
+	}
+	workspace := annotation
+	workspace.Kind = "workspace_file"
+	workspace.WorkspaceID = "workspace_q910VG98LjAo2kcaf1zof8JyFwVkDF-ShNRhyZIDuC4"
+	workspace.FileRevision = "file_H3T9powiSBvNvpOX7c0rfRXfUK9elSR5ymvVeBfsi7A"
+	if err := validateAnnotationInput(AnnotationInput{SubmissionID: "annotation_submission_0123456789abcdef0123456789abcdef", Text: "projection", Annotations: []SubmittedAnnotation{workspace}}); err == nil {
+		t.Error("a workspace file annotation with an absolute path was accepted")
+	}
+}

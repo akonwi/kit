@@ -19,7 +19,8 @@ struct PreviewFile: Decodable, Identifiable {
 enum WorkspacePane: Hashable, Identifiable {
     case conversation, review, scratchpad, agent(String), file(String)
     /// A file anywhere on the session's server, by absolute or `~/` path,
-    /// read through the server; view-only (ADR 0050).
+    /// read through the server (ADR 0050). Its lines take annotations as a
+    /// workspace file's do (ADR 0087).
     case hostFile(String)
     /// A file on this Mac, by absolute path, read by the app; view-only.
     case localFile(String)

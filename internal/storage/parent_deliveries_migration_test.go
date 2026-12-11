@@ -133,7 +133,7 @@ func TestParentDeliveriesMigrationPreservesBoundariesAndAcknowledgements(t *test
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	if version, err := store.CurrentMigration(t.Context()); err != nil || version != 17 {
+	if version, err := store.CurrentMigration(t.Context()); err != nil || version != 18 {
 		t.Fatalf("migration version = %d, %v", version, err)
 	}
 	pending, err := store.PendingMailbox(t.Context(), owner, 8)

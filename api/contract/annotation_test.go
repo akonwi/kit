@@ -120,3 +120,44 @@ func TestSubmittedAnnotationValidation(t *testing.T) {
 		t.Fatalf("valid submitted annotation: %v", err)
 	}
 }
+
+func TestHostFileAnnotationValidation(t *testing.T) {
+	token := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	valid := func() HostFileAnnotationAnchor {
+		return HostFileAnnotationAnchor{Path: "/var/log/kit/server.log", FileRevision: "hostfile_" + token, StartLine: 3, EndLine: 5}
+	}
+	anchor := AnnotationAnchor{Kind: AnnotationAnchorHostFile, HostFile: &HostFileAnnotationAnchor{}}
+	*anchor.HostFile = valid()
+	if err := anchor.Validate(); err != nil {
+		t.Fatalf("valid host file anchor: %v", err)
+	}
+	if err := (AnnotationPreview{StartLine: 3, EndLine: 5, Text: "evidence"}).Validate(anchor); err != nil {
+		t.Fatalf("valid host file preview: %v", err)
+	}
+	mixed := anchor
+	mixed.WorkspaceFile = validTestAnnotation().Anchor.WorkspaceFile
+	if err := mixed.Validate(); err == nil {
+		t.Fatal("mixed host and workspace anchor unexpectedly valid")
+	}
+	workspace := validTestAnnotation().Anchor
+	workspace.HostFile = anchor.HostFile
+	if err := workspace.Validate(); err == nil {
+		t.Fatal("workspace anchor carrying a host file unexpectedly valid")
+	}
+	for name, change := range map[string]func(*HostFileAnnotationAnchor){
+		"relative":           func(a *HostFileAnnotationAnchor) { a.Path = "var/log/kit/server.log" },
+		"home":               func(a *HostFileAnnotationAnchor) { a.Path = "~/server.log" },
+		"uncleaned":          func(a *HostFileAnnotationAnchor) { a.Path = "/var/log/../log/kit/server.log" },
+		"trailing separator": func(a *HostFileAnnotationAnchor) { a.Path = "/var/log/" },
+		"control character":  func(a *HostFileAnnotationAnchor) { a.Path = "/var/log/\x1b.log" },
+		"workspace revision": func(a *HostFileAnnotationAnchor) { a.FileRevision = "file_" + token },
+		"reversed range":     func(a *HostFileAnnotationAnchor) { a.StartLine, a.EndLine = 5, 3 },
+		"too many lines":     func(a *HostFileAnnotationAnchor) { a.StartLine, a.EndLine = 1, 201 },
+	} {
+		candidate := valid()
+		change(&candidate)
+		if err := (AnnotationAnchor{Kind: AnnotationAnchorHostFile, HostFile: &candidate}).Validate(); err == nil {
+			t.Errorf("%s host file anchor unexpectedly valid", name)
+		}
+	}
+}

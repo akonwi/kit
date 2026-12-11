@@ -258,8 +258,8 @@ struct FileReaderTests {
     }
 }
 
-/// A file outside the session's folder is downloaded from its server,
-/// view-only.
+/// A file outside the session's folder is downloaded from its server, and
+/// its lines take comments by the path the server read (ADR 0087).
 @MainActor
 struct HostFileReaderTests {
     @Test func downloadsAFileElsewhereAsText() async throws {
@@ -271,6 +271,35 @@ struct HostFileReaderTests {
         #expect(reader.readPath == "/home/me/notes.md")
         #expect(reader.file == nil)
         #expect(client.downloads == [.init(target: .host(path: "~/notes.md"), cachedRevision: nil)])
+    }
+
+    @Test func aFileElsewhereTakesCommentsByThePathTheServerRead() async throws {
+        let client = FakeFileClient(index: FileIndex(paths: []))
+        client.put("~/notes.md", "one\ntwo\nthree\n", resolved: "/home/me/notes.md")
+        let reader = FileReader(path: "~/notes.md", onServer: true, store: client.store)
+        await reader.load(client: client, session: "s", cwd: "/repo")
+        let document = try #require(reader.commentable)
+        #expect(document.isHost)
+        #expect(document.path == "/home/me/notes.md")
+        #expect(document.revision == FakeFileClient.revision(1))
+        let anchor = FileComments.anchor(document, lines: 2...3)
+        #expect(anchor.kind == .value2)
+        #expect(anchor.hostFile == WireHostFileAnnotationAnchor(path: "/home/me/notes.md", fileRevision: FakeFileClient.revision(1),
+                                                                startLine: 2, endLine: 3))
+        #expect(FileComments.lines(anchor, path: "/home/me/notes.md") == 2...3)
+        #expect(FileComments.lines(anchor, path: "~/notes.md") == nil)
+        #expect(DiffComments.title(anchor) == "Comment on lines 2–3")
+    }
+
+    @Test func aFileElsewhereThatKeepsChangingTakesNoComments() async throws {
+        let client = FakeFileClient(index: FileIndex(paths: []))
+        client.put("/srv/notes.txt", "one\n")
+        client.changes["/srv/notes.txt"] = [Data("two\n".utf8), Data("three\n".utf8)]
+        let reader = FileReader(path: "/srv/notes.txt", onServer: true, store: client.store)
+        await reader.load(client: client, session: "s", cwd: "/repo")
+        #expect(reader.text != nil)
+        #expect(reader.commentable == nil)
+        #expect(reader.notice == "The file changed while it loaded, so it can’t take comments. Refresh to load it again.")
     }
 
     @Test func downloadsAnImageElsewhere() async throws {

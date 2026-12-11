@@ -93,10 +93,10 @@ func (s *hostSession) CheckFile(context.Context, protocol.DownloadFileInput) (pr
 	return protocol.DownloadedFileInfo{Revision: "hostfile_1"}, nil
 }
 
-func TestReadDownloadsTextWithARevisionItCantBeAnnotatedAt(t *testing.T) {
+func TestReadDownloadsTextWithTheRevisionItsLinesAreAnnotatedAt(t *testing.T) {
 	session := &hostSession{content: "a\nb\n"}
 	file, err := read(t.Context(), session, "~/notes.txt", 100, 100, "")
-	if err != nil || file.Text.Content != "a\nb\n" || file.Text.Path != "/home/me/notes.txt" || file.Text.Revision != "" ||
+	if err != nil || file.Text.Content != "a\nb\n" || file.Text.Path != "/home/me/notes.txt" || file.Text.Revision != "hostfile_1" ||
 		file.Revision != "hostfile_1" || file.Text.ReturnedLines != 2 || file.Image {
 		t.Fatalf("file = %+v, %v", file, err)
 	}
@@ -119,7 +119,7 @@ func TestReadDecodesAnImageToFitItsBounds(t *testing.T) {
 	}
 	file, err := read(t.Context(), &hostSession{content: encoded.String()}, "~/notes.txt", 100, 100, "")
 	if err != nil || !file.Image || file.Width != 400 || file.Height != 100 || file.Pixels.Width != 100 || file.Pixels.Height != 25 ||
-		file.Text.Path != "/home/me/notes.txt" || file.Text.Size != int64(encoded.Len()) || file.MediaType != "image/png" || file.Revision != "hostfile_1" {
+		file.Text.Path != "/home/me/notes.txt" || file.Text.Size != int64(encoded.Len()) || file.MediaType != "image/png" || file.Revision != "hostfile_1" || file.Text.Revision != "" {
 		t.Fatalf("image = %+v, %v", file.Text, err)
 	}
 }

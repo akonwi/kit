@@ -28,7 +28,15 @@ struct AnnotatedFileEditor: NSViewControllerRepresentable {
     init(file: WorkspaceFile, position: Binding<SourceEditorState>, annotations: AnnotationState, client: any AnnotationClient, session: String,
          canAnnotate: Bool = true, lineReveal: FileLineReveal? = nil, lineRevealed: ((FileLineReveal) -> Void)? = nil,
          find: FileFind? = nil) {
-        document = AnnotationDocument(file: file); _position = position
+        self.init(document: AnnotationDocument(file: file), position: position, annotations: annotations, client: client,
+                  session: session, canAnnotate: canAnnotate, lineReveal: lineReveal, lineRevealed: lineRevealed, find: find)
+    }
+    /// A file's text as `document` anchors its annotations: a workspace
+    /// file's, or a host file's (ADR 0087).
+    init(document: AnnotationDocument, position: Binding<SourceEditorState>, annotations: AnnotationState, client: any AnnotationClient,
+         session: String, canAnnotate: Bool = true, lineReveal: FileLineReveal? = nil,
+         lineRevealed: ((FileLineReveal) -> Void)? = nil, find: FileFind? = nil) {
+        self.document = document; _position = position
         self.annotations = annotations; self.client = client; self.session = session; self.canAnnotate = canAnnotate
         self.lineReveal = lineReveal; self.lineRevealed = lineRevealed; self.find = find
     }

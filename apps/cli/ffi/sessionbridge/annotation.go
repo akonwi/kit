@@ -11,11 +11,14 @@ import (
 
 // Annotation is the Ard client's flat projection of a live annotation: what
 // its chips, inline notes, and gutter markers need. Kind is "file" for a
-// workspace-file range or "diff" for a side of a diff observation.
+// workspace-file range, "host" for a range of a file on the session's server
+// outside its workspace, whose Path is absolute, or "diff" for a side of a
+// diff observation.
 type Annotation struct {
 	ID   uint64
 	Kind string
-	// WorkspaceID identifies a file annotation's workspace.
+	// WorkspaceID identifies a file annotation's workspace; a host file's
+	// annotation has none.
 	WorkspaceID string
 	// TargetID and TargetRevision identify a diff annotation's observation,
 	// and Side is its "old" or "new" side. TargetKind is "working_tree",
@@ -69,6 +72,9 @@ func anchored(anchor protocol.AnnotationAnchor, target *protocol.PinnedDiffTarge
 	if file := anchor.WorkspaceFile; file != nil {
 		return Annotation{Kind: "file", WorkspaceID: file.WorkspaceID, Path: file.Path, FileRevision: file.FileRevision, StartLine: file.StartLine, EndLine: file.EndLine}
 	}
+	if file := anchor.HostFile; file != nil {
+		return Annotation{Kind: "host", Path: file.Path, FileRevision: file.FileRevision, StartLine: file.StartLine, EndLine: file.EndLine}
+	}
 	if diff := anchor.WorkingTreeDiff; diff != nil {
 		kind := protocol.DiffTargetWorkingTree
 		if target != nil {
@@ -110,6 +116,17 @@ func FileAnchor(workspaceID, path, fileRevision string, startLine, endLine int) 
 		Kind: protocol.AnnotationAnchorWorkspaceFile,
 		WorkspaceFile: &protocol.WorkspaceFileAnnotationAnchor{
 			WorkspaceID: workspaceID, Path: path, FileRevision: fileRevision, StartLine: startLine, EndLine: endLine,
+		},
+	}
+}
+
+// HostFileAnchor anchors an annotation to lines of a revision of a file on
+// the session's server outside its workspace, by its cleaned absolute path.
+func HostFileAnchor(path, fileRevision string, startLine, endLine int) protocol.AnnotationAnchor {
+	return protocol.AnnotationAnchor{
+		Kind: protocol.AnnotationAnchorHostFile,
+		HostFile: &protocol.HostFileAnnotationAnchor{
+			Path: path, FileRevision: fileRevision, StartLine: startLine, EndLine: endLine,
 		},
 	}
 }

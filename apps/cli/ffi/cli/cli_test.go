@@ -207,7 +207,7 @@ Available Commands:
   version     Print version information
 
 Flags:
-      --annotation uint       with --view diff or file, the annotation to reveal
+      --annotation uint       with --view diff, file, or host-file, the annotation to reveal
       --conversation string   with --view subagent, the conversation to show
       --cwd string            working directory used for session lookup or creation
   -h, --help                  help for kit

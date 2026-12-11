@@ -1545,38 +1545,46 @@ impl Shell {
     }
   }
 
-  // Opens an annotation's lines: a diff's in the Diff tab, and a file's in
-  // its File tab. A stale one opens the file as it is now, to annotate
-  // again.
+  // Opens an annotation's lines: a diff's in the Diff tab, a file's in its
+  // File tab, and a host file's in its host File tab. A stale one opens the
+  // file as it is now, to annotate again.
   fn mut open_annotation(annotation: sessionbridge::Annotation) {
-    match annotation.Kind == "diff" and not annotation.Stale {
-      true => {
-        self.diff_reveal = diff_pane::Reveal{
-          opening: self.diff_reveal.opening + 1,
-          target_id: annotation.TargetID,
-          working_tree: annotation.TargetKind == "working_tree",
-          path: annotation.Path,
-          side: annotation.Side,
-          line: annotation.StartLine,
-        }
-        self.open_tab_revealing(workspace::diff(), Maybe::new(annotation.ID))
-      },
-      false => {
-        match self.attached.workspace_id == "" or annotation.Stale {
-          true => self.open_file(annotation.Path, annotation.StartLine),
-          false => {
-            // A Markdown file's preview shows a current note in place; a
-            // stale one opens the source at its line.
-            let tab = &mut workspace::file(
-              self.attached.workspace_id,
-              annotation.Path,
-              annotation.StartLine,
-            )
-            tab.reveals_note = true
-            self.open_tab_revealing(tab.*, Maybe::new(annotation.ID))
-          },
-        }
-      },
+    if annotation.Kind == "host" {
+      let tab = &mut workspace::host_file(annotation.Path, annotation.StartLine)
+      // A Markdown file's preview shows a current note in place; a stale
+      // one opens the source at its line.
+      tab.reveals_note = not annotation.Stale
+      self.open_tab_revealing(tab.*, Maybe::new(annotation.ID))
+    } else {
+      match annotation.Kind == "diff" and not annotation.Stale {
+        true => {
+          self.diff_reveal = diff_pane::Reveal{
+            opening: self.diff_reveal.opening + 1,
+            target_id: annotation.TargetID,
+            working_tree: annotation.TargetKind == "working_tree",
+            path: annotation.Path,
+            side: annotation.Side,
+            line: annotation.StartLine,
+          }
+          self.open_tab_revealing(workspace::diff(), Maybe::new(annotation.ID))
+        },
+        false => {
+          match self.attached.workspace_id == "" or annotation.Stale {
+            true => self.open_file(annotation.Path, annotation.StartLine),
+            false => {
+              // A Markdown file's preview shows a current note in place; a
+              // stale one opens the source at its line.
+              let tab = &mut workspace::file(
+                self.attached.workspace_id,
+                annotation.Path,
+                annotation.StartLine,
+              )
+              tab.reveals_note = true
+              self.open_tab_revealing(tab.*, Maybe::new(annotation.ID))
+            },
+          }
+        },
+      }
     }
   }
 

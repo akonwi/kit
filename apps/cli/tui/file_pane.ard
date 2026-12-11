@@ -44,7 +44,8 @@ use go:strings
 // in the gutter ties them to; clicking one edits it and its × deletes it.
 //
 // A host File tab shows a file on the session's server outside its working
-// directory (ADR 0050), by absolute path. Its text can't be annotated, and a
+// directory (ADR 0050), by absolute path. Its lines take annotations as a
+// workspace file's do, anchored to its path and revision (ADR 0087), and a
 // supported image shows in place of lines, fitted to the pane.
 //
 // A Markdown file shows rendered, as the transcript renders Markdown, until
@@ -1402,13 +1403,7 @@ impl Pane {
               "",
               range.start,
               range.end,
-              sessionbridge::FileAnchor(
-                file.Workspace.WorkspaceID,
-                file.Path,
-                file.Revision,
-                range.start,
-                range.end,
-              ),
+              self.anchor(file, range.start, range.end),
             )
           }
         },
@@ -1983,14 +1978,29 @@ impl Pane {
   private fn notes() [sessionbridge::Annotation] {
     match self.read {
       file => {
-        annotations::on_file(
-          self.props.annotations,
-          file.Workspace.WorkspaceID,
-          file.Path,
-          file.Revision,
-        )
+        match self.props.tab.kind == workspace::Kind::host_file {
+          true => annotations::on_file(self.props.annotations, "host", "", file.Path, file.Revision),
+          false => {
+            annotations::on_file(
+              self.props.annotations,
+              "file",
+              file.Workspace.WorkspaceID,
+              file.Path,
+              file.Revision,
+            )
+          },
+        }
       },
       _ => [],
+    }
+  }
+
+  // The anchor for lines of the file as loaded: a host file's by its path
+  // on the session's server (ADR 0087), a workspace file's by its workspace.
+  private fn anchor(file: filedownload::File, start: Int, end: Int) protocol::AnnotationAnchor {
+    match self.props.tab.kind == workspace::Kind::host_file {
+      true => sessionbridge::HostFileAnchor(file.Path, file.Revision, start, end),
+      false => sessionbridge::FileAnchor(file.Workspace.WorkspaceID, file.Path, file.Revision, start, end),
     }
   }
 
@@ -2126,13 +2136,7 @@ impl Pane {
               "",
               range.start,
               range.end,
-              sessionbridge::FileAnchor(
-                file.Workspace.WorkspaceID,
-                file.Path,
-                file.Revision,
-                range.start,
-                range.end,
-              ),
+              self.anchor(file, range.start, range.end),
             )
           }
         },
@@ -2832,13 +2836,7 @@ impl Pane {
             "",
             range.start,
             range.end,
-            sessionbridge::FileAnchor(
-              file.Workspace.WorkspaceID,
-              file.Path,
-              file.Revision,
-              range.start,
-              range.end,
-            ),
+            self.anchor(file, range.start, range.end),
           )
         }
       },

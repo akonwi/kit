@@ -39,6 +39,7 @@ public enum WireTranscriptContentKind: String, Codable, Sendable {
 public enum WireAnnotationAnchorKind: String, Codable, Sendable {
     case value0 = "workspace_file"
     case value1 = "working_tree_diff"
+    case value2 = "host_file"
 }
 
 public struct WireWorkspaceFileAnnotationAnchor: Codable, Sendable {
@@ -77,15 +78,34 @@ public struct WireWorkingTreeDiffAnnotationAnchor: Codable, Sendable, Equatable 
     }
 }
 
+/// Lines of a revision of a file on the session's server outside its
+/// workspace, by the cleaned absolute path its download reports (ADR 0087).
+public struct WireHostFileAnnotationAnchor: Codable, Sendable, Equatable {
+    public let `path`: String
+    public let `fileRevision`: String
+    public let `startLine`: Int
+    public let `endLine`: Int
+
+    public init(`path`: String, `fileRevision`: String, `startLine`: Int, `endLine`: Int) {
+        self.`path` = `path`
+        self.`fileRevision` = `fileRevision`
+        self.`startLine` = `startLine`
+        self.`endLine` = `endLine`
+    }
+}
+
 public struct WireAnnotationAnchor: Codable, Sendable {
     public let `kind`: WireAnnotationAnchorKind
     public let `workspaceFile`: WireWorkspaceFileAnnotationAnchor?
     public let `workingTreeDiff`: WireWorkingTreeDiffAnnotationAnchor?
+    public let `hostFile`: WireHostFileAnnotationAnchor?
 
-    public init(`kind`: WireAnnotationAnchorKind, `workspaceFile`: WireWorkspaceFileAnnotationAnchor?, `workingTreeDiff`: WireWorkingTreeDiffAnnotationAnchor?) {
+    public init(`kind`: WireAnnotationAnchorKind, `workspaceFile`: WireWorkspaceFileAnnotationAnchor?, `workingTreeDiff`: WireWorkingTreeDiffAnnotationAnchor?,
+                `hostFile`: WireHostFileAnnotationAnchor? = nil) {
         self.`kind` = `kind`
         self.`workspaceFile` = `workspaceFile`
         self.`workingTreeDiff` = `workingTreeDiff`
+        self.`hostFile` = `hostFile`
     }
 }
 

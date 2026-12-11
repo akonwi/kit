@@ -18,8 +18,8 @@ kit --session 3f2a --view scratchpad
 kit attach devbox --session 3f2a --view diff    # a session on another server
 ```
 
-`--session` is required. `--annotation N` makes a Diff or File view reveal an
-annotation, as clicking its chip does.
+`--session` is required. `--annotation N` makes a Diff, File, or host File view
+reveal an annotation, as clicking its chip does.
 
 A single view shows the session's header and footer around the view, with no
 transcript or composer. Annotations made in it reach the session's other

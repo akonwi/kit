@@ -1,6 +1,11 @@
 import Foundation
 
 /// Session-scoped evidence. Summary text must never be used to replace a full body.
+///
+/// A host file's annotation (ADR 0087) names its file by the cleaned
+/// absolute path on the session's server and has no workspace; every other
+/// annotation's path is relative to its workspace, so the two never share a
+/// path.
 public struct FileAnnotation: Codable, Identifiable, Sendable, Equatable {
     public let id: UInt64
     public let workspaceID: String
@@ -17,6 +22,9 @@ public struct FileAnnotation: Codable, Identifiable, Sendable, Equatable {
     public let diffTarget: WirePinnedDiffTarget?
     public let validationDeferred: Bool
     public var isDiff: Bool { diffAnchor != nil }
+    /// Whether it is on a file on the session's server outside its
+    /// workspace, which only a host file annotation names by absolute path.
+    public var isHost: Bool { diffAnchor == nil && path.hasPrefix("/") }
     public var statusLabel: String? {
         stale ? (isDiff ? "Diff changed" : "File changed") : validationDeferred ? "Evidence validation pending" : nil
     }
@@ -31,6 +39,10 @@ public struct FileAnnotation: Codable, Identifiable, Sendable, Equatable {
     public var rangeLabel: String { startLine == endLine ? "\(startLine)" : "\(startLine)–\(endLine)" }
     public var anchor: WireAnnotationAnchor {
         if let diffAnchor { return .init(kind: .value1, workspaceFile: nil, workingTreeDiff: diffAnchor) }
+        if isHost {
+            return .init(kind: .value2, workspaceFile: nil, workingTreeDiff: nil,
+                         hostFile: .init(path: path, fileRevision: revision, startLine: startLine, endLine: endLine))
+        }
         return .init(kind: .value0, workspaceFile: .init(workspaceId: workspaceID, path: path,
             fileRevision: revision, startLine: startLine, endLine: endLine), workingTreeDiff: nil)
     }
@@ -41,12 +53,12 @@ public struct FileAnnotation: Codable, Identifiable, Sendable, Equatable {
         let path: String, revision: String, workspaceID: String, start: Int, end: Int
         switch anchor.kind {
         case .value0:
-            guard let file = anchor.workspaceFile, anchor.workingTreeDiff == nil, diffTarget == nil,
+            guard let file = anchor.workspaceFile, anchor.workingTreeDiff == nil, anchor.hostFile == nil, diffTarget == nil,
                   file.workspaceId.hasPrefix("workspace_"), file.fileRevision.hasPrefix("file_") else { throw ClientError.invalidPayload }
             path = file.path; revision = file.fileRevision; workspaceID = file.workspaceId
             start = file.startLine; end = file.endLine
         case .value1:
-            guard let diff = anchor.workingTreeDiff, anchor.workspaceFile == nil,
+            guard let diff = anchor.workingTreeDiff, anchor.workspaceFile == nil, anchor.hostFile == nil,
                   diff.targetId.hasPrefix("difftarget_"), diff.targetRevision.hasPrefix("diffrev_"),
                   diff.fileRevision.hasPrefix("diff_file_"), ["old", "new"].contains(diff.side) else { throw ClientError.invalidPayload }
             if let diffTarget {
@@ -61,8 +73,14 @@ public struct FileAnnotation: Codable, Identifiable, Sendable, Equatable {
             }
             path = diff.path; revision = diff.fileRevision; workspaceID = diffTarget?.workspaceId ?? ""
             start = diff.startLine; end = diff.endLine
+        case .value2:
+            guard let host = anchor.hostFile, anchor.workspaceFile == nil, anchor.workingTreeDiff == nil, diffTarget == nil,
+                  HostFilePath.isAnnotatable(host.path), host.fileRevision.hasPrefix("hostfile_") else { throw ClientError.invalidPayload }
+            path = host.path; revision = host.fileRevision; workspaceID = ""
+            start = host.startLine; end = host.endLine
         }
-        guard id > 0, !path.isEmpty, !path.hasPrefix("/"), !path.split(separator: "/").contains(".."),
+        let host = anchor.kind == .value2
+        guard id > 0, !path.isEmpty, host || !path.hasPrefix("/"), host || !path.split(separator: "/").contains(".."),
               start > 0, end >= start, end - start < 200, !(stale && validationDeferred),
               Self.validBody(body), source.utf8.count <= 16 * 1024 else { throw ClientError.invalidPayload }
         self.id = id; self.workspaceID = workspaceID; self.path = path; self.revision = revision
@@ -102,6 +120,20 @@ public struct FileAnnotation: Codable, Identifiable, Sendable, Equatable {
         !value.unicodeScalars.contains { scalar in
             scalar != "\n" && scalar != "\t" &&
             (scalar.properties.generalCategory == .control || scalar.properties.generalCategory == .format)
+        }
+    }
+}
+
+/// The paths a host file annotation names its file by.
+public enum HostFilePath {
+    /// Whether `path` is as a host file download reports it: absolute,
+    /// cleaned, and free of control and format characters.
+    public static func isAnnotatable(_ path: String) -> Bool {
+        guard path.hasPrefix("/"), path.utf8.count <= 4096, path != "/", !path.hasSuffix("/") else { return false }
+        let components = path.dropFirst().split(separator: "/", omittingEmptySubsequences: false)
+        guard !components.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else { return false }
+        return !path.unicodeScalars.contains {
+            $0.properties.generalCategory == .control || $0.properties.generalCategory == .format
         }
     }
 }

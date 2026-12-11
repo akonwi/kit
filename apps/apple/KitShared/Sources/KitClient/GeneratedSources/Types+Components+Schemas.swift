@@ -167,6 +167,8 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationAnchor`.
         public struct AnnotationAnchor: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AnnotationAnchor/hostFile`.
+            public var hostFile: Components.Schemas.HostFileAnnotationAnchor?
             /// - Remark: Generated from `#/components/schemas/AnnotationAnchor/kind`.
             public var kind: Swift.String
             /// - Remark: Generated from `#/components/schemas/AnnotationAnchor/workingTreeDiff`.
@@ -176,25 +178,33 @@ extension Components {
             /// Creates a new `AnnotationAnchor`.
             ///
             /// - Parameters:
+            ///   - hostFile:
             ///   - kind:
             ///   - workingTreeDiff:
             ///   - workspaceFile:
             public init(
+                hostFile: Components.Schemas.HostFileAnnotationAnchor? = nil,
                 kind: Swift.String,
                 workingTreeDiff: Components.Schemas.WorkingTreeDiffAnnotationAnchor? = nil,
                 workspaceFile: Components.Schemas.WorkspaceFileAnnotationAnchor? = nil
             ) {
+                self.hostFile = hostFile
                 self.kind = kind
                 self.workingTreeDiff = workingTreeDiff
                 self.workspaceFile = workspaceFile
             }
             public enum CodingKeys: String, CodingKey {
+                case hostFile
                 case kind
                 case workingTreeDiff
                 case workspaceFile
             }
             public init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.hostFile = try container.decodeIfPresent(
+                    Components.Schemas.HostFileAnnotationAnchor.self,
+                    forKey: .hostFile
+                )
                 self.kind = try container.decode(
                     Swift.String.self,
                     forKey: .kind
@@ -208,6 +218,7 @@ extension Components {
                     forKey: .workspaceFile
                 )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "hostFile",
                     "kind",
                     "workingTreeDiff",
                     "workspaceFile"
@@ -6729,6 +6740,66 @@ extension Components {
                     "language",
                     "lines",
                     "roles"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HostFileAnnotationAnchor`.
+        public struct HostFileAnnotationAnchor: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HostFileAnnotationAnchor/endLine`.
+            public var endLine: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/HostFileAnnotationAnchor/fileRevision`.
+            public var fileRevision: Swift.String
+            /// - Remark: Generated from `#/components/schemas/HostFileAnnotationAnchor/path`.
+            public var path: Swift.String
+            /// - Remark: Generated from `#/components/schemas/HostFileAnnotationAnchor/startLine`.
+            public var startLine: Swift.Int
+            /// Creates a new `HostFileAnnotationAnchor`.
+            ///
+            /// - Parameters:
+            ///   - endLine:
+            ///   - fileRevision:
+            ///   - path:
+            ///   - startLine:
+            public init(
+                endLine: Swift.Int,
+                fileRevision: Swift.String,
+                path: Swift.String,
+                startLine: Swift.Int
+            ) {
+                self.endLine = endLine
+                self.fileRevision = fileRevision
+                self.path = path
+                self.startLine = startLine
+            }
+            public enum CodingKeys: String, CodingKey {
+                case endLine
+                case fileRevision
+                case path
+                case startLine
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.endLine = try container.decode(
+                    Swift.Int.self,
+                    forKey: .endLine
+                )
+                self.fileRevision = try container.decode(
+                    Swift.String.self,
+                    forKey: .fileRevision
+                )
+                self.path = try container.decode(
+                    Swift.String.self,
+                    forKey: .path
+                )
+                self.startLine = try container.decode(
+                    Swift.Int.self,
+                    forKey: .startLine
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "endLine",
+                    "fileRevision",
+                    "path",
+                    "startLine"
                 ])
             }
         }

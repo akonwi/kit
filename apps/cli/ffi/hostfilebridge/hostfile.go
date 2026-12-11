@@ -13,11 +13,12 @@ import (
 )
 
 // File is a file on the session's server as a File tab shows it: text as a
-// workspace-style read that names no workspace or revision, so its lines
-// cannot be annotated, or an image decoded for the terminal.
+// workspace-style read that names no workspace, whose revision anchors
+// annotations to its lines (ADR 0087), or an image decoded for the terminal.
 type File struct {
-	// Text is the text of a text file, with the absolute path that was
-	// read.
+	// Text is the text of a text file, with the cleaned absolute path that
+	// was read and its revision, which is empty for a copy that changed
+	// while it downloaded. An image's Text names no revision.
 	Text filedownload.File
 	// Image reports that the file is an image; Text then carries only the
 	// path and size.
@@ -53,13 +54,12 @@ func read(ctx context.Context, session filedownload.Downloader, path string, max
 	if err != nil {
 		return File{}, err
 	}
-	// The text names no revision, so it can't be annotated.
-	revision := download.File.Revision
-	download.File.Revision = ""
-	file := File{Text: download.File, Revision: revision, Unchanged: download.Unchanged, Changed: download.Changed}
+	file := File{Text: download.File, Revision: download.File.Revision, Unchanged: download.Unchanged, Changed: download.Changed}
 	if download.Image == nil {
 		return file, nil
 	}
+	// An image has no lines to annotate.
+	file.Text.Revision = ""
 	file.Image, file.MediaType, file.Width, file.Height, file.Pixels = true, download.MediaType, download.Width, download.Height, download.Pixels
 	return file, nil
 }

@@ -57,6 +57,8 @@ type PromptCommandInput struct {
 func (PromptCommandInput) isInputContent() {}
 
 // SubmittedAnnotation is immutable evidence accepted with one user message.
+// Kind is "workspace_file" or "working_tree_diff", whose Path is relative,
+// or "host_file", whose Path is a cleaned absolute path on the host.
 type SubmittedAnnotation struct {
 	ID                uint64 `json:"id"`
 	Kind              string `json:"kind"`

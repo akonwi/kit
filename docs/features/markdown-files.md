@@ -39,8 +39,10 @@ file reloads on **Refresh** (macOS) or each time its tab is shown (terminal).
 Annotations are anchored to source lines. The preview works on whole blocks:
 a heading, paragraph, code block, table, quote, rule, or list item covers the
 source lines it came from, including a code block's fences and a setext
-heading's underline. Workspace files take
-annotations in both views; host files take none.
+heading's underline. Workspace files and files elsewhere on the session's
+server take annotations in both views
+([ADR 0087](../adrs/0087-annotate-files-outside-the-working-directory.md));
+files on this Mac take none.
 
 - Hovering a block shows a **+** in its margin that annotates the block's
   source lines. In the terminal client, dragging down the margin takes in the

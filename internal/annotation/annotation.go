@@ -27,6 +27,10 @@ type WorkspaceFileAnchor = protocol.WorkspaceFileAnnotationAnchor
 // WorkingTreeDiffAnchor pins a source-side range to one diff observation.
 type WorkingTreeDiffAnchor = protocol.WorkingTreeDiffAnnotationAnchor
 
+// HostFileAnchor pins a line range to one observed revision of a file on the
+// server's machine outside the session's workspace.
+type HostFileAnchor = protocol.HostFileAnnotationAnchor
+
 // Preview is frozen server-derived evidence.
 type Preview struct {
 	StartLine, EndLine int
@@ -100,6 +104,14 @@ type FileReader interface {
 	ReadFile(context.Context, string, string, WorkspaceFileAnchor) (FileEvidence, error)
 }
 
+// HostFileReader validates a host file's revision while reading evidence. It
+// reads only what the session's host file downloads may read (ADR 0050). A
+// FileReader that also implements it validates host file anchors; without
+// one, their evidence is unavailable.
+type HostFileReader interface {
+	ReadHostFile(context.Context, string, HostFileAnchor) (FileEvidence, error)
+}
+
 // DiffReader validates retained diff identity and reads one source-side range.
 type DiffReader interface {
 	ReadDiff(context.Context, string, string, WorkingTreeDiffAnchor, *protocol.PinnedDiffTarget, bool) (FileEvidence, error)
@@ -136,6 +148,7 @@ type Service struct {
 	repository           Repository
 	memory               *MemoryRepository
 	files                FileReader
+	hosts                HostFileReader
 	diffs                DiffReader
 	locksMu              sync.Mutex
 	locks                map[string]*sessionLockEntry
@@ -146,7 +159,8 @@ type Service struct {
 	listDiffTargetBudget int
 }
 
-// NewService constructs an annotation service.
+// NewService constructs an annotation service. When files also implements
+// HostFileReader, the service validates host file anchors with it.
 func NewService(repository Repository, files FileReader, diffReaders ...DiffReader) (*Service, error) {
 	if repository == nil || files == nil || len(diffReaders) > 1 {
 		return nil, fmt.Errorf("annotation repository and evidence readers are invalid")
@@ -155,8 +169,9 @@ func NewService(repository Repository, files FileReader, diffReaders ...DiffRead
 	if len(diffReaders) == 1 {
 		diffs = diffReaders[0]
 	}
+	hosts, _ := files.(HostFileReader)
 	return &Service{
-		repository: repository, memory: NewMemoryRepository(), files: files, diffs: diffs,
+		repository: repository, memory: NewMemoryRepository(), files: files, hosts: hosts, diffs: diffs,
 		locks: make(map[string]*sessionLockEntry), temporary: make(map[string]struct{}),
 		listEvidenceTimeout: defaultListEvidenceTimeout, listDiffTargetBudget: defaultListDiffTargetBudget,
 	}, nil
@@ -558,6 +573,9 @@ func anchorRange(anchor protocol.AnnotationAnchor) lineRange {
 	if anchor.WorkingTreeDiff != nil {
 		return lineRange{start: anchor.WorkingTreeDiff.StartLine, end: anchor.WorkingTreeDiff.EndLine}
 	}
+	if anchor.HostFile != nil {
+		return lineRange{start: anchor.HostFile.StartLine, end: anchor.HostFile.EndLine}
+	}
 	return lineRange{}
 }
 
@@ -570,6 +588,13 @@ func (s *Service) readEvidence(ctx context.Context, sessionID, cwd string, ancho
 			return FileEvidence{}, &EvidenceError{Kind: EvidenceUnavailable}
 		}
 		return s.diffs.ReadDiff(ctx, sessionID, cwd, *anchor.WorkingTreeDiff, target, deriveTarget)
+	case protocol.AnnotationAnchorHostFile:
+		// A host file doesn't belong to the workspace, so a cwd change
+		// leaves its annotations as they are.
+		if s.hosts == nil {
+			return FileEvidence{}, &EvidenceError{Kind: EvidenceUnavailable}
+		}
+		return s.hosts.ReadHostFile(ctx, sessionID, *anchor.HostFile)
 	default:
 		return FileEvidence{}, &EvidenceError{Kind: EvidenceInvalid}
 	}
@@ -663,6 +688,8 @@ func ModelProjection(records []Record) (string, error) {
 			projected = resource{Kind: string(protocol.AnnotationAnchorWorkspaceFile), Path: anchor.Path, StartLine: anchor.StartLine, EndLine: anchor.EndLine}
 		} else if anchor := record.Anchor.WorkingTreeDiff; anchor != nil {
 			projected = resource{Kind: string(protocol.AnnotationAnchorWorkingTreeDiff), Path: anchor.Path, Side: anchor.Side, StartLine: anchor.StartLine, EndLine: anchor.EndLine}
+		} else if anchor := record.Anchor.HostFile; anchor != nil {
+			projected = resource{Kind: string(protocol.AnnotationAnchorHostFile), Path: anchor.Path, StartLine: anchor.StartLine, EndLine: anchor.EndLine}
 		}
 		payload = append(payload, item{ID: record.ID, Resource: projected, Preview: record.Preview.Text, Body: record.Body})
 	}

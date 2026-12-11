@@ -627,7 +627,7 @@ func validateAnnotationInput(input AnnotationInput) error {
 		encoded, err := json.Marshal(annotation)
 		encodedBytes += len(encoded)
 		if err != nil || annotation.ID == 0 || !validSubmittedAnnotationIdentity(annotation) ||
-			!validSubmittedAnnotationPath(annotation.Path) ||
+			!validSubmittedAnnotationPath(annotation.Kind, annotation.Path) ||
 			annotation.StartLine <= 0 || annotation.EndLine < annotation.StartLine || annotation.EndLine-annotation.StartLine+1 > 200 ||
 			!safeAnnotationText(annotation.Body, false) || len(annotation.Body) > 16<<10 || !safeAnnotationText(annotation.Preview, true) || len(annotation.Preview) > 16<<10 {
 			return fmt.Errorf("droids: submitted annotation is invalid")
@@ -643,6 +643,8 @@ func validSubmittedAnnotationIdentity(annotation SubmittedAnnotation) bool {
 	switch annotation.Kind {
 	case "workspace_file":
 		return validAnnotationToken(annotation.WorkspaceID, "workspace_") && annotation.TargetID == "" && annotation.TargetRevision == "" && annotation.TargetWorkspaceID == "" && annotation.TargetKind == "" && annotation.TargetBaseKind == "" && annotation.TargetBaseOID == "" && annotation.TargetHeadKind == "" && annotation.TargetHeadOID == "" && annotation.Side == "" && validAnnotationToken(annotation.FileRevision, "file_")
+	case "host_file":
+		return annotation.WorkspaceID == "" && annotation.TargetID == "" && annotation.TargetRevision == "" && annotation.TargetWorkspaceID == "" && annotation.TargetKind == "" && annotation.TargetBaseKind == "" && annotation.TargetBaseOID == "" && annotation.TargetHeadKind == "" && annotation.TargetHeadOID == "" && annotation.Side == "" && validAnnotationToken(annotation.FileRevision, "hostfile_")
 	case "working_tree_diff":
 		if annotation.WorkspaceID != "" || !validAnnotationToken(annotation.TargetID, "difftarget_") || !validAnnotationToken(annotation.TargetRevision, "diffrev_") || !validAnnotationToken(annotation.FileRevision, "diff_file_") || annotation.Side != "old" && annotation.Side != "new" {
 			return false
@@ -669,8 +671,22 @@ func validAnnotationOID(value string) bool {
 	return true
 }
 
-func validSubmittedAnnotationPath(value string) bool {
-	if value == "" || len(value) > 4096 || !utf8.ValidString(value) || strings.HasPrefix(value, "/") || strings.HasSuffix(value, "/") || strings.Contains(value, "\\") || path.Clean(value) != value {
+// validSubmittedAnnotationPath checks a path as its annotation kind names
+// files: a host file by its cleaned absolute path, and any other kind by a
+// clean relative path.
+func validSubmittedAnnotationPath(kind, value string) bool {
+	absolute := kind == "host_file"
+	if value == "" || len(value) > 4096 || !utf8.ValidString(value) || strings.HasPrefix(value, "/") != absolute || path.Clean(value) != value {
+		return false
+	}
+	if absolute {
+		// Any name a host's filesystem allows, as the session API's host
+		// paths do, except "/" itself, which is no file.
+		return value != "/" && !strings.ContainsFunc(value, func(character rune) bool {
+			return unicode.IsControl(character) || unicode.Is(unicode.Cf, character)
+		})
+	}
+	if strings.HasSuffix(value, "/") || strings.Contains(value, "\\") {
 		return false
 	}
 	parts := strings.Split(value, "/")

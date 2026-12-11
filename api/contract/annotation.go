@@ -3,6 +3,7 @@ package contract
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -31,6 +32,7 @@ type AnnotationAnchorKind string
 const (
 	AnnotationAnchorWorkspaceFile   AnnotationAnchorKind = "workspace_file"
 	AnnotationAnchorWorkingTreeDiff AnnotationAnchorKind = "working_tree_diff"
+	AnnotationAnchorHostFile        AnnotationAnchorKind = "host_file"
 )
 
 // WorkspaceFileAnnotationAnchor pins a one-based inclusive line range to an
@@ -56,18 +58,30 @@ type WorkingTreeDiffAnnotationAnchor struct {
 	EndLine        int    `json:"endLine"`
 }
 
+// HostFileAnnotationAnchor pins a one-based inclusive line range to an
+// observed revision of a file on the session's server outside its workspace
+// (ADR 0087). Path is the cleaned absolute path a host file download reports,
+// and FileRevision is that download's revision.
+type HostFileAnnotationAnchor struct {
+	Path         string `json:"path"`
+	FileRevision string `json:"fileRevision"`
+	StartLine    int    `json:"startLine"`
+	EndLine      int    `json:"endLine"`
+}
+
 // AnnotationAnchor is a tagged union of supported evidence anchors.
 type AnnotationAnchor struct {
 	Kind            AnnotationAnchorKind             `json:"kind"`
 	WorkspaceFile   *WorkspaceFileAnnotationAnchor   `json:"workspaceFile,omitempty"`
 	WorkingTreeDiff *WorkingTreeDiffAnnotationAnchor `json:"workingTreeDiff,omitempty"`
+	HostFile        *HostFileAnnotationAnchor        `json:"hostFile,omitempty"`
 }
 
 // Validate checks the anchor tag, exact variant, identity, and range bounds.
 func (a AnnotationAnchor) Validate() error {
 	switch a.Kind {
 	case AnnotationAnchorWorkspaceFile:
-		if a.WorkspaceFile == nil || a.WorkingTreeDiff != nil {
+		if a.WorkspaceFile == nil || a.WorkingTreeDiff != nil || a.HostFile != nil {
 			return fmt.Errorf("annotation anchor variant is invalid")
 		}
 		anchor := a.WorkspaceFile
@@ -78,7 +92,7 @@ func (a AnnotationAnchor) Validate() error {
 			return fmt.Errorf("workspace file annotation range is invalid")
 		}
 	case AnnotationAnchorWorkingTreeDiff:
-		if a.WorkspaceFile != nil || a.WorkingTreeDiff == nil {
+		if a.WorkspaceFile != nil || a.WorkingTreeDiff == nil || a.HostFile != nil {
 			return fmt.Errorf("annotation anchor variant is invalid")
 		}
 		anchor := a.WorkingTreeDiff
@@ -88,10 +102,28 @@ func (a AnnotationAnchor) Validate() error {
 		if !validAnnotationRange(anchor.StartLine, anchor.EndLine) {
 			return fmt.Errorf("working-tree diff annotation range is invalid")
 		}
+	case AnnotationAnchorHostFile:
+		if a.WorkspaceFile != nil || a.WorkingTreeDiff != nil || a.HostFile == nil {
+			return fmt.Errorf("annotation anchor variant is invalid")
+		}
+		anchor := a.HostFile
+		if !ValidHostFileAnnotationPath(anchor.Path) || !validWorkspaceToken(anchor.FileRevision, "hostfile_") {
+			return fmt.Errorf("host file annotation identity is invalid")
+		}
+		if !validAnnotationRange(anchor.StartLine, anchor.EndLine) {
+			return fmt.Errorf("host file annotation range is invalid")
+		}
 	default:
 		return fmt.Errorf("annotation anchor kind is invalid")
 	}
 	return nil
+}
+
+// ValidHostFileAnnotationPath reports whether a host file annotation names
+// its file as a download reports it: absolute, already cleaned, and
+// renderer-safe.
+func ValidHostFileAnnotationPath(value string) bool {
+	return ValidateHostFilePath(value, false) == nil && filepath.Clean(value) == value
 }
 
 func validAnnotationRange(start, end int) bool {
@@ -104,6 +136,9 @@ func annotationAnchorRange(anchor AnnotationAnchor) (int, int) {
 	}
 	if anchor.WorkingTreeDiff != nil {
 		return anchor.WorkingTreeDiff.StartLine, anchor.WorkingTreeDiff.EndLine
+	}
+	if anchor.HostFile != nil {
+		return anchor.HostFile.StartLine, anchor.HostFile.EndLine
 	}
 	return 0, 0
 }

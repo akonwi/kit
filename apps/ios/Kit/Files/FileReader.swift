@@ -5,8 +5,8 @@ import UIKit
 
 /// One file as last downloaded from the server (ADR 0074): its text or
 /// image, or why it can't be shown. A file in the session's folder is a
-/// workspace file; one elsewhere on the server, view-only, a host file (ADR
-/// 0050). Downloads again on refresh,
+/// workspace file; one elsewhere on the server a host file (ADR 0050), whose
+/// lines take comments by its absolute path (ADR 0087). Downloads again on refresh,
 /// keeping what it has until the new copy lands; the server answers with
 /// nothing new while the file is unchanged.
 @MainActor @Observable
@@ -34,9 +34,13 @@ final class FileReader {
     let path: String
     /// Whether the file is outside the session's folder.
     let onServer: Bool
-    /// The workspace file as downloaded, which comments anchor to; nil for
-    /// a host file, or a copy that changed while it downloaded.
+    /// The workspace file as downloaded; nil for a host file, or a copy
+    /// that changed while it downloaded.
     private(set) var file: WorkspaceFile?
+    /// The text as comments anchor to it: the workspace file, or a host
+    /// file by the path the server read; nil for a copy without a revision,
+    /// such as one that changed while it downloaded.
+    private(set) var commentable: AnnotationDocument?
     private(set) var text: Text?
     /// A supported image, without line comments.
     private(set) var image: UIImage?
@@ -85,8 +89,7 @@ final class FileReader {
             }
         }
         if changed {
-            // Only the session's own text files take comments.
-            notes.append(text != nil && !onServer
+            notes.append(text != nil
                 ? "The file changed while it loaded, so it can’t take comments. Refresh to load it again."
                 : "The file changed while it loaded. Refresh to load it again.")
         }
@@ -167,7 +170,7 @@ final class FileReader {
                 size = viewed.size
                 image = decoded.image
                 self.changed = changed
-                text = nil; file = nil; shown = nil; shownRevision = nil
+                text = nil; file = nil; commentable = nil; shown = nil; shownRevision = nil
                 lines = []
                 longest = 0
             case .text(let downloaded):
@@ -201,11 +204,17 @@ final class FileReader {
         // A copy without a revision, such as one that changed while it
         // downloaded, can't anchor comments.
         if let workspace, let revision = downloaded.revision {
-            file = WorkspaceFile(
+            let file = WorkspaceFile(
                 workspace: workspace, path: path, revision: revision, content: downloaded.content,
                 size: size ?? Int64(downloaded.content.utf8.count), modifiedAt: downloaded.modifiedAt, truncated: downloaded.limited)
+            self.file = file
+            commentable = AnnotationDocument(file: file)
+        } else if onServer, let revision = downloaded.revision, HostFilePath.isAnnotatable(downloaded.path) {
+            file = nil
+            commentable = AnnotationDocument(hostFile: downloaded.path, revision: revision, content: downloaded.content)
         } else {
             file = nil
+            commentable = nil
         }
         text = Text(content: downloaded.content, revision: downloaded.revision ?? "\(downloaded.content.utf8.count):\(downloaded.content.hashValue)",
                     truncated: downloaded.limited)

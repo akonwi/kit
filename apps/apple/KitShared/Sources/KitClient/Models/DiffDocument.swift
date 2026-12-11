@@ -116,22 +116,38 @@ public struct AnnotationDocument {
     public let revision: String
     public let workspaceID: String
     public let diff: DiffDocument?
+    /// Whether the document is a file on the session's server outside its
+    /// workspace, whose annotations anchor to its absolute path (ADR 0087).
+    public let isHost: Bool
     public init(file: WorkspaceFile) {
         content = file.content; path = file.path; revision = file.revision
-        workspaceID = file.workspace.workspaceId; diff = nil
+        workspaceID = file.workspace.workspaceId; diff = nil; isHost = false
     }
     public init(diff: DiffDocument) {
         self.diff = diff; content = diff.content; path = diff.file.path
-        revision = diff.file.fileRevision ?? ""; workspaceID = diff.observation.target.workspaceId
+        revision = diff.file.fileRevision ?? ""; workspaceID = diff.observation.target.workspaceId; isHost = false
+    }
+    /// A host file's text as downloaded, at the revision its download named.
+    public init(hostFile path: String, revision: String, content: String) {
+        self.content = content; self.path = path; self.revision = revision
+        workspaceID = ""; diff = nil; isHost = true
     }
     public func range(_ anchor: WireAnnotationAnchor) -> ClosedRange<Int>? {
         if let diff { return diff.range(anchor) }
+        if isHost {
+            guard let host = anchor.hostFile, host.path == path, host.fileRevision == revision else { return nil }
+            return (host.startLine - 1)...(host.endLine - 1)
+        }
         guard let file = anchor.workspaceFile, file.workspaceId == workspaceID,
               file.path == path, file.fileRevision == revision else { return nil }
         return (file.startLine - 1)...(file.endLine - 1)
     }
     public func anchor(_ lines: ClosedRange<Int>, side: String?) -> WireAnnotationAnchor? {
         if let diff { return diff.anchor(rows: lines, side: side ?? "new") }
+        if isHost {
+            return .init(kind: .value2, workspaceFile: nil, workingTreeDiff: nil, hostFile: .init(path: path,
+                fileRevision: revision, startLine: lines.lowerBound + 1, endLine: lines.upperBound + 1))
+        }
         return .init(kind: .value0, workspaceFile: .init(workspaceId: workspaceID, path: path,
             fileRevision: revision, startLine: lines.lowerBound + 1, endLine: lines.upperBound + 1), workingTreeDiff: nil)
     }

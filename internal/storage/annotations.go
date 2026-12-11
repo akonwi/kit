@@ -266,6 +266,13 @@ func scanAnnotation(scanner annotationScanner) (kitannotation.Record, error) {
 			TargetID: targetID.String, TargetRevision: targetRevision.String, Path: path, FileRevision: fileRevision,
 			Side: side.String, StartLine: startLine, EndLine: endLine,
 		}}
+	case protocol.AnnotationAnchorHostFile:
+		if workspaceID.Valid || targetID.Valid || targetRevision.Valid || side.Valid {
+			return kitannotation.Record{}, fmt.Errorf("stored host file annotation anchor is invalid")
+		}
+		record.Anchor = protocol.AnnotationAnchor{Kind: protocol.AnnotationAnchorHostFile, HostFile: &protocol.HostFileAnnotationAnchor{
+			Path: path, FileRevision: fileRevision, StartLine: startLine, EndLine: endLine,
+		}}
 	default:
 		return kitannotation.Record{}, fmt.Errorf("stored annotation anchor kind is invalid")
 	}
@@ -296,6 +303,11 @@ func annotationAnchorColumns(anchor protocol.AnnotationAnchor) (kind string, wor
 	kind = string(anchor.Kind)
 	if value := anchor.WorkspaceFile; value != nil {
 		workspaceID, path, fileRevision = value.WorkspaceID, value.Path, value.FileRevision
+		startLine, endLine = value.StartLine, value.EndLine
+		return
+	}
+	if value := anchor.HostFile; value != nil {
+		path, fileRevision = value.Path, value.FileRevision
 		startLine, endLine = value.StartLine, value.EndLine
 		return
 	}

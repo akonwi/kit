@@ -457,3 +457,56 @@ func TestDerivePreviewReportsMissingLinesAsAStaleFile(t *testing.T) {
 		t.Fatalf("error = %v, want a stale file", err)
 	}
 }
+
+type hostReader struct {
+	staticReader
+	host string
+	err  error
+}
+
+func (r *hostReader) ReadHostFile(context.Context, string, HostFileAnchor) (FileEvidence, error) {
+	return FileEvidence{Content: r.host, ContentStartLine: 4, CompleteLineCount: 5}, r.err
+}
+
+func testHostAnchor() protocol.AnnotationAnchor {
+	return protocol.AnnotationAnchor{Kind: protocol.AnnotationAnchorHostFile, HostFile: &HostFileAnchor{
+		Path: "/var/log/kit/server.log", FileRevision: "hostfile_H3T9powiSBvNvpOX7c0rfRXfUK9elSR5ymvVeBfsi7A",
+		StartLine: 4, EndLine: 5,
+	}}
+}
+
+func TestHostFileAnchorsReadTheirFileWithoutTheWorkspace(t *testing.T) {
+	reader := &hostReader{staticReader: staticReader{content: "unused\n"}, host: "four\nfive\n"}
+	service, err := NewService(NewMemoryRepository(), reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := service.Create(t.Context(), "session_test", "/repo", testHostAnchor(), "Why does this repeat?")
+	if err != nil || record.Preview != (Preview{StartLine: 4, EndLine: 5, Text: "four\nfive"}) || record.Anchor.HostFile == nil {
+		t.Fatalf("host annotation = %+v, %v", record, err)
+	}
+	reader.err = &EvidenceError{Kind: EvidenceStaleFile}
+	if _, stale, err := service.List(t.Context(), "session_test", "/elsewhere", 0, 10); err != nil || stale[record.ID] != protocol.AnnotationStaleFile {
+		t.Fatalf("stale = %v, %v", stale, err)
+	}
+
+	without, err := NewService(NewMemoryRepository(), &staticReader{content: "four\nfive\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var evidence *EvidenceError
+	if _, err := without.Create(t.Context(), "session_test", "/repo", testHostAnchor(), "note"); !errors.As(err, &evidence) || evidence.Kind != EvidenceUnavailable {
+		t.Fatalf("create without a host reader = %v", err)
+	}
+}
+
+func TestModelProjectionNamesHostFilesByPath(t *testing.T) {
+	projection, err := ModelProjection([]Record{{ID: 3, Anchor: testHostAnchor(), Body: "Why?", Preview: Preview{Text: "four\nfive"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "<kit_annotations version=\"1\">\n[{\"id\":3,\"resource\":{\"kind\":\"host_file\",\"path\":\"/var/log/kit/server.log\",\"startLine\":4,\"endLine\":5},\"preview\":\"four\\nfive\",\"body\":\"Why?\"}]\n</kit_annotations>"
+	if !strings.HasSuffix(projection, want) {
+		t.Fatalf("projection = %q, want suffix %q", projection, want)
+	}
+}

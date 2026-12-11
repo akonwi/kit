@@ -292,13 +292,14 @@ struct SessionScreen: View {
     // MARK: Delete
 
     /// Shows a comment where it was written: Changes for a comment on a
-    /// diff, its file at its lines for the rest.
+    /// diff, its file at its lines for the rest, elsewhere on the server
+    /// for a host file's.
     private func open(_ note: FileAnnotation) {
         if note.isDiff {
             diff.reveal(note)
             showingChanges = true
         } else {
-            openedFile = OpenedFile(path: note.path, lines: FileLineRange(start: note.startLine))
+            openedFile = OpenedFile(path: note.path, lines: FileLineRange(start: note.startLine), onServer: note.isHost)
         }
     }
 
