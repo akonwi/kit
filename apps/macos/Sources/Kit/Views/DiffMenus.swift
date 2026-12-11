@@ -1,110 +1,89 @@
 import SwiftUI
 
-/// The target picker under the Diff pane's target button: the server's
-/// catalog (the working tree, this branch against each base, and recent
-/// commits) with a search field. It lists targets afresh each time it opens,
-/// showing the last list meanwhile. A pick switches the pane and closes.
-struct DiffTargetPicker: View {
+/// The Diff pane's target control: Uncommitted and Branch. When the pane
+/// shows anything else, as a note's chip can open (an older commit, or
+/// this branch against another base), neither is selected and a label
+/// after them names it.
+struct DiffTargetToggle: View {
+    @Environment(\.mica) private var theme
     let model: DiffState
-    let theme: MicaTheme
     let choose: (WireDiffTargetEntry) -> Void
-    let dismiss: () -> Void
-    @State private var query = ""
-    @State private var selection = 0
-
-    static let width: CGFloat = 320
-    static let rowHeight: CGFloat = 28
-    static let maxListHeight: CGFloat = 280
-
-    private var targets: [WireDiffTargetEntry] { Self.filter(model.catalog?.targets ?? [], query: query) }
 
     var body: some View {
-        let targets = targets
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                IconView(.magnifyingGlass, size: 12).foregroundStyle(theme.muted)
-                PaletteSearchField(text: $query, placeholder: "Search targets…", fontSize: 12,
-                    move: { step in
-                        guard !targets.isEmpty else { return }
-                        selection = min(max(selection + step, 0), targets.count - 1)
-                    },
-                    complete: { nil },
-                    submit: { if targets.indices.contains(selection) { choose(targets[selection]) } },
-                    cancel: dismiss)
-            }
-            .padding(.horizontal, 10).frame(height: 32)
-            Rule()
-            ScrollViewReader { proxy in
-                KitScrollView {
-                    LazyVStack(spacing: 0) {
-                        if targets.isEmpty {
-                            Text(model.catalog == nil ? "Loading diff targets…" : "No matching targets")
-                                .font(.kit(size: 12)).foregroundStyle(theme.muted)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 8).frame(height: Self.rowHeight)
-                        }
-                        ForEach(Array(targets.enumerated()), id: \.element.targetId) { index, target in
-                            row(target, selected: index == selection)
-                                .onHover { if $0 { selection = index } }
-                                .id(target.targetId)
-                        }
-                    }.padding(4)
+        let targets = model.catalog?.targets ?? []
+        let workingTree = DiffTargetChoices.workingTree(in: targets)
+        let branch = DiffTargetChoices.branch(in: targets)
+        let current = DiffTargetChoices.selection(model.target, observed: model.observation != nil, branch: branch)
+        HStack(spacing: 8) {
+            HeaderToggle {
+                HeaderToggleSegment(selected: current == .workingTree, action: { if let workingTree { choose(workingTree) } }) {
+                    Text("Uncommitted")
                 }
-                .frame(height: min(Self.maxListHeight, CGFloat(max(targets.count, 1)) * Self.rowHeight + 8))
-                .onChange(of: selection) {
-                    if targets.indices.contains(selection) { proxy.scrollTo(targets[selection].targetId) }
+                .help("Show uncommitted changes")
+                .accessibilityLabel("Uncommitted changes")
+                HeaderToggleSegment(selected: current == .branch, dimmed: branch == nil, action: { if let branch { choose(branch) } }) {
+                    Text("Branch")
                 }
+                .help(branch.map(DiffTargetChoices.comparison) ?? DiffTargetChoices.noBranch)
+                .accessibilityLabel("Branch")
+                .accessibilityValue(branch.map(DiffTargetChoices.comparison) ?? DiffTargetChoices.noBranch)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Diff target")
+            if current == .other {
+                let name = model.target.map(DiffTargetChoices.comparison) ?? DiffTargetChoices.captured
+                DiffTargetName(target: model.target, fallback: DiffTargetChoices.captured)
+                    .help(name)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Showing \(name)")
+                    .layoutPriority(-1)
             }
         }
-        .frame(width: Self.width)
-        .foregroundStyle(theme.text)
-        .background(theme.surface)
-        .onAppear { selection = targets.firstIndex { $0.targetId == model.target?.targetId } ?? 0 }
-        .onChange(of: query) { selection = 0 }
-        .popoverCard(theme)
-        .accessibilityLabel("Compare")
+    }
+}
+
+/// What the Diff pane's target toggle shows as chosen.
+enum DiffTargetSelection: Equatable {
+    case workingTree
+    case branch
+    /// Neither: the label after the toggle names it.
+    case other
+}
+
+/// The catalog as the Diff header offers it: the working tree, and this
+/// branch against its default base.
+@MainActor enum DiffTargetChoices {
+    static let noBranch = "No base branch to compare with"
+    static let captured = "Captured target"
+
+    static func workingTree(in targets: [WireDiffTargetEntry]) -> WireDiffTargetEntry? {
+        targets.first { $0.kind == "working_tree" }
     }
 
-    private func row(_ target: WireDiffTargetEntry, selected: Bool) -> some View {
-        Button { choose(target) } label: {
-            HStack(spacing: 8) {
-                IconView(.check, size: 10)
-                    .opacity(target.targetId == model.target?.targetId ? 1 : 0).frame(width: 12)
-                DiffTargetName(target: target)
-                Spacer(minLength: 8)
-                Text(Self.meta(target)).font(.kit(size: 11)).foregroundStyle(theme.muted).fixedSize()
-            }
-            .padding(.horizontal, 8)
-            .frame(height: Self.rowHeight)
-            .background(selected ? theme.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 3))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .environment(\.mica, theme)
-        .accessibilityAddTraits(target.targetId == model.target?.targetId ? .isSelected : [])
+    /// This branch against its default base: the server lists it first.
+    static func branch(in targets: [WireDiffTargetEntry]) -> WireDiffTargetEntry? {
+        targets.first { $0.kind == "branch" }
     }
 
-    /// The row's right column: its saved notes, or what kind of target it is.
-    static func meta(_ target: WireDiffTargetEntry) -> String {
-        if let count = target.annotationCount, count > 0 { return count == 1 ? "1 note" : "\(count) notes" }
-        return switch target.kind {
-        case "working_tree": "uncommitted"
-        case "branch": "branch"
-        case "commit": "commit"
-        default: ""
-        }
+    static func selection(_ target: WireDiffTargetEntry?, observed: Bool,
+                          branch: WireDiffTargetEntry?) -> DiffTargetSelection {
+        guard let target else { return observed ? .other : .workingTree }
+        if target.kind == "working_tree" { return .workingTree }
+        if target.targetId == branch?.targetId { return .branch }
+        return .other
     }
 
-    /// Targets whose label, subject, refs, or short hash contain every word of `query`.
-    static func filter(_ targets: [WireDiffTargetEntry], query: String) -> [WireDiffTargetEntry] {
-        let words = query.lowercased().split(whereSeparator: \.isWhitespace)
-        guard !words.isEmpty else { return targets }
-        return targets.filter { target in
-            let metadata = target.metadata
-            let haystack = [metadata.label, metadata.subject, metadata.refName, metadata.baseRefName, metadata.abbreviatedOid]
-                .compactMap { $0 }.joined(separator: " ").lowercased()
-            return words.allSatisfy { haystack.contains($0) }
+    /// A target in full: a branch comparison by both refs, a commit by its
+    /// hash and subject.
+    static func comparison(_ target: WireDiffTargetEntry) -> String {
+        let metadata = target.metadata
+        if target.kind == "branch", let ref = metadata.refName, let base = metadata.baseRefName {
+            return "\(ref) vs \(base)"
         }
+        if target.kind == "commit", let oid = metadata.abbreviatedOid, let subject = metadata.subject {
+            return "\(oid) \(subject)"
+        }
+        return DiffTargetName.label(target) ?? "Other target"
     }
 }
 

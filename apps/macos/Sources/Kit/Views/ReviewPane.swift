@@ -1,7 +1,7 @@
 import SwiftUI
 @preconcurrency import CodeEditSourceEditor
 
-/// The Diff pane: a 30 pt header row naming what is compared, with its
+/// The Diff pane: a 30 pt header row with the target toggle, its
 /// counts and a ⋯ view menu, over one continuous document of files. Each
 /// file's header pins while its lines scroll and folds the file away when
 /// clicked; its path opens the file in a tab beside the diff. Lines load as
@@ -16,7 +16,6 @@ struct ReviewPane: View {
     @State private var popover = AnchoredPopover()
     @State private var openMenu: DiffHeaderMenu?
     @State private var lastClosedMenu: DiffHeaderMenu?
-    @State private var targetAnchor = ComposerPickerAnchor()
     @State private var viewAnchor = ComposerPickerAnchor()
     private var model: DiffState { state.ui.workspace.diff }
     private var client: (any DiffClient)? { state.catalogClient as? any DiffClient }
@@ -38,8 +37,6 @@ struct ReviewPane: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: state.selectedID) { popover.dismiss() }
         .onDisappear { popover.dismiss() }
-        // A picker open when the server goes closes; it can't change the target.
-        .onChange(of: state.offline) { if state.offline, openMenu == .target { popover.dismiss() } }
         .onChange(of: state.annotationState.evidenceConflict) {
             guard active, state.annotationState.selectionDraft != nil,
                   state.annotationState.evidenceConflict == .staleTarget || state.annotationState.evidenceConflict == .staleWorkspace,
@@ -88,28 +85,15 @@ struct ReviewPane: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            DiffHeaderButton(open: openMenu == .target, action: { toggle(.target) }) {
-                HStack(spacing: 6) {
-                    DiffTargetName(target: model.target, fallback: model.observation == nil ? "Working tree" : "Captured target")
-                    IconView(.caretDown, size: 10)
-                        .foregroundStyle(theme.muted)
-                }
-            }
-            .background(ComposerPickerAnchorView(anchor: targetAnchor))
-            .disabled(editing || model.catalog == nil || state.offline)
-            .help("Choose what to compare")
-            .accessibilityLabel("Diff target")
-            .layoutPriority(-1)
+            DiffTargetToggle(model: model, choose: choose)
+                .disabled(editing || model.catalog == nil || state.offline)
             if !model.files.isEmpty {
-                HStack(spacing: 8) {
-                    Text(Self.fileCount(model.files.count, more: model.fileCursor != nil))
-                        .font(.kit(size: 11)).foregroundStyle(theme.muted)
-                    if model.additions != nil || model.deletions != nil {
-                        Text("+\(model.additions ?? 0)").foregroundStyle(theme.success)
-                        Text("−\(model.deletions ?? 0)").foregroundStyle(theme.danger)
-                    }
+                // Line counts give way first in a narrow tile, then the file count.
+                ViewThatFits(in: .horizontal) {
+                    counts(lines: true)
+                    counts(lines: false)
+                    Color.clear.frame(width: 0, height: 0)
                 }
-                .font(.kit(size: 11, design: .monospaced)).lineLimit(1).fixedSize()
             }
             Spacer(minLength: 8)
             DiffHeaderButton(open: openMenu == .view, square: true, action: { toggle(.view) }) {
@@ -122,6 +106,28 @@ struct ReviewPane: View {
         }
         .padding(.horizontal, 6)
         .frame(height: 30)
+    }
+
+    private func counts(lines: Bool) -> some View {
+        HStack(spacing: 8) {
+            Text(Self.fileCount(model.files.count, more: model.fileCursor != nil))
+                .font(.kit(size: 11)).foregroundStyle(theme.muted)
+            if lines, model.additions != nil || model.deletions != nil {
+                Text("+\(model.additions ?? 0)").foregroundStyle(theme.success)
+                Text("−\(model.deletions ?? 0)").foregroundStyle(theme.danger)
+            }
+        }
+        .font(.kit(size: 11, design: .monospaced)).lineLimit(1).fixedSize()
+    }
+
+    /// Shows `target`, unless it is already shown.
+    private func choose(_ target: WireDiffTargetEntry) {
+        popover.dismiss()
+        guard let client, !state.offline,
+              target.targetId != model.target?.targetId || model.observation == nil else { return }
+        let model = model, session = state.selectedID
+        model.collapsed = []
+        Task { await model.select(target, client: client, session: session) }
     }
 
     static func fileCount(_ count: Int, more: Bool) -> String {
@@ -138,27 +144,12 @@ struct ReviewPane: View {
             // The click that reached this control already closed its popover.
             return
         }
-        let anchor = menu == .target ? targetAnchor : viewAnchor
-        guard let frame = anchor.screenFrame, let window = anchor.view?.window else { return }
-        let popover = popover, theme = theme, model = model, session = state.selectedID, client = client, state = state
-        let content: AnyView
-        switch menu {
-        case .target:
-            if let client, !state.offline { Task { await model.refreshCatalog(client: client, session: session) } }
-            content = AnyView(DiffTargetPicker(model: model, theme: theme, choose: { target in
-                popover.dismiss()
-                guard let client, !state.offline,
-                      target.targetId != model.target?.targetId || model.observation == nil else { return }
-                model.collapsed = []
-                Task { await model.select(target, client: client, session: session) }
-            }, dismiss: { popover.dismiss() }))
-        case .view:
-            content = AnyView(DiffViewMenu(model: model, theme: theme, splitFits: DiffState.splitFits(width),
-                dismiss: { popover.dismiss() }))
-        }
+        guard let frame = viewAnchor.screenFrame, let window = viewAnchor.view?.window else { return }
+        let popover = popover
+        let content = AnyView(DiffViewMenu(model: model, theme: theme, splitFits: DiffState.splitFits(width),
+            dismiss: { popover.dismiss() }))
         openMenu = menu
-        popover.show(anchor: frame, parent: window, edge: .below,
-                     alignment: menu == .target ? .leading : .trailing, content: content) {
+        popover.show(anchor: frame, parent: window, edge: .below, alignment: .trailing, content: content) {
             lastClosedMenu = menu
             if openMenu == menu { openMenu = nil }
         }
@@ -277,7 +268,7 @@ struct ReviewPane: View {
 }
 
 /// Which header control opened the pane's popover.
-enum DiffHeaderMenu: Equatable { case target, view }
+enum DiffHeaderMenu: Equatable { case view }
 
 /// A header-row control: plain until hovered or open.
 private struct DiffHeaderButton<Label: View>: View {

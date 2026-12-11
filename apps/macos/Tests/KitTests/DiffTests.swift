@@ -60,7 +60,15 @@ actor DiffTestClient: DiffClient, AnnotationClient {
     func createAnnotation(_ session: String, input: WireCreateAnnotationInput) async throws -> FileAnnotation { throw ClientError.http(503) }
     func updateAnnotation(_ session: String, input: WireUpdateAnnotationInput) async throws -> FileAnnotation { throw ClientError.http(503) }
     func deleteAnnotation(_ session: String, id: UInt64) async throws {}
-    func diffTargets(_ session: String) async throws -> WireDiffTargetCatalog { try DiffTestData.catalog() }
+    /// A catalog to list instead of the test data's, and how often it was listed.
+    var catalogJSON: String?
+    var catalogLists = 0
+    func setCatalog(_ json: String) { catalogJSON = json }
+    func diffTargets(_ session: String) async throws -> WireDiffTargetCatalog {
+        catalogLists += 1
+        guard let catalogJSON else { return try DiffTestData.catalog() }
+        return try JSONDecoder().decode(WireDiffTargetCatalog.self, from: Data(catalogJSON.utf8))
+    }
     func observeDiff(_ session: String, input: WireObserveDiffInput) async throws -> WireWorkingTreePage {
         observations.append(input)
         let page = try page()
@@ -148,21 +156,105 @@ struct DiffTests {
         #expect(DiffReadError.code(in: "no code here") == "unavailable")
     }
 
-    @MainActor @Test func targetPickerFiltersByEveryWordAndNamesEachKind() throws {
-        let catalog = try JSONDecoder().decode(WireDiffTargetCatalog.self, from: Data(#"""
-        {"sessionId":"session_test","workspaceId":"workspace_test","targets":[
-         {"reference":"difftargetref_w","targetId":"difftarget_w","kind":"working_tree","base":{"kind":"commit","oid":"a"},"head":{"kind":"working_tree"},"metadata":{"label":"Working tree"}},
-         {"reference":"difftargetref_b","targetId":"difftarget_b","kind":"branch","base":{"kind":"commit","oid":"a"},"head":{"kind":"commit","oid":"b"},"metadata":{"label":"feat.diff vs main","refName":"feat.diff","baseRefName":"main"},"annotationCount":2},
-         {"reference":"difftargetref_c","targetId":"difftarget_c","kind":"commit","base":{"kind":"commit","oid":"a"},"head":{"kind":"commit","oid":"c"},"metadata":{"label":"2f65ae0d  Split the chip","subject":"Split the chip","abbreviatedOid":"2f65ae0d"},"annotationCount":0}
-        ],"diagnostics":[]}
-        """#.utf8))
-        let targets = try #require(catalog.targets)
-        #expect(targets.map { DiffTargetPicker.meta($0) } == ["uncommitted", "2 notes", "commit"])
-        #expect(DiffTargetPicker.filter(targets, query: "").map(\.targetId) == targets.map(\.targetId))
-        #expect(DiffTargetPicker.filter(targets, query: "main feat").map(\.targetId) == ["difftarget_b"])
-        #expect(DiffTargetPicker.filter(targets, query: "2F65").map(\.targetId) == ["difftarget_c"])
-        #expect(DiffTargetPicker.filter(targets, query: "chip main").isEmpty)
-        #expect(DiffTargetName.label(targets[1]) == "feat.diff vs main")
+    /// A catalog entry for the target toggle tests.
+    static func targetJSON(_ id: String, _ kind: String, base: String?, head: String?, label: String,
+                           ref: String? = nil, baseRef: String? = nil, subject: String? = nil) -> String {
+        let baseJSON = base.map { #"{"kind":"commit","oid":"\#($0)"}"# } ?? #"{"kind":"empty_tree"}"#
+        let headJSON = head.map { #"{"kind":"commit","oid":"\#($0)"}"# } ?? #"{"kind":"working_tree"}"#
+        var metadata = [#""label":"\#(label)""#]
+        if let ref { metadata.append(#""refName":"\#(ref)""#) }
+        if let baseRef { metadata.append(#""baseRefName":"\#(baseRef)""#) }
+        if let subject, let head { metadata += [#""subject":"\#(subject)""#, #""abbreviatedOid":"\#(head)""#] }
+        return #"{"reference":"ref_\#(id)","targetId":"\#(id)","kind":"\#(kind)","base":\#(baseJSON),"head":\#(headJSON),"metadata":{\#(metadata.joined(separator: ","))}}"#
+    }
+
+    static func catalogJSON(_ entries: [String]) -> String {
+        #"{"sessionId":"session_test","workspaceId":"workspace_test","targets":[\#(entries.joined(separator: ","))],"diagnostics":[]}"#
+    }
+
+    static func targets(_ entries: [String]) throws -> [WireDiffTargetEntry] {
+        try #require(try JSONDecoder().decode(WireDiffTargetCatalog.self, from: Data(catalogJSON(entries).utf8)).targets)
+    }
+
+    /// The working tree; this branch against its default base, then
+    /// another base; and a commit.
+    static let workingTree = targetJSON("wt", "working_tree", base: "c3", head: nil, label: "Working tree")
+    static let defaultBranch = targetJSON("br_main", "branch", base: "m1", head: "c3", label: "feat vs origin/main",
+                                          ref: "feat", baseRef: "origin/main")
+    static let otherBranch = targetJSON("br_schema", "branch", base: "s1", head: "c3", label: "feat vs cca-2701-schema",
+                                        ref: "feat", baseRef: "cca-2701-schema")
+    static let commit = targetJSON("c3", "commit", base: "c2", head: "c3", label: "c3  Retry closed-loop tasks",
+                                   subject: "Retry closed-loop tasks")
+
+    @MainActor @Test func targetToggleOffersTheWorkingTreeAndTheDefaultBranch() throws {
+        let targets = try Self.targets([Self.workingTree, Self.defaultBranch, Self.otherBranch, Self.commit])
+        let branch = DiffTargetChoices.branch(in: targets)
+        #expect(DiffTargetChoices.workingTree(in: targets)?.targetId == "wt")
+        #expect(branch?.targetId == "br_main")
+        #expect(DiffTargetChoices.comparison(try #require(branch)) == "feat vs origin/main")
+        #expect(DiffTargetChoices.selection(nil, observed: false, branch: branch) == .workingTree)
+        #expect(DiffTargetChoices.selection(targets[0], observed: true, branch: branch) == .workingTree)
+        #expect(DiffTargetChoices.selection(targets[1], observed: true, branch: branch) == .branch)
+        // Targets the toggle doesn't name, as a note's chip opens them, select neither; the label names them.
+        #expect(DiffTargetChoices.selection(targets[2], observed: true, branch: branch) == .other)
+        #expect(DiffTargetChoices.comparison(targets[2]) == "feat vs cca-2701-schema")
+        #expect(DiffTargetChoices.selection(targets[3], observed: true, branch: branch) == .other)
+        #expect(DiffTargetChoices.comparison(targets[3]) == "c3 Retry closed-loop tasks")
+        #expect(DiffTargetChoices.selection(nil, observed: true, branch: branch) == .other)
+    }
+
+    @MainActor @Test func targetToggleHasNoBranchWhenDetached() throws {
+        let targets = try Self.targets([Self.workingTree, Self.commit])
+        #expect(DiffTargetChoices.branch(in: targets) == nil)
+        #expect(DiffTargetChoices.selection(targets[0], observed: true, branch: nil) == .workingTree)
+        #expect(DiffTargetChoices.selection(targets[1], observed: true, branch: nil) == .other)
+    }
+
+    @MainActor @Test func chipOpensATargetTheToggleDoesNotName() async throws {
+        let client = DiffTestClient(), model = DiffState()
+        model.catalog = try JSONDecoder().decode(WireDiffTargetCatalog.self, from: Data(Self.catalogJSON([
+            Self.workingTree, Self.defaultBranch,
+            Self.targetJSON("difftarget_test", "branch", base: "s1", head: "c3", label: "feat vs cca-2701-schema", ref: "feat", baseRef: "cca-2701-schema"),
+        ]).utf8))
+        let targets = try #require(model.catalog?.targets)
+        let document = try DiffTestData.document()
+        let note = try FileAnnotation(id: 7, anchor: #require(document.anchor(rows: 1...1, side: "old")), body: "Keep this", source: "old source", stale: false, complete: true)
+        #expect(await model.openAnnotation(note, client: client, session: "session_test"))
+        #expect(await client.reads.last?.targetId == "difftarget_test")
+        #expect(await client.catalogLists == 0)
+        #expect(model.target?.targetId == "difftarget_test")
+        #expect(DiffTargetChoices.selection(model.target, observed: model.observation != nil,
+                                            branch: DiffTargetChoices.branch(in: targets)) == .other)
+    }
+
+    @MainActor @Test func chipOpeningBeforeTheCatalogKeepsItsTargetWhilePolling() async throws {
+        let client = DiffTestClient(), model = DiffState()
+        await client.setCatalog(Self.catalogJSON([Self.workingTree,
+            Self.targetJSON("difftarget_test", "commit", base: "c2", head: "c3", label: "c3  Retry", subject: "Retry")]))
+        let document = try DiffTestData.document()
+        let note = try FileAnnotation(id: 7, anchor: #require(document.anchor(rows: 1...1, side: "old")), body: "Keep this", source: "old source", stale: false, complete: true)
+        #expect(model.catalog == nil)
+        #expect(await model.openAnnotation(note, client: client, session: "session_test"))
+        #expect(model.target?.targetId == "difftarget_test")
+        await model.poll(client: client, session: "session_test", canApply: { true })
+        #expect(await client.observations.map(\.expectedTargetId) == ["difftarget_test"])
+        #expect(model.target?.targetId == "difftarget_test")
+        #expect(model.observation?.target.id == "difftarget_test")
+    }
+
+    @MainActor @Test func pollingKeepsANoteTargetTheCatalogDoesNotList() async throws {
+        let client = DiffTestClient(), model = DiffState()
+        await client.setCatalog(Self.catalogJSON([Self.workingTree]))
+        let document = try DiffTestData.document()
+        let note = try FileAnnotation(id: 7, anchor: #require(document.anchor(rows: 1...1, side: "old")), body: "Keep this", source: "old source", stale: false, complete: true)
+        #expect(await model.openAnnotation(note, client: client, session: "session_test"))
+        #expect(model.target == nil)
+        #expect(DiffTargetChoices.selection(model.target, observed: model.observation != nil, branch: nil) == .other)
+        await model.poll(client: client, session: "session_test", canApply: { true })
+        #expect(await client.observations.isEmpty)
+        #expect(await client.catalogLists == 2)
+        #expect(model.observation?.target.id == "difftarget_test")
+        #expect(model.document?.range(note.anchor) == 1...1)
     }
 
     @MainActor @Test func continuationPinsRevisionAndRejectsRepeatedCursor() async throws {

@@ -5,44 +5,16 @@ import SwiftUI
 /// one filled. A tab opens rendered; the choice is the workspace's, kept per
 /// tab and through window restoration.
 struct MarkdownModeToggle: View {
-    @Environment(\.mica) private var theme
     let workspace: WorkspaceState
     let pane: WorkspacePane
 
     var body: some View {
         let source = workspace.showsMarkdownSource(pane)
-        HStack(spacing: 2) {
-            segment("Preview", selected: !source) { workspace.showMarkdownSource(pane, false) }
-            segment("Source", selected: source) { workspace.showMarkdownSource(pane, true) }
+        HeaderToggle {
+            HeaderToggleSegment(selected: !source, action: { workspace.showMarkdownSource(pane, false) }) { Text("Preview") }
+            HeaderToggleSegment(selected: source, action: { workspace.showMarkdownSource(pane, true) }) { Text("Source") }
         }
-        .padding(2)
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(theme.border))
         .help(source ? "Show the file’s preview (⇧⌘M)" : "Show the file’s source (⇧⌘M)")
-    }
-
-    private func segment(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        MarkdownModeSegment(title: title, selected: selected, action: action)
-    }
-}
-
-private struct MarkdownModeSegment: View {
-    @Environment(\.mica) private var theme
-    let title: String
-    let selected: Bool
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Text(title).font(.kit(size: 10, weight: .medium))
-                .foregroundStyle(selected || hovering ? theme.text : theme.muted)
-                .padding(.horizontal, 6).frame(height: 16)
-                .background(selected ? theme.hover : .clear, in: RoundedRectangle(cornerRadius: 3))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

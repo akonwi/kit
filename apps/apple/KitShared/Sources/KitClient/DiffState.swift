@@ -146,6 +146,15 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
     public func poll(client: any DiffClient, session: String, canApply: () -> Bool) async {
         guard !loading, canApply() else { return }
         let token = epoch
+        // A note opened a target the catalog didn't list: keep its diff until
+        // the catalog lists that target, rather than fall back to the first.
+        if target == nil, let captured = observation?.target.id {
+            guard let fresh = try? await client.diffTargets(session),
+                  epoch == token, !Task.isCancelled, canApply() else { return }
+            catalog = fresh
+            guard let listed = fresh.targets?.first(where: { $0.targetId == captured }) else { return }
+            target = listed
+        }
         let updated = DiffState(preferences: preferences)
         updated.target = target
         updated.selectedPath = selectedPath
@@ -246,6 +255,12 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
             let page = try await client.readDiff(session, input: .init(targetId: anchor.targetId, targetRevision: anchor.targetRevision,
                 path: anchor.path, expectedFileRevision: anchor.fileRevision, annotationId: note.id, pageSize: 1000, maxHunks: 20, cursor: nil))
             guard epoch == token, !Task.isCancelled else { return false }
+            // A note can open before the pane lists targets, or on one listed since.
+            if catalog?.targets?.contains(where: { $0.targetId == anchor.targetId }) != true,
+               let fresh = try? await client.diffTargets(session) {
+                guard epoch == token, !Task.isCancelled else { return false }
+                catalog = fresh
+            }
             let sameObservation = observation?.target.id == page.observation.target.id && observation?.revision == page.observation.revision
             if !sameObservation { fileStates = [:]; files = [page.file]; fileCursor = nil }
             else if !files.contains(where: { $0.path == page.file.path }) { files.append(page.file) }
