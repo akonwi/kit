@@ -4,40 +4,36 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Kit for Mac</title>
     <item>
-      <title>Kit 0.28.0</title>
-      <sparkle:version>1539</sparkle:version>
-      <sparkle:shortVersionString>0.28.0</sparkle:shortVersionString>
+      <title>Kit 0.29.0</title>
+      <sparkle:version>1564</sparkle:version>
+      <sparkle:shortVersionString>0.29.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <pubDate>Mon, 07 Dec 2026 18:29:53 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.28.0
+      <pubDate>Fri, 11 Dec 2026 17:10:03 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.29.0
 
-- **Play videos in Kit.** Attach a clip to a message, or ask Kit to show one in the transcript. Click Play to watch it beside the conversation. Linked MP4 files open in a File tab. Supported clips use H.264 video with optional AAC audio, up to 64 MiB. Clips attached for playback aren’t sent to the model; include text or another model-readable attachment when you send a message.
-- **Follow subagent exchanges.** Kit can send a subagent a plain message without assigning a task. The transcript shows who sent and received each message and distinguishes messages from task requests and results.
-- **Open workspace image links.** Clicking an image file reference opens a preview in its File tab.
+- **See CSV and TSV files as tables.** A `.csv` or `.tsv` file opens in its File tab as a table with a header row and numbered rows. Click a column title to sort, drag its edge to resize, or double-click the edge to fit. Freeze columns from a title's menu. Select cells or rows as you would in a spreadsheet; Copy gives tab-separated text in the order shown. Right-click up to 200 adjacent rows to comment on them, and Find searches the cells. A table shows up to 8 MiB, 100,000 rows and 512 columns; past that, it says how many rows it shows. A file that doesn't parse shows as text with the line where parsing stopped.
+- **Zoom Mermaid diagrams with a mouse wheel.** The wheel zooms around the pointer. Trackpad, Shift-wheel and horizontal scrolling still pan.
+- **Read subagent results with their formatting.** A subagent's result line in the transcript shows its Markdown, such as bold text and links, instead of the raw characters. The tooltip still holds the whole result; failure reasons stay as plain text.
 
 ## Compatibility
 
-Requires Apple Silicon and macOS 15 or newer. This release bundles **Kit Server 0.72.0** and speaks session protocol **52**. Remote servers must also speak protocol 52; use 0.72.0 on those servers for video attachments and subagent exchanges. Kit for Mac does not update remote servers.
+Requires Apple Silicon and macOS 15 or newer. This release bundles **Kit Server 0.73.0** and speaks session protocol **52**, the same as Kit for Mac 0.28.0 and Kit Server 0.72.0. Kit Server 0.73.0 no longer limits how many subagents run at once, which was two per session and four per server; a subagent's next task still waits for its current one. CSV and TSV tables, Mermaid zoom and subagent result formatting work with any server on protocol 52. Kit for Mac does not update remote servers.
 
-## Upgrade guide
-
-Kit Server 0.72.0 updates the Kit database. Back up your Kit home before upgrading if you may need to go back. To return to 0.71.0, stop the newer server and restore your pre-upgrade Kit home before starting 0.71.0; it cannot open the upgraded database.
-
-Source commit: `f3ae3dc799f8f9c2a22be4ccac329fef53004fb9` · Build `1539`.
+Source commit: `18111417d939bcba4aa752ae30d3e2620f540703` · Build `1564`.
 
 ## Install or upgrade
 
-Download `kit_macos-v0.28.0_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. Use the ZIP if the in-app updater or the Homebrew cask doesn’t offer 0.28.0 yet. The cask remains on 0.27.0 at publication.
+Download `kit_macos-v0.29.0_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. Use the ZIP if the in-app updater or the Homebrew cask doesn't offer 0.29.0 yet. The cask remains on 0.28.0 at publication.
 
-If **Set up Kit** appears, it asks before restarting the local server onto the included version or replacing Homebrew’s `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
+If **Set up Kit** appears, it asks before restarting the local server onto the included version or replacing Homebrew's `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
 
 ## Validation scope
 
-Targeted no-window tests replace the full macOS suite for this release. The signed app wasn’t tested against live compatible and incompatible servers, for upgrade retention, or through the Set up Kit/Homebrew migration.]]></description>
-      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.28.0/kit_macos-v0.28.0_darwin_arm64.zip" length="52443175" type="application/octet-stream" sparkle:edSignature="E7SQIUNApWzKRfC9gj21cDjh0K4JHjbGkqcZL74U2VzbHjc3VFob0+1dl6jkSuDti+swq6Oxj2XS6cAJCQR6Cg=="></enclosure>
+Targeted no-window tests replace the full macOS suite for this release: CSV and TSV tables, the table grid, image and diagram panes, and subagent result markers. The signed app wasn't tested against live compatible and incompatible servers, for upgrade retention, or through the Set up Kit/Homebrew migration.]]></description>
+      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.29.0/kit_macos-v0.29.0_darwin_arm64.zip" length="52660210" type="application/octet-stream" sparkle:edSignature="WHf84UO0V/1cBTaEm5iXy9w/vOgTmxZTjUWJZWf/8mHmS4VHZepgprYPSTPFo5RolFDym+BXidNdDXWJerjmBg=="></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: cNahEAw9KIVdZsX/t22m3qYTyriZqxbA0249xQfvSaAqErVy/wJ/dhg0PYiKdyCJKm09NF8tyt+onIS9dnvPDA==
-length: 3251
+edSignature: oVYUQdaHiI50p3wWqzROmsiwWGKD6PIwI58H5E7kBlEWy2ANOo2yhxshUeABrx05UCpDozXHcKUbIVeKbQg6CQ==
+length: 3587
 -->
