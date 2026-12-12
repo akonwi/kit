@@ -1,11 +1,11 @@
 {
   "servers": [
     {
-      "version": "0.74.0-rc.1",
-      "tag": "v0.74.0-rc.1",
+      "version": "0.74.0",
+      "tag": "v0.74.0",
       "protocol": 53,
-      "channel": "beta",
-      "sha256": "c6a76c02d0c2f9352db115b7d4b92b56e35b7bce0ea7c9d2c7f3d4e5c63aa3b5"
+      "channel": "stable",
+      "sha256": "c8c95740e887f75aa7b53125ced187694e925c1b9a5418858d02060f7892eea0"
     },
     {
       "version": "0.73.0",
