@@ -4,6 +4,43 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Kit for Mac</title>
     <item>
+      <title>Kit 0.30.0-beta.1</title>
+      <sparkle:version>1571.1</sparkle:version>
+      <sparkle:shortVersionString>0.30.0-beta.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <pubDate>Sat, 12 Dec 2026 04:45:20 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.30.0-beta.1
+
+- **See every session in the sidebar.** The sidebar lists the sessions on each server you're connected to, not only open tabs, with children under their parents. Closing a tab leaves its session in the list. Drag a session to move it among its siblings; its descendants move with it. Activity doesn't reorder the list, and new sessions go after their existing siblings. Opening a session another window already shows brings that window forward. ⌘1–⌘9 select the open tabs the sidebar shows, skipping folded families. The placement toggle, or Session › Session Tabs, switches to a top strip of open tabs only.
+- **Comment on files outside the working directory.** A file on the session's server outside its working directory, opened by its absolute or `~/` path, takes line comments in its source, Markdown preview and CSV or TSV table, as a workspace file does. A comment's chip opens the file's tab. Files opened with **Open File on This Mac…** stay view-only.
+
+## Compatibility
+
+Requires Apple Silicon and macOS 15 or newer. This beta includes Kit Server **0.74.0-rc.1** and uses session protocol **53**. It can't connect to a server on protocol 52, including Kit 0.73.0, and Kit for Mac 0.29.0 and Kit 0.73.0 clients can't connect to its server.
+
+When it starts, the beta installs Kit Server 0.74.0-rc.1 in your Kit home to start at the next server restart. Until you restart the server (**Restart to update server**, or Settings › Servers), the beta can't connect to the one already running; restarting stops work running there. Kit Server 0.74.0-rc.1 migrates the database (migration `0018`), which Kit 0.73.0 and older can't open. **Back up your Kit home first**, or try the beta on a Mac or account whose Kit home you can lose: stop the server (`kit server stop`) and copy all of `~/.kit`. To go back to 0.29.0, quit Kit, restore that backup, and reinstall Kit for Mac 0.29.0. Sessions and comments made since the backup won't be in it.
+
+A Homebrew `kit` 0.73.0 or another protocol 52 client can't attach to the new server. Use the `kit` the beta includes (**Set up Kit** offers a `~/.local/bin/kit` link) or Kit 0.74.0-rc.1.
+
+Source commit: `d44bc3521a4101a820b8da1758a7368dfd2fc63b` · Build `1571.1`.
+
+## Install or upgrade
+
+With **Settings › Updates › Get beta updates** on, Kit for Mac 0.29.0 offers this beta. Or download `kit_macos-v0.30.0-beta.1_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications. The Homebrew cask stays on the stable release.
+
+If **Set up Kit** appears, it asks before restarting the local server onto the included version or replacing Homebrew's `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
+
+## Known issues
+
+- In the in-app browser, the **Copied** confirmation in the address field can end a few points away from the end of the address. This also affects 0.29.0.
+
+## Validation scope
+
+The full macOS test suite ran on this commit; the browser **Copied** confirmation test fails as it does on 0.29.0. The signed app was checked for its signature, notarization and included Kit Server, but it wasn't tested against live compatible and incompatible servers or recovery from an incompatible one, for keeping settings, drafts and windows across the upgrade, for the Sparkle update from 0.29.0, or through the Set up Kit and Homebrew migration.]]></description>
+      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.30.0-beta.1/kit_macos-v0.30.0-beta.1_darwin_arm64.zip" length="52758556" type="application/octet-stream" sparkle:edSignature="J7h/WVe/9I3F5KCj4ut988bClOtvoh6qOoy4AsMOiy0CwYxtErCyy0puz5pjLJNrD+chccf9wwtPtlnUUYGZDA=="></enclosure>
+    </item>
+    <item>
       <title>Kit 0.29.0</title>
       <sparkle:version>1564</sparkle:version>
       <sparkle:shortVersionString>0.29.0</sparkle:shortVersionString>
@@ -34,6 +71,6 @@ Targeted no-window tests replace the full macOS suite for this release: CSV and 
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: oVYUQdaHiI50p3wWqzROmsiwWGKD6PIwI58H5E7kBlEWy2ANOo2yhxshUeABrx05UCpDozXHcKUbIVeKbQg6CQ==
-length: 3587
+edSignature: oqyaVRDj3ibsCo1ojQDoZKWz4NjQvWFVwwZF8eL5LnSJL0zW1EKQekIfjrW7iuBisIKHKZKRF/XU03H8XX7NCw==
+length: 7748
 -->
