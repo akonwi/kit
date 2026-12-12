@@ -1,6 +1,13 @@
 {
   "servers": [
     {
+      "version": "0.74.0-rc.1",
+      "tag": "v0.74.0-rc.1",
+      "protocol": 53,
+      "channel": "beta",
+      "sha256": "c6a76c02d0c2f9352db115b7d4b92b56e35b7bce0ea7c9d2c7f3d4e5c63aa3b5"
+    },
+    {
       "version": "0.73.0",
       "tag": "v0.73.0",
       "protocol": 52,
