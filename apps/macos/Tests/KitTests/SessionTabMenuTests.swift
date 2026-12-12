@@ -119,11 +119,25 @@ private actor TabMenuClient: SessionNamingClient, SessionDeletionClient, Session
 
     /// The context menu a right-click at `point`, from the top left, opens.
     func menu(at point: CGPoint) throws -> NSMenu {
+        try #require(rightClick(at: point))
+    }
+
+    private func rightClick(at point: CGPoint) -> NSMenu? {
         let location = NSPoint(x: point.x, y: window.frame.height - point.y)
-        let event = try #require(NSEvent.mouseEvent(with: .rightMouseDown, location: location, modifierFlags: [], timestamp: 0,
-                                                    windowNumber: window.windowNumber, context: nil, eventNumber: 0,
-                                                    clickCount: 1, pressure: 1))
-        return try #require(host.menu(for: event))
+        return NSEvent.mouseEvent(with: .rightMouseDown, location: location, modifierFlags: [], timestamp: 0,
+                                  windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                  clickCount: 1, pressure: 1).flatMap(host.menu(for:))
+    }
+
+    /// The context menu a right-click on the sidebar's row `index` opens.
+    /// The sidebar lists notices, such as one for a server that can't be
+    /// reached, above its 32 pt rows, so the first row is found as the
+    /// first point below the 44 pt header that offers a menu.
+    func menu(onSideRow index: Int) throws -> NSMenu {
+        let top = try #require((44..<200).lazy.map { CGFloat($0) }.first { y in
+            rightClick(at: CGPoint(x: 100, y: y)) != nil
+        })
+        return try menu(at: CGPoint(x: 100, y: top + CGFloat(index) * 32 + 16))
     }
 
     func close() { window.close() }
@@ -139,11 +153,6 @@ private actor TabMenuClient: SessionNamingClient, SessionDeletionClient, Session
     menu.performActionForItem(at: index)
 }
 
-/// Side rows: the header row, then 32 pt rows 8 pt apart between families.
-private func sideRow(_ index: Int) -> CGPoint {
-    let top: CGFloat = 44 + 8, pitch: CGFloat = 32 + 8
-    return CGPoint(x: 100, y: top + CGFloat(index) * pitch + 16)
-}
 /// Top tabs: after the traffic lights' space, 220 pt tabs 9 pt apart.
 private func topTab(_ index: Int) -> CGPoint {
     let leading: CGFloat = 16 + 68 + 6, pitch: CGFloat = 220 + 9
@@ -165,8 +174,14 @@ private func topTab(_ index: Int) -> CGPoint {
                                                   selected: TabMenuWindow.id("a"))
         let side = try await sidebar(window.model)
         defer { side.close() }
-        #expect(entries(try side.menu(at: sideRow(0))) == ["Rename…", "Close Tab", "—", "Delete…"])
-        #expect(entries(try side.menu(at: sideRow(1))) == ["Rename…", "Close Tab", "—", "Delete…"])
+        // Each row's menu acts on its own session.
+        for (row, session) in ["a", "b"].enumerated() {
+            let menu = try side.menu(onSideRow: row)
+            #expect(entries(menu) == ["Rename…", "Close Tab", "—", "Delete…"])
+            try choose("Rename…", in: menu)
+            #expect(window.model.catalogAction == SessionCatalogAction(identity: TabMenuWindow.id(session), kind: .rename))
+        }
+        window.model.catalogAction = nil
         let top = try await topTabs(window.model)
         defer { top.close() }
         #expect(entries(try top.menu(at: topTab(0))) == ["Rename…", "Close Tab", "—", "Delete…"])
@@ -188,7 +203,7 @@ private func topTab(_ index: Int) -> CGPoint {
         #expect(window.model.rows.map(\.id) == ["p", "c"])
         let side = try await sidebar(window.model)
         defer { side.close() }
-        let menu = try side.menu(at: sideRow(0))
+        let menu = try side.menu(onSideRow: 0)
         #expect(entries(menu) == ["Open Tab", "—", "Rename…", "Delete…"])
         try choose("Delete…", in: menu)
         #expect(window.model.catalogAction == SessionCatalogAction(identity: TabMenuWindow.id("p"), kind: .delete))
@@ -201,7 +216,7 @@ private func topTab(_ index: Int) -> CGPoint {
                                                   selected: TabMenuWindow.id("a"))
         let side = try await sidebar(window.model)
         defer { side.close() }
-        let menu = try side.menu(at: sideRow(1))
+        let menu = try side.menu(onSideRow: 1)
         #expect(entries(menu) == ["Rename…", "Close Tab", "—", "Delete…"])
         try choose("Delete…", in: menu)
         let target = try #require(window.model.catalogTarget(TabMenuWindow.id("t")))
@@ -220,7 +235,7 @@ private func topTab(_ index: Int) -> CGPoint {
                                                   selected: TabMenuWindow.id("a"))
         let side = try await sidebar(window.model)
         defer { side.close() }
-        let menu = try side.menu(at: sideRow(1))
+        let menu = try side.menu(onSideRow: 1)
         #expect(entries(menu) == ["Rename… (disabled)", "Close Tab", "—", "Delete… (disabled)", "Can’t connect (disabled)"])
         let top = try await topTabs(window.model)
         defer { top.close() }
@@ -257,7 +272,7 @@ private func topTab(_ index: Int) -> CGPoint {
                                                  selected: TabMenuWindow.id("a"), servers: window.servers, client: window.client)
         let side = try await sidebar(window.model)
         defer { side.close() }
-        try choose("Delete…", in: try side.menu(at: sideRow(1)))
+        try choose("Delete…", in: try side.menu(onSideRow: 1))
         #expect(window.model.catalogAction == SessionCatalogAction(identity: TabMenuWindow.id("b"), kind: .delete))
         let target = try #require(window.model.catalogTarget(TabMenuWindow.id("b")))
         #expect(SessionCatalogActionCopy(session: target, deleting: true) == SessionCatalogActionCopy(

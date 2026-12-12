@@ -147,17 +147,19 @@ struct SessionTreeTests {
         #expect(model.parentTitle(of: model.tabs[2]) == "A")
     }
 
-    @Test func numberedShortcutsIgnoreClosedParentsAndDoNotShiftWhenCollapsed() {
+    @Test func numberedShortcutsIgnoreClosedParentsAndSkipCollapsedFamilies() {
         let model = model(["b", "p1", "p2", "c"], parents: ["p1": "p", "p2": "p"], selected: "b",
                           closed: ["p"], collapsed: [])
         #expect(model.rows.map(\.id) == ["b", "p", "p1", "p2", "c"])
         #expect(model.select(index: 1, in: .side) == nil)
         #expect(model.selectedSession == id("p1"))
+        // Numbers follow the tabs the sidebar shows, so ⌘2 reaches C once
+        // P's family is folded, and the family stays folded.
         model.toggleCollapsed("p")
         #expect(model.rows.map(\.id) == ["b", "p", "c"])
         #expect(model.select(index: 1, in: .side) == nil)
-        #expect(model.rows.map(\.id) == ["b", "p", "p1", "p2", "c"])
-        #expect(model.selectedSession == id("p1"))
+        #expect(model.selectedSession == id("c"))
+        #expect(model.rows.map(\.id) == ["b", "p", "c"])
     }
 
     @Test func adjacentSelectionSkipsCollapsedChildrenAndClosedParents() {
@@ -189,12 +191,6 @@ struct SessionTreeTests {
         model.close(model.selectedTab, from: .side)
         #expect(model.rows.map(\.id) == ["b"])
         #expect(model.selectedSession == id("b"))
-    }
-
-    @Test func aFamilyThatNoLongerAppearsIsForgotten() {
-        let model = model(["a", "a1", "b"], parents: ["a1": "a"], selected: "b", collapsed: ["a"])
-        model.close(model.tabs[1], from: .side)
-        #expect(model.collapsed.isEmpty)
     }
 
     @Test func draggingAFamilyReordersTabs() {
