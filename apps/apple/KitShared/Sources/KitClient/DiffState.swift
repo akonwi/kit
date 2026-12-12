@@ -51,9 +51,13 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
     /// The working tree, kept ready while another target is shown so
     /// switching back to it shows it at once, and when it was last observed.
     public private(set) var warm: DiffState?
-    private var warmedAt: ContinuousClock.Instant?
-    /// How old a kept working tree may be and still be shown on a switch;
-    /// polling keeps it within one interval while another target is shown.
+    /// When the shown observation arrived from the server.
+    public private(set) var observedAt: ContinuousClock.Instant?
+    /// The clock observations are aged by.
+    @ObservationIgnored public var now: () -> ContinuousClock.Instant = { .now }
+    /// How old a kept working tree's observation may be and still be shown
+    /// on a switch; polling keeps it within one interval while another
+    /// target is shown.
     public var warmLimit: Duration = DiffState.pollInterval * 2
     public var observation: WireDiffObservation?
     public var files: [WireDiffFileSummary] = []
@@ -150,10 +154,14 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
     }
 
     public func reveal(_ note: FileAnnotation) { navigation = note; navigationToken = UUID() }
-    public func invalidate() { fileStates = [:]; epoch = UUID(); catalog = nil; target = nil; pendingTarget = nil; warm = nil; warmedAt = nil; observation = nil; files = []; selectedPath = nil; document = nil; loading = false; error = nil; errorDetail = nil }
+    public func invalidate() { fileStates = [:]; epoch = UUID(); catalog = nil; target = nil; pendingTarget = nil; warm = nil; observedAt = nil; observation = nil; files = []; selectedPath = nil; document = nil; loading = false; error = nil; errorDetail = nil }
 
     /// Fetch in isolation so polling never clears the visible diff or interrupts a draft.
-    public func poll(client: any DiffClient, session: String, canApply: () -> Bool) async {
+    /// While a branch or commit is shown, `keepingWorkingTreeReady` also
+    /// observes the working tree, so a switch back shows it at once; pass it
+    /// only while the diff is on screen.
+    public func poll(client: any DiffClient, session: String, keepingWorkingTreeReady: Bool = false,
+                     canApply: () -> Bool) async {
         guard !loading, canApply() else { return }
         let token = epoch
         // A note opened a target the catalog didn't list: keep its diff until
@@ -174,15 +182,21 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
             guard let fresh = try? await client.diffTargets(session),
                   epoch == token, !Task.isCancelled, canApply() else { return }
             catalog = fresh
-            await rewarm(fresh, client: client, session: session, token: token)
-            guard epoch == token, !Task.isCancelled, canApply(),
-                  let next = Self.successor(of: shown, in: fresh.targets ?? []) else { return }
-            if next.targetId == shown.targetId, observation != nil, error == nil { return }
+            guard let next = Self.successor(of: shown, in: fresh.targets ?? []) else {
+                if keepingWorkingTreeReady { await rewarm(fresh, client: client, session: session, token: token) }
+                return
+            }
+            if next.targetId == shown.targetId, observation != nil, error == nil {
+                if keepingWorkingTreeReady { await rewarm(fresh, client: client, session: session, token: token) }
+                return
+            }
+            // A moved branch is followed first; the working tree waits a poll.
             desired = next
         }
         // The shown target changes only with the swap below, which a poll
         // keyed by the target can't interrupt half-way.
         let updated = DiffState(preferences: preferences)
+        updated.now = now
         updated.target = desired
         updated.selectedPath = selectedPath
         await updated.refresh(client: client, session: session)
@@ -199,7 +213,7 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
         epoch = UUID()
         let previous = fileStates
         fileStates = [:]
-        target = updated.target; observation = updated.observation; files = updated.files
+        target = updated.target; observation = updated.observation; observedAt = updated.observedAt; files = updated.files
         // Files the change didn't touch keep their content, editor, and height.
         if let observation = updated.observation {
             for file in files {
@@ -239,7 +253,7 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
     /// diff stays, as `pendingTarget` names the new one, until the new one's
     /// first files arrive or it fails; `clearingFolds` then unfolds them.
     public func select(_ target: WireDiffTargetEntry, client: any DiffClient, session: String, more: Bool = false,
-                       clearingFolds: Bool = false) async {
+                       clearingFolds: Bool = false, readingFirstFile: Bool = true) async {
         guard let catalog else { return }
         if !more, adoptWarm(target, clearingFolds: clearingFolds) { return }
         let token = UUID(); epoch = token; loading = true; error = nil; errorDetail = nil; stale = false
@@ -258,9 +272,10 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
                 guard !incoming.isEmpty, fileCursors.insert(cursor).inserted else { throw ClientError.invalidPayload }
             }
             observation = page.observation; files += incoming; fileCursor = page.nextCursor?.isEmpty == false ? page.nextCursor : nil
+            if !more { observedAt = now() }
             if !page.observation.complete { notice = "The server returned a partial change list (\(page.observation.truncation?.reason ?? "limit reached"))." }
             else if !(page.observation.omissions ?? []).isEmpty { notice = "Some repository entries were omitted by the server." }
-            if !more, let file = files.first(where: { $0.path == priorPath }) ?? files.first {
+            if !more, readingFirstFile, let file = files.first(where: { $0.path == priorPath }) ?? files.first {
                 await read(file, client: client, session: session)
             }
         } catch {
@@ -273,8 +288,9 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
     /// Replaces the shown diff with an empty one of `target`, keeping a
     /// shown working tree ready to come back to.
     private func show(_ target: WireDiffTargetEntry, clearingFolds: Bool) {
-        if self.target?.kind == "working_tree", target.kind != "working_tree", observation != nil, error == nil {
-            warm = snapshot(); warmedAt = .now
+        if self.target?.kind == "working_tree", target.kind != "working_tree", observation != nil, error == nil,
+           annotationID == nil {
+            warm = snapshot()
         }
         fileStates = [:]; pendingTarget = nil
         self.target = target; observation = nil; files = []; document = nil; selectedPath = nil
@@ -282,44 +298,49 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
         if clearingFolds { collapsed = [] }
     }
 
-    /// A copy of the shown diff and its loaded files.
+    /// A copy of the shown diff with the files it finished loading. A file
+    /// still loading, failed, or opened for a note is left out, so it loads
+    /// afresh when shown again.
     private func snapshot() -> DiffState {
         let copy = DiffState(preferences: preferences)
-        copy.catalog = catalog; copy.target = target; copy.observation = observation; copy.files = files
-        copy.selectedPath = selectedPath; copy.document = document; copy.notice = notice
-        copy.fileStates = fileStates; copy.fileCursor = fileCursor; copy.lineCursor = lineCursor
-        copy.hunks = hunks; copy.fileCursors = fileCursors; copy.lineCursors = lineCursors
+        copy.catalog = catalog; copy.target = target; copy.observation = observation; copy.observedAt = observedAt
+        copy.files = files; copy.fileCursor = fileCursor; copy.fileCursors = fileCursors
+        copy.fileStates = fileStates.filter { _, reader in
+            reader.document != nil && !reader.loading && reader.error == nil && reader.annotationID == nil
+        }
         return copy
     }
 
     /// Shows the kept working tree for `target` when it is recent enough.
+    /// Shows the kept working tree for `target` when its observation is
+    /// recent enough. Its files show from their own loaded state.
     private func adoptWarm(_ target: WireDiffTargetEntry, clearingFolds: Bool) -> Bool {
-        guard target.kind == "working_tree", let warm, let warmedAt, warm.target?.targetId == target.targetId,
-              warm.observation != nil, warm.error == nil, ContinuousClock.now - warmedAt <= warmLimit else { return false }
+        guard target.kind == "working_tree", let warm, let observedAt = warm.observedAt,
+              warm.target?.targetId == target.targetId, warm.observation != nil, warm.error == nil,
+              now() - observedAt <= warmLimit else { return false }
         epoch = UUID(); loading = false; error = nil; errorDetail = nil; stale = false; pendingTarget = nil
-        self.target = target; observation = warm.observation; files = warm.files
-        selectedPath = warm.selectedPath; document = warm.document; notice = warm.notice
-        fileStates = warm.fileStates; fileCursor = warm.fileCursor; lineCursor = warm.lineCursor
-        hunks = warm.hunks; fileCursors = warm.fileCursors; lineCursors = warm.lineCursors; annotationID = nil
+        self.target = target; observation = warm.observation; self.observedAt = observedAt; files = warm.files
+        selectedPath = nil; document = nil; notice = nil; hunks = []; lineCursor = nil; lineCursors = []
+        fileStates = warm.fileStates; fileCursor = warm.fileCursor; fileCursors = warm.fileCursors; annotationID = nil
         if clearingFolds { collapsed = [] }
-        self.warm = nil; self.warmedAt = nil
+        self.warm = nil
         return true
     }
 
     /// Observes the working tree again while another target is shown,
     /// keeping its loaded files when it hasn't changed.
     private func rewarm(_ catalog: WireDiffTargetCatalog, client: any DiffClient, session: String, token: UUID) async {
-        guard let tree = catalog.targets?.first(where: { $0.kind == "working_tree" }) else { warm = nil; warmedAt = nil; return }
+        guard let tree = catalog.targets?.first(where: { $0.kind == "working_tree" }) else { warm = nil; return }
         let next = DiffState(preferences: preferences)
-        next.catalog = catalog
-        await next.select(tree, client: client, session: session)
+        next.catalog = catalog; next.now = now
+        // Only the file list: its files load when the working tree is shown.
+        await next.select(tree, client: client, session: session, readingFirstFile: false)
         guard epoch == token, !Task.isCancelled, next.observation != nil, next.error == nil else { return }
         if let warm, warm.target?.targetId == tree.targetId, warm.observation?.revision == next.observation?.revision {
-            warm.catalog = catalog
+            warm.catalog = catalog; warm.observedAt = next.observedAt
         } else {
             warm = next
         }
-        warmedAt = .now
     }
 
     /// The target in `targets` that continues `target`: the same one, else,
@@ -368,7 +389,7 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
             if !sameObservation { fileStates = [:]; files = [page.file]; fileCursor = nil }
             else if !files.contains(where: { $0.path == page.file.path }) { files.append(page.file) }
             target = catalog?.targets?.first { $0.targetId == anchor.targetId }
-            observation = page.observation; selectedPath = page.file.path
+            observation = page.observation; observedAt = now(); selectedPath = page.file.path
             hunks = []; lineCursors = []; annotationID = note.id
             try accept(page, more: false)
             // Walk bounded continuation pages to find the exact anchor, never its mutable file.

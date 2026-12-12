@@ -68,7 +68,7 @@ struct ReviewPane: View {
                 let canRefresh = { annotations.editor == nil && annotations.selectionDraft == nil && !annotations.pending }
                 guard !Task.isCancelled else { return }
                 if canRefresh() {
-                    await model.poll(client: client, session: session, canApply: canRefresh)
+                    await model.poll(client: client, session: session, keepingWorkingTreeReady: true, canApply: canRefresh)
                     if !Task.isCancelled, canRefresh(), let client = client as? any AnnotationClient {
                         try? await annotations.refresh(client: client, session: session)
                     }

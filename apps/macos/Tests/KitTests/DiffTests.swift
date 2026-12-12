@@ -53,6 +53,9 @@ actor DiffTestClient: DiffClient, AnnotationClient {
     var slow = false
     func setRepeatCursor() { repeatCursor = true }
     func setSlow() { slow = true }
+    /// A path whose reads wait while it is set.
+    var heldPath: String?
+    func holdReads(of path: String?) { heldPath = path }
     /// Observations wait while held, so a switch can be watched mid-way.
     var holdObserve = false
     func setHoldObserve(_ hold: Bool) { holdObserve = hold }
@@ -84,6 +87,7 @@ actor DiffTestClient: DiffClient, AnnotationClient {
     func readDiff(_ session: String, input: WireReadFileDiffInput) async throws -> WireFileDiffPage {
         reads.append(input)
         if slow { try await Task.sleep(for: .milliseconds(150)) }
+        while heldPath == input.path { try await Task.sleep(for: .milliseconds(5)) }
         let page = try page(path: input.path)
         return .init(observation: page.observation, file: page.file, computation: page.computation,
             hunks: page.hunks, nextCursor: repeatCursor ? "repeated" : nil)
@@ -240,10 +244,9 @@ struct DiffTests {
         #expect(model.catalog == nil)
         #expect(await model.openAnnotation(note, client: client, session: "session_test"))
         #expect(model.target?.targetId == "difftarget_test")
-        // The note's commit is pinned, so polling observes only the working
-        // tree it keeps ready.
+        // The note's commit is pinned, so polling only lists targets.
         await model.poll(client: client, session: "session_test", canApply: { true })
-        #expect(await client.observations.map(\.expectedTargetId) == ["wt"])
+        #expect(await client.observations.isEmpty)
         #expect(await client.catalogLists == 2)
         #expect(model.target?.targetId == "difftarget_test")
         #expect(model.observation?.target.id == "difftarget_test")
@@ -260,8 +263,7 @@ struct DiffTests {
         await model.select(branch, client: client, session: "session_test")
         #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main"])
         await model.poll(client: client, session: "session_test", canApply: { true })
-        // It observes only the working tree it keeps ready, never the branch again.
-        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main", "wt"])
+        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main"])
         #expect(await client.catalogLists == 2)
         #expect(model.target?.targetId == "br_main")
         #expect(model.files.map(\.path) == ["main.swift"])
@@ -278,9 +280,15 @@ struct DiffTests {
             Self.targetJSON("br_main_c4", "branch", base: "m1", head: "c4", label: "feat vs origin/main", ref: "feat", baseRef: "origin/main"),
         ]))
         await model.poll(client: client, session: "session_test", canApply: { true })
-        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main", "wt_c4", "br_main_c4"])
+        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main", "br_main_c4"])
         #expect(model.target?.targetId == "br_main_c4")
         #expect(DiffTargetChoices.selection(model.target, observed: true, branch: DiffTargetChoices.branch(in: model.catalog?.targets ?? [])) == .branch)
+    }
+
+    /// A clock a test moves by hand.
+    final class TestClock: @unchecked Sendable {
+        var instant = ContinuousClock.now
+        func advance(_ by: Duration) { instant = instant.advanced(by: by) }
     }
 
     @MainActor @Test func switchingBackToTheWorkingTreeShowsItAtOnce() async throws {
@@ -288,44 +296,101 @@ struct DiffTests {
         await client.setCatalog(Self.workingTreeFirst)
         await model.refresh(client: client, session: "session_test")
         let tree = try #require(model.target)
-        let reader = try #require(model.document)
+        await model.loadFile(try #require(model.files.first), client: client, session: "session_test")
         await model.select(try #require(model.catalog?.targets?.first { $0.kind == "branch" }), client: client, session: "session_test")
         #expect(model.warm?.observation?.target.id == "difftarget_test")
         model.collapsed = ["main.swift"]
-        // Coming back adopts the kept working tree without asking the server.
+        let reads = await client.reads.count
+        // Coming back adopts the kept working tree and its loaded file
+        // without asking the server.
         await client.setHoldObserve(true)
         await model.select(tree, client: client, session: "session_test", clearingFolds: true)
         #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main"])
+        #expect(await client.reads.count == reads)
         #expect(model.target?.targetId == "wt")
         #expect(model.pendingTarget == nil && !model.loading)
         #expect(model.files.map(\.path) == ["main.swift"])
-        #expect(model.document?.file.path == reader.file.path)
+        #expect(model.fileStates["main.swift"]?.document?.file.path == "main.swift")
         #expect(model.collapsed.isEmpty)
         #expect(model.warm == nil)
     }
 
-    @MainActor @Test func pollingABranchKeepsTheWorkingTreeReady() async throws {
-        let client = DiffTestClient(), model = DiffState()
+    @MainActor @Test func aKeptWorkingTreeIsAgedFromItsObservation() async throws {
+        let client = DiffTestClient(), model = DiffState(), clock = TestClock()
+        model.now = { clock.instant }
         await client.setCatalog(Self.workingTreeFirst)
         await model.refresh(client: client, session: "session_test")
+        let tree = try #require(model.target)
+        // Switching away 8 s after the working tree was observed, and back
+        // 4 s later, is 12 s past its observation: too old to show.
+        clock.advance(.seconds(8))
         await model.select(try #require(model.catalog?.targets?.first { $0.kind == "branch" }), client: client, session: "session_test")
-        await model.poll(client: client, session: "session_test", canApply: { true })
-        // The poll observes the working tree, not the branch.
+        clock.advance(.seconds(4))
+        await model.select(tree, client: client, session: "session_test")
         #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main", "wt"])
-        #expect(model.target?.targetId == "br_main")
-        #expect(model.warm?.target?.targetId == "wt")
+        #expect(model.target?.targetId == "wt")
     }
 
-    @MainActor @Test func aKeptWorkingTreeTooOldIsObservedAgain() async throws {
-        let client = DiffTestClient(), model = DiffState()
+    @MainActor @Test func pollingABranchKeepsTheWorkingTreeReadyWithoutRereadingIt() async throws {
+        let client = DiffTestClient(), model = DiffState(), clock = TestClock()
+        model.now = { clock.instant }
         await client.setCatalog(Self.workingTreeFirst)
         await model.refresh(client: client, session: "session_test")
         let tree = try #require(model.target)
         await model.select(try #require(model.catalog?.targets?.first { $0.kind == "branch" }), client: client, session: "session_test")
-        model.warmLimit = .zero
+        let reads = await client.reads.count
+        clock.advance(.seconds(8))
+        await model.poll(client: client, session: "session_test", keepingWorkingTreeReady: true, canApply: { true })
+        let kept = try #require(model.warm)
+        clock.advance(.seconds(5))
+        await model.poll(client: client, session: "session_test", keepingWorkingTreeReady: true, canApply: { true })
+        // Each poll observes the working tree, never the branch, and reads no
+        // file; an unchanged working tree keeps its kept state.
+        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main", "wt", "wt"])
+        #expect(await client.reads.count == reads)
+        #expect(model.warm === kept)
+        #expect(model.target?.targetId == "br_main")
+        // 13 s after the first observation, but 0 s after the last poll's.
         await model.select(tree, client: client, session: "session_test")
-        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main", "wt"])
+        #expect(await client.observations.count == 4)
         #expect(model.target?.targetId == "wt")
+    }
+
+    @MainActor @Test func aFileStillLoadingWhenSwitchingAwayLoadsAgainOnReturn() async throws {
+        let client = DiffTestClient(), model = DiffState()
+        await client.setMultipleFiles()
+        await client.setCatalog(Self.workingTreeFirst)
+        await model.refresh(client: client, session: "session_test")
+        let tree = try #require(model.target)
+        let greeting = try #require(model.files.first { $0.path == "greeting.swift" })
+        await client.holdReads(of: "greeting.swift")
+        let loading = Task { await model.loadFile(greeting, client: client, session: "session_test") }
+        try await eventually { await client.reads.contains { $0.path == "greeting.swift" } }
+        await model.select(try #require(model.catalog?.targets?.first { $0.kind == "branch" }), client: client, session: "session_test")
+        loading.cancel()
+        await client.holdReads(of: nil)
+        await loading.value
+        #expect(model.warm?.fileStates["greeting.swift"] == nil)
+        await model.select(tree, client: client, session: "session_test")
+        #expect(model.target?.targetId == "wt")
+        await model.loadFile(greeting, client: client, session: "session_test")
+        #expect(await client.reads.filter { $0.path == "greeting.swift" }.count == 2)
+        #expect(model.fileStates["greeting.swift"]?.document?.file.path == "greeting.swift")
+    }
+
+    @MainActor @Test func aWorkingTreeOpenedForANoteIsNotKept() async throws {
+        let client = DiffTestClient(), model = DiffState()
+        model.catalog = try JSONDecoder().decode(WireDiffTargetCatalog.self, from: Data(Self.catalogJSON([
+            Self.targetJSON("difftarget_test", "working_tree", base: "c3", head: nil, label: "Working tree"), Self.defaultBranch,
+        ]).utf8))
+        let document = try DiffTestData.document()
+        let note = try FileAnnotation(id: 7, anchor: #require(document.anchor(rows: 1...1, side: "old")), body: "Keep this", source: "old source", stale: false, complete: true)
+        #expect(await model.openAnnotation(note, client: client, session: "session_test"))
+        let tree = try #require(model.target)
+        await model.select(try #require(model.catalog?.targets?.first { $0.kind == "branch" }), client: client, session: "session_test")
+        #expect(model.warm == nil)
+        await model.select(tree, client: client, session: "session_test")
+        #expect(await client.observations.map(\.expectedTargetId) == ["br_main", "difftarget_test"])
     }
 
     @MainActor @Test func aCommitNoLongerListedStaysShownThroughPollsAndRefreshes() async throws {
@@ -337,7 +402,7 @@ struct DiffTests {
         await client.setCatalog(Self.catalogJSON([Self.workingTree]))
         await model.poll(client: client, session: "session_test", canApply: { true })
         await model.refresh(client: client, session: "session_test")
-        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "c3", "wt"])
+        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "c3"])
         #expect(model.target?.targetId == "c3")
         #expect(model.files.map(\.path) == ["main.swift"])
     }
