@@ -4,30 +4,32 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Kit for Mac</title>
     <item>
-      <title>Kit 0.30.0-beta.1</title>
-      <sparkle:version>1571.1</sparkle:version>
-      <sparkle:shortVersionString>0.30.0-beta.1</sparkle:shortVersionString>
+      <title>Kit 0.30.0</title>
+      <sparkle:version>1574</sparkle:version>
+      <sparkle:shortVersionString>0.30.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <pubDate>Sat, 12 Dec 2026 04:45:20 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.30.0-beta.1
+      <pubDate>Sat, 12 Dec 2026 17:01:55 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.30.0
 
 - **See every session in the sidebar.** The sidebar lists the sessions on each server you're connected to, not only open tabs, with children under their parents. Closing a tab leaves its session in the list. Drag a session to move it among its siblings; its descendants move with it. Activity doesn't reorder the list, and new sessions go after their existing siblings. Opening a session another window already shows brings that window forward. ⌘1–⌘9 select the open tabs the sidebar shows, skipping folded families. The placement toggle, or Session › Session Tabs, switches to a top strip of open tabs only.
 - **Comment on files outside the working directory.** A file on the session's server outside its working directory, opened by its absolute or `~/` path, takes line comments in its source, Markdown preview and CSV or TSV table, as a workspace file does. A comment's chip opens the file's tab. Files opened with **Open File on This Mac…** stay view-only.
 
 ## Compatibility
 
-Requires Apple Silicon and macOS 15 or newer. This beta includes Kit Server **0.74.0-rc.1** and uses session protocol **53**. It can't connect to a server on protocol 52, including Kit 0.73.0, and Kit for Mac 0.29.0 and Kit 0.73.0 clients can't connect to its server.
+Requires Apple Silicon and macOS 15 or newer. This release includes **Kit Server 0.74.0** and speaks session protocol **53**. It can't connect to a server on protocol 52, such as Kit 0.73.0 or older, and Kit for Mac 0.29.0 and Kit 0.73.0 clients can't connect to a protocol 53 server. Kit for Mac does not update remote servers: update each one you use to Kit 0.74.0.
 
-When it starts, the beta installs Kit Server 0.74.0-rc.1 in your Kit home to start at the next server restart. Until you restart the server (**Restart to update server**, or Settings › Servers), the beta can't connect to the one already running; restarting stops work running there. Kit Server 0.74.0-rc.1 migrates the database (migration `0018`), which Kit 0.73.0 and older can't open. **Back up your Kit home first**, or try the beta on a Mac or account whose Kit home you can lose: stop the server (`kit server stop`) and copy all of `~/.kit`. To go back to 0.29.0, quit Kit, restore that backup, and reinstall Kit for Mac 0.29.0. Sessions and comments made since the backup won't be in it.
+Source commit: `9defb66ed8c4f149d75462a133415ba3882b7379` · Build `1574`.
 
-A Homebrew `kit` 0.73.0 or another protocol 52 client can't attach to the new server. Use the `kit` the beta includes (**Set up Kit** offers a `~/.local/bin/kit` link) or Kit 0.74.0-rc.1.
+## Upgrade guide
 
-Source commit: `d44bc3521a4101a820b8da1758a7368dfd2fc63b` · Build `1571.1`.
+- **Restart the server onto 0.74.0.** When it starts, Kit for Mac installs Kit Server 0.74.0 in your Kit home to run at the next server restart. Until then it can't connect to the 0.73.0 server already running. Choose **Restart to update server**, or **Restart Server…** in Settings › Servers; restarting stops work running there.
+- **Back up your Kit home first.** Kit Server 0.74.0 migrates the database (migration `0018`), which Kit 0.73.0 and older can't open. Before restarting, stop the server (`kit server stop`) and copy all of `~/.kit`. To go back to 0.29.0, quit Kit, restore that backup, and reinstall Kit for Mac 0.29.0. Sessions and comments made since the backup won't be in it.
+- **Update your `kit` command.** A `kit` 0.73.0, such as Homebrew's formula before it moves to 0.74.0, can't attach to the new server. Use the `kit` Kit for Mac includes (**Set up Kit** offers a `~/.local/bin/kit` link) or `brew upgrade akonwi/tap/kit` once the formula is on 0.74.0.
+- **From 0.30.0-beta.1**, the update replaces Kit Server 0.74.0-rc.1 with 0.74.0 on the same protocol. A Kit home 0.74.0-rc.1 already migrated gets no further migration; the backup and rollback guidance above still applies to going back to 0.29.0.
 
 ## Install or upgrade
 
-With **Settings › Updates › Get beta updates** on, Kit for Mac 0.29.0 offers this beta. Or download `kit_macos-v0.30.0-beta.1_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications. The Homebrew cask stays on the stable release.
+Download `kit_macos-v0.30.0_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. Use the ZIP if the in-app updater or the Homebrew cask doesn't offer 0.30.0 yet. The cask remains on 0.29.0 at publication.
 
 If **Set up Kit** appears, it asks before restarting the local server onto the included version or replacing Homebrew's `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
 
@@ -37,40 +39,11 @@ If **Set up Kit** appears, it asks before restarting the local server onto the i
 
 ## Validation scope
 
-The full macOS test suite ran on this commit; the browser **Copied** confirmation test fails as it does on 0.29.0. The signed app was checked for its signature, notarization and included Kit Server, but it wasn't tested against live compatible and incompatible servers or recovery from an incompatible one, for keeping settings, drafts and windows across the upgrade, for the Sparkle update from 0.29.0, or through the Set up Kit and Homebrew migration.]]></description>
-      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.30.0-beta.1/kit_macos-v0.30.0-beta.1_darwin_arm64.zip" length="52758556" type="application/octet-stream" sparkle:edSignature="J7h/WVe/9I3F5KCj4ut988bClOtvoh6qOoy4AsMOiy0CwYxtErCyy0puz5pjLJNrD+chccf9wwtPtlnUUYGZDA=="></enclosure>
-    </item>
-    <item>
-      <title>Kit 0.29.0</title>
-      <sparkle:version>1564</sparkle:version>
-      <sparkle:shortVersionString>0.29.0</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <pubDate>Fri, 11 Dec 2026 17:10:03 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.29.0
-
-- **See CSV and TSV files as tables.** A `.csv` or `.tsv` file opens in its File tab as a table with a header row and numbered rows. Click a column title to sort, drag its edge to resize, or double-click the edge to fit. Freeze columns from a title's menu. Select cells or rows as you would in a spreadsheet; Copy gives tab-separated text in the order shown. Right-click up to 200 adjacent rows to comment on them, and Find searches the cells. A table shows up to 8 MiB, 100,000 rows and 512 columns; past that, it says how many rows it shows. A file that doesn't parse shows as text with the line where parsing stopped.
-- **Zoom Mermaid diagrams with a mouse wheel.** The wheel zooms around the pointer. Trackpad, Shift-wheel and horizontal scrolling still pan.
-- **Read subagent results with their formatting.** A subagent's result line in the transcript shows its Markdown, such as bold text and links, instead of the raw characters. The tooltip still holds the whole result; failure reasons stay as plain text.
-
-## Compatibility
-
-Requires Apple Silicon and macOS 15 or newer. This release bundles **Kit Server 0.73.0** and speaks session protocol **52**, the same as Kit for Mac 0.28.0 and Kit Server 0.72.0. Kit Server 0.73.0 no longer limits how many subagents run at once, which was two per session and four per server; a subagent's next task still waits for its current one. CSV and TSV tables, Mermaid zoom and subagent result formatting work with any server on protocol 52. Kit for Mac does not update remote servers.
-
-Source commit: `18111417d939bcba4aa752ae30d3e2620f540703` · Build `1564`.
-
-## Install or upgrade
-
-Download `kit_macos-v0.29.0_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. Use the ZIP if the in-app updater or the Homebrew cask doesn't offer 0.29.0 yet. The cask remains on 0.28.0 at publication.
-
-If **Set up Kit** appears, it asks before restarting the local server onto the included version or replacing Homebrew's `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
-
-## Validation scope
-
-Targeted no-window tests replace the full macOS suite for this release: CSV and TSV tables, the table grid, image and diagram panes, and subagent result markers. The signed app wasn't tested against live compatible and incompatible servers, for upgrade retention, or through the Set up Kit/Homebrew migration.]]></description>
-      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.29.0/kit_macos-v0.29.0_darwin_arm64.zip" length="52660210" type="application/octet-stream" sparkle:edSignature="WHf84UO0V/1cBTaEm5iXy9w/vOgTmxZTjUWJZWf/8mHmS4VHZepgprYPSTPFo5RolFDym+BXidNdDXWJerjmBg=="></enclosure>
+The signed app wasn't tested against live compatible and incompatible servers or recovery from an incompatible one, or through the Set up Kit and Homebrew migration. The update from 0.29.0 and from 0.30.0-beta.1, including whether settings, drafts and windows are kept, wasn't tested before publication; it's planned to be checked by hand afterward.]]></description>
+      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.30.0/kit_macos-v0.30.0_darwin_arm64.zip" length="52758974" type="application/octet-stream" sparkle:edSignature="hlRXrDjucZvg+CQjaTojQcDtTLdGEzWpVfkn3ySdFPNlXhs30I/aXbKAOtpxUHz0eksk35M1jqJaCuns6/ZsAQ=="></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: oqyaVRDj3ibsCo1ojQDoZKWz4NjQvWFVwwZF8eL5LnSJL0zW1EKQekIfjrW7iuBisIKHKZKRF/XU03H8XX7NCw==
-length: 7748
+edSignature: geUdcL4AyiAA253FVT+FOk5h2B8+VBJpYABJoQdrchjZCo11KeegkILGXKyVmnaER/p60GmpJQzo+6MdZYUcAA==
+length: 4879
 -->
