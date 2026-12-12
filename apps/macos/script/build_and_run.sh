@@ -180,11 +180,14 @@ $sparkle_entry
 PLIST
 "$APP_ROOT/script/check_update_keys.sh" "$APP_BUNDLE"
 # Kit Server (ADR 0076): a release includes the published CLI release merged
-# into its commit, a channel build includes kit built for its channel, and an
-# unchanneled Kit Dev includes none, so it never installs or starts a server.
+# into its commit, a beta may include a newer release candidate, a channel
+# build includes kit built for its channel, and an unchanneled Kit Dev
+# includes none, so it never installs or starts a server.
 rm -rf "$APP_BUNDLE/Contents/Helpers"
 if [[ "${KIT_MACOS_RELEASE_BUILD:-0}" == 1 ]]; then
-  "$APP_ROOT/script/include_kit.sh" --release "$APP_BUNDLE" "${APP_COMMIT:-$(git -C "$APP_ROOT" rev-parse HEAD)}" "$APP_BUILD" >/dev/null
+  include=--release
+  [[ "$APP_VERSION" != *-beta.* ]] || include=--beta-release
+  "$APP_ROOT/script/include_kit.sh" "$include" "$APP_BUNDLE" "${APP_COMMIT:-$(git -C "$APP_ROOT" rev-parse HEAD)}" "$APP_BUILD" >/dev/null
 elif [[ -n "$CHANNEL" ]]; then
   "$APP_ROOT/script/include_kit.sh" --channel "$APP_BUNDLE" "$CHANNEL" "$APP_BUILD" >/dev/null
 fi

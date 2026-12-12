@@ -90,6 +90,8 @@ struct SetUpKitPermissionTests {
         #expect(!SetUpKitPermission.allows(server(home: URL(fileURLWithPath: "/tmp/other-home")),
                                            bundleIdentifier: "com.akonwi.kit", defaultHome: home))
         #expect(!SetUpKitPermission.allows(nil, bundleIdentifier: "com.akonwi.kit", defaultHome: home))
+        #expect(SetUpKitPermission.allows(server(version: "0.74.0-rc.1"), bundleIdentifier: "com.akonwi.kit", defaultHome: home))
+        #expect(!SetUpKitPermission.allows(server(version: "0.74.0-beta.1"), bundleIdentifier: "com.akonwi.kit", defaultHome: home))
     }
 }
 

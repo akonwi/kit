@@ -334,6 +334,16 @@ newest `vX.Y.Z` tag at or before the app's release commit. That is usually
 the CLI release cut from the same commit. An app release without a new CLI
 release includes the same `kit` as the app release before it.
 
+An app beta (`macos-vA.B.C-beta.N`, ADR 0078) includes instead the newest
+release candidate (`vX.Y.Z-rc.N`, ADR 0079) at or before its commit when it
+is newer than that CLI release, so a beta can carry a new session protocol
+with that protocol's candidate before the CLI release. Packaging includes a
+candidate only as the Kit Server it published as a GitHub prerelease, checked
+against GitHub's digest, Kit's Developer ID signature and stapled ticket, and
+its signed version, commit and protocol, and only when that protocol is the
+app's. The included `kit` reports `kit X.Y.Z-rc.N (<tag commit>)`. An app
+release never includes a candidate.
+
 Packaging downloads that release's `kit_vX.Y.Z_darwin_arm64.tar.gz` and
 checks it against the SHA-256 digest GitHub reports for the asset. It fails
 when GitHub can't be reached or the asset is missing, and never builds `kit`

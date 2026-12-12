@@ -471,12 +471,31 @@ struct IncludedKitServerTests {
         #expect(found.log.path == "/Users/someone/.kit/logs/server.log")
     }
 
+    @Test func aReleaseCandidateServesTheDefaultHome() throws {
+        let found = try #require(IncludedKitServer.find(app: try app(version: "0.74.0-rc.1"), home: defaultHome, defaultHome: defaultHome))
+        #expect(found.version == "0.74.0-rc.1")
+        #expect(found.channel == nil)
+        #expect(found.home == defaultHome)
+    }
+
+    @Test func onlyReleasesAndReleaseCandidatesAreReleaseVersions() {
+        for version in ["0.73.0", "0.74.0-rc.1", "1.0.0-rc.12"] {
+            #expect(IncludedKitServer.isRelease(version), "\(version)")
+        }
+        for version in ["dev", "0.74", "0.74.0-", "0.74.0-rc", "0.74.0-rc.", "0.74.0-rc.0", "0.74.0-rc.01",
+                        "0.74.0-beta.1", "0.74.0-rc.1.2", "0.74.0-rc.1+build", "00.74.0-rc.1", "0.74.0-rc.99999999999999999999"] {
+            #expect(!IncludedKitServer.isRelease(version), "\(version)")
+        }
+    }
+
     @Test func aChannelBuildServesItsOwnHomeOnly() throws {
         let channel = try app(version: "dev", channel: "macos")
         #expect(IncludedKitServer.find(app: channel, home: channelHome, defaultHome: defaultHome)?.channel == "macos")
         #expect(IncludedKitServer.find(app: channel, home: defaultHome, defaultHome: defaultHome) == nil)
         let releaseNumbered = try app(version: "0.69.0", channel: "macos")
         #expect(IncludedKitServer.find(app: releaseNumbered, home: defaultHome, defaultHome: defaultHome) == nil)
+        let candidateNumbered = try app(version: "0.74.0-rc.1", channel: "macos")
+        #expect(IncludedKitServer.find(app: candidateNumbered, home: defaultHome, defaultHome: defaultHome) == nil)
     }
 
     @Test func aChannelBuildNeverServesTheDefaultHomeThroughASymlinkOrAnotherCase() throws {

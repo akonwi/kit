@@ -100,6 +100,13 @@ fi
 # Kit Server is the published CLI release merged into this commit.
 server="$app/Contents/Helpers/Server.kit"
 kit_version="$(/usr/libexec/PlistBuddy -c 'Print :KitServerVersion' "$app/Contents/Info.plist")"
+# A release includes a CLI release; only a beta may include a release
+# candidate.
+if [[ ! "$kit_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ||
+      ( -z "$beta" && "$kit_version" == *-rc.* ) ]]; then
+  echo "A ${beta:+beta }release can't include Kit $kit_version" >&2
+  exit 1
+fi
 kit_commit="$(git -C "$repo" rev-parse "v$kit_version^{commit}")"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$server/Contents/Info.plist")" == "$kit_version" &&
    "$(/usr/libexec/PlistBuddy -c 'Print :KitSourceCommit' "$server/Contents/Info.plist")" == "$kit_commit" ]] || {

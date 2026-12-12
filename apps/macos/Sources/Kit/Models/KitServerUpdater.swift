@@ -162,7 +162,7 @@ final class KitServerUpdater {
     /// The included Kit Server's `kit` when it is a release, which alone
     /// updates its home; development and channel builds never check.
     static func liveCommand(included: IncludedKitServer? = KitServerModel.shared.included) -> (any KitServerUpdateCommand)? {
-        guard let included, included.channel == nil, ReleaseVersion(included.version) != nil else { return nil }
+        guard let included, included.channel == nil, IncludedKitServer.isRelease(included.version) else { return nil }
         return LiveKitServerUpdateCommand(server: included)
     }
 

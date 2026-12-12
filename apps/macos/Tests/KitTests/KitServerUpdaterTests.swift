@@ -218,6 +218,12 @@ struct KitServerUpdaterTests {
         let release = IncludedKitServer(executable: URL(fileURLWithPath: "/kit"), version: "0.71.0", channel: nil,
                                         home: URL(fileURLWithPath: "/tmp/kit-home"))
         #expect(KitServerUpdater.liveCommand(included: release) != nil)
+        let candidate = IncludedKitServer(executable: URL(fileURLWithPath: "/kit"), version: "0.74.0-rc.1", channel: nil,
+                                          home: URL(fileURLWithPath: "/tmp/kit-home"))
+        #expect(KitServerUpdater.liveCommand(included: candidate) != nil)
+        let numberedCandidateChannel = IncludedKitServer(executable: URL(fileURLWithPath: "/kit"), version: "0.74.0-rc.1",
+                                                         channel: "ci", home: URL(fileURLWithPath: "/tmp/kit-home"))
+        #expect(KitServerUpdater.liveCommand(included: numberedCandidateChannel) == nil)
     }
 }
 

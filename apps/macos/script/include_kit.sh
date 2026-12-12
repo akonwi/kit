@@ -10,6 +10,11 @@
 #     downloaded from its GitHub release and checked against the asset digest
 #     GitHub reports: its Kit Server, else its kit. Fails when offline or
 #     when the release has neither.
+#   include_kit.sh --beta-release APP COMMIT BUILD
+#     For an app beta only: as --release, but includes the newest
+#     vX.Y.Z-rc.N tag merged into COMMIT when it is newer than that release.
+#     The candidate must be a published GitHub prerelease with its Kit
+#     Server, and speak the app's session protocol.
 #   include_kit.sh --channel APP NAME BUILD
 #     kit built from this checkout for channel NAME, which installs only in
 #     that channel's Kit home.
@@ -26,7 +31,7 @@ MIN_KIT=0.68.0
 MIN_SERVER_ASSET=0.71.0
 ASSET_REPO=akonwi/kit
 
-usage() { echo "usage: $0 --release APP COMMIT BUILD | --channel APP NAME BUILD" >&2; exit 2; }
+usage() { echo "usage: $0 --release APP COMMIT BUILD | --beta-release APP COMMIT BUILD | --channel APP NAME BUILD" >&2; exit 2; }
 [[ $# -eq 4 ]] || usage
 mode="$1" app="$2" build="$4"
 [[ -d "$app/Contents" ]] || { echo "No app bundle at $app" >&2; exit 2; }
@@ -42,12 +47,15 @@ protocol_of() {
 }
 
 case "$mode" in
---release)
+--release | --beta-release)
   commit="$3"
   [[ "$commit" =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid app commit" >&2; exit 2; }
-  tags="$(git -C "$REPO" tag --merged "$commit" --list 'v*' --sort=-v:refname)"
-  tag="$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$tags" | sed -n 1p || true)"
-  [[ -n "$tag" ]] || { echo "No CLI release tag is merged into $commit" >&2; exit 1; }
+  # A release includes the newest CLI release; a beta, the newest release
+  # or release candidate.
+  kind=release
+  [[ "$mode" == --release ]] || kind=beta
+  tag="$(git -C "$REPO" tag --merged "$commit" --list 'v*' | python3 "$APP_ROOT/script/included_kit.py" tag "$kind")" ||
+    { echo "No CLI release tag is merged into $commit" >&2; exit 1; }
   version="${tag#v}"
   tag_commit="$(git -C "$REPO" rev-parse "$tag^{commit}")"
   # A release refuses these; a non-distributable staging build
@@ -79,21 +87,7 @@ case "$mode" in
   # against the digest GitHub reports, and fails when it has none.
   download() {
     local found url digest
-    found="$(python3 - "$work/release.json" "$tag" "$1" <<'PY'
-import json, re, sys
-release = json.load(open(sys.argv[1]))
-tag, name = sys.argv[2], sys.argv[3]
-if release.get("tag_name") != tag or release.get("draft") or release.get("prerelease"):
-    sys.exit(f"{tag} is not a published stable release")
-assets = [a for a in release.get("assets", []) if a.get("name") == name]
-if len(assets) != 1:
-    sys.exit(f"{tag} has no {name}")
-digest = assets[0].get("digest") or ""
-if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
-    sys.exit(f"GitHub reports no sha256 digest for {name}")
-print(assets[0]["browser_download_url"], digest.removeprefix("sha256:"))
-PY
-    )" || return 1
+    found="$(python3 "$APP_ROOT/script/included_kit.py" asset "$work/release.json" "$tag" "$1")" || return 1
     read -r url digest <<<"$found"
     curl -fsSL --retry 3 "$url" -o "$work/$1" || { echo "Couldn't download $1" >&2; return 1; }
     [[ "$(shasum -a 256 "$work/$1" | awk '{print $1}')" == "$digest" ]] ||
@@ -118,6 +112,9 @@ PY
        "$(plist KitSessionProtocol)" == "$kit_protocol" && -z "$(plist KitChannel)" ]] ||
       { echo "$signed_zip doesn't carry Kit $version ($tag_commit), protocol $kit_protocol" >&2; exit 1; }
   else
+    # A candidate is included only as the Kit Server it published, even in
+    # a staging build.
+    [[ "$tag" != *-rc.* ]] || { echo "$tag has no $signed_zip; publish it with package_server.sh first" >&2; exit 1; }
     if [[ "$(printf '%s\n%s\n' "$MIN_SERVER_ASSET" "$version" | sort -V | head -n 1)" == "$MIN_SERVER_ASSET" ]]; then
       refuse "$tag has no $signed_zip; publish it with package_server.sh first"
     fi

@@ -103,8 +103,10 @@ apps/macos/script/package_app.sh macos-vX.Y.Z
 Run it only from a clean checkout at the reviewed `macos-vX.Y.Z` tag; the
 initial app version was `0.1.0`. The script builds arm64 Release, stamps app
 version, source-derived build number, and source commit; includes Kit Server
-from the newest CLI release merged into that commit (`script/include_kit.sh`,
-checked against GitHub's digest for the asset): the signed and notarized
+from the newest CLI release merged into that commit (for a
+`macos-vX.Y.Z-beta.N`, a newer published release candidate instead;
+`script/include_kit.sh`, checked against GitHub's digest for the asset): the
+signed and notarized
 `kit-server_vX.Y.Z_darwin_arm64.zip` the release published, or for an older
 release its `kit`, which it then signs with hardened runtime; signs the app;
 notarizes and staples the app; checks Gatekeeper for the app and Kit Server;

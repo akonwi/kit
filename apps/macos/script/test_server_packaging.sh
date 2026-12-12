@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Test the Kit Server packaging helpers (ADR 0079) without signing keys:
-# make_server_bundle.sh, check_server_archive.sh and check_release_order.sh.
+# make_server_bundle.sh, check_server_archive.sh, check_release_order.sh and
+# included_kit.py.
 set -euo pipefail
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d)"
@@ -132,6 +133,63 @@ expect_failure "refuses a lower version after a higher one" "$SCRIPTS/check_rele
 release v0.3.0 1
 expect_failure "refuses an older protocol after a newer one" "$SCRIPTS/check_release_order.sh" v0.3.0 "$repo"
 expect_failure "refuses a tag that isn't a release" "$SCRIPTS/check_release_order.sh" macos-v0.1.0 "$repo"
+
+# included_kit.py: the CLI release a Kit for Mac package includes.
+# chosen KIND TAGS... prints the tag included_kit.py chooses.
+chosen() {
+  local kind="$1"
+  shift
+  printf '%s\n' "$@" | python3 "$SCRIPTS/included_kit.py" tag "$kind"
+}
+published=(v0.72.0-rc.1 v0.72.0 v0.73.0 v0.74.0-rc.1)
+[[ "$(chosen release "${published[@]}")" == v0.73.0 ]] && pass "a release includes the newest release, never a candidate" ||
+  fail "a release includes the newest release, never a candidate"
+[[ "$(chosen beta "${published[@]}")" == v0.74.0-rc.1 ]] && pass "a beta includes a candidate newer than every release" ||
+  fail "a beta includes a candidate newer than every release"
+[[ "$(chosen beta "${published[@]}" v0.74.0)" == v0.74.0 ]] && pass "a beta includes a release over its candidates" ||
+  fail "a beta includes a release over its candidates"
+[[ "$(chosen beta v0.73.0 v0.74.0-rc.9 v0.74.0-rc.10)" == v0.74.0-rc.10 ]] && pass "candidates order by number" ||
+  fail "candidates order by number"
+[[ "$(chosen beta v0.73.0 v0.74.0-beta.1 v0.74.0-rc.0 v0.74.0-rc.01 v00.75.0-rc.1 v0.75.0-rc.1.1 v0.76)" == v0.73.0 ]] &&
+  pass "only releases and canonical candidates count" || fail "only releases and canonical candidates count"
+expect_failure "a release refuses only candidates" chosen release v0.74.0-rc.1
+expect_failure "refuses no release" chosen beta
+expect_failure "a beta refuses a candidate without a release" chosen beta v0.74.0-rc.1
+[[ "$(chosen beta v0.73.0 v0.73.0-rc.2)" == v0.73.0 ]] && pass "a beta never includes a candidate older than a release" ||
+  fail "a beta never includes a candidate older than a release"
+
+# release_json NAME TAG PRERELEASE [DRAFT] writes GitHub's release TAG with a Kit Server asset.
+release_json() {
+  python3 - "$work/$1.json" "$2" "$3" "${4:-false}" <<'PY'
+import json, sys
+path, tag, prerelease, draft = sys.argv[1:]
+name = f"kit-server_{tag}_darwin_arm64.zip"
+json.dump({"tag_name": tag, "draft": draft == "true", "prerelease": prerelease == "true",
+           "assets": [{"name": name, "browser_download_url": f"https://example.invalid/{name}",
+                       "digest": "sha256:" + "a" * 64}]}, open(path, "w"))
+PY
+}
+asset() { python3 "$SCRIPTS/included_kit.py" asset "$work/$1.json" "$2" "kit-server_$2_darwin_arm64.zip"; }
+release_json stable v0.73.0 false
+release_json candidate v0.74.0-rc.1 true
+[[ "$(asset stable v0.73.0)" == "https://example.invalid/kit-server_v0.73.0_darwin_arm64.zip $(printf 'a%.0s' {1..64})" ]] &&
+  pass "names a release's asset and digest" || fail "names a release's asset and digest"
+[[ "$(asset candidate v0.74.0-rc.1)" == "https://example.invalid/kit-server_v0.74.0-rc.1_darwin_arm64.zip $(printf 'a%.0s' {1..64})" ]] &&
+  pass "names a published candidate's asset and digest" || fail "names a published candidate's asset and digest"
+release_json prerelease v0.73.0 true
+expect_failure "refuses a release GitHub lists as a prerelease" asset prerelease v0.73.0
+release_json unmarked v0.74.0-rc.1 false
+expect_failure "refuses a candidate GitHub doesn't list as a prerelease" asset unmarked v0.74.0-rc.1
+release_json draft v0.74.0-rc.1 true true
+expect_failure "refuses a draft candidate" asset draft v0.74.0-rc.1
+expect_failure "refuses another tag's release" asset candidate v0.74.0-rc.2
+python3 - "$work/candidate.json" "$work/undigested.json" <<'PY'
+import json, sys
+release = json.load(open(sys.argv[1]))
+del release["assets"][0]["digest"]
+json.dump(release, open(sys.argv[2], "w"))
+PY
+expect_failure "refuses a candidate asset without a digest" asset undigested v0.74.0-rc.1
 
 if [[ "$failures" -gt 0 ]]; then
   echo "$failures failed" >&2

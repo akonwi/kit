@@ -8,7 +8,8 @@ import Observation
 struct IncludedKitServer: Equatable, Sendable {
     /// The `kit` inside `Contents/Helpers/Server.kit`.
     let executable: URL
-    /// Its version: a release such as `0.69.0`, or `dev`.
+    /// Its version: a release such as `0.69.0`, a release candidate such as
+    /// `0.74.0-rc.1`, which only a beta includes, or `dev`.
     let version: String
     /// The channel a development build is bound to.
     let channel: String?
@@ -27,9 +28,22 @@ struct IncludedKitServer: Equatable, Sendable {
               let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               let version = info["CFBundleShortVersionString"] as? String, !version.isEmpty else { return nil }
         let channel = (info["KitChannel"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        let release = ReleaseVersion(version) != nil && channel == nil
+        let release = isRelease(version) && channel == nil
         if !release, sameDirectory(home, defaultHome) { return nil }
         return IncludedKitServer(executable: executable, version: version, channel: channel, home: home)
+    }
+
+    /// Whether `version` names a CLI release, `X.Y.Z`, or a release
+    /// candidate, `X.Y.Z-rc.N`, which is a release build too (ADR 0079).
+    static func isRelease(_ version: String) -> Bool {
+        let pieces = version.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+        guard ReleaseVersion(String(pieces[0])) != nil else { return false }
+        guard pieces.count == 2 else { return true }
+        let candidate = pieces[1]
+        guard candidate.hasPrefix("rc.") else { return false }
+        let number = candidate.dropFirst(3)
+        return !number.isEmpty && number.allSatisfy { $0.isASCII && $0.isNumber } && !number.hasPrefix("0")
+            && Int(number) != nil
     }
 
     /// Whether `a` and `b` name one directory, through symlinks and in any

@@ -11,7 +11,7 @@ enum SetUpKitPermission {
     static func allows(_ server: IncludedKitServer?, bundleIdentifier: String = AppIdentity.bundleIdentifier,
                        defaultHome: URL = DevHomeResolver.defaultHome) -> Bool {
         guard let server, bundleIdentifier == releaseIdentifier, server.channel == nil,
-              ReleaseVersion(server.version) != nil else { return false }
+              IncludedKitServer.isRelease(server.version) else { return false }
         return IncludedKitServer.sameDirectory(server.home, defaultHome)
     }
 }

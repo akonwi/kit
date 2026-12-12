@@ -305,7 +305,8 @@ and every archive are signed with Kit's update key,
    `X.Y.Z-beta.N` (see [App betas](#app-betas)). Review app changes
    since the previous `macos-v*` tag and ensure the source-derived
    `CFBundleVersion` build number increases. Identify the included CLI
-   release: the newest stable `vX.Y.Z` tag merged into the release commit. It
+   release: the newest stable `vX.Y.Z` tag merged into the release commit (a
+   beta may include a newer candidate; see [App betas](#app-betas)). It
    must be published, at least `MIN_KIT` in `apps/macos/script/include_kit.sh`
    (the first CLI release with Kit Server support), and speak the app's
    session protocol. The app includes exactly that CLI release. When main
@@ -491,6 +492,13 @@ A beta (`macos-vX.Y.Z-beta.N`) reaches only copies with Settings › Updates ›
 - Publish the GitHub Release as a **prerelease** (`--prerelease`, still
   `--latest=false`). Kit's GitHub check and the cask never offer one.
 - Skip step 9: the cask stays on the last release.
+- It includes the newest CLI release or release candidate merged into its
+  commit, whichever is newer (`include_kit.sh --beta-release`). A candidate
+  `vX.Y.Z-rc.N` must be a published GitHub prerelease with its Kit Server
+  and speak the app's protocol, as a release must. So a beta can ship a
+  protocol change with that protocol's candidate before its CLI release:
+  tag the beta on a commit that has the candidate's tag merged, after the
+  candidate's Kit Server is uploaded. A release never includes a candidate.
 - `make_appcast.sh` keeps the newest release and adds the beta with
   `<sparkle:channel>beta</sparkle:channel>`. The next release replaces both.
 
