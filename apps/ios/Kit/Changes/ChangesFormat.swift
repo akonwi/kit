@@ -1,6 +1,14 @@
 import Foundation
 import KitClient
 
+/// What the Changes target menu offers, and what it checks.
+enum ChangesTarget: Equatable {
+    case uncommitted
+    case branch
+    /// Neither: the pill names it, and nothing is checked.
+    case other
+}
+
 /// How Changes and the session menu describe a diff in words.
 enum ChangesFormat {
     /// The line under Changes in the session menu: the counts, or why
@@ -30,38 +38,53 @@ enum ChangesFormat {
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
-    /// The target pill's short name.
-    static func pill(_ target: WireDiffTargetEntry?) -> String {
-        guard let target else { return "Working tree" }
-        switch target.kind {
-        case "working_tree": return "Uncommitted"
-        case "branch": return "This branch"
-        case "commit": return target.metadata.abbreviatedOid.flatMap { $0.isEmpty ? nil : $0 } ?? "Commit"
-        default: return target.metadata.label
+    /// The target pill's short name: Uncommitted, Branch, or what else is
+    /// shown, as a comment's chip can open.
+    static func pill(_ target: WireDiffTargetEntry?, selection: ChangesTarget) -> String {
+        switch selection {
+        case .uncommitted: return "Uncommitted"
+        case .branch: return "Branch"
+        case .other:
+            guard let target else { return "Other" }
+            if target.kind == "commit", let oid = target.metadata.abbreviatedOid, !oid.isEmpty { return oid }
+            if target.kind == "branch", let base = target.metadata.baseRefName, !base.isEmpty { return "vs \(base)" }
+            return target.metadata.label.isEmpty ? "Other" : target.metadata.label
         }
     }
 
-    /// A target's name in the Compare sheet.
-    static func title(_ target: WireDiffTargetEntry) -> String {
-        switch target.kind {
-        case "working_tree": return "Uncommitted changes"
-        case "branch": return "This branch"
-        case "commit": return target.metadata.subject.flatMap { $0.isEmpty ? nil : $0 } ?? target.metadata.label
-        default: return target.metadata.label
-        }
+    /// The line under Uncommitted in the target menu: its counts while it's shown.
+    @MainActor static func uncommittedDetail(_ diff: DiffState, selection: ChangesTarget) -> String? {
+        guard selection == .uncommitted, diff.pendingTarget == nil, !diff.files.isEmpty else { return nil }
+        return [files(diff.files.count, more: diff.fileCursor != nil), lines(diff.additions, diff.deletions)]
+            .compactMap { $0 }.joined(separator: ", ")
     }
 
-    /// The line under a target's name in the Compare sheet.
-    static func detail(_ target: WireDiffTargetEntry) -> String? {
-        switch target.kind {
-        case "branch": return target.metadata.label
-        case "commit":
-            let age = target.metadata.committedAt.map {
-                Date(timeIntervalSince1970: TimeInterval($0)).formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
-            }
-            return [target.metadata.abbreviatedOid, age].compactMap { $0 }.joined(separator: " · ")
-        default: return nil
-        }
+    /// The line under Branch in the target menu: both refs, or why it's dimmed.
+    static func branchDetail(_ branch: WireDiffTargetEntry?) -> String {
+        guard let branch else { return "No base branch" }
+        let metadata = branch.metadata
+        if let ref = metadata.refName, let base = metadata.baseRefName { return "\(ref) vs \(base)" }
+        return metadata.label
+    }
+
+    /// The working tree, from the server's targets.
+    static func workingTree(in targets: [WireDiffTargetEntry]) -> WireDiffTargetEntry? {
+        targets.first { $0.kind == "working_tree" }
+    }
+
+    /// This branch against its default base: the server lists it first.
+    static func branch(in targets: [WireDiffTargetEntry]) -> WireDiffTargetEntry? {
+        targets.first { $0.kind == "branch" }
+    }
+
+    /// Which of Uncommitted and Branch `target` is. A comparison neither
+    /// names, or one shown before the targets are listed, is `.other`.
+    static func selection(_ target: WireDiffTargetEntry?, observed: Bool,
+                          branch: WireDiffTargetEntry?) -> ChangesTarget {
+        guard let target else { return observed ? .other : .uncommitted }
+        if target.kind == "working_tree" { return .uncommitted }
+        if target.targetId == branch?.targetId { return .branch }
+        return .other
     }
 
     /// A path's folder, with its slash, and its name: `Client/` and

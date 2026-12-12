@@ -1,10 +1,11 @@
 import XCTest
 
 /// Opens Changes from the session menu in a session whose folder is a git
-/// repository with uncommitted changes, on the paired server of an isolated
-/// Kit home. It reads the diff, folds a file, wraps lines, and compares a
-/// recent commit. Run by script/test_changes.sh, which names the session, a
-/// file the uncommitted changes touch, and a commit to compare.
+/// repository with uncommitted changes on a branch ahead of its base, on the
+/// paired server of an isolated Kit home. It reads the diff, folds a file,
+/// wraps lines, and switches to Branch and back. Run by
+/// script/test_changes.sh, which names the session, a file the uncommitted
+/// changes touch, and a file the branch's commits touch.
 final class ChangesUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -15,7 +16,7 @@ final class ChangesUITests: XCTestCase {
         let environment = ProcessInfo.processInfo.environment
         guard let title = environment["KIT_CHANGES_SESSION"], !title.isEmpty,
               let file = environment["KIT_CHANGES_FILE"], !file.isEmpty,
-              let commit = environment["KIT_CHANGES_COMMIT"], !commit.isEmpty else {
+              let branchFile = environment["KIT_CHANGES_BRANCH_FILE"], !branchFile.isEmpty else {
             throw XCTSkip("Run script/test_changes.sh against an isolated server with a session in a git repository.")
         }
         let app = XCUIApplication.withoutDrafts()
@@ -59,28 +60,30 @@ final class ChangesUITests: XCTestCase {
         app.buttons["changes-menu"].tap()
         (app.switches["Wrap lines"].exists ? app.switches["Wrap lines"] : app.buttons["Wrap lines"]).tap()
 
-        // Compare a recent commit.
+        // Branch, from the pill's menu.
         app.buttons["changes-target"].tap()
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Recent commits"].waitForExistence(timeout: 10) || app.staticTexts["RECENT COMMITS"].exists)
-        attach(app, "Compare")
-        let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", commit)).firstMatch
-        XCTAssertTrue(pick.waitForExistence(timeout: 5), "Expected \(commit) among the commits")
-        pick.tap()
-        XCTAssertTrue(waitFor(app.buttons["changes-target"], labelContaining: "Compare: ", timeout: 5))
-        XCTAssertTrue(waitForAbsence(search, timeout: 5))
-        let committed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "greet.go")).firstMatch
-        XCTAssertTrue(committed.waitForExistence(timeout: 10), "Expected the commit's file")
-        XCTAssertNotEqual(app.buttons["changes-target"].label, "Compare: Uncommitted")
-        attach(app, "Commit")
+        let branch = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Branch")).firstMatch
+        XCTAssertTrue(branch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Uncommitted")).firstMatch.exists)
+        attach(app, "Target menu")
+        XCTAssertTrue(branch.isEnabled, "Expected a base branch to compare with")
+        branch.tap()
+        XCTAssertTrue(waitFor(app.buttons["changes-target"], labelContaining: "Compare: Branch", timeout: 5))
+        let committed = fileHeader(app, branchFile)
+        XCTAssertTrue(committed.waitForExistence(timeout: 10), "Expected \(branchFile) in the branch's changes")
+        attach(app, "Branch")
 
         // Back to uncommitted, so the next run starts there.
         app.buttons["changes-target"].tap()
-        let uncommitted = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Uncommitted changes")).firstMatch
+        let uncommitted = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Uncommitted")).firstMatch
         XCTAssertTrue(uncommitted.waitForExistence(timeout: 5))
+        // The menu checks the shown target.
+        let checked = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND selected == true", "Branch")).firstMatch
+        XCTAssertTrue(checked.waitForExistence(timeout: 5), "Expected Branch to be checked")
+        attach(app, "Target menu on Branch")
         uncommitted.tap()
-        XCTAssertTrue(waitFor(app.buttons["changes-target"], labelContaining: "Uncommitted", timeout: 5))
+        XCTAssertTrue(waitFor(app.buttons["changes-target"], labelContaining: "Compare: Uncommitted", timeout: 5))
+        XCTAssertTrue(fileHeader(app, file).waitForExistence(timeout: 10))
 
         // Back to the session, whose composer stays live.
         app.navigationBars.buttons.element(boundBy: 0).tap()

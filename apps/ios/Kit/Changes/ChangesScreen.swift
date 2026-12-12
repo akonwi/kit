@@ -11,7 +11,6 @@ struct ChangesScreen: View {
     let actions: SessionActions
     let interactions: SessionInteractions
     @Environment(\.scenePhase) private var scenePhase
-    @State private var choosingTarget = false
     /// The switch to another target in flight; a newer one cancels it.
     @State private var selecting: Task<Void, Never>?
     /// The comment to scroll to once its card is shown.
@@ -50,14 +49,6 @@ struct ChangesScreen: View {
             // Whether comments' code changed is known when they're read.
             .task(id: diff.observation?.revision ?? "") {
                 try? await composer.annotations.refresh(client: client, session: session)
-            }
-            .sheet(isPresented: $choosingTarget) {
-                CompareSheet(diff: diff) { target in
-                    choosingTarget = false
-                    selecting?.cancel()
-                    selecting = Task { await diff.select(target, client: client, session: session) }
-                }
-                .task { await diff.refreshCatalog(client: client, session: session) }
             }
             .onDisappear { selecting?.cancel(); selecting = nil }
             .task(id: scenePhase == .active) {
@@ -98,11 +89,34 @@ struct ChangesScreen: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    /// The pill names what's compared and opens a menu of Uncommitted and
+    /// Branch. A switch names its target at once, before its diff arrives.
     private var targetPill: some View {
-        Button { choosingTarget = true } label: {
+        let targets = diff.catalog?.targets ?? []
+        let workingTree = ChangesFormat.workingTree(in: targets)
+        let branch = ChangesFormat.branch(in: targets)
+        let shown = diff.pendingTarget ?? diff.target
+        let current = ChangesFormat.selection(shown, observed: diff.pendingTarget != nil || diff.observation != nil, branch: branch)
+        let name = ChangesFormat.pill(shown, selection: current)
+        return Menu {
+            Toggle(isOn: Binding(get: { current == .uncommitted }, set: { on in
+                if on, let workingTree { choose(workingTree) }
+            })) {
+                Text("Uncommitted")
+                if let detail = ChangesFormat.uncommittedDetail(diff, selection: current) { Text(detail) }
+            }
+            .disabled(workingTree == nil)
+            Toggle(isOn: Binding(get: { current == .branch }, set: { on in
+                if on, let branch { choose(branch) }
+            })) {
+                Text("Branch")
+                Text(ChangesFormat.branchDetail(branch))
+            }
+            .disabled(branch == nil)
+        } label: {
             HStack(spacing: 4) {
-                Text(ChangesFormat.pill(diff.pendingTarget ?? diff.target))
-                    .font(.system(size: 15, weight: .semibold))
+                Text(name)
+                    .font(.system(size: 15, weight: .semibold, design: current == .other && shown?.kind == "commit" ? .monospaced : .default))
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 11, weight: .bold))
@@ -110,8 +124,13 @@ struct ChangesScreen: View {
             .foregroundStyle(Theme.text)
             .padding(.horizontal, 6)
         }
-        .accessibilityLabel("Compare: \(ChangesFormat.pill(diff.pendingTarget ?? diff.target))")
+        .accessibilityLabel("Compare: \(name)")
         .accessibilityIdentifier("changes-target")
+    }
+
+    private func choose(_ target: WireDiffTargetEntry) {
+        selecting?.cancel()
+        selecting = Task { await diff.select(target, client: client, session: session) }
     }
 
     private var viewMenu: some View {
