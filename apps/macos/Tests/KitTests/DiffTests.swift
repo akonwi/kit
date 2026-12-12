@@ -331,6 +331,23 @@ struct DiffTests {
         #expect(model.target?.targetId == "wt")
     }
 
+    @MainActor @Test func anUnchangedPollRenewsTheWorkingTreesAge() async throws {
+        let client = DiffTestClient(), model = DiffState(), clock = TestClock()
+        model.now = { clock.instant }
+        await client.setCatalog(Self.workingTreeFirst)
+        await model.refresh(client: client, session: "session_test")
+        let tree = try #require(model.target)
+        // Past the limit since the first observation, a poll finds nothing
+        // changed: the shown diff stays, current as of that poll.
+        clock.advance(.seconds(11))
+        await model.poll(client: client, session: "session_test", canApply: { true })
+        #expect(model.observedAt == clock.instant)
+        await model.select(try #require(model.catalog?.targets?.first { $0.kind == "branch" }), client: client, session: "session_test")
+        await model.select(tree, client: client, session: "session_test")
+        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "wt", "br_main"])
+        #expect(model.target?.targetId == "wt")
+    }
+
     @MainActor @Test func pollingABranchKeepsTheWorkingTreeReadyWithoutRereadingIt() async throws {
         let client = DiffTestClient(), model = DiffState(), clock = TestClock()
         model.now = { clock.instant }

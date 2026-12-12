@@ -209,7 +209,11 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
         if document != nil, document?.file.path == updated.document?.file.path,
            document?.file.fileRevision == updated.document?.file.fileRevision,
            observation?.revision == updated.observation?.revision,
-           observation?.target.id == updated.observation?.target.id { return }
+           observation?.target.id == updated.observation?.target.id {
+            // Still current as of this poll's observation.
+            observedAt = updated.observedAt
+            return
+        }
         epoch = UUID()
         let previous = fileStates
         fileStates = [:]
