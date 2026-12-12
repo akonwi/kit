@@ -7,7 +7,7 @@ enum ChangesFormat {
     /// there are none.
     @MainActor static func summary(_ diff: DiffState) -> String {
         if let error = diff.error { return error }
-        if diff.catalog == nil || (diff.loading && diff.files.isEmpty) { return "Loading…" }
+        if diff.catalog == nil || (diff.loading && (diff.files.isEmpty || diff.pendingTarget != nil)) { return "Loading…" }
         if diff.files.isEmpty { return empty(diff) }
         return [files(diff.files.count, more: diff.fileCursor != nil), lines(diff.additions, diff.deletions)]
             .compactMap { $0 }.joined(separator: "  ")

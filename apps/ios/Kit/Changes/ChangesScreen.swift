@@ -12,6 +12,8 @@ struct ChangesScreen: View {
     let interactions: SessionInteractions
     @Environment(\.scenePhase) private var scenePhase
     @State private var choosingTarget = false
+    /// The switch to another target in flight; a newer one cancels it.
+    @State private var selecting: Task<Void, Never>?
     /// The comment to scroll to once its card is shown.
     @State private var revealing: UInt64?
     /// A chip's comment whose code changed and whose file left the diff.
@@ -52,10 +54,12 @@ struct ChangesScreen: View {
             .sheet(isPresented: $choosingTarget) {
                 CompareSheet(diff: diff) { target in
                     choosingTarget = false
-                    Task { await diff.select(target, client: client, session: session) }
+                    selecting?.cancel()
+                    selecting = Task { await diff.select(target, client: client, session: session) }
                 }
                 .task { await diff.refreshCatalog(client: client, session: session) }
             }
+            .onDisappear { selecting?.cancel(); selecting = nil }
             .task(id: scenePhase == .active) {
                 guard scenePhase == .active else { return }
                 await feed.view()
@@ -97,7 +101,7 @@ struct ChangesScreen: View {
     private var targetPill: some View {
         Button { choosingTarget = true } label: {
             HStack(spacing: 4) {
-                Text(ChangesFormat.pill(diff.target))
+                Text(ChangesFormat.pill(diff.pendingTarget ?? diff.target))
                     .font(.system(size: 15, weight: .semibold))
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
@@ -106,7 +110,7 @@ struct ChangesScreen: View {
             .foregroundStyle(Theme.text)
             .padding(.horizontal, 6)
         }
-        .accessibilityLabel("Compare: \(ChangesFormat.pill(diff.target))")
+        .accessibilityLabel("Compare: \(ChangesFormat.pill(diff.pendingTarget ?? diff.target))")
         .accessibilityIdentifier("changes-target")
     }
 
@@ -133,7 +137,10 @@ struct ChangesScreen: View {
         if diff.files.isEmpty {
             emptyState
         } else {
+            // The shown diff stays, dimmed and still, until a switch's files arrive.
             document
+                .opacity(diff.pendingTarget == nil ? 1 : 0.5)
+                .allowsHitTesting(diff.pendingTarget == nil)
         }
     }
 

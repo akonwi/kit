@@ -17,6 +17,8 @@ struct ReviewPane: View {
     @State private var openMenu: DiffHeaderMenu?
     @State private var lastClosedMenu: DiffHeaderMenu?
     @State private var viewAnchor = ComposerPickerAnchor()
+    /// The switch to another target in flight; a newer one cancels it.
+    @State private var selecting: Task<Void, Never>?
     private var model: DiffState { state.ui.workspace.diff }
     private var client: (any DiffClient)? { state.catalogClient as? any DiffClient }
     /// Whether the diff is shown and its server can serve it. Its loading,
@@ -32,11 +34,16 @@ struct ReviewPane: View {
             header
             Rule()
             banners
-            if model.files.isEmpty { emptyState } else { document }
+            if model.files.isEmpty { emptyState } else {
+                // The shown diff stays, dimmed and still, until a switch's files arrive.
+                document
+                    .opacity(model.pendingTarget == nil ? 1 : 0.5)
+                    .allowsHitTesting(model.pendingTarget == nil)
+            }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .onChange(of: state.selectedID) { popover.dismiss() }
-        .onDisappear { popover.dismiss() }
+        .onChange(of: state.selectedID) { popover.dismiss(); selecting?.cancel(); selecting = nil }
+        .onDisappear { popover.dismiss(); selecting?.cancel(); selecting = nil }
         .onChange(of: state.annotationState.evidenceConflict) {
             guard active, state.annotationState.selectionDraft != nil,
                   state.annotationState.evidenceConflict == .staleTarget || state.annotationState.evidenceConflict == .staleWorkspace,
@@ -49,7 +56,8 @@ struct ReviewPane: View {
             guard active, let client else { return }
             await model.prefetch(client: client, session: state.selectedID)
         }
-        .task(id: "\(state.selectedID)\(active)\(state.selected?.cwd ?? "")") {
+        // A switch restarts polling, so a poll of the old target stops.
+        .task(id: "\(state.selectedID)\(active)\(state.selected?.cwd ?? "")|\(model.target?.targetId ?? "")|\(model.pendingTarget?.targetId ?? "")") {
             guard active, let client else { return }
             let model = model, session = state.selectedID, annotations = state.annotationState
             while !Task.isCancelled {
@@ -87,7 +95,10 @@ struct ReviewPane: View {
         HStack(spacing: 8) {
             DiffTargetToggle(model: model, choose: choose)
                 .disabled(editing || model.catalog == nil || state.offline)
-            if !model.files.isEmpty {
+            if model.pendingTarget != nil, !model.files.isEmpty {
+                KitSpinner().font(.kit(size: 11)).foregroundStyle(theme.muted)
+                    .accessibilityLabel("Loading diff")
+            } else if !model.files.isEmpty {
                 // Line counts give way first in a narrow tile, then the file count.
                 ViewThatFits(in: .horizontal) {
                     counts(lines: true)
@@ -120,14 +131,19 @@ struct ReviewPane: View {
         .font(.kit(size: 11, design: .monospaced)).lineLimit(1).fixedSize()
     }
 
-    /// Shows `target`, unless it is already shown.
+    /// Shows `target`, unless it is already shown. Choosing the shown
+    /// target during a switch abandons the switch.
     private func choose(_ target: WireDiffTargetEntry) {
         popover.dismiss()
-        guard let client, !state.offline,
-              target.targetId != model.target?.targetId || model.observation == nil else { return }
+        guard let client, !state.offline else { return }
+        if target.targetId == model.target?.targetId, model.observation != nil {
+            if model.pendingTarget != nil { selecting?.cancel(); selecting = nil }
+            return
+        }
+        guard target.targetId != model.pendingTarget?.targetId else { return }
         let model = model, session = state.selectedID
-        model.collapsed = []
-        Task { await model.select(target, client: client, session: session) }
+        selecting?.cancel()
+        selecting = Task { await model.select(target, client: client, session: session, clearingFolds: true) }
     }
 
     static func fileCount(_ count: Int, more: Bool) -> String {

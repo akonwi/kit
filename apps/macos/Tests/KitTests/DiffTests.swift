@@ -53,6 +53,9 @@ actor DiffTestClient: DiffClient, AnnotationClient {
     var slow = false
     func setRepeatCursor() { repeatCursor = true }
     func setSlow() { slow = true }
+    /// Observations wait while held, so a switch can be watched mid-way.
+    var holdObserve = false
+    func setHoldObserve(_ hold: Bool) { holdObserve = hold }
     func sessions() async throws -> [SessionExcerpt] { [] }
     func snapshot(_ id: String) async throws -> SessionExcerpt { throw ClientError.missingSession }
     func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {}
@@ -71,6 +74,7 @@ actor DiffTestClient: DiffClient, AnnotationClient {
     }
     func observeDiff(_ session: String, input: WireObserveDiffInput) async throws -> WireWorkingTreePage {
         observations.append(input)
+        while holdObserve { try await Task.sleep(for: .milliseconds(5)) }
         let page = try page()
         if tallFiles {
             return .init(observation: page.observation, files: try (0..<20).map { try self.page(path: "Sources/File\($0).swift").file }, nextCursor: nil)
@@ -236,10 +240,97 @@ struct DiffTests {
         #expect(model.catalog == nil)
         #expect(await model.openAnnotation(note, client: client, session: "session_test"))
         #expect(model.target?.targetId == "difftarget_test")
+        // The note's commit is pinned, so polling only lists targets.
         await model.poll(client: client, session: "session_test", canApply: { true })
-        #expect(await client.observations.map(\.expectedTargetId) == ["difftarget_test"])
+        #expect(await client.observations.isEmpty)
+        #expect(await client.catalogLists == 2)
         #expect(model.target?.targetId == "difftarget_test")
         #expect(model.observation?.target.id == "difftarget_test")
+        #expect(model.document?.range(note.anchor) == 1...1)
+    }
+
+    static let workingTreeFirst = catalogJSON([workingTree, defaultBranch])
+
+    @MainActor @Test func pollingABranchListsTargetsWithoutObservingIt() async throws {
+        let client = DiffTestClient(), model = DiffState()
+        await client.setCatalog(Self.workingTreeFirst)
+        await model.refresh(client: client, session: "session_test")
+        let branch = try #require(model.catalog?.targets?.first { $0.kind == "branch" })
+        await model.select(branch, client: client, session: "session_test")
+        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main"])
+        await model.poll(client: client, session: "session_test", canApply: { true })
+        #expect(await client.observations.count == 2)
+        #expect(await client.catalogLists == 2)
+        #expect(model.target?.targetId == "br_main")
+        #expect(model.files.map(\.path) == ["main.swift"])
+    }
+
+    @MainActor @Test func pollingFollowsTheBranchToItsNewCommit() async throws {
+        let client = DiffTestClient(), model = DiffState()
+        await client.setCatalog(Self.workingTreeFirst)
+        await model.refresh(client: client, session: "session_test")
+        await model.select(try #require(model.catalog?.targets?.first { $0.kind == "branch" }), client: client, session: "session_test")
+        // A commit on feat moves its head, and so the branch target's identity.
+        await client.setCatalog(Self.catalogJSON([
+            Self.targetJSON("wt_c4", "working_tree", base: "c4", head: nil, label: "Working tree"),
+            Self.targetJSON("br_main_c4", "branch", base: "m1", head: "c4", label: "feat vs origin/main", ref: "feat", baseRef: "origin/main"),
+        ]))
+        await model.poll(client: client, session: "session_test", canApply: { true })
+        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main", "br_main_c4"])
+        #expect(model.target?.targetId == "br_main_c4")
+        #expect(DiffTargetChoices.selection(model.target, observed: true, branch: DiffTargetChoices.branch(in: model.catalog?.targets ?? [])) == .branch)
+    }
+
+    @MainActor @Test func aCommitNoLongerListedStaysShownThroughPollsAndRefreshes() async throws {
+        let client = DiffTestClient(), model = DiffState()
+        await client.setCatalog(Self.catalogJSON([Self.workingTree, Self.commit]))
+        await model.refresh(client: client, session: "session_test")
+        await model.select(try #require(model.catalog?.targets?.first { $0.kind == "commit" }), client: client, session: "session_test")
+        // Newer commits push it out of the recent ones the catalog lists.
+        await client.setCatalog(Self.catalogJSON([Self.workingTree]))
+        await model.poll(client: client, session: "session_test", canApply: { true })
+        await model.refresh(client: client, session: "session_test")
+        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "c3"])
+        #expect(model.target?.targetId == "c3")
+        #expect(model.files.map(\.path) == ["main.swift"])
+    }
+
+    @MainActor @Test func aSwitchKeepsTheShownDiffUntilItsFilesArrive() async throws {
+        let client = DiffTestClient(), model = DiffState()
+        await client.setCatalog(Self.workingTreeFirst)
+        await model.refresh(client: client, session: "session_test")
+        let branch = try #require(model.catalog?.targets?.first { $0.kind == "branch" })
+        model.collapsed = ["main.swift"]
+        await client.setHoldObserve(true)
+        let switching = Task { await model.select(branch, client: client, session: "session_test", clearingFolds: true) }
+        try await eventually { await client.observations.count == 2 }
+        #expect(model.pendingTarget?.targetId == "br_main")
+        #expect(model.target?.targetId == "wt")
+        #expect(model.files.map(\.path) == ["main.swift"])
+        #expect(model.collapsed == ["main.swift"])
+        await client.setHoldObserve(false)
+        await switching.value
+        #expect(model.pendingTarget == nil)
+        #expect(model.target?.targetId == "br_main")
+        #expect(model.collapsed.isEmpty)
+        #expect(model.document?.file.path == "main.swift")
+    }
+
+    @MainActor @Test func aCancelledSwitchKeepsTheShownDiff() async throws {
+        let client = DiffTestClient(), model = DiffState()
+        await client.setCatalog(Self.workingTreeFirst)
+        await model.refresh(client: client, session: "session_test")
+        let branch = try #require(model.catalog?.targets?.first { $0.kind == "branch" })
+        await client.setHoldObserve(true)
+        let switching = Task { await model.select(branch, client: client, session: "session_test", clearingFolds: true) }
+        try await eventually { await client.observations.count == 2 }
+        switching.cancel()
+        await switching.value
+        #expect(model.pendingTarget == nil)
+        #expect(!model.loading)
+        #expect(model.target?.targetId == "wt")
+        #expect(model.files.map(\.path) == ["main.swift"])
+        #expect(model.error == nil)
     }
 
     @MainActor @Test func pollingKeepsANoteTargetTheCatalogDoesNotList() async throws {

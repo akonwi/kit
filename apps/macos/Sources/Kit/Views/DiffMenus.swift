@@ -13,7 +13,9 @@ struct DiffTargetToggle: View {
         let targets = model.catalog?.targets ?? []
         let workingTree = DiffTargetChoices.workingTree(in: targets)
         let branch = DiffTargetChoices.branch(in: targets)
-        let current = DiffTargetChoices.selection(model.target, observed: model.observation != nil, branch: branch)
+        // A switch selects its segment at once, before its diff arrives.
+        let shown = model.pendingTarget ?? model.target
+        let current = DiffTargetChoices.selection(shown, observed: model.pendingTarget != nil || model.observation != nil, branch: branch)
         HStack(spacing: 8) {
             HeaderToggle {
                 HeaderToggleSegment(selected: current == .workingTree, action: { if let workingTree { choose(workingTree) } }) {
@@ -31,8 +33,8 @@ struct DiffTargetToggle: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Diff target")
             if current == .other {
-                let name = model.target.map(DiffTargetChoices.comparison) ?? DiffTargetChoices.captured
-                DiffTargetName(target: model.target, fallback: DiffTargetChoices.captured)
+                let name = shown.map(DiffTargetChoices.comparison) ?? DiffTargetChoices.captured
+                DiffTargetName(target: shown, fallback: DiffTargetChoices.captured)
                     .help(name)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Showing \(name)")

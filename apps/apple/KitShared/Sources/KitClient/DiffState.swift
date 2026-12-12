@@ -45,6 +45,9 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
     private var fileReadTail: Task<Void, Never>?
     public var catalog: WireDiffTargetCatalog?
     public var target: WireDiffTargetEntry?
+    /// The target being switched to. The shown diff stays until its files
+    /// arrive, so a switch never blanks the pane.
+    public private(set) var pendingTarget: WireDiffTargetEntry?
     public var observation: WireDiffObservation?
     public var files: [WireDiffFileSummary] = []
     public var selectedPath: String?
@@ -101,7 +104,7 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
     /// most the one read in flight.
     public func prefetch(client: any DiffClient, session: String) async {
         for file in files where file.contentState == "text" && !collapsed.contains(file.path) {
-            guard !Task.isCancelled, prefetchBudgetRemains else { return }
+            guard !Task.isCancelled, pendingTarget == nil, prefetchBudgetRemains else { return }
             await loadFile(file, client: client, session: session)
         }
     }
@@ -140,7 +143,7 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
     }
 
     public func reveal(_ note: FileAnnotation) { navigation = note; navigationToken = UUID() }
-    public func invalidate() { fileStates = [:]; epoch = UUID(); catalog = nil; target = nil; observation = nil; files = []; selectedPath = nil; document = nil; loading = false; error = nil; errorDetail = nil }
+    public func invalidate() { fileStates = [:]; epoch = UUID(); catalog = nil; target = nil; pendingTarget = nil; observation = nil; files = []; selectedPath = nil; document = nil; loading = false; error = nil; errorDetail = nil }
 
     /// Fetch in isolation so polling never clears the visible diff or interrupts a draft.
     public func poll(client: any DiffClient, session: String, canApply: () -> Bool) async {
@@ -148,15 +151,30 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
         let token = epoch
         // A note opened a target the catalog didn't list: keep its diff until
         // the catalog lists that target, rather than fall back to the first.
+        var desired = target
         if target == nil, let captured = observation?.target.id {
             guard let fresh = try? await client.diffTargets(session),
                   epoch == token, !Task.isCancelled, canApply() else { return }
             catalog = fresh
-            guard let listed = fresh.targets?.first(where: { $0.targetId == captured }) else { return }
-            target = listed
+            // Naming it changes nothing shown; the next poll observes it if it can change.
+            if let listed = fresh.targets?.first(where: { $0.targetId == captured }) { target = listed }
+            return
         }
+        if let shown = target, shown.kind != "working_tree" {
+            // A branch or commit compares pinned commits, so its diff can't
+            // change: list targets only to follow the branch to a new commit,
+            // and keep what's shown when nothing continues it.
+            guard let fresh = try? await client.diffTargets(session),
+                  epoch == token, !Task.isCancelled, canApply() else { return }
+            catalog = fresh
+            guard let next = Self.successor(of: shown, in: fresh.targets ?? []) else { return }
+            if next.targetId == shown.targetId, observation != nil, error == nil { return }
+            desired = next
+        }
+        // The shown target changes only with the swap below, which a poll
+        // keyed by the target can't interrupt half-way.
         let updated = DiffState(preferences: preferences)
-        updated.target = target
+        updated.target = desired
         updated.selectedPath = selectedPath
         await updated.refresh(client: client, session: session)
         guard epoch == token, !Task.isCancelled, canApply() else { return }
@@ -197,28 +215,33 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
             let catalog = try await client.diffTargets(session)
             guard epoch == token, !Task.isCancelled else { return }
             self.catalog = catalog
-            guard let choice = catalog.targets?.first(where: { $0.targetId == target?.targetId }) ?? catalog.targets?.first else {
+            // A shown target nothing continues stays shown, rather than give
+            // way to the first; an empty pane takes the first.
+            let next = target.flatMap { Self.successor(of: $0, in: catalog.targets ?? []) }
+            if next == nil, target != nil, observation != nil { return }
+            guard let choice = next ?? catalog.targets?.first else {
                 fileStates = [:]; target = nil; observation = nil; document = nil; files = []; notice = "No diff targets available."; return
             }
             await select(choice, client: client, session: session)
         } catch { if epoch == token { fail(error) } }
     }
 
-    public func select(_ target: WireDiffTargetEntry, client: any DiffClient, session: String, more: Bool = false) async {
+    /// Shows `target`, or its next page of files when `more`. The shown
+    /// diff stays, as `pendingTarget` names the new one, until the new one's
+    /// first files arrive or it fails; `clearingFolds` then unfolds them.
+    public func select(_ target: WireDiffTargetEntry, client: any DiffClient, session: String, more: Bool = false,
+                       clearingFolds: Bool = false) async {
         guard let catalog else { return }
         let token = UUID(); epoch = token; loading = true; error = nil; errorDetail = nil; stale = false
         let priorPath = selectedPath
-        if !more {
-            fileStates = [:]
-            self.target = target; observation = nil; files = []; document = nil; selectedPath = nil
-            fileCursor = nil; lineCursor = nil; hunks = []; fileCursors = []; annotationID = nil; notice = nil
-        }
-        defer { if epoch == token { loading = false } }
+        if !more { pendingTarget = target }
+        defer { if epoch == token { loading = false; pendingTarget = nil } }
         do {
             let page = try await client.observeDiff(session, input: .init(workspaceId: catalog.workspaceId,
                 targetReference: target.reference, expectedTargetId: target.targetId,
                 expectedTargetRevision: more ? observation?.revision : nil, pageSize: 100, cursor: more ? fileCursor : nil))
             guard epoch == token, !Task.isCancelled else { return }
+            if !more { show(target, clearingFolds: clearingFolds) }
             let incoming = page.files ?? []
             guard files.count + incoming.count <= 4000, Set(files.map(\.path)).isDisjoint(with: incoming.map(\.path)) else { throw ClientError.invalidPayload }
             if let cursor = page.nextCursor, !cursor.isEmpty {
@@ -230,7 +253,33 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
             if !more, let file = files.first(where: { $0.path == priorPath }) ?? files.first {
                 await read(file, client: client, session: session)
             }
-        } catch { if epoch == token { fail(error) } }
+        } catch {
+            guard epoch == token, !Task.isCancelled else { return }
+            if !more { show(target, clearingFolds: clearingFolds) }
+            fail(error)
+        }
+    }
+
+    /// Replaces the shown diff with an empty one of `target`.
+    private func show(_ target: WireDiffTargetEntry, clearingFolds: Bool) {
+        fileStates = [:]; pendingTarget = nil
+        self.target = target; observation = nil; files = []; document = nil; selectedPath = nil
+        fileCursor = nil; lineCursor = nil; hunks = []; fileCursors = []; annotationID = nil; notice = nil
+        if clearingFolds { collapsed = [] }
+    }
+
+    /// The target in `targets` that continues `target`: the same one, else,
+    /// as a commit moves them, the working tree or the same branch against
+    /// the same base.
+    public static func successor(of target: WireDiffTargetEntry, in targets: [WireDiffTargetEntry]) -> WireDiffTargetEntry? {
+        if let same = targets.first(where: { $0.targetId == target.targetId }) { return same }
+        switch target.kind {
+        case "working_tree": return targets.first { $0.kind == "working_tree" }
+        case "branch":
+            return targets.first { $0.kind == "branch" && $0.metadata.refName == target.metadata.refName
+                && $0.metadata.baseRefName == target.metadata.baseRefName }
+        default: return nil
+        }
     }
 
     public func read(_ file: WireDiffFileSummary, client: any DiffClient, session: String, more: Bool = false) async {
@@ -249,7 +298,7 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
 
     public func openAnnotation(_ note: FileAnnotation, client: any DiffClient, session: String) async -> Bool {
         guard let anchor = note.diffAnchor else { return false }
-        let token = UUID(); epoch = token; loading = true; error = nil; errorDetail = nil; stale = false
+        let token = UUID(); epoch = token; loading = true; error = nil; errorDetail = nil; stale = false; pendingTarget = nil
         defer { if epoch == token { loading = false } }
         do {
             let page = try await client.readDiff(session, input: .init(targetId: anchor.targetId, targetRevision: anchor.targetRevision,
