@@ -1,9 +1,11 @@
 package hostfilebridge
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 
+	kit "github.com/akonwi/kit/api"
 	protocol "github.com/akonwi/kit/api/contract"
 	"github.com/akonwi/kit/apps/cli/ffi/toolpresentation"
 )
@@ -68,4 +70,32 @@ func Typed(text string) string {
 func IsPath(text string) bool {
 	value := Typed(text)
 	return value == "~" || strings.HasPrefix(value, "~/") || strings.HasPrefix(value, "/")
+}
+
+// pathChecker is the part of a session that reports a file's metadata.
+type pathChecker interface {
+	CheckFile(context.Context, protocol.DownloadFileInput) (protocol.DownloadedFileInfo, error)
+}
+
+// Locate returns the absolute path the session's server reports for a "~"
+// or "~/…" path, so a File tab opened by that path is the tab its absolute
+// path and its annotations open. It returns any other path unchanged, and
+// returns path itself when the server can't report it: the tab then shows
+// why it can't be read.
+func Locate(session *kit.Session, ctx context.Context, path string) string {
+	if session == nil {
+		return path
+	}
+	return locate(ctx, session, path)
+}
+
+func locate(ctx context.Context, session pathChecker, path string) string {
+	if path != "~" && !strings.HasPrefix(path, "~/") {
+		return path
+	}
+	info, err := session.CheckFile(ctx, protocol.DownloadFileInput{Path: path})
+	if err != nil || info.WorkspaceID != "" || protocol.ValidateHostFilePath(info.Path, false) != nil {
+		return path
+	}
+	return info.Path
 }

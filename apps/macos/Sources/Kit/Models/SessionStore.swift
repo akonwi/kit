@@ -590,6 +590,8 @@ final class SessionStore {
         ui.workspace.feedback = feedback(for: replica.selectedID)
         ui.workspace.currentDirectory = { [weak self] in self?.selected?.cwd }
         ui.workspace.thisMac = { [weak self] in self?.thisMacGate ?? .unverified }
+        let session = replica.selectedID
+        ui.workspace.locateHostPath = { [weak self] path in await self?.locateHostPath(path, in: session) }
         demo?.select(selectedSnapshot)
         operationsBySession[replica.selectedID] = SessionOperations()
         configurations[replica.selectedID] = ComposerConfiguration()
@@ -681,6 +683,7 @@ final class SessionStore {
         ui.workspace.feedback = feedback(for: id)
         ui.workspace.currentDirectory = { [weak self] in self?.selected?.cwd }
         ui.workspace.thisMac = { [weak self] in self?.thisMacGate ?? .unverified }
+        ui.workspace.locateHostPath = { [weak self] path in await self?.locateHostPath(path, in: id) }
         if operationsBySession[id] == nil { operationsBySession[id] = SessionOperations() }
         if configurations[id] == nil { configurations[id] = ComposerConfiguration() }
         replica.select(id)
@@ -1074,6 +1077,15 @@ final class SessionStore {
         ui.filePickerIntent = intent
         ui.mentionQuery = ""
         ui.filePicker = true
+    }
+
+    /// The absolute path the server of `session` reports for the "~/" path
+    /// `path`, or nil when it can't report one.
+    func locateHostPath(_ path: String, in session: String) async -> String? {
+        guard !isDemo, let client = catalogClient as? any FileDownloadClient,
+              let info = try? await client.checkFile(session, target: .host(path: path)),
+              info.workspace == nil, info.path.hasPrefix("/") else { return nil }
+        return info.path
     }
 
     /// Opens a path typed into Open File: a workspace file when it lies in

@@ -2973,14 +2973,60 @@ impl Shell {
   }
 
   // Opens a path on the session's server, absolute, ~/, or relative to the
-  // working directory, at line when it is above 0.
+  // working directory, at line when it is above 0. A ~/ path opens by the
+  // absolute path the server reports, once it does, so it shares that path's
+  // tab and annotations; it opens as typed when the server can't report it.
   fn mut open_server_path(file_path: Str, line: Int) {
     let cwd = self.attached.info.or(protocol::SessionInfo{}).CWD
     let target = hostfilebridge::Resolve(cwd, file_path)
     match {
       target.Workspace != "" => self.open_file(target.Workspace, line),
-      target.Host != "" => self.open_tab(workspace::host_file(target.Host, line)),
+      target.Host != "" => self.open_host_file(target.Host, line),
       _ => self.notify("File unavailable", "Kit can't open {file_path}.", toast::Variant::warning, false),
+    }
+  }
+
+  // Opens the host file at the absolute or ~/ path `host_path`, at line
+  // when it is above 0, as open_server_path does.
+  private fn mut open_host_file(host_path: Str, line: Int) {
+    if host_path == "~" or host_path.starts_with("~/") {
+      self.locate_then_open(host_path, line)
+    } else {
+      self.open_tab(workspace::host_file(host_path, line))
+    }
+  }
+
+  // Opens the ~/ path `home` at line by the absolute path the server
+  // reports, in the background. Switching sessions abandons the opening.
+  private fn mut locate_then_open(home: Str, line: Int) {
+    match self.attached.host_locator() {
+      locate => {
+        let scope = self.session_scope_id
+        let opening = self.view_opening
+        async::start(fn() {
+          let located = locate(home)
+          self.dispatch(fn() {
+            if scope == self.session_scope_id {
+              self.view_opening = opening
+              self.open_located(home, located, line)
+              self.view_opening = false
+            }
+          })
+        })
+      },
+      _ => self.open_tab(workspace::host_file(home, line)),
+    }
+  }
+
+  // Opens `located`, the path the server reported for `home`, at line: as
+  // a workspace file when it is in the working directory.
+  private fn mut open_located(home: Str, located: Str, line: Int) {
+    let cwd = self.attached.info.or(protocol::SessionInfo{}).CWD
+    let target = hostfilebridge::Resolve(cwd, located)
+    match {
+      target.Workspace != "" => self.open_file(target.Workspace, line),
+      target.Host != "" => self.open_tab(workspace::host_file(target.Host, line)),
+      _ => self.open_tab(workspace::host_file(home, line)),
     }
   }
 
@@ -3157,7 +3203,7 @@ impl Shell {
         }
       }
     } else if reveal.Line > 0 and view.Kind == "host-file" {
-      self.open_tab(workspace::host_file(view.Path, reveal.Line))
+      self.open_host_file(view.Path, reveal.Line)
     } else if reveal.Line > 0 and view.Kind == "file" {
       self.open_server_path(view.Path, reveal.Line)
     }
@@ -3255,7 +3301,7 @@ impl Shell {
           } else if view.Kind == "scratchpad" {
             self.open_tab(workspace::scratchpad())
           } else if view.Kind == "host-file" {
-            self.open_tab(workspace::host_file(view.Path, view.Line))
+            self.open_host_file(view.Path, view.Line)
           } else {
             self.open_server_path(view.Path, view.Line)
           }
@@ -4064,6 +4110,33 @@ test fn a_single_view_opens_other_tabs_beside_its_own_without_agent() Void!Str {
       " /srv/notes.md",
     ],
     "the view's tabs share a strip without Agent or a composer",
+  )
+}
+
+test fn a_home_path_opens_the_tab_of_the_absolute_path_the_server_reports() Void!Str {
+  let terminal = headless::new(60, 10)
+  defer terminal.destroy()
+  let quits = &mut List::new<Int>()
+  let subject = viewing_subject(quits)
+  subject.view_opening = true
+  subject.open_tab(workspace::scratchpad())
+  subject.open_tab(workspace::host_file("/home/me/notes.md", 0))
+  subject.open_tab(workspace::scratchpad())
+  subject.open_located("~/notes.md", "/home/me/notes.md", 0)
+  let renderer = mount_ready(terminal, subject)
+  defer renderer.destroy()
+  terminal.flush()
+  terminal.flush()
+  assert_rows(
+    terminal,
+    [
+      "  Fix pager",
+      "────────────────────────────────────────────────────────────",
+      "  Scratchpad     notes.md ×",
+      "────────────────────────────────────────────────────────────",
+      " /home/me/notes.md",
+    ],
+    "the home path selects the tab its absolute path already has",
   )
 }
 

@@ -135,3 +135,39 @@ func TestReadRefusesWhatIsntTextOrAnImage(t *testing.T) {
 		}
 	}
 }
+
+type checkedPaths struct {
+	info    protocol.DownloadedFileInfo
+	err     error
+	checked []string
+}
+
+func (c *checkedPaths) CheckFile(_ context.Context, input protocol.DownloadFileInput) (protocol.DownloadedFileInfo, error) {
+	c.checked = append(c.checked, input.Path)
+	return c.info, c.err
+}
+
+func TestLocateFindsTheAbsolutePathOfAHomePath(t *testing.T) {
+	server := &checkedPaths{info: protocol.DownloadedFileInfo{Path: "/home/me/notes.md", Revision: "hostfile_1"}}
+	if got := locate(t.Context(), server, "~/notes.md"); got != "/home/me/notes.md" {
+		t.Fatalf("locate = %q, want /home/me/notes.md", got)
+	}
+	if got := locate(t.Context(), server, "/srv/notes.md"); got != "/srv/notes.md" {
+		t.Fatalf("locate absolute = %q, want it unchanged", got)
+	}
+	if len(server.checked) != 1 || server.checked[0] != "~/notes.md" {
+		t.Fatalf("checked = %q, want only the home path", server.checked)
+	}
+}
+
+func TestLocateKeepsAHomePathTheServerCantReport(t *testing.T) {
+	for _, server := range []*checkedPaths{
+		{err: &kit.WorkspaceError{Code: protocol.WorkspaceErrorNotFound}},
+		{info: protocol.DownloadedFileInfo{Path: "notes.md"}},
+		{info: protocol.DownloadedFileInfo{WorkspaceID: "workspace_1", Path: "/home/me/notes.md"}},
+	} {
+		if got := locate(t.Context(), server, "~/notes.md"); got != "~/notes.md" {
+			t.Fatalf("locate = %q for %+v, want ~/notes.md", got, server)
+		}
+	}
+}

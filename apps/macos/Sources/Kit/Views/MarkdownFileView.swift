@@ -115,7 +115,6 @@ extension WorkspaceState {
     /// showing `lines` when the link names them.
     func openLinked(_ pane: WorkspacePane, from source: WorkspacePane, at lines: FileLineRange? = nil) {
         if let tile = tile(containing: source), !panes.contains(pane) { focus(tile: tile) }
-        open(pane)
-        if let lines { reveal(lines, in: pane) }
+        open(pane, revealing: lines)
     }
 }

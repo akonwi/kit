@@ -91,6 +91,13 @@ copy that changed while it downloaded has no revision and takes no new
 annotations. A host file annotation's chip opens its host File tab. Files on
 the Mac stay view-only.
 
+The terminal client and the macOS app open a host file named by a `~` or
+`~/` path by the absolute path a metadata request (`HEAD`) for it reports,
+so the file has one tab, whichever way it was opened, and its annotations'
+chips open that tab. When the server can't report the path, the tab opens
+as named and shows why the file can't be read. The iPhone app shows one file
+at a time and needs no such step.
+
 ## Consequences
 
 - Comments on files outside the working directory are shared with every
@@ -101,8 +108,10 @@ the Mac stay view-only.
   must be updated with the server.
 - A server rolled back past this change can't read a database or transcripts
   that hold host file annotations.
-- A host file opened by a `~/` path and one opened by its absolute path are
-  separate tabs; an annotation's chip opens the tab for the absolute path.
+- Opening a host file by a `~/` path takes one extra request before its tab
+  opens.
+- A file reached through a symbolic link and the same file by its target
+  path are separate tabs with separate annotations, as workspace files are.
 - The model sees absolute paths on the server's machine, as it already does
   in tool output.
 

@@ -119,6 +119,39 @@ struct FilePathsTests {
         #expect(workspace.panes == [.conversation, .hostFile("/etc/hosts"), .file("README.md")])
     }
 
+    @Test func aHomePathOpensTheTabOfTheAbsolutePathTheServerReports() async throws {
+        let workspace = WorkspaceState()
+        workspace.currentDirectory = { "/repo" }
+        workspace.locateHostPath = { path in
+            ["~/notes.md": "/Users/me/notes.md", "~/repo/README.md": "/repo/README.md"][path]
+        }
+        workspace.open(.hostFile("/Users/me/notes.md"))
+        workspace.select(.conversation)
+        let lines = FileLineRange(start: 2, end: 3)!
+        workspace.open(.hostFile("~/notes.md"), beside: .conversation, revealing: lines)
+        try await eventually { workspace.selected == .hostFile("/Users/me/notes.md") }
+        #expect(workspace.panes == [.conversation, .hostFile("/Users/me/notes.md")])
+        #expect(workspace.lineReveal(for: .hostFile("/Users/me/notes.md"))?.lines == lines)
+
+        // A home path in the working directory opens its workspace file.
+        workspace.open(.hostFile("~/repo/README.md"))
+        try await eventually { workspace.selected == .file("README.md") }
+
+        // A path the server can't report opens as named, to say why.
+        workspace.open(.hostFile("~/gone.md"))
+        try await eventually { workspace.selected == .hostFile("~/gone.md") }
+        #expect(workspace.panes == [.conversation, .hostFile("/Users/me/notes.md"), .file("README.md"), .hostFile("~/gone.md")])
+    }
+
+    @Test func aLaterOpeningAbandonsAHomePathStillBeingFound() async throws {
+        let workspace = WorkspaceState()
+        workspace.locateHostPath = { path in "/Users/me/" + path.dropFirst(2) }
+        workspace.open(.hostFile("~/first.md"))
+        workspace.open(.hostFile("~/second.md"))
+        try await eventually { workspace.selected == .hostFile("/Users/me/second.md") }
+        #expect(workspace.panes == [.conversation, .hostFile("/Users/me/second.md")])
+    }
+
     @Test func externalFilePanesKeepTheirPathsThroughRestoration() {
         #expect(WorkspacePane.hostFile("/var/log/a: b.log").id == "host-file:/var/log/a: b.log")
         #expect(WorkspacePane(id: "host-file:/var/log/a: b.log") == .hostFile("/var/log/a: b.log"))

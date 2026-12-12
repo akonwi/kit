@@ -2257,6 +2257,24 @@ impl Controller {
     }
   }
 
+  // host_locator returns the absolute path the server reports for a "~/"
+  // path, as hostfilebridge::Locate does. Its calls block.
+  fn host_locator() (fn(Str) Str)? {
+    match self.lifetime {
+      lifetime => {
+        match self.session {
+          session => {
+            Maybe::new(fn(file_path: Str) Str {
+              hostfilebridge::Locate(session, lifetime.Context, file_path)
+            })
+          },
+          _ => Maybe::new<fn(Str) Str>(),
+        }
+      },
+      _ => Maybe::new<fn(Str) Str>(),
+    }
+  }
+
   // subagent_service reads one subagent conversation for its tab. Like
   // `file_reader`, its calls block.
   fn subagent_service(conversation_id: Str) subagent_pane::Service? {

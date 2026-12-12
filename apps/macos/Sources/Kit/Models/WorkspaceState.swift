@@ -185,6 +185,14 @@ final class WorkspaceState {
     @ObservationIgnored var thisMac: @MainActor () -> ThisMacGate = { .unverified }
     /// What reveals and opens this Mac's files in other programs.
     @ObservationIgnored var localFiles = LocalFileOpener()
+    /// The absolute path the session's server reports for a "~" or "~/"
+    /// path, or nil when it can't. A server file opened by such a path opens
+    /// by that one, so it shares the tab its absolute path and its comments
+    /// open (ADR 0087).
+    @ObservationIgnored var locateHostPath: (@MainActor (String) async -> String?)?
+    /// Counts the panes asked to open, so a path found after a later request
+    /// to open a pane opens nothing.
+    @ObservationIgnored private var openings = 0
 
     struct TabDrag: Equatable {
         var pane: WorkspacePane
@@ -241,7 +249,18 @@ final class WorkspaceState {
     }
 
     /// Opens a pane as a tab in the focused tile, or selects it if it is open.
-    func open(_ pane: WorkspacePane) {
+    /// A server file named by a "~/" path opens once the server reports its
+    /// absolute path; `lines` are revealed in the file then.
+    func open(_ pane: WorkspacePane, revealing lines: FileLineRange? = nil) {
+        let place: @MainActor (WorkspacePane) -> Void = { pane in
+            self.openHere(pane)
+            if let lines { self.reveal(lines, in: pane) }
+        }
+        if locates(pane, then: place) { return }
+        place(pane)
+    }
+
+    private func openHere(_ pane: WorkspacePane) {
         if case .browser(let id) = pane, browsers[id] == nil { return }
         if case .terminal(let id) = pane, terminals[id] == nil { return }
         if case .diagram(let id) = pane, diagrams[id] == nil { return }
@@ -255,13 +274,43 @@ final class WorkspaceState {
 
     /// Opens a pane beside `anchor`'s tile: in the neighbouring tile, preferring
     /// the one to its right, or in a new tile on its right when it has none.
-    /// A pane that is already open is selected where it is.
-    func open(_ pane: WorkspacePane, beside anchor: WorkspacePane) {
+    /// A pane that is already open is selected where it is. A server file
+    /// named by a "~/" path opens once the server reports its absolute path;
+    /// `lines` are revealed in the file then.
+    func open(_ pane: WorkspacePane, beside anchor: WorkspacePane, revealing lines: FileLineRange? = nil) {
+        let place: @MainActor (WorkspacePane) -> Void = { pane in
+            self.openHere(pane, beside: anchor)
+            if let lines { self.reveal(lines, in: pane) }
+        }
+        if locates(pane, then: place) { return }
+        place(pane)
+    }
+
+    /// Opens the server file `pane` names by a "~" or "~/" path, by the
+    /// absolute path the server reports or else as named, with `open`, in
+    /// the background; a later request to open a pane abandons it. Returns
+    /// false, doing nothing, for any other pane or when nothing can report
+    /// the path.
+    private func locates(_ pane: WorkspacePane, then open: @escaping @MainActor (WorkspacePane) -> Void) -> Bool {
+        openings += 1
+        guard case .hostFile(let path) = pane, path == "~" || path.hasPrefix("~/"), let locate = locateHostPath else {
+            return false
+        }
+        let opening = openings, cwd = currentDirectory()
+        Task { @MainActor [weak self] in
+            let located = await locate(path)
+            guard let self, self.openings == opening else { return }
+            open(located.flatMap { FilePaths.serverPane(for: $0, cwd: cwd) } ?? pane)
+        }
+        return true
+    }
+
+    private func openHere(_ pane: WorkspacePane, beside anchor: WorkspacePane) {
         if case .browser(let id) = pane, browsers[id] == nil { return }
         if case .terminal(let id) = pane, terminals[id] == nil { return }
         if case .diagram(let id) = pane, diagrams[id] == nil { return }
         guard !panes.contains(pane) else { select(pane); return }
-        guard let home = tile(containing: anchor) else { open(pane); return }
+        guard let home = tile(containing: anchor) else { openHere(pane); return }
         let neighbor = [TileDirection.right, .down, .left, .up].lazy
             .compactMap { self.root.neighbor(of: home, $0, in: self.bounds) }.first
             ?? root.tiles.first { $0 != home }
@@ -700,8 +749,7 @@ final class WorkspaceState {
             // A transcript path names a file on the server.
             guard let pane = FilePaths.serverPane(for: path, cwd: currentDirectory()) else { return true }
             openFile(pane, externally: externally) {
-                self.open(pane, beside: anchor)
-                if let lines = FilePaths.lines(fromLink: url) { self.reveal(lines, in: pane) }
+                self.open(pane, beside: anchor, revealing: FilePaths.lines(fromLink: url))
             }
             return true
         }
