@@ -34,7 +34,6 @@ use kit/tui/controls
 use kit/tui/diagram_comment
 use kit/tui/diagram_notes
 use kit/tui/diff_pane
-use kit/tui/diff_target_picker
 use kit/tui/file_pane
 use kit/tui/file_picker
 use kit/tui/image_gallery
@@ -149,7 +148,6 @@ type Modal =
   | SubagentThinkingModal
   | UpdateModal
   | ImageViewerModal
-  | diff_pane::TargetRequest
   | diagram_comment::Request
   | text_comment::Request
 
@@ -750,11 +748,7 @@ impl Shell {
                 observe: self.attached.diff_observer(),
                 observe_target: self.attached.diff_target_observer(),
                 read: self.attached.diff_reader(),
-                pick_target: fn(request: diff_pane::TargetRequest) {
-                  self.dispatch(fn() {
-                    self.active_modal = request
-                  })
-                },
+                list_targets: self.attached.diff_target_lister(),
                 wrap: self.diff_wrap,
                 set_wrap: fn(wrap: Bool) {
                   self.dispatch(fn() {
@@ -1194,24 +1188,6 @@ impl Shell {
         refresh: fn() {
           self.dispatch(fn() {
             self.attached.refresh_files()
-          })
-        },
-      },
-    )
-  }
-
-  fn mut diff_target_modal(request: diff_pane::TargetRequest) cui::View {
-    diff_target_picker::view(
-      diff_target_picker::Props{
-        themes: self.props.themes,
-        request: request,
-        list: self.attached.diff_target_lister(),
-        dismiss: keymap::simple_command("diff.target.dismiss", "Close", fn() Bool {
-          self.dismiss_modal()
-        }),
-        chosen: fn() {
-          self.dispatch(fn() {
-            self.finish_modal()
           })
         },
       },
@@ -2004,7 +1980,6 @@ impl cui::Component for Shell {
           layers.push(self.update_modal())
         }
       },
-      diff_pane::TargetRequest(request) => layers.push(self.diff_target_modal(request)),
       diagram_comment::Request(request) => layers.push(self.diagram_comment_modal(request)),
       text_comment::Request(request) => layers.push(self.text_comment_modal(request)),
     }

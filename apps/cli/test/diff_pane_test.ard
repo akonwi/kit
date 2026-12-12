@@ -98,7 +98,7 @@ fn props(
     observe: observe,
     observe_target: Maybe::new<fn(protocol::ObserveDiffInput) protocol::WorkingTreePage!Error>(),
     read: read,
-    pick_target: fn(request: diff_pane::TargetRequest) {},
+    list_targets: Maybe::new<fn(protocol::ListDiffTargetsInput) protocol::DiffTargetCatalog!Error>(),
     wrap: false,
     set_wrap: fn(wrap: Bool) {},
     split: false,
@@ -140,7 +140,7 @@ test fn the_working_tree_shows_each_file_and_its_changes() Void!Str {
   try expect_rows(
     rows(terminal),
     [
-      " Working tree ▾  2 changed files   Wrap off",
+      " Uncommitted ▾  2 changed files    Wrap off",
       "────────────────────────────────────────────",
       " ▾ main.go",
       "───────────────────────────────────────────",
@@ -173,7 +173,7 @@ test fn the_working_tree_shows_each_file_and_its_changes() Void!Str {
   try expect_rows(
     rows(terminal),
     [
-      " Working tree ▾  2 changed files   Wrap off",
+      " Uncommitted ▾  2 changed files    Wrap off",
       "────────────────────────────────────────────",
       " ▸ main.go",
       "───────────────────────────────────────────",
@@ -306,7 +306,7 @@ test fn the_layout_button_asks_for_the_other_layout() Void!Str {
   terminal.flush()
   wait_for(terminal, "var z")
   try testing::assert(
-    rows(terminal).at(0).or("") == " Working tree ▾  2 changed files                                                                         Wrap off   Unified",
+    rows(terminal).at(0).or("") == " Uncommitted ▾  2 changed files                                                                          Wrap off   Unified",
     "header: {rows(terminal).at(0).or("")}",
   )
   terminal.click(column_of(terminal, 0, "Unified") + 2, 0)
@@ -333,7 +333,7 @@ test fn a_wide_pane_splits_old_and_new_lines_side_by_side() Void!Str {
   expect_rows(
     rows(terminal),
     [
-      " Working tree ▾  2 changed files                                                                           Wrap off   Split",
+      " Uncommitted ▾  2 changed files                                                                            Wrap off   Split",
       "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
       " ▾ main.go                                                                                                                 ┃",
       "───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┃",
@@ -373,7 +373,7 @@ test fn wrapped_lines_continue_under_their_text() Void!Str {
   expect_rows(
     rows(terminal),
     [
-      " Working tree ▾   Wrap on",
+      " Uncommitted ▾  … Wrap on",
       "──────────────────────────",
       " ▾ main.go               ┃",
       "─────────────────────────┃",
@@ -386,14 +386,14 @@ test fn wrapped_lines_continue_under_their_text() Void!Str {
   )
 }
 
-fn commit_observed(input: protocol::ObserveDiffInput) protocol::WorkingTreePage!Error {
-  match input.TargetReference == "difftargetref_commit" {
+fn branch_observed(input: protocol::ObserveDiffInput) protocol::WorkingTreePage!Error {
+  match input.TargetReference == "difftargetref_branch" {
     true => {
       Result::ok(
         protocol::WorkingTreePage{
           Observation: protocol::DiffObservation{
-            Revision: "revision_c",
-            Target: protocol::DiffTarget{ID: "difftarget_c", Kind: "commit"},
+            Revision: "revision_b",
+            Target: protocol::DiffTarget{ID: "difftarget_b", Kind: "branch"},
           },
           Files: [protocol::DiffFileSummary{Path: "chrome.ard", ContentState: "binary"}],
         },
@@ -403,49 +403,173 @@ fn commit_observed(input: protocol::ObserveDiffInput) protocol::WorkingTreePage!
   }
 }
 
-test fn a_picked_commit_replaces_the_working_tree() Void!Str {
-  let terminal = headless::new(64, 6)
-  defer terminal.destroy()
-  let requests = &mut List::new<diff_pane::TargetRequest>()
-  let picking = &mut props(Maybe::new(observed), Maybe::new(read))
-  picking.observe_target = Maybe::new(commit_observed)
-  picking.pick_target = fn(request: diff_pane::TargetRequest) {
-    requests.push(request)
+fn working_tree_entry() protocol::DiffTargetEntry {
+  protocol::DiffTargetEntry{
+    Reference: "difftargetref_wt",
+    TargetID: "difftarget_1",
+    Kind: "working_tree",
   }
-  let renderer = cui::mount(
-    cooper::App{context: terminal.context, root: terminal.root},
-    diff_pane::view(picking.*),
-  )
-  defer renderer.destroy()
-  terminal.flush()
-  wait_for(terminal, "var y")
-  terminal.click(4, 0)
-  terminal.flush()
-  try testing::assert(requests.size() == 1, "clicking the target opens the picker")
-  let request = requests.at(0).expect("a target request")
-  try testing::assert(
-    request.workspace_id == "workspace_a" and request.current == "difftarget_1",
-    "for this workspace, with the working tree current",
-  )
-  (request.choose)(
-    protocol::DiffTargetEntry{
-      Reference: "difftargetref_commit",
-      TargetID: "difftarget_c",
-      Kind: "commit",
-      Metadata: protocol::DiffTargetMetadata{Label: "db99f1d  feat(cli): ghost buttons"},
+}
+
+fn branch_entry(id: Str, base: Str) protocol::DiffTargetEntry {
+  protocol::DiffTargetEntry{
+    Reference: "difftargetref_branch",
+    TargetID: id,
+    Kind: "branch",
+    Metadata: protocol::DiffTargetMetadata{RefName: "fix/greet", BaseRefName: base},
+  }
+}
+
+// The working tree, this branch against main and then against develop, and
+// a commit: the menu offers only the first two.
+fn listed(input: protocol::ListDiffTargetsInput) protocol::DiffTargetCatalog!Error {
+  Result::ok(
+    protocol::DiffTargetCatalog{
+      Targets: [
+        working_tree_entry(),
+        branch_entry("difftarget_b", "main"),
+        branch_entry("difftarget_d", "develop"),
+        protocol::DiffTargetEntry{
+          Reference: "difftargetref_commit",
+          TargetID: "difftarget_c",
+          Kind: "commit",
+          Metadata: protocol::DiffTargetMetadata{Abbreviated: "db99f1d", Subject: "feat(cli): ghost buttons"},
+        },
+      ],
     },
   )
-  wait_for(terminal, "chrome.ard")
-  expect_rows(
+}
+
+fn listed_without_base(input: protocol::ListDiffTargetsInput) protocol::DiffTargetCatalog!Error {
+  Result::ok(protocol::DiffTargetCatalog{Targets: [working_tree_entry()]})
+}
+
+fn menu_props(list: fn(protocol::ListDiffTargetsInput) protocol::DiffTargetCatalog!Error) diff_pane::Props {
+  let made = &mut props(Maybe::new(observed), Maybe::new(read))
+  made.observe_target = Maybe::new(branch_observed)
+  made.list_targets = Maybe::new(list)
+  made.*
+}
+
+test fn the_target_button_opens_a_menu_of_uncommitted_and_branch() Void!Str {
+  let terminal = headless::new(64, 6)
+  defer terminal.destroy()
+  let renderer = cui::mount(
+    cooper::App{context: terminal.context, root: terminal.root},
+    diff_pane::view(menu_props(listed)),
+  )
+  defer renderer.destroy()
+  wait_for(terminal, "var y")
+  terminal.click(4, 0)
+  wait_for(terminal, "fix/greet vs main")
+  try expect_rows(
     rows(terminal),
     [
-      " db99f1d  feat(cli): ghost buttons ▾  1 changed file   Wrap off",
+      " Uncommitted ▾  2 changed files                        Wrap off",
+      "┌─────────────────────────────┐─────────────────────────────────",
+      "│ ✓ Uncommitted 2 files       │                                ┃",
+      "│   Branch fix/greet vs main  │────────────────────────────────│",
+      "└─────────────────────────────┘                                │",
+      " 2   − var x = 1                                               │",
+    ],
+  )
+  terminal.click(8, 3)
+  wait_for(terminal, "chrome.ard")
+  try expect_rows(
+    rows(terminal),
+    [
+      " Branch ▾  1 changed file                              Wrap off",
       "────────────────────────────────────────────────────────────────",
       " ▾ chrome.ard",
       "───────────────────────────────────────────────────────────────",
       "  Binary file changed",
       "",
     ],
+  )
+  // Uncommitted returns to the working tree.
+  terminal.click(4, 0)
+  wait_for(terminal, "fix/greet vs main")
+  terminal.click(8, 2)
+  wait_for(terminal, "var y")
+  testing::assert(
+    rows(terminal).at(0).or("") == " Uncommitted ▾  2 changed files                        Wrap off",
+    "header: {rows(terminal).at(0).or("")}",
+  )
+}
+
+test fn without_a_base_branch_the_menu_dims_branch() Void!Str {
+  let terminal = headless::new(64, 6)
+  defer terminal.destroy()
+  let renderer = cui::mount(
+    cooper::App{context: terminal.context, root: terminal.root},
+    diff_pane::view(menu_props(listed_without_base)),
+  )
+  defer renderer.destroy()
+  wait_for(terminal, "var y")
+  terminal.click(4, 0)
+  wait_for(terminal, "No base branch")
+  try expect_rows(
+    rows(terminal),
+    [
+      " Uncommitted ▾  2 changed files                        Wrap off",
+      "┌──────────────────────────┐────────────────────────────────────",
+      "│ ✓ Uncommitted 2 files    │                                   ┃",
+      "│   Branch No base branch  │───────────────────────────────────│",
+      "└──────────────────────────┘                                   │",
+      " 2   − var x = 1                                               │",
+    ],
+  )
+  // Clicking it does nothing; Escape closes the menu.
+  terminal.click(8, 3)
+  terminal.flush()
+  try testing::assert(
+    rows(terminal).at(3).or("") == "│   Branch No base branch  │───────────────────────────────────│",
+    "the menu stays open: {rows(terminal).at(3).or("")}",
+  )
+  terminal.key(
+    event::key(
+      "escape",
+      "",
+      event::KeyEventType::press,
+      event::Modifiers{
+        shift: false,
+        ctrl: false,
+        alt: false,
+        super: false,
+      },
+    ),
+  )
+  terminal.flush()
+  testing::assert(
+    rows(terminal).at(1).or("") == "────────────────────────────────────────────────────────────────",
+    "Escape closes the menu: {rows(terminal).at(1).or("")}",
+  )
+}
+
+test fn the_header_names_a_target_the_menu_does_not() Void!Str {
+  let branch = branch_entry("difftarget_d", "develop")
+  try testing::assert(
+    diff_pane::target_name(Maybe::new(branch), Maybe::new(branch_entry("difftarget_b", "main"))) == "Diff",
+    "a branch against another base is named by its label",
+  )
+  let commit = protocol::DiffTargetEntry{
+    TargetID: "difftarget_c",
+    Kind: "commit",
+    Metadata: protocol::DiffTargetMetadata{Abbreviated: "a41c9e2", Subject: "fix(greet): trim the name"},
+  }
+  try testing::assert(
+    diff_pane::target_name(Maybe::new(commit), Maybe::new(branch_entry("difftarget_b", "main"))) == "a41c9e2  fix(greet): trim the name",
+    "a commit is named by its hash and subject",
+  )
+  let items = diff_pane::target_menu_items(
+    "other",
+    Maybe::new(branch_entry("difftarget_b", "main")),
+    false,
+    1,
+  )
+  testing::assert(
+    items.size() == 2 and not items.at(0).expect("uncommitted").checked.or(true) and not items.at(1).expect("branch").checked.or(true) and items.at(0).expect("uncommitted").detail.is_none(),
+    "nothing in the menu is checked",
   )
 }
 
@@ -487,7 +611,7 @@ test fn the_split_rule_spans_a_wrapped_row() Void!Str {
   expect_rows(
     rows(terminal),
     [
-      " Working tree ▾  2 changed files                                                                            Wrap on   Split",
+      " Uncommitted ▾  2 changed files                                                                             Wrap on   Split",
       "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
       " ▾ main.go                                                                                                                 ┃",
       "───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┃",
@@ -627,7 +751,7 @@ test fn a_hovered_lines_plus_annotates_its_side() Void!Str {
   try expect_rows(
     rows(terminal),
     [
-      " Working tree ▾  2 changed files   Wrap off",
+      " Uncommitted ▾  2 changed files    Wrap off",
       "────────────────────────────────────────────",
       " ▾ main.go                                 ┃",
       "───────────────────────────────────────────┃",
@@ -720,7 +844,7 @@ test fn saved_notes_sit_under_their_last_line() Void!Str {
   try expect_rows(
     rows(terminal),
     [
-      " Working tree ▾  2 changed files   Wrap off",
+      " Uncommitted ▾  2 changed files    Wrap off",
       "────────────────────────────────────────────",
       " ▾ main.go                                 ┃",
       "───────────────────────────────────────────┃",
@@ -872,7 +996,7 @@ test fn a_files_path_opens_it_at_its_first_change() Void!Str {
   defer renderer.destroy()
   wait_for(terminal, "var y")
   let shown = [
-    " Working tree ▾  3 changed files   Wrap off",
+    " Uncommitted ▾  3 changed files    Wrap off",
     "────────────────────────────────────────────",
     " ▾ main.go",
     "───────────────────────────────────────────",
@@ -970,12 +1094,12 @@ test fn the_first_change_is_an_added_line_or_where_lines_were_removed() Void!Str
   )
 }
 
-fn commit_text_observed(input: protocol::ObserveDiffInput) protocol::WorkingTreePage!Error {
+fn branch_text_observed(input: protocol::ObserveDiffInput) protocol::WorkingTreePage!Error {
   Result::ok(
     protocol::WorkingTreePage{
       Observation: protocol::DiffObservation{
-        Revision: "revision_c",
-        Target: protocol::DiffTarget{ID: "difftarget_c", Kind: "commit"},
+        Revision: "revision_b",
+        Target: protocol::DiffTarget{ID: "difftarget_b", Kind: "branch"},
       },
       Files: [
         protocol::DiffFileSummary{
@@ -990,14 +1114,11 @@ fn commit_text_observed(input: protocol::ObserveDiffInput) protocol::WorkingTree
   )
 }
 
-test fn a_commits_file_opens_at_its_top() Void!Str {
+test fn a_branch_file_opens_at_its_top() Void!Str {
   let opened = &mut Opened{files: []}
-  let requests = &mut List::new<diff_pane::TargetRequest>()
   let made = &mut props(Maybe::new(observed_kinds), Maybe::new(read))
-  made.observe_target = Maybe::new(commit_text_observed)
-  made.pick_target = fn(request: diff_pane::TargetRequest) {
-    requests.push(request)
-  }
+  made.observe_target = Maybe::new(branch_text_observed)
+  made.list_targets = Maybe::new(listed)
   made.open_file = Maybe::new(fn(path: Str, line: Int) {
     opened.files.push("{path}:{line}")
   })
@@ -1010,21 +1131,14 @@ test fn a_commits_file_opens_at_its_top() Void!Str {
   defer renderer.destroy()
   wait_for(terminal, "var y")
   terminal.click(4, 0)
-  terminal.flush()
-  (requests.at(0).expect("a target request").choose)(
-    protocol::DiffTargetEntry{
-      Reference: "difftargetref_commit",
-      TargetID: "difftarget_c",
-      Kind: "commit",
-      Metadata: protocol::DiffTargetMetadata{Label: "db99f1d  feat(cli): ghost buttons"},
-    },
-  )
+  wait_for(terminal, "fix/greet vs main")
+  terminal.click(8, 3)
   wait_for(terminal, "chrome.ard")
   wait_for(terminal, "var y")
   try expect_rows(
     rows(terminal),
     [
-      " db99f1d  feat(cli): ghost buttons ▾  1 changed file   Wrap off",
+      " Branch ▾  1 changed file                              Wrap off",
       "────────────────────────────────────────────────────────────────",
       " ▾ chrome.ard",
       "───────────────────────────────────────────────────────────────",
@@ -1034,7 +1148,7 @@ test fn a_commits_file_opens_at_its_top() Void!Str {
       "   3 + var y = 3",
     ],
   )
-  // Its lines are the commit's, so the working tree's file opens at its
+  // Its lines are the branch's, so the working tree's file opens at its
   // top rather than at a line it may not have.
   terminal.click(5, 2)
   terminal.flush()

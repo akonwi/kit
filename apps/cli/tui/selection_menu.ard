@@ -13,10 +13,40 @@ use kit/tui/theme
 // focus so Up, Down, Enter, and Escape work at once. A press outside the menu
 // dismisses it and is reported so a secondary press can reopen it there.
 
-// Item is one action row.
+// Item is one action row. A menu of choices marks the current one with
+// `checked`: once any item says whether it's checked, every row keeps a
+// column for the mark. `detail` follows the label, muted. A `disabled` row
+// is dimmed, and neither the pointer nor the keys pick it.
 struct Item {
   key: Str,
   label: Str,
+  detail: Str?,
+  checked: Bool?,
+  disabled: Bool?,
+}
+
+// Whether any item says whether it's checked, so rows keep a mark column.
+fn marked(items: [Item]) Bool {
+  mut any = false
+  for item in items {
+    if item.checked.is_some() {
+      any = true
+    }
+  }
+  any
+}
+
+// The cells an item's row needs: its mark column, label, and detail.
+fn content_width(item: Item, marks: Bool) Int {
+  mut width = ui::text_width(item.label)
+  if marks {
+    width =+ 2
+  }
+  let detail = item.detail.or("")
+  if detail != "" {
+    width =+ 1 + ui::text_width(detail)
+  }
+  width
 }
 
 // The narrowest menu, frame included, so short labels keep a usable target.
@@ -36,10 +66,12 @@ struct Placement {
 // ending on the row above the pointer. It stays within the viewport where it
 // fits.
 fn place(items: [Item], pointer: ui::Point, viewport: ui::Rect) Placement {
+  let marks = marked(items)
   mut widest = 0
   for item in items {
-    if item.label.size() > widest {
-      widest = item.label.size()
+    let width = content_width(item, marks)
+    if width > widest {
+      widest = width
     }
   }
   // The frame, one cell of leading padding, and two cells of trailing room.
@@ -66,6 +98,14 @@ fn place(items: [Item], pointer: ui::Point, viewport: ui::Rect) Placement {
   }
 }
 
+private fn wrapped(index: Int, count: Int) Int {
+  let next = index % count
+  match next < 0 {
+    true => next + count,
+    false => next,
+  }
+}
+
 private fn at_least_zero(value: Int) Int {
   match value < 0 {
     true => 0,
@@ -87,10 +127,13 @@ struct Props {
   // A press outside the menu, with its button and screen cell. The owner
   // closes the menu, or reopens it at the cell.
   outside: fn(event::MouseButton, Int, Int),
+  // The menu lost the keyboard. A host whose layer doesn't cover the screen,
+  // such as a pane, closes the menu here when something else is clicked.
+  blurred: fn()?,
 }
 
-// view renders the menu and a transparent barrier over the viewport. It is
-// intended as a root-shell layer, so its absolute layer fills the viewport.
+// view renders the menu and a transparent barrier over its layer, which
+// fills the host: the root shell, or a pane that sets `blurred`.
 fn view(props: Props) cui::View {
   cui::child(new, props, key: "selection-menu")
 }
@@ -99,15 +142,48 @@ private struct Menu {
   props: &mut Props,
   // The highlighted row's key, or empty before the pointer or a key picks one.
   highlighted: Str,
+  panel: &mut cui::BoxRef,
 }
 
+// A menu of choices opens with the checked one highlighted.
 private fn new(props: &mut Props) &mut Menu {
-  &mut Menu{props: props, highlighted: ""}
+  mut highlighted = ""
+  for item in props.items {
+    if highlighted == "" and item.checked.or(false) and (not item.disabled.or(false)) {
+      highlighted = item.key
+    }
+  }
+  &mut Menu{
+    props: props,
+    highlighted: highlighted,
+    panel: cui::box_ref(),
+  }
+}
+
+impl cui::Lifecycle for Menu {
+  fn mut mounted(ctx: cui::Context) {
+    match self.props.blurred {
+      blurred => {
+        self.panel.current.map(fn(panel) {
+          let dispatch = ctx.dispatch
+          let _ = panel.on_blur(fn() {
+            let _ = dispatch(fn() {
+              blurred()
+            })
+          })
+        })
+      },
+      _ => (),
+    }
+  }
+
+  fn mut unmounting(ctx: cui::Context) {}
 }
 
 impl Menu {
-  // Moves the highlight delta rows, wrapping. Without a highlight, Down
-  // starts at the first row and Up at the last.
+  // Moves the highlight delta rows, wrapping and passing over disabled
+  // rows. Without a highlight, Down starts at the first row and Up at the
+  // last.
   private fn mut step(delta: Int) Bool {
     let items = self.props.items
     let count = items.size()
@@ -118,19 +194,29 @@ impl Menu {
           index = position
         }
       }
-      mut next = 0
-      if index < 0 {
-        next = match delta < 0 {
-          true => count - 1,
-          false => 0,
-        }
-      } else {
-        next = (index + delta) % count
-        if next < 0 {
-          next = next + count
+      mut next = match index < 0 {
+        true => {
+          match delta < 0 {
+            true => count - 1,
+            false => 0,
+          }
+        },
+        false => wrapped(index + delta, count),
+      }
+      mut tried = 0
+      mut found = ""
+      while found == "" and tried < count {
+        let item = items.at(next).expect("menu item")
+        if item.disabled.or(false) {
+          next = wrapped(next + delta, count)
+          tried =+ 1
+        } else {
+          found = item.key
         }
       }
-      self.highlighted = items.at(next).expect("menu item").key
+      if found != "" {
+        self.highlighted = found
+      }
     }
     true
   }
@@ -142,19 +228,73 @@ impl Menu {
     true
   }
 
-  private fn mut row(item: Item) cui::View {
+  private fn mut row(item: Item, marks: Bool) cui::View {
     let colors = self.props.themes.current()
-    let active = item.key == self.highlighted
+    let disabled = item.disabled.or(false)
+    let active = item.key == self.highlighted and not disabled
     let activate = self.props.activate
-    cui::box(
-      [
+    let parts = &mut List::new<cui::View>()
+    if marks {
+      parts.push(
         cui::text(
-          item.label,
-          styles: ui::style(flex_grow: 1.0, flex_basis: ui::cells(0)),
+          match item.checked.or(false) {
+            true => "✓ ",
+            false => "  ",
+          },
+          styles: ui::style(flex_shrink: 0.0, foreground: colors.accent_text),
           wrap: ui::TextWrap::none,
-          overflow: ui::TextOverflow::ellipsis,
         ),
-      ],
+      )
+    }
+    let detail = item.detail.or("")
+    let label_color = match disabled {
+      true => colors.disabled,
+      false => colors.foreground,
+    }
+    match detail == "" {
+      true => {
+        parts.push(
+          cui::text(
+            item.label,
+            styles: ui::style(flex_grow: 1.0, flex_basis: ui::cells(0), foreground: label_color),
+            wrap: ui::TextWrap::none,
+            overflow: ui::TextOverflow::ellipsis,
+          ),
+        )
+      },
+      false => {
+        parts.push(
+          cui::text(
+            item.label,
+            styles: ui::style(flex_shrink: 0.0, foreground: label_color),
+            wrap: ui::TextWrap::none,
+          ),
+        )
+        parts.push(
+          cui::text(
+            detail,
+            styles: ui::style(
+              flex_grow: 1.0,
+              flex_basis: ui::cells(0),
+              margin: ui::Edges{
+                top: ui::cells(0),
+                right: ui::cells(0),
+                bottom: ui::cells(0),
+                left: ui::cells(1),
+              },
+              foreground: match disabled {
+                true => colors.disabled,
+                false => colors.muted,
+              },
+            ),
+            wrap: ui::TextWrap::none,
+            overflow: ui::TextOverflow::ellipsis,
+          ),
+        )
+      },
+    }
+    cui::box(
+      parts.*,
       key: "selection-menu.row.{item.key}",
       styles: ui::style(
         background: match active {
@@ -175,8 +315,16 @@ impl Menu {
         match received.event_type {
           // Only the primary button acts: the secondary release that follows
           // the opening press lands on the menu.
-          event::MouseEventType::over => { self.highlighted = item.key },
-          event::MouseEventType::move => { self.highlighted = item.key },
+          event::MouseEventType::over => {
+            if not disabled {
+              self.highlighted = item.key
+            }
+          },
+          event::MouseEventType::move => {
+            if not disabled {
+              self.highlighted = item.key
+            }
+          },
           event::MouseEventType::out => {
             if self.highlighted == item.key {
               self.highlighted = ""
@@ -184,7 +332,9 @@ impl Menu {
           },
           event::MouseEventType::up => {
             if received.button == event::MouseButton::left {
-              activate(item.key)
+              if not disabled {
+                activate(item.key)
+              }
               received.prevent_default()
               received.stop_propagation()
             }
@@ -201,9 +351,10 @@ impl cui::Component for Menu {
     let colors = self.props.themes.current()
     let items = self.props.items
     let placed = place(items, self.props.pointer, self.props.viewport)
+    let marks = marked(items)
     let rows = &mut List::new<cui::View>()
     for item in items {
-      rows.push(self.row(item))
+      rows.push(self.row(item, marks))
     }
     let dismiss = keymap::simple_command("selection-menu.dismiss", "Close menu", fn() Bool {
       (self.props.dismiss)()
@@ -246,6 +397,7 @@ impl cui::Component for Menu {
         cui::box(
           rows.*,
           key: "selection-menu.panel",
+          ref: self.panel,
           styles: ui::style(
             position: ui::Position::absolute,
             top: ui::cells(placed.top),

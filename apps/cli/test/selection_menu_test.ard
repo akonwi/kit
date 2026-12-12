@@ -16,16 +16,24 @@ struct Model {
 }
 
 fn mount(terminal: headless::TestApp, model: &mut Model) cui::Renderer {
+  mount_items(
+    terminal,
+    model,
+    [
+      selection_menu::Item{key: "copy", label: "Copy"},
+      selection_menu::Item{key: "comment", label: "Comment"},
+    ],
+  )
+}
+
+fn mount_items(terminal: headless::TestApp, model: &mut Model, items: [selection_menu::Item]) cui::Renderer {
   let app = cooper::App{context: terminal.context, root: terminal.root}
   cui::mount(
     app,
     selection_menu::view(
       selection_menu::Props{
         themes: theme::context(theme::store(theme::system())),
-        items: [
-          selection_menu::Item{key: "copy", label: "Copy"},
-          selection_menu::Item{key: "comment", label: "Comment"},
-        ],
+        items: items,
         pointer: ui::Point{x: 2, y: 1},
         viewport: ui::Rect{
           x: 0,
@@ -209,5 +217,74 @@ test fn presses_outside_the_menu_are_reported_with_their_button() Void!Str {
   testing::assert(
     strings::Join(&mut value.outside, " ") == "right@20,7 other@0,0",
     "outside: {strings::Join(&mut value.outside, " ")}",
+  )
+}
+
+fn same_text(actual: ui::Color?, expected: ui::Color) Bool {
+  same(actual, expected)
+}
+
+fn ink(terminal: headless::TestApp, x: Int, y: Int) ui::Color? {
+  match terminal.frame().cell(x, y) {
+    cell => cell.style.foreground,
+    _ => Maybe::new<ui::Color>(),
+  }
+}
+
+fn choices() [selection_menu::Item] {
+  [
+    selection_menu::Item{
+      key: "uncommitted",
+      label: "Uncommitted",
+      detail: Maybe::new("4 files"),
+      checked: Maybe::new(true),
+    },
+    selection_menu::Item{
+      key: "branch",
+      label: "Branch",
+      detail: Maybe::new("No base branch"),
+      checked: Maybe::new(false),
+      disabled: Maybe::new(true),
+    },
+  ]
+}
+
+test fn a_menu_of_choices_marks_the_current_one_and_dims_an_unavailable_one() Void!Str {
+  let terminal = headless::new(32, 6)
+  defer terminal.destroy()
+  let value = model()
+  let renderer = mount_items(terminal, value, choices())
+  defer renderer.destroy()
+  terminal.flush()
+  try expect_rows(
+    rows(terminal),
+    [
+      "",
+      "",
+      "┌──────────────────────────┐",
+      "│ ✓ Uncommitted 4 files    │",
+      "│   Branch No base branch  │",
+      "└──────────────────────────┘",
+    ],
+  )
+  let colors = theme::system()
+  // The current choice opens highlighted, its mark in the accent.
+  try testing::assert(
+    same(fill(terminal, 2, 3), colors.picker_selected),
+    "the checked row opens highlighted",
+  )
+  try testing::assert(same_text(ink(terminal, 2, 3), colors.accent_text), "the mark uses the accent")
+  try testing::assert(same_text(ink(terminal, 16, 3), colors.muted), "the detail is muted")
+  try testing::assert(same_text(ink(terminal, 5, 4), colors.disabled), "an unavailable choice is dimmed")
+  // Neither the keys nor a click choose the unavailable row.
+  terminal.key(key("down"))
+  terminal.flush()
+  try testing::assert(same(fill(terminal, 2, 3), colors.picker_selected), "Down passes over it")
+  terminal.click(6, 4)
+  terminal.key(key("return"))
+  terminal.flush()
+  testing::assert(
+    strings::Join(&mut value.activated, ",") == "uncommitted",
+    "activated: {strings::Join(&mut value.activated, ",")}",
   )
 }
