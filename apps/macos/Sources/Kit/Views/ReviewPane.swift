@@ -35,10 +35,13 @@ struct ReviewPane: View {
             Rule()
             banners
             if model.files.isEmpty { emptyState } else {
-                // The shown diff stays, dimmed and still, until a switch's files arrive.
+                // The shown diff stays, veiled and still, until a switch's files
+                // arrive. A veil, as its native editors don't take SwiftUI's opacity.
                 document
-                    .opacity(model.pendingTarget == nil ? 1 : 0.5)
                     .allowsHitTesting(model.pendingTarget == nil)
+                    .overlay {
+                        if model.pendingTarget != nil { theme.surface.opacity(0.6) }
+                    }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

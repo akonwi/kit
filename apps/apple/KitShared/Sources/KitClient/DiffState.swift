@@ -48,6 +48,13 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
     /// The target being switched to. The shown diff stays until its files
     /// arrive, so a switch never blanks the pane.
     public private(set) var pendingTarget: WireDiffTargetEntry?
+    /// The working tree, kept ready while another target is shown so
+    /// switching back to it shows it at once, and when it was last observed.
+    public private(set) var warm: DiffState?
+    private var warmedAt: ContinuousClock.Instant?
+    /// How old a kept working tree may be and still be shown on a switch;
+    /// polling keeps it within one interval while another target is shown.
+    public var warmLimit: Duration = DiffState.pollInterval * 2
     public var observation: WireDiffObservation?
     public var files: [WireDiffFileSummary] = []
     public var selectedPath: String?
@@ -143,7 +150,7 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
     }
 
     public func reveal(_ note: FileAnnotation) { navigation = note; navigationToken = UUID() }
-    public func invalidate() { fileStates = [:]; epoch = UUID(); catalog = nil; target = nil; pendingTarget = nil; observation = nil; files = []; selectedPath = nil; document = nil; loading = false; error = nil; errorDetail = nil }
+    public func invalidate() { fileStates = [:]; epoch = UUID(); catalog = nil; target = nil; pendingTarget = nil; warm = nil; warmedAt = nil; observation = nil; files = []; selectedPath = nil; document = nil; loading = false; error = nil; errorDetail = nil }
 
     /// Fetch in isolation so polling never clears the visible diff or interrupts a draft.
     public func poll(client: any DiffClient, session: String, canApply: () -> Bool) async {
@@ -167,7 +174,9 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
             guard let fresh = try? await client.diffTargets(session),
                   epoch == token, !Task.isCancelled, canApply() else { return }
             catalog = fresh
-            guard let next = Self.successor(of: shown, in: fresh.targets ?? []) else { return }
+            await rewarm(fresh, client: client, session: session, token: token)
+            guard epoch == token, !Task.isCancelled, canApply(),
+                  let next = Self.successor(of: shown, in: fresh.targets ?? []) else { return }
             if next.targetId == shown.targetId, observation != nil, error == nil { return }
             desired = next
         }
@@ -232,6 +241,7 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
     public func select(_ target: WireDiffTargetEntry, client: any DiffClient, session: String, more: Bool = false,
                        clearingFolds: Bool = false) async {
         guard let catalog else { return }
+        if !more, adoptWarm(target, clearingFolds: clearingFolds) { return }
         let token = UUID(); epoch = token; loading = true; error = nil; errorDetail = nil; stale = false
         let priorPath = selectedPath
         if !more { pendingTarget = target }
@@ -260,12 +270,56 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
         }
     }
 
-    /// Replaces the shown diff with an empty one of `target`.
+    /// Replaces the shown diff with an empty one of `target`, keeping a
+    /// shown working tree ready to come back to.
     private func show(_ target: WireDiffTargetEntry, clearingFolds: Bool) {
+        if self.target?.kind == "working_tree", target.kind != "working_tree", observation != nil, error == nil {
+            warm = snapshot(); warmedAt = .now
+        }
         fileStates = [:]; pendingTarget = nil
         self.target = target; observation = nil; files = []; document = nil; selectedPath = nil
         fileCursor = nil; lineCursor = nil; hunks = []; fileCursors = []; annotationID = nil; notice = nil
         if clearingFolds { collapsed = [] }
+    }
+
+    /// A copy of the shown diff and its loaded files.
+    private func snapshot() -> DiffState {
+        let copy = DiffState(preferences: preferences)
+        copy.catalog = catalog; copy.target = target; copy.observation = observation; copy.files = files
+        copy.selectedPath = selectedPath; copy.document = document; copy.notice = notice
+        copy.fileStates = fileStates; copy.fileCursor = fileCursor; copy.lineCursor = lineCursor
+        copy.hunks = hunks; copy.fileCursors = fileCursors; copy.lineCursors = lineCursors
+        return copy
+    }
+
+    /// Shows the kept working tree for `target` when it is recent enough.
+    private func adoptWarm(_ target: WireDiffTargetEntry, clearingFolds: Bool) -> Bool {
+        guard target.kind == "working_tree", let warm, let warmedAt, warm.target?.targetId == target.targetId,
+              warm.observation != nil, warm.error == nil, ContinuousClock.now - warmedAt <= warmLimit else { return false }
+        epoch = UUID(); loading = false; error = nil; errorDetail = nil; stale = false; pendingTarget = nil
+        self.target = target; observation = warm.observation; files = warm.files
+        selectedPath = warm.selectedPath; document = warm.document; notice = warm.notice
+        fileStates = warm.fileStates; fileCursor = warm.fileCursor; lineCursor = warm.lineCursor
+        hunks = warm.hunks; fileCursors = warm.fileCursors; lineCursors = warm.lineCursors; annotationID = nil
+        if clearingFolds { collapsed = [] }
+        self.warm = nil; self.warmedAt = nil
+        return true
+    }
+
+    /// Observes the working tree again while another target is shown,
+    /// keeping its loaded files when it hasn't changed.
+    private func rewarm(_ catalog: WireDiffTargetCatalog, client: any DiffClient, session: String, token: UUID) async {
+        guard let tree = catalog.targets?.first(where: { $0.kind == "working_tree" }) else { warm = nil; warmedAt = nil; return }
+        let next = DiffState(preferences: preferences)
+        next.catalog = catalog
+        await next.select(tree, client: client, session: session)
+        guard epoch == token, !Task.isCancelled, next.observation != nil, next.error == nil else { return }
+        if let warm, warm.target?.targetId == tree.targetId, warm.observation?.revision == next.observation?.revision {
+            warm.catalog = catalog
+        } else {
+            warm = next
+        }
+        warmedAt = .now
     }
 
     /// The target in `targets` that continues `target`: the same one, else,
