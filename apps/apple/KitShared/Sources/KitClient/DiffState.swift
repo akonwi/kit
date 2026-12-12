@@ -206,7 +206,7 @@ public enum DiffLayout: String, CaseIterable, Sendable { case unified = "Unified
         error = nil; errorDetail = nil
         stale = false
         // Preserve expanded pages, source selection, and scroll position when unchanged.
-        if document != nil, document?.file.path == updated.document?.file.path,
+        if document != nil, target?.targetId == updated.target?.targetId, document?.file.path == updated.document?.file.path,
            document?.file.fileRevision == updated.document?.file.fileRevision,
            observation?.revision == updated.observation?.revision,
            observation?.target.id == updated.observation?.target.id {
