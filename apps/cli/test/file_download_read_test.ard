@@ -12,8 +12,11 @@ use go:image
 use go:image/png
 use go:io
 use kit/tui/file_download
+use go:os
+use go:path/filepath
 use go:strings
 use go:testing/iotest
+use go:time
 
 // Reads as file_download makes them from a session's downloads: within the
 // pane's limits, classified as text, an image, or binary, and revalidated
@@ -682,5 +685,158 @@ test fn a_table_reads_as_much_as_its_parse_holds() Void!Str {
   testing::assert(
     file_download::table_max_bytes == delimited::DefaultLimits.Bytes,
     "table_max_bytes = {file_download::table_max_bytes}, a parse holds {delimited::DefaultLimits.Bytes}",
+  )
+}
+
+// A server with one video: a download answers with info and body, and a
+// check with checked.
+fn video_source(
+  info: protocol::DownloadedFileInfo,
+  modified: Bool,
+  offset: Int,
+  body: io::Reader,
+  checked: protocol::DownloadedFileInfo!Error,
+) file_download::Source {
+  file_download::Source{
+    download: fn(
+      ctx: context::Context,
+      input: protocol::DownloadFileInput,
+      conditions: protocol::DownloadConditions,
+    ) (protocol::FileDownloadResponse, io::ReadCloser)!Error {
+      Result::ok(
+        (
+          protocol::FileDownloadResponse{
+            Info: info,
+            NotModified: modified,
+            Offset: Int64::from(offset),
+          },
+          io::NopCloser(body),
+        ),
+      )
+    },
+    check: fn(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
+      checked
+    },
+  }
+}
+
+// A clip of size bytes at a path no other test names, so the temporary
+// files a save leaves can be found.
+fn clip(size: Int) protocol::DownloadedFileInfo {
+  protocol::DownloadedFileInfo{
+    SessionID: "s",
+    Path: "/tmp/clip-{time::Now().UnixNano()}.mp4",
+    Revision: "hostfile_1",
+    Size: Int64::from(size),
+  }
+}
+
+// The temporary files saves of info left.
+fn left(info: protocol::DownloadedFileInfo) [Str] {
+  filepath::Glob(filepath::Join(os::TempDir(), "kit-video-*-" + filepath::Base(info.Path))).or([])
+}
+
+// Saves info's video, which must fail with want and leave no file.
+fn refused(source: file_download::Source, info: protocol::DownloadedFileInfo, want: Str) Void!Str {
+  match file_download::save_video(source, context::Background(), host(info.Path)) {
+    ok(name) => {
+      let _ = os::Remove(name)
+      Result::err("saved {name}, want {want}")
+    },
+    err(failure) => {
+      try testing::assert(failure.error() == want, "failure {failure}, want {want}")
+      let files = left(info)
+      testing::assert(files.size() == 0, "left {strings::Join(files, ", ")}")
+    },
+  }
+}
+
+test fn a_video_saves_whole_once_the_server_still_has_it() Void!Str {
+  let info = clip(5)
+  let source = video_source(info, false, 0, strings::NewReader("video"), Result::ok(info))
+  let name = try file_download::save_video(source, context::Background(), host(info.Path)) -> failure {
+    Result::err("save failed: {failure}")
+  }
+  defer os::Remove(name)
+  let content = try os::ReadFile(name) -> failure { Result::err("read failed: {failure}") }
+  try testing::assert(Str::from(content) == "video", "saved {Str::from(content)}")
+  testing::assert(left(info).size() == 1, "{left(info).size()} files")
+}
+
+test fn a_video_without_a_known_bounded_size_isnt_saved() Void!Str {
+  let bounded = "video must have a known size of at most 64 MiB"
+  let unknown = clip(5)
+  mut no_revision = unknown
+  no_revision.Revision = ""
+  try refused(
+    video_source(no_revision, false, 0, strings::NewReader("video"), Result::ok(no_revision)),
+    no_revision,
+    bounded,
+  )
+  let empty = clip(0)
+  try refused(video_source(empty, false, 0, strings::NewReader(""), Result::ok(empty)), empty, bounded)
+  let huge = clip(protocol::MaxVideoAttachmentBytes + 1)
+  try refused(video_source(huge, false, 0, strings::NewReader("video"), Result::ok(huge)), huge, bounded)
+  let resumed = clip(5)
+  try refused(
+    video_source(resumed, false, 2, strings::NewReader("deo"), Result::ok(resumed)),
+    resumed,
+    bounded,
+  )
+  let cached = clip(5)
+  refused(
+    video_source(cached, true, 0, strings::NewReader(""), Result::ok(cached)),
+    cached,
+    bounded,
+  )
+}
+
+test fn a_video_at_the_size_limit_is_bounded() Void!Str {
+  // The body is short, so the save fails past the size check.
+  let largest = clip(protocol::MaxVideoAttachmentBytes)
+  refused(
+    video_source(largest, false, 0, strings::NewReader("video"), Result::ok(largest)),
+    largest,
+    "the video download was incomplete",
+  )
+}
+
+test fn a_failed_video_save_leaves_no_file() Void!Str {
+  let short = clip(5)
+  try refused(
+    video_source(short, false, 0, strings::NewReader("vid"), Result::ok(short)),
+    short,
+    "the video download was incomplete",
+  )
+  let long = clip(5)
+  try refused(
+    video_source(long, false, 0, strings::NewReader("videos"), Result::ok(long)),
+    long,
+    "the video download was incomplete",
+  )
+  let broken = clip(5)
+  let failing = io::MultiReader(strings::NewReader("vi"), iotest::ErrReader(io::ErrUnexpectedEOF))
+  try refused(video_source(broken, false, 0, failing, Result::ok(broken)), broken, "unexpected EOF")
+  let canceled = clip(5)
+  try refused(
+    video_source(canceled, false, 0, strings::NewReader("video"), Result::err(context::Canceled)),
+    canceled,
+    "context canceled",
+  )
+  let changed = clip(5)
+  mut newer = changed
+  newer.Revision = "hostfile_2"
+  try refused(
+    video_source(changed, false, 0, strings::NewReader("video"), Result::ok(newer)),
+    changed,
+    "the video changed during download; try again",
+  )
+  let moved = clip(5)
+  mut elsewhere = moved
+  elsewhere.Path = "/tmp/other.mp4"
+  refused(
+    video_source(moved, false, 0, strings::NewReader("video"), Result::ok(elsewhere)),
+    moved,
+    "the video changed during download; try again",
   )
 }
