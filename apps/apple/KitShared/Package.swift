@@ -69,6 +69,6 @@ let package = Package(
         // Conversation views any Swift app can use: they take view models, a
         // ConversationTheme and Phosphor icons, never KitClient's types, so an
         // app feeds them from its own API (ADR 0073).
-        .target(name: "KitConversationUI", resources: [.process("Resources")])
+        .target(name: "KitConversationUI", dependencies: ["KitFigures"], resources: [.process("Resources")])
     ]
 )

@@ -15,10 +15,14 @@ public struct ConversationTheme: Sendable {
     public var success: Color
     public var warning: Color
     public var danger: Color
+    /// Whether the theme is dark, for an app whose theme can differ from the
+    /// system's appearance, or nil to follow the color scheme.
+    public var dark: Bool?
     private let makeFont: @MainActor @Sendable (CGFloat, Font.Weight, Font.Design) -> Font
 
     public init(surface: Color, raised: Color, hover: Color, border: Color, strongBorder: Color,
                 text: Color, muted: Color, accent: Color, success: Color, warning: Color, danger: Color,
+                dark: Bool? = nil,
                 font: @escaping @MainActor @Sendable (CGFloat, Font.Weight, Font.Design) -> Font) {
         self.surface = surface
         self.raised = raised
@@ -31,6 +35,7 @@ public struct ConversationTheme: Sendable {
         self.success = success
         self.warning = warning
         self.danger = danger
+        self.dark = dark
         self.makeFont = font
     }
 

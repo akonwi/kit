@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import KitFigures
 import KitTranscript
 import SwiftUI

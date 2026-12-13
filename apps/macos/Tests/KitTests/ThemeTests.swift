@@ -93,6 +93,7 @@ struct ThemeTests {
         #expect(shared.success == theme.success)
         #expect(shared.warning == theme.warning)
         #expect(shared.danger == theme.danger)
+        #expect(shared.dark == theme.dark)
         #expect(shared.font(size: 13, weight: .semibold) == .kit(size: 13, weight: .semibold))
         #expect(shared.font(size: 12, design: .monospaced) == .kit(size: 12, design: .monospaced))
     }

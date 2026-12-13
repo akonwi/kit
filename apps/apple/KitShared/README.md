@@ -69,10 +69,15 @@ iOS app. It holds no AppKit or UIKit code.
   ([ADR 0073](../../../docs/adrs/0073-make-droids-the-unit-applications-compose-and-share-conversation-ui.md)).
   It never imports `KitClient`: its views take view models, and they draw
   with the `ConversationTheme` in the environment, which each app fills from
-  its own colors and fonts. `ConversationIcon` is the Phosphor icons those
+  its own colors and fonts. `ConversationChrome` is what else an app
+  supplies: the images for the icons and how content scrolls sideways.
+  `ConversationIcon` is the Phosphor icons those
   views draw, in the module's asset catalog. An icon moves here when a shared
   view first uses it, and an app that also draws it elsewhere loads it from
-  `ConversationIcon.bundle`, so there's one copy of each.
+  `ConversationIcon.bundle`, so there's one copy of each. `FigureView` draws a
+  `KitFigures` figure; each app puts it in its own fence card. Where the Mac
+  and iOS designs differ, in type sizes, tooltips, and the compare figure's
+  layout, the view keeps each platform's.
 
 The macOS app's tests cover these modules (client, Mermaid, figure, Markdown, tool presentation, and highlighting tests);
 run them as the macOS README describes. The iOS app's tests cover `KitDictation`. Check that the package still builds
