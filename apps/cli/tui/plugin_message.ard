@@ -1,0 +1,120 @@
+use ard/testing
+
+use go:github.com/akonwi/kit/internal/markdown as parser
+use go:strings
+
+// The collapsed presentation of a plugin-submitted session message.
+
+// The first visible line of a plugin message as plain text, without Markdown
+// syntax. Blocks are parsed one at a time, separated by blank lines, until one
+// has text: the summary rarely needs more than the first, and rows rebuild it
+// on every render.
+fn summary(text: Str) Str {
+  mut rest = text
+  mut found = ""
+  while found == "" and rest != "" {
+    let block, after = next_block(rest)
+    found = block_summary(block)
+    rest = after
+  }
+  match found == "" {
+    true => first_non_blank_line(text),
+    false => found,
+  }
+}
+
+private fn block_summary(source: Str) Str {
+  mut found = ""
+  for block in parser::Parse(source).Blocks {
+    if found == "" {
+      let plain = match {
+        block.Runs.size() > 0 => plain_text(block.Runs),
+        block.Rows.size() > 0 => header_text(block.Rows),
+        _ => block.Code,
+      }
+      found = first_non_blank_line(plain)
+    }
+  }
+  found
+}
+
+// A table's header row, its cells' text joined by middle dots.
+private fn header_text(rows: [parser::TableRow]) Str {
+  let cells = &mut List::new<Str>()
+  match rows.at(0) {
+    header => {
+      for cell in header.Cells {
+        cells.push(plain_text(cell.Runs))
+      }
+    },
+    _ => (),
+  }
+  strings::Join(cells.*, " · ")
+}
+
+private fn plain_text(runs: [parser::Run]) Str {
+  let text = &mut strings::Builder{}
+  for run in runs {
+    let _ = text.WriteString(parser::VisibleText(run))
+  }
+  text.String()
+}
+
+// Splits text after its first run of non-blank lines.
+private fn next_block(text: Str) (Str, Str) {
+  mut start = -1
+  mut end = -1
+  mut offset = 0
+  for line in strings::SplitAfter(text, "\n") {
+    let blank = strings::TrimSpace(line) == ""
+    if end < 0 {
+      if start < 0 and not blank {
+        start = offset
+      } else if start >= 0 and blank {
+        end = offset
+      }
+    }
+    offset = offset + line.size()
+  }
+  match {
+    start < 0 => ("", ""),
+    end < 0 => (text.slice(start, text.size()).or(""), ""),
+    _ => (text.slice(start, end).or(""), text.slice(end, text.size()).or("")),
+  }
+}
+
+private fn first_non_blank_line(text: Str) Str {
+  mut found = ""
+  for line in strings::Split(text, "\n") {
+    let trimmed = strings::TrimSpace(line)
+    if found == "" {
+      found = trimmed
+    }
+  }
+  found
+}
+
+test fn summary_is_the_first_visible_line_as_plain_text() Void!Str {
+  let cases: [(Str, Str, Str)] = [
+    ("plain", "Continue the experiment loop.\n\nLog each result.", "Continue the experiment loop."),
+    (
+      "inline markup",
+      "Read `autoresearch.md`, then **log** the _result_.",
+      "Read autoresearch.md, then log the result.",
+    ),
+    ("link label", "See [the plan](https://example.com/plan) first.", "See the plan first."),
+    ("leading heading", "\n\n## Next experiment\n\nTry parallel builds.", "Next experiment"),
+    ("wrapped line", "Continue the loop\nwith the next idea.", "Continue the loop"),
+    ("list item", "- [ ] Run the benchmark\n- [ ] Log it", "Run the benchmark"),
+    ("quote", "> Keep the baseline.", "Keep the baseline."),
+    ("fenced code", "```sh\ngo test ./...\n```", "go test ./..."),
+    ("table header row", "| Experiment | Result |\n| --- | --- |\n| 3 | kept |", "Experiment · Result"),
+    ("rule then text", "---\n\nAfter the rule.", "After the rule."),
+  ]
+  for case in cases {
+    let name, text, want = case
+    let got = summary(text)
+    try testing::assert(got == want, "{name}: {got}, want {want}")
+  }
+  testing::pass()
+}

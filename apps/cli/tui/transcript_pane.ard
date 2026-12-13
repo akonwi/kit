@@ -2,7 +2,6 @@ use cooper
 use cooper/cui
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/pluginmessage
 use go:kit/ffi/sessionbridge
 use go:kit/ffi/toolpresentation
 use kit/tui/annotations
@@ -14,6 +13,7 @@ use kit/tui/layout
 use kit/tui/markdown
 use kit/tui/mermaid
 use kit/tui/mermaid/annotation
+use kit/tui/plugin_message
 use kit/tui/spinner
 use kit/tui/text_annotation
 use kit/tui/theme
@@ -1599,7 +1599,7 @@ impl PluginRow {
       header => {
         let width = header.layout().local.width
         let message = self.props.message
-        let summary = pluginmessage::Summary(strings::TrimSpace(message.text))
+        let summary = plugin_message::summary(strings::TrimSpace(message.text))
         let overflows = width > 0 and ui::text_width("◆ {message.plugin_id} · {summary}") > width
         let changed = overflows != self.overflows
         self.overflows = overflows
@@ -1637,7 +1637,7 @@ impl cui::Component for PluginRow {
     row.push(fixed(" · ", muted))
     row.push(
       cui::text(
-        pluginmessage::Summary(text),
+        plugin_message::summary(text),
         styles: ui::style(flex_shrink: 1.0, min_width: ui::cells(0)),
         text_style: muted,
         wrap: ui::TextWrap::none,
