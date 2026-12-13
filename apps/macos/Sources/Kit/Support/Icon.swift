@@ -1,9 +1,12 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 
 /// A Phosphor icon bundled under `Resources/Icons`, Regular unless its name
 /// ends in `-fill`. Raw values are the Phosphor file names, so the set stays
 /// traceable to the upstream release recorded in `Resources/Phosphor-LICENSE.txt`.
+/// An icon that shared conversation views also draw is a
+/// ``ConversationIcon`` and loads from KitConversationUI's asset catalog.
 enum Icon: String, CaseIterable, Sendable {
     case arrowClockwise = "arrow-clockwise"
     case arrowDown = "arrow-down"
@@ -106,12 +109,23 @@ private final class IconCache {
 
     func image(_ icon: Icon) -> NSImage {
         if let image = images[icon] { return image }
-        let image = Bundle.module.url(forResource: icon.rawValue, withExtension: "svg")
-            .flatMap(NSImage.init(contentsOf:)) ?? NSImage()
+        let image = Self.vector(icon) ?? NSImage()
         image.size = NSSize(width: 16, height: 16)
         image.isTemplate = true
         images[icon] = image
         return image
+    }
+
+    private static func vector(_ icon: Icon) -> NSImage? {
+        if ConversationIcon(rawValue: icon.rawValue) != nil {
+            // The catalog also holds bitmaps that AppKit draws at small
+            // sizes; keep only the vector, which draws as the SVG did.
+            guard let catalog = ConversationIcon.bundle.image(forResource: icon.rawValue) else { return nil }
+            let vector = NSImage(size: catalog.size)
+            vector.addRepresentations(catalog.representations.filter { $0.pixelsWide == NSImageRepMatchesDevice })
+            return vector.representations.isEmpty ? nil : vector
+        }
+        return Bundle.module.url(forResource: icon.rawValue, withExtension: "svg").flatMap(NSImage.init(contentsOf:))
     }
 
     func destructiveImage(_ icon: Icon) -> NSImage {

@@ -2,7 +2,8 @@
 import PackageDescription
 
 // Code shared by Kit's Apple clients: the macOS app (apps/macos) and the
-// iOS app (apps/ios). It holds no AppKit or UIKit code.
+// iOS app (apps/ios). It holds no AppKit or UIKit code. Its SwiftUI views are
+// in KitConversationUI, which doesn't depend on KitClient (ADR 0073).
 let package = Package(
     name: "KitShared",
     platforms: [.macOS(.v15), .iOS(.v18)],
@@ -14,7 +15,8 @@ let package = Package(
         .library(name: "KitTranscript", targets: ["KitTranscript"]),
         .library(name: "KitHighlighting", targets: ["KitHighlighting"]),
         .library(name: "KitArdGrammar", targets: ["KitArdGrammar"]),
-        .library(name: "KitDictation", targets: ["KitDictation"])
+        .library(name: "KitDictation", targets: ["KitDictation"]),
+        .library(name: "KitConversationUI", targets: ["KitConversationUI"])
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-openapi-generator.git", exact: "1.13.1"),
@@ -63,6 +65,10 @@ let package = Package(
         // Dictation with the device's microphone and speech model. Its types
         // need iOS 26 or macOS 26 and are marked so; the package's minimums
         // stay where they are.
-        .target(name: "KitDictation")
+        .target(name: "KitDictation"),
+        // Conversation views any Swift app can use: they take view models, a
+        // ConversationTheme and Phosphor icons, never KitClient's types, so an
+        // app feeds them from its own API (ADR 0073).
+        .target(name: "KitConversationUI", resources: [.process("Resources")])
     ]
 )

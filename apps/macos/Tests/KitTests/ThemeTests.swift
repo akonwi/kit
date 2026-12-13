@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 import Testing
 @testable import Kit
@@ -73,5 +74,26 @@ struct ThemeTests {
         let dark = MicaTheme(dark: true)
         #expect(light.surface != dark.surface)
         #expect(light.text != dark.text)
+    }
+
+    @Test func settingTheMicaThemeThemesSharedConversationViews() throws {
+        let json = ##"{"tokens":{"bg":"#123456","textMuted":"#abcdef","borderAccent":"#fedcba"}}"##
+        let theme = MicaTheme(dark: false, palette: "custom", customJSON: json)
+        var environment = EnvironmentValues()
+        environment.mica = theme
+        let shared = environment.conversationTheme
+        #expect(shared.surface == theme.surface)
+        #expect(shared.raised == theme.raised)
+        #expect(shared.hover == theme.hover)
+        #expect(shared.border == theme.border)
+        #expect(shared.strongBorder == theme.strongBorder)
+        #expect(shared.text == theme.text)
+        #expect(shared.muted == theme.muted)
+        #expect(shared.accent == theme.accent)
+        #expect(shared.success == theme.success)
+        #expect(shared.warning == theme.warning)
+        #expect(shared.danger == theme.danger)
+        #expect(shared.font(size: 13, weight: .semibold) == .kit(size: 13, weight: .semibold))
+        #expect(shared.font(size: 12, design: .monospaced) == .kit(size: 12, design: .monospaced))
     }
 }

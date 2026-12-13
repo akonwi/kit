@@ -35,6 +35,7 @@ let package = Package(
             .product(name: "KitHighlighting", package: "KitShared"),
             .product(name: "KitArdGrammar", package: "KitShared"),
             .product(name: "KitDictation", package: "KitShared"),
+            .product(name: "KitConversationUI", package: "KitShared"),
             .product(name: "Sparkle", package: "Sparkle")
         ], resources: [.process("Resources")],
         linkerSettings: [
@@ -59,7 +60,8 @@ let package = Package(
             .product(name: "KitFigures", package: "KitShared"),
             .product(name: "KitTranscript", package: "KitShared"),
             .product(name: "KitHighlighting", package: "KitShared"),
-            .product(name: "KitDictation", package: "KitShared")
+            .product(name: "KitDictation", package: "KitShared"),
+            .product(name: "KitConversationUI", package: "KitShared")
         ])
     ]
 )

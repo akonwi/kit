@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import Testing
 @testable import Kit
 
@@ -9,6 +10,16 @@ import Testing
             #expect(!image.representations.isEmpty, "\(icon.rawValue).svg is missing from Resources/Icons")
             #expect(image.isTemplate)
             #expect(image.size == NSSize(width: 16, height: 16))
+        }
+    }
+
+    /// Regression: the shared asset catalog also holds bitmaps, which AppKit
+    /// drew at small sizes, so a shared icon lost detail next to its SVG.
+    @Test func anIconSharedWithConversationViewsDrawsOnlyItsVector() throws {
+        for shared in ConversationIcon.allCases {
+            let icon = try #require(Icon(rawValue: shared.rawValue))
+            #expect(!icon.image.representations.isEmpty)
+            #expect(icon.image.representations.allSatisfy { $0.pixelsWide == NSImageRepMatchesDevice })
         }
     }
 

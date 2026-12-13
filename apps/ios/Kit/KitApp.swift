@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import SwiftUI
 
 @main
@@ -26,6 +27,7 @@ struct KitApp: App {
                 .environment(store)
                 .environment(sessions)
                 .environment(dictation)
+                .environment(\.conversationTheme, Theme.conversation)
                 .tint(Theme.accent)
         }
     }

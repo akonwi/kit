@@ -1,3 +1,4 @@
+import KitConversationUI
 import SwiftUI
 
 /// Mica's default OKLCH roles, resolved into sRGB for the native client.
@@ -46,9 +47,24 @@ private struct MicaThemeKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
+    /// The Mica theme. Setting it also themes shared conversation views.
     var mica: MicaTheme {
         get { self[MicaThemeKey.self] }
-        set { self[MicaThemeKey.self] = newValue }
+        set {
+            self[MicaThemeKey.self] = newValue
+            conversationTheme = newValue.conversation
+        }
+    }
+}
+
+extension MicaTheme {
+    /// The theme shared conversation views draw with: these colors and the
+    /// fonts chosen in Settings.
+    var conversation: ConversationTheme {
+        ConversationTheme(surface: surface, raised: raised, hover: hover, border: border,
+                          strongBorder: strongBorder, text: text, muted: muted, accent: accent,
+                          success: success, warning: warning, danger: danger,
+                          font: { size, weight, design in .kit(size: size, weight: weight, design: design) })
     }
 }
 

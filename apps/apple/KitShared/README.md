@@ -65,6 +65,14 @@ iOS app. It holds no AppKit or UIKit code.
   stands in for UI tests. Its types need iOS 26 or macOS 26 and are marked
   `@available`, so the package's minimums don't change. The app's
   Info.plist must say why it uses the microphone and speech recognition.
+- `KitConversationUI` holds conversation views that any Swift app can use
+  ([ADR 0073](../../../docs/adrs/0073-make-droids-the-unit-applications-compose-and-share-conversation-ui.md)).
+  It never imports `KitClient`: its views take view models, and they draw
+  with the `ConversationTheme` in the environment, which each app fills from
+  its own colors and fonts. `ConversationIcon` is the Phosphor icons those
+  views draw, in the module's asset catalog. An icon moves here when a shared
+  view first uses it, and an app that also draws it elsewhere loads it from
+  `ConversationIcon.bundle`, so there's one copy of each.
 
 The macOS app's tests cover these modules (client, Mermaid, figure, Markdown, tool presentation, and highlighting tests);
 run them as the macOS README describes. The iOS app's tests cover `KitDictation`. Check that the package still builds
