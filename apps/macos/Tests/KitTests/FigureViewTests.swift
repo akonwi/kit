@@ -165,4 +165,30 @@ import Testing
         #expect(near(try drawing.pixel(26, rows[1] + 9), strongBorder), "subtask box under the task's title")
         #expect(near(try drawing.pixel(0, rows[2] + 9), strongBorder), "next task box at the leading edge")
     }
+
+    /// An icon that is the only sign of an answer or a state says it to
+    /// VoiceOver: a done step or task, a ruled-out option, a compare cell's
+    /// yes or no, and the arrow between a delta's before and after.
+    @Test(arguments: [
+        ("steps", "1. Plan\n2. **Build**", "Done"),
+        ("checklist", "- [x] Write it\n- [ ] Ship it", "Done"),
+        ("decision", "- **Keep it** — simplest\n- *Rewrite* — too slow", "Ruled out"),
+        ("compare", "| | A | B |\n| --- | --- | --- |\n| Fast | yes | no |", "Yes"),
+        ("compare", "| | A | B |\n| --- | --- | --- |\n| Fast | yes | no |", "No"),
+        ("delta", "- size: 10 → 12", "to"),
+    ])
+    func anIconThatIsTheOnlySignOfSomethingSaysWhatItMeans(kind: String, body: String, spoken: String) throws {
+        let figure = try Figure.parse(info: kind, body: body).get()
+        let host = NSHostingView(rootView: FigureView(figure: figure).frame(width: 300)
+            .environment(\.mica, MicaTheme(dark: false)))
+        let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 300, height: 200))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        func labels(_ element: Any) -> [String] {
+            guard let element = element as? NSAccessibilityElementProtocol & NSObject else { return [] }
+            let own = (element.accessibilityLabel() ?? "").isEmpty ? [] : [element.accessibilityLabel() ?? ""]
+            return own + (element.accessibilityChildren() ?? []).flatMap(labels)
+        }
+        #expect(labels(host).contains(spoken), "\(kind) says \(spoken)")
+    }
 }

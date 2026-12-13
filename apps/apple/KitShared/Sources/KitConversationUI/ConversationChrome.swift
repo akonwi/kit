@@ -32,20 +32,28 @@ extension EnvironmentValues {
 }
 
 /// A Phosphor icon in a square box of `size` points, colored by the
-/// foreground style. It's decorative, so it's hidden from accessibility.
+/// foreground style. Without a label it's decorative and hidden from
+/// accessibility; an icon that is the only sign of something, such as a
+/// task being done, says what it means.
 struct ConversationIconView: View {
     @Environment(\.conversationChrome) private var chrome
     let icon: ConversationIcon
     let size: CGFloat
+    let label: String?
 
-    init(_ icon: ConversationIcon, size: CGFloat) {
+    init(_ icon: ConversationIcon, size: CGFloat, label: String? = nil) {
         self.icon = icon
         self.size = size
+        self.label = label
     }
 
     var body: some View {
-        chrome.image(icon).renderingMode(.template).resizable().interpolation(.high)
+        let image = chrome.image(icon).renderingMode(.template).resizable().interpolation(.high)
             .frame(width: size, height: size)
-            .accessibilityHidden(true)
+        if let label {
+            image.accessibilityLabel(label)
+        } else {
+            image.accessibilityHidden(true)
+        }
     }
 }

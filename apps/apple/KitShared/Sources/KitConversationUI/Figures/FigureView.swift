@@ -312,7 +312,7 @@ private struct StepMarker: View {
     var body: some View {
         Group {
             if item.state == .done {
-                ConversationIconView(.check, size: 11).foregroundStyle(theme.muted)
+                ConversationIconView(.check, size: 11, label: "Done").foregroundStyle(theme.muted)
             } else {
                 Text(item.label)
                     .font(theme.font(size: FigureType.badge, weight: item.state == .now ? .semibold : .regular)).monospacedDigit()
@@ -371,7 +371,7 @@ private struct ChecklistBox: View {
             shape.fill(item.state == .now ? theme.accent.opacity(0.15) : .clear)
             shape.strokeBorder(stroke, lineWidth: 1)
             if item.state == .done {
-                ConversationIconView(.check, size: 10).foregroundStyle(theme.muted)
+                ConversationIconView(.check, size: 10, label: "Done").foregroundStyle(theme.muted)
             }
         }
         .frame(width: 16, height: 16)
@@ -506,7 +506,7 @@ private struct DecisionMarker: View {
         if item.accent {
             Circle().fill(theme.accent).frame(width: 8, height: 8)
         } else if item.muted {
-            ConversationIconView(.x, size: 10).foregroundStyle(theme.muted)
+            ConversationIconView(.x, size: 10, label: "Ruled out").foregroundStyle(theme.muted)
         } else {
             Circle().strokeBorder(theme.muted, lineWidth: 1.25).frame(width: 8, height: 8)
         }
@@ -615,8 +615,8 @@ private struct CompareFigure: View {
     @ViewBuilder private func cell(_ text: String, column: Int) -> some View {
         let picked = column == figure.pick
         switch text {
-        case "yes": ConversationIconView(.check, size: FigureType.yes).foregroundStyle(picked ? theme.accent : theme.text)
-        case "no": Text("–").font(theme.font(size: FigureType.label)).foregroundStyle(theme.muted)
+        case "yes": ConversationIconView(.check, size: FigureType.yes, label: "Yes").foregroundStyle(picked ? theme.accent : theme.text)
+        case "no": Text("–").font(theme.font(size: FigureType.label)).foregroundStyle(theme.muted).accessibilityLabel("No")
         default:
             Text(Figure.cut(text)).font(theme.font(size: FigureType.label, weight: picked ? .semibold : .regular)).monospacedDigit()
                 .foregroundStyle(picked ? theme.accent : theme.text).lineLimit(1)
@@ -766,7 +766,7 @@ private struct DeltaFigure: View {
                     if paired {
                         Text(item.from).font(theme.font(size: FigureType.label)).monospacedDigit().foregroundStyle(theme.muted)
                             .gridColumnAlignment(.trailing).fixedSize()
-                        ConversationIconView(.arrowRight, size: 11).foregroundStyle(theme.muted)
+                        ConversationIconView(.arrowRight, size: 11, label: "to").foregroundStyle(theme.muted)
                     } else if signs {
                         Text(item.sign).font(theme.font(size: FigureType.label, weight: weight)).monospacedDigit()
                             .foregroundStyle(trendColor(item, otherwise: base))
