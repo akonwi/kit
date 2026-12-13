@@ -9,8 +9,9 @@ command it connects to the server and loads settings (`cli.OpenEnvironment`)
 and prepares the terminal client's options (`Environment.Prepare`), while
 `main.ard` runs the terminal apps in between: `kit sessions` runs the inline
 session picker (`tui::pick_session`) and then the terminal client
-(`tui::run`). Go calls whose result shapes Ard cannot import use small
-bridges such as `ffi/contextbridge`.
+(`tui::run`). `cancellation.ard` wraps Go contexts for cancellation and
+timeouts. Go calls that Ard interop doesn't express use small bridges under
+`ffi/`, such as `ffi/settingsbridge`.
 
 Releases build `kit` from this entry point (`.github/workflows/release.yml`).
 The terminal client is written in Ard with Cooper (`tui.ard`, `tui/`).

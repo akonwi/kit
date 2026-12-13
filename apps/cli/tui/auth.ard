@@ -4,9 +4,9 @@ use go:context
 use cooper/cui
 use cooper/keymap
 use cooper/ui
+use kit/cancellation
 use go:kit/ffi/authbridge
 use go:kit/ffi/cli
-use go:kit/ffi/contextbridge
 use kit/tui/copyable
 use kit/tui/layout
 use kit/tui/modal
@@ -57,7 +57,7 @@ fn services(options: cli::TUIOptions) Services {
 // its owner must dispatch to its own context.
 struct Props {
   themes: theme::Context,
-  lifetime: contextbridge::Cancellation,
+  lifetime: cancellation::Cancellation,
   services: Services,
   dismiss: fn(),
   authenticated: fn(),
@@ -81,7 +81,7 @@ struct Flow {
   error: Str,
   pending: Bool,
   generation: Int,
-  attempt: contextbridge::Cancellation?,
+  attempt: cancellation::Cancellation?,
   device_url: Str,
   device_code: Str,
   device_remaining_seconds: Int64,
@@ -110,7 +110,7 @@ private fn new(props: &mut Props) &mut Flow {
     error: "",
     pending: false,
     generation: 0,
-    attempt: Maybe::new<contextbridge::Cancellation>(),
+    attempt: Maybe::new<cancellation::Cancellation>(),
     device_url: "",
     device_code: "",
     device_remaining_seconds: Int64::from(0),
@@ -285,10 +285,10 @@ impl Flow {
   private fn mut cancel_attempt() {
     self.generation =+ 1
     match self.attempt {
-      attempt => attempt.Cancel(),
+      attempt => attempt.cancel(),
       _ => (),
     }
-    self.attempt = Maybe::new<contextbridge::Cancellation>()
+    self.attempt = Maybe::new<cancellation::Cancellation>()
     self.browser_manual = Maybe::new<Chan<Str>>()
     self.pending = false
   }
@@ -318,7 +318,7 @@ impl Flow {
     self.cancel_attempt()
     match self.context {
       context => {
-        let attempt = contextbridge::WithCancel(self.props.lifetime.Context)
+        let attempt = cancellation::with_cancel(self.props.lifetime.context)
         let generation = self.generation
         let dispatch = context.dispatch
         let run = self.props.services.device
@@ -329,7 +329,7 @@ impl Flow {
         self.device_code = ""
         self.device_remaining_seconds = Int64::from(0)
         async::start(fn() {
-          let result = run(attempt.Context, fn(instructions: authbridge::DeviceInstructions) {
+          let result = run(attempt.context, fn(instructions: authbridge::DeviceInstructions) {
             let _ = dispatch(fn() {
               if generation == self.generation {
                 self.device_url = instructions.VerificationURI
@@ -343,7 +343,7 @@ impl Flow {
               mut ticking = true
               while ticking {
                 select {
-                  attempt.Context.Done().recv() => { ticking = false },
+                  attempt.context.Done().recv() => { ticking = false },
                   time::After(time::Second).recv() => {
                     let remaining = device_remaining_seconds(instructions.ExpiresAtUnixMS)
                     if dispatch(fn() {
@@ -360,10 +360,10 @@ impl Flow {
           })
           // A finished attempt releases its context, which also stops the
           // countdown worker.
-          attempt.Cancel()
+          attempt.cancel()
           let _ = dispatch(fn() {
             if generation == self.generation {
-              self.attempt = Maybe::new<contextbridge::Cancellation>()
+              self.attempt = Maybe::new<cancellation::Cancellation>()
               self.pending = false
               match result {
                 ok(_) => self.props.authenticated(),
@@ -384,7 +384,7 @@ impl Flow {
     self.cancel_attempt()
     match self.context {
       context => {
-        let attempt = contextbridge::WithCancel(self.props.lifetime.Context)
+        let attempt = cancellation::with_cancel(self.props.lifetime.context)
         let generation = self.generation
         let dispatch = context.dispatch
         let run = self.props.services.browser
@@ -398,7 +398,7 @@ impl Flow {
         self.pending = true
         async::start(fn() {
           let result = run(
-            attempt.Context,
+            attempt.context,
             manual,
             fn(instructions: authbridge::BrowserInstructions) {
               let _ = dispatch(fn() {
@@ -409,10 +409,10 @@ impl Flow {
               })
             },
           )
-          attempt.Cancel()
+          attempt.cancel()
           let _ = dispatch(fn() {
             if generation == self.generation {
-              self.attempt = Maybe::new<contextbridge::Cancellation>()
+              self.attempt = Maybe::new<cancellation::Cancellation>()
               self.browser_manual = Maybe::new<Chan<Str>>()
               self.pending = false
               match result {
@@ -437,7 +437,7 @@ impl Flow {
           let dispatch = context.dispatch
           let run = self.props.services.logout
           let report = self.props.logged_out
-          let lifetime = self.props.lifetime.Context
+          let lifetime = self.props.lifetime.context
           let provider = provider_id(key)
           let name = provider_name(key)
           self.logging_out = name
@@ -479,7 +479,7 @@ impl Flow {
       match self.context {
         context => {
           self.cancel_attempt()
-          let attempt = contextbridge::WithCancel(self.props.lifetime.Context)
+          let attempt = cancellation::with_cancel(self.props.lifetime.context)
           let generation = self.generation
           let dispatch = context.dispatch
           let run = self.props.services.api_key
@@ -488,11 +488,11 @@ impl Flow {
           self.pending = true
           self.error = ""
           async::start(fn() {
-            let result = run(attempt.Context, provider, value)
-            attempt.Cancel()
+            let result = run(attempt.context, provider, value)
+            attempt.cancel()
             let _ = dispatch(fn() {
               if generation == self.generation {
-                self.attempt = Maybe::new<contextbridge::Cancellation>()
+                self.attempt = Maybe::new<cancellation::Cancellation>()
                 self.pending = false
                 match result {
                   ok(_) => {

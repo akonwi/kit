@@ -3,7 +3,7 @@ use ard/testing
 use go:context
 use cooper/event
 use go:errors
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use kit/tui/model_refresh
 use kit/tui/toast
 use go:strings
@@ -38,8 +38,8 @@ fn failing(message: Str) Int!Error {
   }
 }
 
-fn lifetime() contextbridge::Cancellation {
-  contextbridge::WithCancel(context::Background())
+fn lifetime() cancellation::Cancellation {
+  cancellation::with_cancel(context::Background())
 }
 
 test fn a_refresh_reports_the_refreshed_catalog_size() Void!Str {

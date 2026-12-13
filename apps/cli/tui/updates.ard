@@ -6,7 +6,7 @@ use cooper/cui
 use cooper/event
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use go:kit/ffi/updatebridge
 use kit/tui/controls
 use kit/tui/modal
@@ -57,7 +57,7 @@ struct Updater {
   effects: Effects,
   enabled: Bool,
   dispatch: (fn(fn()) Void!event::DispatchError)?,
-  lifetime: contextbridge::Cancellation?,
+  lifetime: cancellation::Cancellation?,
   stage: Stage,
   update: updatebridge::Update,
   // Download progress, or -1 while unknown.
@@ -83,7 +83,7 @@ fn updater(client: &mut api::Client, local: Bool) &mut Updater {
         inspect(client, local, ctx, installed)
       },
       wait: fn(ctx: context::Context, milliseconds: Int) Bool {
-        contextbridge::Wait(ctx, Int64::from(milliseconds))
+        cancellation::wait(ctx, milliseconds)
       },
       spawn: fn(work: fn()) {
         async::start(work)
@@ -99,7 +99,7 @@ fn custom(effects: Effects, enabled: Bool) &mut Updater {
     effects: effects,
     enabled: enabled,
     dispatch: Maybe::new<fn(fn()) Void!event::DispatchError>(),
-    lifetime: Maybe::new<contextbridge::Cancellation>(),
+    lifetime: Maybe::new<cancellation::Cancellation>(),
     stage: Stage::idle,
     update: updatebridge::Update{},
     percent: -1,
@@ -117,22 +117,22 @@ fn custom(effects: Effects, enabled: Bool) &mut Updater {
 // restarts: this home's server when it runs an older Kit, and how many of
 // its sessions that interrupts.
 private fn inspect(client: &mut api::Client, local: Bool, ctx: context::Context, installed: Str) Finish {
-  let attempt = contextbridge::WithTimeout(ctx, Int64::from(5000))
-  let server_version = match client.Server(attempt.Context) {
+  let attempt = cancellation::with_timeout(ctx, 5000)
+  let server_version = match client.Server(attempt.context) {
     ok(info) => info.KitVersion,
     err => "",
   }
   let restart = local and updatebridge::Restarts(server_version, installed)
   let active = match restart {
     true => {
-      match client.SessionActivity(attempt.Context) {
+      match client.SessionActivity(attempt.context) {
         ok(sessions) => sessions.size(),
         err => -1,
       }
     },
     false => 0,
   }
-  attempt.Cancel()
+  attempt.cancel()
   Finish{
     restart: restart,
     server_version: server_version,
@@ -143,7 +143,7 @@ private fn inspect(client: &mut api::Client, local: Bool, ctx: context::Context,
 impl Updater {
   // bind adopts the UI dispatch and the application lifetime at mount and
   // starts checking.
-  fn mut bind(dispatch: fn(fn()) Void!event::DispatchError, lifetime: contextbridge::Cancellation) {
+  fn mut bind(dispatch: fn(fn()) Void!event::DispatchError, lifetime: cancellation::Cancellation) {
     self.dispatch = Maybe::new(dispatch)
     self.lifetime = Maybe::new(lifetime)
     if self.enabled {
@@ -153,11 +153,11 @@ impl Updater {
         fn() {
           mut checking = true
           while checking {
-            let result = (effects.check)(lifetime.Context)
+            let result = (effects.check)(lifetime.context)
             let _ = dispatch(fn() {
               self.checked(result)
             })
-            checking = (effects.wait)(lifetime.Context, interval)
+            checking = (effects.wait)(lifetime.context, interval)
           }
         },
       )
@@ -196,7 +196,7 @@ impl Updater {
               self.refreshing = true
               (effects.spawn)(
                 fn() {
-                  let finish = (effects.inspect)(lifetime.Context, installed)
+                  let finish = (effects.inspect)(lifetime.context, installed)
                   let _ = dispatch(fn() {
                     self.refreshing = false
                     if self.stage == Stage::installed {
@@ -248,7 +248,7 @@ impl Updater {
               (effects.spawn)(
                 fn() {
                   let result = (effects.install)(
-                    lifetime.Context,
+                    lifetime.context,
                     update,
                     fn(percent: Int) {
                       let _ = dispatch(fn() {
@@ -258,7 +258,7 @@ impl Updater {
                   )
                   match result {
                     ok => {
-                      let finish = (effects.inspect)(lifetime.Context, update.Version)
+                      let finish = (effects.inspect)(lifetime.context, update.Version)
                       let _ = dispatch(fn() {
                         self.finish = finish
                         self.stage = Stage::installed

@@ -6,7 +6,7 @@ use go:api/contract as protocol
 use cooper/cui
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use kit/tui/modal
 use kit/tui/palette
 use kit/tui/spinner
@@ -17,7 +17,7 @@ use kit/tui/theme
 struct Props {
   themes: theme::Context,
   client: &mut api::Client,
-  lifetime: contextbridge::Cancellation,
+  lifetime: cancellation::Cancellation,
   session_client: &mut api::Session,
   session: protocol::SessionInfo,
   dismiss: fn(),
@@ -157,9 +157,9 @@ impl Picker {
     let lifetime = self.props.lifetime
     let dispatch = ctx.dispatch
     async::start(fn() {
-      let attempt = contextbridge::WithTimeout(lifetime.Context, Int64::from(10000))
-      let result = client.Models(attempt.Context)
-      attempt.Cancel()
+      let attempt = cancellation::with_timeout(lifetime.context, 10000)
+      let result = client.Models(attempt.context)
+      attempt.cancel()
       let _ = dispatch(fn() {
         if self.generation == generation {
           self.loading = false
@@ -229,19 +229,19 @@ impl Picker {
       mut level = protocol::ThinkingLevel(selected)
       let dispatch = ctx.dispatch
       async::start(fn() {
-        let attempt = contextbridge::WithTimeout(lifetime.Context, Int64::from(120000))
+        let attempt = cancellation::with_timeout(lifetime.context, 120000)
         let result = session_client.Configure(
-          attempt.Context,
+          attempt.context,
           protocol::ConfigureSessionInput{
             ExpectedRevision: session.ConfigurationRevision,
             Model: session.Model,
             ThinkingLevel: &mut level,
           },
         )
-        attempt.Cancel()
-        let refresh_attempt = contextbridge::WithTimeout(lifetime.Context, Int64::from(10000))
-        let snapshot = session_client.Snapshot(refresh_attempt.Context)
-        refresh_attempt.Cancel()
+        attempt.cancel()
+        let refresh_attempt = cancellation::with_timeout(lifetime.context, 10000)
+        let snapshot = session_client.Snapshot(refresh_attempt.context)
+        refresh_attempt.cancel()
         let _ = dispatch(fn() {
           if self.generation == generation {
             self.pending = false

@@ -13,9 +13,9 @@ use cooper/keymap
 use cooper/testing as headless
 use cooper/ui
 use go:github.com/akonwi/kit/internal/theme as kittheme
+use kit/cancellation
 use go:kit/ffi/authbridge
 use go:kit/ffi/cli
-use go:kit/ffi/contextbridge
 use go:kit/ffi/hostfilebridge
 use go:kit/ffi/sessionbridge
 use go:kit/ffi/toolpresentation
@@ -205,7 +205,7 @@ struct Shell {
   phase: Phase,
   error: Str,
   context: cui::Context?,
-  lifetime: contextbridge::Cancellation?,
+  lifetime: cancellation::Cancellation?,
   pending_attachment: bootstrap::Attached?,
   pending_attachment_location: Str,
   // Counts client-side attachment scopes. Reattaching the same durable
@@ -281,7 +281,7 @@ fn new(props: &mut Props) &mut Shell {
     phase: phase,
     error: "",
     context: Maybe::new<cui::Context>(),
-    lifetime: Maybe::new<contextbridge::Cancellation>(),
+    lifetime: Maybe::new<cancellation::Cancellation>(),
     pending_attachment: Maybe::new<bootstrap::Attached>(),
     pending_attachment_location: "",
     session_scope_id: 0,
@@ -319,7 +319,7 @@ fn new(props: &mut Props) &mut Shell {
 
 impl cui::Lifecycle for Shell {
   fn mut mounted(ctx: cui::Context) {
-    let lifetime = contextbridge::WithCancel(self.props.options.Context)
+    let lifetime = cancellation::with_cancel(self.props.options.Context)
     self.lifetime = Maybe::new(lifetime)
     self.context = Maybe::new(ctx)
     self.theme.bind(ctx.dispatch, (ctx.theme)())
@@ -337,7 +337,7 @@ impl cui::Lifecycle for Shell {
   fn mut unmounting(ctx: cui::Context) {
     self.attached.dispose()
     match self.lifetime {
-      lifetime => lifetime.Cancel(),
+      lifetime => lifetime.cancel(),
       _ => (),
     }
   }
@@ -345,14 +345,14 @@ impl cui::Lifecycle for Shell {
 
 impl Shell {
   // Attaches in the background and applies the outcome on the UI thread.
-  fn mut bootstrap(ctx: cui::Context, lifetime: contextbridge::Cancellation) {
+  fn mut bootstrap(ctx: cui::Context, lifetime: cancellation::Cancellation) {
     let options = self.props.options
     let attach = self.props.attach
     let dispatch = ctx.dispatch
     async::start(fn() {
-      let result = attach(lifetime.Context, options)
+      let result = attach(lifetime.context, options)
       let location = match result {
-        ok => options.ResolveLocation(lifetime.Context, ok.snapshot.Session.CWD),
+        ok => options.ResolveLocation(lifetime.context, ok.snapshot.Session.CWD),
         err => options.Location,
       }
       let _ = dispatch(fn() {
@@ -2584,7 +2584,7 @@ impl Shell {
                     failed_first_message: Maybe::new<bootstrap::FailedFirstMessage>(),
                   },
                   self.props.options.ResolveLocation(
-                    self.lifetime.expect("session lifetime").Context,
+                    self.lifetime.expect("session lifetime").context,
                     snapshot.Session.CWD,
                   ),
                 )
@@ -3058,7 +3058,7 @@ impl Shell {
     match self.attached.lifetime {
       lifetime => {
         async::start(fn() {
-          match panes.open(lifetime.Context, request) {
+          match panes.open(lifetime.context, request) {
             ok(_) => (),
             err(error) => {
               self.dispatch(fn() {
@@ -3116,9 +3116,9 @@ impl Shell {
           match view_id == "" {
             true => false,
             false => {
-              let bounded = contextbridge::WithTimeout(ctx, 5000)
-              defer bounded.Cancel()
-              match handle.RevealView(bounded.Context, view_id, input) {
+              let bounded = cancellation::with_timeout(ctx, 5000)
+              defer bounded.cancel()
+              match handle.RevealView(bounded.context, view_id, input) {
                 ok(result) => result.Delivered,
                 err(_) => false,
               }
@@ -3145,7 +3145,7 @@ impl Shell {
             if view_id != "" {
               async::start(fn() {
                 let _ = session.WatchViewReveals(
-                  lifetime.Context,
+                  lifetime.context,
                   view_id,
                   fn(reveal: protocol::ViewReveal) {
                     self.dispatch(fn() {

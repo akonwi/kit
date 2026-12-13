@@ -9,7 +9,7 @@ use cooper/event
 use cooper/keymap
 use cooper/ui
 use go:github.com/akonwi/kit/internal/highlight
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use go:kit/ffi/sessionbridge
 use kit/tui/after_commit
 use kit/tui/annotations
@@ -883,7 +883,7 @@ private struct Pane {
   column: Int,
   // The layout last drawn; a change returns the text to its first column.
   drawn_split: Bool,
-  polling: contextbridge::Cancellation?,
+  polling: cancellation::Cancellation?,
   was_shown: Bool,
   // The picked commit or branch, or none for the working tree.
   target: protocol::DiffTargetEntry?,
@@ -925,7 +925,7 @@ private fn new(props: &mut Props) &mut Pane {
     top: 0,
     column: 0,
     drawn_split: props.split,
-    polling: Maybe::new<contextbridge::Cancellation>(),
+    polling: Maybe::new<cancellation::Cancellation>(),
     was_shown: false,
     target: Maybe::new<protocol::DiffTargetEntry>(),
     targets: [],
@@ -1031,14 +1031,14 @@ impl Pane {
     self.stop_polling()
     match self.context {
       context => {
-        let attempt = contextbridge::WithCancel(context::Background())
+        let attempt = cancellation::with_cancel(context::Background())
         self.polling = Maybe::new(attempt)
         let dispatch = context.dispatch
         async::start(fn() {
           mut running = true
           while running {
             time::Sleep(time::Millisecond * time::Duration::from(poll_interval))
-            match attempt.Context.Err() {
+            match attempt.context.Err() {
               ok(_) => {
                 let _ = dispatch(fn() {
                   // A commit or branch doesn't change, and lines being
@@ -1059,10 +1059,10 @@ impl Pane {
 
   private fn mut stop_polling() {
     match self.polling {
-      attempt => attempt.Cancel(),
+      attempt => attempt.cancel(),
       _ => (),
     }
-    self.polling = Maybe::new<contextbridge::Cancellation>()
+    self.polling = Maybe::new<cancellation::Cancellation>()
   }
 
   // Lists one page of the target's changed files, from a cursor.

@@ -9,7 +9,7 @@ use cooper/event
 use cooper/keymap
 use cooper/testing as headless
 use cooper/ui
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use kit/tui
 use kit/tui/modal
 use kit/tui/sessions
@@ -92,7 +92,7 @@ fn mount(
             // Directories under the server's home are shown relative to it.
             themes: theme::context(theme::store(theme::system())),
             client: &mut api::Client{},
-            lifetime: contextbridge::WithCancel(context::Background()),
+            lifetime: cancellation::with_cancel(context::Background()),
             current_session_id: "",
             home: "/home/me",
             dismiss: dismiss,

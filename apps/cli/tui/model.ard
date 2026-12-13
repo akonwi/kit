@@ -5,7 +5,7 @@ use go:api/contract as protocol
 use cooper/cui
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use go:kit/ffi/sessionbridge
 use kit/tui/format
 use kit/tui/modal
@@ -20,7 +20,7 @@ use go:strings
 struct Props {
   themes: theme::Context,
   client: &mut api::Client,
-  lifetime: contextbridge::Cancellation,
+  lifetime: cancellation::Cancellation,
   bound: &mut api::Session,
   session: protocol::SessionInfo,
   dismiss: keymap::SimpleCommand,
@@ -111,7 +111,7 @@ impl Picker {
     let lifetime = self.props.lifetime
     let dispatch = ctx.dispatch
     async::start(fn() {
-      let result = client.Models(lifetime.Context)
+      let result = client.Models(lifetime.context)
       let _ = dispatch(fn() {
         if self.generation == generation {
           self.loading = false
@@ -176,7 +176,7 @@ impl Picker {
         let model = self.edit_model
         let dispatch = context.dispatch
         async::start(fn() {
-          let result = client.SetModelContextWindow(lifetime.Context, model, window)
+          let result = client.SetModelContextWindow(lifetime.context, model, window)
           let _ = dispatch(fn() {
             if self.generation == generation {
               self.pending = false
@@ -244,7 +244,7 @@ impl Picker {
       let dispatch = ctx.dispatch
       async::start(fn() {
         let result = bound.Configure(
-          lifetime.Context,
+          lifetime.context,
           protocol::ConfigureSessionInput{ExpectedRevision: session.ConfigurationRevision, Model: model},
         )
         let _ = dispatch(fn() {

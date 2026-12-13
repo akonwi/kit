@@ -12,8 +12,8 @@ use cooper/screen
 use cooper/terminal_progress
 use cooper/ui
 use go:github.com/akonwi/kit/internal/theme as kittheme
+use kit/cancellation
 use go:kit/ffi/cli
-use go:kit/ffi/contextbridge
 use kit/tui/bootstrap
 use kit/tui/modal
 use kit/tui/palette
@@ -148,8 +148,8 @@ fn pick_session(
   )
   defer application.destroy()
   let themes = theme::context(theme::store(theme::resolve(definition, application.theme())))
-  let lifetime = contextbridge::WithCancel(ctx)
-  defer lifetime.Cancel()
+  let lifetime = cancellation::with_cancel(ctx)
+  defer lifetime.cancel()
   let choice = &mut Choice{id: ""}
   let close = keymap::simple_command("sessions.dismiss", "Close", fn() Bool {
     application.context.destroy_live()

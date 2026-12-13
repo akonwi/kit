@@ -5,7 +5,7 @@ use go:api/contract as protocol
 use cooper/cui
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use kit/tui/modal
 use kit/tui/theme
 use go:strings
@@ -22,7 +22,7 @@ struct Request {
 struct Props {
   themes: theme::Context,
   client: &mut api::Client,
-  lifetime: contextbridge::Cancellation,
+  lifetime: cancellation::Cancellation,
   session: protocol::SessionInfo,
   request: Request,
   dismiss: keymap::SimpleCommand,
@@ -77,7 +77,7 @@ impl Dialog {
           let session_id = self.props.session.ID
           let dispatch = context.dispatch
           async::start(fn() {
-            let result = client.RenameSession(lifetime.Context, session_id, name)
+            let result = client.RenameSession(lifetime.context, session_id, name)
             let _ = dispatch(fn() {
               self.pending = false
               match result {

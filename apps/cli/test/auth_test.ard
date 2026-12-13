@@ -7,8 +7,8 @@ use cooper/event
 use cooper/testing as headless
 use cooper/ui
 use go:errors
+use kit/cancellation
 use go:kit/ffi/authbridge
-use go:kit/ffi/contextbridge
 use kit/tui/auth
 use kit/tui/theme
 use go:strings
@@ -36,7 +36,7 @@ struct Model {
 struct HostProps {
   model: &mut Model,
   themes: theme::Context,
-  lifetime: contextbridge::Cancellation,
+  lifetime: cancellation::Cancellation,
 }
 
 struct Host {
@@ -225,7 +225,7 @@ fn mount(terminal: headless::TestApp, model: &mut Model) cui::Renderer {
       HostProps{
         model: model,
         themes: theme::context(theme::store(theme::system())),
-        lifetime: contextbridge::WithCancel(context::Background()),
+        lifetime: cancellation::with_cancel(context::Background()),
       },
     ),
   )

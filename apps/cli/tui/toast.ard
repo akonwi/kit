@@ -5,7 +5,7 @@ use cooper/animation
 use cooper/cui
 use cooper/event
 use cooper/ui
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use kit/tui/theme
 use go:strings
 use go:time
@@ -109,7 +109,7 @@ struct HostProps {
 struct Host {
   props: &mut HostProps,
   context: cui::Context?,
-  lifetime: contextbridge::Cancellation?,
+  lifetime: cancellation::Cancellation?,
   items: [Item],
   next_id: Int,
 }
@@ -131,7 +131,7 @@ private fn new_host(props: &mut HostProps) &mut Host {
   &mut Host{
     props: props,
     context: Maybe::new<cui::Context>(),
-    lifetime: Maybe::new<contextbridge::Cancellation>(),
+    lifetime: Maybe::new<cancellation::Cancellation>(),
     items: [],
     next_id: 0,
   }
@@ -140,7 +140,7 @@ private fn new_host(props: &mut HostProps) &mut Host {
 impl cui::Lifecycle for Host {
   fn mut mounted(ctx: cui::Context) {
     self.context = Maybe::new(ctx)
-    self.lifetime = Maybe::new(contextbridge::WithCancel(context::Background()))
+    self.lifetime = Maybe::new(cancellation::with_cancel(context::Background()))
     let control = self.props.control
     let dispatch = ctx.dispatch
     control.deliver = Maybe::new(fn(request: Request) {
@@ -157,7 +157,7 @@ impl cui::Lifecycle for Host {
   fn mut unmounting(ctx: cui::Context) {
     // Pending expiry timers end with the host.
     match self.lifetime {
-      lifetime => lifetime.Cancel(),
+      lifetime => lifetime.cancel(),
       _ => (),
     }
     self.props.control.deliver = Maybe::new<fn(Request)>()
@@ -210,7 +210,7 @@ impl Host {
             let after = self.props.expiry
             async::start(fn() {
               select {
-                lifetime.Context.Done().recv() => (),
+                lifetime.context.Done().recv() => (),
                 time::After(after).recv() => {
                   let _ = dispatch(fn() {
                     self.dismiss(id)

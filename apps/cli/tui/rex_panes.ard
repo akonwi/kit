@@ -3,7 +3,7 @@ use ard/testing
 use go:bytes
 use go:context
 use go:encoding/json
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use go:os
 use go:os/exec
 use go:path/filepath
@@ -121,14 +121,14 @@ fn new(session: Str, block: Str, run: fn(context::Context, [Str]) Str!Str) &mut 
 // Rex server, and a failure carries what rex printed to standard error.
 fn command_runner(path: Str) fn(context::Context, [Str]) Str!Str {
   fn(ctx: context::Context, args: [Str]) Str!Str {
-    let bounded = contextbridge::WithTimeout(ctx, 5000)
-    defer bounded.Cancel()
+    let bounded = cancellation::with_timeout(ctx, 5000)
+    defer bounded.cancel()
     let arguments = &mut List::new<Str>()
     arguments.push("--autostart=false")
     for arg in args {
       arguments.push(arg)
     }
-    let command = exec::CommandContext(bounded.Context, path, arguments.*...)
+    let command = exec::CommandContext(bounded.context, path, arguments.*...)
     let stdout = &mut bytes::Buffer{}
     let stderr = &mut bytes::Buffer{}
     command.Stdout = stdout
@@ -167,12 +167,12 @@ impl Placer {
     match {
       view.id == "" or view.command.size() == 0 => Result::err("the view has no ID or command"),
       self.failure != "" => Result::err(self.failure),
-      contextbridge::Done(ctx) => Result::err("canceled"),
+      cancellation::done(ctx) => Result::err("canceled"),
       _ => {
         let result = self.place(ctx, view)
         match result {
           err(message) => {
-            if not contextbridge::Done(ctx) {
+            if not cancellation::done(ctx) {
               self.failure = message
             }
           },
@@ -225,7 +225,7 @@ impl Placer {
       },
       err(message) => message,
     }
-    match contextbridge::Done(ctx) {
+    match cancellation::done(ctx) {
       true => Result::err("canceled"),
       false => {
         self.detected = true
@@ -258,7 +258,7 @@ impl Placer {
           false => "right",
         }
         let block = try self.split(ctx, anchor, direction, view)
-        match contextbridge::Done(ctx) {
+        match cancellation::done(ctx) {
           true => {
             self.discard(block)
             Result::err("canceled")
@@ -343,9 +343,9 @@ impl Placer {
   // Closes a pane this Placer won't keep, without the context of the opening
   // that made it, which may have ended.
   private fn discard(block: Str) {
-    let bounded = contextbridge::WithTimeout(context::Background(), 5000)
-    defer bounded.Cancel()
-    let _ = (self.run)(bounded.Context, ["block", "close", "-s", self.session, block])
+    let bounded = cancellation::with_timeout(context::Background(), 5000)
+    defer bounded.cancel()
+    let _ = (self.run)(bounded.context, ["block", "close", "-s", self.session, block])
   }
 
   // Records `block` as the pane for `id`, in place of `replaced` if set.
@@ -698,10 +698,12 @@ test fn a_retarget_that_cannot_close_the_old_pane_keeps_it() Void!Str {
 
 test fn a_canceled_opening_closes_the_pane_it_made_and_is_no_failure() Void!Str {
   let fake = fake_rex()
-  let canceled = contextbridge::WithCancel(context::Background())
-  fake.cancel_after_split = Maybe::new(canceled.Cancel)
+  let canceled = cancellation::with_cancel(context::Background())
+  fake.cancel_after_split = Maybe::new(fn() {
+    canceled.cancel()
+  })
   let placer = new("session:s", "block:agent", fake.runner())
-  try testing::assert(placer.open(canceled.Context, view("diff")).is_err(), "the opening is canceled")
+  try testing::assert(placer.open(canceled.context, view("diff")).is_err(), "the opening is canceled")
   try testing::assert(
     fake.open.size() == 1 and fake.open.at(0).or("") == "block:agent",
     "the canceled opening's pane closed",

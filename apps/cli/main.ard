@@ -3,8 +3,8 @@ use ard/build
 
 use go:context
 use go:github.com/akonwi/kit/internal/version
+use kit/cancellation
 use go:kit/ffi/cli
-use go:kit/ffi/contextbridge
 use go:kit/ffi/updatebridge
 use kit/tui
 use go:os
@@ -35,8 +35,8 @@ fn main() {
   // Channel names the isolated state directory an unstamped build resolves.
   version::Channel = build::channel
 
-  let lifetime = contextbridge::WithCancel(context::Background())
-  defer lifetime.Cancel()
+  let lifetime = cancellation::with_cancel(context::Background())
+  defer lifetime.cancel()
   let signals = Chan::new<os::Signal>(1)
   signal::Notify(signals.sender(), os::Interrupt, syscall::SIGTERM)
   defer signal::Stop(signals.sender())
@@ -51,17 +51,17 @@ fn main() {
           syscall::Signal(number) => received.send(number),
           _ => (),
         }
-        lifetime.Cancel()
+        lifetime.cancel()
       },
       _ => (),
     }
   })
 
   let args = os::Args.slice(start: 1).expect("process arguments").to_list()
-  let invocation = cli::Parse(lifetime.Context, args, os::Stdout, os::Stderr)
+  let invocation = cli::Parse(lifetime.context, args, os::Stdout, os::Stderr)
   mut exit_code = match invocation.Kind == cli::InvocationExit {
     true => invocation.ExitCode,
-    false => interactive(lifetime.Context, invocation),
+    false => interactive(lifetime.context, invocation),
   }
   // 130 means "interrupted"; replace it with 128 + the actual signal number.
   if exit_code == 130 {
@@ -95,7 +95,7 @@ fn interactive(ctx: context::Context, invocation: cli::Invocation) Int {
                 false => interactive(ctx, attached),
               }
             },
-            contextbridge::Done(ctx) => 130,
+            cancellation::done(ctx) => 130,
             _ => 0,
           }
         },
@@ -117,7 +117,7 @@ fn attach(ctx: context::Context, invocation: cli::Invocation) Int {
         ok(id) => {
           match {
             id != "" => run(ctx, environment, cli::Open(invocation, id)),
-            contextbridge::Done(ctx) => 130,
+            cancellation::done(ctx) => 130,
             _ => 0,
           }
         },

@@ -5,7 +5,7 @@ use go:api/contract as protocol
 use cooper/cui
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use kit/tui/format
 use kit/tui/modal
 use kit/tui/palette
@@ -21,7 +21,7 @@ use go:time
 struct Props {
   themes: theme::Context,
   client: &mut api::Client,
-  lifetime: contextbridge::Cancellation,
+  lifetime: cancellation::Cancellation,
   current_session_id: Str,
   // The server user's home directory, for abbreviating session directories.
   home: Str,
@@ -311,9 +311,9 @@ impl Picker {
     let client = self.props.client
     let dispatch = context.dispatch
     async::start(fn() {
-      let result = client.ListSessions(lifetime.Context, api::ListSessionsOptions{CWD: ""})
+      let result = client.ListSessions(lifetime.context, api::ListSessionsOptions{CWD: ""})
       // Activity is optional: without it, rows show no status.
-      let activity = client.SessionActivity(lifetime.Context)
+      let activity = client.SessionActivity(lifetime.context)
       let _ = dispatch(fn() {
         match result {
           ok(sessions) => {
@@ -339,7 +339,7 @@ impl Picker {
     let client = self.props.client
     let dispatch = context.dispatch
     async::start(fn() {
-      match client.SessionActivity(lifetime.Context) {
+      match client.SessionActivity(lifetime.context) {
         ok(entries) => {
           let _ = dispatch(fn() {
             self.statuses = statuses_of(entries)
@@ -442,7 +442,7 @@ impl Picker {
           self.rename_error = ""
         })
         async::start(fn() {
-          let result = client.RenameSession(lifetime.Context, id, name)
+          let result = client.RenameSession(lifetime.context, id, name)
           let _ = dispatch(fn() {
             self.rename_pending = false
             match result {
@@ -505,7 +505,7 @@ impl Picker {
         self.delete_pending = true
       })
       async::start(fn() {
-        let result = client.DeleteSession(lifetime.Context, id)
+        let result = client.DeleteSession(lifetime.context, id)
         let _ = dispatch(fn() {
           self.delete_pending = false
           match result {
@@ -557,9 +557,9 @@ impl Picker {
       let client = self.props.client
       let dispatch = context.dispatch
       async::start(fn() {
-        match client.Attach(lifetime.Context, session_id) {
+        match client.Attach(lifetime.context, session_id) {
           ok(bound) => {
-            match bound.Snapshot(lifetime.Context) {
+            match bound.Snapshot(lifetime.context) {
               ok(snapshot) => {
                 let _ = dispatch(fn() {
                   self.pending = false

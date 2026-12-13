@@ -4,8 +4,8 @@ use go:api
 use cooper/cui
 use cooper/keymap
 use cooper/ui
+use kit/cancellation
 use go:kit/ffi/cli
-use go:kit/ffi/contextbridge
 use kit/tui/copyable
 use kit/tui/layout
 use kit/tui/modal
@@ -20,7 +20,7 @@ use kit/tui/theme
 struct Props {
   themes: theme::Context,
   client: &mut api::Client,
-  lifetime: contextbridge::Cancellation,
+  lifetime: cancellation::Cancellation,
   urls: [Str],
   dismiss: keymap::SimpleCommand,
   copied: fn(),
@@ -56,7 +56,7 @@ impl cui::Lifecycle for Dialog {
     let urls = self.props.urls
     let dispatch = ctx.dispatch
     async::start(fn() {
-      let result = cli::CreatePairingLinks(lifetime.Context, client, urls)
+      let result = cli::CreatePairingLinks(lifetime.context, client, urls)
       let _ = dispatch(fn() {
         if self.generation == generation {
           self.loading = false

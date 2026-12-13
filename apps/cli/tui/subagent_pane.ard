@@ -7,7 +7,7 @@ use go:context
 use cooper/cui
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use go:kit/ffi/sessionbridge
 use go:kit/ffi/toolpresentation
 use kit/tui/chrome
@@ -81,7 +81,7 @@ struct Pane {
   // Advances when polling stops or the live run resets, so events read
   // before then are dropped.
   live_epoch: Int,
-  polling: contextbridge::Cancellation?,
+  polling: cancellation::Cancellation?,
   // The roster's report the history was last read for.
   seen: Str,
   was_shown: Bool,
@@ -114,7 +114,7 @@ private fn new(props: &mut Props) &mut Pane {
     live: transcript::live(),
     live_loading: false,
     live_epoch: 0,
-    polling: Maybe::new<contextbridge::Cancellation>(),
+    polling: Maybe::new<cancellation::Cancellation>(),
     seen: "",
     was_shown: false,
     open_work: [:],
@@ -397,7 +397,7 @@ impl Pane {
     if self.polling.is_none() {
       match self.context {
         context => {
-          let attempt = contextbridge::WithCancel(context::Background())
+          let attempt = cancellation::with_cancel(context::Background())
           self.polling = Maybe::new(attempt)
           let dispatch = context.dispatch
           self.poll()
@@ -405,7 +405,7 @@ impl Pane {
             mut running = true
             while running {
               time::Sleep(time::Millisecond * time::Duration::from(poll_interval))
-              match attempt.Context.Err() {
+              match attempt.context.Err() {
                 ok(_) => {
                   if dispatch(fn() {
                     self.poll()
@@ -426,12 +426,12 @@ impl Pane {
   private fn mut stop_polling() {
     match self.polling {
       attempt => {
-        attempt.Cancel()
+        attempt.cancel()
         self.live_epoch =+ 1
       },
       _ => (),
     }
-    self.polling = Maybe::new<contextbridge::Cancellation>()
+    self.polling = Maybe::new<cancellation::Cancellation>()
   }
 
   private fn mut reset_live() {

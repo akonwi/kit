@@ -9,7 +9,7 @@ use cooper/keymap
 use cooper/testing as headless
 use cooper/ui
 use go:errors
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use kit/tui/settings
 use kit/tui/theme
 use go:strings
@@ -171,7 +171,7 @@ struct HostProps {
   server: Str,
   selection: Str,
   themes: theme::Context,
-  lifetime: contextbridge::Cancellation,
+  lifetime: cancellation::Cancellation,
 }
 
 // Host plays the shell: it owns the terminal preferences and applies the
@@ -270,7 +270,7 @@ fn mount_at(terminal: headless::TestApp, fake: &mut Server, server_name: Str, se
         server: server_name,
         selection: selection,
         themes: theme::context(theme::store(theme::system())),
-        lifetime: contextbridge::WithCancel(context::Background()),
+        lifetime: cancellation::with_cancel(context::Background()),
       },
     ),
   )

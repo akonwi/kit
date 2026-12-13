@@ -5,7 +5,7 @@ use cooper/cui
 use cooper/event
 use cooper/ui
 use go:github.com/akonwi/kit/internal/highlight
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use kit/tui/file_find
 use kit/tui/theme
 use go:strings
@@ -67,7 +67,7 @@ fn highlight_later(
   request: highlight::Request,
   dispatch: fn(fn()) Void!event::DispatchError,
   done: fn(highlight::Result),
-) contextbridge::Cancellation? {
+) cancellation::Cancellation? {
   highlight_then(
     request,
     dispatch,
@@ -85,18 +85,18 @@ fn highlight_then(
   dispatch: fn(fn()) Void!event::DispatchError,
   convert: fn(highlight::Result) $T,
   done: fn($T),
-) contextbridge::Cancellation? {
+) cancellation::Cancellation? {
   match highlight::DetectLanguage(request.Language, request.Path) == "" {
-    true => Maybe::new<contextbridge::Cancellation>(),
+    true => Maybe::new<cancellation::Cancellation>(),
     false => {
-      let attempt = contextbridge::WithCancel(context::Background())
+      let attempt = cancellation::with_cancel(context::Background())
       async::start(fn() {
         highlight_slots.send(())
         defer highlight_slots.recv()
-        match attempt.Context.Err() {
+        match attempt.context.Err() {
           ok(_) => {
-            let result = convert(highlight::Default.Highlight(attempt.Context, request))
-            attempt.Cancel()
+            let result = convert(highlight::Default.Highlight(attempt.context, request))
+            attempt.cancel()
             let _ = dispatch(fn() {
               done(result)
             })
@@ -129,7 +129,7 @@ private struct Code {
   result: highlight::Result,
   generation: Int,
   context: cui::Context?,
-  attempt: contextbridge::Cancellation?,
+  attempt: cancellation::Cancellation?,
 }
 
 private fn new(props: &mut Props) &mut Code {
@@ -140,7 +140,7 @@ private fn new(props: &mut Props) &mut Code {
     result: plain(current),
     generation: 0,
     context: Maybe::new<cui::Context>(),
-    attempt: Maybe::new<contextbridge::Cancellation>(),
+    attempt: Maybe::new<cancellation::Cancellation>(),
   }
 }
 
@@ -160,10 +160,10 @@ impl Code {
   private fn mut cancel() {
     self.generation =+ 1
     match self.attempt {
-      attempt => attempt.Cancel(),
+      attempt => attempt.cancel(),
       _ => (),
     }
-    self.attempt = Maybe::new<contextbridge::Cancellation>()
+    self.attempt = Maybe::new<cancellation::Cancellation>()
   }
 
   private fn mut start(ctx: cui::Context) {
@@ -172,7 +172,7 @@ impl Code {
     self.attempt = highlight_later(self.request, ctx.dispatch, fn(result: highlight::Result) {
       if self.generation == generation {
         self.result = result
-        self.attempt = Maybe::new<contextbridge::Cancellation>()
+        self.attempt = Maybe::new<cancellation::Cancellation>()
       }
     })
   }

@@ -12,7 +12,7 @@ use go:fmt
 use go:github.com/akonwi/kit/internal/delimited
 use go:github.com/akonwi/kit/internal/highlight
 use go:github.com/akonwi/kit/internal/markdown as parser
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use go:kit/ffi/filedownload
 use go:kit/ffi/hostfilebridge
 use go:kit/ffi/sessionbridge
@@ -656,7 +656,7 @@ private struct Pane {
   frozen: Bool,
   // Counts loads and highlights, so a superseded one is ignored.
   generation: Int,
-  highlighting: contextbridge::Cancellation?,
+  highlighting: cancellation::Cancellation?,
   cursor: Int,
   column: Int,
   // The opening of the tab last acted on; see `workspace::Tab`.
@@ -746,7 +746,7 @@ private fn new(props: &mut Props) &mut Pane {
     failed: Maybe::new<Failure>(),
     frozen: false,
     generation: 0,
-    highlighting: Maybe::new<contextbridge::Cancellation>(),
+    highlighting: Maybe::new<cancellation::Cancellation>(),
     cursor: 1,
     column: 0,
     opening: 0,
@@ -1116,7 +1116,7 @@ impl Pane {
             prepare,
             fn(highlighted: Prepared) {
               if self.generation == generation {
-                self.highlighting = Maybe::new<contextbridge::Cancellation>()
+                self.highlighting = Maybe::new<cancellation::Cancellation>()
                 self.show(highlighted)
               }
             },
@@ -1173,10 +1173,10 @@ impl Pane {
 
   private fn mut stop_highlight() {
     match self.highlighting {
-      attempt => attempt.Cancel(),
+      attempt => attempt.cancel(),
       _ => (),
     }
-    self.highlighting = Maybe::new<contextbridge::Cancellation>()
+    self.highlighting = Maybe::new<cancellation::Cancellation>()
   }
 
   private fn mut reveal_cursor() {

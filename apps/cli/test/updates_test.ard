@@ -8,7 +8,7 @@ use cooper/keymap
 use cooper/testing as headless
 use cooper/ui
 use go:errors
-use go:kit/ffi/contextbridge
+use kit/cancellation
 use go:kit/ffi/updatebridge
 use kit/tui/chrome
 use kit/tui/theme
@@ -124,8 +124,8 @@ fn subject(update: updatebridge::Update, failure: Str, finish: updates::Finish, 
   )
 }
 
-fn lifetime() contextbridge::Cancellation {
-  contextbridge::WithCancel(context::Background())
+fn lifetime() cancellation::Cancellation {
+  cancellation::with_cancel(context::Background())
 }
 
 fn local_finish(active: Int) updates::Finish {

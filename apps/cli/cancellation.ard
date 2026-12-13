@@ -1,0 +1,69 @@
+use ard/testing
+
+use go:context
+use go:time
+
+// A cancelable context and the function that cancels it, as Go's
+// context.WithCancel and context.WithTimeout return them.
+struct Cancellation {
+  context: context::Context,
+  cancel: context::CancelFunc,
+}
+
+// A cancelable child of parent.
+fn with_cancel(parent: context::Context) Cancellation {
+  let child, cancel = context::WithCancel(parent)
+  Cancellation{context: child, cancel: cancel}
+}
+
+// A cancelable child of parent that expires after milliseconds.
+fn with_timeout(parent: context::Context, milliseconds: Int) Cancellation {
+  let child, cancel = context::WithTimeout(
+    parent,
+    time::Duration::from(milliseconds) * time::Millisecond,
+  )
+  Cancellation{context: child, cancel: cancel}
+}
+
+// Blocks for milliseconds and reports whether the delay elapsed before ctx
+// ended.
+fn wait(ctx: context::Context, milliseconds: Int) Bool {
+  let timer = time::NewTimer(time::Duration::from(milliseconds) * time::Millisecond)
+  defer timer.Stop()
+  select {
+    let _ = timer.C.recv() => true,
+    let _ = ctx.Done().recv() => false,
+  }
+}
+
+// Whether ctx has ended.
+fn done(ctx: context::Context) Bool {
+  match ctx.Err() {
+    ok(_) => false,
+    err(_) => true,
+  }
+}
+
+test fn canceling_ends_the_context() Void!Str {
+  let scope = with_cancel(context::Background())
+  try testing::assert(not done(scope.context), "a new context is live")
+  scope.cancel()
+  try testing::assert(done(scope.context), "a canceled context has ended")
+  testing::pass()
+}
+
+test fn a_timeout_ends_the_context() Void!Str {
+  let scope = with_timeout(context::Background(), 1)
+  defer scope.cancel()
+  try testing::assert(not wait(scope.context, 5000), "the wait ends with the context")
+  try testing::assert(done(scope.context), "the context has expired")
+  testing::pass()
+}
+
+test fn waiting_reports_an_elapsed_delay() Void!Str {
+  try testing::assert(wait(context::Background(), 1), "the delay elapses")
+  let scope = with_cancel(context::Background())
+  scope.cancel()
+  try testing::assert(not wait(scope.context, 5000), "an ended context stops the wait")
+  testing::pass()
+}

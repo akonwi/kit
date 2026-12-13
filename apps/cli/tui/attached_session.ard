@@ -10,9 +10,9 @@ use cooper/ui
 use go:errors
 use go:fmt
 use go:github.com/akonwi/kit/internal/identifier
+use kit/cancellation
 use go:kit/ffi/attachmentbridge
 use go:kit/ffi/cli
-use go:kit/ffi/contextbridge
 use go:kit/ffi/filedownload
 use go:kit/ffi/footer
 use go:kit/ffi/hostfilebridge
@@ -82,7 +82,7 @@ struct Controller {
   // Identifies this attachment for keyed retained presentation.
   scope_id: Int,
   active: Bool,
-  lifetime: contextbridge::Cancellation?,
+  lifetime: cancellation::Cancellation?,
   session: (&mut api::Session)?,
   info: protocol::SessionInfo?,
   location: Str,
@@ -144,7 +144,7 @@ struct Controller {
   // The observed pull request of the working directory's branch, with its
   // checks, from a watch that shares the Git status watch's lifetime.
   pull_request: protocol::SessionPullRequestStatus,
-  vcs_watch: contextbridge::Cancellation?,
+  vcs_watch: cancellation::Cancellation?,
   vcs_watched_cwd: Str,
   notice: Str,
   start_pending: Bool,
@@ -197,7 +197,7 @@ struct Controller {
   workspace_id: Str,
   // The other sessions, for session mentions, and their running load.
   mentionable: session_mentions::Source,
-  mentionable_load: contextbridge::Cancellation?,
+  mentionable_load: cancellation::Cancellation?,
   // Pending model and plugin requests in arrival order. The oldest is
   // presented.
   interactions: [protocol::InteractionRequest],
@@ -306,7 +306,7 @@ private fn controller(options: cli::TUIOptions, host: Host, scope_id: Int, locat
     host: host,
     scope_id: scope_id,
     active: false,
-    lifetime: Maybe::new<contextbridge::Cancellation>(),
+    lifetime: Maybe::new<cancellation::Cancellation>(),
     session: Maybe::new<&mut api::Session>(),
     info: Maybe::new<protocol::SessionInfo>(),
     location: location,
@@ -350,7 +350,7 @@ private fn controller(options: cli::TUIOptions, host: Host, scope_id: Int, locat
     plugin_footer: protocol::PluginFooter{},
     vcs: protocol::SessionVCSStatus{},
     pull_request: protocol::SessionPullRequestStatus{},
-    vcs_watch: Maybe::new<contextbridge::Cancellation>(),
+    vcs_watch: Maybe::new<cancellation::Cancellation>(),
     vcs_watched_cwd: "",
     notice: "",
     start_pending: false,
@@ -385,7 +385,7 @@ private fn controller(options: cli::TUIOptions, host: Host, scope_id: Int, locat
     files: file_index::source(),
     workspace_id: "",
     mentionable: session_mentions::source(options.ServerHome),
-    mentionable_load: Maybe::new<contextbridge::Cancellation>(),
+    mentionable_load: Maybe::new<cancellation::Cancellation>(),
     subagents: subagents::roster(),
     subagents_loading: false,
     subagents_stale: false,
@@ -408,13 +408,13 @@ fn attach(
   options: cli::TUIOptions,
   host: Host,
   scope_id: Int,
-  parent: contextbridge::Cancellation,
+  parent: cancellation::Cancellation,
   attached: bootstrap::Attached,
   location: Str,
 ) &mut Controller {
   let result = controller(options, host, scope_id, location)
   result.active = true
-  result.lifetime = Maybe::new(contextbridge::WithCancel(parent.Context))
+  result.lifetime = Maybe::new(cancellation::with_cancel(parent.context))
   result.session = Maybe::new(attached.session)
   result.apply_snapshot(attached.snapshot)
   match attached.failed_first_message {
@@ -481,7 +481,7 @@ impl Controller {
   fn mut dispose() {
     self.active = false
     match self.lifetime {
-      lifetime => lifetime.Cancel(),
+      lifetime => lifetime.cancel(),
       _ => (),
     }
   }
@@ -514,7 +514,7 @@ impl Controller {
     if self.active and self.connected() {
       self.incompatible = reason
       match self.lifetime {
-        lifetime => lifetime.Cancel(),
+        lifetime => lifetime.cancel(),
         _ => (),
       }
       self.run_id = ""
@@ -896,22 +896,22 @@ impl Controller {
     let cwd = self.cwd()
     if cwd != self.vcs_watched_cwd or self.vcs_watch.is_none() {
       match self.vcs_watch {
-        watch => watch.Cancel(),
+        watch => watch.cancel(),
         _ => (),
       }
-      self.vcs_watch = Maybe::new<contextbridge::Cancellation>()
+      self.vcs_watch = Maybe::new<cancellation::Cancellation>()
       self.vcs_watched_cwd = cwd
       match self.lifetime {
         lifetime => {
           match self.session {
             session => {
               if cwd != "" {
-                let watch = contextbridge::WithCancel(lifetime.Context)
+                let watch = cancellation::with_cancel(lifetime.context)
                 self.vcs_watch = Maybe::new(watch)
                 let dispatch = self.host.dispatch
                 async::start(fn() {
                   let result = session.WatchVCS(
-                    watch.Context,
+                    watch.context,
                     fn(status: protocol::SessionVCSStatus) {
                       let _ = dispatch(fn() {
                         self.apply_vcs(status)
@@ -934,7 +934,7 @@ impl Controller {
                 // status watch reports connection failures.
                 async::start(fn() {
                   let _ = session.WatchPullRequest(
-                    watch.Context,
+                    watch.context,
                     fn(status: protocol::SessionPullRequestStatus) {
                       let _ = dispatch(fn() {
                         self.apply_pull_request(status)
@@ -1003,7 +1003,7 @@ impl Controller {
       lifetime => {
         match self.session {
           session => {
-            let ctx = lifetime.Context
+            let ctx = lifetime.context
             let dispatch = self.host.dispatch
             async::start(fn() {
               match session.WatchPluginToasts(ctx) {
@@ -1081,7 +1081,7 @@ impl Controller {
       lifetime => {
         match self.session {
           session => {
-            let ctx = lifetime.Context
+            let ctx = lifetime.context
             let dispatch = self.host.dispatch
             async::start(fn() {
               match session.Watch(ctx) {
@@ -1195,7 +1195,7 @@ impl Controller {
           lifetime => {
             match self.session {
               session => {
-                let follower = self.turn_follower(session, lifetime.Context)
+                let follower = self.turn_follower(session, lifetime.context)
                 async::start(fn() {
                   turn_follower::follow(follower, run_id)
                 })
@@ -1251,10 +1251,10 @@ impl Controller {
         session.Turn(ctx, run_id)
       },
       wait: fn(milliseconds: Int64) Bool {
-        contextbridge::Wait(ctx, milliseconds)
+        cancellation::wait(ctx, Int::fit(milliseconds))
       },
       ended: fn() Bool {
-        contextbridge::Done(ctx)
+        cancellation::done(ctx)
       },
       rebase: fn(run_id: Str, snapshot: protocol::SessionSnapshot) {
         let _ = dispatch(fn() {
@@ -1629,7 +1629,7 @@ impl Controller {
   private fn mut resolve_location(cwd: Str) {
     match self.lifetime {
       lifetime => {
-        let ctx = lifetime.Context
+        let ctx = lifetime.context
         let resolve = self.options.ResolveLocation
         let dispatch = self.host.dispatch
         async::start(fn() {
@@ -1710,7 +1710,7 @@ impl Controller {
                   self.bash_admission = Maybe::new(admission)
                   self.bash_starting = true
                   self.bash_abort_requested = false
-                  let ctx = lifetime.Context
+                  let ctx = lifetime.context
                   let dispatch = self.host.dispatch
                   async::start(fn() {
                     let started = session.StartBash(
@@ -1771,13 +1771,13 @@ impl Controller {
         mut attempt = 0
         mut stopped = false
         while (not stopped) and attempt < 6 {
-          let bounded = contextbridge::WithTimeout(context::Background(), 3000)
-          stopped = session.AbortBash(bounded.Context, id).is_ok()
-          bounded.Cancel()
+          let bounded = cancellation::with_timeout(context::Background(), 3000)
+          stopped = session.AbortBash(bounded.context, id).is_ok()
+          bounded.cancel()
           if not stopped {
-            let _ = contextbridge::Wait(
+            let _ = cancellation::wait(
               context::Background(),
-              turn_follower::retry_delay(attempt + 1) / Int64::from(2),
+              Int::fit(turn_follower::retry_delay(attempt + 1) / Int64::from(2)),
             )
           }
           attempt = attempt + 1
@@ -1836,9 +1836,9 @@ impl Controller {
         session => {
           let id = self.bash_id
           async::start(fn() {
-            let bounded = contextbridge::WithTimeout(context::Background(), 3000)
-            let _ = session.AbortBash(bounded.Context, id)
-            bounded.Cancel()
+            let bounded = cancellation::with_timeout(context::Background(), 3000)
+            let _ = session.AbortBash(bounded.context, id)
+            bounded.cancel()
           })
           true
         },
@@ -1869,7 +1869,7 @@ impl Controller {
                 let dispatch = self.host.dispatch
                 self.abort_pending = true
                 async::start(fn() {
-                  let result = session.Abort(lifetime.Context, run_id)
+                  let result = session.Abort(lifetime.context, run_id)
                   let _ = dispatch(fn() {
                     match result {
                       err(failure) => {
@@ -1904,19 +1904,19 @@ impl Controller {
             lifetime => {
               match self.session {
                 session => {
-                  let attempt = contextbridge::WithTimeout(lifetime.Context, Int64::from(120000))
+                  let attempt = cancellation::with_timeout(lifetime.context, 120000)
                   let dispatch = self.host.dispatch
                   self.compact_pending = true
                   self.compact_operation_id = operation_id
                   async::start(fn() {
                     let result = session.Compact(
-                      attempt.Context,
+                      attempt.context,
                       protocol::CompactSessionInput{OperationID: operation_id},
                     )
                     match result {
                       ok(_) => {
-                        let snapshot = session.Snapshot(attempt.Context)
-                        attempt.Cancel()
+                        let snapshot = session.Snapshot(attempt.context)
+                        attempt.cancel()
                         let _ = dispatch(fn() {
                           if self.active and self.compact_operation_id == operation_id {
                             self.compact_pending = false
@@ -1938,7 +1938,7 @@ impl Controller {
                         })
                       },
                       err(failure) => {
-                        attempt.Cancel()
+                        attempt.cancel()
                         let _ = dispatch(fn() {
                           if self.active and self.compact_operation_id == operation_id {
                             self.compact_pending = false
@@ -2089,19 +2089,19 @@ impl Controller {
               self.history_loading = true
               self.history_failure = ""
               async::start(fn() {
-                let attempt = contextbridge::WithTimeout(lifetime.Context, Int64::from(30000))
+                let attempt = cancellation::with_timeout(lifetime.context, 30000)
                 let outcome = &mut HistoryOutcome{
                   page: Maybe::new<protocol::TranscriptPage>(),
                   snapshot: Maybe::new<protocol::SessionSnapshot>(),
                   failure: "",
                   incompatible: false,
                 }
-                match session.TranscriptPage(attempt.Context, cursor) {
+                match session.TranscriptPage(attempt.context, cursor) {
                   ok(page) => { outcome.page = Maybe::new(page) },
                   err(failure) => {
                     match sessionbridge::CursorUnavailable(failure) {
                       true => {
-                        match session.Snapshot(attempt.Context) {
+                        match session.Snapshot(attempt.context) {
                           ok(snapshot) => { outcome.snapshot = Maybe::new(snapshot) },
                           err(refresh_failure) => {
                             outcome.failure = refresh_failure.error()
@@ -2116,7 +2116,7 @@ impl Controller {
                     }
                   },
                 }
-                attempt.Cancel()
+                attempt.cancel()
                 let _ = dispatch(fn() {
                   if self.active and self.history_loading and self.history_scope == scope {
                     self.history_loading = false
@@ -2178,9 +2178,9 @@ impl Controller {
               let id = response.RequestID
               self.interaction_responding = id
               async::start(fn() {
-                let attempt = contextbridge::WithTimeout(lifetime.Context, Int64::from(30000))
-                let result = session.RespondInteraction(attempt.Context, response)
-                attempt.Cancel()
+                let attempt = cancellation::with_timeout(lifetime.context, 30000)
+                let result = session.RespondInteraction(attempt.context, response)
+                attempt.cancel()
                 let _ = dispatch(fn() {
                   if self.active and self.interaction_responding == id {
                     self.interaction_responding = ""
@@ -2227,7 +2227,7 @@ impl Controller {
         match self.session {
           session => {
             Maybe::new(fn(input: protocol::DownloadFileInput, held: Str) filedownload::Read!Error {
-              filedownload::Workspace(session, lifetime.Context, input, held)
+              filedownload::Workspace(session, lifetime.context, input, held)
             })
           },
           _ => Maybe::new<fn(protocol::DownloadFileInput, Str) filedownload::Read!Error>(),
@@ -2246,7 +2246,7 @@ impl Controller {
           session => {
             Maybe::new(
               fn(file_path: Str, width: Int, height: Int, held: Str) hostfilebridge::File!Error {
-                hostfilebridge::Read(session, lifetime.Context, file_path, width, height, held)
+                hostfilebridge::Read(session, lifetime.context, file_path, width, height, held)
               },
             )
           },
@@ -2265,7 +2265,7 @@ impl Controller {
         match self.session {
           session => {
             Maybe::new(fn(file_path: Str) Str {
-              hostfilebridge::Locate(session, lifetime.Context, file_path)
+              hostfilebridge::Locate(session, lifetime.context, file_path)
             })
           },
           _ => Maybe::new<fn(Str) Str>(),
@@ -2285,10 +2285,10 @@ impl Controller {
             Maybe::new(
               subagent_pane::Service{
                 transcript: fn(before: Str) protocol::SubagentTranscript!Error {
-                  session.SubagentTranscript(lifetime.Context, conversation_id, before)
+                  session.SubagentTranscript(lifetime.context, conversation_id, before)
                 },
                 events: fn(stream: Str, after: Int64) sessionbridge::SubagentPage!Error {
-                  sessionbridge::SubagentEvents(lifetime.Context, session, conversation_id, stream, after)
+                  sessionbridge::SubagentEvents(lifetime.context, session, conversation_id, stream, after)
                 },
               },
             )
@@ -2310,7 +2310,7 @@ impl Controller {
             let dispatch = self.host.dispatch
             Maybe::new(fn(id: Str, generation: Uint64) Void!Error {
               let _ = try session.Subagent(
-                lifetime.Context,
+                lifetime.context,
                 protocol::SubagentOperationInput{
                   Action: protocol::SubagentDismiss,
                   ConversationID: id,
@@ -2346,7 +2346,7 @@ impl Controller {
             let dispatch = self.host.dispatch
             Maybe::new(fn(model: Str, thinking: Str) Void!Error {
               let _ = try sessionbridge::ConfigureSubagent(
-                lifetime.Context,
+                lifetime.context,
                 session,
                 conversation_id,
                 generation,
@@ -2393,7 +2393,7 @@ impl Controller {
                     self.subagents_cancelling.push(conversation_id)
                     async::start(fn() {
                       let result = session.Subagent(
-                        lifetime.Context,
+                        lifetime.context,
                         protocol::SubagentOperationInput{
                           Action: protocol::SubagentCancel,
                           TaskID: task.ID,
@@ -2462,7 +2462,7 @@ impl Controller {
           session => {
             Maybe::new(
               fn(input: protocol::ObserveWorkingTreeInput) protocol::WorkingTreePage!Error {
-                session.ObserveWorkingTree(lifetime.Context, input)
+                session.ObserveWorkingTree(lifetime.context, input)
               },
             )
           },
@@ -2481,7 +2481,7 @@ impl Controller {
         match self.session {
           session => {
             Maybe::new(fn(input: protocol::ListDiffTargetsInput) protocol::DiffTargetCatalog!Error {
-              session.ListDiffTargets(lifetime.Context, input)
+              session.ListDiffTargets(lifetime.context, input)
             })
           },
           _ => Maybe::new<fn(protocol::ListDiffTargetsInput) protocol::DiffTargetCatalog!Error>(),
@@ -2497,7 +2497,7 @@ impl Controller {
         match self.session {
           session => {
             Maybe::new(fn(input: protocol::ObserveDiffInput) protocol::WorkingTreePage!Error {
-              session.ObserveDiff(lifetime.Context, input)
+              session.ObserveDiff(lifetime.context, input)
             })
           },
           _ => Maybe::new<fn(protocol::ObserveDiffInput) protocol::WorkingTreePage!Error>(),
@@ -2513,7 +2513,7 @@ impl Controller {
         match self.session {
           session => {
             Maybe::new(fn(input: protocol::ReadFileDiffInput) protocol::FileDiffPage!Error {
-              session.ReadFileDiff(lifetime.Context, input)
+              session.ReadFileDiff(lifetime.context, input)
             })
           },
           _ => Maybe::new<fn(protocol::ReadFileDiffInput) protocol::FileDiffPage!Error>(),
@@ -2533,7 +2533,7 @@ impl Controller {
             session => {
               let dispatch = self.host.dispatch
               async::start(fn() {
-                let result = session.Workspace(lifetime.Context)
+                let result = session.Workspace(lifetime.context)
                 let _ = dispatch(fn() {
                   match result {
                     ok(workspace) => {
@@ -2578,7 +2578,7 @@ impl Controller {
         match self.session {
           session => {
             Maybe::new(fn(input: protocol::UpdateScratchpadInput) protocol::Scratchpad!Error {
-              session.UpdateScratchpad(lifetime.Context, input)
+              session.UpdateScratchpad(lifetime.context, input)
             })
           },
           _ => Maybe::new<fn(protocol::UpdateScratchpadInput) protocol::Scratchpad!Error>(),
@@ -2635,7 +2635,7 @@ impl Controller {
               self.scratchpad_loading = true
               let dispatch = self.host.dispatch
               async::start(fn() {
-                let result = session.Scratchpad(lifetime.Context)
+                let result = session.Scratchpad(lifetime.context)
                 let _ = dispatch(fn() {
                   if self.active {
                     self.scratchpad_loading = false
@@ -2722,7 +2722,7 @@ impl Controller {
               let dispatch = self.host.dispatch
               async::start(fn() {
                 let result = session.Subagent(
-                  lifetime.Context,
+                  lifetime.context,
                   protocol::SubagentOperationInput{Action: protocol::SubagentListAgents},
                 )
                 let _ = dispatch(fn() {
@@ -2779,15 +2779,15 @@ impl Controller {
         lifetime => {
           match self.session {
             session => {
-              let attempt = contextbridge::WithTimeout(lifetime.Context, Int64::from(15000))
+              let attempt = cancellation::with_timeout(lifetime.context, 15000)
               let dispatch = self.host.dispatch
               self.reload_pending = true
               async::start(fn() {
-                let result = session.Reload(attempt.Context)
+                let result = session.Reload(attempt.context)
                 match result {
                   ok(reloaded) => {
-                    let snapshot = session.Snapshot(attempt.Context)
-                    attempt.Cancel()
+                    let snapshot = session.Snapshot(attempt.context)
+                    attempt.cancel()
                     let _ = dispatch(fn() {
                       if self.active {
                         self.reload_pending = false
@@ -2820,7 +2820,7 @@ impl Controller {
                     })
                   },
                   err(failure) => {
-                    attempt.Cancel()
+                    attempt.cancel()
                     let _ = dispatch(fn() {
                       if self.active {
                         self.reload_pending = false
@@ -2864,7 +2864,7 @@ impl Controller {
         info => {
           match self.lifetime {
             lifetime => {
-              let attempt = contextbridge::WithTimeout(lifetime.Context, Int64::from(8000))
+              let attempt = cancellation::with_timeout(lifetime.context, 8000)
               let client = self.options.Client
               let resolve_location = self.options.ResolveLocation
               let dispatch = self.host.dispatch
@@ -2876,20 +2876,20 @@ impl Controller {
               }
               self.new_session_pending = true
               async::start(fn() {
-                let created = client.CreateSession(attempt.Context, input)
+                let created = client.CreateSession(attempt.context, input)
                 match created {
                   ok(info) => {
                     let attached = attach_new_session(
                       client,
-                      attempt.Context,
+                      attempt.context,
                       info,
                       Maybe::new<bootstrap::FailedFirstMessage>(),
                     )
                     let location = match attached {
-                      ok(next) => resolve_location(lifetime.Context, next.info.CWD),
+                      ok(next) => resolve_location(lifetime.context, next.info.CWD),
                       err(_) => "",
                     }
-                    attempt.Cancel()
+                    attempt.cancel()
                     let _ = dispatch(fn() {
                       if self.active {
                         self.new_session_pending = false
@@ -2901,7 +2901,7 @@ impl Controller {
                     })
                   },
                   err(failure) => {
-                    attempt.Cancel()
+                    attempt.cancel()
                     let _ = dispatch(fn() {
                       if self.active {
                         self.new_session_pending = false
@@ -2942,17 +2942,17 @@ impl Controller {
             request.Prompt = &mut protocol::PromptInput{Text: message}
           }
           let input = request.*
-          let attempt = contextbridge::WithTimeout(lifetime.Context, Int64::from(30000))
+          let attempt = cancellation::with_timeout(lifetime.context, 30000)
           let client = self.options.Client
           let resolve_location = self.options.ResolveLocation
           let dispatch = self.host.dispatch
           self.new_session_pending = true
           async::start(fn() {
-            let attached = match client.ForkSession(attempt.Context, source_id, input) {
+            let attached = match client.ForkSession(attempt.context, source_id, input) {
               ok(forked) => {
                 attach_new_session(
                   client,
-                  attempt.Context,
+                  attempt.context,
                   forked.Session,
                   failed_first_message(message, forked),
                 )
@@ -2960,10 +2960,10 @@ impl Controller {
               err(failure) => Result::err(failure.error()),
             }
             let location = match attached {
-              ok(next) => resolve_location(lifetime.Context, next.info.CWD),
+              ok(next) => resolve_location(lifetime.context, next.info.CWD),
               err(_) => "",
             }
-            attempt.Cancel()
+            attempt.cancel()
             let _ = dispatch(fn() {
               if self.active {
                 self.new_session_pending = false
@@ -2999,7 +2999,7 @@ impl Controller {
               match self.session {
                 session => {
                   let previous = info.CWD
-                  let ctx = lifetime.Context
+                  let ctx = lifetime.context
                   let resolve_location = self.options.ResolveLocation
                   let dispatch = self.host.dispatch
                   async::start(fn() {
@@ -3088,13 +3088,13 @@ impl Controller {
       lifetime => {
         match self.session {
           session => {
-            let ctx = lifetime.Context
+            let ctx = lifetime.context
             let dispatch = self.host.dispatch
             async::start(fn() {
-              let bounded = contextbridge::WithTimeout(ctx, 3000)
-              let result = sessionbridge::BashHistory(bounded.Context, session, before, limit)
-              let timed_out = contextbridge::Done(bounded.Context) and not contextbridge::Done(ctx)
-              bounded.Cancel()
+              let bounded = cancellation::with_timeout(ctx, 3000)
+              let result = sessionbridge::BashHistory(bounded.context, session, before, limit)
+              let timed_out = cancellation::done(bounded.context) and not cancellation::done(ctx)
+              bounded.cancel()
               let _ = dispatch(fn() {
                 if self.active {
                   match result {
@@ -3142,7 +3142,7 @@ impl Controller {
       lifetime => {
         match self.session {
           session => {
-            let ctx = lifetime.Context
+            let ctx = lifetime.context
             let dispatch = self.host.dispatch
             async::start(fn() {
               let result = match load.force {
@@ -3182,10 +3182,10 @@ impl Controller {
       match self.lifetime {
         lifetime => {
           match self.mentionable_load {
-            previous => previous.Cancel(),
+            previous => previous.cancel(),
             _ => (),
           }
-          let load = contextbridge::WithTimeout(lifetime.Context, Int64::from(10000))
+          let load = cancellation::with_timeout(lifetime.context, 10000)
           self.mentionable_load = Maybe::new(load)
           self.mentionable = session_mentions::begin(self.mentionable)
           let generation = self.mentionable.generation
@@ -3193,8 +3193,8 @@ impl Controller {
           let client = self.options.Client
           let dispatch = self.host.dispatch
           async::start(fn() {
-            let result = client.ListSessions(load.Context, api::ListSessionsOptions{CWD: ""})
-            load.Cancel()
+            let result = client.ListSessions(load.context, api::ListSessionsOptions{CWD: ""})
+            load.cancel()
             let _ = dispatch(fn() {
               if self.active {
                 let listed: [protocol::SessionInfo]!Str = match result {
@@ -3230,7 +3230,7 @@ impl Controller {
         lifetime => {
           match self.session {
             session => {
-              let ctx = lifetime.Context
+              let ctx = lifetime.context
               let dispatch = self.host.dispatch
               async::start(fn() {
                 let result = sessionbridge::MessageHistory(ctx, session)
@@ -3275,7 +3275,7 @@ impl Controller {
           match self.session {
             session => {
               self.follow_ups_changing = true
-              let ctx = lifetime.Context
+              let ctx = lifetime.context
               let dispatch = self.host.dispatch
               async::start(fn() {
                 let result = session.RestoreFollowUps(ctx)
@@ -3345,7 +3345,7 @@ impl Controller {
           match self.session {
             session => {
               self.follow_ups_changing = true
-              let ctx = lifetime.Context
+              let ctx = lifetime.context
               let dispatch = self.host.dispatch
               async::start(fn() {
                 // The session's stream reports the queue, including after a
@@ -3473,7 +3473,7 @@ impl Controller {
                 false => "",
               }
               let optimistic = self.begin_submission("/{name}{suffix}", [], [])
-              let ctx = lifetime.Context
+              let ctx = lifetime.context
               let dispatch = self.host.dispatch
               async::start(fn() {
                 let result = session.SubmitPromptCommand(ctx, name, args)
@@ -3515,7 +3515,7 @@ impl Controller {
         lifetime => {
           match self.session {
             session => {
-              let ctx = lifetime.Context
+              let ctx = lifetime.context
               let dispatch = self.host.dispatch
               async::start(fn() {
                 let result = session.ExecutePluginCommand(
@@ -3597,7 +3597,7 @@ impl Controller {
                   comments,
                 )
                 let optimistic = self.begin_submission(sent_text, staged, sent_notes)
-                let ctx = lifetime.Context
+                let ctx = lifetime.context
                 let dispatch = self.host.dispatch
                 async::start(fn() {
                   let result = session.SubmitPromptInput(
@@ -3771,7 +3771,7 @@ impl Controller {
         lifetime => {
           match self.session {
             session => {
-              let ctx = lifetime.Context
+              let ctx = lifetime.context
               let dispatch = self.host.dispatch
               for pending in self.admit_attachments(paths) {
                 async::start(fn() {
@@ -3985,7 +3985,7 @@ impl Controller {
       lifetime => {
         match self.session {
           session => {
-            let ctx = lifetime.Context
+            let ctx = lifetime.context
             let dispatch = self.host.dispatch
             Maybe::new(
               annotations::Service{
@@ -4104,7 +4104,7 @@ impl Controller {
       lifetime => {
         match self.session {
           session => {
-            let ctx = lifetime.Context
+            let ctx = lifetime.context
             let dispatch = self.host.dispatch
             let matte = (self.host.image_matte)()
             async::start(fn() {
@@ -4136,7 +4136,7 @@ impl Controller {
       lifetime => {
         match self.session {
           session => {
-            let ctx = lifetime.Context
+            let ctx = lifetime.context
             let dispatch = self.host.dispatch
             let input = protocol::DownloadFileInput{
               WorkspaceID: tab.workspace_id,
@@ -4170,7 +4170,7 @@ impl Controller {
       lifetime => {
         match self.session {
           session => {
-            let ctx = lifetime.Context
+            let ctx = lifetime.context
             let dispatch = self.host.dispatch
             async::start(fn() {
               let download = match video {
@@ -4268,13 +4268,13 @@ private fn resolve(
 private fn upload(session: &mut api::Session, ctx: context::Context, path: Str) protocol::AttachmentInfo!Error {
   match os::Open(path) {
     ok(file) => {
-      let timeout = contextbridge::WithTimeout(ctx, Int64::from(attachments::upload_timeout))
+      let timeout = cancellation::with_timeout(ctx, attachments::upload_timeout)
       let filename = filepath::Base(path)
       let result = match strings::ToLower(filepath::Ext(filename)) == ".mp4" {
-        true => attachmentbridge::UploadVideo(session, timeout.Context, filename, file),
-        false => session.UploadAttachment(timeout.Context, filename, file),
+        true => attachmentbridge::UploadVideo(session, timeout.context, filename, file),
+        false => session.UploadAttachment(timeout.context, filename, file),
       }
-      timeout.Cancel()
+      timeout.cancel()
       let _ = file.Close()
       result
     },

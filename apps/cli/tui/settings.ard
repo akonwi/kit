@@ -8,8 +8,8 @@ use cooper/event
 use cooper/keymap
 use cooper/ui
 use go:errors
+use kit/cancellation
 use go:kit/ffi/cli
-use go:kit/ffi/contextbridge
 use go:kit/ffi/settingsbridge
 use kit/tui/controls
 use kit/tui/modal
@@ -109,7 +109,7 @@ fn layout_name(split: Bool) Str {
 // dispatch, so each must re-enter its owner's context.
 struct Props {
   themes: theme::Context,
-  lifetime: contextbridge::Cancellation,
+  lifetime: cancellation::Cancellation,
   services: Services,
   // The attached server's name, or empty for this home's own.
   server: Str,
@@ -283,7 +283,7 @@ impl Dialog {
     let lifetime = self.props.lifetime
     let dispatch = ctx.dispatch
     async::start(fn() {
-      let result = services.load(lifetime.Context)
+      let result = services.load(lifetime.context)
       let _ = dispatch(fn() {
         if self.generation == generation and self.revision == revision {
           self.loading = false
@@ -299,7 +299,7 @@ impl Dialog {
       })
     })
     async::start(fn() {
-      let result = services.models(lifetime.Context)
+      let result = services.models(lifetime.context)
       let _ = dispatch(fn() {
         if self.generation == generation {
           match result {
@@ -322,7 +322,7 @@ impl Dialog {
     let lifetime = self.props.lifetime
     let dispatch = ctx.dispatch
     async::start(fn() {
-      let result = services.load(lifetime.Context)
+      let result = services.load(lifetime.context)
       let _ = dispatch(fn() {
         if self.revision == revision and not self.server_saving {
           match result {
@@ -542,7 +542,7 @@ impl Dialog {
           let lifetime = self.props.lifetime
           let dispatch = context.dispatch
           async::start(fn() {
-            let result = run(lifetime.Context)
+            let result = run(lifetime.context)
             let _ = dispatch(fn() {
               self.server_saving = false
               match result {
