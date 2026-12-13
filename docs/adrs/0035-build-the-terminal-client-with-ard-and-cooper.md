@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Accepted. The command line and the Go bridges are amended by
+[ADR 0088](0088-move-the-command-line-into-ard.md): the command line is
+Ard, and bridges exist only for calls Ard interop doesn't express.
 
 ## Context
 

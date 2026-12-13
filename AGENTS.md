@@ -114,9 +114,11 @@ run `go test -race ./...` for changes to daemon, session, subagent, plugin, or
 other concurrency-sensitive code when the platform supports it.
 
 `apps/cli` is a separate Go module and Ard project that builds the released
-`kit` executable. Its `ffi/cli` package owns the command line, and its
-interactive flow runs in `main.ard`. For changes there, run the checks listed
-in `apps/cli/README.md`.
+`kit` executable. `command_line.ard` builds its command tree, and its
+interactive flow runs in `main.ard`; the commands run Go implementations in
+`ffi/cli` until they move to Ard
+([ADR 0088](docs/adrs/0088-move-the-command-line-into-ard.md)). For changes
+there, run the checks listed in `apps/cli/README.md`.
 
 For macOS app changes, run the tests with `xcodebuild` as
 `apps/macos/README.md` shows; `swift test` doesn't run that suite reliably.
