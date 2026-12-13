@@ -15,8 +15,8 @@ import (
 	"github.com/akonwi/kit/internal/version"
 )
 
-// serverUpdateOptions are `kit server update`'s flags (ADR 0079).
-type serverUpdateOptions struct {
+// ServerUpdateOptions are `kit server update`'s flags (ADR 0079).
+type ServerUpdateOptions struct {
 	// Check reports an update without installing it.
 	Check bool
 	// Beta also takes release candidates.
@@ -86,9 +86,9 @@ func homeServerUpdater(paths apphome.Paths) serverupdate.Updater {
 	return serverupdate.Updater{Paths: paths, Executable: executable, OwnProtocol: version.SessionProtocolVersion}
 }
 
-// runServerUpdateCommand updates this home's Kit Server, as `kit server
+// RunServerUpdate updates this home's Kit Server, as `kit server
 // update`.
-func runServerUpdateCommand(ctx context.Context, options serverUpdateOptions, stdout, stderr io.Writer) int {
+func RunServerUpdate(ctx context.Context, options ServerUpdateOptions, stdout, stderr io.Writer) int {
 	paths, err := apphome.Resolve("")
 	if err != nil {
 		fmt.Fprintf(stderr, "kit: %v\n", err)
@@ -119,7 +119,7 @@ type serverUpdateCommand struct {
 	update       func(context.Context, serverupdate.Options, func(serverupdate.Progress)) serverupdate.Result
 }
 
-func (c serverUpdateCommand) run(ctx context.Context, options serverUpdateOptions, stdout, stderr io.Writer) int {
+func (c serverUpdateCommand) run(ctx context.Context, options ServerUpdateOptions, stdout, stderr io.Writer) int {
 	var result serverupdate.Result
 	if !c.release {
 		result = serverupdate.Result{Outcome: serverUpdateNotRelease}
@@ -204,7 +204,7 @@ func writeServerUpdateResult(stdout io.Writer, result serverupdate.Result) {
 	_ = json.NewEncoder(stdout).Encode(line)
 }
 
-func (c serverUpdateCommand) describe(stdout, stderr io.Writer, options serverUpdateOptions, result serverupdate.Result) {
+func (c serverUpdateCommand) describe(stdout, stderr io.Writer, options ServerUpdateOptions, result serverupdate.Result) {
 	needsApp := func() {
 		if result.NeedsApp != "" {
 			fmt.Fprintf(stdout, "Kit Server %s needs a newer Kit for Mac.\n", result.NeedsApp)

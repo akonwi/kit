@@ -84,7 +84,7 @@ func TestServerStopWithPIDStopsOnlyThatServer(t *testing.T) {
 	defer cancel()
 	stop := func(args ...string) (int, string) {
 		var stdout, stderr bytes.Buffer
-		code := runServerCommand(ctx, append([]string{"stop"}, args...), &stdout, &stderr)
+		code := RunServer(ctx, append([]string{"stop"}, args...), &stdout, &stderr)
 		return code, stdout.String() + stderr.String()
 	}
 	published := func() bool {

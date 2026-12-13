@@ -81,17 +81,17 @@ func TestServerUpdateWithoutItsFeedExitsOneAndChangesNothing(t *testing.T) {
 	for name, feed := range map[string]string{"missing": missing.URL + "/kit/server.json", "unreachable": unreachable} {
 		t.Run(name, func(t *testing.T) {
 			paths := homeWithServer(t)
-			command := func(options serverUpdateOptions) (int, string, string) {
+			command := func(options ServerUpdateOptions) (int, string, string) {
 				updater := serverupdate.Updater{Paths: paths, Feed: serverfeed.Fetcher{URL: feed}}
 				var stdout, stderr bytes.Buffer
 				code := serverUpdateCommand{paths: paths, release: true, update: updater.Run}.run(context.Background(), options, &stdout, &stderr)
 				return code, stdout.String(), stderr.String()
 			}
-			code, stdout, stderr := command(serverUpdateOptions{Check: true, JSON: true, Protocol: 53})
+			code, stdout, stderr := command(ServerUpdateOptions{Check: true, JSON: true, Protocol: 53})
 			if code != 1 || stderr != "" || !strings.HasPrefix(stdout, `{"type":"progress","phase":"checking"}`+"\n"+`{"type":"result","outcome":"feed-unavailable","next":"0.71.1","protocol":53,"error":"read the Kit Server feed: `) {
 				t.Fatalf("--check --json: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 			}
-			code, stdout, stderr = command(serverUpdateOptions{})
+			code, stdout, stderr = command(ServerUpdateOptions{})
 			if code != 1 || stdout != "" || !strings.HasPrefix(stderr, "kit: check for a Kit Server update: read the Kit Server feed: ") {
 				t.Fatalf("update: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 			}
@@ -122,13 +122,13 @@ func TestAnEmptyFeedLeavesAKitServerUpToDate(t *testing.T) {
 	updater := serverupdate.Updater{Paths: paths, Feed: serverfeed.Fetcher{URL: server.URL + "/kit/server.json"}}
 
 	for _, c := range []struct {
-		options serverUpdateOptions
+		options ServerUpdateOptions
 		stdout  string
 	}{
-		{serverUpdateOptions{Check: true, JSON: true, Protocol: 53},
+		{ServerUpdateOptions{Check: true, JSON: true, Protocol: 53},
 			`{"type":"progress","phase":"checking"}` + "\n" + `{"type":"result","outcome":"up-to-date","next":"0.71.1","protocol":53}` + "\n"},
-		{serverUpdateOptions{Check: true}, "Kit Server 0.71.1 is up to date.\n"},
-		{serverUpdateOptions{}, "Kit Server 0.71.1 is up to date.\n"},
+		{ServerUpdateOptions{Check: true}, "Kit Server 0.71.1 is up to date.\n"},
+		{ServerUpdateOptions{}, "Kit Server 0.71.1 is up to date.\n"},
 	} {
 		var stdout, stderr bytes.Buffer
 		code := serverUpdateCommand{paths: paths, release: true, update: updater.Run}.run(context.Background(), c.options, &stdout, &stderr)
@@ -146,7 +146,7 @@ func TestAnEmptyFeedLeavesAKitServerUpToDate(t *testing.T) {
 	restarted := false
 	kitUpdate := bundledKitUpdate(bundle, updater.Run, func() { restarted = true })
 	var stdout, stderr bytes.Buffer
-	if code := kitUpdate.run(context.Background(), updateOptions{Yes: true}, &stdout, &stderr); code != 0 ||
+	if code := kitUpdate.run(context.Background(), UpdateOptions{Yes: true}, &stdout, &stderr); code != 0 ||
 		stdout.String() != "Kit Server 0.71.1 is up to date.\n" || stderr.Len() != 0 || restarted {
 		t.Fatalf("kit update: exit %d, stdout %q, stderr %q, restarted %v", code, stdout.String(), stderr.String(), restarted)
 	}

@@ -27,7 +27,8 @@ func connectAuthServer(ctx context.Context) (*kit.Client, error) {
 	return bootstrapLocalClient(ctx, paths)
 }
 
-func runAuthCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+// RunAuth runs `kit auth` with args after `auth`: status, login, or logout.
+func RunAuth(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		return authUsage(stderr)
 	}

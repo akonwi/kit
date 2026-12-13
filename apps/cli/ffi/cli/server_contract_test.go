@@ -63,8 +63,8 @@ func TestTheServerCommandsKitForMacRunsKeepTheirFlags(t *testing.T) {
 }
 
 func TestServerUpdateProjectsItsFlags(t *testing.T) {
-	var captured []serverUpdateOptions
-	deps := commandDependencies{serverUpdate: func(_ context.Context, options serverUpdateOptions, _, _ io.Writer) int {
+	var captured []ServerUpdateOptions
+	deps := commandDependencies{serverUpdate: func(_ context.Context, options ServerUpdateOptions, _, _ io.Writer) int {
 		captured = append(captured, options)
 		return 0
 	}}
@@ -78,7 +78,7 @@ func TestServerUpdateProjectsItsFlags(t *testing.T) {
 			t.Fatalf("%q exit %d, stderr %q", arguments, code, stderr.String())
 		}
 	}
-	want := []serverUpdateOptions{{}, {JSON: true, Protocol: 53, Beta: true}, {Check: true}}
+	want := []ServerUpdateOptions{{}, {JSON: true, Protocol: 53, Beta: true}, {Check: true}}
 	if !slices.Equal(captured, want) {
 		t.Fatalf("options = %+v, want %+v", captured, want)
 	}
@@ -183,7 +183,7 @@ func TestServerUpdateJSONAndExitCodesAreAContract(t *testing.T) {
 				},
 			}
 			var stdout, stderr bytes.Buffer
-			code := command.run(context.Background(), serverUpdateOptions{JSON: true, Beta: true, Protocol: 53}, &stdout, &stderr)
+			code := command.run(context.Background(), ServerUpdateOptions{JSON: true, Beta: true, Protocol: 53}, &stdout, &stderr)
 			lines := strings.Split(strings.TrimSuffix(stdout.String(), "\n"), "\n")
 			if code != c.exit || stderr.Len() != 0 || !slices.Equal(lines, c.lines) {
 				t.Fatalf("exit %d, stderr %q, stdout:\n%s\nwant exit %d, stdout:\n%s", code, stderr.String(), stdout.String(), c.exit, strings.Join(c.lines, "\n"))
@@ -199,7 +199,7 @@ func TestServerUpdateJSONAndExitCodesAreAContract(t *testing.T) {
 		t.Fatal("a development build checked")
 		return serverupdate.Result{}
 	}}
-	if code := command.run(context.Background(), serverUpdateOptions{JSON: true}, &stdout, &stderr); code != 0 || stdout.String() != `{"type":"result","outcome":"development-build"}`+"\n" {
+	if code := command.run(context.Background(), ServerUpdateOptions{JSON: true}, &stdout, &stderr); code != 0 || stdout.String() != `{"type":"result","outcome":"development-build"}`+"\n" {
 		t.Fatalf("development build: exit %d, stdout %q", code, stdout.String())
 	}
 }
@@ -208,21 +208,21 @@ func TestServerUpdateSaysWhatHappened(t *testing.T) {
 	paths := apphome.FromHome("/tmp/kit-home")
 	for _, c := range []struct {
 		name           string
-		options        serverUpdateOptions
+		options        ServerUpdateOptions
 		result         serverupdate.Result
 		stdout, stderr string
 	}{
-		{"installed", serverUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.Installed, Next: "0.71.0", Version: "0.71.1"},
+		{"installed", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.Installed, Next: "0.71.0", Version: "0.71.1"},
 			"Downloading Kit Server 0.71.1…\nKit Server 0.71.1 is installed. It runs when the server restarts: `kit server restart`.\n", ""},
-		{"available", serverUpdateOptions{Check: true}, serverupdate.Result{Outcome: serverupdate.Available, Next: "0.71.0", Version: "0.71.1", NeedsApp: "0.72.0"},
+		{"available", ServerUpdateOptions{Check: true}, serverupdate.Result{Outcome: serverupdate.Available, Next: "0.71.0", Version: "0.71.1", NeedsApp: "0.72.0"},
 			"Kit Server 0.71.0 → 0.71.1\nInstall it with `kit server update`.\nKit Server 0.72.0 needs a newer Kit for Mac.\n", ""},
-		{"up to date", serverUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.UpToDate, Next: "0.71.1"}, "Kit Server 0.71.1 is up to date.\n", ""},
-		{"other protocol", serverUpdateOptions{Protocol: 54}, serverupdate.Result{Outcome: serverupdate.OtherProtocol, Next: "0.71.1", Protocol: 53},
+		{"up to date", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.UpToDate, Next: "0.71.1"}, "Kit Server 0.71.1 is up to date.\n", ""},
+		{"other protocol", ServerUpdateOptions{Protocol: 54}, serverupdate.Result{Outcome: serverupdate.OtherProtocol, Next: "0.71.1", Protocol: 53},
 			"Kit Server 0.71.1 speaks session protocol 53, not 54, so it isn't updated.\n", ""},
-		{"in progress", serverUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.InProgress}, "", "kit: another update of /tmp/kit-home's Kit Server is in progress\n"},
-		{"not installed", serverUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.Failed, Err: serverbundle.ErrNotInstalled}, "", "kit: no Kit Server is installed in /tmp/kit-home; Kit for Mac installs it\n"},
-		{"feed", serverUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.FeedUnavailable, Err: errors.New("offline")}, "", "kit: check for a Kit Server update: offline\n"},
-		{"failed", serverUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.Failed, Err: errors.New("bad signature")}, "", "kit: Kit Server update failed: bad signature\n"},
+		{"in progress", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.InProgress}, "", "kit: another update of /tmp/kit-home's Kit Server is in progress\n"},
+		{"not installed", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.Failed, Err: serverbundle.ErrNotInstalled}, "", "kit: no Kit Server is installed in /tmp/kit-home; Kit for Mac installs it\n"},
+		{"feed", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.FeedUnavailable, Err: errors.New("offline")}, "", "kit: check for a Kit Server update: offline\n"},
+		{"failed", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.Failed, Err: errors.New("bad signature")}, "", "kit: Kit Server update failed: bad signature\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			command := serverUpdateCommand{paths: paths, release: true, update: func(_ context.Context, _ serverupdate.Options, report func(serverupdate.Progress)) serverupdate.Result {

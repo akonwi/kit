@@ -438,7 +438,9 @@ func PickerTheme() kittheme.Definition {
 	return definition
 }
 
-func runServersCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+// RunServers runs `kit servers` with args after `servers`: list, add, or
+// remove.
+func RunServers(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	store, tokens, _, err := serverStores()
 	if err != nil {
 		fmt.Fprintf(stderr, "kit: %v\n", err)

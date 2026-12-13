@@ -20,7 +20,7 @@ func TestExecutePrintResumesLatestCWDSession(t *testing.T) {
 		},
 	}
 	var stdout, stderr bytes.Buffer
-	code := executePrintWith(context.Background(), client.operations(), printOptions{
+	code := executePrintWith(context.Background(), client.operations(), PrintOptions{
 		CWD: "/workspace", Prompt: "say hello",
 	}, &stdout, &stderr)
 	if code != 0 {
@@ -45,7 +45,7 @@ func TestExecutePrintSkipsSessionsWithoutAvailableProvider(t *testing.T) {
 		outcome: protocol.PromptOutcome{SessionID: "session-available", Status: protocol.TurnStatusCompleted},
 	}
 	var stdout, stderr bytes.Buffer
-	code := executePrintWith(context.Background(), client.operations(), printOptions{
+	code := executePrintWith(context.Background(), client.operations(), PrintOptions{
 		CWD: "/workspace", AvailableProviders: map[string]bool{"test": true}, Prompt: "go",
 	}, &stdout, &stderr)
 	if code != 0 || client.runSessionID != "session-available" {
@@ -57,7 +57,7 @@ func TestExecutePrintRejectsUnavailableProviderBeforeCreation(t *testing.T) {
 	t.Parallel()
 	client := &fakeSessionClient{}
 	var stdout, stderr bytes.Buffer
-	code := executePrintWith(context.Background(), client.operations(), printOptions{
+	code := executePrintWith(context.Background(), client.operations(), PrintOptions{
 		CWD: "/workspace", Model: "missing/model", NewSession: true,
 		AvailableProviders: map[string]bool{"test": true}, Prompt: "go",
 	}, &stdout, &stderr)
@@ -75,7 +75,7 @@ func TestExecutePrintLeavesTheModelToTheServer(t *testing.T) {
 		outcome: protocol.PromptOutcome{SessionID: "session-new", Status: protocol.TurnStatusCompleted},
 	}
 	var stdout, stderr bytes.Buffer
-	code := executePrintWith(context.Background(), client.operations(), printOptions{
+	code := executePrintWith(context.Background(), client.operations(), PrintOptions{
 		CWD: "/workspace", NewSession: true, AvailableProviders: map[string]bool{"test": true}, Prompt: "go",
 	}, &stdout, &stderr)
 	if code != 0 || client.createInput.Model != "" || client.createInput.ThinkingLevel != "" || client.runSessionID != "session-new" {
@@ -93,7 +93,7 @@ func TestExecutePrintCreatesSessionForModel(t *testing.T) {
 		},
 	}
 	var stdout, stderr bytes.Buffer
-	code := executePrintWith(context.Background(), client.operations(), printOptions{
+	code := executePrintWith(context.Background(), client.operations(), PrintOptions{
 		CWD: "/workspace", Model: "test/echo", Prompt: "go",
 	}, &stdout, &stderr)
 	if code != 0 {
@@ -116,7 +116,7 @@ func TestExecutePrintResolvesShortSessionID(t *testing.T) {
 		outcome:  protocol.PromptOutcome{SessionID: sessionID, Status: protocol.TurnStatusCompleted, Text: "continued"},
 	}
 	var stdout, stderr bytes.Buffer
-	code := executePrintWith(context.Background(), client.operations(), printOptions{
+	code := executePrintWith(context.Background(), client.operations(), PrintOptions{
 		SessionID: "01234567", CWD: "/workspace", Prompt: "continue",
 	}, &stdout, &stderr)
 	if code != 0 || client.runSessionID != sessionID {
@@ -132,7 +132,7 @@ func TestExecutePrintDisposesTemporarySession(t *testing.T) {
 		outcome: protocol.PromptOutcome{SessionID: "session_temporary", Status: protocol.TurnStatusCompleted, Text: "temporary"},
 	}
 	var stdout, stderr bytes.Buffer
-	code := executePrintWith(context.Background(), client.operations(), printOptions{
+	code := executePrintWith(context.Background(), client.operations(), PrintOptions{
 		CWD: "/workspace", Model: "test/echo", Temporary: true, Prompt: "go",
 	}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 {
@@ -152,7 +152,7 @@ func TestExecutePrintKeepsFailuresOffStdout(t *testing.T) {
 			ErrorMessage: "Provider rejected the request: Upstream request failed: Model is unavailable. (HTTP 400)"},
 	}
 	var stdout, stderr bytes.Buffer
-	code := executePrintWith(context.Background(), client.operations(), printOptions{CWD: "/workspace", Prompt: "go"}, &stdout, &stderr)
+	code := executePrintWith(context.Background(), client.operations(), PrintOptions{CWD: "/workspace", Prompt: "go"}, &stdout, &stderr)
 	want := "kit: Provider rejected the request: Upstream request failed: Model is unavailable. (HTTP 400)\n"
 	if code != 1 || stdout.Len() != 0 || stderr.String() != want {
 		t.Fatalf("exit = %d stdout = %q stderr = %q, want %q", code, stdout.String(), stderr.String(), want)
@@ -170,7 +170,7 @@ func TestExecutePrintExplainsACompactionFailure(t *testing.T) {
 		},
 	}
 	var stdout, stderr bytes.Buffer
-	code := executePrintWith(context.Background(), client.operations(), printOptions{CWD: "/workspace", Prompt: "go"}, &stdout, &stderr)
+	code := executePrintWith(context.Background(), client.operations(), PrintOptions{CWD: "/workspace", Prompt: "go"}, &stdout, &stderr)
 	want := "kit: Context compaction failed. The summary was longer than the compaction model's output limit.\n"
 	if code != 1 || stdout.Len() != 0 || stderr.String() != want {
 		t.Fatalf("exit = %d stdout = %q stderr = %q, want %q", code, stdout.String(), stderr.String(), want)
@@ -182,7 +182,7 @@ func TestExecutePrintDisposesAmbiguousTemporaryCreate(t *testing.T) {
 
 	client := &fakeSessionClient{createErr: errors.New("response lost")}
 	var stdout, stderr bytes.Buffer
-	code := executePrintWith(context.Background(), client.operations(), printOptions{
+	code := executePrintWith(context.Background(), client.operations(), PrintOptions{
 		CWD: "/workspace", Model: "test/echo", Temporary: true, Prompt: "go",
 	}, &stdout, &stderr)
 	if code != 1 || client.createInput.ID == "" || client.deleted != client.createInput.ID {
@@ -199,7 +199,7 @@ func TestExecutePrintAbortsCanceledForegroundRun(t *testing.T) {
 		onRun:    cancel,
 	}
 	var stdout, stderr bytes.Buffer
-	code := executePrintWith(ctx, client.operations(), printOptions{
+	code := executePrintWith(ctx, client.operations(), PrintOptions{
 		CWD: "/workspace", Prompt: "wait",
 	}, &stdout, &stderr)
 	if code != 130 {

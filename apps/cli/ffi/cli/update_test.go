@@ -94,7 +94,7 @@ var release049 = selfupdate.Release{
 func TestUpdateInstallsAndOffersToRestartAnOlderLocalServer(t *testing.T) {
 	fake := &fakeUpdate{latest: release049, running: true, server: localServer{Version: "0.48.0", Active: 2}}
 	var stdout, stderr bytes.Buffer
-	code := fake.updater("0.48.0", "\ny\n", true).run(context.Background(), updateOptions{}, &stdout, &stderr)
+	code := fake.updater("0.48.0", "\ny\n", true).run(context.Background(), UpdateOptions{}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr.String())
 	}
@@ -124,7 +124,7 @@ func TestUpdateOfAKitServerInstallsItsHomesServerUpdateAndOffersARestart(t *test
 		},
 	}
 	var stdout, stderr bytes.Buffer
-	code := fake.updater("0.48.0", "\n\n", true).run(context.Background(), updateOptions{}, &stdout, &stderr)
+	code := fake.updater("0.48.0", "\n\n", true).run(context.Background(), UpdateOptions{}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr.String())
 	}
@@ -153,7 +153,7 @@ func TestUpdateOfAnUpToDateKitServerStillOffersToRestartOntoAWaitingVersion(t *t
 		serverResults: []serverupdate.Result{{Outcome: serverupdate.NeedsNewerApp, Next: "0.48.1", Protocol: 52, NeedsApp: "0.50.0"}},
 	}
 	var stdout, stderr bytes.Buffer
-	code := fake.updater("0.48.0", "", false).run(context.Background(), updateOptions{Yes: true}, &stdout, &stderr)
+	code := fake.updater("0.48.0", "", false).run(context.Background(), UpdateOptions{Yes: true}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr.String())
 	}
@@ -180,7 +180,7 @@ func TestUpdateOfAKitServerWithoutItsFeedSaysSoAndChangesNothing(t *testing.T) {
 		}},
 	}
 	var stdout, stderr bytes.Buffer
-	code := fake.updater("0.48.0", "", false).run(context.Background(), updateOptions{Yes: true}, &stdout, &stderr)
+	code := fake.updater("0.48.0", "", false).run(context.Background(), UpdateOptions{Yes: true}, &stdout, &stderr)
 	if code != 1 {
 		t.Fatalf("exit %d", code)
 	}
@@ -202,7 +202,7 @@ func TestUpdateOfAKitServerWithoutItsFeedSaysSoAndChangesNothing(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := fake.updater("0.48.0", "", false).run(context.Background(), updateOptions{}, &stdout, &stderr); code != 1 ||
+	if code := fake.updater("0.48.0", "", false).run(context.Background(), UpdateOptions{}, &stdout, &stderr); code != 1 ||
 		stdout.Len() != 0 || stderr.String() != "kit: couldn't check for a Kit Server update: offline\n" || fake.restarted {
 		t.Fatalf("exit %d, stdout %q, stderr %q, restarted %v", code, stdout.String(), stderr.String(), fake.restarted)
 	}
@@ -226,7 +226,7 @@ func TestUpdateOfAKitServerAsksOrFails(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			fake := &fakeUpdate{managed: &bundled, serverResults: c.results}
 			var stdout, stderr bytes.Buffer
-			code := fake.updater("0.48.0", c.stdin, c.stdin != "").run(context.Background(), updateOptions{}, &stdout, &stderr)
+			code := fake.updater("0.48.0", c.stdin, c.stdin != "").run(context.Background(), UpdateOptions{}, &stdout, &stderr)
 			if code != c.code || stderr.String() != c.stderr || len(fake.serverOptions) != c.asked {
 				t.Fatalf("exit %d, stderr %q, asked %d; want %d, %q, %d", code, stderr.String(), len(fake.serverOptions), c.code, c.stderr, c.asked)
 			}
@@ -237,7 +237,7 @@ func TestUpdateOfAKitServerAsksOrFails(t *testing.T) {
 func TestUpdateKeepsABusyServerRunningUnlessTheUserAgrees(t *testing.T) {
 	fake := &fakeUpdate{latest: release049, running: true, server: localServer{Version: "0.48.0", Active: 1}}
 	var stdout, stderr bytes.Buffer
-	code := fake.updater("0.48.0", "y\n\n", true).run(context.Background(), updateOptions{}, &stdout, &stderr)
+	code := fake.updater("0.48.0", "y\n\n", true).run(context.Background(), UpdateOptions{}, &stdout, &stderr)
 	if code != 0 || fake.restarted {
 		t.Fatalf("exit %d, restarted %v", code, fake.restarted)
 	}
@@ -260,7 +260,7 @@ func TestUpdateYesRestartsOnlyAnIdleServer(t *testing.T) {
 	} {
 		fake := &fakeUpdate{latest: release049, running: true, server: localServer{Version: "0.48.0", Active: c.active}}
 		var stdout, stderr bytes.Buffer
-		code := fake.updater("0.48.0", "", false).run(context.Background(), updateOptions{Yes: true}, &stdout, &stderr)
+		code := fake.updater("0.48.0", "", false).run(context.Background(), UpdateOptions{Yes: true}, &stdout, &stderr)
 		if code != 0 || !fake.installed || fake.restarted != c.restart {
 			t.Fatalf("active %d: exit %d, installed %v, restarted %v, stderr %q", c.active, code, fake.installed, fake.restarted, stderr.String())
 		}
@@ -273,7 +273,7 @@ func TestUpdateYesRestartsOnlyAnIdleServer(t *testing.T) {
 func TestUpdateWhenUpToDateStillOffersToRestartAnOlderServer(t *testing.T) {
 	fake := &fakeUpdate{latest: release049, running: true, server: localServer{Version: "0.48.0", Active: 0}}
 	var stdout, stderr bytes.Buffer
-	code := fake.updater("0.49.0", "\n", true).run(context.Background(), updateOptions{}, &stdout, &stderr)
+	code := fake.updater("0.49.0", "\n", true).run(context.Background(), UpdateOptions{}, &stdout, &stderr)
 	const want = "Kit 0.49.0 is up to date.\n\n" +
 		"The local server still runs 0.48.0. No sessions are working, so restarting it interrupts nothing.\n" +
 		"Restart it now? [Y/n] server restarted\n"
@@ -283,7 +283,7 @@ func TestUpdateWhenUpToDateStillOffersToRestartAnOlderServer(t *testing.T) {
 
 	current := &fakeUpdate{latest: release049, running: true, server: localServer{Version: "0.49.0"}}
 	stdout.Reset()
-	code = current.updater("0.49.0", "", true).run(context.Background(), updateOptions{}, &stdout, &stderr)
+	code = current.updater("0.49.0", "", true).run(context.Background(), UpdateOptions{}, &stdout, &stderr)
 	if code != 0 || stdout.String() != "Kit 0.49.0 is up to date.\n" || current.restarted {
 		t.Fatalf("exit %d, restarted %v, stdout %q", code, current.restarted, stdout.String())
 	}
@@ -359,7 +359,7 @@ func TestUpdateRedirectedStdoutDoesNotRedrawProgress(t *testing.T) {
 func TestUpdateDeclinedDoesNotInstall(t *testing.T) {
 	fake := &fakeUpdate{latest: release049}
 	var stdout, stderr bytes.Buffer
-	if code := fake.updater("0.48.0", "n\n", true).run(context.Background(), updateOptions{}, &stdout, &stderr); code != 0 || fake.installed {
+	if code := fake.updater("0.48.0", "n\n", true).run(context.Background(), UpdateOptions{}, &stdout, &stderr); code != 0 || fake.installed {
 		t.Fatalf("declined: exit %d, installed %v", code, fake.installed)
 	}
 }
@@ -367,36 +367,36 @@ func TestUpdateDeclinedDoesNotInstall(t *testing.T) {
 func TestUpdateRefusesDevelopmentBuildsAndReportsFailures(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	fake := &fakeUpdate{latest: release049}
-	if code := fake.updater("dev", "", true).run(context.Background(), updateOptions{}, &stdout, &stderr); code != 1 ||
+	if code := fake.updater("dev", "", true).run(context.Background(), UpdateOptions{}, &stdout, &stderr); code != 1 ||
 		stderr.String() != "kit: this is a development build (dev); kit update updates release builds\n" {
 		t.Fatalf("dev build: exit %d, stderr %q", code, stderr.String())
 	}
 	channel := fake.updater("0.48.0", "", true)
 	channel.channel = "dev"
 	stderr.Reset()
-	if code := channel.run(context.Background(), updateOptions{}, &stdout, &stderr); code != 1 ||
+	if code := channel.run(context.Background(), UpdateOptions{}, &stdout, &stderr); code != 1 ||
 		stderr.String() != "kit: this is a development build (0.48.0, channel dev); kit update updates release builds\n" {
 		t.Fatalf("channel build: exit %d, stderr %q", code, stderr.String())
 	}
 
 	stderr.Reset()
 	failing := &fakeUpdate{checkErr: errors.New("list releases: GitHub responded 403 Forbidden")}
-	if code := failing.updater("0.48.0", "", true).run(context.Background(), updateOptions{}, &stdout, &stderr); code != 1 ||
+	if code := failing.updater("0.48.0", "", true).run(context.Background(), UpdateOptions{}, &stdout, &stderr); code != 1 ||
 		stderr.String() != "kit: check for updates: list releases: GitHub responded 403 Forbidden\n" {
 		t.Fatalf("check failure: exit %d, stderr %q", code, stderr.String())
 	}
 
 	stderr.Reset()
 	broken := &fakeUpdate{latest: release049, installErr: errors.New("brew upgrade failed: Error: no space left on device")}
-	if code := broken.updater("0.48.0", "", true).run(context.Background(), updateOptions{Yes: true}, &stdout, &stderr); code != 1 ||
+	if code := broken.updater("0.48.0", "", true).run(context.Background(), UpdateOptions{Yes: true}, &stdout, &stderr); code != 1 ||
 		stderr.String() != "kit: update failed: brew upgrade failed: Error: no space left on device\n" {
 		t.Fatalf("install failure: exit %d, stderr %q", code, stderr.String())
 	}
 }
 
 func TestUpdateCommandParsesYes(t *testing.T) {
-	var got updateOptions
-	deps := commandDependencies{update: func(_ context.Context, options updateOptions, _, _ io.Writer) int {
+	var got UpdateOptions
+	deps := commandDependencies{update: func(_ context.Context, options UpdateOptions, _, _ io.Writer) int {
 		got = options
 		return 0
 	}}

@@ -76,7 +76,9 @@ func bootstrapLocalClientWith(
 	return client, nil
 }
 
-type interactiveOptions struct {
+// InteractiveOptions are the flags of the commands that run the terminal
+// client, and the server and view they attach to.
+type InteractiveOptions struct {
 	SessionID    string
 	NewSessionID string
 	Temporary    bool
@@ -170,7 +172,8 @@ func homeRelative(home, path string) string {
 	}
 }
 
-func runPrintOptions(ctx context.Context, options printOptions, stdout, stderr io.Writer) int {
+// RunPrint runs one headless turn of `kit print`.
+func RunPrint(ctx context.Context, options PrintOptions, stdout, stderr io.Writer) int {
 	if options.SessionID == "" {
 		cwd, err := resolveCWD(options.CWD)
 		if err != nil {
@@ -201,7 +204,8 @@ func runPrintOptions(ctx context.Context, options printOptions, stdout, stderr i
 	return executePrint(ctx, client, options, stdout, stderr)
 }
 
-type printOptions struct {
+// PrintOptions are `kit print`'s flags and the prompt it sends.
+type PrintOptions struct {
 	CWD                string
 	Name               string
 	Model              string
@@ -269,7 +273,7 @@ func publicPrintOperations(client *kit.Client) printOperations {
 func executePrint(
 	ctx context.Context,
 	client *kit.Client,
-	options printOptions,
+	options PrintOptions,
 	stdout, stderr io.Writer,
 ) int {
 	return executePrintWith(ctx, publicPrintOperations(client), options, stdout, stderr)
@@ -278,7 +282,7 @@ func executePrint(
 func executePrintWith(
 	ctx context.Context,
 	client printOperations,
-	options printOptions,
+	options PrintOptions,
 	stdout, stderr io.Writer,
 ) (code int) {
 	sessionID := options.SessionID
@@ -401,10 +405,10 @@ func executePrintWith(
 	return 0
 }
 
-// reportIgnoredHome says when a build bound to a channel ignores a KIT_HOME
+// ReportIgnoredHome says when a build bound to a channel ignores a KIT_HOME
 // that looks meant for it, such as a scratch home, since it reads
 // KIT_DEV_HOME instead (ADR 0047). A server is given its home explicitly.
-func reportIgnoredHome(args []string, stderr io.Writer) {
+func ReportIgnoredHome(args []string, stderr io.Writer) {
 	if len(args) > 0 && args[0] == "__server" {
 		return
 	}
@@ -418,7 +422,9 @@ func reportIgnoredHome(args []string, stderr io.Writer) {
 	}
 }
 
-func runInternalServer(ctx context.Context, args []string, stderr io.Writer) int {
+// RunInternalServer runs the daemon as the hidden `kit __server` command,
+// parsing its own flags from args.
+func RunInternalServer(ctx context.Context, args []string, stderr io.Writer) int {
 	flags := flag.NewFlagSet("__server", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	home := flags.String("home", "", "Kit home directory")
@@ -520,7 +526,9 @@ func runForegroundServer(ctx context.Context, paths apphome.Paths, listen string
 	return 0
 }
 
-func runServerCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+// RunServer runs `kit server` with args after `server`: start, status, stop,
+// restart, or run, and their flags.
+func RunServer(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprintln(stderr, "usage: kit server <start|status|stop|restart|run|update>")
 		return 2

@@ -12,7 +12,7 @@ import (
 	"github.com/akonwi/kit/internal/serverbundle"
 )
 
-// forwardToInstalledKit runs this home's installed kit in place of the kit
+// ForwardToInstalledKit runs this home's installed kit in place of the kit
 // inside Kit.app (ADR 0076). The kit that Kit.app carries first installs its
 // Kit Server into this home when it is newer, then runs the home's current
 // version, which matches the running server, or the waiting one when no
@@ -21,7 +21,7 @@ import (
 // It fails closed: when installing or running the installed version fails,
 // which it reports, it returns false, so a Kit Server the home refused, such
 // as a development build named at ~/.kit, never runs a command there.
-func forwardToInstalledKit(ctx context.Context, stderr io.Writer) bool {
+func ForwardToInstalledKit(ctx context.Context, stderr io.Writer) bool {
 	if runtime.GOOS != "darwin" {
 		return true
 	}

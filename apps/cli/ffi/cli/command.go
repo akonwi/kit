@@ -23,9 +23,9 @@ const maxPrintPromptBytes = 128 << 10
 type commandDependencies struct {
 	stdin           io.Reader
 	stdinIsTerminal func() bool
-	interactive     func(context.Context, interactiveOptions, io.Writer, io.Writer) int
-	print           func(context.Context, printOptions, io.Writer, io.Writer) int
-	sessions        func(context.Context, interactiveOptions, io.Writer, io.Writer) int
+	interactive     func(context.Context, InteractiveOptions, io.Writer, io.Writer) int
+	print           func(context.Context, PrintOptions, io.Writer, io.Writer) int
+	sessions        func(context.Context, InteractiveOptions, io.Writer, io.Writer) int
 	internalServer  func(context.Context, []string, io.Writer) int
 	auth            func(context.Context, []string, io.Writer, io.Writer) int
 	server          func(context.Context, []string, io.Writer, io.Writer) int
@@ -38,32 +38,30 @@ type commandDependencies struct {
 	expose func(context.Context, exposeOptions, bool, io.Writer, io.Writer) int
 	// attach runs the terminal client for the named server, or picks one when
 	// the name is empty.
-	attach func(context.Context, interactiveOptions, string, io.Writer, io.Writer) int
+	attach func(context.Context, InteractiveOptions, string, io.Writer, io.Writer) int
 	// update installs the newest Kit release.
-	update func(context.Context, updateOptions, io.Writer, io.Writer) int
+	update func(context.Context, UpdateOptions, io.Writer, io.Writer) int
 	// serverUpdate installs a Kit Server update in this home (ADR 0079).
-	serverUpdate func(context.Context, serverUpdateOptions, io.Writer, io.Writer) int
+	serverUpdate func(context.Context, ServerUpdateOptions, io.Writer, io.Writer) int
 	// acp serves the Agent Client Protocol on the given streams.
-	acp func(context.Context, acpOptions, io.Reader, io.Writer, io.Writer) int
+	acp func(context.Context, ACPOptions, io.Reader, io.Writer, io.Writer) int
 }
 
 func defaultCommandDependencies() commandDependencies {
 	return commandDependencies{
 		stdin:           os.Stdin,
 		stdinIsTerminal: stdinIsTerminal,
-		print:           runPrintOptions,
-		internalServer:  runInternalServer,
-		auth:            runAuthCommand,
-		server:          runServerCommand,
-		serverUpdate:    runServerUpdateCommand,
-		servers:         runServersCommand,
-		pair: func(ctx context.Context, server string, urls []string, stdout, stderr io.Writer) int {
-			return runPair(ctx, server, urls, stdout, stderr, stdoutIsTerminal())
-		},
-		devices: runServerDevices,
-		expose:  runExpose,
-		update:  runUpdateCommand,
-		acp:     runACP,
+		print:           RunPrint,
+		internalServer:  RunInternalServer,
+		auth:            RunAuth,
+		server:          RunServer,
+		serverUpdate:    RunServerUpdate,
+		servers:         RunServers,
+		pair:            RunPair,
+		devices:         RunDevices,
+		expose:          runExpose,
+		update:          RunUpdate,
+		acp:             RunACP,
 	}
 }
 
@@ -122,7 +120,7 @@ func executeCommand(
 }
 
 func newRootCommand(deps commandDependencies) *cobra.Command {
-	var options interactiveOptions
+	var options InteractiveOptions
 	root := &cobra.Command{
 		Use:           "kit",
 		Short:         "A native terminal coding agent",
@@ -191,7 +189,7 @@ func newRootCommand(deps commandDependencies) *cobra.Command {
 	return root
 }
 
-func bindInteractiveFlags(command *cobra.Command, options *interactiveOptions) {
+func bindInteractiveFlags(command *cobra.Command, options *InteractiveOptions) {
 	flags := command.Flags()
 	flags.StringVarP(&options.SessionID, "session", "s", "", "open a long or unambiguous short session ID")
 	flags.BoolVar(&options.Temporary, "temp", false, "use a temporary session discarded on exit")
@@ -200,7 +198,7 @@ func bindInteractiveFlags(command *cobra.Command, options *interactiveOptions) {
 	flags.StringVar(&options.CWD, "cwd", "", "working directory used for session lookup or creation")
 }
 
-func validateInteractiveOptions(options interactiveOptions, creating bool) error {
+func validateInteractiveOptions(options InteractiveOptions, creating bool) error {
 	if options.SessionID != "" && options.Temporary {
 		return usagef("--session and --temp are mutually exclusive")
 	}
@@ -223,7 +221,7 @@ func validateInteractiveOptions(options interactiveOptions, creating bool) error
 }
 
 func newNewCommand(deps commandDependencies) *cobra.Command {
-	var options interactiveOptions
+	var options InteractiveOptions
 	command := &cobra.Command{
 		Use:   "new",
 		Short: "Create a persisted session and launch the TUI",
@@ -256,13 +254,13 @@ func newSessionsCommand(deps commandDependencies) *cobra.Command {
 		Short:   "Manage and open saved sessions",
 		Args:    cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			return resultForCode(deps.sessions(command.Context(), interactiveOptions{}, command.OutOrStdout(), command.ErrOrStderr()))
+			return resultForCode(deps.sessions(command.Context(), InteractiveOptions{}, command.OutOrStdout(), command.ErrOrStderr()))
 		},
 	}
 }
 
 func newPrintCommand(deps commandDependencies) *cobra.Command {
-	var options printOptions
+	var options PrintOptions
 	command := &cobra.Command{
 		Use:   "print [--] PROMPT...",
 		Short: "Run one headless turn",
@@ -312,7 +310,7 @@ func newPrintCommand(deps commandDependencies) *cobra.Command {
 	return command
 }
 
-func validatePrintOptions(options printOptions) error {
+func validatePrintOptions(options PrintOptions) error {
 	selections := 0
 	if options.SessionID != "" {
 		selections++
@@ -436,7 +434,7 @@ func newServerCommand(deps commandDependencies) *cobra.Command {
 		}
 		command.AddCommand(subcommand)
 	}
-	var update serverUpdateOptions
+	var update ServerUpdateOptions
 	updateCommand := &cobra.Command{
 		Use:   "update",
 		Short: "Install a Kit Server update in this Kit home",
@@ -571,7 +569,7 @@ func newPairCommand(deps commandDependencies) *cobra.Command {
 }
 
 func newAttachCommand(deps commandDependencies) *cobra.Command {
-	var options interactiveOptions
+	var options InteractiveOptions
 	command := &cobra.Command{
 		Use:   "attach [SERVER]",
 		Short: "Launch the TUI for another Kit server",
@@ -617,7 +615,7 @@ func newHelpCommand(root *cobra.Command) *cobra.Command {
 }
 
 func newUpdateCommand(deps commandDependencies) *cobra.Command {
-	var options updateOptions
+	var options UpdateOptions
 	command := &cobra.Command{
 		Use:   "update",
 		Short: "Update Kit to the newest release",

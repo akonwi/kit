@@ -21,8 +21,8 @@ import (
 	"github.com/akonwi/kit/internal/version"
 )
 
-// updateOptions are `kit update`'s flags.
-type updateOptions struct {
+// UpdateOptions are `kit update`'s flags.
+type UpdateOptions struct {
 	// Yes answers the prompts for scripts, restarting only an idle server.
 	Yes bool
 }
@@ -102,11 +102,12 @@ func defaultUpdater() updater {
 	}
 }
 
-func runUpdateCommand(ctx context.Context, options updateOptions, stdout, stderr io.Writer) int {
+// RunUpdate runs `kit update`.
+func RunUpdate(ctx context.Context, options UpdateOptions, stdout, stderr io.Writer) int {
 	return defaultUpdater().run(ctx, options, stdout, stderr)
 }
 
-func (u updater) run(ctx context.Context, options updateOptions, stdout, stderr io.Writer) int {
+func (u updater) run(ctx context.Context, options UpdateOptions, stdout, stderr io.Writer) int {
 	current, err := selfupdate.Current(u.current, u.channel)
 	if err != nil {
 		fmt.Fprintf(stderr, "kit: this is a development build (%s); kit update updates release builds\n", u.describeBuild())
@@ -164,7 +165,7 @@ func (u updater) describeBuild() string {
 // runServerUpdate installs this home's stable Kit Server update as the
 // waiting version, asking first as other installations do, then offers to
 // restart the server onto it.
-func (u updater) runServerUpdate(ctx context.Context, options updateOptions, stdout, stderr io.Writer) int {
+func (u updater) runServerUpdate(ctx context.Context, options UpdateOptions, stdout, stderr io.Writer) int {
 	launcher, err := u.executable()
 	if err != nil {
 		fmt.Fprintf(stderr, "kit: resolve Kit executable: %v\n", err)
@@ -283,7 +284,7 @@ func (u updater) installRelease(ctx context.Context, installation selfupdate.Ins
 // offerRestart asks to restart this home's server when it runs an older Kit
 // than the one installed, saying what a restart interrupts.
 func (u updater) offerRestart(
-	ctx context.Context, options updateOptions, launcher string,
+	ctx context.Context, options UpdateOptions, launcher string,
 	installed selfupdate.Version, answers *bufio.Reader, stdout, stderr io.Writer,
 ) int {
 	server, running := u.server(ctx)

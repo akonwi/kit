@@ -226,6 +226,13 @@ func defaultExposeOptions(httpsPort int, force, terminal bool) exposeOptions {
 	}
 }
 
+// RunExpose serves this home's server on the tailnet over httpsPort, or
+// stops with off, as `kit server expose --tailscale` does. force undoes the
+// settings with off even if the Serve handler can't be confirmed removed.
+func RunExpose(ctx context.Context, httpsPort int, force, off bool, stdout, stderr io.Writer) int {
+	return runExpose(ctx, defaultExposeOptions(httpsPort, force, stdoutIsTerminal()), off, stdout, stderr)
+}
+
 func runExpose(ctx context.Context, options exposeOptions, off bool, stdout, stderr io.Writer) int {
 	fail := func(format string, arguments ...any) int {
 		fmt.Fprintf(stderr, "kit: "+format+"\n", arguments...)

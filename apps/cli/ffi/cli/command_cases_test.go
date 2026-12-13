@@ -1034,13 +1034,13 @@ func recordingDependencies(stdin string, ran *[]string) commandDependencies {
 	return commandDependencies{
 		stdin:           input,
 		stdinIsTerminal: func() bool { return terminal },
-		interactive: func(_ context.Context, options interactiveOptions, _, _ io.Writer) int {
+		interactive: func(_ context.Context, options InteractiveOptions, _, _ io.Writer) int {
 			return record(describeRun("interactive", options))
 		},
-		print: func(_ context.Context, options printOptions, _, _ io.Writer) int {
+		print: func(_ context.Context, options PrintOptions, _, _ io.Writer) int {
 			return record(describeRun("print", options))
 		},
-		sessions: func(_ context.Context, options interactiveOptions, _, _ io.Writer) int {
+		sessions: func(_ context.Context, options InteractiveOptions, _, _ io.Writer) int {
 			return record(describeRun("sessions", options))
 		},
 		internalServer: func(_ context.Context, args []string, _ io.Writer) int {
@@ -1073,16 +1073,16 @@ func recordingDependencies(stdin string, ran *[]string) commandDependencies {
 				Off       bool
 			}{options.httpsPort, options.force, off}))
 		},
-		attach: func(_ context.Context, options interactiveOptions, server string, _, _ io.Writer) int {
+		attach: func(_ context.Context, options InteractiveOptions, server string, _, _ io.Writer) int {
 			return record(describeRun("attach", options, struct{ Server string }{server}))
 		},
-		update: func(_ context.Context, options updateOptions, _, _ io.Writer) int {
+		update: func(_ context.Context, options UpdateOptions, _, _ io.Writer) int {
 			return record(describeRun("update", options))
 		},
-		serverUpdate: func(_ context.Context, options serverUpdateOptions, _, _ io.Writer) int {
+		serverUpdate: func(_ context.Context, options ServerUpdateOptions, _, _ io.Writer) int {
 			return record(describeRun("server-update", options))
 		},
-		acp: func(_ context.Context, options acpOptions, _ io.Reader, _, _ io.Writer) int {
+		acp: func(_ context.Context, options ACPOptions, _ io.Reader, _, _ io.Writer) int {
 			return record(describeRun("acp", options))
 		},
 	}

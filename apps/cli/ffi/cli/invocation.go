@@ -38,7 +38,7 @@ const (
 type Invocation struct {
 	Kind     string
 	ExitCode int
-	options  interactiveOptions
+	options  InteractiveOptions
 	servers  []ServerChoice
 }
 
@@ -49,47 +49,70 @@ func (i Invocation) Servers() []ServerChoice { return i.servers }
 // (print, auth, server, version) run here and report their exit code; the
 // interactive commands are returned for the entry point to run.
 func Parse(ctx context.Context, args []string, stdout, stderr io.Writer) Invocation {
-	if !forwardToInstalledKit(ctx, stderr) {
+	if !ForwardToInstalledKit(ctx, stderr) {
 		return Invocation{Kind: InvocationExit, ExitCode: 1}
 	}
-	reportIgnoredHome(args, stderr)
+	ReportIgnoredHome(args, stderr)
 	invocation := Invocation{Kind: InvocationExit}
 	deps := defaultCommandDependencies()
-	deps.interactive = func(_ context.Context, options interactiveOptions, _, _ io.Writer) int {
-		invocation = Invocation{Kind: InvocationInteractive, options: options}
+	deps.interactive = func(_ context.Context, options InteractiveOptions, _, _ io.Writer) int {
+		invocation = Interactive(options)
 		return 0
 	}
-	deps.sessions = func(_ context.Context, options interactiveOptions, _, _ io.Writer) int {
-		invocation = Invocation{Kind: InvocationSessions, options: options}
+	deps.sessions = func(_ context.Context, options InteractiveOptions, _, _ io.Writer) int {
+		invocation = PickSession(options)
 		return 0
 	}
-	deps.attach = func(ctx context.Context, options interactiveOptions, server string, _, stderr io.Writer) int {
-		if server == "" {
-			choices, err := serverChoices(ctx)
-			if err != nil {
-				fmt.Fprintf(stderr, "kit: %v\n", err)
-				return 1
-			}
-			if len(choices) == 0 {
-				fmt.Fprintln(stderr, "kit: no saved servers; add one with `kit servers add NAME LOCATION`")
-				return 2
-			}
-			invocation = Invocation{Kind: InvocationServers, options: options, servers: choices}
-			return 0
-		}
-		target, err := resolveAttachTarget(ctx, server, stderr)
-		if err != nil {
-			return reportAttachError(stderr, err)
-		}
-		options.Server = target
-		invocation = Invocation{Kind: InvocationInteractive, options: options}
-		return 0
+	deps.attach = func(ctx context.Context, options InteractiveOptions, server string, _, stderr io.Writer) int {
+		invocation = AttachServer(ctx, options, server, stderr)
+		return invocation.ExitCode
 	}
 	code := executeCommand(ctx, args, stdout, stderr, deps)
 	if code != 0 || invocation.Kind == InvocationExit {
 		return Invocation{Kind: InvocationExit, ExitCode: code}
 	}
 	return invocation
+}
+
+// Interactive is an invocation that runs the terminal client with options.
+func Interactive(options InteractiveOptions) Invocation {
+	return Invocation{Kind: InvocationInteractive, options: options}
+}
+
+// PickSession is an invocation that picks a saved session, then runs the
+// terminal client attached to it with options.
+func PickSession(options InteractiveOptions) Invocation {
+	return Invocation{Kind: InvocationSessions, options: options}
+}
+
+// Exited is an invocation that already ran, or failed to, with code.
+func Exited(code int) Invocation {
+	return Invocation{Kind: InvocationExit, ExitCode: code}
+}
+
+// AttachServer is `kit attach SERVER` with options: the terminal client for
+// the server named server, or, when server is empty, a pick of the saved
+// servers. A server that can't be resolved, or no saved servers to pick
+// from, is reported to stderr and yields an InvocationExit with its code.
+func AttachServer(ctx context.Context, options InteractiveOptions, server string, stderr io.Writer) Invocation {
+	if server == "" {
+		choices, err := serverChoices(ctx)
+		if err != nil {
+			fmt.Fprintf(stderr, "kit: %v\n", err)
+			return Exited(1)
+		}
+		if len(choices) == 0 {
+			fmt.Fprintln(stderr, "kit: no saved servers; add one with `kit servers add NAME LOCATION`")
+			return Exited(2)
+		}
+		return Invocation{Kind: InvocationServers, options: options, servers: choices}
+	}
+	target, err := resolveAttachTarget(ctx, server, stderr)
+	if err != nil {
+		return Exited(reportAttachError(stderr, err))
+	}
+	options.Server = target
+	return Interactive(options)
 }
 
 // Open returns the invocation as an interactive one attached to sessionID,
@@ -330,7 +353,7 @@ func (e Environment) Prepare(ctx context.Context, invocation Invocation, stderr 
 
 // prepared assembles the terminal client's options.
 func (e Environment) prepared(
-	ctx context.Context, options interactiveOptions, cwd string,
+	ctx context.Context, options InteractiveOptions, cwd string,
 	providers map[string]bool, authenticated bool,
 	login DeviceLogin, browserLogin BrowserLogin, apiKeyLogin APIKeyLogin,
 	logout ProviderLogout,

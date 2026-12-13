@@ -16,12 +16,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type acpOptions struct {
+// ACPOptions are `kit acp`'s flags.
+type ACPOptions struct {
 	Temporary bool
 }
 
 func newACPCommand(deps commandDependencies) *cobra.Command {
-	var options acpOptions
+	var options ACPOptions
 	command := &cobra.Command{
 		Use:   "acp",
 		Short: "Serve the Agent Client Protocol on stdin and stdout",
@@ -38,8 +39,8 @@ func newACPCommand(deps commandDependencies) *cobra.Command {
 	return command
 }
 
-// runACP serves ACP on stdin and stdout against this home's server.
-func runACP(ctx context.Context, options acpOptions, stdin io.Reader, stdout, stderr io.Writer) int {
+// RunACP serves ACP on stdin and stdout against this home's server.
+func RunACP(ctx context.Context, options ACPOptions, stdin io.Reader, stdout, stderr io.Writer) int {
 	out := stdout
 	if file, ok := stdout.(*os.File); ok && file == os.Stdout {
 		protocolOut, err := reserveStdout()
@@ -82,7 +83,7 @@ func runACP(ctx context.Context, options acpOptions, stdin io.Reader, stdout, st
 
 // serveACP runs one ACP connection and reports its exit code.
 func serveACP(
-	ctx context.Context, options acpOptions, stdin io.Reader, stdout, stderr io.Writer,
+	ctx context.Context, options ACPOptions, stdin io.Reader, stdout, stderr io.Writer,
 	connect func(context.Context) (acp.Backend, error),
 ) int {
 	logger := slog.New(slog.NewTextHandler(stderr, nil)).With("component", "kit acp")

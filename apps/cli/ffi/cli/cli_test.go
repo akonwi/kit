@@ -229,7 +229,7 @@ Use "kit [command] --help" for more information about a command.
 
 func TestPrintHelpIsExactAndDoesNotRunPrint(t *testing.T) {
 	t.Parallel()
-	deps := commandDependencies{print: func(context.Context, printOptions, io.Writer, io.Writer) int {
+	deps := commandDependencies{print: func(context.Context, PrintOptions, io.Writer, io.Writer) int {
 		t.Fatal("print ran while rendering help")
 		return 1
 	}}
@@ -266,10 +266,10 @@ Flags:
 
 func TestPrintCommandBuildsPromptFromStdinAndPositionals(t *testing.T) {
 	t.Parallel()
-	var captured printOptions
+	var captured PrintOptions
 	deps := commandDependencies{
 		stdin: strings.NewReader("piped context"), stdinIsTerminal: func() bool { return false },
-		print: func(_ context.Context, options printOptions, _, _ io.Writer) int {
+		print: func(_ context.Context, options PrintOptions, _, _ io.Writer) int {
 			captured = options
 			return 0
 		},
@@ -286,8 +286,8 @@ func TestPrintCommandBuildsPromptFromStdinAndPositionals(t *testing.T) {
 
 func TestInteractiveCommandsProjectValidatedOptions(t *testing.T) {
 	t.Parallel()
-	var captured []interactiveOptions
-	deps := commandDependencies{interactive: func(_ context.Context, options interactiveOptions, _, _ io.Writer) int {
+	var captured []InteractiveOptions
+	deps := commandDependencies{interactive: func(_ context.Context, options InteractiveOptions, _, _ io.Writer) int {
 		captured = append(captured, options)
 		return 0
 	}}
@@ -311,10 +311,10 @@ func TestInteractiveCommandsProjectValidatedOptions(t *testing.T) {
 
 func TestPrintCommandAcceptsItsOptionsBeforeSubcommand(t *testing.T) {
 	t.Parallel()
-	var captured printOptions
+	var captured PrintOptions
 	deps := commandDependencies{
 		stdinIsTerminal: func() bool { return true },
-		print: func(_ context.Context, options printOptions, _, _ io.Writer) int {
+		print: func(_ context.Context, options PrintOptions, _, _ io.Writer) int {
 			captured = options
 			return 0
 		},
@@ -333,7 +333,7 @@ func TestPrintCommandRejectsOversizedPipedInput(t *testing.T) {
 	called := false
 	deps := commandDependencies{
 		stdin: strings.NewReader(strings.Repeat("x", maxPrintPromptBytes+1)), stdinIsTerminal: func() bool { return false },
-		print: func(context.Context, printOptions, io.Writer, io.Writer) int {
+		print: func(context.Context, PrintOptions, io.Writer, io.Writer) int {
 			called = true
 			return 0
 		},
@@ -352,7 +352,7 @@ func TestPrintCommandAcceptsOptionLikePromptAfterSeparator(t *testing.T) {
 	var prompt string
 	deps := commandDependencies{
 		stdinIsTerminal: func() bool { return true },
-		print: func(_ context.Context, options printOptions, _, _ io.Writer) int {
+		print: func(_ context.Context, options PrintOptions, _, _ io.Writer) int {
 			prompt = options.Prompt
 			return 0
 		},
@@ -371,11 +371,11 @@ func TestCommandSelectionValidationPrecedesExecution(t *testing.T) {
 	called := false
 	deps := commandDependencies{
 		stdinIsTerminal: func() bool { return true },
-		interactive: func(context.Context, interactiveOptions, io.Writer, io.Writer) int {
+		interactive: func(context.Context, InteractiveOptions, io.Writer, io.Writer) int {
 			called = true
 			return 0
 		},
-		print: func(context.Context, printOptions, io.Writer, io.Writer) int {
+		print: func(context.Context, PrintOptions, io.Writer, io.Writer) int {
 			called = true
 			return 0
 		},
@@ -406,7 +406,7 @@ func TestCanceledRuntimeFailureUsesInterruptExitCode(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	deps := commandDependencies{interactive: func(context.Context, interactiveOptions, io.Writer, io.Writer) int { return 1 }}
+	deps := commandDependencies{interactive: func(context.Context, InteractiveOptions, io.Writer, io.Writer) int { return 1 }}
 	var stdout, stderr bytes.Buffer
 	if code := executeCommand(ctx, nil, &stdout, &stderr, deps); code != 130 {
 		t.Fatalf("canceled exit = %d, stderr = %q", code, stderr.String())
@@ -417,7 +417,7 @@ func TestDeadlineRuntimeFailureIsNotReportedAsSignal(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	defer cancel()
-	deps := commandDependencies{interactive: func(context.Context, interactiveOptions, io.Writer, io.Writer) int { return 1 }}
+	deps := commandDependencies{interactive: func(context.Context, InteractiveOptions, io.Writer, io.Writer) int { return 1 }}
 	var stdout, stderr bytes.Buffer
 	if code := executeCommand(ctx, nil, &stdout, &stderr, deps); code != 1 {
 		t.Fatalf("deadline exit = %d, stderr = %q", code, stderr.String())
@@ -427,7 +427,7 @@ func TestDeadlineRuntimeFailureIsNotReportedAsSignal(t *testing.T) {
 func TestThreadsAliasRunsSessionPicker(t *testing.T) {
 	t.Parallel()
 	called := false
-	deps := commandDependencies{sessions: func(context.Context, interactiveOptions, io.Writer, io.Writer) int {
+	deps := commandDependencies{sessions: func(context.Context, InteractiveOptions, io.Writer, io.Writer) int {
 		called = true
 		return 0
 	}}
@@ -544,7 +544,7 @@ func TestServerStartAndRestartForwardListen(t *testing.T) {
 func TestServerCommandRejectsUnreachableListenAddress(t *testing.T) {
 	t.Setenv("KIT_HOME", t.TempDir())
 	var stdout, stderr bytes.Buffer
-	if code := runServerCommand(context.Background(), []string{"start", "--listen", "192.168.1.10:7777"}, &stdout, &stderr); code != 2 {
+	if code := RunServer(context.Background(), []string{"start", "--listen", "192.168.1.10:7777"}, &stdout, &stderr); code != 2 {
 		t.Fatalf("exit = %d, want 2; stderr = %q", code, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), "loopback address or 0.0.0.0/::") {

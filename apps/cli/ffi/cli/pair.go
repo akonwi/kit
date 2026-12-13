@@ -52,6 +52,12 @@ func validServedURL(value string) (string, error) {
 // runPair prints pairing links for server: this home's server when it is
 // empty or LocalName, otherwise a saved name, URL, or Kit home path. Links use
 // every URL known to reach the server, and the extra URLs.
+// RunPair prints pairing links for server, "" for this home's, and for each
+// of urls, as `kit pair` and `kit server pair` do.
+func RunPair(ctx context.Context, server string, urls []string, stdout, stderr io.Writer) int {
+	return runPair(ctx, server, urls, stdout, stderr, stdoutIsTerminal())
+}
+
 func runPair(ctx context.Context, server string, extraURLs []string, stdout, stderr io.Writer, terminal bool) int {
 	served := make([]string, 0, len(extraURLs))
 	for _, value := range extraURLs {
@@ -205,7 +211,9 @@ func renderQR(text string) (string, error) {
 	return builder.String(), nil
 }
 
-func runServerDevices(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+// RunDevices runs `kit server devices` with args after `devices`: list, or
+// revoke and a device.
+func RunDevices(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	client, _, err := connectOwnServer(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "kit: %v\n", err)

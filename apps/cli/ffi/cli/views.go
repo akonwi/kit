@@ -31,7 +31,7 @@ func bindViewFlags(command *cobra.Command, view *View) {
 }
 
 // validateView checks the flags of a single-view client.
-func validateView(view View, options interactiveOptions) error {
+func validateView(view View, options InteractiveOptions) error {
 	if view.Kind == "" {
 		for flag, set := range map[string]bool{
 			"path": view.Path != "", "line": view.Line != 0, "conversation": view.Conversation != "", "annotation": view.Annotation != 0, "view-id": view.ID != "",
