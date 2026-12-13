@@ -121,6 +121,14 @@ channel and resolves `~/.kit` exactly as it always has; `--define channel=NAME`
 is the only thing that binds a build to an isolated
 `~/.local/state/kit/NAME/home` (ADR 0047).
 
+## Command cases
+
+`commandCases` in `ffi/cli/command_cases_test.go` records what the command
+line does with a list of arguments: the exit code, stdout, stderr, and the
+command it chose with its options. As commands move into Ard
+([ADR 0088](../../docs/adrs/0088-move-the-command-line-into-ard.md)), their
+cases move unchanged to the Ard tests.
+
 ## Find fixtures
 
 `tui/textfind.ard` is the find matcher the Apple clients' `TextFind` agrees
