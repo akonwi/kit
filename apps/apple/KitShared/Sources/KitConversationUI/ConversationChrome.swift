@@ -23,7 +23,7 @@ public struct ConversationChrome: Sendable {
     /// The asset catalog's icons and SwiftUI's scroll view.
     public static let system = ConversationChrome(
         icon: { $0.image },
-        horizontalScroll: { AnyView(ScrollView(.horizontal) { $0 }) })
+        horizontalScroll: { content in AnyView(ScrollView(.horizontal) { content }) })
 }
 
 extension EnvironmentValues {
