@@ -11,7 +11,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"reflect"
 	"slices"
 	"sort"
@@ -22,71 +21,7 @@ import (
 	"github.com/akonwi/kit/internal/serverbundle"
 	"github.com/akonwi/kit/internal/serverstatus"
 	"github.com/akonwi/kit/internal/serverupdate"
-	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 )
-
-func serverSubcommand(t *testing.T, name string) *cobra.Command {
-	t.Helper()
-	command, _, err := newRootCommand(commandDependencies{}).Find([]string{"server", name})
-	if err != nil || command.Name() != name {
-		t.Fatalf("kit server %s: %v", name, err)
-	}
-	return command
-}
-
-func flagNames(command *cobra.Command) []string {
-	var names []string
-	command.Flags().VisitAll(func(flag *pflag.Flag) {
-		if flag.Name != "help" {
-			names = append(names, flag.Name+":"+flag.Value.Type())
-		}
-	})
-	sort.Strings(names)
-	return names
-}
-
-func TestTheServerCommandsKitForMacRunsKeepTheirFlags(t *testing.T) {
-	for name, want := range map[string][]string{
-		"status":  {"json:bool"},
-		"start":   {"listen:string"},
-		"restart": {"if-idle:bool", "listen:string", "pid:int"},
-		"update":  {"beta:bool", "check:bool", "json:bool", "protocol:int"},
-	} {
-		got := flagNames(serverSubcommand(t, name))
-		for _, flag := range want {
-			if !slices.Contains(got, flag) {
-				t.Errorf("kit server %s flags = %q; Kit for Mac needs %s", name, got, flag)
-			}
-		}
-	}
-}
-
-func TestServerUpdateProjectsItsFlags(t *testing.T) {
-	var captured []ServerUpdateOptions
-	deps := commandDependencies{serverUpdate: func(_ context.Context, options ServerUpdateOptions, _, _ io.Writer) int {
-		captured = append(captured, options)
-		return 0
-	}}
-	for _, arguments := range [][]string{
-		{"server", "update"},
-		{"server", "update", "--json", "--protocol", "53", "--beta"},
-		{"server", "update", "--check"},
-	} {
-		var stdout, stderr bytes.Buffer
-		if code := executeCommand(context.Background(), arguments, &stdout, &stderr, deps); code != 0 {
-			t.Fatalf("%q exit %d, stderr %q", arguments, code, stderr.String())
-		}
-	}
-	want := []ServerUpdateOptions{{}, {JSON: true, Protocol: 53, Beta: true}, {Check: true}}
-	if !slices.Equal(captured, want) {
-		t.Fatalf("options = %+v, want %+v", captured, want)
-	}
-	var stdout, stderr bytes.Buffer
-	if code := executeCommand(context.Background(), []string{"server", "update", "--protocol", "0"}, &stdout, &stderr, deps); code != 2 {
-		t.Fatalf("--protocol 0 exit %d", code)
-	}
-}
 
 // jsonKeys returns the keys of a JSON object.
 func jsonKeys(t *testing.T, data []byte) []string {

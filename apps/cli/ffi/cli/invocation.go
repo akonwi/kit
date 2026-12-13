@@ -33,8 +33,8 @@ const (
 	InvocationServers = "servers"
 )
 
-// Invocation is a parsed command line. Headless commands run during Parse;
-// interactive ones are left to the entry point.
+// Invocation is a parsed command line. Headless commands run while the
+// command line parses it; interactive ones are left to the entry point.
 type Invocation struct {
 	Kind     string
 	ExitCode int
@@ -44,35 +44,6 @@ type Invocation struct {
 
 // Servers lists the servers an InvocationServers picks from.
 func (i Invocation) Servers() []ServerChoice { return i.servers }
-
-// Parse runs Kit's command tree. Help, usage errors, and headless commands
-// (print, auth, server, version) run here and report their exit code; the
-// interactive commands are returned for the entry point to run.
-func Parse(ctx context.Context, args []string, stdout, stderr io.Writer) Invocation {
-	if !ForwardToInstalledKit(ctx, stderr) {
-		return Invocation{Kind: InvocationExit, ExitCode: 1}
-	}
-	ReportIgnoredHome(args, stderr)
-	invocation := Invocation{Kind: InvocationExit}
-	deps := defaultCommandDependencies()
-	deps.interactive = func(_ context.Context, options InteractiveOptions, _, _ io.Writer) int {
-		invocation = Interactive(options)
-		return 0
-	}
-	deps.sessions = func(_ context.Context, options InteractiveOptions, _, _ io.Writer) int {
-		invocation = PickSession(options)
-		return 0
-	}
-	deps.attach = func(ctx context.Context, options InteractiveOptions, server string, _, stderr io.Writer) int {
-		invocation = AttachServer(ctx, options, server, stderr)
-		return invocation.ExitCode
-	}
-	code := executeCommand(ctx, args, stdout, stderr, deps)
-	if code != 0 || invocation.Kind == InvocationExit {
-		return Invocation{Kind: InvocationExit, ExitCode: code}
-	}
-	return invocation
-}
 
 // Interactive is an invocation that runs the terminal client with options.
 func Interactive(options InteractiveOptions) Invocation {

@@ -70,14 +70,14 @@ func TestURLServersPairAttachAndRecoverFromRevocation(t *testing.T) {
 	// Attach by name and by URL; the server shares this machine, so the
 	// shell directory applies, and it has no providers, so attaching stops
 	// before the TUI with how to log in.
-	var out, errs bytes.Buffer
+	var errs bytes.Buffer
 	for _, argument := range []string{"vps", serverURL + "/"} {
-		invocation := Parse(context.Background(), []string{"attach", argument, "--cwd", t.TempDir()}, &out, &errs)
+		invocation := AttachServer(context.Background(), InteractiveOptions{CWD: t.TempDir()}, argument, &errs)
 		if invocation.Kind != InvocationInteractive || invocation.options.Server != (attachTarget{Name: "vps", URL: serverURL}) {
 			t.Fatalf("attach %s = %+v, stderr %q", argument, invocation, errs.String())
 		}
 	}
-	invocation := Parse(context.Background(), []string{"attach", "vps", "--cwd", t.TempDir()}, &out, &errs)
+	invocation := AttachServer(context.Background(), InteractiveOptions{CWD: t.TempDir()}, "vps", &errs)
 	environment := OpenEnvironment(context.Background(), invocation, &errs)
 	if environment.ExitCode != 0 {
 		t.Fatalf("open environment: %s", errs.String())
@@ -119,7 +119,7 @@ func TestURLServersPairAttachAndRecoverFromRevocation(t *testing.T) {
 		t.Fatalf("attach revoked: exit %d, stderr %q", environment.ExitCode, errs.String())
 	}
 	errs.Reset()
-	repaired := Parse(context.Background(), []string{"attach", pairingLink(t, serverHome), "--cwd", t.TempDir()}, &out, &errs)
+	repaired := AttachServer(context.Background(), InteractiveOptions{CWD: t.TempDir()}, pairingLink(t, serverHome), &errs)
 	if repaired.Kind != InvocationInteractive || repaired.options.Server.Name != "vps" {
 		t.Fatalf("attach link = %+v, stderr %q", repaired, errs.String())
 	}
@@ -159,13 +159,13 @@ func TestAFailedPairingWarnsAboutPlainHTTPAndSavesNothing(t *testing.T) {
 
 func TestAttachingAnUnsavedURLOrLinkExplainsHowToSaveIt(t *testing.T) {
 	isolatedHome(t)
-	var out, errs bytes.Buffer
+	var errs bytes.Buffer
 	for argument, want := range map[string]string{
 		"https://kit.example.ts.net":                                 "kit: no saved server is at https://kit.example.ts.net; pair with a link from `kit server pair` on that server and save it with `kit servers add NAME LINK`\n",
 		"https://kit.example.ts.net/pair#" + strings.Repeat("a", 26): "kit: no saved server is at https://kit.example.ts.net; save it under a name with `kit servers add NAME LINK`\n",
 	} {
 		errs.Reset()
-		invocation := Parse(context.Background(), []string{"attach", argument}, &out, &errs)
+		invocation := AttachServer(context.Background(), InteractiveOptions{}, argument, &errs)
 		if invocation.Kind != InvocationExit || invocation.ExitCode != 2 || errs.String() != want {
 			t.Errorf("attach %s: %+v, stderr %q", argument, invocation, errs.String())
 		}
@@ -263,8 +263,8 @@ func TestRepairingRevokesTheReplacedDevice(t *testing.T) {
 	if code, _, stderr := runServers(t, "add", "vps", pairingLink(t, serverHome)); code != 0 {
 		t.Fatalf("add: %s", stderr)
 	}
-	var out, errs bytes.Buffer
-	repaired := Parse(context.Background(), []string{"attach", pairingLink(t, serverHome), "--cwd", t.TempDir()}, &out, &errs)
+	var errs bytes.Buffer
+	repaired := AttachServer(context.Background(), InteractiveOptions{CWD: t.TempDir()}, pairingLink(t, serverHome), &errs)
 	if repaired.Kind != InvocationInteractive {
 		t.Fatalf("attach link = %+v, stderr %q", repaired, errs.String())
 	}

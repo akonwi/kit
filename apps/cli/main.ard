@@ -4,6 +4,7 @@ use ard/build
 use go:context
 use go:github.com/akonwi/kit/internal/version
 use kit/cancellation
+use kit/command_line
 use go:kit/ffi/cli
 use go:kit/ffi/updatebridge
 use kit/tui
@@ -41,7 +42,7 @@ fn main() {
   signal::Notify(signals.sender(), os::Interrupt, syscall::SIGTERM)
   defer signal::Stop(signals.sender())
   // Records the signal number for the exit-code correction below. The send
-  // happens before cancellation, so it is visible once `cli::Run` returns;
+  // happens before cancellation, so it is visible once the command returns;
   // the buffered channel stands in for Go's atomic.
   let received = Chan::new<Int>(1)
   async::start(fn() {
@@ -58,7 +59,7 @@ fn main() {
   })
 
   let args = os::Args.slice(start: 1).expect("process arguments").to_list()
-  let invocation = cli::Parse(lifetime.context, args, os::Stdout, os::Stderr)
+  let invocation = command_line::parse(lifetime.context, args, os::Stdout, os::Stderr)
   mut exit_code = match invocation.Kind == cli::InvocationExit {
     true => invocation.ExitCode,
     false => interactive(lifetime.context, invocation),

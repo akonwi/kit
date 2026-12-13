@@ -13,64 +13,6 @@ import (
 	"github.com/akonwi/kit/internal/version"
 )
 
-func TestKitAndAttachParseAView(t *testing.T) {
-	isolatedHome(t)
-	serverHome := t.TempDir()
-	var stdout, stderr bytes.Buffer
-	for _, test := range []struct {
-		args []string
-		want View
-	}{
-		{args: []string{"--view", "diff"}, want: View{Kind: ViewDiff}},
-		{args: []string{"--view", "diff", "--annotation", "7"}, want: View{Kind: ViewDiff, Annotation: 7}},
-		{args: []string{"--view", "file", "--path", "internal/x.go", "--line", "40"}, want: View{Kind: ViewFile, Path: "internal/x.go", Line: 40}},
-		{args: []string{"--view", "host-file", "--path", "~/notes.md"}, want: View{Kind: ViewHostFile, Path: "~/notes.md"}},
-		{args: []string{"--view", "host-file", "--path", "/var/log/kit.log", "--annotation", "4"}, want: View{Kind: ViewHostFile, Path: "/var/log/kit.log", Annotation: 4}},
-		{args: []string{"--view", "subagent", "--conversation", "conversation_1"}, want: View{Kind: ViewSubagent, Conversation: "conversation_1"}},
-		{args: []string{"--view", "scratchpad"}, want: View{Kind: ViewScratchpad}},
-		{args: []string{"--view", "diff", "--view-id", testViewID}, want: View{Kind: ViewDiff, ID: testViewID}},
-	} {
-		for _, prefix := range [][]string{{"--session", "session_1"}, {"attach", serverHome, "--session", "session_1"}} {
-			args := append(append([]string{}, prefix...), test.args...)
-			invocation := Parse(context.Background(), args, &stdout, &stderr)
-			if invocation.Kind != InvocationInteractive || invocation.options.View != test.want {
-				t.Errorf("Parse(%q) = %s %+v, want %+v; stderr = %q", args, invocation.Kind, invocation.options.View, test.want, stderr.String())
-			}
-		}
-	}
-}
-
-func TestAttachRejectsInvalidViews(t *testing.T) {
-	isolatedHome(t)
-	serverHome := t.TempDir()
-	for _, test := range []struct {
-		args   []string
-		stderr string
-	}{
-		{args: []string{"--session", "s", "--view", "transcript"}, stderr: "--view must be diff, file, host-file, subagent, or scratchpad"},
-		{args: []string{"--view", "diff"}, stderr: "--view requires --session"},
-		{args: []string{"--session", "s", "--path", "x.go"}, stderr: "--path requires --view"},
-		{args: []string{"--session", "s", "--view", "file"}, stderr: "--view file requires --path"},
-		{args: []string{"--session", "s", "--view", "diff", "--path", "x.go"}, stderr: "--path is only valid with --view file or host-file"},
-		{args: []string{"--session", "s", "--view", "scratchpad", "--line", "3"}, stderr: "--line is only valid with --view file or host-file"},
-		{args: []string{"--session", "s", "--view", "file", "--path", "x.go", "--line", "-1"}, stderr: "--line must not be negative"},
-		{args: []string{"--session", "s", "--view", "subagent"}, stderr: "--view subagent requires --conversation"},
-		{args: []string{"--session", "s", "--view", "diff", "--conversation", "c"}, stderr: "--conversation is only valid with --view subagent"},
-		{args: []string{"--session", "s", "--view", "scratchpad", "--annotation", "1"}, stderr: "--annotation is only valid with --view diff, file, or host-file"},
-		{args: []string{"--session", "s", "--view-id", testViewID}, stderr: "--view-id requires --view"},
-		{args: []string{"--session", "s", "--view", "diff", "--view-id", "view_1"}, stderr: "--view-id must be view_ and 32 lowercase hex digits"},
-	} {
-		for _, prefix := range [][]string{nil, {"attach", serverHome}} {
-			var stdout, stderr bytes.Buffer
-			args := append(append([]string{}, prefix...), test.args...)
-			invocation := Parse(context.Background(), args, &stdout, &stderr)
-			if invocation.Kind != InvocationExit || invocation.ExitCode != 2 || !strings.Contains(stderr.String(), test.stderr) {
-				t.Errorf("Parse(%q) = %s %d, stderr = %q; want usage error %q", args, invocation.Kind, invocation.ExitCode, stderr.String(), test.stderr)
-			}
-		}
-	}
-}
-
 var testViewID = "view_" + strings.Repeat("0a", 16)
 
 func TestViewCommandAttachesWithoutStartingAServer(t *testing.T) {
@@ -123,20 +65,23 @@ func TestAChannelBuildsViewNamesItsHomeInKITDEVHOME(t *testing.T) {
 
 func TestAViewOfThisHomesServerNeverStartsIt(t *testing.T) {
 	home := isolatedHome(t)
-	for _, args := range [][]string{
-		{"--session", "session_1", "--view", "diff"},
-		{"attach", "local", "--session", "session_1", "--view", "diff"},
-	} {
-		var stdout, stderr bytes.Buffer
-		invocation := Parse(context.Background(), args, &stdout, &stderr)
+	options := InteractiveOptions{SessionID: "session_1", View: View{Kind: ViewDiff}}
+	for _, server := range []string{"", "local"} {
+		// `kit --session session_1 --view diff`, then the same view through
+		// `kit attach local`.
+		var stderr bytes.Buffer
+		invocation := Interactive(options)
+		if server != "" {
+			invocation = AttachServer(context.Background(), options, server, &stderr)
+		}
 		environment := OpenEnvironment(context.Background(), invocation, &stderr)
 		environment.Close()
 		want := "kit: server \"local\" is not running; start it with `KIT_HOME=" + home + " kit server start`\n"
 		if environment.ExitCode != 1 || stderr.String() != want {
-			t.Fatalf("%q: exit = %d, stderr = %q, want %q", args, environment.ExitCode, stderr.String(), want)
+			t.Fatalf("server %q: exit = %d, stderr = %q, want %q", server, environment.ExitCode, stderr.String(), want)
 		}
 		if _, err := os.Stat(filepath.Join(home, "run")); !os.IsNotExist(err) {
-			t.Fatalf("%q: the home's run directory exists (%v); a view started its server", args, err)
+			t.Fatalf("server %q: the home's run directory exists (%v); a view started its server", server, err)
 		}
 	}
 }

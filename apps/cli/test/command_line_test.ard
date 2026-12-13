@@ -1,0 +1,672 @@
+use ard/testing
+
+use go:bytes
+use go:context
+use go:encoding/json
+use go:github.com/akonwi/kit/internal/version
+use go:github.com/spf13/cobra
+use go:github.com/spf13/pflag
+use go:io
+use kit/command_line
+use go:kit/ffi/cli
+use go:os
+use go:path/filepath
+use go:sort
+use go:strconv
+use go:strings
+use go:time
+
+// Kit's command line as recorded in testdata/command_cases.json (ADR 0088):
+// for a list of arguments, the exit code, the bytes written to stdout and
+// stderr, and which command ran with which options. The cases were recorded
+// against the Go command line and moved here unchanged, so the command tree
+// built in Ard prints the same bytes.
+//
+// stdin, when not empty, is piped; otherwise stdin is a terminal. Each ran
+// line names a command and its options that are not zero, in the order Go
+// declares them, with strings quoted as Go quotes them. A generated session
+// ID reads <generated>.
+
+let cases_path = "testdata/command_cases.json"
+
+struct Case {
+  args: [Str],
+  stdin: Str,
+  exit: Int,
+  ran: [Str],
+  stdout: Str,
+  stderr: Str,
+}
+
+fn load_cases() [Case]!Str {
+  let data = try os::ReadFile(cases_path) -> failure { Result::err("read {cases_path}: {failure}") }
+  let cases = &mut List::new<Case>()
+  try json::Unmarshal(data, cases) -> failure { Result::err("decode {cases_path}: {failure}") }
+  Result::ok(cases.*)
+}
+
+// A ran line: the command and the options that are not zero.
+fn describe(command: Str, fields: [[Str]]) Str {
+  let parts = &mut List::new<Str>()
+  parts.push(command)
+  for group in fields {
+    for field in group {
+      parts.push(field)
+    }
+  }
+  strings::Join(parts.*, " ")
+}
+
+fn text(name: Str, value: Str) [Str] {
+  match value == "" {
+    true => [],
+    false => ["{name}={strconv::Quote(value)}"],
+  }
+}
+
+fn flag(name: Str, value: Bool) [Str] {
+  match value {
+    true => ["{name}=true"],
+    false => [],
+  }
+}
+
+fn number(name: Str, value: Int) [Str] {
+  match value == 0 {
+    true => [],
+    false => ["{name}={value}"],
+  }
+}
+
+fn texts(name: Str, values: [Str]) [Str] {
+  let quoted = &mut List::new<Str>()
+  for value in values {
+    quoted.push(strconv::Quote(value))
+  }
+  match values.size() == 0 {
+    true => [],
+    false => ["{name}=[{strings::Join(quoted.*, ",")}]"],
+  }
+}
+
+fn interactive_fields(options: cli::InteractiveOptions) [[Str]] {
+  let generated = match options.NewSessionID == "" {
+    true => "",
+    false => "<generated>",
+  }
+  let annotation: [Str] = match options.View.Annotation == Uint64::from(0) {
+    true => [],
+    false => ["View.Annotation={options.View.Annotation}"],
+  }
+  [
+    text("SessionID", options.SessionID),
+    text("NewSessionID", generated),
+    flag("Temporary", options.Temporary),
+    text("CWD", options.CWD),
+    text("Name", options.Name),
+    text("Model", options.Model),
+    text("Thinking", options.Thinking),
+    text("View.Kind", options.View.Kind),
+    text("View.Path", options.View.Path),
+    number("View.Line", options.View.Line),
+    text("View.Conversation", options.View.Conversation),
+    annotation,
+    text("View.ID", options.View.ID),
+  ]
+}
+
+// Runners that run nothing: each records its command and options in ran,
+// and exits with code.
+fn recording_with(stdin: Str, ran: &mut [Str], code: Int) command_line::Runners {
+  let record = fn(line: Str) Int {
+    ran.push(line)
+    code
+  }
+  command_line::Runners{
+    stdin: strings::NewReader(stdin),
+    stdin_is_terminal: fn() Bool {
+      stdin == ""
+    },
+    interactive: fn(ctx: context::Context, options: cli::InteractiveOptions, stdout: io::Writer, stderr: io::Writer) Int {
+      record(describe("interactive", interactive_fields(options)))
+    },
+    print: fn(ctx: context::Context, options: cli::PrintOptions, stdout: io::Writer, stderr: io::Writer) Int {
+      record(
+        describe(
+          "print",
+          [
+            text("CWD", options.CWD),
+            text("Name", options.Name),
+            text("Model", options.Model),
+            text("ThinkingLevel", options.ThinkingLevel),
+            text("SessionID", options.SessionID),
+            flag("NewSession", options.NewSession),
+            flag("Temporary", options.Temporary),
+            text("Prompt", options.Prompt),
+          ],
+        ),
+      )
+    },
+    sessions: fn(ctx: context::Context, options: cli::InteractiveOptions, stdout: io::Writer, stderr: io::Writer) Int {
+      record(describe("sessions", interactive_fields(options)))
+    },
+    internal_server: fn(ctx: context::Context, args: [Str], stderr: io::Writer) Int {
+      record(describe("internal-server", [texts("Args", args)]))
+    },
+    auth: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+      record(describe("auth", [texts("Args", args)]))
+    },
+    server: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+      record(describe("server", [texts("Args", args)]))
+    },
+    servers: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+      record(describe("servers", [texts("Args", args)]))
+    },
+    pair: fn(ctx: context::Context, server: Str, urls: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+      record(describe("pair", [text("Server", server), texts("URLs", urls)]))
+    },
+    devices: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+      record(describe("devices", [texts("Args", args)]))
+    },
+    expose: fn(ctx: context::Context, expose: command_line::Expose, stdout: io::Writer, stderr: io::Writer) Int {
+      // Whether stdout is a terminal comes from the process, not the
+      // arguments, so it isn't recorded.
+      record(
+        describe(
+          "expose",
+          [
+            number("HTTPSPort", expose.https_port),
+            flag("Force", expose.force),
+            flag("Off", expose.off),
+          ],
+        ),
+      )
+    },
+    attach: fn(
+      ctx: context::Context,
+      options: cli::InteractiveOptions,
+      server: Str,
+      stdout: io::Writer,
+      stderr: io::Writer,
+    ) Int {
+      let fields = &mut List::new<[Str]>()
+      for group in interactive_fields(options) {
+        fields.push(group)
+      }
+      fields.push(text("Server", server))
+      record(describe("attach", fields.*))
+    },
+    update: fn(ctx: context::Context, options: cli::UpdateOptions, stdout: io::Writer, stderr: io::Writer) Int {
+      record(describe("update", [flag("Yes", options.Yes)]))
+    },
+    server_update: fn(ctx: context::Context, options: cli::ServerUpdateOptions, stdout: io::Writer, stderr: io::Writer) Int {
+      record(
+        describe(
+          "server-update",
+          [
+            flag("Check", options.Check),
+            flag("Beta", options.Beta),
+            number("Protocol", options.Protocol),
+            flag("JSON", options.JSON),
+          ],
+        ),
+      )
+    },
+    acp: fn(
+      ctx: context::Context,
+      options: cli::ACPOptions,
+      stdin: io::Reader,
+      stdout: io::Writer,
+      stderr: io::Writer,
+    ) Int {
+      record(describe("acp", [flag("Temporary", options.Temporary)]))
+    },
+  }
+}
+
+fn recording(stdin: Str, ran: &mut [Str]) command_line::Runners {
+  recording_with(stdin, ran, 0)
+}
+
+// What the command line does with args, with stdin piped when not empty.
+fn run(ctx: context::Context, args: [Str], stdin: Str, code: Int) Case {
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let ran = &mut List::new<Str>()
+  let exit = command_line::execute(ctx, args, stdout, stderr, recording_with(stdin, ran, code))
+  Case{
+    args: args,
+    stdin: stdin,
+    exit: exit,
+    ran: ran.*,
+    stdout: stdout.String(),
+    stderr: stderr.String(),
+  }
+}
+
+fn shown(result: Case) Str {
+  "exit {result.exit}, ran [{strings::Join(result.ran, "; ")}]\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+}
+
+fn same(got: Case, want: Case) Bool {
+  got.exit == want.exit and strings::Join(got.ran, "\n") == strings::Join(want.ran, "\n") and got.ran.size() == want.ran.size() and got.stdout == want.stdout and got.stderr == want.stderr
+}
+
+test fn the_command_line_prints_the_recorded_bytes() Void!Str {
+  let cases = try load_cases()
+  try testing::assert(cases.size() > 0, "{cases_path} has no cases")
+  let failures = &mut List::new<Str>()
+  for want in cases {
+    let got = run(context::Background(), want.args, want.stdin, 0)
+    if not same(got, want) {
+      failures.push(
+        "kit {strconv::Quote(strings::Join(want.args, " "))}:\ngot  {shown(got)}\nwant {shown(want)}",
+      )
+    }
+  }
+  testing::assert(
+    failures.size() == 0,
+    "{failures.size()} of {cases.size()} cases differ:\n{strings::Join(failures.*, "\n\n")}",
+  )
+}
+
+// Every visible command's help is a case, so the cases cover the whole tree.
+test fn every_command_has_a_help_case() Void!Str {
+  let cases = try load_cases()
+  let recorded = &mut List::new<Str>()
+  for recorded_case in cases {
+    recorded.push(strings::Join(recorded_case.args, " "))
+  }
+  let missing = &mut List::new<Str>()
+  let ran = &mut List::new<Str>()
+  visit(command_line::tree(recording("", ran)), [], recorded.*, missing)
+  testing::assert(
+    missing.size() == 0,
+    "commands without a help case:\n{strings::Join(missing.*, "\n")}",
+  )
+}
+
+fn visit(command: &mut cobra::Command, path: [Str], recorded: [Str], missing: &mut [Str]) {
+  if not command.Hidden {
+    let help = strings::TrimSpace(strings::Join(path, " ") + " --help")
+    mut found = false
+    for args in recorded {
+      if args == help {
+        found = true
+      }
+    }
+    if not found {
+      missing.push(help)
+    }
+    for child in command.Commands() {
+      let child_path = &mut List::new<Str>()
+      for part in path {
+        child_path.push(part)
+      }
+      child_path.push(child.Name())
+      visit(child, child_path.*, recorded, missing)
+    }
+  }
+}
+
+test fn a_canceled_command_exits_as_interrupted() Void!Str {
+  let ctx, cancel = context::WithCancel(context::Background())
+  cancel()
+  let got = run(ctx, [], "", 1)
+  testing::assert(got.exit == 130, shown(got))
+}
+
+test fn a_command_past_its_deadline_keeps_its_exit() Void!Str {
+  let ctx, cancel = context::WithDeadline(context::Background(), time::Now().Add(-time::Second))
+  defer cancel()
+  let got = run(ctx, [], "", 1)
+  testing::assert(got.exit == 1, shown(got))
+}
+
+test fn print_refuses_piped_input_past_its_limit() Void!Str {
+  let got = run(context::Background(), ["print"], strings::Repeat("x", 131073), 0)
+  testing::assert(
+    got.exit == 2 and got.ran.size() == 0 and got.stderr == "kit: print input exceeds 128 KiB\n",
+    shown(got),
+  )
+}
+
+test fn auth_refuses_what_it_cant_do() Void!Str {
+  for args in [["auth", "login"], ["auth", "login", "anthropic"], ["auth", "logout"], ["auth", "unknown"]] {
+    let got = run(context::Background(), args, "", 0)
+    try testing::assert(got.exit == 2 and got.ran.size() == 0, "{strings::Join(args, " ")}: {shown(got)}")
+  }
+  let got = run(context::Background(), ["auth", "login", "anthropic"], "", 0)
+  testing::assert(
+    got.stderr == "kit: unsupported authentication provider \"anthropic\"\n",
+    shown(got),
+  )
+}
+
+test fn server_lifecycle_commands_forward_their_flags_and_exit() Void!Str {
+  let refused = 3
+  let cases: [([Str], Int, Str)] = [
+    (["server", "status"], 0, "server Args=[\"status\"]"),
+    (["server", "stop"], 0, "server Args=[\"stop\"]"),
+    (["server", "restart"], 0, "server Args=[\"restart\"]"),
+    (
+      ["server", "start", "--listen", "127.0.0.1:7777"],
+      0,
+      "server Args=[\"start\",\"--listen\",\"127.0.0.1:7777\"]",
+    ),
+    (
+      ["server", "restart", "--listen", "127.0.0.1:7777"],
+      0,
+      "server Args=[\"restart\",\"--listen\",\"127.0.0.1:7777\"]",
+    ),
+    (["server", "restart", "--if-idle"], refused, "server Args=[\"restart\",\"--if-idle\"]"),
+    (
+      ["server", "stop", "--if-idle", "--pid", "4242"],
+      refused,
+      "server Args=[\"stop\",\"--if-idle\",\"--pid\",\"4242\"]",
+    ),
+    (
+      ["server", "restart", "--if-idle", "--pid", "4242"],
+      refused,
+      "server Args=[\"restart\",\"--if-idle\",\"--pid\",\"4242\"]",
+    ),
+  ]
+  for test_case in cases {
+    let args, code, line = test_case
+    let got = run(context::Background(), args, "", code)
+    try testing::assert(
+      got.exit == code and strings::Join(got.ran, "; ") == line,
+      "{strings::Join(args, " ")}: {shown(got)}",
+    )
+  }
+  let refusals: [[Str]] = [
+    ["server", "stop", "--listen", "127.0.0.1:7777"],
+    ["server", "restart", "--if-idle", "--listen", "127.0.0.1:7777"],
+    ["server", "restart", "--pid", "4242", "--listen", "127.0.0.1:7777"],
+    ["server", "stop", "--pid", "0"],
+    ["server", "stop", "--pid", "-1"],
+    ["server", "restart", "--pid", "0"],
+    ["server", "restart", "--pid", "-1"],
+  ]
+  for args in refusals {
+    let got = run(context::Background(), args, "", refused)
+    try testing::assert(got.exit == 2 and got.ran.size() == 0, "{strings::Join(args, " ")}: {shown(got)}")
+  }
+  testing::pass()
+}
+
+test fn server_update_projects_its_flags() Void!Str {
+  let projected = run(
+    context::Background(),
+    ["server", "update", "--json", "--protocol", "53", "--beta"],
+    "",
+    0,
+  )
+  try testing::assert(
+    projected.exit == 0 and strings::Join(projected.ran, "; ") == "server-update Beta=true Protocol=53 JSON=true",
+    shown(projected),
+  )
+  let refused = run(context::Background(), ["server", "update", "--protocol", "0"], "", 0)
+  testing::assert(
+    refused.exit == 2 and refused.ran.size() == 0 and refused.stderr == "kit: --protocol takes a session protocol\n",
+    shown(refused),
+  )
+}
+
+// The flags Kit for Mac passes to `kit server`, which it needs to keep.
+test fn the_server_commands_kit_for_mac_runs_keep_their_flags() Void!Str {
+  let ran = &mut List::new<Str>()
+  let root = command_line::tree(recording("", ran))
+  let needs: [Str: [Str]] = [
+    "status": ["json:bool"],
+    "start": ["listen:string"],
+    "restart": ["if-idle:bool", "listen:string", "pid:int"],
+    "update": ["beta:bool", "check:bool", "json:bool", "protocol:int"],
+  ]
+  for name, want in needs {
+    let found = try root.Find(["server", name]) -> failure { Result::err("kit server {name}: {failure}") }
+    let command, _ = found
+    let names = &mut List::new<Str>()
+    command.Flags().VisitAll(fn(flag: &mut pflag::Flag) {
+      if flag.Name != "help" {
+        names.push("{flag.Name}:{flag.Value.Type()}")
+      }
+    })
+    sort::Strings(names.*)
+    let got = strings::Join(names.*, " ")
+    for needed in want {
+      try testing::assert(
+        strings::Contains(" {got} ", " {needed} "),
+        "kit server {name} flags = {got}; Kit for Mac needs {needed}",
+      )
+    }
+  }
+  testing::pass()
+}
+
+fn view_id() Str {
+  "view_" + strings::Repeat("0a", 16)
+}
+
+test fn kit_and_attach_project_a_view() Void!Str {
+  let views: [([Str], Str)] = [
+    (["--view", "diff"], "View.Kind=\"diff\""),
+    (["--view", "diff", "--annotation", "7"], "View.Kind=\"diff\" View.Annotation=7"),
+    (
+      ["--view", "file", "--path", "internal/x.go", "--line", "40"],
+      "View.Kind=\"file\" View.Path=\"internal/x.go\" View.Line=40",
+    ),
+    (
+      ["--view", "host-file", "--path", "~/notes.md"],
+      "View.Kind=\"host-file\" View.Path=\"~/notes.md\"",
+    ),
+    (
+      ["--view", "host-file", "--path", "/var/log/kit.log", "--annotation", "4"],
+      "View.Kind=\"host-file\" View.Path=\"/var/log/kit.log\" View.Annotation=4",
+    ),
+    (
+      ["--view", "subagent", "--conversation", "conversation_1"],
+      "View.Kind=\"subagent\" View.Conversation=\"conversation_1\"",
+    ),
+    (["--view", "scratchpad"], "View.Kind=\"scratchpad\""),
+    (["--view", "diff", "--view-id", view_id()], "View.Kind=\"diff\" View.ID=\"{view_id()}\""),
+  ]
+  for view in views {
+    let flags, fields = view
+    let own = &mut List::new<Str>()
+    let attached = &mut List::new<Str>()
+    for part in ["--session", "session_1"] {
+      own.push(part)
+    }
+    for part in ["attach", "dev", "--session", "session_1"] {
+      attached.push(part)
+    }
+    for part in flags {
+      own.push(part)
+      attached.push(part)
+    }
+    let kit = run(context::Background(), own.*, "", 0)
+    try testing::assert(
+      kit.exit == 0 and strings::Join(kit.ran, "; ") == "interactive SessionID=\"session_1\" {fields}",
+      "{strings::Join(own.*, " ")}: {shown(kit)}",
+    )
+    let attach = run(context::Background(), attached.*, "", 0)
+    try testing::assert(
+      attach.exit == 0 and strings::Join(attach.ran, "; ") == "attach SessionID=\"session_1\" {fields} Server=\"dev\"",
+      "{strings::Join(attached.*, " ")}: {shown(attach)}",
+    )
+  }
+  testing::pass()
+}
+
+test fn kit_and_attach_refuse_invalid_views() Void!Str {
+  let refusals: [([Str], Str)] = [
+    (
+      ["--session", "s", "--view", "transcript"],
+      "--view must be diff, file, host-file, subagent, or scratchpad",
+    ),
+    (["--view", "diff"], "--view requires --session"),
+    (["--session", "s", "--path", "x.go"], "--path requires --view"),
+    (["--session", "s", "--view", "file"], "--view file requires --path"),
+    (
+      ["--session", "s", "--view", "diff", "--path", "x.go"],
+      "--path is only valid with --view file or host-file",
+    ),
+    (
+      ["--session", "s", "--view", "scratchpad", "--line", "3"],
+      "--line is only valid with --view file or host-file",
+    ),
+    (
+      ["--session", "s", "--view", "file", "--path", "x.go", "--line", "-1"],
+      "--line must not be negative",
+    ),
+    (["--session", "s", "--view", "subagent"], "--view subagent requires --conversation"),
+    (
+      ["--session", "s", "--view", "diff", "--conversation", "c"],
+      "--conversation is only valid with --view subagent",
+    ),
+    (
+      ["--session", "s", "--view", "scratchpad", "--annotation", "1"],
+      "--annotation is only valid with --view diff, file, or host-file",
+    ),
+    (["--session", "s", "--view-id", view_id()], "--view-id requires --view"),
+    (
+      ["--session", "s", "--view", "diff", "--view-id", "view_1"],
+      "--view-id must be view_ and 32 lowercase hex digits",
+    ),
+  ]
+  for refusal in refusals {
+    let flags, message = refusal
+    let prefixes: [[Str]] = [[], ["attach", "dev"]]
+    for prefix in prefixes {
+      let args = &mut List::new<Str>()
+      for part in prefix {
+        args.push(part)
+      }
+      for part in flags {
+        args.push(part)
+      }
+      let got = run(context::Background(), args.*, "", 0)
+      try testing::assert(
+        got.exit == 2 and got.ran.size() == 0 and got.stderr == "kit: {message}\n",
+        "{strings::Join(args.*, " ")}: {shown(got)}",
+      )
+    }
+  }
+  testing::pass()
+}
+
+// Runs `kit` with args as the entry point does.
+fn parsed(args: [Str]) (cli::Invocation, Str, Str) {
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let invocation = command_line::parse(context::Background(), args, stdout, stderr)
+  (invocation, stdout.String(), stderr.String())
+}
+
+test fn parse_leaves_interactive_commands_to_the_entry_point() Void!Str {
+  let kinds: [([Str], Str)] = [
+    ([], cli::InvocationInteractive),
+    (["--session", "01234567"], cli::InvocationInteractive),
+    (["new", "--name", "Focused work"], cli::InvocationInteractive),
+    (["sessions"], cli::InvocationSessions),
+    (["threads"], cli::InvocationSessions),
+    (["version"], cli::InvocationExit),
+  ]
+  for kind in kinds {
+    let args, want = kind
+    let invocation, _, stderr = parsed(args)
+    try testing::assert(
+      invocation.Kind == want and invocation.ExitCode == 0,
+      "{strings::Join(args, " ")}: {invocation.Kind} exit {invocation.ExitCode}, want {want}; stderr {stderr}",
+    )
+  }
+  let sessions, _, _ = parsed(["sessions"])
+  let picked = cli::Open(sessions, "session_1")
+  try testing::assert(picked.Kind == cli::InvocationInteractive, "a picked session: {picked.Kind}")
+  let usage, _, stderr = parsed(["sessions", "extra"])
+  testing::assert(
+    usage.Kind == cli::InvocationExit and usage.ExitCode == 2 and stderr == "kit: unknown command \"extra\" for \"kit sessions\"\n",
+    "kit sessions extra: {usage.Kind} exit {usage.ExitCode}, stderr {stderr}",
+  )
+}
+
+// Sets the environment variable name to value until the returned function
+// restores it.
+fn setenv(name: Str, value: Str) fn() {
+  let previous = os::LookupEnv(name)
+  let _ = os::Setenv(name, value)
+  fn() {
+    let _ = match previous {
+      set => os::Setenv(name, set),
+      _ => os::Unsetenv(name),
+    }
+  }
+}
+
+fn version_line() Str {
+  "kit {version::Version} ({version::Commit})\n"
+}
+
+test fn version_names_a_home_other_than_the_shared_one() Void!Str {
+  let isolated = try os::MkdirTemp("", "kit-version-") -> failure { Result::err("{failure}") }
+  defer os::RemoveAll(isolated)
+  let restore = setenv("KIT_HOME", isolated)
+  defer restore()
+  let invocation, stdout, _ = parsed(["version"])
+  testing::assert(
+    invocation.ExitCode == 0 and stdout == version_line() + "home: {isolated}\n",
+    "stdout {stdout}",
+  )
+}
+
+test fn version_leaves_the_shared_home_unnamed() Void!Str {
+  let user_home = try os::MkdirTemp("", "kit-user-") -> failure { Result::err("{failure}") }
+  defer os::RemoveAll(user_home)
+  let restore_home = setenv("HOME", user_home)
+  defer restore_home()
+  let restore_kit_home = setenv("KIT_HOME", filepath::Join(user_home, ".kit"))
+  defer restore_kit_home()
+  let invocation, stdout, _ = parsed(["version"])
+  testing::assert(invocation.ExitCode == 0 and stdout == version_line(), "stdout {stdout}")
+}
+
+// A build bound to a channel reads KIT_DEV_HOME, so a scratch KIT_HOME meant
+// for it is ignored, and it says so; the shared one every agent shell
+// inherits is ignored quietly.
+test fn a_channel_build_names_the_kit_home_it_ignores() Void!Str {
+  let user_home = try os::MkdirTemp("", "kit-user-") -> failure { Result::err("{failure}") }
+  defer os::RemoveAll(user_home)
+  let restore_home = setenv("HOME", user_home)
+  defer restore_home()
+  let restore_dev_home = setenv("KIT_DEV_HOME", "")
+  defer restore_dev_home()
+  let channel = version::Channel
+  version::Channel = "dev"
+  let restore_channel = fn() {
+    version::Channel = channel
+  }
+  defer restore_channel()
+  let channel_home = filepath::Join(user_home, ".local/state/kit/dev/home")
+  let scratch = filepath::Join(user_home, "scratch")
+  let homes: [(Str, Str)] = [
+    (
+      scratch,
+      "kit: ignoring KIT_HOME={scratch}; a build for channel dev uses {channel_home} (set KIT_DEV_HOME to choose another home)\n",
+    ),
+    (filepath::Join(user_home, ".kit"), ""),
+  ]
+  for home in homes {
+    let kit_home, want = home
+    let restore = setenv("KIT_HOME", kit_home)
+    let invocation, stdout, stderr = parsed(["version"])
+    restore()
+    // The notice goes to stderr alone, so output a program reads stays
+    // exactly what it was.
+    try testing::assert(
+      invocation.ExitCode == 0 and stdout == version_line() + "home: {channel_home}\n" and stderr == want,
+      "KIT_HOME={kit_home}: stdout {stdout}, stderr {stderr}",
+    )
+  }
+  testing::pass()
+}

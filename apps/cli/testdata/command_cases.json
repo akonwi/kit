@@ -1,0 +1,1254 @@
+[
+  {
+    "args": [
+      "acp",
+      "extra"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown command \"extra\" for \"kit acp\"\n"
+  },
+  {
+    "args": [
+      "acp",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Serve the Agent Client Protocol (ACP) on stdin and stdout, so an ACP client such as an\neditor can run Kit as its agent. The client starts `kit acp` itself; stdout carries only\nprotocol messages and diagnostics go to stderr. Sessions are Kit sessions on the local\nserver, which kit acp starts when needed.\n\nUsage:\n  kit acp [flags]\n\nFlags:\n  -h, --help   help for acp\n      --temp   create temporary sessions, discarded when closed or when kit acp exits\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "acp",
+      "--temp"
+    ],
+    "exit": 0,
+    "ran": [
+      "acp Temporary=true"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "acp"
+    ],
+    "exit": 0,
+    "ran": [
+      "acp"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "attach",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Launch the TUI for a saved server, \"local\" for this home's server, a pairing link or URL\nof a saved server, or a Kit home path. A pairing link re-pairs this device first. Without\nSERVER, pick from the saved servers. Attaching never starts or stops a server.\n\nUsage:\n  kit attach [SERVER] [flags]\n\nFlags:\n      --annotation uint       with --view diff, file, or host-file, the annotation to reveal\n      --conversation string   with --view subagent, the conversation to show\n      --cwd string            working directory used for session lookup or creation\n  -h, --help                  help for attach\n      --line int              with --view file or host-file, the line to show\n      --model string          override the startup provider/model\n      --path string           with --view file or host-file, the file to show\n  -s, --session string        open a long or unambiguous short session ID\n      --temp                  use a temporary session discarded on exit\n      --thinking string       override the startup reasoning level\n      --view string           show only one view of the session: diff, file, host-file, subagent, or scratchpad\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "attach",
+      "work",
+      "extra"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: accepts at most 1 arg(s), received 2\n"
+  },
+  {
+    "args": [
+      "attach",
+      "work"
+    ],
+    "exit": 0,
+    "ran": [
+      "attach Server=\"work\""
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "attach"
+    ],
+    "exit": 0,
+    "ran": [
+      "attach"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "auth",
+      "login",
+      "openai-codex"
+    ],
+    "exit": 0,
+    "ran": [
+      "auth Args=[\"login\",\"openai-codex\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "auth",
+      "login",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Log in to OpenAI Codex\n\nUsage:\n  kit auth login openai-codex [flags]\n\nFlags:\n  -h, --help   help for login\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "auth",
+      "login"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: accepts 1 arg(s), received 0\n"
+  },
+  {
+    "args": [
+      "auth",
+      "logout",
+      "anthropic"
+    ],
+    "exit": 0,
+    "ran": [
+      "auth Args=[\"logout\",\"anthropic\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "auth",
+      "logout",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Remove the server's saved credentials for a provider\n\nUsage:\n  kit auth logout PROVIDER [flags]\n\nFlags:\n  -h, --help   help for logout\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "auth",
+      "logout"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: accepts 1 arg(s), received 0\n"
+  },
+  {
+    "args": [
+      "auth",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Manage provider credentials\n\nUsage:\n  kit auth [flags]\n  kit auth [command]\n\nAvailable Commands:\n  login       Log in to OpenAI Codex\n  logout      Remove the server's saved credentials for a provider\n  status      List providers and whether the server is logged in\n\nFlags:\n  -h, --help   help for auth\n\nUse \"kit auth [command] --help\" for more information about a command.\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "auth",
+      "status",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "List providers and whether the server is logged in\n\nUsage:\n  kit auth status [flags]\n\nFlags:\n  -h, --help   help for status\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "auth",
+      "status"
+    ],
+    "exit": 0,
+    "ran": [
+      "auth Args=[\"status\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "auth"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Manage provider credentials\n\nUsage:\n  kit auth [flags]\n  kit auth [command]\n\nAvailable Commands:\n  login       Log in to OpenAI Codex\n  logout      Remove the server's saved credentials for a provider\n  status      List providers and whether the server is logged in\n\nFlags:\n  -h, --help   help for auth\n\nUse \"kit auth [command] --help\" for more information about a command.\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "bogus"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown command \"bogus\" for \"kit\"\n"
+  },
+  {
+    "args": [
+      "help",
+      "bogus"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown help topic \"bogus\"\n"
+  },
+  {
+    "args": [
+      "help",
+      "__server"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown help topic \"__server\"\n"
+  },
+  {
+    "args": [
+      "help",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Help about any command\n\nUsage:\n  kit help [command] [flags]\n\nFlags:\n  -h, --help   help for help\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "help",
+      "print"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Run one headless turn\n\nUsage:\n  kit print [--] PROMPT... [flags]\n\nFlags:\n      --cwd string        working directory used for session lookup or creation\n  -h, --help              help for print\n      --model string      provider/model to use\n      --name string       initial name when --new creates a session\n      --new               create a persisted session instead of resuming\n  -s, --session string    continue a long or unambiguous short session ID\n      --temp              use a temporary session discarded on exit\n      --thinking string   reasoning level to use\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "help",
+      "server",
+      "devices",
+      "revoke"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Revoke a device's access\n\nUsage:\n  kit server devices revoke ID-OR-NAME [flags]\n\nFlags:\n  -h, --help   help for revoke\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "A native terminal coding agent\n\nUsage:\n  kit [flags]\n  kit [command]\n\nAvailable Commands:\n  acp         Serve the Agent Client Protocol on stdin and stdout\n  attach      Launch the TUI for another Kit server\n  auth        Manage provider credentials\n  help        Help about any command\n  new         Create a persisted session and launch the TUI\n  pair        Print a pairing link for another device\n  print       Run one headless turn\n  server      Manage the local Kit server\n  servers     Manage the servers kit attach connects to\n  sessions    Manage and open saved sessions\n  update      Update Kit to the newest release\n  version     Print version information\n\nFlags:\n      --annotation uint       with --view diff, file, or host-file, the annotation to reveal\n      --conversation string   with --view subagent, the conversation to show\n      --cwd string            working directory used for session lookup or creation\n  -h, --help                  help for kit\n      --line int              with --view file or host-file, the line to show\n      --model string          override the startup provider/model\n      --path string           with --view file or host-file, the file to show\n  -s, --session string        open a long or unambiguous short session ID\n      --temp                  use a temporary session discarded on exit\n      --thinking string       override the startup reasoning level\n  -v, --version               print version information\n      --view string           show only one view of the session: diff, file, host-file, subagent, or scratchpad\n\nUse \"kit [command] --help\" for more information about a command.\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "new",
+      "extra"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown command \"extra\" for \"kit new\"\n"
+  },
+  {
+    "args": [
+      "new",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Create a persisted session and launch the TUI\n\nUsage:\n  kit new [flags]\n\nFlags:\n      --cwd string        working directory for the new session\n  -h, --help              help for new\n      --model string      startup provider/model\n      --name string       initial session name\n      --thinking string   startup reasoning level\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "new",
+      "--name",
+      "Focused work",
+      "--cwd",
+      ".",
+      "--model",
+      "test/echo",
+      "--thinking",
+      "high"
+    ],
+    "exit": 0,
+    "ran": [
+      "interactive NewSessionID=\"\u003cgenerated\u003e\" CWD=\".\" Name=\"Focused work\" Model=\"test/echo\" Thinking=\"high\""
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [],
+    "exit": 0,
+    "ran": [
+      "interactive"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "--bogus"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown flag: --bogus\n"
+  },
+  {
+    "args": [
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "A native terminal coding agent\n\nUsage:\n  kit [flags]\n  kit [command]\n\nAvailable Commands:\n  acp         Serve the Agent Client Protocol on stdin and stdout\n  attach      Launch the TUI for another Kit server\n  auth        Manage provider credentials\n  help        Help about any command\n  new         Create a persisted session and launch the TUI\n  pair        Print a pairing link for another device\n  print       Run one headless turn\n  server      Manage the local Kit server\n  servers     Manage the servers kit attach connects to\n  sessions    Manage and open saved sessions\n  update      Update Kit to the newest release\n  version     Print version information\n\nFlags:\n      --annotation uint       with --view diff, file, or host-file, the annotation to reveal\n      --conversation string   with --view subagent, the conversation to show\n      --cwd string            working directory used for session lookup or creation\n  -h, --help                  help for kit\n      --line int              with --view file or host-file, the line to show\n      --model string          override the startup provider/model\n      --path string           with --view file or host-file, the file to show\n  -s, --session string        open a long or unambiguous short session ID\n      --temp                  use a temporary session discarded on exit\n      --thinking string       override the startup reasoning level\n  -v, --version               print version information\n      --view string           show only one view of the session: diff, file, host-file, subagent, or scratchpad\n\nUse \"kit [command] --help\" for more information about a command.\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "--model",
+      "missing-slash"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: --model expects PROVIDER/MODEL\n"
+  },
+  {
+    "args": [
+      "--no-session"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown flag: --no-session\n"
+  },
+  {
+    "args": [
+      "-p",
+      "prompt"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown shorthand flag: 'p' in -p\n"
+  },
+  {
+    "args": [
+      "--path",
+      "a.go"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: --path requires --view\n"
+  },
+  {
+    "args": [
+      "--print",
+      "prompt"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown flag: --print\n"
+  },
+  {
+    "args": [
+      "-s",
+      "0123",
+      "--cwd",
+      "/tmp/x",
+      "--model",
+      "test/echo",
+      "--thinking",
+      "high"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: --cwd cannot be combined with --session\n"
+  },
+  {
+    "args": [
+      "--session",
+      "0123",
+      "--view",
+      "diff",
+      "--annotation",
+      "4"
+    ],
+    "exit": 0,
+    "ran": [
+      "interactive SessionID=\"0123\" View.Kind=\"diff\" View.Annotation=4"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "--session",
+      "0123",
+      "--view",
+      "file",
+      "--path",
+      "a.go",
+      "--line",
+      "3"
+    ],
+    "exit": 0,
+    "ran": [
+      "interactive SessionID=\"0123\" View.Kind=\"file\" View.Path=\"a.go\" View.Line=3"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "--session",
+      "01234567"
+    ],
+    "exit": 0,
+    "ran": [
+      "interactive SessionID=\"01234567\""
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "--session",
+      "abc",
+      "new"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown flag: --session\n"
+  },
+  {
+    "args": [
+      "--session",
+      "abc",
+      "--temp"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: --session and --temp are mutually exclusive\n"
+  },
+  {
+    "args": [
+      "--temp",
+      "print",
+      "prompt"
+    ],
+    "exit": 0,
+    "ran": [
+      "print Temporary=true Prompt=\"prompt\""
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "--temp",
+      "sessions"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown flag: --temp\n"
+  },
+  {
+    "args": [
+      "--temp"
+    ],
+    "exit": 0,
+    "ran": [
+      "interactive Temporary=true"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "-v"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "kit dev (unknown)\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "--version"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "kit dev (unknown)\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "--view",
+      "bogus"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: --view must be diff, file, host-file, subagent, or scratchpad\n"
+  },
+  {
+    "args": [
+      "--view",
+      "diff"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: --view requires --session\n"
+  },
+  {
+    "args": [
+      "pair",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Print a single-use pairing link that pairs another device with SERVER: a saved server,\na URL or Kit home path, or this home's server by default. The code expires after 5 minutes.\n\nUsage:\n  kit pair [SERVER] [flags]\n\nFlags:\n  -h, --help              help for pair\n      --url stringArray   also print a link for this server URL, such as a reverse proxy's\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "pair",
+      "work"
+    ],
+    "exit": 0,
+    "ran": [
+      "pair Server=\"work\""
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "pair"
+    ],
+    "exit": 0,
+    "ran": [
+      "pair"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "print",
+      "--",
+      "--summarize",
+      "this"
+    ],
+    "exit": 0,
+    "ran": [
+      "print Prompt=\"--summarize this\""
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "print",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Run one headless turn\n\nUsage:\n  kit print [--] PROMPT... [flags]\n\nFlags:\n      --cwd string        working directory used for session lookup or creation\n  -h, --help              help for print\n      --model string      provider/model to use\n      --name string       initial name when --new creates a session\n      --new               create a persisted session instead of resuming\n  -s, --session string    continue a long or unambiguous short session ID\n      --temp              use a temporary session discarded on exit\n      --thinking string   reasoning level to use\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "print",
+      "--name",
+      "named",
+      "prompt"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: --name requires --new\n"
+  },
+  {
+    "args": [
+      "print",
+      "--new",
+      "--name",
+      "named",
+      "--model",
+      "test/echo",
+      "--thinking",
+      "low",
+      "--cwd",
+      "/tmp",
+      "prompt"
+    ],
+    "exit": 0,
+    "ran": [
+      "print CWD=\"/tmp\" Name=\"named\" Model=\"test/echo\" ThinkingLevel=\"low\" NewSession=true Prompt=\"prompt\""
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "print",
+      "--session",
+      "abc",
+      "--new",
+      "prompt"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: --session, --new, and --temp are mutually exclusive\n"
+  },
+  {
+    "args": [
+      "print",
+      "--temp",
+      "review",
+      "this"
+    ],
+    "exit": 0,
+    "ran": [
+      "print Temporary=true Prompt=\"review this\""
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "print",
+      "review",
+      "this"
+    ],
+    "stdin": "piped context",
+    "exit": 0,
+    "ran": [
+      "print Prompt=\"piped context\\nreview this\""
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "print"
+    ],
+    "stdin": "only piped\n",
+    "exit": 0,
+    "ran": [
+      "print Prompt=\"only piped\\n\""
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "print"
+    ],
+    "stdin": "   \n",
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: print requires a prompt from arguments or stdin\n"
+  },
+  {
+    "args": [
+      "print"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: print requires a prompt from arguments or stdin\n"
+  },
+  {
+    "args": [
+      "server",
+      "devices",
+      "list",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "List paired devices\n\nUsage:\n  kit server devices list [flags]\n\nAliases:\n  list, ls\n\nFlags:\n  -h, --help   help for list\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "devices",
+      "ls"
+    ],
+    "exit": 0,
+    "ran": [
+      "devices Args=[\"list\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "devices",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Manage paired devices\n\nUsage:\n  kit server devices [flags]\n  kit server devices [command]\n\nAvailable Commands:\n  list        List paired devices\n  revoke      Revoke a device's access\n\nFlags:\n  -h, --help   help for devices\n\nUse \"kit server devices [command] --help\" for more information about a command.\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "devices",
+      "revoke",
+      "laptop"
+    ],
+    "exit": 0,
+    "ran": [
+      "devices Args=[\"revoke\",\"laptop\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "devices",
+      "revoke",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Revoke a device's access\n\nUsage:\n  kit server devices revoke ID-OR-NAME [flags]\n\nFlags:\n  -h, --help   help for revoke\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "devices",
+      "revoke"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: accepts 1 arg(s), received 0\n"
+  },
+  {
+    "args": [
+      "server",
+      "devices"
+    ],
+    "exit": 0,
+    "ran": [
+      "devices Args=[\"list\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "expose",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Serve this server on your tailnet over HTTPS with Tailscale Serve, then print a\npairing link. It fixes server.listen to a loopback port when none is set, adds\nthe machine's tailnet name to server.allowedHosts, and restarts the server when\nthose change. It never uses Tailscale Funnel, so only your tailnet can reach it.\n--off removes the Serve handler and the settings it added.\n\nUsage:\n  kit server expose --tailscale [flags]\n\nFlags:\n      --force            with --off, remove the settings even if the Serve handler cannot be confirmed removed\n  -h, --help             help for expose\n      --https-port int   tailnet HTTPS port to serve on (default 443)\n      --off              stop serving and remove the settings expose added\n      --tailscale        serve with Tailscale Serve\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "expose",
+      "--off"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: kit server expose requires --tailscale\n"
+  },
+  {
+    "args": [
+      "server",
+      "expose",
+      "--tailscale"
+    ],
+    "exit": 0,
+    "ran": [
+      "expose HTTPSPort=443"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "expose"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: kit server expose requires --tailscale\n"
+  },
+  {
+    "args": [
+      "server",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Manage the local Kit server\n\nUsage:\n  kit server [flags]\n  kit server [command]\n\nAvailable Commands:\n  devices     Manage paired devices\n  expose      Serve this server on your tailnet with Tailscale Serve\n  pair        Print a pairing link for another device\n  restart     Restart the server\n  run         Run the server in the foreground, logging to stderr\n  start       Start or discover the server\n  status      Inspect server status\n  stop        Stop the server\n  update      Install a Kit Server update in this Kit home\n\nFlags:\n  -h, --help   help for server\n\nUse \"kit server [command] --help\" for more information about a command.\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "pair",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Print a single-use pairing link for each URL that reaches the running server: each\nserver.allowedHosts entry, each --url, and the loopback URL. The code expires after\n5 minutes. Redeeming it gives the other device a token for this server.\n\nUsage:\n  kit server pair [flags]\n\nFlags:\n  -h, --help              help for pair\n      --url stringArray   also print a link for this server URL, such as a reverse proxy's\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "pair"
+    ],
+    "exit": 0,
+    "ran": [
+      "pair"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "restart",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Restart the server\n\nUsage:\n  kit server restart [flags]\n\nFlags:\n  -h, --help            help for restart\n      --if-idle         restart only when no session is working or waiting on you; exit 3 and keep it running otherwise\n      --listen string   listen on host:port instead of the server.listen setting\n      --pid int         restart only the server running as this process; exit 3 and leave any other running\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "restart",
+      "--if-idle",
+      "--listen",
+      "127.0.0.1:7777"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: --if-idle restarts the server with its own address; it doesn't take --listen\n"
+  },
+  {
+    "args": [
+      "server",
+      "restart",
+      "--pid",
+      "0"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: --pid takes a process ID\n"
+  },
+  {
+    "args": [
+      "server",
+      "run",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Run the server in the foreground, logging to stderr\n\nUsage:\n  kit server run [flags]\n\nFlags:\n  -h, --help            help for run\n      --listen string   listen on host:port instead of the server.listen setting\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "run"
+    ],
+    "exit": 0,
+    "ran": [
+      "server Args=[\"run\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "start",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Start or discover the server\n\nUsage:\n  kit server start [flags]\n\nFlags:\n  -h, --help            help for start\n      --listen string   listen on host:port instead of the server.listen setting\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "start"
+    ],
+    "exit": 0,
+    "ran": [
+      "server Args=[\"start\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "status",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Inspect server status\n\nUsage:\n  kit server status [flags]\n\nFlags:\n  -h, --help   help for status\n      --json   print the status as JSON for programs, including the server's local token\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "status",
+      "--json"
+    ],
+    "exit": 0,
+    "ran": [
+      "server Args=[\"status\",\"--json\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "stop",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Stop the server\n\nUsage:\n  kit server stop [flags]\n\nFlags:\n  -h, --help      help for stop\n      --if-idle   stop only when no session is working or waiting on you; exit 3 and keep it running otherwise\n      --pid int   stop only the server running as this process; exit 3 and leave any other running\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "stop",
+      "--if-idle"
+    ],
+    "exit": 0,
+    "ran": [
+      "server Args=[\"stop\",\"--if-idle\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "update",
+      "--check",
+      "--beta",
+      "--json"
+    ],
+    "exit": 0,
+    "ran": [
+      "server-update Check=true Beta=true JSON=true"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "update",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Install the newest Kit Server on this Kit home's session protocol as the version waiting\nfor the server to restart. The running server keeps running.\n\nUsage:\n  kit server update [flags]\n\nFlags:\n      --beta           also take release candidates\n      --check          report an update without installing it\n  -h, --help           help for update\n      --json           print one JSON object per line for programs: progress, then the outcome\n      --protocol int   offer nothing unless this home's next Kit Server speaks this session protocol\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "update"
+    ],
+    "exit": 0,
+    "ran": [
+      "server-update"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Manage the local Kit server\n\nUsage:\n  kit server [flags]\n  kit server [command]\n\nAvailable Commands:\n  devices     Manage paired devices\n  expose      Serve this server on your tailnet with Tailscale Serve\n  pair        Print a pairing link for another device\n  restart     Restart the server\n  run         Run the server in the foreground, logging to stderr\n  start       Start or discover the server\n  status      Inspect server status\n  stop        Stop the server\n  update      Install a Kit Server update in this Kit home\n\nFlags:\n  -h, --help   help for server\n\nUse \"kit server [command] --help\" for more information about a command.\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "servers",
+      "add",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Save a Kit home's server or an SSH destination, or pair with a link and save its server\n\nUsage:\n  kit servers add NAME LOCATION [flags]\n\nFlags:\n  -h, --help   help for add\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "servers",
+      "add",
+      "work",
+      "/tmp/home"
+    ],
+    "exit": 0,
+    "ran": [
+      "servers Args=[\"add\",\"work\",\"/tmp/home\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "servers",
+      "add",
+      "work"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: accepts 2 arg(s), received 1\n"
+  },
+  {
+    "args": [
+      "servers",
+      "list",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "List saved servers and their status\n\nUsage:\n  kit servers list [flags]\n\nAliases:\n  list, ls\n\nFlags:\n  -h, --help   help for list\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "servers",
+      "ls"
+    ],
+    "exit": 0,
+    "ran": [
+      "servers Args=[\"list\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "servers",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Manage the servers kit attach connects to\n\nUsage:\n  kit servers [flags]\n  kit servers [command]\n\nAvailable Commands:\n  add         Save a Kit home's server or an SSH destination, or pair with a link and save its server\n  list        List saved servers and their status\n  remove      Forget a saved server\n\nFlags:\n  -h, --help   help for servers\n\nUse \"kit servers [command] --help\" for more information about a command.\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "servers",
+      "remove",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Forget a saved server\n\nUsage:\n  kit servers remove NAME [flags]\n\nAliases:\n  remove, rm\n\nFlags:\n  -h, --help   help for remove\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "servers",
+      "remove",
+      "work"
+    ],
+    "exit": 0,
+    "ran": [
+      "servers Args=[\"remove\",\"work\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "servers",
+      "rm",
+      "work"
+    ],
+    "exit": 0,
+    "ran": [
+      "servers Args=[\"remove\",\"work\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "servers"
+    ],
+    "exit": 0,
+    "ran": [
+      "servers Args=[\"list\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "sessions",
+      "extra"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown command \"extra\" for \"kit sessions\"\n"
+  },
+  {
+    "args": [
+      "sessions",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Manage and open saved sessions\n\nUsage:\n  kit sessions [flags]\n\nAliases:\n  sessions, threads\n\nFlags:\n  -h, --help   help for sessions\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "sessions"
+    ],
+    "exit": 0,
+    "ran": [
+      "sessions"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "threads"
+    ],
+    "exit": 0,
+    "ran": [
+      "sessions"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "update",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Install the newest Kit release: with Homebrew when Kit was installed with it, otherwise\nfrom the release archive, checked against its digest on GitHub. Then offer to restart\nthis home's server when it runs an older Kit. Servers on other machines are not changed.\nKit for Mac updates the kit it includes, so for that kit this opens Kit for Mac instead.\n\nUsage:\n  kit update [flags]\n\nFlags:\n  -h, --help   help for update\n  -y, --yes    install without asking, and restart the local server only if no session is working\n",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "update",
+      "--yes"
+    ],
+    "exit": 0,
+    "ran": [
+      "update Yes=true"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "update"
+    ],
+    "exit": 0,
+    "ran": [
+      "update"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "version",
+      "extra"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: unknown command \"extra\" for \"kit version\"\n"
+  },
+  {
+    "args": [
+      "version",
+      "--help"
+    ],
+    "exit": 0,
+    "ran": [],
+    "stdout": "Print version information\n\nUsage:\n  kit version [flags]\n\nFlags:\n  -h, --help   help for version\n",
+    "stderr": ""
+  }
+]

@@ -146,18 +146,6 @@ func TestEnvironmentCredentialsCannotBeChangedFromTheCLI(t *testing.T) {
 	}
 }
 
-func TestAuthCommandUsage(t *testing.T) {
-	t.Parallel()
-	for _, args := range [][]string{
-		{"auth", "login"}, {"auth", "login", "anthropic"}, {"auth", "logout"}, {"auth", "unknown"},
-	} {
-		var stdout, stderr bytes.Buffer
-		if code := Parse(context.Background(), args, &stdout, &stderr).ExitCode; code != 2 {
-			t.Errorf("Parse(%q) exit = %d, stderr = %q", args, code, stderr.String())
-		}
-	}
-}
-
 type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }

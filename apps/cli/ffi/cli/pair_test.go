@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -56,9 +57,42 @@ func startDaemonWith(t *testing.T, home string, flows *providerlogin.Flows) {
 	}
 }
 
+// runCLI runs the Go implementation of the command args name, as Kit's
+// command tree does, for the commands these tests run: auth, pair, and
+// server with its pair and devices subcommands. The tree itself is tested
+// with the Ard command line.
 func runCLI(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
-	code := executeCommand(context.Background(), args, &stdout, &stderr, defaultCommandDependencies())
+	ctx := context.Background()
+	var code int
+	switch {
+	case args[0] == "auth":
+		code = RunAuth(ctx, args[1:], &stdout, &stderr)
+	case args[0] == "pair":
+		server := ""
+		if len(args) > 1 {
+			server = args[1]
+		}
+		code = RunPair(ctx, server, nil, &stdout, &stderr)
+	case args[0] == "server" && len(args) > 1 && args[1] == "pair":
+		var urls []string
+		for index := 2; index+1 < len(args); index += 2 {
+			if args[index] == "--url" {
+				urls = append(urls, args[index+1])
+			}
+		}
+		code = RunPair(ctx, "", urls, &stdout, &stderr)
+	case args[0] == "server" && len(args) > 1 && args[1] == "devices":
+		devices := args[2:]
+		if len(devices) == 0 {
+			devices = []string{"list"}
+		}
+		code = RunDevices(ctx, devices, &stdout, &stderr)
+	case args[0] == "server":
+		code = RunServer(ctx, args[1:], &stdout, &stderr)
+	default:
+		panic(fmt.Sprintf("runCLI: no command %q", args))
+	}
 	return code, stdout.String(), stderr.String()
 }
 

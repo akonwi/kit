@@ -43,7 +43,7 @@ func TestServerRunServesInTheForegroundUntilStopped(t *testing.T) {
 	var logs syncBuffer
 	exited := make(chan int, 1)
 	go func() {
-		exited <- executeCommand(context.Background(), []string{"server", "run", "--listen", "127.0.0.1:0"}, &bytes.Buffer{}, &logs, defaultCommandDependencies())
+		exited <- RunServer(context.Background(), []string{"run", "--listen", "127.0.0.1:0"}, &bytes.Buffer{}, &logs)
 	}()
 	manager := daemonctl.NewManager(paths)
 	deadline := time.Now().Add(5 * time.Second)

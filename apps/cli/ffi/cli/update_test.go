@@ -328,7 +328,7 @@ func TestUpdateWithRedirectedStdin(t *testing.T) {
 				u := fake.updater("0.48.0", "", false)
 				u.stdin, u.interactive = streams.stdin, streams.interactive
 				var stdout, stderr bytes.Buffer
-				code := executeCommand(t.Context(), args, &stdout, &stderr, commandDependencies{update: u.run})
+				code := u.run(t.Context(), UpdateOptions{Yes: yes}, &stdout, &stderr)
 				if code != wantCode || stderr.String() != wantStderr || fake.installed != yes {
 					t.Errorf("%v: exit %d, installed %v, stderr %q, stdout %q; want exit %d, installed %v, stderr %q",
 						args, code, fake.installed, stderr.String(), stdout.String(), wantCode, yes, wantStderr)
@@ -391,18 +391,6 @@ func TestUpdateRefusesDevelopmentBuildsAndReportsFailures(t *testing.T) {
 	if code := broken.updater("0.48.0", "", true).run(context.Background(), UpdateOptions{Yes: true}, &stdout, &stderr); code != 1 ||
 		stderr.String() != "kit: update failed: brew upgrade failed: Error: no space left on device\n" {
 		t.Fatalf("install failure: exit %d, stderr %q", code, stderr.String())
-	}
-}
-
-func TestUpdateCommandParsesYes(t *testing.T) {
-	var got UpdateOptions
-	deps := commandDependencies{update: func(_ context.Context, options UpdateOptions, _, _ io.Writer) int {
-		got = options
-		return 0
-	}}
-	var stdout, stderr bytes.Buffer
-	if code := executeCommand(context.Background(), []string{"update", "--yes"}, &stdout, &stderr, deps); code != 0 || !got.Yes {
-		t.Fatalf("exit %d, options %+v, stderr %q", code, got, stderr.String())
 	}
 }
 

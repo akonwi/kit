@@ -1,0 +1,1264 @@
+use ard/unsafe
+
+use go:context
+use go:errors
+use go:github.com/akonwi/kit/api/contract as protocol
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/identifier
+use go:github.com/akonwi/kit/internal/version
+use go:github.com/mattn/go-isatty as isatty
+use go:github.com/spf13/cobra
+use go:io
+use go:kit/ffi/cli
+use go:os
+use go:path/filepath
+use go:strconv
+use go:strings
+
+// Kit's command line (ADR 0088): the Cobra command tree, built here, whose
+// commands run Go implementations in kit/ffi/cli. Cobra parses arguments and
+// flags and prints help and usage errors; `execute` maps the result to an
+// exit code.
+
+// The most bytes `kit print` reads as its prompt.
+let max_print_prompt_bytes = 131072
+
+// What `kit server expose --tailscale` was asked to do.
+struct Expose {
+  https_port: Int,
+  force: Bool,
+  off: Bool,
+}
+
+// What each command runs, and the input it reads. Each returns the
+// command's exit code.
+struct Runners {
+  stdin: io::Reader,
+  stdin_is_terminal: fn() Bool,
+  interactive: fn(context::Context, cli::InteractiveOptions, io::Writer, io::Writer) Int,
+  print: fn(context::Context, cli::PrintOptions, io::Writer, io::Writer) Int,
+  sessions: fn(context::Context, cli::InteractiveOptions, io::Writer, io::Writer) Int,
+  internal_server: fn(context::Context, [Str], io::Writer) Int,
+  auth: fn(context::Context, [Str], io::Writer, io::Writer) Int,
+  server: fn(context::Context, [Str], io::Writer, io::Writer) Int,
+  servers: fn(context::Context, [Str], io::Writer, io::Writer) Int,
+  // Prints pairing links for a server, "" for this home's, with the given
+  // extra server URLs.
+  pair: fn(context::Context, Str, [Str], io::Writer, io::Writer) Int,
+  devices: fn(context::Context, [Str], io::Writer, io::Writer) Int,
+  expose: fn(context::Context, Expose, io::Writer, io::Writer) Int,
+  // Runs the terminal client for the named server, or picks one when the
+  // name is empty.
+  attach: fn(context::Context, cli::InteractiveOptions, Str, io::Writer, io::Writer) Int,
+  update: fn(context::Context, cli::UpdateOptions, io::Writer, io::Writer) Int,
+  server_update: fn(context::Context, cli::ServerUpdateOptions, io::Writer, io::Writer) Int,
+  acp: fn(context::Context, cli::ACPOptions, io::Reader, io::Writer, io::Writer) Int,
+}
+
+// How a command that ran ended: the nonzero exit code it reported, if it
+// reported one. A command that fails without reporting one failed to parse
+// or was used wrongly.
+struct Exit {
+  reported: Int?,
+}
+
+// Ends a command with code: success for 0, otherwise a reported exit.
+private fn finish(exit: &mut Exit, code: Int) Void!Error {
+  match code == 0 {
+    true => Result::ok(()),
+    false => {
+      exit.reported = Maybe::new(code)
+      Result::err(Error::new("exit status {code}"))
+    },
+  }
+}
+
+// A usage error, reported as `kit: message` with exit code 2.
+private fn usage(message: Str) Void!Error {
+  Result::err(Error::new(message))
+}
+
+private fn write(writer: io::Writer, text: Str) {
+  let _ = io::WriteString(writer, text)
+}
+
+private fn no_args() cobra::PositionalArgs {
+  fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    cobra::NoArgs(command, arguments)
+  }
+}
+
+private fn arbitrary_args() cobra::PositionalArgs {
+  fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    cobra::ArbitraryArgs(command, arguments)
+  }
+}
+
+// The lines of a help text.
+private fn lines(texts: [Str]) Str {
+  strings::Join(texts, "\n")
+}
+
+private fn quote(text: Str) Str {
+  strconv::Quote(text)
+}
+
+// Runs Kit's command tree with args and returns its exit code: help, usage
+// errors, and a command's reported exit.
+fn execute(
+  ctx: context::Context,
+  args: [Str],
+  stdout: io::Writer,
+  stderr: io::Writer,
+  runners: Runners,
+) Int {
+  let exit = &mut Exit{reported: Maybe::new<Int>()}
+  let root = root_command(runners, exit)
+  root.SetArgs(args)
+  root.SetOut(stdout)
+  root.SetErr(stderr)
+  match root.ExecuteContext(ctx) {
+    ok(_) => 0,
+    err(failure) => {
+      match exit.reported {
+        code => {
+          match code == 1 and canceled(ctx) {
+            true => 130,
+            false => code,
+          }
+        },
+        _ => {
+          match errors::Is(failure, context::Canceled) {
+            true => {
+              write(stderr, "kit: interrupted\n")
+              130
+            },
+            false => {
+              // Cobra's parse, unknown-command, and argument errors are
+              // usage failures too.
+              write(stderr, "kit: {failure}\n")
+              2
+            },
+          }
+        },
+      }
+    },
+  }
+}
+
+// Whether ctx was canceled, rather than not ended or past its deadline.
+private fn canceled(ctx: context::Context) Bool {
+  match ctx.Err() {
+    err(ended) => errors::Is(ended, context::Canceled),
+    ok(_) => false,
+  }
+}
+
+// Kit's command tree, whose commands run runners.
+fn tree(runners: Runners) &mut cobra::Command {
+  root_command(runners, &mut Exit{reported: Maybe::new<Int>()})
+}
+
+private fn root_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let options = &mut cli::InteractiveOptions{}
+  let root = &mut cobra::Command{
+    Use: "kit",
+    Short: "A native terminal coding agent",
+    SilenceErrors: true,
+    SilenceUsage: true,
+    Args: no_args(),
+    Version: version::Version + " (" + version::Commit + ")",
+  }
+  root.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    try usage_of(validate_interactive(options.*, false))
+    try usage_of(validate_view(options.View, options.*))
+    finish(
+      exit,
+      (runners.interactive)(
+        command.Context(),
+        options.*,
+        command.OutOrStdout(),
+        command.ErrOrStderr(),
+      ),
+    )
+  }
+  root.PersistentPreRunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    let name = match {
+      unsafe::is_nil(command.Parent()) => "",
+      options.SessionID != "" => "session",
+      options.Temporary => "temp",
+      options.Model != "" => "model",
+      options.Thinking != "" => "thinking",
+      options.CWD != "" => "cwd",
+      _ => "",
+    }
+    match name == "" {
+      true => Result::ok(()),
+      false => usage("--{name} is not valid for {command.CommandPath()}"),
+    }
+  }
+  root.SetVersionTemplate("kit {{{{.Version}}}}\n")
+  root.InitDefaultVersionFlag()
+  let version_flag = root.Flags().Lookup("version")
+  version_flag.Usage = "print version information"
+  root.CompletionOptions.DisableDefaultCmd = true
+  bind_interactive_flags(root, options)
+  bind_view_flags(root, options)
+  root.AddCommand(new_command(runners, exit))
+  root.AddCommand(sessions_command(runners, exit))
+  root.AddCommand(print_command(runners, exit))
+  root.AddCommand(acp_command(runners, exit))
+  root.AddCommand(auth_command(runners, exit))
+  root.AddCommand(server_command(runners, exit))
+  root.AddCommand(servers_command(runners, exit))
+  root.AddCommand(attach_command(runners, exit))
+  root.AddCommand(pair_command(runners, exit))
+  root.AddCommand(update_command(runners, exit))
+  root.AddCommand(version_command())
+  root.AddCommand(internal_server_command(runners, exit))
+  root.SetHelpCommand(help_command(root))
+  root.InitDefaultHelpFlag()
+  root
+}
+
+// A validation's message as a usage error, or success for none.
+private fn usage_of(message: Str) Void!Error {
+  match message == "" {
+    true => Result::ok(()),
+    false => usage(message),
+  }
+}
+
+private fn bind_interactive_flags(
+  command: &mut cobra::Command,
+  options: &mut cli::InteractiveOptions,
+) {
+  let flags = command.Flags()
+  flags.StringVarP(
+    &mut options.SessionID,
+    "session",
+    "s",
+    "",
+    "open a long or unambiguous short session ID",
+  )
+  flags.BoolVar(&mut options.Temporary, "temp", false, "use a temporary session discarded on exit")
+  flags.StringVar(&mut options.Model, "model", "", "override the startup provider/model")
+  flags.StringVar(&mut options.Thinking, "thinking", "", "override the startup reasoning level")
+  flags.StringVar(
+    &mut options.CWD,
+    "cwd",
+    "",
+    "working directory used for session lookup or creation",
+  )
+}
+
+// Adds the flags that select one workspace view.
+private fn bind_view_flags(command: &mut cobra::Command, options: &mut cli::InteractiveOptions) {
+  let flags = command.Flags()
+  flags.StringVar(
+    &mut options.View.Kind,
+    "view",
+    "",
+    "show only one view of the session: diff, file, host-file, subagent, or scratchpad",
+  )
+  flags.StringVar(
+    &mut options.View.Path,
+    "path",
+    "",
+    "with --view file or host-file, the file to show",
+  )
+  flags.IntVar(&mut options.View.Line, "line", 0, "with --view file or host-file, the line to show")
+  flags.StringVar(
+    &mut options.View.Conversation,
+    "conversation",
+    "",
+    "with --view subagent, the conversation to show",
+  )
+  flags.Uint64Var(
+    &mut options.View.Annotation,
+    "annotation",
+    Uint64::from(0),
+    "with --view diff, file, or host-file, the annotation to reveal",
+  )
+  // The client that opens a view passes its identifier; people don't.
+  flags.StringVar(
+    &mut options.View.ID,
+    "view-id",
+    "",
+    "with --view, the identifier to watch for reveals from the client that opened it",
+  )
+  let _ = flags.MarkHidden("view-id")
+}
+
+// What's wrong with the flags of a command that runs the terminal client,
+// or "". creating is `kit new`.
+fn validate_interactive(options: cli::InteractiveOptions, creating: Bool) Str {
+  match {
+    options.SessionID != "" and options.Temporary => "--session and --temp are mutually exclusive",
+    options.SessionID != "" and options.CWD != "" => "--cwd cannot be combined with --session",
+    options.SessionID != "" and (options.Model != "" or options.Thinking != "") => {
+      "--model and --thinking cannot be combined with --session"
+    },
+    options.Model != "" and not valid_model_selector(options.Model) => "--model expects PROVIDER/MODEL",
+    creating and options.SessionID != "" => "kit new cannot be combined with --session",
+    creating and options.Temporary => "kit new cannot be combined with --temp",
+    _ => "",
+  }
+}
+
+// What's wrong with the flags of a single-view client, or "".
+fn validate_view(view: cli::View, options: cli::InteractiveOptions) Str {
+  let files = view.Kind == cli::ViewFile or view.Kind == cli::ViewHostFile
+  let kinds = [
+    cli::ViewDiff,
+    cli::ViewFile,
+    cli::ViewHostFile,
+    cli::ViewSubagent,
+    cli::ViewScratchpad,
+  ]
+  mut known = false
+  for kind in kinds {
+    if kind == view.Kind {
+      known = true
+    }
+  }
+  match {
+    view.Kind == "" and view.Path != "" => "--path requires --view",
+    view.Kind == "" and view.Line != 0 => "--line requires --view",
+    view.Kind == "" and view.Conversation != "" => "--conversation requires --view",
+    view.Kind == "" and view.Annotation != Uint64::from(0) => "--annotation requires --view",
+    view.Kind == "" and view.ID != "" => "--view-id requires --view",
+    view.Kind == "" => "",
+    not known => "--view must be diff, file, host-file, subagent, or scratchpad",
+    options.SessionID == "" => "--view requires --session",
+    files and view.Path == "" => "--view {view.Kind} requires --path",
+    view.Path != "" and not files => "--path is only valid with --view file or host-file",
+    view.Line != 0 and not files => "--line is only valid with --view file or host-file",
+    view.Line < 0 => "--line must not be negative",
+    view.Kind == cli::ViewSubagent and view.Conversation == "" => {
+      "--view subagent requires --conversation"
+    },
+    view.Kind != cli::ViewSubagent and view.Conversation != "" => {
+      "--conversation is only valid with --view subagent"
+    },
+    view.Annotation != Uint64::from(0) and view.Kind != cli::ViewDiff and (not files) => {
+      "--annotation is only valid with --view diff, file, or host-file"
+    },
+    view.ID != "" and not protocol::ValidViewID(view.ID) => {
+      "--view-id must be view_ and 32 lowercase hex digits"
+    },
+    _ => "",
+  }
+}
+
+// Whether selector names a provider and a model as PROVIDER/MODEL.
+private fn valid_model_selector(selector: Str) Bool {
+  let provider, model, found = strings::Cut(selector, "/")
+  found and provider != "" and model != ""
+}
+
+private fn new_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let options = &mut cli::InteractiveOptions{}
+  let command = &mut cobra::Command{
+    Use: "new",
+    Short: "Create a persisted session and launch the TUI",
+    Args: no_args(),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    try usage_of(validate_interactive(options.*, true))
+    match identifier::New("session_") {
+      err(failure) => {
+        write(command.ErrOrStderr(), "kit: prepare new session: {failure}\n")
+        finish(exit, 1)
+      },
+      ok(session_id) => {
+        options.NewSessionID = session_id
+        finish(
+          exit,
+          (runners.interactive)(
+            command.Context(),
+            options.*,
+            command.OutOrStdout(),
+            command.ErrOrStderr(),
+          ),
+        )
+      },
+    }
+  }
+  let flags = command.Flags()
+  flags.StringVar(&mut options.Name, "name", "", "initial session name")
+  flags.StringVar(&mut options.Model, "model", "", "startup provider/model")
+  flags.StringVar(&mut options.Thinking, "thinking", "", "startup reasoning level")
+  flags.StringVar(&mut options.CWD, "cwd", "", "working directory for the new session")
+  command
+}
+
+private fn sessions_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let command = &mut cobra::Command{
+    Use: "sessions",
+    Aliases: ["threads"],
+    Short: "Manage and open saved sessions",
+    Args: no_args(),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    finish(
+      exit,
+      (runners.sessions)(
+        command.Context(),
+        cli::InteractiveOptions{},
+        command.OutOrStdout(),
+        command.ErrOrStderr(),
+      ),
+    )
+  }
+  command
+}
+
+private fn print_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let options = &mut cli::PrintOptions{}
+  let command = &mut cobra::Command{
+    Use: "print [--] PROMPT...",
+    Short: "Run one headless turn",
+    Args: arbitrary_args(),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    try usage_of(validate_print(options.*))
+    let piped = match (runners.stdin_is_terminal)() {
+      true => Result::ok(Piped{text: "", too_large: false}),
+      false => read_piped(runners.stdin),
+    }
+    let stdin = try piped -> failure {
+      write(command.ErrOrStderr(), "kit: read stdin: {failure}\n")
+      finish(exit, 1)
+    }
+    try usage_of(
+      match stdin.too_large {
+        true => "print input exceeds 128 KiB",
+        false => "",
+      },
+    )
+    let positional = strings::Join(arguments, " ")
+    let separator = match stdin.text != "" and positional != "" and (not strings::HasSuffix(stdin.text, "\n")) {
+      true => "\n",
+      false => "",
+    }
+    options.Prompt = stdin.text + separator + positional
+    try usage_of(
+      match {
+        options.Prompt.size() > max_print_prompt_bytes => "print input exceeds 128 KiB",
+        strings::TrimSpace(options.Prompt) == "" => "print requires a prompt from arguments or stdin",
+        _ => "",
+      },
+    )
+    let prompt = protocol::PromptInput{Text: options.Prompt}
+    try prompt.Validate() -> failure { usage("invalid print prompt: {failure}") }
+    finish(
+      exit,
+      (runners.print)(command.Context(), options.*, command.OutOrStdout(), command.ErrOrStderr()),
+    )
+  }
+  let flags = command.Flags()
+  flags.StringVarP(
+    &mut options.SessionID,
+    "session",
+    "s",
+    "",
+    "continue a long or unambiguous short session ID",
+  )
+  flags.BoolVar(
+    &mut options.NewSession,
+    "new",
+    false,
+    "create a persisted session instead of resuming",
+  )
+  flags.BoolVar(&mut options.Temporary, "temp", false, "use a temporary session discarded on exit")
+  flags.StringVar(&mut options.Model, "model", "", "provider/model to use")
+  flags.StringVar(&mut options.ThinkingLevel, "thinking", "", "reasoning level to use")
+  flags.StringVar(
+    &mut options.CWD,
+    "cwd",
+    "",
+    "working directory used for session lookup or creation",
+  )
+  flags.StringVar(&mut options.Name, "name", "", "initial name when --new creates a session")
+  command
+}
+
+// A prompt piped to `kit print`.
+struct Piped {
+  text: Str,
+  // The prompt is past max_print_prompt_bytes; text is empty.
+  too_large: Bool,
+}
+
+// Reads a piped prompt, up to one byte past max_print_prompt_bytes.
+private fn read_piped(stdin: io::Reader) Piped!Error {
+  let content = try io::ReadAll(io::LimitReader(stdin, Int64::from(max_print_prompt_bytes + 1)))
+  match content.size() > max_print_prompt_bytes {
+    true => Result::ok(Piped{text: "", too_large: true}),
+    false => Result::ok(Piped{text: Str::from(content), too_large: false}),
+  }
+}
+
+// What's wrong with `kit print`'s flags, or "".
+fn validate_print(options: cli::PrintOptions) Str {
+  mut selections = 0
+  for selected in [options.SessionID != "", options.NewSession, options.Temporary] {
+    if selected {
+      selections = selections + 1
+    }
+  }
+  match {
+    selections > 1 => "--session, --new, and --temp are mutually exclusive",
+    options.SessionID != "" and options.CWD != "" => "--cwd cannot be combined with --session",
+    options.Name != "" and not options.NewSession => "--name requires --new",
+    options.SessionID != "" and (options.Model != "" or options.ThinkingLevel != "") => {
+      "--model and --thinking cannot be combined with --session"
+    },
+    options.Model != "" and not valid_model_selector(options.Model) => "--model expects PROVIDER/MODEL",
+    _ => "",
+  }
+}
+
+private fn acp_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let options = &mut cli::ACPOptions{}
+  let command = &mut cobra::Command{
+    Use: "acp",
+    Short: "Serve the Agent Client Protocol on stdin and stdout",
+    Long: lines(
+      [
+        "Serve the Agent Client Protocol (ACP) on stdin and stdout, so an ACP client such as an",
+        "editor can run Kit as its agent. The client starts `kit acp` itself; stdout carries only",
+        "protocol messages and diagnostics go to stderr. Sessions are Kit sessions on the local",
+        "server, which kit acp starts when needed.",
+      ],
+    ),
+    Args: no_args(),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    finish(
+      exit,
+      (runners.acp)(
+        command.Context(),
+        options.*,
+        runners.stdin,
+        command.OutOrStdout(),
+        command.ErrOrStderr(),
+      ),
+    )
+  }
+  command.Flags().BoolVar(
+    &mut options.Temporary,
+    "temp",
+    false,
+    "create temporary sessions, discarded when closed or when kit acp exits",
+  )
+  command
+}
+
+// A command that runs run with its arguments after leading.
+private fn forwarding(
+  use_line: Str,
+  short: Str,
+  args: cobra::PositionalArgs,
+  leading: [Str],
+  run: fn(context::Context, [Str], io::Writer, io::Writer) Int,
+  exit: &mut Exit,
+) &mut cobra::Command {
+  let command = &mut cobra::Command{
+    Use: use_line,
+    Short: short,
+    Args: args,
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    let forwarded = &mut List::new<Str>()
+    for argument in leading {
+      forwarded.push(argument)
+    }
+    for argument in arguments {
+      forwarded.push(argument)
+    }
+    finish(exit, run(command.Context(), forwarded.*, command.OutOrStdout(), command.ErrOrStderr()))
+  }
+  command
+}
+
+// A command that shows its help: a group of subcommands.
+private fn group(use_line: Str, short: Str) &mut cobra::Command {
+  let command = &mut cobra::Command{
+    Use: use_line,
+    Short: short,
+    Args: no_args(),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    command.Help()
+  }
+  command
+}
+
+private fn auth_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let command = group("auth", "Manage provider credentials")
+  command.AddCommand(
+    forwarding(
+      "status",
+      "List providers and whether the server is logged in",
+      no_args(),
+      ["status"],
+      runners.auth,
+      exit,
+    ),
+  )
+  let login = &mut cobra::Command{
+    Use: "login openai-codex",
+    Short: "Log in to OpenAI Codex",
+    Args: cobra::ExactArgs(1),
+  }
+  login.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    let provider = arguments.at(0).or("")
+    match provider == "openai-codex" {
+      false => usage("unsupported authentication provider {quote(provider)}"),
+      true => {
+        finish(
+          exit,
+          (runners.auth)(
+            command.Context(),
+            ["login", provider],
+            command.OutOrStdout(),
+            command.ErrOrStderr(),
+          ),
+        )
+      },
+    }
+  }
+  command.AddCommand(login)
+  command.AddCommand(
+    forwarding(
+      "logout PROVIDER",
+      "Remove the server's saved credentials for a provider",
+      cobra::ExactArgs(1),
+      ["logout"],
+      runners.auth,
+      exit,
+    ),
+  )
+  command
+}
+
+// The flags of a `kit server` lifecycle action.
+struct ServerFlags {
+  listen: Str,
+  json: Bool,
+  if_idle: Bool,
+  pid: Int,
+}
+
+// `kit server` NAME: start, status, stop, restart, or run, with the flags it
+// takes.
+private fn server_action(
+  name: Str,
+  description: Str,
+  listen: Bool,
+  json: Bool,
+  if_idle: Bool,
+  runners: Runners,
+  exit: &mut Exit,
+) &mut cobra::Command {
+  let flags = &mut ServerFlags{
+    listen: "",
+    json: false,
+    if_idle: false,
+    pid: 0,
+  }
+  let command = &mut cobra::Command{
+    Use: name,
+    Short: description,
+    Args: no_args(),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    let forwarded = &mut List::new<Str>()
+    forwarded.push(name)
+    if flags.listen != "" {
+      forwarded.push("--listen")
+      forwarded.push(flags.listen)
+    }
+    if flags.json {
+      forwarded.push("--json")
+    }
+    if flags.if_idle {
+      try usage_of(
+        match flags.listen != "" {
+          true => "--if-idle restarts the server with its own address; it doesn't take --listen",
+          false => "",
+        },
+      )
+      forwarded.push("--if-idle")
+    }
+    if command.Flags().Changed("pid") {
+      try usage_of(
+        match {
+          flags.listen != "" => "--pid restarts the server with its own address; it doesn't take --listen",
+          flags.pid < 1 => "--pid takes a process ID",
+          _ => "",
+        },
+      )
+      forwarded.push("--pid")
+      forwarded.push(strconv::Itoa(flags.pid))
+    }
+    finish(
+      exit,
+      (runners.server)(
+        command.Context(),
+        forwarded.*,
+        command.OutOrStdout(),
+        command.ErrOrStderr(),
+      ),
+    )
+  }
+  if listen {
+    command.Flags().StringVar(
+      &mut flags.listen,
+      "listen",
+      "",
+      "listen on host:port instead of the server.listen setting",
+    )
+  }
+  if if_idle {
+    command.Flags().BoolVar(
+      &mut flags.if_idle,
+      "if-idle",
+      false,
+      name + " only when no session is working or waiting on you; exit 3 and keep it running otherwise",
+    )
+    command.Flags().IntVar(
+      &mut flags.pid,
+      "pid",
+      0,
+      name + " only the server running as this process; exit 3 and leave any other running",
+    )
+  }
+  if json {
+    command.Flags().BoolVar(
+      &mut flags.json,
+      "json",
+      false,
+      "print the status as JSON for programs, including the server's local token",
+    )
+  }
+  command
+}
+
+// The URLs `kit pair` and `kit server pair` print links for.
+struct PairFlags {
+  urls: [Str],
+}
+
+private fn server_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let command = group("server", "Manage the local Kit server")
+  command.AddCommand(
+    server_action("start", "Start or discover the server", true, false, false, runners, exit),
+  )
+  command.AddCommand(
+    server_action("status", "Inspect server status", false, true, false, runners, exit),
+  )
+  command.AddCommand(server_action("stop", "Stop the server", false, false, true, runners, exit))
+  command.AddCommand(
+    server_action("restart", "Restart the server", true, false, true, runners, exit),
+  )
+  command.AddCommand(
+    server_action(
+      "run",
+      "Run the server in the foreground, logging to stderr",
+      true,
+      false,
+      false,
+      runners,
+      exit,
+    ),
+  )
+  command.AddCommand(server_update_command(runners, exit))
+  let pair_flags = &mut PairFlags{urls: []}
+  let pair = &mut cobra::Command{
+    Use: "pair",
+    Short: "Print a pairing link for another device",
+    Long: lines(
+      [
+        "Print a single-use pairing link for each URL that reaches the running server: each",
+        "server.allowedHosts entry, each --url, and the loopback URL. The code expires after",
+        "5 minutes. Redeeming it gives the other device a token for this server.",
+      ],
+    ),
+    Args: no_args(),
+  }
+  pair.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    finish(
+      exit,
+      (runners.pair)(
+        command.Context(),
+        "",
+        pair_flags.urls,
+        command.OutOrStdout(),
+        command.ErrOrStderr(),
+      ),
+    )
+  }
+  pair.Flags().StringArrayVar(
+    &mut pair_flags.urls,
+    "url",
+    [],
+    "also print a link for this server URL, such as a reverse proxy's",
+  )
+  let devices = forwarding(
+    "devices",
+    "Manage paired devices",
+    no_args(),
+    ["list"],
+    runners.devices,
+    exit,
+  )
+  let list = forwarding("list", "List paired devices", no_args(), ["list"], runners.devices, exit)
+  list.Aliases = ["ls"]
+  devices.AddCommand(list)
+  devices.AddCommand(
+    forwarding(
+      "revoke ID-OR-NAME",
+      "Revoke a device's access",
+      cobra::ExactArgs(1),
+      ["revoke"],
+      runners.devices,
+      exit,
+    ),
+  )
+  command.AddCommand(pair)
+  command.AddCommand(devices)
+  command.AddCommand(expose_command(runners, exit))
+  command
+}
+
+private fn server_update_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let options = &mut cli::ServerUpdateOptions{}
+  let command = &mut cobra::Command{
+    Use: "update",
+    Short: "Install a Kit Server update in this Kit home",
+    Long: lines(
+      [
+        "Install the newest Kit Server on this Kit home's session protocol as the version waiting",
+        "for the server to restart. The running server keeps running.",
+      ],
+    ),
+    Args: no_args(),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    try usage_of(
+      match command.Flags().Changed("protocol") and options.Protocol < 1 {
+        true => "--protocol takes a session protocol",
+        false => "",
+      },
+    )
+    finish(
+      exit,
+      (runners.server_update)(
+        command.Context(),
+        options.*,
+        command.OutOrStdout(),
+        command.ErrOrStderr(),
+      ),
+    )
+  }
+  let flags = command.Flags()
+  flags.BoolVar(&mut options.Check, "check", false, "report an update without installing it")
+  flags.BoolVar(&mut options.Beta, "beta", false, "also take release candidates")
+  flags.IntVar(
+    &mut options.Protocol,
+    "protocol",
+    0,
+    "offer nothing unless this home's next Kit Server speaks this session protocol",
+  )
+  flags.BoolVar(
+    &mut options.JSON,
+    "json",
+    false,
+    "print one JSON object per line for programs: progress, then the outcome",
+  )
+  command
+}
+
+// The flags of `kit server expose`.
+struct ExposeFlags {
+  tailscale: Bool,
+  off: Bool,
+  force: Bool,
+  https_port: Int,
+}
+
+private fn expose_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let flags = &mut ExposeFlags{
+    tailscale: false,
+    off: false,
+    force: false,
+    https_port: 443,
+  }
+  let command = &mut cobra::Command{
+    Use: "expose --tailscale",
+    Short: "Serve this server on your tailnet with Tailscale Serve",
+    Long: lines(
+      [
+        "Serve this server on your tailnet over HTTPS with Tailscale Serve, then print a",
+        "pairing link. It fixes server.listen to a loopback port when none is set, adds",
+        "the machine's tailnet name to server.allowedHosts, and restarts the server when",
+        "those change. It never uses Tailscale Funnel, so only your tailnet can reach it.",
+        "--off removes the Serve handler and the settings it added.",
+      ],
+    ),
+    Args: no_args(),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    try usage_of(
+      match {
+        not flags.tailscale => "kit server expose requires --tailscale",
+        flags.https_port < 1 or flags.https_port > 65535 => "--https-port must be between 1 and 65535",
+        flags.force and not flags.off => "--force applies only with --off",
+        _ => "",
+      },
+    )
+    let expose = Expose{
+      https_port: flags.https_port,
+      force: flags.force,
+      off: flags.off,
+    }
+    finish(
+      exit,
+      (runners.expose)(command.Context(), expose, command.OutOrStdout(), command.ErrOrStderr()),
+    )
+  }
+  let bound = command.Flags()
+  bound.BoolVar(&mut flags.tailscale, "tailscale", false, "serve with Tailscale Serve")
+  bound.BoolVar(&mut flags.off, "off", false, "stop serving and remove the settings expose added")
+  bound.BoolVar(
+    &mut flags.force,
+    "force",
+    false,
+    "with --off, remove the settings even if the Serve handler cannot be confirmed removed",
+  )
+  bound.IntVar(&mut flags.https_port, "https-port", 443, "tailnet HTTPS port to serve on")
+  command
+}
+
+private fn servers_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let command = forwarding(
+    "servers",
+    "Manage the servers kit attach connects to",
+    no_args(),
+    ["list"],
+    runners.servers,
+    exit,
+  )
+  let list = forwarding(
+    "list",
+    "List saved servers and their status",
+    no_args(),
+    ["list"],
+    runners.servers,
+    exit,
+  )
+  list.Aliases = ["ls"]
+  command.AddCommand(list)
+  command.AddCommand(
+    forwarding(
+      "add NAME LOCATION",
+      "Save a Kit home's server or an SSH destination, or pair with a link and save its server",
+      cobra::ExactArgs(2),
+      ["add"],
+      runners.servers,
+      exit,
+    ),
+  )
+  let remove = forwarding(
+    "remove NAME",
+    "Forget a saved server",
+    cobra::ExactArgs(1),
+    ["remove"],
+    runners.servers,
+    exit,
+  )
+  remove.Aliases = ["rm"]
+  command.AddCommand(remove)
+  command
+}
+
+private fn pair_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let flags = &mut PairFlags{urls: []}
+  let command = &mut cobra::Command{
+    Use: "pair [SERVER]",
+    Short: "Print a pairing link for another device",
+    Long: lines(
+      [
+        "Print a single-use pairing link that pairs another device with SERVER: a saved server,",
+        "a URL or Kit home path, or this home's server by default. The code expires after 5 minutes.",
+      ],
+    ),
+    Args: cobra::MaximumNArgs(1),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    let server = arguments.at(0).or("")
+    finish(
+      exit,
+      (runners.pair)(
+        command.Context(),
+        server,
+        flags.urls,
+        command.OutOrStdout(),
+        command.ErrOrStderr(),
+      ),
+    )
+  }
+  command.Flags().StringArrayVar(
+    &mut flags.urls,
+    "url",
+    [],
+    "also print a link for this server URL, such as a reverse proxy's",
+  )
+  command
+}
+
+private fn attach_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let options = &mut cli::InteractiveOptions{}
+  let command = &mut cobra::Command{
+    Use: "attach [SERVER]",
+    Short: "Launch the TUI for another Kit server",
+    Long: lines(
+      [
+        "Launch the TUI for a saved server, \"local\" for this home's server, a pairing link or URL",
+        "of a saved server, or a Kit home path. A pairing link re-pairs this device first. Without",
+        "SERVER, pick from the saved servers. Attaching never starts or stops a server.",
+      ],
+    ),
+    Args: cobra::MaximumNArgs(1),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    try usage_of(validate_interactive(options.*, false))
+    try usage_of(validate_view(options.View, options.*))
+    let server = arguments.at(0).or("")
+    finish(
+      exit,
+      (runners.attach)(
+        command.Context(),
+        options.*,
+        server,
+        command.OutOrStdout(),
+        command.ErrOrStderr(),
+      ),
+    )
+  }
+  bind_interactive_flags(command, options)
+  bind_view_flags(command, options)
+  command
+}
+
+private fn help_command(root: &mut cobra::Command) &mut cobra::Command {
+  let command = &mut cobra::Command{
+    Use: "help [command]",
+    Short: "Help about any command",
+    Args: arbitrary_args(),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    let target = match arguments.size() == 0 {
+      true => Maybe::new(root),
+      false => {
+        match root.Find(arguments) {
+          ok(found) => {
+            let resolved, remaining = found
+            match unsafe::is_nil(resolved) or resolved.Hidden or remaining.size() != 0 {
+              true => Maybe::new<&mut cobra::Command>(),
+              false => Maybe::new(resolved),
+            }
+          },
+          err(_) => Maybe::new<&mut cobra::Command>(),
+        }
+      },
+    }
+    match target {
+      shown => {
+        shown.InitDefaultHelpFlag()
+        shown.Help()
+      },
+      _ => usage("unknown help topic {quote(strings::Join(arguments, " "))}"),
+    }
+  }
+  command
+}
+
+private fn update_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let options = &mut cli::UpdateOptions{}
+  let command = &mut cobra::Command{
+    Use: "update",
+    Short: "Update Kit to the newest release",
+    Long: lines(
+      [
+        "Install the newest Kit release: with Homebrew when Kit was installed with it, otherwise",
+        "from the release archive, checked against its digest on GitHub. Then offer to restart",
+        "this home's server when it runs an older Kit. Servers on other machines are not changed.",
+        "Kit for Mac updates the kit it includes, so for that kit this opens Kit for Mac instead.",
+      ],
+    ),
+    Args: no_args(),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    finish(
+      exit,
+      (runners.update)(command.Context(), options.*, command.OutOrStdout(), command.ErrOrStderr()),
+    )
+  }
+  command.Flags().BoolVarP(
+    &mut options.Yes,
+    "yes",
+    "y",
+    false,
+    "install without asking, and restart the local server only if no session is working",
+  )
+  command
+}
+
+private fn version_command() &mut cobra::Command {
+  let command = &mut cobra::Command{
+    Use: "version",
+    Short: "Print version information",
+    Args: no_args(),
+  }
+  command.Run = fn(command: &mut cobra::Command, arguments: [Str]) {
+    write(command.OutOrStdout(), "kit {version::Version} ({version::Commit})\n")
+    // A home that is not the familiar default is worth naming, so nobody
+    // has to guess which state a binary owns.
+    let line, isolated = home_line()
+    if isolated {
+      write(command.OutOrStdout(), "home: {line}\n")
+    }
+  }
+  command
+}
+
+// The resolved home, and whether it isn't the shared default one. A failure
+// is reported rather than guessed at, and never claimed to be an override.
+private fn home_line() (Str, Bool) {
+  match apphome::Resolve("") {
+    err(failure) => ("unknown: {failure}", true),
+    ok(paths) => {
+      let user_home = os::UserHomeDir().or("")
+      let shared = filepath::Join(user_home, apphome::DefaultDirectory)
+      (paths.Home, paths.Home != shared)
+    },
+  }
+}
+
+private fn internal_server_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
+  let command = &mut cobra::Command{
+    Use: "__server",
+    Hidden: true,
+    DisableFlagParsing: true,
+    Args: arbitrary_args(),
+  }
+  command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
+    finish(exit, (runners.internal_server)(command.Context(), arguments, command.ErrOrStderr()))
+  }
+  command
+}
+
+// The commands as `kit` runs them: each runs its Go implementation, reading
+// this process's stdin. Interactive commands are left to `interactive`,
+// `sessions`, and `attach`.
+fn default_runners(
+  interactive: fn(context::Context, cli::InteractiveOptions, io::Writer, io::Writer) Int,
+  sessions: fn(context::Context, cli::InteractiveOptions, io::Writer, io::Writer) Int,
+  attach: fn(context::Context, cli::InteractiveOptions, Str, io::Writer, io::Writer) Int,
+) Runners {
+  Runners{
+    stdin: os::Stdin,
+    stdin_is_terminal: fn() Bool {
+      isatty::IsTerminal(os::Stdin.Fd())
+    },
+    interactive: interactive,
+    print: fn(ctx: context::Context, options: cli::PrintOptions, stdout: io::Writer, stderr: io::Writer) Int {
+      cli::RunPrint(ctx, options, stdout, stderr)
+    },
+    sessions: sessions,
+    internal_server: fn(ctx: context::Context, args: [Str], stderr: io::Writer) Int {
+      cli::RunInternalServer(ctx, args, stderr)
+    },
+    auth: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+      cli::RunAuth(ctx, args, stdout, stderr)
+    },
+    server: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+      cli::RunServer(ctx, args, stdout, stderr)
+    },
+    servers: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+      cli::RunServers(ctx, args, stdout, stderr)
+    },
+    pair: fn(ctx: context::Context, server: Str, urls: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+      cli::RunPair(ctx, server, urls, stdout, stderr)
+    },
+    devices: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+      cli::RunDevices(ctx, args, stdout, stderr)
+    },
+    expose: fn(ctx: context::Context, expose: Expose, stdout: io::Writer, stderr: io::Writer) Int {
+      cli::RunExpose(ctx, expose.https_port, expose.force, expose.off, stdout, stderr)
+    },
+    attach: attach,
+    update: fn(ctx: context::Context, options: cli::UpdateOptions, stdout: io::Writer, stderr: io::Writer) Int {
+      cli::RunUpdate(ctx, options, stdout, stderr)
+    },
+    server_update: fn(ctx: context::Context, options: cli::ServerUpdateOptions, stdout: io::Writer, stderr: io::Writer) Int {
+      cli::RunServerUpdate(ctx, options, stdout, stderr)
+    },
+    acp: fn(
+      ctx: context::Context,
+      options: cli::ACPOptions,
+      stdin: io::Reader,
+      stdout: io::Writer,
+      stderr: io::Writer,
+    ) Int {
+      cli::RunACP(ctx, options, stdin, stdout, stderr)
+    },
+  }
+}
+
+// The invocation a command line asks for.
+struct Parsed {
+  invocation: cli::Invocation,
+}
+
+// Runs Kit's command line. Help, usage errors, and headless commands (print,
+// auth, server, version, and the rest) run here and report their exit code;
+// the interactive commands are returned for the entry point to run.
+fn parse(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) cli::Invocation {
+  match cli::ForwardToInstalledKit(ctx, stderr) {
+    false => cli::Exited(1),
+    true => {
+      cli::ReportIgnoredHome(args, stderr)
+      let parsed = &mut Parsed{invocation: cli::Exited(0)}
+      let runners = default_runners(
+        fn(ctx: context::Context, options: cli::InteractiveOptions, stdout: io::Writer, stderr: io::Writer) Int {
+          parsed.invocation = cli::Interactive(options)
+          0
+        },
+        fn(ctx: context::Context, options: cli::InteractiveOptions, stdout: io::Writer, stderr: io::Writer) Int {
+          parsed.invocation = cli::PickSession(options)
+          0
+        },
+        fn(
+          ctx: context::Context,
+          options: cli::InteractiveOptions,
+          server: Str,
+          stdout: io::Writer,
+          stderr: io::Writer,
+        ) Int {
+          parsed.invocation = cli::AttachServer(ctx, options, server, stderr)
+          parsed.invocation.ExitCode
+        },
+      )
+      let code = execute(ctx, args, stdout, stderr, runners)
+      match code != 0 or parsed.invocation.Kind == cli::InvocationExit {
+        true => cli::Exited(code),
+        false => parsed.invocation,
+      }
+    },
+  }
+}

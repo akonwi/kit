@@ -1,74 +1,16 @@
 package cli
 
 import (
-	"slices"
 	"strconv"
 
 	protocol "github.com/akonwi/kit/api/contract"
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/identifier"
-	"github.com/spf13/cobra"
 )
-
-// viewKinds lists the kinds `kit --view` accepts.
-var viewKinds = []string{ViewDiff, ViewFile, ViewHostFile, ViewSubagent, ViewScratchpad}
 
 // envExecutable starts a view with an explicit Kit home, since Rex starts
 // commands with the login shell's environment rather than the caller's.
 const envExecutable = "/usr/bin/env"
-
-// bindViewFlags adds the flags that select one workspace view.
-func bindViewFlags(command *cobra.Command, view *View) {
-	flags := command.Flags()
-	flags.StringVar(&view.Kind, "view", "", "show only one view of the session: diff, file, host-file, subagent, or scratchpad")
-	flags.StringVar(&view.Path, "path", "", "with --view file or host-file, the file to show")
-	flags.IntVar(&view.Line, "line", 0, "with --view file or host-file, the line to show")
-	flags.StringVar(&view.Conversation, "conversation", "", "with --view subagent, the conversation to show")
-	flags.Uint64Var(&view.Annotation, "annotation", 0, "with --view diff, file, or host-file, the annotation to reveal")
-	// The client that opens a view passes its identifier; people don't.
-	flags.StringVar(&view.ID, "view-id", "", "with --view, the identifier to watch for reveals from the client that opened it")
-	_ = flags.MarkHidden("view-id")
-}
-
-// validateView checks the flags of a single-view client.
-func validateView(view View, options InteractiveOptions) error {
-	if view.Kind == "" {
-		for flag, set := range map[string]bool{
-			"path": view.Path != "", "line": view.Line != 0, "conversation": view.Conversation != "", "annotation": view.Annotation != 0, "view-id": view.ID != "",
-		} {
-			if set {
-				return usagef("--%s requires --view", flag)
-			}
-		}
-		return nil
-	}
-	if !slices.Contains(viewKinds, view.Kind) {
-		return usagef("--view must be diff, file, host-file, subagent, or scratchpad")
-	}
-	if options.SessionID == "" {
-		return usagef("--view requires --session")
-	}
-	files := view.Kind == ViewFile || view.Kind == ViewHostFile
-	switch {
-	case files && view.Path == "":
-		return usagef("--view %s requires --path", view.Kind)
-	case !files && view.Path != "":
-		return usagef("--path is only valid with --view file or host-file")
-	case !files && view.Line != 0:
-		return usagef("--line is only valid with --view file or host-file")
-	case view.Line < 0:
-		return usagef("--line must not be negative")
-	case view.Kind == ViewSubagent && view.Conversation == "":
-		return usagef("--view subagent requires --conversation")
-	case view.Kind != ViewSubagent && view.Conversation != "":
-		return usagef("--conversation is only valid with --view subagent")
-	case view.Annotation != 0 && view.Kind != ViewDiff && !files:
-		return usagef("--annotation is only valid with --view diff, file, or host-file")
-	case view.ID != "" && !protocol.ValidViewID(view.ID):
-		return usagef("--view-id must be view_ and 32 lowercase hex digits")
-	}
-	return nil
-}
 
 // viewCommand is the command line that shows view of sessionID on target's
 // server, run by executable with the Kit home home: plain `kit` for that

@@ -3,9 +3,10 @@
 `apps/cli` is an Ard project that builds the `kit` executable. `main.ard` is
 the process entry point: it applies build metadata, turns interrupt and
 termination signals into command cancellation and exit codes, and runs the
-interactive commands. The command line in `ffi/cli` parses commands and runs
-the headless ones and the daemon role (`cli.Parse`); for an interactive
-command it connects to the server and loads settings (`cli.OpenEnvironment`)
+interactive commands. `command_line.ard` builds the command tree with Cobra
+and runs the headless commands and the daemon role (`command_line::parse`)
+through their Go implementations in `ffi/cli`; for an interactive command
+`ffi/cli` connects to the server and loads settings (`cli.OpenEnvironment`)
 and prepares the terminal client's options (`Environment.Prepare`), while
 `main.ard` runs the terminal apps in between: `kit sessions` runs the inline
 session picker (`tui::pick_session`) and then the terminal client
@@ -123,11 +124,12 @@ is the only thing that binds a build to an isolated
 
 ## Command cases
 
-`commandCases` in `ffi/cli/command_cases_test.go` records what the command
-line does with a list of arguments: the exit code, stdout, stderr, and the
-command it chose with its options. As commands move into Ard
-([ADR 0088](../../docs/adrs/0088-move-the-command-line-into-ard.md)), their
-cases move unchanged to the Ard tests.
+`testdata/command_cases.json` records what the command line does with a list
+of arguments: the exit code, stdout, stderr, and the command it chose with its
+options. The cases were recorded against the Go command line
+([ADR 0088](../../docs/adrs/0088-move-the-command-line-into-ard.md));
+`test/command_line_test.ard` runs the Ard command tree against them, and checks
+that every visible command has a help case.
 
 ## Find fixtures
 

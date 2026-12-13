@@ -22,10 +22,21 @@ func isolatedHome(t *testing.T) string {
 	return home
 }
 
+// runServers runs `kit servers` with args as Kit's command tree does:
+// without args, or with an alias, it names list or remove.
 func runServers(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
+	if len(args) == 0 {
+		args = []string{"list"}
+	}
+	switch args[0] {
+	case "ls":
+		args = append([]string{"list"}, args[1:]...)
+	case "rm":
+		args = append([]string{"remove"}, args[1:]...)
+	}
 	var stdout, stderr bytes.Buffer
-	code := executeCommand(context.Background(), append([]string{"servers"}, args...), &stdout, &stderr, defaultCommandDependencies())
+	code := RunServers(context.Background(), args, &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
 
@@ -71,7 +82,6 @@ func TestServersAddRejectsInvalidInput(t *testing.T) {
 		{args: []string{"add", "My Server", serverHome}, code: 2, stderr: "must be lowercase letters"},
 		{args: []string{"add", "dev", filepath.Join(serverHome, "missing")}, code: 1, stderr: "no such file or directory"},
 		{args: []string{"remove", "dev"}, code: 1, stderr: "server name is not saved"},
-		{args: []string{"add", "dev"}, code: 2, stderr: "accepts 2 arg(s)"},
 	} {
 		code, _, stderr := runServers(t, test.args...)
 		if code != test.code || !strings.Contains(stderr, test.stderr) {
@@ -99,26 +109,27 @@ func TestAttachResolvesServers(t *testing.T) {
 	if err := store.Add(savedservers.Server{Name: "dev", Kind: savedservers.KindHome, Home: serverHome}); err != nil {
 		t.Fatal(err)
 	}
-	var stdout, stderr bytes.Buffer
+	var stderr bytes.Buffer
 	for _, test := range []struct {
-		args []string
-		want attachTarget
+		server  string
+		options InteractiveOptions
+		want    attachTarget
 	}{
-		{args: []string{"attach", "dev"}, want: attachTarget{Name: "dev", Home: serverHome}},
-		{args: []string{"attach", serverHome}, want: attachTarget{Name: "kit-dev", Home: serverHome}},
-		{args: []string{"attach", "local"}, want: attachTarget{}},
-		{args: []string{"attach", "dev", "--cwd", "/tmp"}, want: attachTarget{Name: "dev", Home: serverHome}},
+		{server: "dev", want: attachTarget{Name: "dev", Home: serverHome}},
+		{server: serverHome, want: attachTarget{Name: "kit-dev", Home: serverHome}},
+		{server: "local", want: attachTarget{}},
+		{server: "dev", options: InteractiveOptions{CWD: "/tmp"}, want: attachTarget{Name: "dev", Home: serverHome}},
 		// An unsaved user@host or ssh:// URL is an SSH destination.
-		{args: []string{"attach", "me@devbox"}, want: attachTarget{Name: "me@devbox", SSH: "me@devbox"}},
-		{args: []string{"attach", "ssh://me@devbox:2222"}, want: attachTarget{Name: "ssh://me@devbox:2222", SSH: "ssh://me@devbox:2222"}},
+		{server: "me@devbox", want: attachTarget{Name: "me@devbox", SSH: "me@devbox"}},
+		{server: "ssh://me@devbox:2222", want: attachTarget{Name: "ssh://me@devbox:2222", SSH: "ssh://me@devbox:2222"}},
 	} {
-		invocation := Parse(context.Background(), test.args, &stdout, &stderr)
+		invocation := AttachServer(context.Background(), test.options, test.server, &stderr)
 		if invocation.Kind != InvocationInteractive || invocation.options.Server != test.want {
-			t.Fatalf("Parse(%q) = %s %+v, want interactive %+v; stderr = %q", test.args, invocation.Kind, invocation.options.Server, test.want, stderr.String())
+			t.Fatalf("AttachServer(%q) = %s %+v, want interactive %+v; stderr = %q", test.server, invocation.Kind, invocation.options.Server, test.want, stderr.String())
 		}
 	}
 
-	picking := Parse(context.Background(), []string{"attach", "--temp"}, &stdout, &stderr)
+	picking := AttachServer(context.Background(), InteractiveOptions{Temporary: true}, "", &stderr)
 	if picking.Kind != InvocationServers || len(picking.Servers()) != 2 {
 		t.Fatalf("attach without a server = %s %+v", picking.Kind, picking.Servers())
 	}
@@ -132,7 +143,7 @@ func TestAttachResolvesServers(t *testing.T) {
 
 	stderr.Reset()
 	// A bare name must be saved, so a typo never connects anywhere.
-	unknown := Parse(context.Background(), []string{"attach", "nope"}, &stdout, &stderr)
+	unknown := AttachServer(context.Background(), InteractiveOptions{}, "nope", &stderr)
 	if unknown.Kind != InvocationExit || unknown.ExitCode != 2 || stderr.String() != "kit: unknown server \"nope\"; list saved servers with `kit servers`, or attach over SSH with USER@HOST or ssh://HOST\n" {
 		t.Fatalf("unknown server = %+v, stderr = %q", unknown, stderr.String())
 	}
@@ -140,8 +151,8 @@ func TestAttachResolvesServers(t *testing.T) {
 
 func TestAttachWithoutSavedServersExplainsHowToAddOne(t *testing.T) {
 	isolatedHome(t)
-	var stdout, stderr bytes.Buffer
-	invocation := Parse(context.Background(), []string{"attach"}, &stdout, &stderr)
+	var stderr bytes.Buffer
+	invocation := AttachServer(context.Background(), InteractiveOptions{}, "", &stderr)
 	if invocation.Kind != InvocationExit || invocation.ExitCode != 2 || stderr.String() != "kit: no saved servers; add one with `kit servers add NAME LOCATION`\n" {
 		t.Fatalf("attach = %+v, stderr = %q", invocation, stderr.String())
 	}
@@ -150,8 +161,8 @@ func TestAttachWithoutSavedServersExplainsHowToAddOne(t *testing.T) {
 func TestAttachingToAStoppedServerNeverStartsIt(t *testing.T) {
 	isolatedHome(t)
 	serverHome := t.TempDir()
-	var stdout, stderr bytes.Buffer
-	invocation := Parse(context.Background(), []string{"attach", serverHome}, &stdout, &stderr)
+	var stderr bytes.Buffer
+	invocation := AttachServer(context.Background(), InteractiveOptions{}, serverHome, &stderr)
 	environment := OpenEnvironment(context.Background(), invocation, &stderr)
 	defer environment.Close()
 	want := "kit: server \"" + filepath.Base(serverHome) + "\" is not running; start it with `KIT_HOME=" + serverHome + " kit server start`\n"
@@ -186,7 +197,7 @@ func TestServersAddSavesAnSSHDestination(t *testing.T) {
 func TestPairingThroughAnSSHServerNeedsAURL(t *testing.T) {
 	isolatedHome(t)
 	var stdout, stderr bytes.Buffer
-	code := executeCommand(context.Background(), []string{"pair", "me@devbox"}, &stdout, &stderr, defaultCommandDependencies())
+	code := RunPair(context.Background(), "me@devbox", nil, &stdout, &stderr)
 	if code != 1 || stderr.String() != "kit: server \"me@devbox\" is reached over SSH, so Kit does not know a URL that reaches it; pass --url, or run `kit server pair` on the host\n" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr.String())
 	}
