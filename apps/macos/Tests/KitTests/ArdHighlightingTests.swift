@@ -2,6 +2,7 @@ import AppKit
 @preconcurrency import CodeEditSourceEditor
 import Foundation
 import KitHighlighting
+import KitPresentation
 import KitTranscript
 import SwiftUI
 import Testing
@@ -40,7 +41,7 @@ struct ArdHighlightingTests {
     }
 
     @Test func anArdFenceIsColored() async throws {
-        let content = MarkdownContent(source: "Here:\n\n```ard\n\(Self.sample)\n```\n")
+        let content = MarkdownContent(source: "Here:\n\n```ard\n\(Self.sample)\n```\n", links: .kit)
         let fence = try #require(content.blocks.compactMap { block -> (String, String)? in
             if case .code(let language, let source) = block { (language, source) } else { nil }
         }.first)

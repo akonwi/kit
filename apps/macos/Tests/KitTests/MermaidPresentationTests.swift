@@ -1,6 +1,7 @@
 import Foundation
 import KitMermaid
 import KitMermaidScene
+import KitPresentation
 import KitTranscript
 import SwiftUI
 import Testing
@@ -8,7 +9,7 @@ import Testing
 
 struct MermaidPresentationTests {
     @Test func aClosedMermaidFenceIsDrawn() throws {
-        let content = MarkdownContent(source: "The flow:\n\n```mermaid\nflowchart LR\nA --> B\n```\n")
+        let content = MarkdownContent(source: "The flow:\n\n```mermaid\nflowchart LR\nA --> B\n```\n", links: .kit)
         guard case .mermaid(let diagram) = content.blocks.last else {
             Issue.record("expected a diagram, got \(content.blocks)")
             return
@@ -23,27 +24,27 @@ struct MermaidPresentationTests {
     }
 
     @Test func aDiagramThatIsNotDrawnKeepsItsSourceAndReason() {
-        let content = MarkdownContent(source: "```mermaid\nclassDiagram\n  A <|-- B\n```\n")
+        let content = MarkdownContent(source: "```mermaid\nclassDiagram\n  A <|-- B\n```\n", links: .kit)
         #expect(content.blocks == [.mermaid(MermaidDiagram(source: "classDiagram\n  A <|-- B\n"))])
         guard case .mermaid(let diagram) = content.blocks.first else { return }
         #expect(diagram.drawing == .failure(NotDrawn(reason: "`classDiagram` diagrams aren't drawn yet")))
     }
 
     @Test func aStreamingDiagramShowsItsSourceUntilItsFenceCloses() {
-        let streaming = MarkdownContent(source: "Here:\n\n```mermaid\nflowchart TD\nA --> B")
+        let streaming = MarkdownContent(source: "Here:\n\n```mermaid\nflowchart TD\nA --> B", links: .kit)
         #expect(streaming.blocks.last == .code("mermaid", "flowchart TD\nA --> B\n"))
 
-        let inList = MarkdownContent(source: "- step\n  ```mermaid\n  flowchart TD\n  A --> B")
+        let inList = MarkdownContent(source: "- step\n  ```mermaid\n  flowchart TD\n  A --> B", links: .kit)
         #expect(inList.blocks == [.list([.init(marker: "•", blocks: [
             .paragraph(AttributedString("step")),
             .code("mermaid", "flowchart TD\nA --> B\n"),
         ])])])
 
-        let inQuote = MarkdownContent(source: "> ```mermaid\n> flowchart TD\n> A")
+        let inQuote = MarkdownContent(source: "> ```mermaid\n> flowchart TD\n> A", links: .kit)
         #expect(inQuote.blocks == [.quote([.code("mermaid", "flowchart TD\nA\n")])])
 
         // A later open fence leaves earlier, closed diagrams drawn.
-        let later = MarkdownContent(source: "```mermaid\nflowchart TD\nA\n```\n\n```swift\nlet a")
+        let later = MarkdownContent(source: "```mermaid\nflowchart TD\nA\n```\n\n```swift\nlet a", links: .kit)
         #expect(later.blocks == [.mermaid(MermaidDiagram(source: "flowchart TD\nA\n")), .code("swift", "let a\n")])
     }
 

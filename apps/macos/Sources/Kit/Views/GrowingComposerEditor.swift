@@ -1,5 +1,6 @@
 import AppKit
 import KitHighlighting
+import KitPresentation
 import KitTranscript
 import SwiftUI
 import UniformTypeIdentifiers

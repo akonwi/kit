@@ -1,5 +1,6 @@
 import AppKit
 @preconcurrency import CodeEditSourceEditor
+import KitPresentation
 import KitTranscript
 import SwiftUI
 import Testing
@@ -458,7 +459,7 @@ import Testing
         """
 
     @Test func renderedMarkdownSearchesTheTextEachRowShows() {
-        let rows = MarkdownDocumentRow.rows(MarkdownContent(source: Self.markdown))
+        let rows = MarkdownDocumentRow.rows(MarkdownContent(source: Self.markdown, links: .kit))
         #expect(rows.map(MarkdownFind.pieces) == [
             ["Pairing a device"],
             ["A new device shows a pairing code until the server accepts it."],
@@ -480,7 +481,7 @@ import Testing
     }
 
     @Test func renderedMarkdownMarksMatchesInItsText() throws {
-        let rows = MarkdownDocumentRow.rows(MarkdownContent(source: Self.markdown))
+        let rows = MarkdownDocumentRow.rows(MarkdownContent(source: Self.markdown, links: .kit))
         let marked = MarkdownFind.marked(rows[1], marks: [0: [(21..<33, .current)]])
         guard case .block(.paragraph(let text)) = marked.row.content else { Issue.record("no paragraph"); return }
         let runs = text.runs.map { (String(text[$0.range].characters), $0[FindMarkAttribute.self]) }

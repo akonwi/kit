@@ -1,4 +1,5 @@
 import Foundation
+import KitPresentation
 import KitTranscript
 
 /// A session a `#` mention can reference: another session on the attached
@@ -25,7 +26,7 @@ struct SessionMention: Identifiable, Equatable, Sendable {
 }
 
 /// The composer's session mention list. The mention links themselves are
-/// in KitTranscript, which both Apple clients share.
+/// in KitPresentation, which both Apple clients share.
 extension SessionMentions {
     /// The sessions a mention lists: every session but the attached one, most
     /// recently active first, with what each is doing.

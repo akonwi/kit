@@ -1,5 +1,6 @@
 import Foundation
 import KitClient
+import KitPresentation
 import KitTranscript
 import Testing
 @testable import Kit
@@ -67,7 +68,7 @@ struct FileLinkTests {
     }
 
     @Test func transcriptMarkdownLinksCarryTheirLines() throws {
-        let content = MarkdownContent(source: "See [a](src/a.go#L3-L5) and [b](src/b.go#L7).")
+        let content = MarkdownContent(source: "See [a](src/a.go#L3-L5) and [b](src/b.go#L7).", links: .kit)
         guard case .paragraph(let text)? = content.blocks.first else { Issue.record("no paragraph"); return }
         let opened = text.runs.compactMap(\.link).map { OpenedFile.linked($0, cwd: "/repo") }
         #expect(opened == [OpenedFile(path: "src/a.go", lines: Self.lines(3, 5)), OpenedFile(path: "src/b.go", lines: Self.lines(7))])

@@ -1,12 +1,13 @@
 import Foundation
 import KitFigures
+import KitPresentation
 import KitTranscript
 import Testing
 @testable import Kit
 
 struct FigurePresentationTests {
     @Test func aClosedFigureFenceIsParsedFromItsWholeInfoString() throws {
-        let content = MarkdownContent(source: "Routes:\n\n```bars title=\"Routes\"\n- /docs: 12,400\n- **/plot: 860**\n```\n")
+        let content = MarkdownContent(source: "Routes:\n\n```bars title=\"Routes\"\n- /docs: 12,400\n- **/plot: 860**\n```\n", links: .kit)
         guard case .figure(let block) = content.blocks.last else {
             Issue.record("expected a figure, got \(content.blocks)")
             return
@@ -21,7 +22,7 @@ struct FigurePresentationTests {
     }
 
     @Test func aFigureThatIsNotDrawnKeepsItsSourceAndReason() throws {
-        let content = MarkdownContent(source: "```bars sort=\"desc\"\n- a: 1\n```\n")
+        let content = MarkdownContent(source: "```bars sort=\"desc\"\n- a: 1\n```\n", links: .kit)
         guard case .figure(let block) = content.blocks.first else {
             Issue.record("expected a figure, got \(content.blocks)")
             return
@@ -40,7 +41,7 @@ struct FigurePresentationTests {
         ("```bars title=\"&nosuch; & x\"\n- a: 1\n```", "bars title=\"&nosuch; & x\""),
     ])
     func aFiguresInfoStringIsDecodedAsCommonMarkDoes(source: String, info: String) {
-        guard case .figure(let block) = MarkdownContent(source: source).blocks.first else {
+        guard case .figure(let block) = MarkdownContent(source: source, links: .kit).blocks.first else {
             Issue.record("expected a figure from \(source)")
             return
         }
@@ -48,35 +49,35 @@ struct FigurePresentationTests {
     }
 
     @Test func aStreamingFigureShowsItsSourceUntilItsFenceCloses() {
-        #expect(MarkdownContent(source: "```stat\n- 12 open").blocks == [.code("stat", "- 12 open\n")])
+        #expect(MarkdownContent(source: "```stat\n- 12 open", links: .kit).blocks == [.code("stat", "- 12 open\n")])
     }
 
     @Test func otherFencesKeepTheirFirstWordAsTheirLanguage() {
-        #expect(MarkdownContent(source: "```python file=\"a.py\"\nx = 1\n```").blocks == [.code("python", "x = 1\n")])
-        #expect(MarkdownContent(source: "```plot\n- a\n```").blocks == [.code("plot", "- a\n")])
-        guard case .mermaid = MarkdownContent(source: "```mermaid title=\"Flow\"\nflowchart LR\nA --> B\n```").blocks.first else {
+        #expect(MarkdownContent(source: "```python file=\"a.py\"\nx = 1\n```", links: .kit).blocks == [.code("python", "x = 1\n")])
+        #expect(MarkdownContent(source: "```plot\n- a\n```", links: .kit).blocks == [.code("plot", "- a\n")])
+        guard case .mermaid = MarkdownContent(source: "```mermaid title=\"Flow\"\nflowchart LR\nA --> B\n```", links: .kit).blocks.first else {
             Issue.record("a Mermaid fence with more after its language is still a diagram")
             return
         }
     }
 
     @Test func githubAlertsBecomeCalloutsWithoutTheirMarker() {
-        #expect(MarkdownContent(source: "> [!WARNING] Breaking change\n> Edit the **source**.").blocks == [
+        #expect(MarkdownContent(source: "> [!WARNING] Breaking change\n> Edit the **source**.", links: .kit).blocks == [
             .callout(Callout(kind: .warning, title: "Breaking change", blocks: [
                 .paragraph(AttributedString("Edit the ") + bold("source") + AttributedString(".")),
             ])),
         ])
-        #expect(MarkdownContent(source: "> [!tip]\n>\n> - first").blocks == [
+        #expect(MarkdownContent(source: "> [!tip]\n>\n> - first", links: .kit).blocks == [
             .callout(Callout(kind: .tip, title: "", blocks: [.list([.init(marker: "•", blocks: [.paragraph(AttributedString("first"))])])])),
         ])
-        #expect(MarkdownContent(source: "> [!NOTE]").blocks == [.callout(Callout(kind: .note, title: "", blocks: []))])
+        #expect(MarkdownContent(source: "> [!NOTE]", links: .kit).blocks == [.callout(Callout(kind: .note, title: "", blocks: []))])
     }
 
     @Test func otherQuotesStayQuotes() {
-        #expect(MarkdownContent(source: "> [!TODO]\n> not an alert").blocks == [
+        #expect(MarkdownContent(source: "> [!TODO]\n> not an alert", links: .kit).blocks == [
             .quote([.paragraph(AttributedString("[!TODO] not an alert"))]),
         ])
-        #expect(MarkdownContent(source: "> body\n> [!NOTE]").blocks == [
+        #expect(MarkdownContent(source: "> body\n> [!NOTE]", links: .kit).blocks == [
             .quote([.paragraph(AttributedString("body [!NOTE]"))]),
         ])
     }

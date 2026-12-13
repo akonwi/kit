@@ -1,5 +1,6 @@
 import KitClient
 import KitMermaid
+import KitPresentation
 import KitTranscript
 import SwiftUI
 

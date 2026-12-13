@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import KitPresentation
 import KitTranscript
 import Synchronization
 import SwiftUI
@@ -197,7 +198,7 @@ import Testing
     // MARK: Transcript
 
     private func paragraph(_ source: String) throws -> AttributedString {
-        guard case .paragraph(let text)? = MarkdownContent(source: source).blocks.first else {
+        guard case .paragraph(let text)? = MarkdownContent(source: source, links: .kit).blocks.first else {
             Issue.record("Expected a paragraph"); return AttributedString()
         }
         return text

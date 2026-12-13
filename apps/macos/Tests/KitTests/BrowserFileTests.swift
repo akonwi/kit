@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import KitPresentation
 import SwiftUI
 import Testing
 import KitTranscript
@@ -52,7 +53,7 @@ struct BrowserFileAddressTests {
     }
 
     @Test func markdownKeepsFileURLLinksAndLinksPathsToTheServer() throws {
-        let content = MarkdownContent(source: "See [report](file:///tmp/My%20Report/index.html#L3) and [code](/tmp/a.go#L3).")
+        let content = MarkdownContent(source: "See [report](file:///tmp/My%20Report/index.html#L3) and [code](/tmp/a.go#L3).", links: .kit)
         guard case .paragraph(let text)? = content.blocks.first else { Issue.record("no paragraph"); return }
         #expect(text.runs.compactMap(\.link) == [try #require(URL(string: "file:///tmp/My%20Report/index.html#L3")),
                                                  try #require(FilePaths.link("/tmp/a.go", lines: FileLineRange(start: 3)!))])

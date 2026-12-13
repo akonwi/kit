@@ -1,4 +1,5 @@
 import Foundation
+import KitPresentation
 import KitTranscript
 import Testing
 @testable import Kit
@@ -35,7 +36,7 @@ struct FrontMatterFixtureTests {
     /// its value's lines, or a list's items, after `| `; then the kind and
     /// lines of each block after it.
     static func record(_ source: String) -> String {
-        let content = MarkdownContent(file: source)
+        let content = MarkdownContent(file: source, links: .kit)
         var blocks = Array(zip(content.blocks, content.lines))
         var record = ""
         let matter = FrontMatter.read(source)
@@ -92,13 +93,13 @@ struct FrontMatterPreviewTests {
     static let source = "---\ntitle: Plan\ntags: [one, two]\nauthor:\n  name: Ada\n---\n# Plan\n\nShip it.\n"
 
     @Test func aMessageOpeningWithAFenceStaysMarkdown() {
-        #expect(MarkdownContent(source: "---\ntitle: Plan\n---\n\nBody.").blocks == [
+        #expect(MarkdownContent(source: "---\ntitle: Plan\n---\n\nBody.", links: .kit).blocks == [
             .rule, .heading(2, AttributedString("title: Plan")), .paragraph(AttributedString("Body.")),
         ])
     }
 
     @Test func theFrontMatterIsTheFirstRowOverItsLines() {
-        let rows = MarkdownDocumentRow.rows(MarkdownContent(file: Self.source))
+        let rows = MarkdownDocumentRow.rows(MarkdownContent(file: Self.source, links: .kit))
         #expect(rows.map(\.content) == [
             .block(.properties([
                 MarkdownContent.Property(key: AttributedString("title"), value: AttributedString("Plan"), raw: false),
@@ -112,7 +113,7 @@ struct FrontMatterPreviewTests {
     }
 
     @Test func aCommentOnTheLineAfterTheFenceStaysWithItsBlock() {
-        let rows = MarkdownDocumentRow.rows(MarkdownContent(file: Self.source))
+        let rows = MarkdownDocumentRow.rows(MarkdownContent(file: Self.source, links: .kit))
         #expect(MarkdownDocumentRow.row(of: 7, in: rows) == 1)
         #expect(MarkdownDocumentRow.row(of: 6, in: rows) == 0)
         #expect(MarkdownDocumentRow.row(of: 2, in: rows) == 0)
@@ -120,7 +121,7 @@ struct FrontMatterPreviewTests {
     }
 
     @Test func findSearchesTheKeysAndValues() {
-        let rows = MarkdownDocumentRow.rows(MarkdownContent(file: Self.source))
+        let rows = MarkdownDocumentRow.rows(MarkdownContent(file: Self.source, links: .kit))
         #expect(MarkdownFind.pieces(of: rows[0]) == ["title", "Plan", "tags", "one, two", "author", "name: Ada"])
         let marked = MarkdownFind.marked(rows[0], marks: [3: [(0..<3, .current)]]).row
         guard case .block(.properties(let properties)) = marked.content else {

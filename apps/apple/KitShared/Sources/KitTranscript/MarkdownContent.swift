@@ -1,5 +1,4 @@
 import Foundation
-import KitClient
 import KitFigures
 import KitMermaid
 import Markdown
@@ -71,10 +70,12 @@ public struct MarkdownContent: Sendable {
     /// block's fences; nil where unknown.
     public let lines: [ClosedRange<Int>?]
 
-    public init(source: String) {
+    /// A message's Markdown. Web and mail addresses are links; `links` says
+    /// what else is.
+    public init(source: String, links: MarkdownLinks) {
         var parsed: [Block] = [], lines: [ClosedRange<Int>?] = []
         for child in Document(parsing: source).children {
-            let made = Self.blocks(of: child)
+            let made = Self.blocks(of: child, links: links)
             parsed += made
             lines += Array(repeating: Self.lines(child.range), count: made.count)
         }
@@ -89,12 +90,12 @@ public struct MarkdownContent: Sendable {
     /// Either spans lines 1 through the closing fence, and the blocks after
     /// it keep their lines. A message, read by `init(source:)`, never has
     /// front matter.
-    public init(file source: String) {
+    public init(file source: String, links: MarkdownLinks) {
         guard let matter = FrontMatter.read(source) else {
-            self.init(source: source)
+            self.init(source: source, links: links)
             return
         }
-        let rest = MarkdownContent(source: FrontMatter.blanking(source, through: matter.endLine))
+        let rest = MarkdownContent(source: FrontMatter.blanking(source, through: matter.endLine), links: links)
         let first: [Block]
         switch matter.kind {
         case .properties(let properties):
@@ -199,14 +200,14 @@ public struct MarkdownContent: Sendable {
         return run.count >= 3 ? run : ""
     }
 
-    private static func blocks(in parent: any Markup) -> [Block] {
-        parent.children.flatMap { blocks(of: $0) }
+    private static func blocks(in parent: any Markup, links: MarkdownLinks) -> [Block] {
+        parent.children.flatMap { blocks(of: $0, links: links) }
     }
 
-    private static func blocks(of node: any Markup) -> [Block] {
+    private static func blocks(of node: any Markup, links: MarkdownLinks) -> [Block] {
         switch node {
-        case let value as Paragraph: return [.paragraph(text(value))]
-        case let value as Heading: return [.heading(value.level, text(value))]
+        case let value as Paragraph: return [.paragraph(text(value, links: links))]
+        case let value as Heading: return [.heading(value.level, text(value, links: links))]
         case let value as Markdown.CodeBlock:
             // swift-markdown's language is the whole info string; the
             // terminal client reads its first word as the language, too.
@@ -216,11 +217,11 @@ public struct MarkdownContent: Sendable {
             if KitFigures.Figure.isFigure(info) { return [.figure(FigureBlock(info: info, source: value.code))] }
             return [.code(language, value.code)]
         case let value as BlockQuote:
-            if let callout = callout(value) { return [.callout(callout)] }
-            return [.quote(blocks(in: value))]
+            if let callout = callout(value, links: links) { return [.callout(callout)] }
+            return [.quote(blocks(in: value, links: links))]
         case let value as OrderedList:
             return [.list(value.listItems.enumerated().map { offset, item in
-                Item(marker: "\(value.startIndex + UInt(offset)).", blocks: blocks(in: item), lines: lines(item.range))
+                Item(marker: "\(value.startIndex + UInt(offset)).", blocks: blocks(in: item, links: links), lines: lines(item.range))
             })]
         case let value as UnorderedList:
             return [.list(value.listItems.map { item in
@@ -230,7 +231,7 @@ public struct MarkdownContent: Sendable {
                 case .unchecked?: marker = "☐"
                 case nil: marker = "•"
                 }
-                return Item(marker: marker, blocks: blocks(in: item), lines: lines(item.range))
+                return Item(marker: marker, blocks: blocks(in: item, links: links), lines: lines(item.range))
             })]
         case let value as Markdown.Table:
             return [.table(TableContent(
@@ -241,19 +242,19 @@ public struct MarkdownContent: Sendable {
                     default: return .leading
                     }
                 },
-                header: value.head.cells.map { text($0) },
-                rows: value.body.rows.map { $0.cells.map { text($0) } }
+                header: value.head.cells.map { text($0, links: links) },
+                rows: value.body.rows.map { $0.cells.map { text($0, links: links) } }
             ))]
         case is ThematicBreak: return [.rule]
         case let value as HTMLBlock: return [.code("html", value.rawHTML)]
-        default: return blocks(in: node)
+        default: return blocks(in: node, links: links)
         }
     }
 
     /// A GitHub alert: a quote whose first line is `[!KIND]`, optionally
     /// followed by a title, read as the terminal client reads it. The marker
     /// line is removed from the alert's first paragraph.
-    private static func callout(_ quote: BlockQuote) -> Callout? {
+    private static func callout(_ quote: BlockQuote, links: MarkdownLinks) -> Callout? {
         guard let paragraph = quote.child(at: 0) as? Paragraph else { return nil }
         let inlines = Array(paragraph.inlineChildren)
         let lineEnd = inlines.firstIndex { $0 is SoftBreak || $0 is LineBreak } ?? inlines.endIndex
@@ -262,33 +263,35 @@ public struct MarkdownContent: Sendable {
         let rest = inlines.dropFirst(lineEnd + 1)
         var body: [Block] = []
         if !rest.isEmpty {
-            body.append(.paragraph(SessionMentions.linked(rest.reduce(into: AttributedString()) {
-                $0 += inline($1, after: $0.characters.last)
+            body.append(.paragraph(links.text(rest.reduce(into: AttributedString()) {
+                $0 += inline($1, links: links, after: $0.characters.last)
             })))
         }
-        for child in quote.children.dropFirst() { body += blocks(of: child) }
+        for child in quote.children.dropFirst() { body += blocks(of: child, links: links) }
         return Callout(kind: marker.kind, title: marker.title, blocks: body)
     }
 
-    /// A block's inline text. Session mentions become links once the whole
-    /// block is joined: the parser splits `#[session:<id>]` at its brackets.
-    private static func text(_ node: any Markup) -> AttributedString {
-        SessionMentions.linked(inline(node))
+    /// A block's inline text, with the links `links` finds in it once the
+    /// whole block is joined: the parser splits text such as Kit's
+    /// `#[session:<id>]` at its brackets.
+    private static func text(_ node: any Markup, links: MarkdownLinks) -> AttributedString {
+        links.text(inline(node, links: links))
     }
 
     /// A node's inline text. Bare web addresses in it are links, as GitHub
     /// links them, except in a link's own text (`autolinks` false there).
     /// `previous` is the character shown before the node, which decides
     /// whether an address at its start can be one.
-    private static func inline(_ node: any Markup, autolinks: Bool = true, after previous: Character? = nil) -> AttributedString {
+    private static func inline(_ node: any Markup, links: MarkdownLinks, autolinks: Bool = true,
+                               after previous: Character? = nil) -> AttributedString {
         switch node {
         case let value as Markdown.Text:
             return (autolinks ? WebAutolinks.linked(value.string, after: previous) : nil) ?? AttributedString(value.string)
         case let value as InlineCode:
             var text = AttributedString(value.code)
             text.inlinePresentationIntent = .code
-            // A code span that is exactly a file path opens it (ADR 0050).
-            if let path = FilePaths.codePath(value.code), let url = FilePaths.link(path) { text.link = url }
+            // A code span the app links, such as a file path (ADR 0050).
+            if let url = links.code(value.code) { text.link = url }
             return text
         case is SoftBreak: return AttributedString(" ")
         case is LineBreak: return AttributedString("\n")
@@ -302,7 +305,7 @@ public struct MarkdownContent: Sendable {
         let opening: Character? = node is Strong || node is Emphasis || node is Strikethrough ? "*" : previous
         var text = AttributedString()
         for child in node.children {
-            text += inline(child, autolinks: autolinks, after: text.characters.last ?? opening)
+            text += inline(child, links: links, autolinks: autolinks, after: text.characters.last ?? opening)
         }
         let intent: InlinePresentationIntent?
         switch node {
@@ -320,12 +323,7 @@ public struct MarkdownContent: Sendable {
             if let url = URL(string: destination), let scheme = url.scheme?.lowercased(),
                ["https", "http", "mailto"].contains(scheme) {
                 text.link = url
-            } else if let url = URL(string: destination), BrowserAddress.isLocalFile(url) {
-                // A file:// link stays one: a client on the file's machine
-                // may show it in a browser tab; others open the path.
-                text.link = url
-            } else if let file = FilePaths.linkedLocation(destination: destination),
-                      let url = FilePaths.link(file.path, lines: file.lines) {
+            } else if let url = links.destination(destination) {
                 text.link = url
             }
         }
@@ -460,10 +458,11 @@ public final class MermaidDrawings: Sendable {
     }
 }
 
-/// Avoid reparsing unchanged transcripts during scroll geometry and theme updates.
+/// Avoid reparsing unchanged transcripts during scroll geometry and theme
+/// updates. A cache reads every source with the same links.
 @MainActor
 public final class MarkdownContentCache {
-    public static let shared = MarkdownContentCache()
+    private let links: MarkdownLinks
     private final class Entry: NSObject {
         public let content: MarkdownContent
         public init(_ content: MarkdownContent) { self.content = content }
@@ -471,7 +470,8 @@ public final class MarkdownContentCache {
     private let entries = NSCache<NSString, Entry>()
     private let files = NSCache<NSString, Entry>()
 
-    private init() {
+    public init(links: MarkdownLinks) {
+        self.links = links
         entries.countLimit = 64
         entries.totalCostLimit = 8 * 1024 * 1024
         files.countLimit = 8
@@ -481,7 +481,7 @@ public final class MarkdownContentCache {
     public func content(for source: String) -> MarkdownContent {
         let key = source as NSString
         if let entry = entries.object(forKey: key) { return entry.content }
-        let content = MarkdownContent(source: source)
+        let content = MarkdownContent(source: source, links: links)
         entries.setObject(Entry(content), forKey: key, cost: source.utf8.count)
         return content
     }
@@ -489,7 +489,7 @@ public final class MarkdownContentCache {
     /// A whole file's content, read with its front matter (`init(file:)`).
     public func content(forFile source: String) -> MarkdownContent {
         if let entry = files.object(forKey: source as NSString) { return entry.content }
-        let content = MarkdownContent(file: source)
+        let content = MarkdownContent(file: source, links: links)
         files.setObject(Entry(content), forKey: source as NSString, cost: source.utf8.count)
         return content
     }

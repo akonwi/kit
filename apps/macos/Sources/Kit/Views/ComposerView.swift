@@ -1,6 +1,7 @@
 import AppKit
 import KitDictation
 import KitMermaidScene
+import KitPresentation
 import KitTranscript
 import SwiftUI
 import UniformTypeIdentifiers

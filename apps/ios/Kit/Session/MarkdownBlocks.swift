@@ -1,4 +1,5 @@
 import KitClient
+import KitPresentation
 import KitTranscript
 import SwiftUI
 
@@ -7,7 +8,7 @@ struct MarkdownBlocks: View {
     let source: String
 
     var body: some View {
-        BlockList(blocks: MarkdownContentCache.shared.content(for: source).blocks)
+        BlockList(blocks: MarkdownContentCache.kit.content(for: source).blocks)
     }
 }
 

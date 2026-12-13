@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import KitPresentation
 import KitTranscript
 import Testing
 @testable import Kit
@@ -102,7 +103,7 @@ struct FilePathsTests {
     }
 
     @Test func markdownTurnsPathsIntoFileLinks() throws {
-        let content = MarkdownContent(source: "See `/var/log/app.log`, `/v1/sessions/{id}`, [notes](/Users/me/notes.md), and [site](https://example.com).")
+        let content = MarkdownContent(source: "See `/var/log/app.log`, `/v1/sessions/{id}`, [notes](/Users/me/notes.md), and [site](https://example.com).", links: .kit)
         guard case .paragraph(let text)? = content.blocks.first else { Issue.record("no paragraph"); return }
         let links = text.runs.compactMap { run in run.link.map { (String(text[run.range].characters), $0) } }
         #expect(links.map(\.0) == ["/var/log/app.log", "notes", "site"])

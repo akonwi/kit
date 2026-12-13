@@ -1,9 +1,10 @@
 import Foundation
+import KitPresentation
 import KitTranscript
 
 enum MessageText {
     static func plain(_ markdown: String) -> String {
-        render(MarkdownContent(source: markdown).blocks)
+        render(MarkdownContent(source: markdown, links: .kit).blocks)
     }
     private static func render(_ blocks: [MarkdownContent.Block]) -> String {
         blocks.map { block in

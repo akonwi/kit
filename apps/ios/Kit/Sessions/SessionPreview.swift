@@ -1,5 +1,6 @@
 import Foundation
 import KitClient
+import KitPresentation
 import KitTranscript
 
 /// The line under a session's title in the Sessions list: what it's asking,
@@ -78,7 +79,7 @@ enum SessionPreview: Equatable, Sendable {
 
     /// The first block of Markdown that reads as text, on one line.
     static func plain(_ markdown: String) -> String? {
-        for block in MarkdownContent(source: markdown).blocks {
+        for block in MarkdownContent(source: markdown, links: .kit).blocks {
             if let text = text(of: block) { return text }
         }
         return nil

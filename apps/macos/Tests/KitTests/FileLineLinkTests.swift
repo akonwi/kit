@@ -1,5 +1,6 @@
 import AppKit
 @preconcurrency import CodeEditSourceEditor
+import KitPresentation
 import KitTranscript
 import SwiftUI
 import Testing
@@ -139,7 +140,7 @@ import Testing
 
     @Test func renderedMarkdownHighlightsTheRowsShowingTheLines() {
         let source = "# Title\n\nPara one\nline two\n\n- a\n- b\n  more\n\n```go\nx\n```\n\nSetext\n===\n"
-        let rows = MarkdownDocumentRow.rows(MarkdownContent(source: source))
+        let rows = MarkdownDocumentRow.rows(MarkdownContent(source: source, links: .kit))
         #expect(MarkdownDocumentRow.rows(showing: Self.lines(4), in: rows) == [1])
         #expect(MarkdownDocumentRow.rows(showing: Self.lines(4, 7), in: rows) == [1, 2, 3])
         #expect(MarkdownDocumentRow.rows(showing: Self.lines(8, 11), in: rows) == [3, 4])

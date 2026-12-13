@@ -1,5 +1,6 @@
 import Foundation
 import KitHighlighting
+import KitPresentation
 import KitTranscript
 import SwiftUI
 import Testing

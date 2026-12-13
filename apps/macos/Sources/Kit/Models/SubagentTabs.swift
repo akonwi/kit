@@ -1,4 +1,5 @@
 import Foundation
+import KitPresentation
 import KitTranscript
 
 /// Which subagent tabs a session's workspace opens and closes by itself as

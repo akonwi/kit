@@ -1,4 +1,5 @@
 import Foundation
+import KitPresentation
 import KitTranscript
 import Testing
 @testable import Kit
@@ -13,7 +14,7 @@ struct MarkdownContentTests {
           Child events ┘
           ```
         """
-        #expect(MarkdownContent(source: source).blocks == [
+        #expect(MarkdownContent(source: source, links: .kit).blocks == [
             .list([.init(marker: "•", blocks: [
                 .paragraph(AttributedString("Desired structure:")),
                 .code("text", "Main events ─┐\n             ├─→ TranscriptView\nChild events ┘\n")
@@ -22,10 +23,10 @@ struct MarkdownContentTests {
     }
 
     @Test func longerFencesKeepEmbeddedBackticksAndUnclosedFencesKeepCode() {
-        #expect(MarkdownContent(source: "````markdown\n```swift\nlet x = 1\n```\n````").blocks == [
+        #expect(MarkdownContent(source: "````markdown\n```swift\nlet x = 1\n```\n````", links: .kit).blocks == [
             .code("markdown", "```swift\nlet x = 1\n```\n")
         ])
-        #expect(MarkdownContent(source: "~~~swift\nlet x = 1").blocks == [.code("swift", "let x = 1\n")])
+        #expect(MarkdownContent(source: "~~~swift\nlet x = 1", links: .kit).blocks == [.code("swift", "let x = 1\n")])
     }
 
     @Test func orderedListsQuotesAndTasksRetainHierarchy() {
@@ -41,7 +42,7 @@ struct MarkdownContentTests {
 
         ---
         """
-        #expect(MarkdownContent(source: source).blocks == [
+        #expect(MarkdownContent(source: source, links: .kit).blocks == [
             .list([
                 .init(marker: "3.", blocks: [.paragraph(AttributedString("Third")), .list([
                     .init(marker: "☑", blocks: [.paragraph(AttributedString("Done"))]),
@@ -55,7 +56,7 @@ struct MarkdownContentTests {
     }
 
     @Test func tablesRetainCellsAndColumnAlignment() {
-        #expect(MarkdownContent(source: "| Name | Count |\n| :--- | ---: |\n| Kit | 2 |").blocks == [
+        #expect(MarkdownContent(source: "| Name | Count |\n| :--- | ---: |\n| Kit | 2 |", links: .kit).blocks == [
             .table(.init(alignments: [.leading, .trailing],
                          header: [AttributedString("Name"), AttributedString("Count")],
                          rows: [[AttributedString("Kit"), AttributedString("2")]]))
@@ -63,7 +64,7 @@ struct MarkdownContentTests {
     }
 
     @Test func inlineFormattingLinksAndBreaksAreProjected() throws {
-        let content = MarkdownContent(source: "**Bold and *italic*** with `code`, ~~old~~ and [Kit](https://example.com).  \nNext")
+        let content = MarkdownContent(source: "**Bold and *italic*** with `code`, ~~old~~ and [Kit](https://example.com).  \nNext", links: .kit)
         guard case .paragraph(let text) = try #require(content.blocks.first) else {
             Issue.record("Expected a paragraph"); return
         }
@@ -79,11 +80,11 @@ struct MarkdownContentTests {
     }
 
     @Test func htmlAndImagesHaveNativeTextFallbacks() {
-        #expect(MarkdownContent(source: "![Diagram](https://example.com/image.png)").blocks == [
+        #expect(MarkdownContent(source: "![Diagram](https://example.com/image.png)", links: .kit).blocks == [
             .paragraph(AttributedString("[Image: Diagram]"))
         ])
-        #expect(MarkdownContent(source: "<div>Example</div>").blocks == [.code("html", "<div>Example</div>\n")])
-        #expect(MarkdownContent(source: "[Readable](javascript:example)").blocks == [
+        #expect(MarkdownContent(source: "<div>Example</div>", links: .kit).blocks == [.code("html", "<div>Example</div>\n")])
+        #expect(MarkdownContent(source: "[Readable](javascript:example)", links: .kit).blocks == [
             .paragraph(AttributedString("Readable"))
         ])
     }
@@ -119,7 +120,7 @@ struct MarkdownContentTests {
         ])
     ] as [(String, [(String, String?)])])
     func bareWebAddressesInProseAreLinksAsGitHubLinksThem(source: String, runs: [(String, String?)]) {
-        #expect(MarkdownContent(source: source).blocks == [.paragraph(Self.text(runs))])
+        #expect(MarkdownContent(source: source, links: .kit).blocks == [.paragraph(Self.text(runs))])
     }
 
     @Test func bareWebAddressesAreLinkedInEveryKindOfProseButNotInCode() throws {
@@ -133,7 +134,7 @@ struct MarkdownContentTests {
         curl https://example.com/fenced
         ```
         """
-        let blocks = MarkdownContent(source: source).blocks
+        let blocks = MarkdownContent(source: source, links: .kit).blocks
         #expect(blocks.count == 3)
         #expect(blocks.first == .heading(1, Self.text([("Docs at ", nil), ("https://example.com/docs", "https://example.com/docs")])))
         guard case .list(let items) = blocks.dropFirst().first, items.count == 2,
@@ -150,7 +151,7 @@ struct MarkdownContentTests {
     }
 
     @Test func anAddressRightAfterACodeSpanIsntOne() throws {
-        guard case .paragraph(let text) = try #require(MarkdownContent(source: "`code`https://example.com").blocks.first) else {
+        guard case .paragraph(let text) = try #require(MarkdownContent(source: "`code`https://example.com", links: .kit).blocks.first) else {
             Issue.record("Expected a paragraph"); return
         }
         #expect(text.runs.map { (String(text[$0.range].characters), $0.link, $0.inlinePresentationIntent) }.map { "\($0.0)|\($0.1?.absoluteString ?? "-")|\($0.2 == .code)" }
@@ -161,7 +162,7 @@ struct MarkdownContentTests {
         // Each candidate's host is checked before the rest of the word is read.
         let word = String(repeating: "http://bad_host(", count: 5_000)
         let clock = ContinuousClock()
-        let elapsed = clock.measure { _ = MarkdownContent(source: "See " + word + " and https://example.com") }
+        let elapsed = clock.measure { _ = MarkdownContent(source: "See " + word + " and https://example.com", links: .kit) }
         #expect(elapsed < .seconds(1))
     }
 }

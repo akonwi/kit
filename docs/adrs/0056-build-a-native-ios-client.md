@@ -80,8 +80,10 @@ package, which contains no AppKit or UIKit code:
   [ADR 0046](0046-draw-mermaid-diagrams-with-kits-own-renderer.md) and
   [ADR 0054](0054-draw-data-figures-from-fenced-markdown.md).
 - `KitTranscript`: what a transcript shows, apart from how each platform
-  draws it. It projects Markdown into blocks, presents tool calls with their
-  titles, chips, and results, and links session mentions.
+  draws it. It projects Markdown into blocks.
+- `KitPresentation`: how Kit presents its transcripts. It presents tool
+  calls with their titles, chips, and results, and links files and session
+  mentions.
 
 Code that only one platform can run stays in that platform. The SSH connector
 is compiled only for macOS; on iOS, connecting to an SSH server fails with

@@ -1,5 +1,6 @@
 import AppKit
 import KitHighlighting
+import KitPresentation
 import KitTranscript
 import OSLog
 import SwiftUI
@@ -13,12 +14,12 @@ struct MarkdownView: View {
     var compactHeadings = false
 
     var body: some View {
-        MarkdownBlocks(blocks: MarkdownContentCache.shared.content(for: source).blocks, measureSections: onSections != nil,
+        MarkdownBlocks(blocks: MarkdownContentCache.kit.content(for: source).blocks, measureSections: onSections != nil,
                        compactHeadings: compactHeadings, size: size)
             .coordinateSpace(name: "markdownSections")
             .onPreferenceChange(MarkdownSectionFrames.self) { frames in
                 guard onSections != nil else { return }
-                let blocks = MarkdownContentCache.shared.content(for: source).blocks
+                let blocks = MarkdownContentCache.kit.content(for: source).blocks
                 let sections = blocks.enumerated().compactMap { index, block -> TranscriptReadingSection? in
                     guard let offset = frames[index] else { return nil }
                     if case .heading(_, let title) = block {
@@ -367,7 +368,7 @@ struct MarkdownDocumentView: View {
             let source = source
             let (rows, index) = await Task.detached(priority: .userInitiated) { () -> ([MarkdownDocumentRow]?, MarkdownFind.Index) in
                 guard MarkdownFiles.renderable(source) else { return (nil, MarkdownFind.Index(rows: [])) }
-                let rows = MarkdownDocumentRow.rows(MarkdownContent(file: source))
+                let rows = MarkdownDocumentRow.rows(MarkdownContent(file: source, links: .kit))
                 return (rows, MarkdownFind.Index(rows: rows))
             }.value
             guard !Task.isCancelled else { return }

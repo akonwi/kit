@@ -11,6 +11,7 @@
 		C10000000000000000000098 /* KitDev.icon in Resources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000097 /* KitDev.icon */; };
 		C10000000000000000000052 /* KitClient in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000051 /* KitClient */; };
 		C10000000000000000000062 /* KitTranscript in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000061 /* KitTranscript */; };
+		C100000000000000000000D2 /* KitPresentation in Frameworks */ = {isa = PBXBuildFile; productRef = C100000000000000000000D1 /* KitPresentation */; };
 		C100000000000000000000A2 /* KitDictation in Frameworks */ = {isa = PBXBuildFile; productRef = C100000000000000000000A1 /* KitDictation */; };
 		C10000000000000000000072 /* KitHighlighting in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000071 /* KitHighlighting */; };
 		C10000000000000000000082 /* KitGrammars in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000081 /* KitGrammars */; };
@@ -84,6 +85,7 @@
 			files = (
 				C10000000000000000000052 /* KitClient in Frameworks */,
 				C10000000000000000000062 /* KitTranscript in Frameworks */,
+				C100000000000000000000D2 /* KitPresentation in Frameworks */,
 				C100000000000000000000A2 /* KitDictation in Frameworks */,
 				C10000000000000000000072 /* KitHighlighting in Frameworks */,
 				C10000000000000000000082 /* KitGrammars in Frameworks */,
@@ -169,6 +171,7 @@
 			packageProductDependencies = (
 				C10000000000000000000051 /* KitClient */,
 				C10000000000000000000061 /* KitTranscript */,
+				C100000000000000000000D1 /* KitPresentation */,
 				C100000000000000000000A1 /* KitDictation */,
 				C10000000000000000000071 /* KitHighlighting */,
 				C10000000000000000000081 /* KitGrammars */,
@@ -641,6 +644,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C10000000000000000000050 /* XCLocalSwiftPackageReference "../apple/KitShared" */;
 			productName = KitTranscript;
+		};
+		C100000000000000000000D1 /* KitPresentation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000050 /* XCLocalSwiftPackageReference "../apple/KitShared" */;
+			productName = KitPresentation;
 		};
 		C100000000000000000000A1 /* KitDictation */ = {
 			isa = XCSwiftPackageProductDependency;

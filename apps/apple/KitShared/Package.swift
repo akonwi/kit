@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "KitMermaidScene", targets: ["KitMermaidScene"]),
         .library(name: "KitFigures", targets: ["KitFigures"]),
         .library(name: "KitTranscript", targets: ["KitTranscript"]),
+        .library(name: "KitPresentation", targets: ["KitPresentation"]),
         .library(name: "KitHighlighting", targets: ["KitHighlighting"]),
         .library(name: "KitArdGrammar", targets: ["KitArdGrammar"]),
         .library(name: "KitDictation", targets: ["KitDictation"]),
@@ -45,11 +46,16 @@ let package = Package(
         // Kit's data figures, ported from the terminal client's (ADR 0054).
         .target(name: "KitFigures"),
         // What a transcript shows, apart from how a platform draws it: the
-        // Markdown projection, tool call presentation, and session mention links.
+        // Markdown projection, which links only what the app's MarkdownLinks
+        // say. It doesn't depend on KitClient (ADR 0073).
         .target(name: "KitTranscript", dependencies: [
-            "KitClient", "KitMermaid", "KitFigures",
+            "KitMermaid", "KitFigures",
             .product(name: "Markdown", package: "swift-markdown")
         ]),
+        // How Kit presents its own transcript: its tools' rows, session
+        // mentions, tool group activity, and Kit's Markdown links to files
+        // and sessions. Built on KitClient's models.
+        .target(name: "KitPresentation", dependencies: ["KitClient", "KitTranscript"]),
         // Code highlighting with tree-sitter. Each app supplies the grammars
         // it bundles through `SyntaxGrammars`.
         .target(name: "KitHighlighting", dependencies: [

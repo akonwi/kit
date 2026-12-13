@@ -1,4 +1,5 @@
 import Foundation
+import KitPresentation
 import KitTranscript
 
 extension FilePaths {

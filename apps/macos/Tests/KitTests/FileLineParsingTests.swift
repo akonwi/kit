@@ -1,4 +1,5 @@
 import Foundation
+import KitPresentation
 import KitTranscript
 import Testing
 @testable import Kit
@@ -66,7 +67,7 @@ struct FileLineParsingTests {
     }
 
     @Test func markdownLinksKeepTheirLines() throws {
-        let content = MarkdownContent(source: "See [a](src/a.go#L3-L5), [b](src/b.go#L7), [c](src/c.go), and [d](src/d.go:7).")
+        let content = MarkdownContent(source: "See [a](src/a.go#L3-L5), [b](src/b.go#L7), [c](src/c.go), and [d](src/d.go:7).", links: .kit)
         guard case .paragraph(let text)? = content.blocks.first else { Issue.record("no paragraph"); return }
         let links = text.runs.compactMap(\.link)
         #expect(links == [FilePaths.link("src/a.go", lines: Self.lines(3, 5))!, FilePaths.link("src/b.go", lines: Self.lines(7))!,

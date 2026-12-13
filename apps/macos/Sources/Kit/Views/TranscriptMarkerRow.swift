@@ -1,3 +1,4 @@
+import KitPresentation
 import KitTranscript
 import SwiftUI
 
@@ -234,7 +235,7 @@ struct SubagentOutcomeDetail {
         self.source = source
         line = String(first)
         if outcome.reason == nil,
-           case .paragraph(let value)? = MarkdownContentCache.shared.content(for: line).blocks.first {
+           case .paragraph(let value)? = MarkdownContentCache.kit.content(for: line).blocks.first {
             markdown = value
         } else {
             markdown = nil

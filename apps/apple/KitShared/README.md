@@ -49,9 +49,13 @@ iOS app. It holds no AppKit or UIKit code.
   client's ([ADR 0054](../../../docs/adrs/0054-draw-data-figures-from-fenced-markdown.md)).
 - `KitTranscript` is what a transcript shows, apart from how each app draws
   it: the Markdown projection (`MarkdownContent`), which links bare web
-  addresses as GitHub does (`WebAutolinks`) and reads a file's front matter
-  (`FrontMatter`) as the terminal client does, tool call presentation
-  (`ToolPresentation`), and session mention links (`SessionMentions`).
+  addresses as GitHub does (`WebAutolinks`), links whatever else the app's
+  `MarkdownLinks` say, and reads a file's front matter (`FrontMatter`) as the
+  terminal client does. It never imports `KitClient`.
+- `KitPresentation` is how Kit presents its own transcripts, on `KitClient`'s
+  models: tool call presentation (`ToolPresentation`), tool group activity,
+  session mention links (`SessionMentions`), and Kit's Markdown links to files
+  and sessions (`MarkdownLinks.kit`, `MarkdownContentCache.kit`).
 - `KitHighlighting` highlights code with tree-sitter: fence language aliases,
   capture-to-role mapping, and a bounded span cache. Each app supplies the
   grammars it bundles through `SyntaxGrammars`; the macOS app uses the ones in

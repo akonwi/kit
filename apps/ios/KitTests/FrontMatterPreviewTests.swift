@@ -1,4 +1,5 @@
 import Foundation
+import KitPresentation
 import KitTranscript
 import SwiftUI
 import Testing
@@ -11,7 +12,7 @@ struct FrontMatterPreviewTests {
     static let source = "---\ntitle: Plan\ntags: [one, two]\nauthor:\n  name: Ada\n---\n# Plan\n\nShip it.\n"
 
     @Test func theFrontMatterIsTheFirstBlock() {
-        #expect(MarkdownContentCache.shared.content(forFile: Self.source).blocks == [
+        #expect(MarkdownContentCache.kit.content(forFile: Self.source).blocks == [
             .properties([
                 MarkdownContent.Property(key: AttributedString("title"), value: AttributedString("Plan"), raw: false),
                 MarkdownContent.Property(key: AttributedString("tags"), value: AttributedString("one, two"), raw: false),
@@ -23,13 +24,13 @@ struct FrontMatterPreviewTests {
     }
 
     @Test func aMessageOpeningWithAFenceStaysMarkdown() {
-        #expect(MarkdownContentCache.shared.content(for: "---\ntitle: Plan\n---\n\nBody.").blocks == [
+        #expect(MarkdownContentCache.kit.content(for: "---\ntitle: Plan\n---\n\nBody.").blocks == [
             .rule, .heading(2, AttributedString("title: Plan")), .paragraph(AttributedString("Body.")),
         ])
     }
 
     @Test func findSearchesAndMarksTheKeysAndValues() {
-        let blocks = MarkdownContentCache.shared.content(forFile: Self.source).blocks
+        let blocks = MarkdownContentCache.kit.content(forFile: Self.source).blocks
         let found = MarkdownFind.pieces(blocks)
         #expect(found.pieces == ["title", "Plan", "tags", "one, two", "author", "name: Ada", "Plan", "Ship it."])
         #expect(found.starts == [0, 6, 7, 8])

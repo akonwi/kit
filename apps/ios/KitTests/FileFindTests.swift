@@ -1,5 +1,6 @@
 import Foundation
 import KitClient
+import KitPresentation
 import KitTranscript
 import SwiftUI
 import Testing
@@ -33,7 +34,7 @@ struct FileFindTests {
     | device | client |
     """
 
-    static var blocks: [MarkdownContent.Block] { MarkdownContent(source: plan).blocks }
+    static var blocks: [MarkdownContent.Block] { MarkdownContent(source: plan, links: .kit).blocks }
 
     @Test func renderedMarkdownIsSearchedInReadingOrderWithoutItsDiagrams() {
         let found = MarkdownFind.pieces(Self.blocks)
@@ -120,7 +121,7 @@ struct FileFindTests {
     }
 
     @Test func identicalCodeBlocksMarkOnlyTheirOwnMatches() {
-        let blocks = MarkdownContent(source: "```sh\nkit pair\n```\n\nBetween.\n\n```sh\nkit pair\n```\n").blocks
+        let blocks = MarkdownContent(source: "```sh\nkit pair\n```\n\nBetween.\n\n```sh\nkit pair\n```\n", links: .kit).blocks
         let found = MarkdownFind.pieces(blocks)
         #expect(found.pieces == ["kit pair\n", "Between.", "kit pair\n"])
         let matches = FileFind.search(found.pieces, query: "pair", options: .init()).matches

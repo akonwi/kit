@@ -1,5 +1,6 @@
 import AVKit
 import KitClient
+import KitPresentation
 import KitTranscript
 import SwiftUI
 
@@ -218,7 +219,7 @@ struct FileScreen: View {
         if showsTable, let index = table.findIndex {
             find.setPieces(index.pieces, corpus: .rendered)
         } else if showsPreview {
-            let found = MarkdownFind.pieces(MarkdownContentCache.shared.content(forFile: file.content).blocks)
+            let found = MarkdownFind.pieces(MarkdownContentCache.kit.content(forFile: file.content).blocks)
             previewStarts = found.starts
             find.setPieces(found.pieces, corpus: .rendered)
         } else {
@@ -537,7 +538,7 @@ extension FileScreen {
     /// A Markdown file's blocks, with find's marks while it has some.
     fileprivate func preview(_ content: String) -> some View {
         let marking = marking(.rendered)
-        return FilePreviewBlocks(blocks: MarkdownContentCache.shared.content(forFile: content).blocks, viewport: viewport,
+        return FilePreviewBlocks(blocks: MarkdownContentCache.kit.content(forFile: content).blocks, viewport: viewport,
                                  starts: previewStarts, marks: marking ? { findMarks($0) } : nil,
                                  current: marking ? (find.isOpen ? find.currentMatch : kept)
                                      .map { MarkdownFind.block(of: $0.piece, starts: previewStarts) } : nil)

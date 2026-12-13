@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import KitPresentation
 import KitTranscript
 import SwiftUI
 import Testing
@@ -130,7 +131,7 @@ import Testing
 
     @Test func blocksAndListItemsKnowTheirSourceLines() {
         let source = "# Title\n\nPara one\nline two\n\n- a\n- b\n  more\n\n```go\nx\n```\n\nSetext\n===\n"
-        let content = MarkdownContent(source: source)
+        let content = MarkdownContent(source: source, links: .kit)
         #expect(content.lines == [1...1, 3...4, 6...8, 10...12, 14...15])
         guard case .list(let items) = content.blocks[2] else { Issue.record("not a list"); return }
         #expect(items.map(\.lines) == [6...6, 7...8])
@@ -169,7 +170,7 @@ import Testing
                                                      client: PreviewAnnotationClient(), session: "session_test", canAnnotate: true)
         annotations.begin(5...5)
         let view = MarkdownDocumentView(source: source, annotations: annotations)
-        #expect(view.entries(MarkdownDocumentRow.rows(MarkdownContent(source: source))).map(\.id)
+        #expect(view.entries(MarkdownDocumentRow.rows(MarkdownContent(source: source, links: .kit))).map(\.id)
                 == ["row-0", "row-1", "note-1", "row-2", "editor", "row-3"])
         guard let directory = ProcessInfo.processInfo.environment["KIT_SNAPSHOT_DIR"] else { return }
         let theme = ThemeConfiguration.decode("").theme(dark: true)
@@ -188,7 +189,7 @@ import Testing
     }
 
     @Test func aDocumentIsLaidOutABlockOrListItemPerRow() {
-        let rows = MarkdownDocumentRow.rows(MarkdownContent(source: "# Title\n\nIntro.\n\n- one\n- two\n- three\n\n> quoted\n"))
+        let rows = MarkdownDocumentRow.rows(MarkdownContent(source: "# Title\n\nIntro.\n\n- one\n- two\n- three\n\n> quoted\n", links: .kit))
         #expect(rows.map(\.gap) == [0, 10, 10, 8, 8, 10])
         #expect(rows.map(\.id) == [0, 1, 2, 3, 4, 5])
         guard case .block(.heading(1, let title)) = rows[0].content, case .item(let item) = rows[3].content,

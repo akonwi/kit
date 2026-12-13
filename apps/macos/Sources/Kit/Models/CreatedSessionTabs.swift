@@ -1,4 +1,5 @@
 import Foundation
+import KitPresentation
 import KitTranscript
 
 /// Sessions a session's model created with create_session, which open as
