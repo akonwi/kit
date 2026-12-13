@@ -6,9 +6,9 @@ use cooper/cui
 use cooper/event
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/authbridge
 use kit/tui/after_commit
 use kit/tui/controls
+use kit/tui/login
 use kit/tui/markdown
 use kit/tui/theme
 use go:strings
@@ -50,8 +50,8 @@ struct Props {
   // Opens a URL with the system's default application.
   open_url: fn(Str) Void!Error,
   // Listens for an authorization redirect on this machine; normally
-  // `authbridge::ReceiveRedirect`.
-  receive_redirect: fn(Str, Str, fn(Str)) authbridge::RedirectReceiver!Error,
+  // `login::receive_redirect`.
+  receive_redirect: fn(Str, Str, fn(Str)) login::RedirectReceiver!Error,
 }
 
 // Mode is the answer shape the dock is currently collecting: the request's
@@ -104,7 +104,7 @@ struct Dock {
   focus: &mut cui::BoxRef,
   input: &mut cui::InputRef,
   // An authorize request's redirect listener, while it listens.
-  receiver: authbridge::RedirectReceiver?,
+  receiver: login::RedirectReceiver?,
   // Why the browser did not open, after it failed to.
   open_error: Str,
 }
@@ -131,7 +131,7 @@ private fn new(props: &mut Props) &mut Dock {
     revealing: false,
     focus: cui::box_ref(),
     input: cui::input_ref(),
-    receiver: Maybe::new<authbridge::RedirectReceiver>(),
+    receiver: Maybe::new<login::RedirectReceiver>(),
     open_error: "",
   }
 }
@@ -150,10 +150,10 @@ impl cui::Lifecycle for Dock {
   fn mut unmounting(ctx: cui::Context) {
     self.props.control.focus_action = Maybe::new<fn() Bool>()
     match self.receiver {
-      receiver => receiver.Stop(),
+      receiver => (receiver.stop)(),
       _ => (),
     }
-    self.receiver = Maybe::new<authbridge::RedirectReceiver>()
+    self.receiver = Maybe::new<login::RedirectReceiver>()
   }
 }
 

@@ -1,0 +1,123 @@
+use ard/async
+use ard/unsafe
+
+use go:context
+use go:kit/ffi/cli
+use go:sync
+
+// Provider logins run through the command line's login services, with their
+// instructions projected for the terminal client.
+
+// The display-safe state of an OpenAI Codex device login.
+struct DeviceInstructions {
+  verification_uri: Str,
+  user_code: Str,
+  expires_at_unix_ms: Int64,
+}
+
+// The display-safe state of a Claude browser login.
+struct BrowserInstructions {
+  authorization_url: Str,
+  redirect_uri: Str,
+  // Whether the client listens for the browser's redirect; otherwise the
+  // user pastes it.
+  receives_redirect: Bool,
+}
+
+// Runs a Codex device login, passing its instructions to notify.
+fn run_device(ctx: context::Context, login: cli::DeviceLogin, notify: fn(DeviceInstructions)) Void!Error {
+  match unsafe::is_nil(login) {
+    true => Result::err(Error::new("OpenAI Codex login is unavailable")),
+    false => {
+      login.Login(ctx, fn(instructions: cli::DeviceLoginInstructions) Void!Error {
+        notify(
+          DeviceInstructions{
+            verification_uri: instructions.VerificationURI,
+            user_code: instructions.UserCode,
+            expires_at_unix_ms: instructions.ExpiresAt.UnixMilli(),
+          },
+        )
+        Result::ok(())
+      })
+    },
+  }
+}
+
+// Runs a Claude browser login, with manual carrying a code the user pasted,
+// passing its instructions to notify.
+fn run_browser(
+  ctx: context::Context,
+  login: cli::BrowserLogin,
+  manual: Chan<Str>,
+  notify: fn(BrowserInstructions),
+) Void!Error {
+  match unsafe::is_nil(login) {
+    true => Result::err(Error::new("Claude subscription login is unavailable")),
+    false => {
+      login.Login(
+        ctx,
+        manual.receiver(),
+        fn(instructions: cli::BrowserLoginInstructions) Void!Error {
+          notify(
+            BrowserInstructions{
+              authorization_url: instructions.AuthorizationURL,
+              redirect_uri: instructions.RedirectURI,
+              receives_redirect: instructions.ReceivesRedirect,
+            },
+          )
+          Result::ok(())
+        },
+      )
+    },
+  }
+}
+
+// Installs an API-key credential for a provider.
+fn run_api_key(ctx: context::Context, login: cli::APIKeyLogin, provider_id: Str, api_key: Str) Void!Error {
+  match unsafe::is_nil(login) {
+    true => Result::err(Error::new("API-key login is unavailable")),
+    false => login.Login(ctx, provider_id, api_key),
+  }
+}
+
+// Removes a provider's credential.
+fn run_logout(ctx: context::Context, logout: cli::ProviderLogout, provider_id: Str) Void!Error {
+  match unsafe::is_nil(logout) {
+    true => Result::err(Error::new("logout is unavailable")),
+    false => logout.Logout(ctx, provider_id),
+  }
+}
+
+// Listens for an authorization redirect until stop.
+struct RedirectReceiver {
+  stop: fn(),
+}
+
+// Listens at redirect_uri for the browser's redirect after it opens
+// authorization_url, and passes the first redirect's URL to receive. receive
+// runs on its own goroutine, so it must dispatch to the UI.
+fn receive_redirect(authorization_url: Str, redirect_uri: Str, receive: fn(Str)) RedirectReceiver!Error {
+  let relayed = Chan::new<Str>(1)
+  let stop_listening = try cli::ReceiveRedirect(authorization_url, redirect_uri, relayed.sender())
+  let done = Chan::new<Bool>(1)
+  async::start(fn() {
+    select {
+      let redirect = relayed.recv() => {
+        match redirect {
+          url => receive(url),
+          _ => (),
+        }
+      },
+      let _ = done.recv() => (),
+    }
+  })
+  let once = &mut sync::Once{}
+  Result::ok(
+    RedirectReceiver{stop: fn() {
+      once.Do(fn() {
+        done.send(true)
+        stop_listening()
+      })
+    }},
+  )
+}

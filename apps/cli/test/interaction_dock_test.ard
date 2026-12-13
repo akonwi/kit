@@ -7,8 +7,8 @@ use cooper/cui
 use cooper/event
 use cooper/testing as headless
 use cooper/ui
-use go:kit/ffi/authbridge
 use kit/tui/interaction_dock
+use kit/tui/login
 use kit/tui/theme
 use go:strings
 
@@ -75,13 +75,13 @@ impl cui::Component for Host {
                 false => Result::err(Error::new(model.open_failure)),
               }
             },
-            receive_redirect: fn(url: Str, redirect: Str, receive: fn(Str)) authbridge::RedirectReceiver!Error {
+            receive_redirect: fn(url: Str, redirect: Str, receive: fn(Str)) login::RedirectReceiver!Error {
               match model.can_listen {
                 true => {
                   model.listening = [url, redirect]
                   model.redirect = Maybe::new(receive)
                   Result::ok(
-                    authbridge::RedirectReceiver{Stop: fn() {
+                    login::RedirectReceiver{stop: fn() {
                       model.stopped =+ 1
                     }},
                   )

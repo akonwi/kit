@@ -5,10 +5,10 @@ use cooper/cui
 use cooper/keymap
 use cooper/ui
 use kit/cancellation
-use go:kit/ffi/authbridge
 use go:kit/ffi/cli
 use kit/tui/copyable
 use kit/tui/layout
+use kit/tui/login
 use kit/tui/modal
 use kit/tui/palette
 use kit/tui/spinner
@@ -24,8 +24,8 @@ use go:time
 // Services are the credential operations the flow performs. They are injected
 // so the flow can be exercised without real provider endpoints.
 struct Services {
-  device: fn(context::Context, fn(authbridge::DeviceInstructions)) Void!Error,
-  browser: fn(context::Context, Chan<Str>, fn(authbridge::BrowserInstructions)) Void!Error,
+  device: fn(context::Context, fn(login::DeviceInstructions)) Void!Error,
+  browser: fn(context::Context, Chan<Str>, fn(login::BrowserInstructions)) Void!Error,
   api_key: fn(context::Context, Str, Str) Void!Error,
   // logout removes the server's stored credential for a provider ID.
   logout: fn(context::Context, Str) Void!Error,
@@ -34,17 +34,17 @@ struct Services {
 // services adapts the CLI's configured login services.
 fn services(options: cli::TUIOptions) Services {
   Services{
-    device: fn(ctx: context::Context, notify: fn(authbridge::DeviceInstructions)) Void!Error {
-      authbridge::RunDevice(ctx, options.Login, notify)
+    device: fn(ctx: context::Context, notify: fn(login::DeviceInstructions)) Void!Error {
+      login::run_device(ctx, options.Login, notify)
     },
-    browser: fn(ctx: context::Context, manual: Chan<Str>, notify: fn(authbridge::BrowserInstructions)) Void!Error {
-      authbridge::RunBrowser(ctx, options.BrowserLogin, manual.receiver(), notify)
+    browser: fn(ctx: context::Context, manual: Chan<Str>, notify: fn(login::BrowserInstructions)) Void!Error {
+      login::run_browser(ctx, options.BrowserLogin, manual, notify)
     },
     api_key: fn(ctx: context::Context, provider: Str, key: Str) Void!Error {
-      authbridge::RunAPIKey(ctx, options.APIKeyLogin, provider, key)
+      login::run_api_key(ctx, options.APIKeyLogin, provider, key)
     },
     logout: fn(ctx: context::Context, provider: Str) Void!Error {
-      authbridge::RunLogout(ctx, options.Logout, provider)
+      login::run_logout(ctx, options.Logout, provider)
     },
   }
 }
@@ -329,13 +329,13 @@ impl Flow {
         self.device_code = ""
         self.device_remaining_seconds = Int64::from(0)
         async::start(fn() {
-          let result = run(attempt.context, fn(instructions: authbridge::DeviceInstructions) {
+          let result = run(attempt.context, fn(instructions: login::DeviceInstructions) {
             let _ = dispatch(fn() {
               if generation == self.generation {
-                self.device_url = instructions.VerificationURI
-                self.device_code = instructions.UserCode
+                self.device_url = instructions.verification_uri
+                self.device_code = instructions.user_code
                 self.device_remaining_seconds = device_remaining_seconds(
-                  instructions.ExpiresAtUnixMS,
+                  instructions.expires_at_unix_ms,
                 )
               }
             })
@@ -345,7 +345,7 @@ impl Flow {
                 select {
                   attempt.context.Done().recv() => { ticking = false },
                   time::After(time::Second).recv() => {
-                    let remaining = device_remaining_seconds(instructions.ExpiresAtUnixMS)
+                    let remaining = device_remaining_seconds(instructions.expires_at_unix_ms)
                     if dispatch(fn() {
                       if generation == self.generation {
                         self.device_remaining_seconds = remaining
@@ -397,18 +397,14 @@ impl Flow {
         self.browser_code = ""
         self.pending = true
         async::start(fn() {
-          let result = run(
-            attempt.context,
-            manual,
-            fn(instructions: authbridge::BrowserInstructions) {
-              let _ = dispatch(fn() {
-                if generation == self.generation {
-                  self.browser_url = instructions.AuthorizationURL
-                  self.browser_relayed = instructions.ReceivesRedirect
-                }
-              })
-            },
-          )
+          let result = run(attempt.context, manual, fn(instructions: login::BrowserInstructions) {
+            let _ = dispatch(fn() {
+              if generation == self.generation {
+                self.browser_url = instructions.authorization_url
+                self.browser_relayed = instructions.receives_redirect
+              }
+            })
+          })
           attempt.cancel()
           let _ = dispatch(fn() {
             if generation == self.generation {

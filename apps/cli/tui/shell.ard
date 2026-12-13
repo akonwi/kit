@@ -39,7 +39,7 @@ use kit/tui/image_gallery
 use kit/tui/image_preview
 use kit/tui/interaction_dock
 use kit/tui/layout
-use go:kit/ffi/authbridge
+use kit/tui/login
 use kit/tui/mcp
 use kit/tui/mermaid
 use kit/tui/mermaid/annotation
@@ -1578,8 +1578,8 @@ impl Shell {
         },
         control: self.dock_control,
         open_url: self.props.open_url,
-        receive_redirect: fn(url: Str, redirect: Str, receive: fn(Str)) authbridge::RedirectReceiver!Error {
-          authbridge::ReceiveRedirect(url, redirect, receive)
+        receive_redirect: fn(url: Str, redirect: Str, receive: fn(Str)) login::RedirectReceiver!Error {
+          login::receive_redirect(url, redirect, receive)
         },
       },
     )

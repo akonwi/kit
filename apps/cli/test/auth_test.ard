@@ -8,8 +8,8 @@ use cooper/testing as headless
 use cooper/ui
 use go:errors
 use kit/cancellation
-use go:kit/ffi/authbridge
 use kit/tui/auth
+use kit/tui/login
 use kit/tui/theme
 use go:strings
 use go:time
@@ -60,12 +60,12 @@ impl cui::Component for Host {
             services: auth::Services{
               // The browser login takes one pasted authorization, then waits
               // for its exchange until cancelled.
-              device: fn(ctx: context::Context, notify: fn(authbridge::DeviceInstructions)) Void!Error {
+              device: fn(ctx: context::Context, notify: fn(login::DeviceInstructions)) Void!Error {
                 notify(
-                  authbridge::DeviceInstructions{
-                    VerificationURI: "https://example.test/device",
-                    UserCode: "ABCD-1234",
-                    ExpiresAtUnixMS: time::Now().UnixMilli() + Int64::from(600000),
+                  login::DeviceInstructions{
+                    verification_uri: "https://example.test/device",
+                    user_code: "ABCD-1234",
+                    expires_at_unix_ms: time::Now().UnixMilli() + Int64::from(600000),
                   },
                 )
                 model.device_context = Maybe::new(ctx)
@@ -78,12 +78,12 @@ impl cui::Component for Host {
                   },
                 }
               },
-              browser: fn(ctx: context::Context, manual: Chan<Str>, notify: fn(authbridge::BrowserInstructions)) Void!Error {
+              browser: fn(ctx: context::Context, manual: Chan<Str>, notify: fn(login::BrowserInstructions)) Void!Error {
                 notify(
-                  authbridge::BrowserInstructions{
-                    AuthorizationURL: "https://claude.example.test/authorize",
-                    RedirectURI: "http://localhost:53692/callback",
-                    ReceivesRedirect: false,
+                  login::BrowserInstructions{
+                    authorization_url: "https://claude.example.test/authorize",
+                    redirect_uri: "http://localhost:53692/callback",
+                    receives_redirect: false,
                   },
                 )
                 model.browser_received = manual.recv().or("")

@@ -1,0 +1,62 @@
+use ard/testing
+
+use kit/tui/login
+use go:net
+use go:net/http
+use go:strconv
+use go:time
+
+// A free loopback port, found by listening on one and closing it.
+fn free_port() Int {
+  let probe = net::Listen("tcp", "127.0.0.1:0").expect("a loopback listener")
+  let address = probe.Addr().String()
+  let _ = probe.Close()
+  let _, port = net::SplitHostPort(address).expect("the listener's port")
+  strconv::Atoi(port).expect("a port number")
+}
+
+test fn receive_redirect_passes_the_redirect_once_and_stops() Void!Str {
+  let redirect_uri = "http://127.0.0.1:{free_port()}/mcp/callback"
+  let received = Chan::new<Str>(2)
+  let receiver = try login::receive_redirect(
+    "https://auth.example.com/authorize?state=s1",
+    redirect_uri,
+    fn(value: Str) {
+      received.send(value)
+    },
+  ) -> failure {
+    Result::err(failure.error())
+  }
+  defer receiver.stop()
+  let response = try http::Get(redirect_uri + "?code=c&state=s1") -> failure { Result::err(failure.error()) }
+  let _ = response.Body.Close()
+  let timer = time::NewTimer(time::Second)
+  defer timer.Stop()
+  let got = select {
+    let value = received.recv() => value.or(""),
+    let _ = timer.C.recv() => "",
+  }
+  try testing::assert(got == redirect_uri + "?code=c&state=s1", "received {got}")
+  receiver.stop()
+  receiver.stop()
+  testing::assert(
+    http::Get(redirect_uri + "?code=c&state=s1").is_err(),
+    "still listening after stop",
+  )
+}
+
+test fn receive_redirect_listens_only_on_loopback() Void!Str {
+  match login::receive_redirect(
+    "https://auth.example.com/authorize?state=s1",
+    "http://0.0.0.0:53173/mcp/callback",
+    fn(value: Str) {},
+  ) {
+    ok(_) => testing::fail("listened on every address"),
+    err(failure) => {
+      testing::assert(
+        failure.error() == "the redirect is not a loopback HTTP address",
+        failure.error(),
+      )
+    },
+  }
+}
