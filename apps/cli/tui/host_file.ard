@@ -5,6 +5,7 @@ use go:api/contract as protocol
 use go:context
 use go:errors
 use go:kit/ffi/attachmentbridge
+use go:kit/ffi/sessionbridge
 use go:kit/ffi/toolpresentation
 use kit/tui/file_download
 use go:path/filepath
@@ -256,14 +257,10 @@ private fn problem(title: Str, detail: Str) Problem {
 
 // The workspace error failure is or wraps, as errors.As finds it.
 private fn workspace_error(failure: Error) (&mut protocol::WorkspaceError)? {
-  match unsafe::cast<&mut protocol::WorkspaceError>(failure) {
-    found => Maybe::new(found),
-    _ => {
-      match errors::Unwrap(failure) {
-        err(wrapped) => workspace_error(wrapped),
-        ok(_) => Maybe::new<&mut protocol::WorkspaceError>(),
-      }
-    },
+  let found = sessionbridge::WorkspaceFailure(failure)
+  match unsafe::is_nil(found) {
+    true => Maybe::new<&mut protocol::WorkspaceError>(),
+    false => Maybe::new(found),
   }
 }
 

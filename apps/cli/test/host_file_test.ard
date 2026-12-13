@@ -4,6 +4,7 @@ use go:api
 use go:api/contract as protocol
 use go:bytes
 use go:context
+use go:errors
 use go:fmt
 use go:image
 use go:image/color
@@ -83,6 +84,14 @@ fn wrapped(failure: Error) Error {
   }
 }
 
+// failure joined to another, as errors.Join joins them.
+fn joined(failure: Error) Error {
+  match errors::Join(Error::new("other"), failure) {
+    err(joining) => joining,
+    ok(_) => failure,
+  }
+}
+
 fn problem_text(problem: host_file::Problem) Str {
   "{problem.title}|{problem.detail}"
 }
@@ -118,6 +127,10 @@ test fn describe_explains_host_read_failures() Void!Str {
     (Error::new("context canceled"), "|"),
     (
       wrapped(workspace_failure(protocol::WorkspaceErrorNotFile, none)),
+      "Not a file|The path names a directory or another kind of file.",
+    ),
+    (
+      joined(workspace_failure(protocol::WorkspaceErrorNotFile, none)),
       "Not a file|The path names a directory or another kind of file.",
     ),
   ]

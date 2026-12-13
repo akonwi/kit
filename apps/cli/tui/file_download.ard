@@ -10,6 +10,7 @@ use go:github.com/akonwi/kit/internal/delimited
 use go:image
 use go:io
 use go:kit/ffi/attachmentbridge
+use go:kit/ffi/sessionbridge
 use go:os
 use go:path/filepath
 use go:unicode/utf8
@@ -354,27 +355,15 @@ private fn changed(
       match ctx.Err() {
         err(ended) => Result::err(ended),
         ok(_) => {
-          match workspace_error(failure) {
-            workspace => {
-              let gone = workspace.Code == protocol::WorkspaceErrorStaleWorkspace or workspace.Code == protocol::WorkspaceErrorNotFound
-              Result::ok(gone)
+          let workspace = sessionbridge::WorkspaceFailure(failure)
+          let gone = match unsafe::is_nil(workspace) {
+            true => false,
+            false => {
+              workspace.Code == protocol::WorkspaceErrorStaleWorkspace or workspace.Code == protocol::WorkspaceErrorNotFound
             },
-            _ => Result::ok(false),
           }
+          Result::ok(gone)
         },
-      }
-    },
-  }
-}
-
-// The workspace error failure is or wraps, as errors.As finds it.
-private fn workspace_error(failure: Error) (&mut protocol::WorkspaceError)? {
-  match unsafe::cast<&mut protocol::WorkspaceError>(failure) {
-    found => Maybe::new(found),
-    _ => {
-      match errors::Unwrap(failure) {
-        err(wrapped) => workspace_error(wrapped),
-        ok(_) => Maybe::new<&mut protocol::WorkspaceError>(),
       }
     },
   }

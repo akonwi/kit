@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	kit "github.com/akonwi/kit/api"
+	protocol "github.com/akonwi/kit/api/contract"
 )
 
 // CursorUnavailable reports whether an earlier-transcript request failed
@@ -26,4 +27,14 @@ func Incompatible(err error) bool {
 func Conflict(err error) bool {
 	var server *kit.ServerError
 	return errors.As(err, &server) && server.Code == kit.ErrorConflict
+}
+
+// WorkspaceFailure is the workspace error err is or wraps, through any
+// wrapping errors.As follows, or nil.
+func WorkspaceFailure(err error) *protocol.WorkspaceError {
+	var failure *protocol.WorkspaceError
+	if errors.As(err, &failure) {
+		return failure
+	}
+	return nil
 }

@@ -6,12 +6,14 @@ use go:api/contract as protocol
 use go:bytes
 use go:context
 use go:errors
+use go:fmt
 use go:github.com/akonwi/kit/internal/delimited
 use go:hash/crc32
 use go:image
 use go:image/png
 use go:io
 use kit/tui/file_download
+use go:net/http
 use go:os
 use go:path/filepath
 use go:strings
@@ -110,10 +112,7 @@ fn source(session: &mut Fake) file_download::Source {
             info.Size = Int64::from(-1)
           }
           match conditions.CachedRevision != "" and conditions.CachedRevision == file.revision {
-            true => {
-              let none = io::NopCloser(strings::NewReader(""))
-              Result::ok((protocol::FileDownloadResponse{Info: info, NotModified: true}, none))
-            },
+            true => Result::ok((protocol::FileDownloadResponse{Info: info, NotModified: true}, no_body())),
             false => {
               let body = bytes::NewReader(file.content)
               session.bodies.push(body)
@@ -146,6 +145,12 @@ fn source(session: &mut Fake) file_download::Source {
       }
     },
   }
+}
+
+// The body a session returns with a response that isn't modified: none.
+fn no_body() io::ReadCloser {
+  let response = http::Response{}
+  response.Body
 }
 
 fn workspace_input() protocol::DownloadFileInput {
@@ -501,6 +506,14 @@ test fn a_file_that_keeps_changing_keeps_its_last_copy_marked_changed() Void!Str
   )
 }
 
+// The error a Go function that builds one returned.
+fn failure_of(built: Void!Error) Error {
+  match built {
+    err(failure) => failure,
+    ok(_) => Error::new("no error was built"),
+  }
+}
+
 test fn a_file_gone_after_its_download_is_changed() Void!Str {
   let gone = fn() Error {
     &mut protocol::WorkspaceError{Code: protocol::WorkspaceErrorNotFound, Message: "gone"}
@@ -519,6 +532,26 @@ test fn a_file_gone_after_its_download_is_changed() Void!Str {
   try testing::assert(
     retried.file.content == "one\n" and retried.file.revision == "" and retried.changed,
     "failed retry: {fields(retried.file)}",
+  )
+  let wrapped: [Str: Error] = [
+    "wrapped": failure_of(fmt::Errorf("check: %w", gone())),
+    "joined": failure_of(errors::Join(Error::new("other"), gone())),
+  ]
+  for name, check_failure in wrapped {
+    let within = fake([version("file_1", "one\n")])
+    within.check_failure = Maybe::new(check_failure)
+    let marked = try read(workspace(within, workspace_input(), ""))
+    try testing::assert(
+      marked.file.revision == "" and marked.changed and within.downloads == 2,
+      "{name}: {fields(marked.file)}; {within.downloads} downloads",
+    )
+  }
+  let refused = fake([version("file_1", "one\n")])
+  refused.check_failure = Maybe::new(Error::new("connection refused"))
+  let unchecked = try read(workspace(refused, workspace_input(), ""))
+  try testing::assert(
+    unchecked.file.revision == "file_1" and not unchecked.changed and refused.downloads == 1,
+    "a failed check: {fields(unchecked.file)}",
   )
   let busy = fake([version("file_1", "one\n")])
   busy.check_failure = Maybe::new(
@@ -545,10 +578,20 @@ test fn other_failures_are_reported() Void!Str {
   let session = fake([version("file_1", "")])
   session.failure = Maybe::new(failure)
   let reported = match workspace(session, workspace_input(), "") {
-    err(got) => errors::Is(got, failure),
+    err(got) => {
+      // The failure itself, not a copy or a wrapper: a change through it
+      // shows in the original.
+      match unsafe::cast<&mut protocol::WorkspaceError>(got) {
+        same => {
+          same.Message = "marked"
+          failure.Message == "marked"
+        },
+        _ => false,
+      }
+    },
     ok(_) => false,
   }
-  try testing::assert(reported, "the failure wasn't reported")
+  try testing::assert(reported, "the failure wasn't reported as itself")
   let body = io::MultiReader(strings::NewReader("ab"), iotest::ErrReader(io::ErrUnexpectedEOF))
   testing::assert(
     file_download::read_body(body, false, file_download::max_bytes).is_err(),
@@ -716,6 +759,23 @@ fn video_source(
     },
     check: fn(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
       checked
+    },
+  }
+}
+
+// A server whose video is unchanged since the copy a save holds, which
+// answers with no body.
+fn cached_video(info: protocol::DownloadedFileInfo) file_download::Source {
+  file_download::Source{
+    download: fn(
+      ctx: context::Context,
+      input: protocol::DownloadFileInput,
+      conditions: protocol::DownloadConditions,
+    ) (protocol::FileDownloadResponse, io::ReadCloser)!Error {
+      Result::ok((protocol::FileDownloadResponse{Info: info, NotModified: true}, no_body()))
+    },
+    check: fn(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
+      Result::ok(info)
     },
   }
 }
