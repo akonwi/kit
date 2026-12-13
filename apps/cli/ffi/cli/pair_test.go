@@ -57,10 +57,11 @@ func startDaemonWith(t *testing.T, home string, flows *providerlogin.Flows) {
 	}
 }
 
-// runCLI runs the Go implementation of the command args name, as Kit's
-// command tree does, for the commands these tests run: auth, pair, and
-// server with its pair and devices subcommands. The tree itself is tested
-// with the Ard command line.
+// runCLI runs the Go implementation of the command args name, for the
+// commands these tests run: auth, pair SERVER, and server with its pair
+// --url and devices subcommands. It accepts only those shapes. Kit's
+// command tree parses command lines in Ard, and is tested against
+// testdata/command_cases.json.
 func runCLI(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
 	ctx := context.Background()
@@ -68,18 +69,17 @@ func runCLI(args ...string) (int, string, string) {
 	switch {
 	case args[0] == "auth":
 		code = RunAuth(ctx, args[1:], &stdout, &stderr)
-	case args[0] == "pair":
-		server := ""
-		if len(args) > 1 {
-			server = args[1]
-		}
-		code = RunPair(ctx, server, nil, &stdout, &stderr)
+	case args[0] == "pair" && len(args) == 2:
+		code = RunPair(ctx, args[1], nil, &stdout, &stderr)
 	case args[0] == "server" && len(args) > 1 && args[1] == "pair":
 		var urls []string
-		for index := 2; index+1 < len(args); index += 2 {
-			if args[index] == "--url" {
-				urls = append(urls, args[index+1])
+		rest := args[2:]
+		for len(rest) > 0 {
+			if len(rest) < 2 || rest[0] != "--url" {
+				panic(fmt.Sprintf("runCLI: kit server pair takes only --url URL, not %q", rest))
 			}
+			urls = append(urls, rest[1])
+			rest = rest[2:]
 		}
 		code = RunPair(ctx, "", urls, &stdout, &stderr)
 	case args[0] == "server" && len(args) > 1 && args[1] == "devices":

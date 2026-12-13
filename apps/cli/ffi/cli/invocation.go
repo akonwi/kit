@@ -42,6 +42,10 @@ type Invocation struct {
 	servers  []ServerChoice
 }
 
+// Options are the flags an interactive invocation runs the terminal client
+// with, and the server it attaches to.
+func (i Invocation) Options() InteractiveOptions { return i.options }
+
 // Servers lists the servers an InvocationServers picks from.
 func (i Invocation) Servers() []ServerChoice { return i.servers }
 

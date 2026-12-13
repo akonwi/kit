@@ -22,8 +22,10 @@ func isolatedHome(t *testing.T) string {
 	return home
 }
 
-// runServers runs `kit servers` with args as Kit's command tree does:
-// without args, or with an alias, it names list or remove.
+// runServers runs the Go implementation of `kit servers` with args,
+// naming list without args and list or remove for their aliases. Kit's
+// command tree parses command lines in Ard, and is tested against
+// testdata/command_cases.json.
 func runServers(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
 	if len(args) == 0 {

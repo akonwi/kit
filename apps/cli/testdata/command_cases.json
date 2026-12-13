@@ -1250,5 +1250,80 @@
     "ran": [],
     "stdout": "Print version information\n\nUsage:\n  kit version [flags]\n\nFlags:\n  -h, --help   help for version\n",
     "stderr": ""
+  },
+  {
+    "args": [
+      "pair",
+      "work",
+      "--url",
+      "https://a.example",
+      "--url",
+      "https://b.example"
+    ],
+    "exit": 0,
+    "ran": [
+      "pair Server=\"work\" URLs=[\"https://a.example\",\"https://b.example\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "pair",
+      "--url",
+      "https://a.example",
+      "--url",
+      "https://b.example"
+    ],
+    "exit": 0,
+    "ran": [
+      "pair URLs=[\"https://a.example\",\"https://b.example\"]"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "expose",
+      "--tailscale",
+      "--https-port",
+      "8443"
+    ],
+    "exit": 0,
+    "ran": [
+      "expose HTTPSPort=8443"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "expose",
+      "--tailscale",
+      "--off",
+      "--force"
+    ],
+    "exit": 0,
+    "ran": [
+      "expose HTTPSPort=443 Force=true Off=true"
+    ],
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "args": [
+      "server",
+      "expose",
+      "--tailscale",
+      "--https-port",
+      "0"
+    ],
+    "exit": 2,
+    "ran": [],
+    "stdout": "",
+    "stderr": "kit: --https-port must be between 1 and 65535\n"
   }
 ]
