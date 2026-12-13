@@ -1,12 +1,12 @@
 use cooper/cui
 use cooper/keymap
 use cooper/ui
-use go:github.com/akonwi/kit/internal/hyperlink
 use go:github.com/akonwi/kit/internal/markdown as parser
 use kit/tui/code
 use kit/tui/diff_fence
 use kit/tui/figure
 use kit/tui/file_find
+use kit/tui/hyperlink
 use kit/tui/mermaid
 use kit/tui/theme
 use go:strings
@@ -652,7 +652,7 @@ private fn markdown_spans(
   let spans = &mut List::new<ui::Span>()
   mut offset = 0
   for run in runs {
-    let target = hyperlink::SafeExternal(run.Link)
+    let target = hyperlink::safe_external(run.Link)
     let link = match target == "" {
       true => Maybe::new<Str>(),
       false => Maybe::new(target),

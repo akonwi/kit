@@ -14,7 +14,6 @@ use kit/cancellation
 use go:kit/ffi/attachmentbridge
 use go:kit/ffi/cli
 use go:kit/ffi/filedownload
-use go:kit/ffi/footer
 use go:kit/ffi/hostfilebridge
 use go:kit/ffi/sessionbridge
 use kit/tui/annotations
@@ -23,6 +22,7 @@ use kit/tui/bootstrap
 use kit/tui/chrome
 use kit/tui/diagram_notes
 use kit/tui/file_index
+use kit/tui/footer_layout
 use kit/tui/format
 use kit/tui/image_preview
 use kit/tui/mermaid/canvas
@@ -971,18 +971,18 @@ impl Controller {
   // The footer's default content: the attached server, then the working
   // directory with its Git status, once the status describes the current
   // directory, and the checks of the pull request it shows.
-  fn footer_location() footer::Location {
+  fn footer_location() footer_layout::Location {
     let location = match self.vcs.CWD != "" and self.vcs.CWD == self.cwd() {
       true => {
-        let shown = footer::VCSLocation(self.location, self.vcs.Status)
+        let shown = footer_layout::vcs_location(self.location, self.vcs.Status)
         match self.pull_request.CWD == self.vcs.CWD {
-          true => footer::WithChecks(shown, self.vcs.Status, self.pull_request),
+          true => footer_layout::with_checks(shown, self.vcs.Status, self.pull_request),
           false => shown,
         }
       },
-      false => footer::VCSLocation(self.location, self.no_vcs().Status),
+      false => footer_layout::vcs_location(self.location, self.no_vcs().Status),
     }
-    footer::WithServer(location, self.options.Server)
+    footer_layout::with_server(location, self.options.Server)
   }
 
   private fn no_vcs() protocol::SessionVCSStatus {
@@ -6658,16 +6658,16 @@ test fn git_status_applies_only_to_the_current_session_and_directory() Void!Str 
     protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1", CWD: "/repo"}},
   )
   subject.location = "~/repo"
-  try testing::assert(subject.footer_location().Text == "~/repo", "no status yet")
+  try testing::assert(subject.footer_location().text == "~/repo", "no status yet")
 
   subject.apply_vcs(branch_status("/repo", "main", true))
-  try testing::assert(subject.footer_location().Text == "~/repo (main*)", subject.footer_location().Text)
+  try testing::assert(subject.footer_location().text == "~/repo (main*)", subject.footer_location().text)
   let elsewhere = &mut branch_status("/repo", "other", false)
   elsewhere.SessionID = "session-2"
   subject.apply_vcs(elsewhere.*)
   subject.apply_vcs(branch_status("/other", "other", false))
   try testing::assert(
-    subject.footer_location().Text == "~/repo (main*)",
+    subject.footer_location().text == "~/repo (main*)",
     "another session or directory is ignored",
   )
 
@@ -6676,11 +6676,11 @@ test fn git_status_applies_only_to_the_current_session_and_directory() Void!Str 
   subject.follow_cwd("/next")
   subject.location = "~/next"
   subject.apply_vcs(branch_status("/repo", "main", false))
-  try testing::assert(subject.footer_location().Text == "~/next", subject.footer_location().Text)
+  try testing::assert(subject.footer_location().text == "~/next", subject.footer_location().text)
   subject.apply_vcs(branch_status("/next", "feature", false))
   testing::assert(
-    subject.footer_location().Text == "~/next (feature)" and subject.footer_location().Base == "~/next",
-    subject.footer_location().Text,
+    subject.footer_location().text == "~/next (feature)" and subject.footer_location().base == "~/next",
+    subject.footer_location().text,
   )
 }
 
@@ -6717,9 +6717,11 @@ test fn the_footer_shows_the_checks_of_the_pull_request_it_links() Void!Str {
   status.Status.PullRequest = &mut protocol::GitHubPullRequest{Number: 8, URL: "https://github.com/akonwi/kit/pull/8"}
   subject.apply_vcs(status.*)
   subject.apply_pull_request(pull_request_status("/repo", "feature", 2))
-  let checks = subject.footer_location().Checks
+  let checks = subject.footer_location().checks
   try testing::assert(
-    not unsafe::is_nil(checks) and checks.*.Text() == "✗ 10/12",
+    checks.map(fn(found: footer_layout::Checks) Str {
+      found.text()
+    }).or("") == "✗ 10/12",
     "the pull request's checks follow its label",
   )
 
@@ -6730,12 +6732,14 @@ test fn the_footer_shows_the_checks_of_the_pull_request_it_links() Void!Str {
   subject.apply_pull_request(elsewhere.*)
   subject.apply_pull_request(pull_request_status("/other", "feature", 0))
   try testing::assert(
-    subject.footer_location().Checks.*.Text() == "✗ 10/12",
+    subject.footer_location().checks.map(fn(found: footer_layout::Checks) Str {
+      found.text()
+    }).or("") == "✗ 10/12",
     "another session or directory is ignored",
   )
   subject.apply_pull_request(pull_request_status("/repo", "main", 1))
   testing::assert(
-    unsafe::is_nil(subject.footer_location().Checks),
+    subject.footer_location().checks.is_none(),
     "checks for another branch are hidden",
   )
 }
@@ -6754,8 +6758,8 @@ test fn the_footer_location_names_an_attached_server() Void!Str {
   subject.apply_vcs(branch_status("/repo", "main", true))
   let location = subject.footer_location()
   testing::assert(
-    location.Server == "vps" and location.Text == "~/repo (main*)",
-    "{location.Server} {location.Text}",
+    location.server == "vps" and location.text == "~/repo (main*)",
+    "{location.server} {location.text}",
   )
 }
 

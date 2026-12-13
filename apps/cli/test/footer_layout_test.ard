@@ -1,0 +1,477 @@
+use ard/testing
+
+use go:api/contract as protocol
+use kit/tui/footer_layout as layout
+use go:strings
+
+// The footer text that spans show, and the part of it that links.
+struct Shown {
+  text: Str,
+  linked: Str,
+}
+
+fn shown(spans: [layout::Span]) Shown {
+  mut text = ""
+  mut linked = ""
+  for span in spans {
+    text = text + span.text
+    if span.url != "" {
+      linked = linked + span.text
+    }
+  }
+  Shown{text: text, linked: linked}
+}
+
+fn text_of(spans: [layout::Span]) Str {
+  shown(spans).text
+}
+
+fn items(texts: [Str]) protocol::PluginFooter {
+  let all = &mut List::new<protocol::PluginFooterItem>()
+  for text in texts {
+    all.push(protocol::PluginFooterItem{Content: [protocol::PluginFooterSegment{Text: text}]})
+  }
+  protocol::PluginFooter{Items: all.*}
+}
+
+fn hidden(texts: [Str]) protocol::PluginFooter {
+  protocol::PluginFooter{Items: items(texts).Items, LocationHidden: true}
+}
+
+fn location(text: Str, base: Str, link_text: Str, url: Str) layout::Location {
+  layout::Location{
+    text: text,
+    base: base,
+    link_text: link_text,
+    url: url,
+    server: "",
+    checks: Maybe::new<layout::Checks>(),
+  }
+}
+
+fn branch(name: Str) &mut protocol::VCSStatus {
+  &mut protocol::VCSStatus{Head: protocol::VCSHead{Kind: protocol::VCSHeadBranch, Name: name}}
+}
+
+fn with_pull_request(status: &mut protocol::VCSStatus, number: Int, url: Str) &mut protocol::VCSStatus {
+  status.PullRequest = &mut protocol::GitHubPullRequest{Number: number, URL: url}
+  status
+}
+
+fn no_status() &mut protocol::VCSStatus {
+  let empty = protocol::SessionVCSStatus{}
+  empty.Status
+}
+
+fn described(found: layout::Location) Str {
+  "{found.text}|{found.base}|{found.url}"
+}
+
+test fn the_location_shows_the_git_head_and_a_safe_pull_request() Void!Str {
+  let oid = "0123456789abcdef0123456789abcdef01234567"
+  let dirty = branch("feature")
+  dirty.Dirty = true
+  let unborn = &mut protocol::VCSStatus{Head: protocol::VCSHead{Kind: protocol::VCSHeadUnborn, Name: "main"}, Dirty: true}
+  let detached = &mut protocol::VCSStatus{Head: protocol::VCSHead{Kind: protocol::VCSHeadDetached, OID: oid}}
+  let dirty_with_pull = with_pull_request(branch("feature"), 7, "http://github.internal/pull/7")
+  dirty_with_pull.Dirty = true
+  let cases: [(Str, &mut protocol::VCSStatus, Str)] = [
+    ("unavailable", no_status(), "~/repo|~/repo|"),
+    ("clean branch", branch("main"), "~/repo (main)|~/repo|"),
+    ("dirty branch", dirty, "~/repo (feature*)|~/repo|"),
+    ("unborn", unborn, "~/repo (main*)|~/repo|"),
+    ("detached", detached, "~/repo (detached@0123456)|~/repo|"),
+    (
+      "branch with pull request",
+      with_pull_request(branch("main"), 123, "https://github.com/akonwi/kit/pull/123"),
+      "~/repo (main · PR #123)|~/repo|https://github.com/akonwi/kit/pull/123",
+    ),
+    (
+      "dirty branch with pull request",
+      dirty_with_pull,
+      "~/repo (feature* · PR #7)|~/repo|http://github.internal/pull/7",
+    ),
+    (
+      "non-positive pull request number",
+      with_pull_request(branch("main"), 0, "https://github.com/akonwi/kit/pull/5"),
+      "~/repo (main)|~/repo|",
+    ),
+    (
+      "detached head suppresses pull request",
+      with_pull_request(
+        &mut protocol::VCSStatus{Head: protocol::VCSHead{Kind: protocol::VCSHeadDetached, OID: oid}},
+        9,
+        "https://github.com/akonwi/kit/pull/9",
+      ),
+      "~/repo (detached@0123456)|~/repo|",
+    ),
+  ]
+  for case in cases {
+    let name, status, want = case
+    let got = described(layout::vcs_location("~/repo", status))
+    try testing::assert(got == want, "{name}: {got}, want {want}")
+  }
+  testing::pass()
+}
+
+test fn the_location_omits_unsafe_pull_requests() Void!Str {
+  let unsafe_urls = [
+    "",
+    "/pull/42",
+    "javascript:alert(1)",
+    "mailto:pr@example.com",
+    "https://user:secret@github.com/pull/42",
+    "https://github.com/pull/42\n",
+    "https://github.com/pull/\x1b42",
+  ]
+  for url in unsafe_urls {
+    let found = layout::vcs_location("~/repo", with_pull_request(branch("main"), 42, url))
+    try testing::assert(
+      found.text == "~/repo (main)" and found.url == "" and found.link_text == "",
+      "{url}: {described(found)}",
+    )
+  }
+  testing::pass()
+}
+
+test fn items_sit_beside_the_location_keeping_their_style() Void!Str {
+  let footer = protocol::PluginFooter{
+    Items: [
+      protocol::PluginFooterItem{
+        ID: "demo.status",
+        Content: [
+          protocol::PluginFooterSegment{Text: "Ready", Style: protocol::PluginFooterStyle{Bold: true, FG: "toolText"}},
+        ],
+      },
+    ],
+  }
+  let project = layout::plain("~/project")
+  let spans = layout::spans(footer, project, 40)
+  try testing::assert(text_of(spans) == "~/project · Ready", text_of(spans))
+  let first = spans.at(0).expect("the location")
+  let last = spans.at(spans.size() - 1).expect("the item")
+  try testing::assert(
+    last.item and last.style.Bold and last.style.FG == "toolText",
+    "the item keeps its style",
+  )
+  try testing::assert(not first.item, "the location is not an item")
+  let replaced = text_of(layout::spans(hidden(["Ready"]), project, 40))
+  try testing::assert(replaced == "Ready", "replacement: {replaced}")
+  try testing::assert(
+    text_of(layout::spans(protocol::PluginFooter{}, project, 40)) == "~/project",
+    "restored",
+  )
+  testing::assert(
+    layout::spans(protocol::PluginFooter{LocationHidden: true}, project, 40).size() == 0,
+    "a hidden location without items",
+  )
+}
+
+test fn items_that_do_not_fit_are_counted() Void!Str {
+  let overflow = text_of(
+    layout::spans(hidden([strings::Repeat("long", 10), "Second"]), layout::plain(""), 20),
+  )
+  try testing::assert(overflow == "… 2 more", "overflow: {overflow}")
+  let reserved = text_of(
+    layout::spans(items([strings::Repeat("x", 20)]), layout::plain("~/very-long-project"), 16),
+  )
+  testing::assert(reserved == "…ject · … 1 more", "reserved overflow label: {reserved}")
+}
+
+test fn only_the_pull_request_label_is_linked() Void!Str {
+  let target = "https://github.com/akonwi/kit/pull/123"
+  let linked = location("~/repo (main* · PR #123)", "", "PR #123", target)
+  let spans = layout::spans(protocol::PluginFooter{}, linked, 40)
+  let shown_spans = shown(spans)
+  try testing::assert(
+    shown_spans.text == linked.text and shown_spans.linked == "PR #123",
+    "{shown_spans.text} links {shown_spans.linked}",
+  )
+  for span in spans {
+    try testing::assert(span.url == "" or span.url == target, "{span.text} links {span.url}")
+  }
+  let unlinked = shown(
+    layout::spans(protocol::PluginFooter{}, layout::plain("~/repo (main)"), 40),
+  ).linked
+  try testing::assert(unlinked == "", "a location without a pull request links {unlinked}")
+  testing::assert(
+    layout::spans(protocol::PluginFooter{LocationHidden: true}, linked, 40).size() == 0,
+    "a hidden location",
+  )
+}
+
+test fn the_pull_request_link_sits_beside_items() Void!Str {
+  let linked = location(
+    "~/repo (main · PR #8)",
+    "",
+    "PR #8",
+    "https://github.com/akonwi/kit/pull/8",
+  )
+  let got = shown(layout::spans(items(["Ready"]), linked, 60))
+  testing::assert(
+    got.text == "~/repo (main · PR #8) · Ready" and got.linked == "PR #8",
+    "{got.text} links {got.linked}",
+  )
+}
+
+test fn only_a_complete_label_is_linked() Void!Str {
+  // A width of 0 shows the whole text; 8 cells cut the label to `…R #123)`.
+  let cases: [(Str, Int, Str, Str)] = [
+    ("~/repo/目录 (main · PR #123)", 0, "~/repo/目录 (main · PR #123)", "PR #123"),
+    ("~/r (main · PR #123)", 0, "~/r (main · PR #123)", "PR #123"),
+    ("~/repo (main · PR #123)", 8, "…R #123)", ""),
+    ("~/PR #123/repo (main)", 0, "~/PR #123/repo (main)", ""),
+  ]
+  let linked = location("", "", "PR #123", "https://github.com/a/b/pull/123")
+  for case in cases {
+    let text, width, want_text, want = case
+    let with_text = location(text, "", linked.link_text, linked.url)
+    let got = shown(layout::spans(protocol::PluginFooter{}, with_text, width))
+    try testing::assert(
+      got.text == want_text and got.linked == want,
+      "{got.text} links {got.linked}, want {want_text} linking {want}",
+    )
+  }
+  testing::pass()
+}
+
+test fn narrow_widths_keep_complete_git_status() Void!Str {
+  let directory = "~/very/long/project"
+  let linked = location(
+    "{directory} (feature* · PR #8)",
+    directory,
+    "PR #8",
+    "https://github.com/a/b/pull/8",
+  )
+  let cases: [(Str, Int, protocol::PluginFooter, Str)] = [
+    ("no plugins", 28, protocol::PluginFooter{}, "…/project (feature* · PR #8)"),
+    ("one plugin", 32, items(["Ready"]), "…ject (feature* · PR #8) · Ready"),
+    ("overflow", 29, items(["Very long status", "Second"]), "(feature* · PR #8) · … 2 more"),
+    ("suffix only", 18, protocol::PluginFooter{}, "(feature* · PR #8)"),
+    ("PR only", 7, protocol::PluginFooter{}, "(PR #8)"),
+    ("too narrow for PR", 6, protocol::PluginFooter{}, "…"),
+    ("hidden", 32, protocol::PluginFooter{LocationHidden: true}, ""),
+  ]
+  for case in cases {
+    let name, width, footer, want = case
+    let got = shown(layout::spans(footer, linked, width))
+    try testing::assert(got.text == want, "{name}: {got.text}, want {want}")
+    if strings::Contains(want, "PR #8") {
+      try testing::assert(got.linked == "PR #8", "{name}: links {got.linked}")
+    }
+  }
+  testing::pass()
+}
+
+test fn wide_directories_are_shortened_by_cells_before_git_status() Void!Str {
+  let directory = "~/世界/研究/プロジェクト"
+  let linked = location(
+    "{directory} (界界* · PR #42)",
+    directory,
+    "PR #42",
+    "https://github.com/a/b/pull/42",
+  )
+  let got = text_of(layout::spans(protocol::PluginFooter{}, linked, 28))
+  testing::assert(got == "…ロジェクト (界界* · PR #42)", got)
+}
+
+test fn a_branch_without_a_pull_request_stays_whole() Void!Str {
+  let directory = "~/deep/path/to/worktree"
+  let branch_only = location("{directory} (feature-branch*)", directory, "", "")
+  let cases: [(Int, Str)] = [
+    (20, "…e (feature-branch*)"),
+    (17, "(feature-branch*)"),
+    (16, "…ath/to/worktree"),
+  ]
+  for case in cases {
+    let width, want = case
+    let got = text_of(layout::spans(protocol::PluginFooter{}, branch_only, width))
+    try testing::assert(got == want, "width {width}: {got}, want {want}")
+  }
+  testing::pass()
+}
+
+test fn the_server_leads_the_location() Void!Str {
+  let status = branch("main")
+  status.Dirty = true
+  let on_server = layout::with_server(layout::vcs_location("~/projects/kit", status), "vps")
+  let cases: [(Str, protocol::PluginFooter, Int, Str)] = [
+    ("wide", protocol::PluginFooter{}, 80, "vps · ~/projects/kit (main*)"),
+    ("directory shortens first", protocol::PluginFooter{}, 20, "vps · …s/kit (main*)"),
+    ("git status outlasts the directory", protocol::PluginFooter{}, 14, "vps · (main*)"),
+    ("only the server fits", protocol::PluginFooter{}, 6, "vps"),
+    ("server shortened last", protocol::PluginFooter{}, 2, "…s"),
+    ("beside items", items(["plugin"]), 40, "vps · ~/projects/kit (main*) · plugin"),
+    ("plugin hides the location", protocol::PluginFooter{LocationHidden: true}, 40, "vps"),
+    ("plugin hides the location beside items", hidden(["plugin"]), 40, "vps · plugin"),
+  ]
+  for case in cases {
+    let name, footer, width, want = case
+    let got = text_of(layout::spans(footer, on_server, width))
+    try testing::assert(got == want, "{name}: {got}, want {want}")
+  }
+  testing::pass()
+}
+
+// The observed pull request number of branch with checks.
+fn pull_request_on(branch_name: Str, number: Int, checks: protocol::PullRequestChecks) protocol::SessionPullRequestStatus {
+  protocol::SessionPullRequestStatus{
+    SessionID: "session_0123456789abcdef0123456789abcdef",
+    CWD: "/repo",
+    Branch: branch_name,
+    PullRequest: &mut protocol::PullRequestStatus{
+      Number: number,
+      URL: "https://github.com/a/b/pull/8",
+      State: protocol::PullRequestOpen,
+      Checks: checks,
+    },
+  }
+}
+
+fn tone_name(tone: layout::Tone) Str {
+  match tone {
+    layout::Tone::none => "none",
+    layout::Tone::success => "success",
+    layout::Tone::danger => "danger",
+    layout::Tone::warning => "warning",
+  }
+}
+
+fn checks_text(found: layout::Location) Str {
+  match found.checks {
+    checks => "{checks.glyph} {checks.count} {tone_name(checks.tone)} {checks.url}",
+    _ => "none",
+  }
+}
+
+test fn checks_summarize_the_pull_request_the_location_links() Void!Str {
+  let status = with_pull_request(branch("feature"), 8, "https://github.com/a/b/pull/8")
+  let linked = layout::vcs_location("~/repo", status)
+  let page = "https://github.com/a/b/pull/8/checks"
+  let cases: [(Str, protocol::PullRequestChecks, Str)] = [
+    (
+      "passing",
+      protocol::PullRequestChecks{
+        State: protocol::PullRequestChecksPassing,
+        Counts: protocol::PullRequestCheckCounts{Passed: 11, Skipped: 1},
+      },
+      "✓ 11/11 success {page}",
+    ),
+    (
+      "failing",
+      protocol::PullRequestChecks{
+        State: protocol::PullRequestChecksFailing,
+        Counts: protocol::PullRequestCheckCounts{
+          Passed: 9,
+          Failed: 2,
+          Pending: 1,
+        },
+      },
+      "✗ 9/12 danger {page}",
+    ),
+    (
+      "running",
+      protocol::PullRequestChecks{
+        State: protocol::PullRequestChecksPending,
+        Counts: protocol::PullRequestCheckCounts{Passed: 2, Pending: 6},
+      },
+      "● 2/8 warning {page}",
+    ),
+    ("no checks", protocol::PullRequestChecks{State: protocol::PullRequestChecksNone}, "none"),
+  ]
+  for case in cases {
+    let name, checks, want = case
+    let got = checks_text(
+      layout::with_checks(linked, status, pull_request_on("feature", 8, checks)),
+    )
+    try testing::assert(got == want, "{name}: {got}, want {want}")
+  }
+  let failing = protocol::PullRequestChecks{
+    State: protocol::PullRequestChecksFailing,
+    Counts: protocol::PullRequestCheckCounts{Failed: 1},
+  }
+  let unrelated: [(Str, protocol::SessionPullRequestStatus)] = [
+    ("another branch", pull_request_on("main", 8, failing)),
+    ("another pull request", pull_request_on("feature", 9, failing)),
+    (
+      "no pull request",
+      protocol::SessionPullRequestStatus{
+        SessionID: "session_0123456789abcdef0123456789abcdef",
+        CWD: "/repo",
+        Branch: "feature",
+      },
+    ),
+  ]
+  for case in unrelated {
+    let name, pull = case
+    let got = checks_text(layout::with_checks(linked, status, pull))
+    try testing::assert(got == "none", "{name}: {got}")
+  }
+  let without_git = checks_text(
+    layout::with_checks(
+      layout::vcs_location("~/repo", no_status()),
+      no_status(),
+      pull_request_on("feature", 8, failing),
+    ),
+  )
+  testing::assert(without_git == "none", "checks without Git status: {without_git}")
+}
+
+test fn checks_follow_the_location_and_keep_their_glyph_when_narrow() Void!Str {
+  let directory = "~/very/long/project"
+  let page = "https://github.com/a/b/pull/8/checks"
+  mut checked = location(
+    "{directory} (feature* · PR #8)",
+    directory,
+    "PR #8",
+    "https://github.com/a/b/pull/8",
+  )
+  checked.checks = Maybe::new(
+    layout::Checks{
+      glyph: "✗",
+      count: "10/12",
+      tone: layout::Tone::danger,
+      url: page,
+    },
+  )
+  let cases: [(Str, Int, protocol::PluginFooter, Str)] = [
+    ("wide", 60, protocol::PluginFooter{}, "~/very/long/project (feature* · PR #8) · ✗ 10/12"),
+    (
+      "directory shortens first",
+      40,
+      protocol::PluginFooter{},
+      "…ng/project (feature* · PR #8) · ✗ 10/12",
+    ),
+    ("then the count goes", 25, protocol::PluginFooter{}, "…t (feature* · PR #8) · ✗"),
+    ("then the directory", 22, protocol::PluginFooter{}, "(feature* · PR #8) · ✗"),
+    ("then the branch", 12, protocol::PluginFooter{}, "(PR #8) · ✗"),
+    ("then the checks", 8, protocol::PluginFooter{}, "(PR #8)"),
+    (
+      "before plugin items",
+      60,
+      items(["Ready"]),
+      "~/very/long/project (feature* · PR #8) · ✗ 10/12 · Ready",
+    ),
+    (
+      "items overflow first",
+      40,
+      items(["Very long status", "Second"]),
+      "(feature* · PR #8) · ✗ 10/12 · … 2 more",
+    ),
+    ("hidden with the location", 60, protocol::PluginFooter{LocationHidden: true}, ""),
+  ]
+  for case in cases {
+    let name, width, footer, want = case
+    let spans = layout::spans(footer, checked, width)
+    try testing::assert(text_of(spans) == want, "{name}: {text_of(spans)}, want {want}")
+    for span in spans {
+      if strings::HasPrefix(span.text, "✗") {
+        try testing::assert(
+          tone_name(span.tone) == "danger" and span.url == page,
+          "{name}: the checks span is {tone_name(span.tone)} {span.url}",
+        )
+      }
+    }
+  }
+  testing::pass()
+}

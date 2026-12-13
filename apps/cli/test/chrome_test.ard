@@ -6,10 +6,10 @@ use cooper/cui
 use cooper/keymap
 use cooper/testing as headless
 use cooper/ui
-use go:kit/ffi/footer as footerlayout
 use go:kit/ffi/sessionbridge
 use kit/tui/attachments
 use kit/tui/chrome
+use kit/tui/footer_layout as footerlayout
 use kit/tui/theme
 use go:strings
 
@@ -143,10 +143,12 @@ test fn footer_shows_the_location_on_the_right() Void!Str {
 
 fn pull_request_location() footerlayout::Location {
   footerlayout::Location{
-    Text: "~/very/long/project (feature* · PR #8)",
-    Base: "~/very/long/project",
-    LinkText: "PR #8",
-    URL: "https://github.com/akonwi/kit/pull/8",
+    text: "~/very/long/project (feature* · PR #8)",
+    base: "~/very/long/project",
+    link_text: "PR #8",
+    url: "https://github.com/akonwi/kit/pull/8",
+    server: "",
+    checks: Maybe::new<footerlayout::Checks>(),
   }
 }
 
@@ -215,12 +217,14 @@ test fn pull_request_checks_follow_the_location_in_their_state_color() Void!Str 
   defer terminal.destroy()
   let app = cooper::App{context: terminal.context, root: terminal.root}
   let location = &mut pull_request_location()
-  location.Checks = &mut footerlayout::Checks{
-    Glyph: "✗",
-    Count: "10/12",
-    Tone: footerlayout::ToneDanger,
-    URL: "https://github.com/akonwi/kit/pull/8/checks",
-  }
+  location.checks = Maybe::new(
+    footerlayout::Checks{
+      glyph: "✗",
+      count: "10/12",
+      tone: footerlayout::Tone::danger,
+      url: "https://github.com/akonwi/kit/pull/8/checks",
+    },
+  )
   let renderer = cui::mount(
     app,
     chrome::footer(
@@ -260,7 +264,7 @@ test fn plugin_items_follow_the_location_in_their_theme_roles() Void!Str {
       themes,
       "",
       "",
-      chrome::Right{location: footerlayout::Location{Text: "~/kit"}, plugin: plugin_items(["Ready"])},
+      chrome::Right{location: footerlayout::plain("~/kit"), plugin: plugin_items(["Ready"])},
     ),
   )
   defer renderer.destroy()

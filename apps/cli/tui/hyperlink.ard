@@ -1,0 +1,72 @@
+use ard/testing
+use ard/unsafe
+
+use go:net/url
+use go:strings
+use go:unicode
+use go:unicode/utf8
+
+// Validates external targets before they reach terminal hyperlink metadata or
+// a platform URL opener.
+
+// target when it is a validated HTTP, HTTPS, or mailto destination suitable
+// for external navigation, or empty for unsupported, malformed, or
+// terminal-unsafe targets.
+fn safe_external(target: Str) Str {
+  let shaped = target != "" and target.size() <= 4096 and utf8::ValidString(target) and target == strings::TrimSpace(target)
+  match shaped and printable(target) and navigable(target) {
+    true => target,
+    false => "",
+  }
+}
+
+// Whether target has no control, format, or line or paragraph separator
+// characters.
+private fn printable(target: Str) Bool {
+  mut clean = true
+  for character in target.runes() {
+    let point = Int32::from(character)
+    let hidden = unicode::IsControl(point) or unicode::Is(unicode::Cf, point) or unicode::Is(unicode::Zl, point) or unicode::Is(unicode::Zp, point)
+    if hidden {
+      clean = false
+    }
+  }
+  clean
+}
+
+// Whether target parses as an http(s) address with a host or a mailto
+// address, without user information.
+private fn navigable(target: Str) Bool {
+  match url::ParseRequestURI(target) {
+    ok(parsed) => {
+      match {
+        not unsafe::is_nil(parsed.User) => false,
+        parsed.Scheme == "http" or parsed.Scheme == "https" => parsed.Host != "",
+        parsed.Scheme == "mailto" => parsed.Opaque != "",
+        _ => false,
+      }
+    },
+    err(_) => false,
+  }
+}
+
+test fn safe_external_allows_only_navigable_public_schemes() Void!Str {
+  for target in ["https://example.test/docs", "http://example.test/docs", "mailto:hello@example.test"] {
+    try testing::assert(safe_external(target) == target, "{target} is allowed")
+  }
+  let unsafe_targets = [
+    "file:///tmp/private",
+    "javascript:alert(1)",
+    "https://user@example.test/docs",
+    " https://example.test/docs",
+    "https://example.test/\u009bunsafe",
+    "https://example.test/\u202eunsafe",
+    "https://example.test/" + Str::from([Byte::from(156), Byte::from(155)]) + "2J",
+    "not a URL",
+    strings::Repeat("x", 4097),
+  ]
+  for target in unsafe_targets {
+    try testing::assert(safe_external(target) == "", "{target} is refused")
+  }
+  testing::pass()
+}

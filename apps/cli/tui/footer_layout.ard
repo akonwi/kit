@@ -1,0 +1,560 @@
+use ard/unsafe
+
+use go:api/contract as protocol
+use go:github.com/rockorager/go-uucode as uucode
+use kit/tui/hyperlink
+use go:strconv
+use go:strings
+
+// Lays out the right side of the terminal client's footer: the working
+// directory with its Git status and pull request, and plugin footer items,
+// fitting as much of that content as the width allows.
+
+let middle_dot = "·"
+let truncation = "…"
+// The width of the " · " between footer parts.
+let item_gap = 3
+
+// The theme role of a footer span drawn in a state color, or none.
+enum Tone {
+  none,
+  // Passing checks.
+  success,
+  // Failing checks.
+  danger,
+  // Running checks.
+  warning,
+}
+
+// The footer's summary of a pull request's checks, such as `✗ 10/12`: a state
+// glyph and the passed checks of those that ran or will run.
+struct Checks {
+  glyph: Str,
+  count: Str,
+  tone: Tone,
+  // The pull request's checks page.
+  url: Str,
+}
+
+impl Checks {
+  // The glyph with its count.
+  fn text() Str {
+    "{self.glyph} {self.count}"
+  }
+}
+
+// The footer's default content: a working directory followed by its Git
+// status, such as `~/kit (main* · PR #64)`.
+struct Location {
+  // The directory with its Git suffix.
+  text: Str,
+  // The directory alone.
+  base: Str,
+  // The pull-request label within text, such as `PR #64`, or empty when
+  // there is no pull request to open.
+  link_text: Str,
+  // The validated pull-request address.
+  url: Str,
+  // The server the session runs on, or empty for this home's own server.
+  server: Str,
+  // The pull request's checks, without a pull request or checks to report.
+  checks: Checks?,
+}
+
+// One run of footer text.
+struct Span {
+  text: Str,
+  // Set on the pull-request label and the checks, which open it.
+  url: Str,
+  // Marks plugin content, drawn with style. Other text is muted unless it
+  // has a tone.
+  item: Bool,
+  style: protocol::PluginFooterStyle,
+  tone: Tone,
+}
+
+private fn span(text: Str) Span {
+  Span{
+    text: text,
+    url: "",
+    item: false,
+    style: protocol::PluginFooterStyle{},
+    tone: Tone::none,
+  }
+}
+
+private fn width_of(text: Str) Int {
+  uucode::StringWidth(text)
+}
+
+// A location that is only text, such as a directory without Git status.
+fn plain(text: Str) Location {
+  Location{
+    text: text,
+    base: text,
+    link_text: "",
+    url: "",
+    server: "",
+    checks: Maybe::new<Checks>(),
+  }
+}
+
+// location labeled with the server it is on.
+fn with_server(location: Location, server: Str) Location {
+  mut labeled = location
+  labeled.server = server
+  labeled
+}
+
+// directory with status, which is nil outside a Git worktree. A pull request
+// is shown only on a branch, with a positive number and a credential-free
+// http(s) address.
+fn vcs_location(directory: Str, status: &mut protocol::VCSStatus) Location {
+  match unsafe::is_nil(status) {
+    true => plain(directory),
+    false => {
+      let head = status.Head
+      mut name = match {
+        head.Kind == protocol::VCSHeadBranch or head.Kind == protocol::VCSHeadUnborn => head.Name,
+        head.Kind == protocol::VCSHeadDetached => {
+          "detached@" + head.OID.slice(0, min(7, head.OID.size())).or("")
+        },
+        _ => "",
+      }
+      match name == "" {
+        true => plain(directory),
+        false => {
+          mut location = plain(directory)
+          if status.Dirty {
+            name = name + "*"
+          }
+          match pull_request(status) {
+            pull => {
+              location.link_text = "PR #{pull.number}"
+              location.url = pull.target
+              name = "{name} {middle_dot} {location.link_text}"
+            },
+            _ => (),
+          }
+          location.text = "{directory} ({name})"
+          location
+        },
+      }
+    },
+  }
+}
+
+private fn min(first: Int, second: Int) Int {
+  match first < second {
+    true => first,
+    false => second,
+  }
+}
+
+private fn max(first: Int, second: Int) Int {
+  match first > second {
+    true => first,
+    false => second,
+  }
+}
+
+// location with the checks of pull, the observed pull request of the branch
+// status describes. Checks are shown only for the pull request location
+// links, on the branch pull was observed for, and only when it has checks.
+fn with_checks(
+  location: Location,
+  status: &mut protocol::VCSStatus,
+  pull: protocol::SessionPullRequestStatus,
+) Location {
+  mut checked = location
+  checked.checks = match {
+    unsafe::is_nil(status) or location.url == "" or unsafe::is_nil(pull.PullRequest) => {
+      Maybe::new<Checks>()
+    },
+    pull.Branch != status.Head.Name => Maybe::new<Checks>(),
+    _ => checks_of(status, pull),
+  }
+  checked
+}
+
+// The checks to show for pull when it is the pull request status links.
+private fn checks_of(status: &mut protocol::VCSStatus, pull: protocol::SessionPullRequestStatus) Checks? {
+  match pull_request(status) {
+    shown => {
+      let checks = pull.PullRequest.Checks
+      let glyph, tone = match {
+        checks.State == protocol::PullRequestChecksPassing => ("✓", Tone::success),
+        checks.State == protocol::PullRequestChecksFailing => ("✗", Tone::danger),
+        checks.State == protocol::PullRequestChecksPending => ("●", Tone::warning),
+        _ => ("", Tone::none),
+      }
+      match pull.PullRequest.Number != shown.number or glyph == "" {
+        true => Maybe::new<Checks>(),
+        false => {
+          let counts = checks.Counts
+          let ran = counts.Passed + counts.Failed + counts.Pending + counts.Canceled + counts.Unknown
+          Maybe::new(
+            Checks{
+              glyph: glyph,
+              count: "{strconv::Itoa(counts.Passed)}/{strconv::Itoa(ran)}",
+              tone: tone,
+              url: strings::TrimSuffix(shown.target, "/") + "/checks",
+            },
+          )
+        },
+      }
+    },
+    _ => Maybe::new<Checks>(),
+  }
+}
+
+// A pull request the footer may link: its number and safe address.
+struct PullRequest {
+  number: Int,
+  target: Str,
+}
+
+private fn pull_request(status: &mut protocol::VCSStatus) PullRequest? {
+  let pr = status.PullRequest
+  match unsafe::is_nil(pr) or status.Head.Kind != protocol::VCSHeadBranch {
+    true => Maybe::new<PullRequest>(),
+    false => {
+      let safe = hyperlink::safe_external(pr.URL)
+      let web = strings::HasPrefix(safe, "https://") or strings::HasPrefix(safe, "http://")
+      match pr.Number > 0 and web {
+        true => Maybe::new(PullRequest{number: pr.Number, target: safe}),
+        false => Maybe::new<PullRequest>(),
+      }
+    },
+  }
+}
+
+// Fits the location and the plugin's items into width cells, right aligned by
+// the caller. A server name leads, as `vps · ~/kit (main)`, and is kept whole
+// while anything else fits, even when a plugin hides the location. The
+// directory is shortened from its start before the Git status; at very narrow
+// widths a complete pull-request label outranks the branch and directory. The
+// pull request's checks follow the location, as `(main · PR #64) · ✓ 12/12`,
+// and keep their glyph after the label when the count does not fit. With
+// items, the location gets about half the width, and items that do not fit
+// become `… N more`. A plugin may hide the location. A width of zero or less
+// is treated as unbounded.
+fn spans(footer: protocol::PluginFooter, location: Location, width: Int) [Span] {
+  let bounded = match width <= 0 {
+    true => 1048576,
+    false => width,
+  }
+  match location.server == "" {
+    true => content_spans(footer, location, bounded),
+    false => {
+      let prefix = "{location.server} {middle_dot} "
+      let remaining = bounded - width_of(prefix)
+      let rest: [Span] = match remaining > 0 {
+        true => content_spans(footer, location, remaining),
+        false => [],
+      }
+      match rest.size() == 0 {
+        true => [span(truncate_start(location.server, bounded))],
+        false => {
+          let all = &mut List::new<Span>()
+          all.push(span(prefix))
+          for each in rest {
+            all.push(each)
+          }
+          all.*
+        },
+      }
+    },
+  }
+}
+
+private fn more(count: Int) Str {
+  "{truncation} {count} more"
+}
+
+private fn item_text(item: protocol::PluginFooterItem) Str {
+  mut text = ""
+  for segment in item.Content {
+    text = text + segment.Text
+  }
+  text
+}
+
+// Fits the location without its server, and the items.
+private fn content_spans(footer: protocol::PluginFooter, location: Location, width: Int) [Span] {
+  match {
+    footer.Items.size() > 0 => item_spans(footer, location, width),
+    footer.LocationHidden => [],
+    _ => place_location(location, width).spans,
+  }
+}
+
+// Fits the location, when shown, beside the plugin's items.
+private fn item_spans(footer: protocol::PluginFooter, location: Location, width: Int) [Span] {
+  let items = footer.Items
+  let result = &mut List::new<Span>()
+  mut used = 0
+  if location.text != "" and not footer.LocationHidden {
+    // Keep the customary half-width cap for directory-only locations. A Git
+    // suffix can borrow space from items, but keep their labeled overflow
+    // whenever the viewport can fit both.
+    let with_overflow = max(0, width - width_of(more(items.size())) - item_gap)
+    mut budget = min(width / 2, with_overflow)
+    match git_suffix(location) {
+      suffix => {
+        mut minimum = width_of(strings::TrimPrefix(suffix, " "))
+        if location.link_text != "" and strings::HasSuffix(suffix, " {middle_dot} {location.link_text})") and minimum > width {
+          minimum = width_of("({location.link_text})")
+        }
+        // The checks keep their count beside the Git status while the items'
+        // overflow label still fits, and their glyph otherwise.
+        match location.checks {
+          checks => {
+            let counted = minimum + item_gap + width_of(checks.text())
+            minimum = match counted <= with_overflow {
+              true => counted,
+              false => minimum + item_gap + width_of(checks.glyph),
+            }
+          },
+          _ => (),
+        }
+        let first_item_width = width_of(item_text(items.at(0).or(protocol::PluginFooterItem{})))
+        budget = max(budget, min(with_overflow, max(minimum, width - first_item_width - item_gap)))
+        if items.size() == 1 and minimum + first_item_width + item_gap <= width {
+          budget = max(budget, width - first_item_width - item_gap)
+        }
+        if minimum > with_overflow {
+          budget = min(minimum, width)
+        }
+      },
+      _ => (),
+    }
+    let placed = place_location(location, budget)
+    for each in placed.spans {
+      result.push(each)
+    }
+    used = placed.used
+  }
+  mut index = 0
+  mut fitting = true
+  while fitting and index < items.size() {
+    let item = items.at(index).or(protocol::PluginFooterItem{})
+    let text = item_text(item)
+    let gap = match used > 0 {
+      true => item_gap,
+      false => 0,
+    }
+    let reserve = match index + 1 < items.size() {
+      true => item_gap + width_of(more(items.size() - index - 1)),
+      false => 0,
+    }
+    match used + gap + width_of(text) + reserve > width {
+      true => {
+        let overflow = more(items.size() - index)
+        if used + gap + width_of(overflow) <= width {
+          if used > 0 {
+            result.push(span(" {middle_dot} "))
+          }
+          result.push(span(overflow))
+        }
+        fitting = false
+      },
+      false => {
+        if used > 0 {
+          result.push(span(" {middle_dot} "))
+        }
+        for segment in item.Content {
+          result.push(
+            Span{
+              text: segment.Text,
+              url: "",
+              item: true,
+              style: segment.Style,
+              tone: Tone::none,
+            },
+          )
+        }
+        used = used + gap + width_of(text)
+        index = index + 1
+      },
+    }
+  }
+  result.*
+}
+
+// Spans and the cells they use.
+struct Placed {
+  spans: [Span],
+  used: Int,
+}
+
+// Fits the location and its checks, which follow it as
+// `(feature · PR #74) · ✗ 10/12`, within width. As width shrinks the
+// directory is shortened first, then the count is dropped, and then the Git
+// status shortens beside the glyph as it would alone. The checks are dropped
+// only when the pull-request label no longer fits beside the glyph.
+private fn place_location(location: Location, width: Int) Placed {
+  let with_checks = match location.checks {
+    checks => place_with_checks(location, checks, width),
+    _ => Maybe::new<Placed>(),
+  }
+  match with_checks {
+    placed => placed,
+    _ => {
+      let fitted = fit_location(location, width)
+      Placed{spans: location_spans(fitted, location), used: width_of(fitted)}
+    },
+  }
+}
+
+// The location followed by its checks' count, or by their glyph alone, or
+// none when the pull-request label doesn't fit beside the glyph.
+private fn place_with_checks(location: Location, checks: Checks, width: Int) Placed? {
+  let bare = match git_suffix(location) {
+    suffix => strings::TrimPrefix(suffix, " "),
+    _ => location.text,
+  }
+  mut found = Maybe::new<Placed>()
+  for text in [checks.text(), checks.glyph] {
+    let budget = width - item_gap - width_of(text)
+    let skip = found.is_some() or text != checks.glyph and width_of(bare) > budget
+    if not skip {
+      let fitted = fit_location(location, budget)
+      if location.link_text != "" and strings::HasSuffix(fitted, location.link_text + ")") {
+        let placed = &mut List::new<Span>()
+        for each in location_spans(fitted, location) {
+          placed.push(each)
+        }
+        placed.push(span(" {middle_dot} "))
+        placed.push(
+          Span{
+            text: text,
+            url: checks.url,
+            item: false,
+            style: protocol::PluginFooterStyle{},
+            tone: checks.tone,
+          },
+        )
+        found = Maybe::new(
+          Placed{spans: placed.*, used: width_of(fitted) + item_gap + width_of(text)},
+        )
+      }
+    }
+  }
+  found
+}
+
+// The ` (branch…)` part of location after its directory.
+private fn git_suffix(location: Location) Str? {
+  let whole = location.base != "" and strings::HasPrefix(location.text, location.base + " (") and strings::HasSuffix(location.text, ")")
+  match whole {
+    true => Maybe::new(location.text.slice(location.base.size(), location.text.size()).or("")),
+    false => Maybe::new<Str>(),
+  }
+}
+
+// Keeps the Git suffix whole when it fits, shortening only the directory
+// first. At very narrow widths a complete pull-request label outranks branch
+// and directory; an incomplete label is never shown.
+private fn fit_location(location: Location, width: Int) Str {
+  match width <= 0 {
+    true => "",
+    false => {
+      match git_suffix(location) {
+        suffix => fit_with_suffix(location, suffix, width),
+        _ => truncate_start(location.text, width),
+      }
+    },
+  }
+}
+
+private fn fit_with_suffix(location: Location, suffix: Str, width: Int) Str {
+  let suffix_width = width_of(suffix)
+  // The separating space belongs to the directory; omit it when no directory
+  // fits.
+  let bare = strings::TrimPrefix(suffix, " ")
+  let labeled = location.link_text != "" and strings::HasSuffix(suffix, " {middle_dot} {location.link_text})")
+  let pr = "({location.link_text})"
+  match {
+    suffix_width < width => truncate_start(location.base, width - suffix_width) + suffix,
+    width_of(bare) <= width => bare,
+    labeled and width_of(pr) <= width => pr,
+    labeled => truncation,
+    _ => truncate_start(location.base, width),
+  }
+}
+
+// Links only the complete pull-request label at the end of the Git suffix.
+// Shortening that clips the label leaves plain text rather than a misleading
+// link.
+private fn location_spans(fitted: Str, location: Location) [Span] {
+  let linked = location.url != "" and location.link_text != "" and strings::HasSuffix(fitted, location.link_text + ")")
+  match {
+    fitted == "" => [],
+    not linked => [span(fitted)],
+    _ => {
+      let start = fitted.size() - location.link_text.size() - 1
+      let result = &mut List::new<Span>()
+      if start > 0 {
+        result.push(span(fitted.slice(0, start).or("")))
+      }
+      result.push(
+        Span{
+          text: location.link_text,
+          url: location.url,
+          item: false,
+          style: protocol::PluginFooterStyle{},
+          tone: Tone::none,
+        },
+      )
+      result.push(span(")"))
+      result.*
+    },
+  }
+}
+
+// Keeps the end of value within maximum cells, marking the cut with an
+// ellipsis.
+private fn truncate_start(value: Str, maximum: Int) Str {
+  match {
+    maximum <= 0 => "",
+    width_of(value) <= maximum => value,
+    _ => cut_start(value, maximum),
+  }
+}
+
+// Keeps the graphemes at the end of value that fit in maximum cells after
+// an ellipsis.
+private fn cut_start(value: Str, maximum: Int) Str {
+  let starts = &mut List::new<Int>()
+  let widths = &mut List::new<Int>()
+  mut iterator = uucode::NewGraphemeWidthIterator(value)
+  let graphemes = &mut iterator
+  mut reading = true
+  while reading {
+    match graphemes.Next() {
+      next => {
+        starts.push(next.Start)
+        widths.push(next.Width)
+      },
+      _ => { reading = false },
+    }
+  }
+  mut remaining = maximum - 1
+  mut start = starts.size()
+  mut taking = true
+  while taking and start > 0 {
+    let width = widths.at(start - 1).or(0)
+    match width <= remaining {
+      true => {
+        start = start - 1
+        remaining = remaining - width
+      },
+      false => { taking = false },
+    }
+  }
+  match start == starts.size() {
+    true => truncation,
+    false => truncation + value.slice(starts.at(start).or(0), value.size()).or(""),
+  }
+}

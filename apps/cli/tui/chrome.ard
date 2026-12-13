@@ -4,12 +4,12 @@ use go:api/contract as protocol
 use cooper/cui
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/footer as footerlayout
 use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/attachments
 use kit/tui/controls
 use kit/tui/diagram_notes
+use kit/tui/footer_layout as footerlayout
 use kit/tui/format
 use kit/tui/layout
 use kit/tui/markdown
@@ -159,7 +159,7 @@ struct Right {
 
 // A right side showing only text, as before a session attaches.
 fn location_only(text: Str) Right {
-  Right{location: footerlayout::Location{Text: text}, plugin: protocol::PluginFooter{}}
+  Right{location: footerlayout::plain(text), plugin: protocol::PluginFooter{}}
 }
 
 // footer shows the session's connection problem or, without one, its status
@@ -207,7 +207,7 @@ private struct RightProps {
 }
 
 // The right side fits its content to the width it measures after each
-// layout, before drawing, using the footer rules in `ffi/footer`.
+// layout, before drawing, using the footer rules in `tui/footer_layout.ard`.
 private struct RightSide {
   props: &mut RightProps,
   frame: &mut cui::BoxRef,
@@ -252,7 +252,7 @@ impl cui::Component for RightSide {
     let colors = self.props.themes.current()
     let right = self.props.right
     let spans = &mut List::new<ui::Span>()
-    for span in footerlayout::Spans(right.plugin, right.location, self.width) {
+    for span in footerlayout::spans(right.plugin, right.location, self.width) {
       spans.push(footer_span(colors, span))
     }
     cui::box(
@@ -272,21 +272,27 @@ impl cui::Component for RightSide {
 }
 
 private fn toned_span(span: footerlayout::Span, color: ui::Color) ui::Span {
-  ui::span(span.Text, link: span.URL, style: ui::span_style(foreground: color))
+  ui::span(span.text, link: span.url, style: ui::span_style(foreground: color))
 }
 
 // Location text is muted, and its pull-request label is an underlined link
 // that opens on click. The pull request's checks are drawn in their state
 // color and open its checks page. Plugin text uses its theme roles over muted.
 private fn footer_span(colors: theme::Theme, span: footerlayout::Span) ui::Span {
+  match span.tone {
+    footerlayout::Tone::success => toned_span(span, colors.success_text),
+    footerlayout::Tone::danger => toned_span(span, colors.danger_text),
+    footerlayout::Tone::warning => toned_span(span, colors.warning_text),
+    footerlayout::Tone::none => untoned_span(colors, span),
+  }
+}
+
+private fn untoned_span(colors: theme::Theme, span: footerlayout::Span) ui::Span {
   match {
-    span.Tone == footerlayout::ToneSuccess => toned_span(span, colors.success_text),
-    span.Tone == footerlayout::ToneDanger => toned_span(span, colors.danger_text),
-    span.Tone == footerlayout::ToneWarning => toned_span(span, colors.warning_text),
-    span.Item => {
-      let style = span.Style
+    span.item => {
+      let style = span.style
       ui::span(
-        span.Text,
+        span.text,
         style: ui::span_style(
           foreground: theme::token_color(colors, style.FG).or(colors.muted),
           background: theme::token_color(colors, style.BG),
@@ -298,14 +304,14 @@ private fn footer_span(colors: theme::Theme, span: footerlayout::Span) ui::Span 
         ),
       )
     },
-    span.URL != "" => {
+    span.url != "" => {
       ui::span(
-        span.Text,
-        link: span.URL,
+        span.text,
+        link: span.url,
         style: ui::span_style(foreground: colors.muted, underline: true),
       )
     },
-    _ => ui::span(span.Text, style: ui::span_style(foreground: colors.muted)),
+    _ => ui::span(span.text, style: ui::span_style(foreground: colors.muted)),
   }
 }
 
