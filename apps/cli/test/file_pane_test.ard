@@ -7,9 +7,9 @@ use cooper/event
 use cooper/testing as headless
 use cooper/ui
 use go:kit/ffi/attachmentbridge
-use go:kit/ffi/filedownload
 use go:kit/ffi/sessionbridge
 use kit/tui/annotations
+use kit/tui/file_download
 use kit/tui/file_pane
 use kit/tui/host_file
 use kit/tui/theme
@@ -18,8 +18,8 @@ use go:strings
 use go:time
 
 // A read of a whole file, as a download that fits returns it.
-fn whole(file: filedownload::File) filedownload::Read!Error {
-  Result::ok(filedownload::Read{File: file})
+fn whole(file: file_download::File) file_download::Read!Error {
+  Result::ok(file_download::read_of(file))
 }
 
 fn rows(terminal: headless::TestApp) [Str] {
@@ -75,14 +75,8 @@ fn show_file(width: Int, height: Int, file_path: Str, content: Str, line: Int) S
         tab: tabs.current().expect("the file tab"),
         stale: false,
         shown: true,
-        read: Maybe::new(fn(input: protocol::DownloadFileInput, held: Str) filedownload::Read!Error {
-          whole(
-            filedownload::File{
-              Path: input.Path,
-              Content: content,
-              Size: Int64::from(content.size()),
-            },
-          )
+        read: Maybe::new(fn(input: protocol::DownloadFileInput, held: Str) file_download::Read!Error {
+          whole(file_download::whole(input.Path, content))
         }),
         annotations: [],
         remove_annotation: fn(id: Uint64) {},
@@ -218,16 +212,11 @@ fn annotated_tab(
         tab: tabs.current().expect("the file tab"),
         stale: false,
         shown: true,
-        read: Maybe::new(fn(input: protocol::DownloadFileInput, held: Str) filedownload::Read!Error {
-          whole(
-            filedownload::File{
-              Workspace: protocol::WorkspaceRef{WorkspaceID: "workspace_a"},
-              Path: input.Path,
-              Revision: "rev-1",
-              Content: content,
-              Size: Int64::from(content.size()),
-            },
-          )
+        read: Maybe::new(fn(input: protocol::DownloadFileInput, held: Str) file_download::Read!Error {
+          mut file = file_download::whole(input.Path, content)
+          file.workspace = protocol::WorkspaceRef{WorkspaceID: "workspace_a"}
+          file.revision = "rev-1"
+          whole(file)
         }),
         annotations: notes,
         annotate: Maybe::new(
@@ -637,15 +626,7 @@ test fn a_host_file_without_a_revision_shows_its_text_without_annotations() Void
     "/etc/hosts",
     fn(file_path: Str, width: Int, height: Int, held: Str) host_file::File!Error {
       let content = "127.0.0.1 localhost\n::1 localhost\n"
-      Result::ok(
-        host_file::text_file(
-          filedownload::File{
-            Path: file_path,
-            Content: content,
-            Size: Int64::from(content.size()),
-          },
-        ),
-      )
+      Result::ok(host_file::text_file(file_download::whole(file_path, content)))
     },
   )
   defer shown.terminal.destroy()
@@ -680,7 +661,7 @@ test fn a_host_image_fills_the_pane_keeping_its_proportions() Void!Str {
       }
       Result::ok(
         host_file::File{
-          text: filedownload::File{Path: file_path, Size: Int64::from(2048)},
+          text: file_download::named(file_path, Int64::from(2048)),
           image: true,
           media_type: "image/png",
           width: 800,
@@ -842,15 +823,7 @@ test fn a_host_markdown_file_shows_rendered() Void!Str {
     "/srv/docs/guide.md",
     fn(file_path: Str, width: Int, height: Int, held: Str) host_file::File!Error {
       let content = "## Guide\n\n> Read me.\n"
-      Result::ok(
-        host_file::text_file(
-          filedownload::File{
-            Path: file_path,
-            Content: content,
-            Size: Int64::from(content.size()),
-          },
-        ),
-      )
+      Result::ok(host_file::text_file(file_download::whole(file_path, content)))
     },
   )
   defer shown.terminal.destroy()
@@ -1622,7 +1595,7 @@ fn large_orders(count: Int) Str {
 
 test fn a_csv_file_past_the_text_limit_shows_as_one_table() Void!Str {
   let content = large_orders(40000)
-  try testing::assert(content.size() > filedownload::MaxBytes, "{content.size()} bytes")
+  try testing::assert(content.size() > file_download::max_bytes, "{content.size()} bytes")
   let shown = show_file(48, 7, "big.csv", content, 0)
   defer shown.terminal.destroy()
   defer shown.renderer.destroy()
@@ -1683,16 +1656,9 @@ fn annotated_host(
         stale: false,
         shown: true,
         read_host: Maybe::new(fn(read_path: Str, width: Int, height: Int, held: Str) host_file::File!Error {
-          Result::ok(
-            host_file::text_file(
-              filedownload::File{
-                Path: read_path,
-                Revision: "hostfile-1",
-                Content: content,
-                Size: Int64::from(content.size()),
-              },
-            ),
-          )
+          mut file = file_download::whole(read_path, content)
+          file.revision = "hostfile-1"
+          Result::ok(host_file::text_file(file))
         }),
         annotations: notes,
         annotate: Maybe::new(

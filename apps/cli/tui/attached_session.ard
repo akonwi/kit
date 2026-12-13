@@ -13,13 +13,13 @@ use go:github.com/akonwi/kit/internal/identifier
 use kit/cancellation
 use go:kit/ffi/attachmentbridge
 use go:kit/ffi/cli
-use go:kit/ffi/filedownload
 use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/attachments
 use kit/tui/bootstrap
 use kit/tui/chrome
 use kit/tui/diagram_notes
+use kit/tui/file_download
 use kit/tui/file_index
 use kit/tui/footer_layout
 use kit/tui/format
@@ -2221,19 +2221,19 @@ impl Controller {
   // the copy shown. Like `scratchpad_updater`, it captures only this
   // attachment's session and cancellation, and blocks, so callers run it off
   // the UI thread.
-  fn file_reader() (fn(protocol::DownloadFileInput, Str) filedownload::Read!Error)? {
+  fn file_reader() (fn(protocol::DownloadFileInput, Str) file_download::Read!Error)? {
     match self.lifetime {
       lifetime => {
         match self.session {
           session => {
-            Maybe::new(fn(input: protocol::DownloadFileInput, held: Str) filedownload::Read!Error {
-              filedownload::Workspace(session, lifetime.context, input, held)
+            Maybe::new(fn(input: protocol::DownloadFileInput, held: Str) file_download::Read!Error {
+              file_download::workspace(session, lifetime.context, input, held)
             })
           },
-          _ => Maybe::new<fn(protocol::DownloadFileInput, Str) filedownload::Read!Error>(),
+          _ => Maybe::new<fn(protocol::DownloadFileInput, Str) file_download::Read!Error>(),
         }
       },
-      _ => Maybe::new<fn(protocol::DownloadFileInput, Str) filedownload::Read!Error>(),
+      _ => Maybe::new<fn(protocol::DownloadFileInput, Str) file_download::Read!Error>(),
     }
   }
 
@@ -4148,7 +4148,11 @@ impl Controller {
               HasWorkspace: tab.kind == workspace::Kind::file,
             }
             async::start(fn() {
-              let saved = filedownload::SaveVideo(ctx, session, input)
+              let saved = file_download::save_video(
+                file_download::session_source(session),
+                ctx,
+                input,
+              )
               let _ = dispatch(fn() {
                 if self.active {
                   self.finish_media_download(saved, true, open)

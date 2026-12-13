@@ -1,0 +1,638 @@
+use ard/unsafe
+
+use go:api
+use go:api/contract as protocol
+use go:bufio
+use go:bytes
+use go:context
+use go:errors
+use go:github.com/akonwi/kit/internal/delimited
+use go:image
+use go:io
+use go:kit/ffi/attachmentbridge
+use go:os
+use go:path/filepath
+use go:unicode/utf8
+
+// Reads the text a File tab shows with one download of the file (ADR 0074),
+// up to the limits a terminal pane scrolls smoothly at. It classifies what it
+// downloads: UTF-8 text, a supported image where the caller shows images, or
+// a binary file it refuses.
+
+// The most of a text file a pane shows. Scrolling costs a frame time that
+// grows with the lines shown, and these limits hold it to about 12 ms.
+let max_bytes = 2097152
+// The most lines a pane shows.
+let max_lines = 65536
+// The most of a CSV or TSV file a pane reads, as much as
+// delimited.DefaultLimits lets its table hold. A table's frame time grows
+// with its rows, not its bytes, and at the 100,000 rows a parse keeps it
+// scrolls at about 16 ms. A file that doesn't read as a table shows as text
+// within max_bytes and max_lines (as_text).
+let table_max_bytes = 8388608
+// The images a pane shows.
+let max_image_bytes = 16777216
+let max_image_pixels = 24000000
+// How many times a file that changes while it downloads is downloaded before
+// its last copy is kept.
+let attempts = 2
+// How much of a download is checked before the rest is read.
+let sniff_bytes = 512
+
+// The text of a file a File tab shows. truncated, with "byte_limit" or
+// "line_limit", says it stops before the file's end. A workspace file's
+// workspace names only its session and workspace; a host file's is empty.
+struct File {
+  session_id: Str,
+  workspace: protocol::WorkspaceRef,
+  path: Str,
+  revision: Str,
+  size: Int64,
+  modified_at: Str,
+  encoding: Str,
+  content: Str,
+  returned_bytes: Int,
+  returned_lines: Int,
+  truncated: Bool,
+  truncation_reason: Str,
+}
+
+// A file with only a path and size, such as an image's.
+fn named(path: Str, size: Int64) File {
+  File{
+    session_id: "",
+    workspace: protocol::WorkspaceRef{},
+    path: path,
+    revision: "",
+    size: size,
+    modified_at: "",
+    encoding: "",
+    content: "",
+    returned_bytes: 0,
+    returned_lines: 0,
+    truncated: false,
+    truncation_reason: "",
+  }
+}
+
+// No file.
+fn empty() File {
+  named("", Int64::from(0))
+}
+
+// All of content as the text of the file at path.
+fn whole(path: Str, content: Str) File {
+  mut file = named(path, Int64::from(content.size()))
+  file.encoding = "utf-8"
+  file.content = content
+  file.returned_bytes = content.size()
+  file.returned_lines = line_count(view(content.bytes()))
+  file
+}
+
+// A file as a File tab shows it.
+struct Read {
+  // The file's text. An image's file carries only its path and size.
+  file: File,
+  // A supported image's encoded bytes, when the caller asked for images and
+  // the file is one; media_type names its format, or is empty for text,
+  // width and height its size in pixels, and pixels the image decoded to fit
+  // the caller's bounds.
+  image: [Byte],
+  media_type: Str,
+  width: Int,
+  height: Int,
+  pixels: attachmentbridge::Pixels,
+  // The file still has the revision the caller holds; file is empty.
+  unchanged: Bool,
+  // The file changed while it downloaded, so file may not match any one
+  // revision of it. It has no revision.
+  changed: Bool,
+}
+
+// file, read as text.
+fn read_of(file: File) Read {
+  Read{
+    file: file,
+    image: [],
+    media_type: "",
+    width: 0,
+    height: 0,
+    pixels: attachmentbridge::Pixels{},
+    unchanged: false,
+    changed: false,
+  }
+}
+
+// A read that found the copy the caller holds is current.
+fn unchanged() Read {
+  mut read = read_of(empty())
+  read.unchanged = true
+  read
+}
+
+// The pixels a caller shows an image within.
+struct ImageBounds {
+  width: Int,
+  height: Int,
+}
+
+// What downloads use from a session: a download of a file and a check of its
+// current metadata.
+struct Source {
+  download: fn(context::Context, protocol::DownloadFileInput, protocol::DownloadConditions) (protocol::FileDownloadResponse, io::ReadCloser)!Error,
+  check: fn(context::Context, protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error,
+}
+
+// The session's downloads.
+fn session_source(session: &mut api::Session) Source {
+  Source{
+    download: fn(
+      ctx: context::Context,
+      input: protocol::DownloadFileInput,
+      conditions: protocol::DownloadConditions,
+    ) (protocol::FileDownloadResponse, io::ReadCloser)!Error {
+      session.DownloadFile(ctx, input, conditions)
+    },
+    check: fn(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
+      session.CheckFile(ctx, input)
+    },
+  }
+}
+
+// Reads a workspace file. held is the revision of the copy the caller shows,
+// or empty for none. A binary file fails with a binary_file WorkspaceError,
+// and a server that predates downloads with an UnsupportedError.
+fn workspace(
+  session: &mut api::Session,
+  ctx: context::Context,
+  input: protocol::DownloadFileInput,
+  held: Str,
+) Read!Error {
+  match unsafe::is_nil(session) {
+    true => Result::err(Error::new("session is unavailable")),
+    false => {
+      let workspace_input = protocol::DownloadFileInput{
+        HasWorkspace: true,
+        WorkspaceID: input.WorkspaceID,
+        Path: input.Path,
+      }
+      download(session_source(session), ctx, workspace_input, held, Maybe::new<ImageBounds>())
+    },
+  }
+}
+
+// Whether failure says the server predates downloads.
+fn unsupported(failure: Error) Bool {
+  errors::Is(failure, api::ErrUnsupported)
+}
+
+// Fetches a file and checks afterwards that it still has the revision it
+// downloaded, downloading it once more if not. A copy that changed while it
+// downloaded keeps no revision: it can't be revalidated or annotated. It is
+// kept if the next download fails. images asks for supported images, decoded
+// to fit its bounds, rather than refusing them as binary.
+fn download(
+  source: Source,
+  ctx: context::Context,
+  input: protocol::DownloadFileInput,
+  held: Str,
+  images: ImageBounds?,
+) Read!Error {
+  mut kept = Maybe::new<Read>()
+  mut holding = held
+  mut attempt = 0
+  mut outcome = Maybe::new<Read!Error>()
+  while outcome.is_none() and attempt < attempts {
+    match fetch(source, ctx, input, holding, images) {
+      err(failure) => {
+        outcome = match attempt > 0 and ctx.Err().is_ok() {
+          true => Maybe::new(Result::ok(kept.or(read_of(empty())))),
+          false => Maybe::new(Result::err(failure)),
+        }
+      },
+      ok(fetched) => {
+        let read, known = fetched
+        match read.unchanged or not known {
+          true => { outcome = Maybe::new(Result::ok(read)) },
+          false => {
+            match changed(source, ctx, input, read.file.revision) {
+              err(failure) => { outcome = Maybe::new(Result::err(failure)) },
+              ok(false) => { outcome = Maybe::new(Result::ok(read)) },
+              ok(true) => {
+                mut copy = read
+                copy.changed = true
+                copy.file.revision = ""
+                kept = Maybe::new(copy)
+                holding = ""
+              },
+            }
+          },
+        }
+      },
+    }
+    attempt = attempt + 1
+  }
+  outcome.or(Result::ok(kept.or(read_of(empty()))))
+}
+
+private fn too_large(limit: Str) Error {
+  &mut protocol::WorkspaceError{
+    Code: protocol::WorkspaceErrorLimit,
+    Message: "image is too large",
+    Details: ["limit": limit],
+  }
+}
+
+private fn binary() Error {
+  &mut protocol::WorkspaceError{Code: protocol::WorkspaceErrorBinary, Message: "binary files cannot be shown"}
+}
+
+// Downloads a file, and reports whether it has a known length and revision.
+private fn fetch(
+  source: Source,
+  ctx: context::Context,
+  input: protocol::DownloadFileInput,
+  held: Str,
+  images: ImageBounds?,
+) (Read, Bool)!Error {
+  let response, body = try (source.download)(ctx, input, protocol::DownloadConditions{CachedRevision: held})
+  // A response that isn't modified has no body.
+  match response.NotModified {
+    true => Result::ok((unchanged(), false)),
+    false => {
+      let limits = keep_of(input.Path)
+      let body_read = read_body(body, images.is_some(), limits.bytes)
+      let _ = body.Close()
+      let data, media_type = try body_read
+      let info = response.Info
+      mut file = named(info.Path, info.Size)
+      file.session_id = info.SessionID
+      file.revision = info.Revision
+      file.modified_at = info.ModifiedAt
+      if input.HasWorkspace {
+        file.workspace = protocol::WorkspaceRef{SessionID: info.SessionID, WorkspaceID: info.WorkspaceID}
+      }
+      match media_type != "" {
+        true => fetched_image(file, data, media_type, images.or(ImageBounds{width: 1, height: 1}), info),
+        false => {
+          Result::ok(
+            (
+              fetched_text(file, view(data), limits, info.Size < Int64::from(0)),
+              info.KnownLength(),
+            ),
+          )
+        },
+      }
+    },
+  }
+}
+
+// A text download of data, kept within limits. unknown says the server
+// didn't know its length.
+private fn fetched_text(file: File, data: Slice<Byte>, limits: Keep, unknown: Bool) Read {
+  let content, reason = text(data, limits)
+  mut shown = file
+  shown.encoding = "utf-8"
+  shown.content = Str::from(content.to_list())
+  shown.returned_bytes = content.size()
+  shown.returned_lines = line_count(content)
+  shown.truncated = reason != ""
+  shown.truncation_reason = reason
+  if unknown {
+    // A file of unknown length that was read to its end has the length
+    // read; one cut short has at least what shows.
+    shown.size = match reason == "byte_limit" {
+      true => Int64::from(content.size()),
+      false => Int64::from(data.size()),
+    }
+  }
+  read_of(shown)
+}
+
+// An image download, decoded whole here so a copy that can't show fails the
+// download rather than replacing one that can.
+private fn fetched_image(
+  file: File,
+  data: [Byte],
+  media_type: Str,
+  bounds: ImageBounds,
+  info: protocol::DownloadedFileInfo,
+) (Read, Bool)!Error {
+  let config, _ = try image::DecodeConfig(bytes::NewReader(data)) -> _ { Result::err(binary()) }
+  match config.Width <= 0 or config.Height <= 0 or config.Width > max_image_pixels / config.Height {
+    true => Result::err(too_large("image_pixels")),
+    false => {
+      let pixels = try attachmentbridge::DecodeBytes(data, bounds.width, bounds.height) -> _ { Result::err(binary()) }
+      mut shown = file
+      if info.Size < Int64::from(0) {
+        shown.size = Int64::from(data.size())
+      }
+      mut read = read_of(shown)
+      read.image = data
+      read.media_type = media_type
+      read.width = config.Width
+      read.height = config.Height
+      read.pixels = pixels
+      Result::ok((read, info.KnownLength()))
+    },
+  }
+}
+
+// Whether a file no longer has revision, as the server sees it now: its
+// revision differs, or it or its workspace is gone. A check that fails for
+// another reason says nothing, unless ctx ended.
+private fn changed(
+  source: Source,
+  ctx: context::Context,
+  input: protocol::DownloadFileInput,
+  revision: Str,
+) Bool!Error {
+  match (source.check)(ctx, input) {
+    ok(current) => Result::ok(current.Revision != revision),
+    err(failure) => {
+      match ctx.Err() {
+        err(ended) => Result::err(ended),
+        ok(_) => {
+          match workspace_error(failure) {
+            workspace => {
+              let gone = workspace.Code == protocol::WorkspaceErrorStaleWorkspace or workspace.Code == protocol::WorkspaceErrorNotFound
+              Result::ok(gone)
+            },
+            _ => Result::ok(false),
+          }
+        },
+      }
+    },
+  }
+}
+
+// The workspace error failure is or wraps, as errors.As finds it.
+private fn workspace_error(failure: Error) (&mut protocol::WorkspaceError)? {
+  match unsafe::cast<&mut protocol::WorkspaceError>(failure) {
+    found => Maybe::new(found),
+    _ => {
+      match errors::Unwrap(failure) {
+        err(wrapped) => workspace_error(wrapped),
+        ok(_) => Maybe::new<&mut protocol::WorkspaceError>(),
+      }
+    },
+  }
+}
+
+// file as a text pane shows it: cut at max_bytes and max_lines, as a CSV or
+// TSV file read for a table shows when it doesn't read as one. A file within
+// them is unchanged.
+fn as_text(file: File) File {
+  let content, reason = text(view(file.content.bytes()), text_keep())
+  match reason == "" {
+    true => file,
+    false => {
+      mut cut = file
+      cut.content = Str::from(content.to_list())
+      cut.returned_bytes = content.size()
+      cut.returned_lines = line_count(content)
+      cut.truncated = true
+      cut.truncation_reason = reason
+      cut
+    },
+  }
+}
+
+// The most bytes and lines a read keeps; lines of 0 keeps any number.
+struct Keep {
+  bytes: Int,
+  lines: Int,
+}
+
+private fn text_keep() Keep {
+  Keep{bytes: max_bytes, lines: max_lines}
+}
+
+// How much of the file at file_path a read keeps: a table's bytes for a CSV
+// or TSV file, whose parse bounds its rows, else a text pane's.
+private fn keep_of(file_path: Str) Keep {
+  match delimited::IsTable(file_path) {
+    true => Keep{bytes: table_max_bytes, lines: 0},
+    false => text_keep(),
+  }
+}
+
+// All of data, as a view that shares its storage.
+private fn view(data: [Byte]) Slice<Byte> {
+  data.slice().expect("a whole list is a valid slice")
+}
+
+// Reads a download, judging it by its first bytes: a supported image, when
+// images is set, up to one byte past max_image_bytes; otherwise UTF-8 text up
+// to one byte past limit. Anything else stops after its first bytes as
+// binary. It returns the image's media type, or "" for text.
+fn read_body(body: io::Reader, images: Bool, limit: Int) ([Byte], Str)!Error {
+  let reader = bufio::NewReaderSize(body, sniff_bytes)
+  let head = try peek_head(reader)
+  let media_type = image_type(head)
+  match images and media_type != "" {
+    true => {
+      let data = try io::ReadAll(io::LimitReader(reader, Int64::from(max_image_bytes + 1)))
+      match data.size() > max_image_bytes {
+        true => Result::err(too_large("image_bytes")),
+        false => Result::ok((data, media_type)),
+      }
+    },
+    false => {
+      let judged = match head.size() == sniff_bytes {
+        // The head may end inside a character.
+        true => cut_at_character(view(head)),
+        false => view(head),
+      }
+      match is_text(judged) {
+        false => Result::err(binary()),
+        true => {
+          let data = try io::ReadAll(io::LimitReader(reader, Int64::from(limit + 1)))
+          // Only what can show is judged; a copy cut at the limit may end
+          // inside a character.
+          let shown = match data.size() > limit {
+            true => cut_at_character(data.slice(end: limit).expect("limit is within data")),
+            false => view(data),
+          }
+          match is_text(shown) {
+            true => Result::ok((data, "")),
+            false => Result::err(binary()),
+          }
+        },
+      }
+    },
+  }
+}
+
+// The first sniff_bytes of reader, or all of a shorter body, left unread.
+private fn peek_head(reader: &mut bufio::Reader) [Byte]!Error {
+  match reader.Peek(sniff_bytes) {
+    ok(head) => Result::ok(head),
+    err(failure) => {
+      match errors::Is(failure, io::EOF) {
+        // A shorter body is all buffered once a peek reaches its end.
+        true => reader.Peek(reader.Buffered()),
+        false => Result::err(failure),
+      }
+    },
+  }
+}
+
+// Whether data is UTF-8 text without a NUL byte.
+private fn is_text(data: Slice<Byte>) Bool {
+  bytes::IndexByte(data, 0) < 0 and utf8::Valid(data)
+}
+
+// The supported image format data begins, or "".
+fn image_type(data: [Byte]) Str {
+  let webp = match data.slice(start: 8, end: 12) {
+    format => bytes::HasPrefix(data, "RIFF".bytes()) and bytes::Equal(format, "WEBP".bytes()),
+    _ => false,
+  }
+  match {
+    bytes::HasPrefix(data, [137, 80, 78, 71, 13, 10, 26, 10]) => "image/png",
+    bytes::HasPrefix(data, [255, 216, 255]) => "image/jpeg",
+    bytes::HasPrefix(data, "GIF87a".bytes()) or bytes::HasPrefix(data, "GIF89a".bytes()) => "image/gif",
+    webp => "image/webp",
+    _ => "",
+  }
+}
+
+// data without a character its last bytes begin but don't finish, as a
+// download cut at a byte limit may leave.
+private fn cut_at_character(data: Slice<Byte>) Slice<Byte> {
+  mut kept = data
+  mut trim = 0
+  while trim < utf8::UTFMax - 1 {
+    if kept.size() == 0 or utf8::Valid(kept) {
+      break
+    }
+    kept = kept.slice(end: kept.size() - 1).expect("a shorter view is valid")
+    trim = trim + 1
+  }
+  kept
+}
+
+// The part of valid UTF-8 data a pane shows within limits, and why it stops
+// early, if it does. data past the byte limit is cut at its last line's end
+// within it, or, when its first line doesn't fit, at its last whole character
+// there.
+private fn text(data: Slice<Byte>, limits: Keep) (Slice<Byte>, Str) {
+  mut kept = data
+  mut reason = ""
+  if kept.size() > limits.bytes {
+    let within = kept.slice(end: limits.bytes).expect("the limit is within data")
+    let end = bytes::LastIndexByte(within, 10)
+    kept = match end >= 0 {
+      true => within.slice(end: end + 1).expect("a line end is within data"),
+      false => cut_at_character(within),
+    }
+    reason = "byte_limit"
+  }
+  if limits.lines > 0 and line_count(kept) > limits.lines {
+    mut end = 0
+    mut line = 0
+    while line < limits.lines {
+      end = end + bytes::IndexByte(kept.slice(start: end).expect("a line start is within data"), 10) + 1
+      line = line + 1
+    }
+    kept = kept.slice(end: end).expect("a line end is within data")
+    reason = "line_limit"
+  }
+  (kept, reason)
+}
+
+// Lines as preview reads count them: a final newline ends the last line
+// rather than starting another.
+private fn line_count(data: Slice<Byte>) Int {
+  match data.at(data.size() - 1) {
+    last => {
+      let count = bytes::Count(data, [10])
+      match last == 10 {
+        true => count,
+        false => count + 1,
+      }
+    },
+    _ => 0,
+  }
+}
+
+// Writes a bounded, revision-checked local copy of a linked clip. Like
+// transcript Open and Download, it leaves a private temporary file for the
+// user.
+fn save_video(source: Source, ctx: context::Context, input: protocol::DownloadFileInput) Str!Error {
+  let response, body = try (source.download)(ctx, input, protocol::DownloadConditions{})
+  let info = response.Info
+  let bounded = info.KnownLength() and info.Size > Int64::from(0) and info.Size <= Int64::from(protocol::MaxVideoAttachmentBytes)
+  match response.NotModified {
+    // A response that isn't modified has no body.
+    true => Result::err(Error::new("video must have a known size of at most 64 MiB")),
+    false => {
+      let saved = match bounded and response.Offset == Int64::from(0) {
+        true => write_video(source, ctx, input, info, body),
+        false => Result::err(Error::new("video must have a known size of at most 64 MiB")),
+      }
+      let _ = body.Close()
+      saved
+    },
+  }
+}
+
+// Copies body to a new temporary file, and returns its name once the server
+// still reports the video it downloaded. A failed copy leaves no file.
+private fn write_video(
+  source: Source,
+  ctx: context::Context,
+  input: protocol::DownloadFileInput,
+  info: protocol::DownloadedFileInfo,
+  body: io::Reader,
+) Str!Error {
+  let file = try os::CreateTemp("", "kit-video-*-" + filepath::Base(info.Path))
+  let name = file.Name()
+  let copied = io::Copy(file, io::LimitReader(body, info.Size + Int64::from(1)))
+  let closed = file.Close()
+  let saved: Str!Error = match copied {
+    err(failure) => {
+      match closed {
+        err(close_failure) => {
+          match errors::Join(failure, close_failure) {
+            err(joined) => Result::err(joined),
+            ok(_) => Result::err(failure),
+          }
+        },
+        ok(_) => Result::err(failure),
+      }
+    },
+    ok(count) => {
+      match closed {
+        err(failure) => Result::err(failure),
+        ok(_) => {
+          match count == info.Size {
+            false => Result::err(Error::new("the video download was incomplete")),
+            true => checked_video(source, ctx, input, info, name),
+          }
+        },
+      }
+    },
+  }
+  if saved.is_err() {
+    let _ = os::Remove(name)
+  }
+  saved
+}
+
+// name, once the server still reports the video it downloaded.
+private fn checked_video(
+  source: Source,
+  ctx: context::Context,
+  input: protocol::DownloadFileInput,
+  info: protocol::DownloadedFileInfo,
+  name: Str,
+) Str!Error {
+  let current = try (source.check)(ctx, input)
+  match current.Revision != info.Revision or current.Path != info.Path {
+    true => Result::err(Error::new("the video changed during download; try again")),
+    false => Result::ok(name),
+  }
+}

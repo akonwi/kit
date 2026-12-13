@@ -13,13 +13,13 @@ use go:github.com/akonwi/kit/internal/delimited
 use go:github.com/akonwi/kit/internal/highlight
 use go:github.com/akonwi/kit/internal/markdown as parser
 use kit/cancellation
-use go:kit/ffi/filedownload
 use go:kit/ffi/sessionbridge
 use kit/tui/after_commit
 use kit/tui/annotations
 use kit/tui/code
 use kit/tui/controls
 use kit/tui/delimited_table as tables
+use kit/tui/file_download
 use kit/tui/file_find
 use kit/tui/host_file
 use kit/tui/layout
@@ -167,12 +167,12 @@ private fn read_table_if(
 
 // A read as its tab shows it: whole as a table, or, for a CSV or TSV file
 // that doesn't read as one, within a text pane's limits.
-private fn shown_read(file: filedownload::File, table: TableRead?) filedownload::File {
+private fn shown_read(file: file_download::File, table: TableRead?) file_download::File {
   match table {
     done => {
       match done.table.is_some() {
         true => file,
-        false => filedownload::AsText(file),
+        false => file_download::as_text(file),
       }
     },
     _ => file,
@@ -181,7 +181,7 @@ private fn shown_read(file: filedownload::File, table: TableRead?) filedownload:
 
 // The lines a read shows, before highlighting: none for a table, which
 // draws its rows itself.
-private fn prepare_read(file: filedownload::File, table: TableRead?) Prepared {
+private fn prepare_read(file: file_download::File, table: TableRead?) Prepared {
   let tabled = match table {
     done => done.table.is_some(),
     _ => false,
@@ -218,7 +218,7 @@ struct Props {
   shown: Bool,
   // Reads a workspace file, given the revision of the copy shown, or "";
   // blocks.
-  read: (fn(protocol::DownloadFileInput, Str) filedownload::Read!Error)?,
+  read: (fn(protocol::DownloadFileInput, Str) file_download::Read!Error)?,
   // Reads a host file within image bounds in pixels, given the revision of
   // the text shown, or ""; blocks.
   read_host: (fn(Str, Int, Int, Str) host_file::File!Error)?,
@@ -389,8 +389,8 @@ private fn prepare(result: highlight::Result) Prepared {
 }
 
 // A read's lines before highlighting.
-private fn prepare_plain(file: filedownload::File) Prepared {
-  prepare(code::plain(code::source_request("", file.Path, file.Content)))
+private fn prepare_plain(file: file_download::File) Prepared {
+  prepare(code::plain(code::source_request("", file.path, file.content)))
 }
 
 private fn line_width(segments: [Segment]) Int {
@@ -440,13 +440,13 @@ fn size_label(size: Int) Str {
 
 // What the footer says of a read that stops before the file's end. A file
 // of unknown length reports no more than what shows.
-fn truncation(file: filedownload::File) Str {
-  match file.TruncationReason {
-    "line_limit" => "Showing the first {file.ReturnedLines} lines",
+fn truncation(file: file_download::File) Str {
+  match file.truncation_reason {
+    "line_limit" => "Showing the first {file.returned_lines} lines",
     _ => {
-      let shown = "Showing the first {size_label(file.ReturnedBytes)}"
-      match Int::fit(file.Size) > file.ReturnedBytes {
-        true => "{shown} of {size_label(Int::fit(file.Size))}",
+      let shown = "Showing the first {size_label(file.returned_bytes)}"
+      match Int::fit(file.size) > file.returned_bytes {
+        true => "{shown} of {size_label(Int::fit(file.size))}",
         false => shown,
       }
     },
@@ -455,7 +455,7 @@ fn truncation(file: filedownload::File) Str {
 
 // What a failed read shows.
 fn failure(error: Error) Failure {
-  match filedownload::Unsupported(error) {
+  match file_download::unsupported(error) {
     true => {
       Failure{
         title: "Server needs an update",
@@ -638,7 +638,7 @@ private struct Pane {
   image: ui::ImageData?,
   image_label: Str,
   // The latest read, and its lines as currently highlighted.
-  read: filedownload::File?,
+  read: file_download::File?,
   // The revision of the text shown, to revalidate it with, or "".
   revision: Str,
   // Whether the file changed while the text shown loaded.
@@ -733,7 +733,7 @@ private fn new(props: &mut Props) &mut Pane {
     height: 0,
     image: Maybe::new<ui::ImageData>(),
     image_label: "",
-    read: Maybe::new<filedownload::File>(),
+    read: Maybe::new<file_download::File>(),
     revision: "",
     changed: false,
     rendered: is_markdown(props.tab.path),
@@ -898,7 +898,7 @@ impl Pane {
                 err(_) => false,
               }
               let parsed = match result {
-                ok(file) => parse_if(wanted and text, file.text.Content),
+                ok(file) => parse_if(wanted and text, file.text.content),
                 err(_) => Maybe::new<Parsed>(),
               }
               let table = match result {
@@ -906,8 +906,8 @@ impl Pane {
                   read_table_if(
                     tabular and text,
                     file_path,
-                    file.text.Content,
-                    file.text.Truncated,
+                    file.text.content,
+                    file.text.truncated,
                     column,
                     descending,
                   )
@@ -916,7 +916,7 @@ impl Pane {
               }
               let shown = match result {
                 ok(file) => shown_read(file.text, table),
-                err(_) => filedownload::File{},
+                err(_) => file_download::empty(),
               }
               let prepared = match result {
                 ok(file) => {
@@ -983,7 +983,7 @@ impl Pane {
         Maybe::new(background),
       ),
     )
-    self.image_label = "{file.width} × {file.height} · {size_label(Int::fit(file.text.Size))}"
+    self.image_label = "{file.width} × {file.height} · {size_label(Int::fit(file.text.size))}"
   }
 
   private fn mut load_workspace() {
@@ -1010,11 +1010,11 @@ impl Pane {
               async::start(fn() {
                 let result = read(input, held)
                 let text = match result {
-                  ok(file) => not file.Unchanged,
+                  ok(file) => not file.unchanged,
                   err(_) => false,
                 }
                 let parsed = match result {
-                  ok(file) => parse_if(wanted and text, file.File.Content),
+                  ok(file) => parse_if(wanted and text, file.file.content),
                   err(_) => Maybe::new<Parsed>(),
                 }
                 let table = match result {
@@ -1022,8 +1022,8 @@ impl Pane {
                     read_table_if(
                       tabular and text,
                       file_path,
-                      file.File.Content,
-                      file.File.Truncated,
+                      file.file.content,
+                      file.file.truncated,
                       column,
                       descending,
                     )
@@ -1031,8 +1031,8 @@ impl Pane {
                   err(_) => Maybe::new<TableRead>(),
                 }
                 let shown = match result {
-                  ok(file) => shown_read(file.File, table),
-                  err(_) => filedownload::File{},
+                  ok(file) => shown_read(file.file, table),
+                  err(_) => file_download::empty(),
                 }
                 let prepared = match result {
                   ok(file) => {
@@ -1048,9 +1048,9 @@ impl Pane {
                     self.loading = false
                     match result {
                       ok(file) => {
-                        match file.Unchanged {
+                        match file.unchanged {
                           true => { self.failed = Maybe::new<Failure>() },
-                          false => self.loaded(shown, file.File.Revision, file.Changed, parsed, prepared, table),
+                          false => self.loaded(shown, file.file.revision, file.changed, parsed, prepared, table),
                         }
                       },
                       err(error) => self.load_failed(failure(error)),
@@ -1077,7 +1077,7 @@ impl Pane {
   // Shows a read whose lines were prepared off the UI thread. A copy that
   // changed while it loaded keeps no revision, so it is read again whole.
   private fn mut loaded(
-    file: filedownload::File,
+    file: file_download::File,
     revision: Str,
     changed: Bool,
     parsed: Parsed?,
@@ -1102,7 +1102,7 @@ impl Pane {
         self.fence_open = false
       },
     }
-    let request = code::source_request("", file.Path, file.Content)
+    let request = code::source_request("", file.path, file.content)
     self.show(prepared)
     self.stop_highlight()
     let generation = self.generation
@@ -1399,7 +1399,7 @@ impl Pane {
         file => {
           if self.can_annotate() and not self.editing.is_open() and range.start > 0 {
             self.editing.begin(
-              file.Path,
+              file.path,
               "",
               range.start,
               range.end,
@@ -1862,7 +1862,7 @@ impl Pane {
             table.Lines(table.Rows() - 1).End
           },
           self.showing_table() => 0,
-          file.Truncated => self.rows.size(),
+          file.truncated => self.rows.size(),
           _ => 0,
         }
       },
@@ -1968,7 +1968,7 @@ impl Pane {
   private fn can_annotate() Bool {
     match self.read {
       file => {
-        self.props.annotate.is_some() and (not self.locked()) and file.Revision != "" and self.failed.is_none()
+        self.props.annotate.is_some() and (not self.locked()) and file.revision != "" and self.failed.is_none()
       },
       _ => false,
     }
@@ -1979,14 +1979,14 @@ impl Pane {
     match self.read {
       file => {
         match self.props.tab.kind == workspace::Kind::host_file {
-          true => annotations::on_file(self.props.annotations, "host", "", file.Path, file.Revision),
+          true => annotations::on_file(self.props.annotations, "host", "", file.path, file.revision),
           false => {
             annotations::on_file(
               self.props.annotations,
               "file",
-              file.Workspace.WorkspaceID,
-              file.Path,
-              file.Revision,
+              file.workspace.WorkspaceID,
+              file.path,
+              file.revision,
             )
           },
         }
@@ -1997,10 +1997,10 @@ impl Pane {
 
   // The anchor for lines of the file as loaded: a host file's by its path
   // on the session's server (ADR 0087), a workspace file's by its workspace.
-  private fn anchor(file: filedownload::File, start: Int, end: Int) protocol::AnnotationAnchor {
+  private fn anchor(file: file_download::File, start: Int, end: Int) protocol::AnnotationAnchor {
     match self.props.tab.kind == workspace::Kind::host_file {
-      true => sessionbridge::HostFileAnchor(file.Path, file.Revision, start, end),
-      false => sessionbridge::FileAnchor(file.Workspace.WorkspaceID, file.Path, file.Revision, start, end),
+      true => sessionbridge::HostFileAnchor(file.path, file.revision, start, end),
+      false => sessionbridge::FileAnchor(file.workspace.WorkspaceID, file.path, file.revision, start, end),
     }
   }
 
@@ -2132,7 +2132,7 @@ impl Pane {
         file => {
           if self.can_annotate() and not self.editing.is_open() {
             self.editing.begin(
-              file.Path,
+              file.path,
               "",
               range.start,
               range.end,
@@ -2387,7 +2387,7 @@ impl Pane {
               self.props.tab.path,
               cursor,
               self.rows.size(),
-              Int::fit(file.Size),
+              Int::fit(file.size),
             )
           },
           _ => "",
@@ -2470,7 +2470,7 @@ impl Pane {
                 if self.too_large() {
                   notes.push("Too large to render; showing source")
                 }
-                if file.Truncated {
+                if file.truncated {
                   notes.push(truncation(file))
                 }
                 if self.changed {
@@ -2649,7 +2649,7 @@ impl Pane {
   // or the download's.
   private fn table_partial() Bool {
     let cut = match self.read {
-      file => file.Truncated,
+      file => file.truncated,
       _ => false,
     }
     cut or self.table.or(delimited::Table{}).Partial != ""
@@ -2832,7 +2832,7 @@ impl Pane {
         if self.can_annotate() and not self.editing.is_open() and first >= 0 and first <= last {
           let range = self.lines_of(first, last)
           self.editing.begin(
-            file.Path,
+            file.path,
             "",
             range.start,
             range.end,
@@ -3753,18 +3753,16 @@ test fn the_header_status_gives_way_to_the_path() Void!Str {
 }
 
 test fn a_cut_read_says_how_much_of_the_file_shows() Void!Str {
-  let cut = filedownload::File{
-    Size: Int64::from(5 * 1048576),
-    ReturnedBytes: 2 * 1048576,
-    ReturnedLines: 65536,
-    Truncated: true,
-    TruncationReason: "byte_limit",
-  }
+  mut cut = file_download::named("", Int64::from(5 * 1048576))
+  cut.returned_bytes = 2 * 1048576
+  cut.returned_lines = 65536
+  cut.truncated = true
+  cut.truncation_reason = "byte_limit"
   try testing::assert(truncation(cut) == "Showing the first 2.0 MiB of 5.0 MiB", "a known length")
   mut unknown = cut
-  unknown.Size = Int64::from(2 * 1048576)
+  unknown.size = Int64::from(2 * 1048576)
   try testing::assert(truncation(unknown) == "Showing the first 2.0 MiB", "an unknown length")
   mut lines = cut
-  lines.TruncationReason = "line_limit"
+  lines.truncation_reason = "line_limit"
   testing::assert(truncation(lines) == "Showing the first 65536 lines", "the line limit")
 }

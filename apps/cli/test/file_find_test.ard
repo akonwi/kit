@@ -6,7 +6,7 @@ use cooper/cui
 use cooper/event
 use cooper/testing as headless
 use cooper/ui
-use go:kit/ffi/filedownload
+use kit/tui/file_download
 use kit/tui/file_pane
 use kit/tui/theme
 use kit/tui/workspace
@@ -37,8 +37,17 @@ struct Host {
 }
 
 // A read of a whole file, as a download that fits returns it.
-fn whole(file: filedownload::File) filedownload::Read!Error {
-  Result::ok(filedownload::Read{File: file})
+fn whole(file: file_download::File) file_download::Read!Error {
+  Result::ok(file_download::read_of(file))
+}
+
+// content as the file at path, cut short if truncated.
+fn cut(path: Str, content: Str, truncated: Bool) file_download::File {
+  mut file = file_download::named(path, Int64::from(content.size()))
+  file.content = content
+  file.truncated = truncated
+  file.truncation_reason = "max_bytes"
+  file
 }
 
 fn host(props: &mut HostProps) &mut Host {
@@ -64,16 +73,8 @@ impl cui::Component for Host {
         tab: self.props.tab,
         stale: false,
         shown: true,
-        read: Maybe::new(fn(input: protocol::DownloadFileInput, held: Str) filedownload::Read!Error {
-          whole(
-            filedownload::File{
-              Path: input.Path,
-              Content: content,
-              Size: Int64::from(content.size()),
-              Truncated: truncated,
-              TruncationReason: "max_bytes",
-            },
-          )
+        read: Maybe::new(fn(input: protocol::DownloadFileInput, held: Str) file_download::Read!Error {
+          whole(cut(input.Path, content, truncated))
         }),
         annotations: [],
         remove_annotation: fn(id: Uint64) {},

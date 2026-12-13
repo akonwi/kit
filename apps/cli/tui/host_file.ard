@@ -5,8 +5,8 @@ use go:api/contract as protocol
 use go:context
 use go:errors
 use go:kit/ffi/attachmentbridge
-use go:kit/ffi/filedownload
 use go:kit/ffi/toolpresentation
+use kit/tui/file_download
 use go:path/filepath
 use go:strings
 
@@ -22,7 +22,7 @@ struct File {
   // its revision, which is empty for a copy that changed while it
   // downloaded. An image's text names no revision and carries only its path
   // and size.
-  text: filedownload::File,
+  text: file_download::File,
   // Whether the file is an image, which media_type, width, and height
   // describe as stored, and pixels shows scaled to the requested bounds.
   image: Bool,
@@ -32,13 +32,13 @@ struct File {
   pixels: attachmentbridge::Pixels,
   // The download's revision, to revalidate it with, or empty.
   revision: Str,
-  // As for filedownload.Read.
+  // As for file_download::Read.
   unchanged: Bool,
   changed: Bool,
 }
 
 // A host text file, as a fake server returns it.
-fn text_file(text: filedownload::File) File {
+fn text_file(text: file_download::File) File {
   File{
     text: text,
     image: false,
@@ -46,7 +46,7 @@ fn text_file(text: filedownload::File) File {
     width: 0,
     height: 0,
     pixels: attachmentbridge::Pixels{},
-    revision: text.Revision,
+    revision: text.revision,
     unchanged: false,
     changed: false,
   }
@@ -54,47 +54,54 @@ fn text_file(text: filedownload::File) File {
 
 // What a download shows: text, or an image whose text names no revision, as
 // an image has no lines to annotate.
-fn from_download(download: filedownload::Read) File {
+fn from_download(download: file_download::Read) File {
   let file = File{
-    text: download.File,
+    text: download.file,
     image: false,
     media_type: "",
     width: 0,
     height: 0,
     pixels: attachmentbridge::Pixels{},
-    revision: download.File.Revision,
-    unchanged: download.Unchanged,
-    changed: download.Changed,
+    revision: download.file.revision,
+    unchanged: download.unchanged,
+    changed: download.changed,
   }
-  match unsafe::is_nil(download.Image) {
+  // Only an image has a media type.
+  match download.media_type == "" {
     true => file,
     false => {
       mut image = file
-      image.text.Revision = ""
+      image.text.revision = ""
       image.image = true
-      image.media_type = download.MediaType
-      image.width = download.Width
-      image.height = download.Height
-      image.pixels = download.Pixels
+      image.media_type = download.media_type
+      image.width = download.width
+      image.height = download.height
+      image.pixels = download.pixels
       image
     },
   }
 }
 
-// Downloads path, absolute or "~/…", from source as filedownload.Download
+// Downloads path, absolute or "~/…", from source as file_download::download
 // does: text, or a supported image scaled to fit within max_width by
 // max_height pixels. held is the revision of the file the caller shows, or
 // empty.
 fn read(
-  source: filedownload::Downloader,
+  source: file_download::Source,
   ctx: context::Context,
   path: Str,
   max_width: Int,
   max_height: Int,
   held: Str,
 ) File!Error {
-  let bounds = &mut filedownload::ImageBounds{Width: max_width, Height: max_height}
-  let download = try filedownload::Download(ctx, source, protocol::DownloadFileInput{Path: path}, held, bounds)
+  let bounds = file_download::ImageBounds{width: max_width, height: max_height}
+  let download = try file_download::download(
+    source,
+    ctx,
+    protocol::DownloadFileInput{Path: path},
+    held,
+    Maybe::new(bounds),
+  )
   Result::ok(from_download(download))
 }
 
@@ -109,7 +116,7 @@ fn read_session(
 ) File!Error {
   match unsafe::is_nil(session) {
     true => Result::err(Error::new("session is unavailable")),
-    false => read(session, ctx, path, max_width, max_height, held),
+    false => read(file_download::session_source(session), ctx, path, max_width, max_height, held),
   }
 }
 

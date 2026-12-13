@@ -9,7 +9,7 @@ use go:image
 use go:image/color
 use go:image/png
 use go:io
-use go:kit/ffi/filedownload
+use kit/tui/file_download
 use kit/tui/host_file
 use go:strings
 
@@ -129,58 +129,55 @@ test fn describe_explains_host_read_failures() Void!Str {
   testing::pass()
 }
 
-// A server with one host file, ~/notes.txt.
-struct HostSession {
-  content: Str,
-}
-
-impl filedownload::Downloader for HostSession {
-  fn download_file(
-    ctx: context::Context,
-    input: protocol::DownloadFileInput,
-    conditions: protocol::DownloadConditions,
-  ) (protocol::FileDownloadResponse, io::ReadCloser)!Error {
-    let info = protocol::DownloadedFileInfo{
-      SessionID: "s",
-      Path: "/home/me/notes.txt",
-      Revision: "hostfile_1",
-      Size: Int64::from(self.content.size()),
-    }
-    let body = io::NopCloser(strings::NewReader(self.content))
-    match {
-      input.HasWorkspace or input.Path != "~/notes.txt" => Result::err(Error::new("unexpected input")),
-      conditions.CachedRevision == info.Revision => {
-        Result::ok(
-          (
-            protocol::FileDownloadResponse{Info: info, NotModified: true},
-            io::NopCloser(strings::NewReader("")),
-          ),
-        )
-      },
-      _ => Result::ok((protocol::FileDownloadResponse{Info: info}, body)),
-    }
-  }
-
-  fn check_file(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
-    Result::ok(protocol::DownloadedFileInfo{Revision: "hostfile_1"})
+// A server with one host file, ~/notes.txt, holding content.
+fn host_session(content: Str) file_download::Source {
+  file_download::Source{
+    download: fn(
+      ctx: context::Context,
+      input: protocol::DownloadFileInput,
+      conditions: protocol::DownloadConditions,
+    ) (protocol::FileDownloadResponse, io::ReadCloser)!Error {
+      let info = protocol::DownloadedFileInfo{
+        SessionID: "s",
+        Path: "/home/me/notes.txt",
+        Revision: "hostfile_1",
+        Size: Int64::from(content.size()),
+      }
+      let body = io::NopCloser(strings::NewReader(content))
+      match {
+        input.HasWorkspace or input.Path != "~/notes.txt" => Result::err(Error::new("unexpected input")),
+        conditions.CachedRevision == info.Revision => {
+          Result::ok(
+            (
+              protocol::FileDownloadResponse{Info: info, NotModified: true},
+              io::NopCloser(strings::NewReader("")),
+            ),
+          )
+        },
+        _ => Result::ok((protocol::FileDownloadResponse{Info: info}, body)),
+      }
+    },
+    check: fn(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
+      Result::ok(protocol::DownloadedFileInfo{Revision: "hostfile_1"})
+    },
   }
 }
 
 test fn read_downloads_text_with_the_revision_its_lines_are_annotated_at() Void!Str {
-  let session = HostSession{content: "a\nb\n"}
+  let session = host_session("a\nb\n")
   let file = try host_file::read(session, context::Background(), "~/notes.txt", 100, 100, "") -> failure {
     Result::err(failure.error())
   }
   let text = file.text
   try testing::assert(
-    text.Content == "a\nb\n" and text.Path == "/home/me/notes.txt" and text.Revision == "hostfile_1" and text.ReturnedLines == 2,
-    "text {text.Path} {text.Revision} {text.ReturnedLines}",
+    text.content == "a\nb\n" and text.path == "/home/me/notes.txt" and text.revision == "hostfile_1" and text.returned_lines == 2,
+    "text {text.path} {text.revision} {text.returned_lines}",
   )
   try testing::assert(file.revision == "hostfile_1" and not file.image, "the file keeps its revision")
   let again = try host_file::read(session, context::Background(), "~/notes.txt", 100, 100, "hostfile_1") -> failure {
     Result::err(failure.error())
   }
-  testing::assert(again.unchanged and again.text.Content == "", "a held revision is unchanged")
+  testing::assert(again.unchanged and again.text.content == "", "a held revision is unchanged")
 }
 
 fn encoded_png(width: Int, height: Int) Str {
@@ -197,7 +194,7 @@ fn encoded_png(width: Int, height: Int) Str {
 
 test fn read_decodes_an_image_to_fit_its_bounds() Void!Str {
   let encoded = encoded_png(400, 100)
-  let file = try host_file::read(HostSession{content: encoded}, context::Background(), "~/notes.txt", 100, 100, "") -> failure {
+  let file = try host_file::read(host_session(encoded), context::Background(), "~/notes.txt", 100, 100, "") -> failure {
     Result::err(failure.error())
   }
   try testing::assert(file.image and file.media_type == "image/png", "an image: {file.media_type}")
@@ -207,11 +204,11 @@ test fn read_decodes_an_image_to_fit_its_bounds() Void!Str {
     "shown {file.pixels.Width}x{file.pixels.Height}",
   )
   try testing::assert(
-    file.text.Path == "/home/me/notes.txt" and file.text.Size == Int64::from(encoded.size()),
+    file.text.path == "/home/me/notes.txt" and file.text.size == Int64::from(encoded.size()),
     "the text carries the path and size",
   )
   testing::assert(
-    file.revision == "hostfile_1" and file.text.Revision == "",
+    file.revision == "hostfile_1" and file.text.revision == "",
     "an image has no lines to annotate",
   )
 }
@@ -244,7 +241,7 @@ test fn read_refuses_what_isnt_text_or_an_image() Void!Str {
     ],
   )
   for content in [binary, broken_png] {
-    match host_file::read(HostSession{content: content}, context::Background(), "~/notes.txt", 100, 100, "") {
+    match host_file::read(host_session(content), context::Background(), "~/notes.txt", 100, 100, "") {
       ok(_) => try testing::fail("read {content.size()} bytes that aren't text or an image"),
       err(failure) => {
         let got = problem_text(host_file::describe(failure))

@@ -1,0 +1,686 @@
+use ard/testing
+use ard/unsafe
+
+use go:api
+use go:api/contract as protocol
+use go:bytes
+use go:context
+use go:errors
+use go:github.com/akonwi/kit/internal/delimited
+use go:hash/crc32
+use go:image
+use go:image/png
+use go:io
+use kit/tui/file_download
+use go:strings
+use go:testing/iotest
+
+// Reads as file_download makes them from a session's downloads: within the
+// pane's limits, classified as text, an image, or binary, and revalidated
+// when the file changes while it downloads.
+
+// A file's content at a revision.
+struct Version {
+  revision: Str,
+  content: [Byte],
+}
+
+fn version(revision: Str, content: Str) Version {
+  Version{revision: revision, content: content.bytes()}
+}
+
+// A session that serves downloads of one file from a list of versions: each
+// download takes the next, and each check reports the one after it, so a
+// test can change the file while it downloads.
+struct Fake {
+  versions: [Version],
+  downloads: Int,
+  checks: Int,
+  held: [Str],
+  failure: Error?,
+  check_failure: Error?,
+  // Fails every download after the first.
+  retry_failure: Error?,
+  // Called as the file is checked.
+  cancel: fn()?,
+  // The downloads' bodies, to count the bytes they gave out.
+  bodies: [&mut bytes::Reader],
+}
+
+fn fake(versions: [Version]) &mut Fake {
+  &mut Fake{
+    versions: versions,
+    downloads: 0,
+    checks: 0,
+    held: [],
+    failure: Maybe::new<Error>(),
+    check_failure: Maybe::new<Error>(),
+    retry_failure: Maybe::new<Error>(),
+    cancel: Maybe::new<fn()>(),
+    bodies: [],
+  }
+}
+
+fn current(session: &mut Fake, index: Int) Version {
+  let last = session.versions.size() - 1
+  let at = match index < last {
+    true => index,
+    false => last,
+  }
+  session.versions.at(at).expect("a version")
+}
+
+// The bytes the downloads' bodies gave out.
+fn served(session: &mut Fake) Int {
+  mut count = 0
+  for body in session.bodies {
+    count = count + Int::fit(body.Size()) - body.Len()
+  }
+  count
+}
+
+fn source(session: &mut Fake) file_download::Source {
+  file_download::Source{
+    download: fn(
+      ctx: context::Context,
+      input: protocol::DownloadFileInput,
+      conditions: protocol::DownloadConditions,
+    ) (protocol::FileDownloadResponse, io::ReadCloser)!Error {
+      match {
+        session.failure.is_some() => Result::err(session.failure.expect("a failure")),
+        session.retry_failure.is_some() and session.downloads > 0 => {
+          Result::err(session.retry_failure.expect("a failure"))
+        },
+        _ => {
+          session.held.push(conditions.CachedRevision)
+          let file = current(session, session.downloads)
+          session.downloads = session.downloads + 1
+          mut info = protocol::DownloadedFileInfo{
+            SessionID: "s",
+            WorkspaceID: input.WorkspaceID,
+            Path: input.Path,
+            Revision: file.revision,
+            Size: Int64::from(file.content.size()),
+            ModifiedAt: "2026-01-02T03:04:05Z",
+          }
+          if file.revision == "" {
+            info.Size = Int64::from(-1)
+          }
+          match conditions.CachedRevision != "" and conditions.CachedRevision == file.revision {
+            true => {
+              let none = io::NopCloser(strings::NewReader(""))
+              Result::ok((protocol::FileDownloadResponse{Info: info, NotModified: true}, none))
+            },
+            false => {
+              let body = bytes::NewReader(file.content)
+              session.bodies.push(body)
+              Result::ok((protocol::FileDownloadResponse{Info: info}, io::NopCloser(body)))
+            },
+          }
+        },
+      }
+    },
+    check: fn(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
+      session.checks = session.checks + 1
+      match session.cancel {
+        cancel => {
+          cancel()
+          match ctx.Err() {
+            err(ended) => Result::err(ended),
+            ok(_) => Result::err(Error::new("the context didn't end")),
+          }
+        },
+        _ => {
+          match session.check_failure {
+            failure => Result::err(failure),
+            _ => {
+              Result::ok(
+                protocol::DownloadedFileInfo{Revision: current(session, session.downloads).revision},
+              )
+            },
+          }
+        },
+      }
+    },
+  }
+}
+
+fn workspace_input() protocol::DownloadFileInput {
+  protocol::DownloadFileInput{
+    HasWorkspace: true,
+    WorkspaceID: "w",
+    Path: "main.go",
+  }
+}
+
+// Downloads the workspace file at input as a workspace File tab does,
+// refusing images as binary.
+fn workspace(session: &mut Fake, input: protocol::DownloadFileInput, held: Str) file_download::Read!Error {
+  file_download::download(
+    source(session),
+    context::Background(),
+    input,
+    held,
+    Maybe::new<file_download::ImageBounds>(),
+  )
+}
+
+fn bounds() file_download::ImageBounds? {
+  Maybe::new(file_download::ImageBounds{width: 100, height: 100})
+}
+
+fn host(path: Str) protocol::DownloadFileInput {
+  protocol::DownloadFileInput{Path: path}
+}
+
+// The workspace error code failure is or wraps, or "".
+fn code_of(failure: Error) Str {
+  match unsafe::cast<&mut protocol::WorkspaceError>(failure) {
+    found => "{found.Code}",
+    _ => {
+      match errors::Unwrap(failure) {
+        err(wrapped) => code_of(wrapped),
+        ok(_) => "",
+      }
+    },
+  }
+}
+
+fn is_binary(result: file_download::Read!Error) Bool {
+  match result {
+    err(failure) => code_of(failure) == "{protocol::WorkspaceErrorBinary}",
+    ok(_) => false,
+  }
+}
+
+fn is_too_large(result: file_download::Read!Error) Bool {
+  match result {
+    err(failure) => code_of(failure) == "{protocol::WorkspaceErrorLimit}",
+    ok(_) => false,
+  }
+}
+
+// A file's fields, to compare and report.
+fn fields(file: file_download::File) Str {
+  "session {file.session_id}, workspace {file.workspace.SessionID}/{file.workspace.WorkspaceID}, path {file.path}, revision {file.revision}, size {file.size}, modified {file.modified_at}, encoding {file.encoding}, {file.returned_bytes} bytes, {file.returned_lines} lines, truncated {file.truncated} {file.truncation_reason}, {file.content.size()} bytes of content"
+}
+
+fn read(result: file_download::Read!Error) file_download::Read!Str {
+  match result {
+    ok(read) => Result::ok(read),
+    err(failure) => Result::err("read failed: {failure}"),
+  }
+}
+
+fn repeat(content: [Byte], count: Int) [Byte] {
+  bytes::Repeat(content, count)
+}
+
+fn joined(parts: [[Byte]]) [Byte] {
+  bytes::Join(parts, [])
+}
+
+test fn a_file_within_the_limits_downloads_whole() Void!Str {
+  let session = fake([version("file_1", "package main\n\nfunc main() {{}}\n")])
+  let got = try read(workspace(session, workspace_input(), ""))
+  let want = "session s, workspace s/w, path main.go, revision file_1, size 29, modified 2026-01-02T03:04:05Z, encoding utf-8, 29 bytes, 3 lines, truncated false , 29 bytes of content"
+  try testing::assert(fields(got.file) == want, fields(got.file))
+  try testing::assert(got.file.content == "package main\n\nfunc main() {{}}\n", got.file.content)
+  try testing::assert(
+    got.image.size() == 0 and got.media_type == "" and (not got.changed),
+    "not an image",
+  )
+  testing::assert(
+    session.downloads == 1 and session.checks == 1,
+    "{session.downloads} downloads, {session.checks} checks",
+  )
+}
+
+test fn a_file_past_the_byte_limit_stops_at_the_last_line_that_fits() Void!Str {
+  let line = strings::Repeat("x", 99) + "\n"
+  let content = strings::Repeat(line, file_download::max_bytes / line.size() + 10)
+  let session = fake([version("file_1", content)])
+  let got = try read(workspace(session, workspace_input(), ""))
+  let lines = file_download::max_bytes / line.size()
+  let file = got.file
+  try testing::assert(
+    file.content == strings::Repeat(line, lines) and file.returned_bytes == lines * line.size() and file.returned_lines == lines and file.truncated and file.truncation_reason == "byte_limit" and file.size == Int64::from(content.size()),
+    fields(file),
+  )
+  testing::assert(
+    served(session) <= file_download::max_bytes + 1 + 4096,
+    "the download served {served(session)} bytes",
+  )
+}
+
+test fn a_csv_file_downloads_to_a_tables_limit_past_the_text_limits() Void!Str {
+  let table = protocol::DownloadFileInput{
+    HasWorkspace: true,
+    WorkspaceID: "w",
+    Path: "orders.CSV",
+  }
+  let line = "A-1,2\n"
+  let within = strings::Repeat(
+    line,
+    (file_download::max_bytes + file_download::max_lines) / line.size() + 10,
+  )
+  let session = fake([version("file_1", within)])
+  let got = try read(workspace(session, table, ""))
+  try testing::assert(
+    got.file.content == within and not got.file.truncated and got.file.returned_lines == within.size() / line.size(),
+    fields(got.file),
+  )
+  let wide = strings::Repeat("x", 99) + "\n"
+  let past = strings::Repeat(wide, file_download::table_max_bytes / wide.size() + 10)
+  let big = fake([version("file_1", past)])
+  let cut = try read(workspace(big, host("/tmp/big.tsv"), ""))
+  let kept = file_download::table_max_bytes / wide.size()
+  try testing::assert(
+    cut.file.content == strings::Repeat(wide, kept) and cut.file.truncation_reason == "byte_limit" and cut.file.size == Int64::from(past.size()),
+    fields(cut.file),
+  )
+  testing::assert(
+    served(big) <= file_download::table_max_bytes + 1 + 4096,
+    "the download served {served(big)} bytes",
+  )
+}
+
+test fn a_table_read_shows_as_text_within_the_text_limits() Void!Str {
+  mut whole = file_download::named("orders.csv", Int64::from(11))
+  whole.content = "A,B\n1,\"2\n"
+  whole.returned_bytes = 11
+  whole.returned_lines = 2
+  try testing::assert(fields(file_download::as_text(whole)) == fields(whole), "a file within the limits")
+  let wide = strings::Repeat("x", 99) + "\n"
+  let rows = file_download::table_max_bytes / wide.size()
+  let big = strings::Repeat(wide, rows)
+  mut cut = file_download::named("big.csv", Int64::from(big.size() + 100))
+  cut.content = big
+  cut.returned_bytes = big.size()
+  cut.returned_lines = rows
+  cut.truncated = true
+  cut.truncation_reason = "byte_limit"
+  let kept = file_download::max_bytes / wide.size()
+  mut want = cut
+  want.content = strings::Repeat(wide, kept)
+  want.returned_bytes = kept * wide.size()
+  want.returned_lines = kept
+  let shown = file_download::as_text(cut)
+  try testing::assert(fields(shown) == fields(want) and shown.content == want.content, fields(shown))
+  let short = strings::Repeat("1\n", file_download::max_lines + 5)
+  mut lines = file_download::named("n.csv", Int64::from(short.size()))
+  lines.content = short
+  lines.returned_bytes = short.size()
+  lines.returned_lines = file_download::max_lines + 5
+  mut want_lines = lines
+  want_lines.content = strings::Repeat("1\n", file_download::max_lines)
+  want_lines.returned_bytes = 2 * file_download::max_lines
+  want_lines.returned_lines = file_download::max_lines
+  want_lines.truncated = true
+  want_lines.truncation_reason = "line_limit"
+  let shown_lines = file_download::as_text(lines)
+  testing::assert(
+    fields(shown_lines) == fields(want_lines) and shown_lines.content == want_lines.content,
+    fields(shown_lines),
+  )
+}
+
+test fn a_file_past_the_line_limit_stops_at_the_limit() Void!Str {
+  let session = fake([version("file_1", strings::Repeat("\n", file_download::max_lines + 5))])
+  let got = try read(workspace(session, workspace_input(), ""))
+  testing::assert(
+    got.file.content == strings::Repeat("\n", file_download::max_lines) and got.file.returned_lines == file_download::max_lines and got.file.truncation_reason == "line_limit" and got.file.size == Int64::from(file_download::max_lines + 5),
+    fields(got.file),
+  )
+}
+
+test fn an_older_server_is_unsupported() Void!Str {
+  let session = fake([version("file_1", "")])
+  session.failure = Maybe::new(&mut api::UnsupportedError{Capability: "downloadFile"})
+  let unsupported = match workspace(session, workspace_input(), "file_1") {
+    err(failure) => file_download::unsupported(failure),
+    ok(_) => false,
+  }
+  try testing::assert(unsupported, "an older server is unsupported")
+  let binary = &mut protocol::WorkspaceError{Code: protocol::WorkspaceErrorBinary, Message: "binary files cannot be shown"}
+  testing::assert(
+    not file_download::unsupported(binary),
+    "a binary file counted as an older server",
+  )
+}
+
+test fn files_that_arent_text_are_binary() Void!Str {
+  let cases: [Str: [Byte]] = [
+    "binary": joined([[0, 1, 2], repeat([0], file_download::max_bytes)]),
+    "not UTF-8": joined(["caf".bytes(), [233, 10]]),
+    "invalid past head": joined([strings::Repeat("a", 600).bytes(), [255]]),
+    "ends mid-character": joined([strings::Repeat("a", 600).bytes(), [195]]),
+    "an image": joined([[137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13], "IHDR".bytes()]),
+  ]
+  for name, content in cases {
+    let session = fake([Version{revision: "file_1", content: content}])
+    try testing::assert(
+      is_binary(workspace(session, workspace_input(), "")),
+      "{name}: not refused as binary",
+    )
+    if name == "binary" {
+      try testing::assert(served(session) <= 4096, "binary: the download served {served(session)} bytes")
+    }
+  }
+  testing::pass()
+}
+
+test fn a_first_line_past_the_byte_limit_is_cut_at_a_character() Void!Str {
+  let content = strings::Repeat("x", file_download::max_bytes - 1) + "é" + strings::Repeat("y", 10)
+  let session = fake([version("file_1", content)])
+  let got = try read(workspace(session, workspace_input(), ""))
+  testing::assert(
+    got.file.content == strings::Repeat("x", file_download::max_bytes - 1) and got.file.returned_lines == 1 and got.file.truncated and got.file.truncation_reason == "byte_limit",
+    fields(got.file),
+  )
+}
+
+// A PNG of width by height pixels as its header says; only a 2 by 1 image
+// has pixels to match.
+fn png_of(width: Int, height: Int) [Byte] {
+  let encoded = &mut bytes::Buffer{}
+  let _ = png::Encode(encoded, image::NewNRGBA(image::Rect(0, 0, 2, 1)))
+  mut data = bytes::Clone(encoded.Bytes())
+  let header = &mut data
+  // The IHDR chunk's data starts at 16; its CRC covers its type and data.
+  put_uint32(header, 16, width)
+  put_uint32(header, 20, height)
+  let checksum = crc32::ChecksumIEEE(data.slice(start: 12, end: 29).expect("a header"))
+  put_uint32(header, 29, Int::fit(checksum))
+  data
+}
+
+// Writes value big-endian into the four bytes of data at offset.
+fn put_uint32(data: &mut [Byte], offset: Int, value: Int) {
+  let _ = data.set(offset, Byte::fit(value / 16777216 % 256))
+  let _ = data.set(offset + 1, Byte::fit(value / 65536 % 256))
+  let _ = data.set(offset + 2, Byte::fit(value / 256 % 256))
+  let _ = data.set(offset + 3, Byte::fit(value % 256))
+}
+
+fn broken_png() [Byte] {
+  joined([[137, 80, 78, 71, 13, 10, 26, 10], "broken".bytes()])
+}
+
+test fn images_download_whole_when_asked_for() Void!Str {
+  // A PNG past the text limit: an image with trailing bytes.
+  let large = joined([png_of(2, 1), repeat([0], file_download::max_bytes + 10)])
+  let session = fake([Version{revision: "hostfile_1", content: large}])
+  let got = try read(
+    file_download::download(
+      source(session),
+      context::Background(),
+      host("/tmp/shot.png"),
+      "",
+      bounds(),
+    ),
+  )
+  try testing::assert(
+    bytes::Equal(got.image, large) and got.media_type == "image/png" and got.file.path == "/tmp/shot.png" and got.file.size == Int64::from(large.size()) and got.file.revision == "hostfile_1",
+    "{got.image.size()} bytes, {got.media_type}, {fields(got.file)}",
+  )
+  let huge = fake(
+    [
+      Version{
+        revision: "hostfile_1",
+        content: joined(["GIF89a".bytes(), repeat([0], file_download::max_image_bytes)]),
+      },
+    ],
+  )
+  testing::assert(
+    is_too_large(
+      file_download::download(
+        source(huge),
+        context::Background(),
+        host("/tmp/big.gif"),
+        "",
+        bounds(),
+      ),
+    ),
+    "a huge image wasn't refused",
+  )
+}
+
+test fn image_formats_are_known_by_their_bytes() Void!Str {
+  let cases: [Str: [Byte]] = [
+    "image/png": joined([[137, 80, 78, 71, 13, 10, 26, 10], "rest".bytes()]),
+    "image/jpeg": [255, 216, 255, 224],
+    "image/gif": "GIF87a".bytes(),
+    "image/webp": joined(["RIFF".bytes(), [0, 0, 0, 0], "WEBPVP8 ".bytes()]),
+    "": joined(["RIFF".bytes(), [0, 0, 0, 0], "WAVE".bytes()]),
+  ]
+  for want, data in cases {
+    let got = file_download::image_type(data)
+    try testing::assert(got == want, "image_type = {got}, want {want}")
+  }
+  testing::pass()
+}
+
+test fn a_held_revision_that_is_current_is_unchanged() Void!Str {
+  let session = fake([version("file_1", "a\n")])
+  let got = try read(workspace(session, workspace_input(), "file_1"))
+  try testing::assert(
+    got.unchanged and not got.changed and fields(got.file) == fields(file_download::empty()),
+    fields(got.file),
+  )
+  testing::assert(
+    session.held.at(0).or("") == "file_1" and session.checks == 0,
+    "held {session.held.at(0).or("")}, {session.checks} checks",
+  )
+}
+
+test fn a_file_that_changes_while_it_downloads_downloads_again() Void!Str {
+  let session = fake([version("file_1", "one\n"), version("file_2", "two\n")])
+  let got = try read(workspace(session, workspace_input(), "file_0"))
+  try testing::assert(
+    got.file.content == "two\n" and got.file.revision == "file_2" and (not got.changed and session.downloads == 2),
+    "{fields(got.file)}; {session.downloads} downloads",
+  )
+  testing::assert(
+    session.held.at(0).or("-") == "file_0" and session.held.at(1).or("-") == "",
+    "held {session.held.at(0).or("-")}, {session.held.at(1).or("-")}",
+  )
+}
+
+test fn a_file_that_keeps_changing_keeps_its_last_copy_marked_changed() Void!Str {
+  let session = fake(
+    [version("file_1", "one\n"), version("file_2", "two\n"), version("file_3", "three\n")],
+  )
+  let got = try read(workspace(session, workspace_input(), ""))
+  testing::assert(
+    got.file.content == "two\n" and got.file.revision == "" and got.changed and session.downloads == 2,
+    "{fields(got.file)}; {session.downloads} downloads",
+  )
+}
+
+test fn a_file_gone_after_its_download_is_changed() Void!Str {
+  let gone = fn() Error {
+    &mut protocol::WorkspaceError{Code: protocol::WorkspaceErrorNotFound, Message: "gone"}
+  }
+  let session = fake([version("file_1", "one\n")])
+  session.check_failure = Maybe::new(gone())
+  let got = try read(workspace(session, workspace_input(), ""))
+  try testing::assert(
+    got.file.content == "one\n" and got.file.revision == "" and got.changed and session.downloads == 2,
+    "{fields(got.file)}; {session.downloads} downloads",
+  )
+  let failed = fake([version("file_1", "one\n")])
+  failed.check_failure = Maybe::new(gone())
+  failed.retry_failure = Maybe::new(gone())
+  let retried = try read(workspace(failed, workspace_input(), ""))
+  try testing::assert(
+    retried.file.content == "one\n" and retried.file.revision == "" and retried.changed,
+    "failed retry: {fields(retried.file)}",
+  )
+  let busy = fake([version("file_1", "one\n")])
+  busy.check_failure = Maybe::new(
+    &mut protocol::WorkspaceError{Code: protocol::WorkspaceErrorCapacity, Message: "busy"},
+  )
+  let checked = try read(workspace(busy, workspace_input(), ""))
+  testing::assert(
+    checked.file.content == "one\n" and not checked.changed and busy.downloads == 1,
+    "busy check: {fields(checked.file)}",
+  )
+}
+
+test fn a_file_without_a_revision_isnt_checked() Void!Str {
+  let session = fake([version("", "cpu 1\n")])
+  let got = try read(workspace(session, workspace_input(), ""))
+  testing::assert(
+    got.file.content == "cpu 1\n" and got.file.size == Int64::from(6) and got.file.revision == "" and session.checks == 0,
+    fields(got.file),
+  )
+}
+
+test fn other_failures_are_reported() Void!Str {
+  let failure = &mut protocol::WorkspaceError{Code: protocol::WorkspaceErrorStaleWorkspace, Message: "stale"}
+  let session = fake([version("file_1", "")])
+  session.failure = Maybe::new(failure)
+  let reported = match workspace(session, workspace_input(), "") {
+    err(got) => errors::Is(got, failure),
+    ok(_) => false,
+  }
+  try testing::assert(reported, "the failure wasn't reported")
+  let body = io::MultiReader(strings::NewReader("ab"), iotest::ErrReader(io::ErrUnexpectedEOF))
+  testing::assert(
+    file_download::read_body(body, false, file_download::max_bytes).is_err(),
+    "a failed body read was not reported",
+  )
+}
+
+test fn a_check_cut_short_by_cancellation_fails() Void!Str {
+  let ctx, cancel = context::WithCancel(context::Background())
+  let session = fake([version("file_1", "one\n")])
+  session.cancel = Maybe::new(fn() {
+    cancel()
+  })
+  let result = file_download::download(
+    source(session),
+    ctx,
+    workspace_input(),
+    "",
+    Maybe::new<file_download::ImageBounds>(),
+  )
+  let canceled = match result {
+    err(failure) => errors::Is(failure, context::Canceled),
+    ok(_) => false,
+  }
+  testing::assert(canceled, "the read wasn't canceled")
+}
+
+test fn an_unknown_length_cut_short_reports_only_what_shows() Void!Str {
+  let line = strings::Repeat("x", 99) + "\n"
+  let session = fake(
+    [version("", strings::Repeat(line, file_download::max_bytes / line.size() + 10))],
+  )
+  let got = try read(workspace(session, workspace_input(), ""))
+  let shown = file_download::max_bytes / line.size() * line.size()
+  testing::assert(
+    got.file.returned_bytes == shown and got.file.size == Int64::from(shown) and got.file.truncation_reason == "byte_limit",
+    fields(got.file),
+  )
+}
+
+test fn images_are_checked_before_they_are_shown() Void!Str {
+  let session = fake([Version{revision: "hostfile_1", content: png_of(2, 1)}])
+  let got = try read(
+    file_download::download(
+      source(session),
+      context::Background(),
+      host("/tmp/shot.png"),
+      "",
+      bounds(),
+    ),
+  )
+  try testing::assert(
+    got.width == 2 and got.height == 1 and got.media_type == "image/png",
+    "{got.width}x{got.height} {got.media_type}",
+  )
+  let huge = fake([Version{revision: "hostfile_1", content: png_of(10000, 10000)}])
+  try testing::assert(
+    is_too_large(
+      file_download::download(
+        source(huge),
+        context::Background(),
+        host("/tmp/shot.png"),
+        "",
+        bounds(),
+      ),
+    ),
+    "a huge image wasn't refused",
+  )
+  let broken = fake([Version{revision: "hostfile_1", content: broken_png()}])
+  testing::assert(
+    is_binary(
+      file_download::download(
+        source(broken),
+        context::Background(),
+        host("/tmp/shot.png"),
+        "",
+        bounds(),
+      ),
+    ),
+    "a broken image wasn't refused",
+  )
+}
+
+// A PNG whose header is sound but whose pixel data isn't.
+fn corrupt_pixels() [Byte]!Str {
+  mut data = png_of(2, 1)
+  let pixels = &mut data
+  let start = bytes::Index(data, "IDAT".bytes()) + 4
+  mut index = start
+  while index < start + 8 {
+    let byte = data.at(index).expect("pixel data")
+    let _ = pixels.set(index, Byte::fit(255 - Int::from(byte)))
+    index = index + 1
+  }
+  match image::DecodeConfig(bytes::NewReader(data)) {
+    ok(_) => Result::ok(data),
+    err(failure) => Result::err("the header doesn't decode: {failure}"),
+  }
+}
+
+test fn a_retry_with_an_image_that_cant_show_keeps_the_changed_copy() Void!Str {
+  let first = png_of(2, 1)
+  let corrupt = try corrupt_pixels()
+  let cases: [Str: [Byte]] = [
+    "broken": broken_png(),
+    "too large": png_of(10000, 10000),
+    "corrupt pixels": corrupt,
+  ]
+  for name, retry in cases {
+    let session = fake(
+      [
+        Version{revision: "hostfile_1", content: first},
+        Version{revision: "hostfile_2", content: retry},
+      ],
+    )
+    let got = try read(
+      file_download::download(
+        source(session),
+        context::Background(),
+        host("/tmp/shot.png"),
+        "",
+        bounds(),
+      ),
+    )
+    try testing::assert(
+      bytes::Equal(got.image, first) and got.changed and got.file.revision == "" and session.downloads == 2,
+      "{name}: {got.image.size()} bytes, changed {got.changed}, {got.file.revision}",
+    )
+  }
+  testing::pass()
+}
+
+test fn a_table_reads_as_much_as_its_parse_holds() Void!Str {
+  testing::assert(
+    file_download::table_max_bytes == delimited::DefaultLimits.Bytes,
+    "table_max_bytes = {file_download::table_max_bytes}, a parse holds {delimited::DefaultLimits.Bytes}",
+  )
+}

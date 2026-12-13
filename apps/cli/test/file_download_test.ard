@@ -4,7 +4,7 @@ use go:api/contract as protocol
 use cooper
 use cooper/cui
 use cooper/testing as headless
-use go:kit/ffi/filedownload
+use kit/tui/file_download
 use kit/tui/file_pane
 use kit/tui/theme
 use kit/tui/workspace
@@ -20,7 +20,7 @@ struct Model {
   // Whether the tab is shown.
   shown: Bool,
   // The reads to answer, in order; the last answers every read after it.
-  answers: [filedownload::Read],
+  answers: [file_download::Read],
   // The revision each read held.
   held: [Str],
   context: cui::Context?,
@@ -56,7 +56,7 @@ impl cui::Component for Host {
         tab: self.props.tab,
         stale: false,
         shown: model.shown,
-        read: Maybe::new(fn(input: protocol::DownloadFileInput, held: Str) filedownload::Read!Error {
+        read: Maybe::new(fn(input: protocol::DownloadFileInput, held: Str) file_download::Read!Error {
           let index = model.held.size()
           model.held.push(held)
           let last = model.answers.size() - 1
@@ -84,22 +84,15 @@ struct Shown {
 }
 
 // A download of notes.txt with content at revision.
-fn download(content: Str, revision: Str) filedownload::Read {
-  filedownload::Read{
-    File: filedownload::File{
-      Path: "notes.txt",
-      Revision: revision,
-      Content: content,
-      Size: Int64::from(content.size()),
-      ReturnedBytes: content.size(),
-      ReturnedLines: strings::Count(content, "\n"),
-    },
-  }
+fn download(content: Str, revision: Str) file_download::Read {
+  mut file = file_download::whole("notes.txt", content)
+  file.revision = revision
+  file_download::read_of(file)
 }
 
 // Mounts a shown File pane for notes.txt whose reads are answered in order,
 // and waits for the first to load.
-fn show(width: Int, height: Int, answers: [filedownload::Read]) Shown {
+fn show(width: Int, height: Int, answers: [file_download::Read]) Shown {
   let terminal = headless::new(width, height)
   let tabs = workspace::tabs()
   let _ = tabs.open(workspace::file("workspace_a", "notes.txt", 0))
@@ -182,10 +175,10 @@ fn expect_rows(actual: [Str], expected: [Str]) Void!Str {
 
 test fn a_file_cut_at_the_byte_limit_says_how_much_shows() Void!Str {
   mut cut = download("alpha\nbeta\n", "rev-1")
-  cut.File.Size = Int64::from(5 * 1048576)
-  cut.File.ReturnedBytes = 2 * 1048576
-  cut.File.Truncated = true
-  cut.File.TruncationReason = "byte_limit"
+  cut.file.size = Int64::from(5 * 1048576)
+  cut.file.returned_bytes = 2 * 1048576
+  cut.file.truncated = true
+  cut.file.truncation_reason = "byte_limit"
   let shown = show(48, 6, [cut])
   defer shown.terminal.destroy()
   defer shown.renderer.destroy()
@@ -204,10 +197,10 @@ test fn a_file_cut_at_the_byte_limit_says_how_much_shows() Void!Str {
 
 test fn a_file_cut_at_the_line_limit_says_how_many_lines_show() Void!Str {
   mut cut = download("alpha\nbeta\n", "rev-1")
-  cut.File.Size = Int64::from(1048576)
-  cut.File.ReturnedLines = 65536
-  cut.File.Truncated = true
-  cut.File.TruncationReason = "line_limit"
+  cut.file.size = Int64::from(1048576)
+  cut.file.returned_lines = 65536
+  cut.file.truncated = true
+  cut.file.truncation_reason = "line_limit"
   let shown = show(48, 6, [cut])
   defer shown.terminal.destroy()
   defer shown.renderer.destroy()
@@ -228,11 +221,7 @@ test fn showing_the_tab_again_revalidates_what_it_shows() Void!Str {
   let shown = show(
     40,
     5,
-    [
-      download("alpha\n", "rev-1"),
-      filedownload::Read{File: filedownload::File{}, Unchanged: true},
-      download("beta\ngamma\n", "rev-2"),
-    ],
+    [download("alpha\n", "rev-1"), file_download::unchanged(), download("beta\ngamma\n", "rev-2")],
   )
   defer shown.terminal.destroy()
   defer shown.renderer.destroy()
@@ -265,7 +254,7 @@ test fn showing_the_tab_again_revalidates_what_it_shows() Void!Str {
 
 test fn a_file_that_changed_while_it_loaded_says_so_and_loads_whole_again() Void!Str {
   mut changed = download("alpha\n", "")
-  changed.Changed = true
+  changed.changed = true
   let shown = show(40, 5, [changed, download("beta\n", "rev-3")])
   defer shown.terminal.destroy()
   defer shown.renderer.destroy()
