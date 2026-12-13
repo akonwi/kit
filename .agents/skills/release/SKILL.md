@@ -35,33 +35,22 @@ default; run only the checks with no matching evidence.
 
 - **Evidence** is one passing run of one check, from CI or a local run on a
   clean tree (`git status --short` empty) at a known commit, with an isolated
-  `KIT_HOME`. Record each, and carry the records into the release report:
-  ```
-  <check> | <tested SHA> | pass | <run URL, or local + host> | <toolchain>
-  go test -race ./... | 1a2b3c4d… | pass | https://github.com/akonwi/kit/actions/runs/N (ubuntu-24.04, macos-latest) | Go from go.mod
-  xcodebuild test (apps/macos) | 1a2b3c4d… | pass | local, operator Mac | <xcodebuild -version>, <sw_vers -productVersion>
-  ```
-  A result recalled but not recorded is not evidence; run the check.
+  `KIT_HOME`. Record its check, tested SHA, result, source (run URL or local
+  host) and toolchain, and carry the records into the release report. A
+  result recalled but not recorded is not evidence; run the check.
 - **Match.** For each check, `git diff --name-only <tested> <candidate>` must
   change none of its inputs, and its toolchain must be the same. Inputs
   include code, tests, fixtures and testdata, dependency manifests and
   locks, and the scripts and workflows that build or run the check. When
-  unsure whether a path is an input, treat it as one.
-
-  | Check | Inputs |
-  |---|---|
-  | Go (gofmt, build, vet, test, `-race`) | the tree outside `apps/` (less the paths no check reads, below), plus `apps/macos/perf/`; `go version`, Bun 1.3.14 |
-  | `apps/cli` (Ard and bridges) | `apps/cli/` plus the Go inputs; `ard version` equal to `.github/actions/setup-ard` |
-  | actionlint | `.github/` |
-  | Mac tests and scripts (step 3) | `apps/macos/`, `apps/apple/`, `api/`, `internal/version/`, `internal/serverbundle/`, `internal/apphome/`, `apps/cli/ffi/cli/`, `assets/kit/`, `testdata/mermaid/`, `website/server.json`; `xcodebuild -version`, `sw_vers` |
-  | iPhone unit tests | `apps/ios/`, `apps/apple/`, `api/`; Xcode, simulator runtime and device |
-  | iPhone UI scripts | the unit-test inputs plus the Go and `apps/cli` inputs, since they run against a server built from the source |
-
-  No check reads `docs/releases/`, `docs/adrs/`, `.agents/skills/`, or
-  `website/` other than `website/server.json`, which `go test
-  ./internal/serverfeed/` and `test_server_feed.sh` read. A change to the
-  protocol (`api/`, `internal/version/`) or to `apps/apple/` is shared:
-  rerun every product's checks it reaches.
+  unsure whether a path is an input, treat it as one. Before deciding to
+  reuse or rerun, read
+  [references/validation-evidence.md](references/validation-evidence.md)
+  for each check's inputs, the record format and a worked example.
+  A change to the protocol (`api/`, `internal/version/`) or to
+  `apps/apple/` is shared: rerun every product's checks it reaches. A
+  notes-only promotion still changes `website/server.json` when a feed
+  commit offered the candidate, and `go test ./internal/serverfeed/` and
+  `test_server_feed.sh` read it.
 - **CI gotchas.** Tests run only on `pull_request` (`go-tests.yml`,
   `macos.yml`, `plugin-sdk.yml`); pushes to `main` run none, and most `main`
   commits land without a PR, so local runs are the usual source. Find runs
@@ -90,24 +79,6 @@ default; run only the checks with no matching evidence.
   digests; both feeds and their deploys; Homebrew; TestFlight upload and
   processing; and every authorization, approval, tag-target and `origin/main`
   check.
-
-Example (hypothetical). Promoting `v0.80.0-rc.1`, validated at C, with
-stable notes at N:
-```
-$ git diff --name-only C N
-docs/releases/v0.80.0.md     # read by no check
-website/server.json          # the candidate's feed commit
-```
-A notes-only promotion still carries the candidate's server feed commit,
-when it was offered there. Reuse C's
-Go, `apps/cli` and actionlint evidence; rerun `go test -count=1
-./internal/serverfeed/` and its `-race` run (and `test_server_feed.sh` for a
-Mac release at N). `KIT_RELEASE` already reads `0.80.0`. Then run everything
-under **Not reusable** for `v0.80.0`. If instead Kit for Mac `0.9.0` adds a
-`fix(apple): …` in `apps/apple/KitShared` after `0.9.0-beta.1`, the beta's Go
-and `apps/cli` evidence still holds, but the Mac step 3 checks, iPhone unit
-tests and the UI scripts for the flows it touches rerun; with a change to
-`api/` or `internal/version/`, everything does, after a protocol review.
 
 ## Go CLI release (`vX.Y.Z`)
 
@@ -339,9 +310,7 @@ you can run and check `kit version`, `kit --help`, and an interactive session.
 Fix problems forward and tag `rc.N+1`. To promote, tag `vX.Y.Z` on the tested
 commit (or on a later commit that only adds the stable notes) and follow the
 stable steps, including Homebrew. Step 3 reuses the candidate's evidence for
-unchanged inputs; a feed commit offering the candidate changes
-`website/server.json`
-(see the example in [Validation evidence](#validation-evidence)).
+unchanged inputs ([Validation evidence](#validation-evidence)).
 
 ## Native macOS app release (`macos-vX.Y.Z`)
 
