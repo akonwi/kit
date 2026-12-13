@@ -16,7 +16,6 @@ use go:kit/ffi/cli
 use go:kit/ffi/filedownload
 use go:kit/ffi/footer
 use go:kit/ffi/hostfilebridge
-use go:kit/ffi/promptcommand
 use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/attachments
@@ -27,6 +26,7 @@ use kit/tui/file_index
 use kit/tui/format
 use kit/tui/image_preview
 use kit/tui/mermaid/canvas
+use kit/tui/prompt_command
 use kit/tui/session_mentions
 use kit/tui/subagent_pane
 use kit/tui/subagents
@@ -3579,7 +3579,7 @@ impl Controller {
         self.start_bash(bash.expect("bash command"))
       } else if self.prompt_invocation(text).is_some() {
         let invocation = self.prompt_invocation(text).expect("prompt command")
-        self.submit_prompt_command(invocation.Name, invocation.Arguments, text)
+        self.submit_prompt_command(invocation.name, invocation.arguments, text)
       } else {
         match self.lifetime {
           lifetime => {
@@ -3737,17 +3737,21 @@ impl Controller {
   // The prompt command that composer text invokes: "/<name>" for a discovered
   // command, followed by optional arguments. Text recalled from history or
   // restored from the follow-up queue runs the command again.
-  fn prompt_invocation(text: Str) promptcommand::Invocation? {
-    let parsed = promptcommand::Parse(text)
-    mut discovered = false
-    for command in self.prompt_commands {
-      if command.Name == parsed.Name {
-        discovered = true
-      }
-    }
-    match parsed.OK and discovered {
-      true => Maybe::new(parsed),
-      false => Maybe::new<promptcommand::Invocation>(),
+  fn prompt_invocation(text: Str) prompt_command::Invocation? {
+    match prompt_command::parse(text) {
+      parsed => {
+        mut discovered = false
+        for command in self.prompt_commands {
+          if command.Name == parsed.name {
+            discovered = true
+          }
+        }
+        match discovered {
+          true => Maybe::new(parsed),
+          false => Maybe::new<prompt_command::Invocation>(),
+        }
+      },
+      _ => Maybe::new<prompt_command::Invocation>(),
     }
   }
 
@@ -5506,7 +5510,7 @@ test fn only_discovered_prompt_commands_are_run_from_composer_text() Void!Str {
   ]
   let invoked = fn(subject: &mut Controller, text: Str) Str {
     match subject.prompt_invocation(text) {
-      invocation => "{invocation.Name}|{invocation.Arguments}",
+      invocation => "{invocation.name}|{invocation.arguments}",
       _ => "",
     }
   }

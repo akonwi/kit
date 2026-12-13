@@ -1,0 +1,61 @@
+use ard/testing
+
+use go:strings
+use go:unicode
+
+// Composer text that may invoke a prompt command: "/<name>" followed by
+// optional arguments after whitespace. Whether the name is a discovered
+// command is for the caller to decide.
+struct Invocation {
+  name: Str,
+  // The text after the name and the whitespace that follows it, with its
+  // quotes and line breaks kept; the server parses it.
+  arguments: Str,
+}
+
+// The invocation text makes, or none when it doesn't start with "/<name>".
+fn parse(text: Str) Invocation? {
+  match strings::CutPrefix(text, "/") {
+    rest => {
+      let end = match strings::IndexFunc(rest, unicode::IsSpace) {
+        -1 => rest.size(),
+        found => found,
+      }
+      let name = rest.slice(0, end).or("")
+      match name.is_empty() {
+        true => Maybe::new<Invocation>(),
+        false => {
+          let arguments = strings::TrimLeftFunc(
+            rest.slice(end, rest.size()).or(""),
+            unicode::IsSpace,
+          )
+          Maybe::new(Invocation{name: name, arguments: arguments})
+        },
+      }
+    },
+    _ => Maybe::new<Invocation>(),
+  }
+}
+
+private fn parsed(text: Str) Str {
+  match parse(text) {
+    invocation => "{invocation.name}|{invocation.arguments}",
+    _ => "none",
+  }
+}
+
+test fn parse_reads_the_name_and_raw_arguments() Void!Str {
+  try testing::assert(parsed("/claude-fix 123 high") == "claude-fix|123 high", "a name and arguments")
+  try testing::assert(parsed("/claude-fix") == "claude-fix|", "a name alone")
+  try testing::assert(
+    parsed("/claude-fix\n\"auth module\" now") == "claude-fix|\"auth module\" now",
+    "arguments after a line break keep their quotes",
+  )
+  try testing::assert(
+    parsed("/claude-fix\u3000 next") == "claude-fix|next",
+    "any Unicode space ends the name",
+  )
+  try testing::assert(parsed("claude-fix 123") == "none", "an invocation starts with a slash")
+  try testing::assert(parsed("/ claude-fix") == "none", "the name follows the slash")
+  testing::assert(parsed("/") == "none", "a slash alone names nothing")
+}
