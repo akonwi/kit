@@ -121,6 +121,12 @@ channel and resolves `~/.kit` exactly as it always has; `--define channel=NAME`
 is the only thing that binds a build to an isolated
 `~/.local/state/kit/NAME/home` (ADR 0047).
 
+## Find fixtures
+
+`tui/textfind.ard` is the find matcher the Apple clients' `TextFind` agrees
+with. `test/find_fixtures_test.ard` checks it against the shared cases and
+rules in `testdata/find`; change a rule there and in both matchers together.
+
 ## Figure fixtures
 
 The figures in `tui/figure` are likewise the reference for the Apple clients'

@@ -4,13 +4,13 @@ use cooper/cui
 use cooper/event
 use cooper/keymap
 use cooper/ui
-use go:github.com/akonwi/kit/internal/textfind
+use kit/tui/textfind
 use kit/tui/theme
 use go:strings
 
 // Find in a File tab: the matches of a query in the texts the tab shows,
 // which is current, and the row under the pane's header that asks for them.
-// Matching is internal/textfind's, the reference every Kit client's find bar
+// Matching is tui/textfind's, the reference every Kit client's find bar
 // agrees with (testdata/find). The tab supplies its texts as pieces, a
 // source's lines or the texts a rendered Markdown file's blocks show, and no
 // match spans two. Ranges are byte offsets into a piece.
@@ -55,21 +55,21 @@ fn search(pieces: [Str], query: Str, match_case: Bool, whole_word: Bool) Found {
   // Joined by line feeds, which no query holds, pieces can't share a
   // match, and each edge is a word boundary as a piece's own edge is.
   let joined = strings::Join(pieces, "\n")
-  let result = textfind::Find(
+  let result = textfind::find(
     joined,
     query,
     textfind::Options{
-      MatchCase: match_case,
-      WholeWord: whole_word,
-      Limit: 0,
+      match_case: match_case,
+      whole_word: whole_word,
+      limit: 0,
     },
   )
   let matches = &mut List::new<Match>()
   mut piece = 0
   mut start = 0
   mut end = pieces.at(0).or("").size()
-  for range in result.Matches {
-    while range.Start > end and piece < pieces.size() - 1 {
+  for range in result.matches {
+    while range.start > end and piece < pieces.size() - 1 {
       start = end + 1
       piece =+ 1
       end = start + pieces.at(piece).or("").size()
@@ -77,12 +77,12 @@ fn search(pieces: [Str], query: Str, match_case: Bool, whole_word: Bool) Found {
     matches.push(
       Match{
         piece: piece,
-        start: range.Start - start,
-        end: range.End - start,
+        start: range.start - start,
+        end: range.end - start,
       },
     )
   }
-  Found{matches: matches.*, capped: result.Capped}
+  Found{matches: matches.*, capped: result.capped}
 }
 
 private fn before(hit: Match, position: Position) Bool {
@@ -291,7 +291,7 @@ impl State {
   fn count(searched_lines: Int) Str {
     match self.query == "" {
       true => "",
-      false => textfind::Label(self.current + 1, self.matches.size(), self.capped, searched_lines),
+      false => textfind::label(self.current + 1, self.matches.size(), self.capped, searched_lines),
     }
   }
 
@@ -301,7 +301,7 @@ impl State {
       true => "",
       false => {
         strings::Replace(
-          textfind::Label(self.current + 1, self.matches.size(), self.capped, 0),
+          textfind::label(self.current + 1, self.matches.size(), self.capped, 0),
           " of ",
           "/",
           1,

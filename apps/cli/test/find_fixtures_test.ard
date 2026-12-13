@@ -1,0 +1,132 @@
+use ard/testing
+
+use go:encoding/json
+use kit/tui/textfind
+use go:os
+use go:strings
+
+// The shared find cases in `testdata/find`, which every client's find
+// matcher agrees on. Each case's `marked` text holds its expected matches
+// between ⟦ and ⟧ and may mark an anchor with ‸; the markers' positions are
+// byte offsets into the text without them.
+
+let fixture = "../../testdata/find/cases.json"
+
+struct Case {
+  name: Str,
+  query: Str,
+  #json(name: "matchCase")
+  match_case: Bool,
+  #json(name: "wholeWord")
+  whole_word: Bool,
+  limit: Int,
+  capped: Bool,
+  current: Int?,
+  marked: Str,
+}
+
+struct Label {
+  current: Int,
+  total: Int,
+  capped: Bool,
+  #json(name: "searchedLines")
+  searched_lines: Int,
+  label: Str,
+}
+
+struct Fixture {
+  cases: [Case],
+  labels: [Label],
+}
+
+private fn load() Fixture!Str {
+  let data = try os::ReadFile(fixture) -> failure { Result::err("{fixture}: {failure.error()}") }
+  let cases = &mut Fixture{cases: [], labels: []}
+  match json::Unmarshal(data, cases) {
+    ok(_) => Result::ok(cases.*),
+    err(failure) => Result::err("{fixture}: {failure.error()}"),
+  }
+}
+
+// A case's text without its markers, the byte ranges between ⟦ and ⟧, and
+// the byte offset of ‸, or -1 without one.
+struct Unmarked {
+  text: Str,
+  ranges: [textfind::Range],
+  anchor: Int,
+}
+
+private fn unmark(marked: Str) Unmarked {
+  let text = &mut strings::Builder{}
+  let ranges = &mut List::new<textfind::Range>()
+  mut start = 0
+  mut anchor = -1
+  for character in marked.runes() {
+    match {
+      character == '⟦' => { start = text.Len() },
+      character == '⟧' => ranges.push(textfind::Range{start: start, end: text.Len()}),
+      character == '‸' => { anchor = text.Len() },
+      _ => {
+        let _ = text.WriteRune(Int32::from(character))
+      },
+    }
+  }
+  Unmarked{
+    text: text.String(),
+    ranges: ranges.*,
+    anchor: anchor,
+  }
+}
+
+private fn ranges_text(ranges: [textfind::Range]) Str {
+  let parts = &mut List::new<Str>()
+  for range in ranges {
+    parts.push("{range.start}..{range.end}")
+  }
+  "[{strings::Join(parts.*, " ")}]"
+}
+
+test fn find_agrees_with_the_shared_cases() Void!Str {
+  let cases = try load()
+  try testing::assert(cases.cases.size() > 0, "cases in {fixture}")
+  for case in cases.cases {
+    let unmarked = unmark(case.marked)
+    let found = textfind::find(
+      unmarked.text,
+      case.query,
+      textfind::Options{
+        match_case: case.match_case,
+        whole_word: case.whole_word,
+        limit: case.limit,
+      },
+    )
+    let got = ranges_text(found.matches)
+    let want = ranges_text(unmarked.ranges)
+    try testing::assert(got == want, "{case.name}: matches {got}, want {want}")
+    try testing::assert(
+      found.capped == case.capped,
+      "{case.name}: capped {found.capped}, want {case.capped}",
+    )
+    match case.current {
+      current => {
+        let following = textfind::following(found.matches, unmarked.anchor)
+        try testing::assert(following == current, "{case.name}: current {following}, want {current}")
+      },
+      _ => (),
+    }
+  }
+  testing::pass()
+}
+
+test fn label_agrees_with_the_shared_cases() Void!Str {
+  let cases = try load()
+  try testing::assert(cases.labels.size() > 0, "labels in {fixture}")
+  for want in cases.labels {
+    let got = textfind::label(want.current, want.total, want.capped, want.searched_lines)
+    try testing::assert(
+      got == want.label,
+      "label({want.current}, {want.total}, {want.capped}, {want.searched_lines}) = {got}, want {want.label}",
+    )
+  }
+  testing::pass()
+}

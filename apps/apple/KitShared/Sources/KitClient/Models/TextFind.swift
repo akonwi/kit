@@ -2,8 +2,9 @@ import Foundation
 
 /// Finds a plain-text query in a file's text the way every Kit client's find
 /// bar does. `testdata/find` at the repository root holds the rules and the
-/// cases each client's matcher agrees on; `internal/textfind` is the
-/// reference. Ranges are UTF-16 offsets, as `NSString` and TextKit count.
+/// cases each client's matcher agrees on; the terminal client's matcher,
+/// `apps/cli/tui/textfind.ard`, is the reference. Ranges are UTF-16
+/// offsets, as `NSString` and TextKit count.
 public enum TextFind {
     /// How many matches `find` counts unless told otherwise.
     public static let defaultLimit = 10_000

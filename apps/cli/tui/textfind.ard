@@ -1,0 +1,263 @@
+use ard/testing
+
+use go:strconv
+use go:strings
+use go:unicode
+use go:unicode/utf8
+
+// Finds a plain-text query in a file's text the way every Kit client's find
+// bar does. testdata/find at the repository root holds the rules and the
+// cases each client's matcher agrees on; this module is the reference for
+// them and the terminal client's matcher.
+
+// How many matches find counts when Options.limit is zero or less.
+let default_limit = 10000
+
+// The find bar's options.
+struct Options {
+  // Compare code points exactly instead of by simple case folding.
+  match_case: Bool,
+  // Keep only matches that don't join a word character on either side.
+  whole_word: Bool,
+  // How many matches to count; zero or less means default_limit.
+  limit: Int,
+}
+
+// A match's half-open byte range in the searched text.
+struct Range {
+  start: Int,
+  end: Int,
+}
+
+// What find found: matches in text order that never overlap, and whether
+// another match exists past the limit.
+struct Found {
+  matches: [Range],
+  capped: Bool,
+}
+
+// The matches of query in text, scanning left to right. An empty query, or
+// one with a line feed or carriage return, matches nothing.
+fn find(text: Str, query: Str, options: Options) Found {
+  match query.is_empty() or strings::ContainsAny(query, "\n\r") {
+    true => Found{matches: [], capped: false},
+    false => {
+      let limit = match options.limit > 0 {
+        true => options.limit,
+        false => default_limit,
+      }
+      let needle = &mut List::new<Int32>()
+      for point in query.runes() {
+        needle.push(fold(Int32::from(point), options.match_case))
+      }
+      let first = needle.at(0).or(Int32::from(0))
+      let matches = &mut List::new<Range>()
+      mut capped = false
+      mut start = 0
+      while start < text.size() and not capped {
+        let point, width = decode(text, start)
+        mut end = -1
+        if fold(point, options.match_case) == first {
+          end = match_end(text, start + width, needle.*, options.match_case)
+        }
+        let kept = match options.whole_word {
+          true => end >= 0 and whole_word(text, start, end),
+          false => end >= 0,
+        }
+        match kept {
+          false => { start = start + width },
+          true => {
+            match matches.size() == limit {
+              true => { capped = true },
+              false => {
+                matches.push(Range{start: start, end: end})
+                start = end
+              },
+            }
+          },
+        }
+      }
+      Found{matches: matches.*, capped: capped}
+    },
+  }
+}
+
+// The code point at offset and its width in bytes. Invalid UTF-8 reads as
+// U+FFFD one byte at a time, as Go decodes it.
+private fn decode(text: Str, offset: Int) (Int32, Int) {
+  utf8::DecodeRuneInString(text.slice(offset, text.size()).or(""))
+}
+
+// The code point that ends at offset.
+private fn decode_last(text: Str, offset: Int) Int32 {
+  let point, _ = utf8::DecodeLastRuneInString(text.slice(0, offset).or(""))
+  point
+}
+
+// Where the rest of needle, after its first code point, ends when text
+// continues with it at offset, or -1 when it doesn't.
+private fn match_end(text: Str, offset: Int, needle: [Int32], match_case: Bool) Int {
+  mut end = offset
+  mut index = 1
+  while index < needle.size() and end >= 0 {
+    match end < text.size() {
+      false => { end = -1 },
+      true => {
+        let point, width = decode(text, end)
+        match fold(point, match_case) == needle.at(index).or(Int32::from(0)) {
+          true => {
+            end = end + width
+            index = index + 1
+          },
+          false => { end = -1 },
+        }
+      },
+    }
+  }
+  end
+}
+
+private fn fold(point: Int32, match_case: Bool) Int32 {
+  match match_case {
+    true => point,
+    false => simple_fold(point),
+  }
+}
+
+// One member of point's simple case folding orbit, the same member for
+// every code point in the orbit.
+private fn simple_fold(point: Int32) Int32 {
+  match {
+    point >= Int32::from('a') and point <= Int32::from('z') => {
+      point - Int32::from('a') + Int32::from('A')
+    },
+    point < Int32::from('\u0080') => point,
+    _ => {
+      mut least = point
+      mut next = unicode::SimpleFold(point)
+      while next != point {
+        if next < least {
+          least = next
+        }
+        next = unicode::SimpleFold(next)
+      }
+      least
+    },
+  }
+}
+
+// Whether the bytes from start up to end join no word character before or
+// after them.
+private fn whole_word(text: Str, start: Int, end: Int) Bool {
+  let before = start == 0 or not joins(decode_last(text, start), first_point(text, start))
+  let after = end == text.size() or not joins(decode_last(text, end), first_point(text, end))
+  before and after
+}
+
+private fn first_point(text: Str, offset: Int) Int32 {
+  let point, _ = decode(text, offset)
+  point
+}
+
+// Whether two adjacent code points belong to one word.
+private fn joins(first: Int32, second: Int32) Bool {
+  let separate = own_word(first) or own_word(second)
+  word_character(first) and word_character(second) and (not separate)
+}
+
+private fn word_character(point: Int32) Bool {
+  point == Int32::from('_') or unicode::IsLetter(point) or unicode::IsMark(point) or unicode::Is(unicode::Nd, point)
+}
+
+// Whether point is an ideograph or kana, each a word of its own.
+private fn own_word(point: Int32) Bool {
+  // Kana are U+3040–U+30FF, U+31F0–U+31FF, and U+FF66–U+FF9F.
+  let kana = between(point, 12352, 12543) or between(point, 12784, 12799) or between(point, 65382, 65439)
+  kana or unicode::Is(unicode::Ideographic, point)
+}
+
+private fn between(point: Int32, low: Int, high: Int) Bool {
+  point >= Int32::fit(low) and point <= Int32::fit(high)
+}
+
+// The index of the first match that starts at or after offset, the first
+// match when none does, or -1 when there are none.
+fn following(matches: [Range], offset: Int) Int {
+  mut low = 0
+  mut high = matches.size()
+  while low < high {
+    let middle = (low + high) / 2
+    match matches.at(middle).or(Range{start: 0, end: 0}).start >= offset {
+      true => { high = middle },
+      false => { low = middle + 1 },
+    }
+  }
+  match {
+    matches.size() == 0 => -1,
+    low == matches.size() => 0,
+    _ => low,
+  }
+}
+
+// The count a find bar shows: current is the one-based index of the current
+// match, total the matches counted, capped whether more exist, and
+// searched_lines the lines a cut-short file arrived with, or 0 when the
+// whole file arrived.
+fn label(current: Int, total: Int, capped: Bool, searched_lines: Int) Str {
+  mut text = "No matches"
+  if total > 0 {
+    text = "{grouped(current)} of {grouped(total)}"
+    if capped {
+      text = text + "+"
+    }
+  }
+  if searched_lines > 0 {
+    text = text + " in the first {grouped(searched_lines)} lines"
+  }
+  text
+}
+
+// n with commas between groups of three digits.
+private fn grouped(n: Int) Str {
+  let digits = strconv::Itoa(n)
+  let size = digits.size()
+  mut text = ""
+  mut index = 0
+  while index < size {
+    if index > 0 and (size - index) % 3 == 0 {
+      text = text + ","
+    }
+    text = text + digits.slice(index, index + 1).or("")
+    index = index + 1
+  }
+  text
+}
+
+test fn find_counts_ten_thousand_matches_by_default() Void!Str {
+  let exactly = strings::Repeat("ab ", default_limit)
+  let options = Options{
+    match_case: false,
+    whole_word: false,
+    limit: 0,
+  }
+  let found = find(exactly, "ab", options)
+  try testing::assert(found.matches.size() == default_limit, "{found.matches.size()} matches")
+  try testing::assert(not found.capped, "exactly the limit is not capped")
+  let last = found.matches.at(default_limit - 1).or(Range{start: 0, end: 0})
+  let start = 3 * (default_limit - 1)
+  try testing::assert(
+    last.start == start and last.end == start + 2,
+    "the last match is {last.start}..{last.end}",
+  )
+  let over = find(exactly + "ab", "ab", options)
+  try testing::assert(
+    over.matches.size() == default_limit,
+    "{over.matches.size()} matches past the limit",
+  )
+  try testing::assert(over.capped, "a match past the limit caps the result")
+  testing::pass()
+}
+
+test fn following_without_matches_is_none() Void!Str {
+  testing::assert(following([], 0) == -1, "no match follows")
+}
