@@ -38,9 +38,11 @@ OpenAPI document are generated from Go types.
 
 The command line of `kit` is Ard in `apps/cli`:
 
-- `main.ard` parses the command line, prints help and usage errors, and maps
-  results to exit codes. Commands, flags, help text, output, and exit codes
-  stay as they are; changing one is a compatibility decision of its own.
+- Ard builds the command tree with Cobra, as the Go command line does: Ard
+  closures are the commands' run functions, and Cobra parses arguments and
+  flags and prints help and usage errors. `main.ard` maps results to exit
+  codes. Commands, flags, help text, output, and exit codes stay as they
+  are; changing one is a compatibility decision of its own.
 - Headless commands, interactive setup, server selection, pairing, login,
   and updates are Ard modules.
 - The daemon role remains one call into the Go server. Ard owns the process
@@ -51,9 +53,8 @@ The command line of `kit` is Ard in `apps/cli`:
 - The server, sessions, persistence, plugins, the agent runtime (`droids`),
   and the public client and contract (`api`) remain Go, as ADR 0035 decides.
 - Ard calls Kit's Go packages and the Go standard library directly. Bridges
-  under `apps/cli/ffi` exist only for calls Ard interop does not express:
-  callback-shaped interfaces implemented in Ard, promoted fields, and
-  pointers to interfaces.
+  under `apps/cli/ffi` exist only for calls Ard interop does not express,
+  such as promoted fields, pointers to interfaces, and pointers to pointers.
 - A package under `internal/` moves to Ard only after every importer of it is
   Ard. Shared fixtures under `testdata/` stay the reference that other
   clients follow, and the Ard implementation's tests read them.
@@ -62,15 +63,15 @@ The command line of `kit` is Ard in `apps/cli`:
 
 Before a command moves, its help, usage errors, output, and exit codes are
 recorded as fixtures run against the Go implementation, and the Ard
-implementation must produce the same bytes. Cobra is removed when no command
-uses it.
+implementation must produce the same bytes. When a command moves, its
+recorded cases move to the Ard tests unchanged.
 
 ## Consequences
 
 - The command line is tested with `ard test`. Go tests of code that moves are
   replaced by Ard tests and fixtures, not kept beside it.
-- `apps/cli/go.mod` keeps the Go dependencies Ard code imports. Removing
-  Cobra removes a dependency.
+- `apps/cli/go.mod` keeps the Go dependencies Ard code imports, including
+  Cobra.
 - Ard's prefix `not` negates the whole expression to its right, unlike Go's
   `!`. Code moved from Go writes `not` last in a condition or names the
   negated value.
