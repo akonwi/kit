@@ -10,7 +10,6 @@ use cooper/ui
 use go:errors
 use kit/cancellation
 use go:kit/ffi/cli
-use go:kit/ffi/settingsbridge
 use kit/tui/controls
 use kit/tui/modal
 use kit/tui/palette
@@ -64,16 +63,16 @@ fn services(options: cli::TUIOptions) Services {
       }
     },
     set_default_model: fn(ctx: context::Context, model: Str) protocol::ServerSettings!Error {
-      settingsbridge::SetDefaultModel(ctx, client, model)
+      client.UpdateServerSettings(ctx, default_model_update(model))
     },
     set_compaction_model: fn(ctx: context::Context, model: Str) protocol::ServerSettings!Error {
-      settingsbridge::SetCompactionModel(ctx, client, model)
+      client.UpdateServerSettings(ctx, compaction_model_update(model))
     },
     set_prompt_cache: fn(ctx: context::Context, retention: Str) protocol::ServerSettings!Error {
-      settingsbridge::SetPromptCacheRetention(ctx, client, retention)
+      client.UpdateServerSettings(ctx, prompt_cache_update(retention))
     },
     set_claude_commands: fn(ctx: context::Context, enabled: Bool) protocol::ServerSettings!Error {
-      settingsbridge::SetReadClaudeConfigs(ctx, client, enabled)
+      client.UpdateServerSettings(ctx, claude_configs_update(enabled))
     },
     save_diff_layout: fn(layout: Str) Void!Error {
       match unsafe::is_nil(preferences) {
@@ -94,6 +93,36 @@ fn services(options: cli::TUIOptions) Services {
       }
     },
   }
+}
+
+// The server's settings change one at a time: each update carries only the
+// field it changes, and the server keeps the others.
+
+// Sets the model for new sessions that name none; empty lets the server
+// choose.
+fn default_model_update(model: Str) protocol::UpdateServerSettingsInput {
+  mut value = model
+  protocol::UpdateServerSettingsInput{DefaultModel: &mut value}
+}
+
+// Sets the model that summarizes context; empty uses each session's own
+// model.
+fn compaction_model_update(model: Str) protocol::UpdateServerSettingsInput {
+  mut value = model
+  protocol::UpdateServerSettingsInput{CompactionModel: &mut value}
+}
+
+// Sets how long providers keep prompt caches: "short" or "long".
+fn prompt_cache_update(retention: Str) protocol::UpdateServerSettingsInput {
+  mut value = protocol::PromptCacheRetention(retention)
+  protocol::UpdateServerSettingsInput{PromptCacheRetention: &mut value}
+}
+
+// Sets whether sessions discover Claude Code configuration, such as a
+// project's .claude/commands.
+fn claude_configs_update(enabled: Bool) protocol::UpdateServerSettingsInput {
+  mut value = enabled
+  protocol::UpdateServerSettingsInput{ReadClaudeConfigs: &mut value}
 }
 
 // layout_name is the saved name of a diff layout.

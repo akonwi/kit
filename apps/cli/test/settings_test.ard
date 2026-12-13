@@ -8,6 +8,7 @@ use cooper/event
 use cooper/keymap
 use cooper/testing as headless
 use cooper/ui
+use go:encoding/json
 use go:errors
 use kit/cancellation
 use kit/tui/settings
@@ -638,4 +639,22 @@ test fn in_rex_a_toggle_chooses_whether_views_open_in_panes() Void!Str {
     saves(fake) == "workspace panes tabs, workspace panes rex",
     "saves: {saves(fake)}",
   )
+}
+
+private fn wire(input: protocol::UpdateServerSettingsInput) Str {
+  match json::Marshal(input) {
+    ok(encoded) => Str::from(encoded),
+    err(failure) => "error: {failure.error()}",
+  }
+}
+
+test fn each_settings_update_carries_only_its_field() Void!Str {
+  let model = wire(settings::default_model_update("anthropic/claude-sonnet-4-6"))
+  try testing::assert(model == `{{"defaultModel":"anthropic/claude-sonnet-4-6"}}`, model)
+  let compaction = wire(settings::compaction_model_update(""))
+  try testing::assert(compaction == `{{"compactionModel":""}}`, compaction)
+  let cache = wire(settings::prompt_cache_update("long"))
+  try testing::assert(cache == `{{"promptCacheRetention":"long"}}`, cache)
+  let claude = wire(settings::claude_configs_update(false))
+  testing::assert(claude == `{{"readClaudeConfigs":false}}`, claude)
 }

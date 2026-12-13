@@ -11,7 +11,7 @@ and prepares the terminal client's options (`Environment.Prepare`), while
 session picker (`tui::pick_session`) and then the terminal client
 (`tui::run`). `cancellation.ard` wraps Go contexts for cancellation and
 timeouts. Go calls that Ard interop doesn't express use small bridges under
-`ffi/`, such as `ffi/settingsbridge`.
+`ffi/`.
 
 Releases build `kit` from this entry point (`.github/workflows/release.yml`).
 The terminal client is written in Ard with Cooper (`tui.ard`, `tui/`).
