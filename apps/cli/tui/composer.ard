@@ -2,11 +2,11 @@ use cooper/cui
 use cooper/event
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/mention
 use kit/tui/after_commit
 use kit/tui/attachments
 use kit/tui/file_index
 use kit/tui/inline_picker
+use kit/tui/mention
 use kit/tui/session_mentions
 use kit/tui/theme
 use go:strings
@@ -264,7 +264,7 @@ private fn new(props: &mut Props) &mut Composer {
     bash_more: false,
     bash_before: Int64::from(0),
     bash_pages: 0,
-    mention: mention::State{},
+    mention: mention::closed(),
     mention_kind: Mention::file,
     mention_matches: [],
     mention_selection: "",
@@ -543,7 +543,7 @@ impl Composer {
   // `@`. Returns whether the picker moved.
   private fn mut settle_anchor() Bool {
     let point = match {
-      self.mention.Open => self.editor.cell(self.mention.Anchor - bash_prefix(self.draft).size()),
+      self.mention.open => self.editor.cell(self.mention.anchor - bash_prefix(self.draft).size()),
       self.history_kind == Recall::commands => self.editor.caret(),
       _ => Maybe::new<ui::Point>(),
     }
@@ -827,21 +827,21 @@ impl Composer {
       false => self.close_mention(),
       true => {
         let pasted = not self.typing
-        match self.mention.Open {
+        match self.mention.open {
           true => {
-            self.mention = mention::Observe(
+            self.mention = mention::observe(
               self.mention,
               previous,
               value,
               pasted,
               trigger(self.mention_kind),
-            ).State
+            ).state
           },
           false => {
             for kind in [Mention::file, Mention::session] {
-              let observed = mention::Observe(self.mention, previous, value, pasted, trigger(kind))
-              if observed.Opened and not self.mention.Open {
-                self.mention = observed.State
+              let observed = mention::observe(self.mention, previous, value, pasted, trigger(kind))
+              if observed.opened and not self.mention.open {
+                self.mention = observed.state
                 self.mention_kind = kind
                 self.mention_selection = ""
                 self.mention_query = ""
@@ -884,16 +884,16 @@ impl Composer {
   // changed, and keeps the selection while it matches, else selects the best
   // match.
   private fn mut refresh_mention() {
-    match self.mention.Open {
+    match self.mention.open {
       false => {
         self.mention_matches = []
         self.mention_selection = ""
       },
       true => {
         let generation = self.mention_source_generation()
-        if self.mention_query != self.mention.Query or self.mention_generation != generation {
-          self.mention_matches = inline_picker::rank(self.mention_catalog(), self.mention.Query)
-          self.mention_query = self.mention.Query
+        if self.mention_query != self.mention.query or self.mention_generation != generation {
+          self.mention_matches = inline_picker::rank(self.mention_catalog(), self.mention.query)
+          self.mention_query = self.mention.query
           self.mention_generation = generation
         }
         if not inline_picker::contains(self.mention_matches, self.mention_selection) {
@@ -907,31 +907,33 @@ impl Composer {
   }
 
   private fn mut close_mention() {
-    self.mention = mention::State{}
+    self.mention = mention::closed()
     self.refresh_mention()
   }
 
   // Replaces the mention with `@path ` or `#[session:<id>] ` and places the
   // caret after it, from Enter or a click.
   private fn mut choose_mention(key: Str) {
-    if self.mention.Open and inline_picker::contains(self.mention_matches, key) {
+    if self.mention.open and inline_picker::contains(self.mention_matches, key) {
       let token = match self.mention_kind {
         Mention::file => "@{key} ",
         Mention::session => "#[session:{key}] ",
       }
-      let inserted = mention::Insert(self.mention, self.draft, token)
-      if inserted.OK {
-        self.close_mention()
-        self.change(inserted.Text)
-        match self.context {
-          context => {
-            let _ = self.editor.set_cursor(
-              context,
-              inserted.Cursor - bash_prefix(self.draft).size(),
-            )
-          },
-          _ => (),
-        }
+      match mention::insert(self.mention, self.draft, token) {
+        inserted => {
+          self.close_mention()
+          self.change(inserted.text)
+          match self.context {
+            context => {
+              let _ = self.editor.set_cursor(
+                context,
+                inserted.cursor - bash_prefix(self.draft).size(),
+              )
+            },
+            _ => (),
+          }
+        },
+        _ => (),
       }
     }
   }
@@ -1139,7 +1141,7 @@ impl cui::Component for Composer {
         keymap::binding(keymap::key("backspace"), erase.with(), keymap::Trigger::press_or_repeat),
       )
     }
-    if self.mention.Open {
+    if self.mention.open {
       // The mention's picker takes the keys it navigates by; typing still
       // edits its query. Enter with no match does nothing.
       bindings.push(
@@ -1297,7 +1299,7 @@ impl cui::Component for Composer {
         ),
       )
     }
-    if self.mention.Open {
+    if self.mention.open {
       children.push(self.mention_picker())
     }
     // Pickers are positioned against this box; message history rests on its

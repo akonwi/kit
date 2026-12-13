@@ -1,0 +1,234 @@
+use ard/testing
+
+use go:unicode
+use go:unicode/utf8
+
+// Tracks an inline mention, such as `@path`, while the composer is edited.
+// Offsets are UTF-8 byte offsets into the draft, as the composer's cursor is.
+
+// An open or closed mention: anchor is the trigger's offset and query_end
+// the end of the query typed after it.
+struct State {
+  open: Bool,
+  anchor: Int,
+  query_end: Int,
+  query: Str,
+}
+
+// The mention after an edit, and whether that edit opened it.
+struct Observed {
+  state: State,
+  opened: Bool,
+}
+
+// A draft with a mention replaced by its token, and the cursor after it.
+struct Inserted {
+  text: Str,
+  cursor: Int,
+}
+
+// No mention.
+fn closed() State {
+  State{
+    open: false,
+    anchor: 0,
+    query_end: 0,
+    query: "",
+  }
+}
+
+private fn ended() Observed {
+  Observed{state: closed(), opened: false}
+}
+
+// Follows one contiguous edit from previous to next. A mention opens when the
+// trigger is typed at the start of the draft or after whitespace, and its
+// query follows edits at its end. A paste, an edit elsewhere, whitespace or
+// another trigger in the query, or removing the trigger closes it.
+fn observe(state: State, previous: Str, next: Str, pasted: Bool, trigger: Str) Observed {
+  let start, old_end, new_end = changed_range(previous, next)
+  match {
+    trigger.size() != 1 => ended(),
+    state.open => follow(state, next, pasted, trigger, start, old_end, new_end),
+    pasted or new_end - start != 1 => ended(),
+    next.slice(start, start + 1).or("") != trigger => ended(),
+    start > 0 and not after_space(next, start) => ended(),
+    _ => {
+      Observed{
+        state: State{
+          open: true,
+          anchor: start,
+          query_end: new_end,
+          query: "",
+        },
+        opened: true,
+      }
+    },
+  }
+}
+
+// Whether the code point before offset is whitespace.
+private fn after_space(text: Str, offset: Int) Bool {
+  let point, _ = utf8::DecodeLastRuneInString(text.slice(0, offset).or(""))
+  unicode::IsSpace(point)
+}
+
+private fn follow(
+  state: State,
+  next: Str,
+  pasted: Bool,
+  trigger: Str,
+  start: Int,
+  old_end: Int,
+  new_end: Int,
+) Observed {
+  let query_end = state.query_end + new_end - old_end
+  match {
+    pasted or start < state.anchor or old_end != state.query_end => ended(),
+    query_end <= state.anchor or query_end > next.size() => ended(),
+    next.slice(state.anchor, state.anchor + 1).or("") != trigger => ended(),
+    _ => {
+      let query = next.slice(state.anchor + 1, query_end).or("")
+      match ends_mention(query, trigger) {
+        true => ended(),
+        false => {
+          Observed{
+            state: State{
+              open: true,
+              anchor: state.anchor,
+              query_end: query_end,
+              query: query,
+            },
+            opened: false,
+          }
+        },
+      }
+    },
+  }
+}
+
+// Whether query holds whitespace or the trigger, either of which ends a
+// mention.
+private fn ends_mention(query: Str, trigger: Str) Bool {
+  let mark = trigger.runes().at(0).or(' ')
+  mut found = false
+  for character in query.runes() {
+    if character == mark or unicode::IsSpace(Int32::from(character)) {
+      found = true
+    }
+  }
+  found
+}
+
+// Replaces the open mention's trigger and query in text with token, with
+// the cursor after it, or none when no mention is open in text.
+fn insert(state: State, text: Str, token: Str) Inserted? {
+  match state.open and state.anchor >= 0 and state.query_end <= text.size() and state.anchor < state.query_end {
+    true => {
+      let before = text.slice(0, state.anchor).or("")
+      let after = text.slice(state.query_end, text.size()).or("")
+      Maybe::new(Inserted{text: before + token + after, cursor: state.anchor + token.size()})
+    },
+    false => Maybe::new<Inserted>(),
+  }
+}
+
+// Where previous and next differ: the shared prefix's length and the end of
+// the differing span in each.
+fn changed_range(previous: Str, next: Str) (Int, Int, Int) {
+  let old = previous.bytes()
+  let new = next.bytes()
+  mut start = 0
+  while same_byte(old, start, new, start) {
+    start = start + 1
+  }
+  mut old_end = old.size()
+  mut new_end = new.size()
+  while old_end > start and new_end > start and same_byte(old, old_end - 1, new, new_end - 1) {
+    old_end = old_end - 1
+    new_end = new_end - 1
+  }
+  (start, old_end, new_end)
+}
+
+// Whether both texts have a byte at their offsets and it is the same.
+private fn same_byte(first: [Byte], first_offset: Int, second: [Byte], second_offset: Int) Bool {
+  match first.at(first_offset) {
+    left => {
+      match second.at(second_offset) {
+        right => left == right,
+        _ => false,
+      }
+    },
+    _ => false,
+  }
+}
+
+private fn observed_text(observed: Observed) Str {
+  "{observed.opened}|{observed.state.open}|{observed.state.query}"
+}
+
+test fn observe_opens_tracks_and_closes_a_mention() Void!Str {
+  let opened = observe(closed(), "", "@", false, "@")
+  try testing::assert(observed_text(opened) == "true|true|", "opens at the start")
+  try testing::assert(
+    observed_text(observe(closed(), "see ", "see @", false, "@")) == "true|true|",
+    "opens after a space",
+  )
+  try testing::assert(
+    observed_text(observe(closed(), "see\n", "see\n@", false, "@")) == "true|true|",
+    "opens after a line break",
+  )
+  try testing::assert(
+    observed_text(observe(closed(), "mail", "mail@", false, "@")) == "false|false|",
+    "doesn't open inside a word",
+  )
+  try testing::assert(
+    observed_text(observe(closed(), "", "@", true, "@")) == "false|false|",
+    "doesn't open from a paste",
+  )
+  let follow = fn(next: Str) Str {
+    observed_text(observe(opened.state, "@", next, false, "@"))
+  }
+  try testing::assert(follow("@src") == "false|true|src", "tracks the query")
+  try testing::assert(follow("@src ") == "false|false|", "closes on whitespace")
+  try testing::assert(follow("@s@") == "false|false|", "closes on another trigger")
+  try testing::assert(follow("") == "false|false|", "closes when the trigger is removed")
+  try testing::assert(follow("x@") == "false|false|", "closes on an edit before it")
+  testing::assert(
+    not observe(opened.state, "@", "@src", true, "@").state.open,
+    "a paste into an open mention closes it",
+  )
+}
+
+test fn insert_replaces_the_trigger_and_query() Void!Str {
+  mut state = observe(closed(), "say ", "say @", false, "@").state
+  state = observe(state, "say @", "say @tui", false, "@").state
+  let token = "@internal/tui/shell.go "
+  match insert(state, "say @tui please", token) {
+    inserted => {
+      try testing::assert(inserted.text == "say @internal/tui/shell.go  please", inserted.text)
+      try testing::assert(inserted.cursor == "say ".size() + token.size(), "the cursor follows the token")
+    },
+    _ => try testing::fail("an open mention inserts"),
+  }
+  testing::assert(insert(closed(), "text", "@x ").is_none(), "a closed mention inserts nothing")
+}
+
+test fn changed_range_finds_the_edited_span() Void!Str {
+  let cases: [(Str, Str, Int, Int, Int)] = [
+    ("abc", "abXc", 2, 2, 3),
+    ("abc", "ac", 1, 2, 1),
+    ("abc", "aXc", 1, 2, 2),
+    ("same", "same", 4, 4, 4),
+  ]
+  for case in cases {
+    let previous, next, start, old_end, new_end = case
+    let got_start, got_old, got_new = changed_range(previous, next)
+    try testing::assert(
+      got_start == start and got_old == old_end and got_new == new_end,
+      "changed_range({previous}, {next}) = {got_start}, {got_old}, {got_new}",
+    )
+  }
+  testing::pass()
+}
