@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. Amends the command-line and Go-bridge parts of
+Accepted. Amends the command-line and Go-bridge parts of
 [ADR 0035](0035-build-the-terminal-client-with-ard-and-cooper.md). The server
 decision of ADR 0035 is unchanged.
 
