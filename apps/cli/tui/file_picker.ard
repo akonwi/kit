@@ -2,8 +2,8 @@ use ard/testing
 
 use cooper/cui
 use cooper/keymap
-use go:kit/ffi/hostfilebridge
 use kit/tui/file_index
+use kit/tui/host_file
 use kit/tui/palette
 use kit/tui/theme
 use go:strings
@@ -61,7 +61,7 @@ fn view(props: Props) cui::View {
 // The indexed files; directories, which end in "/", are left out. A query
 // that is a path offers only that path.
 fn catalog(index: file_index::Index, query: Str) [palette::Item] {
-  match hostfilebridge::IsPath(query) {
+  match host_file::is_path(query) {
     true => [path_item(query)],
     false => indexed(index),
   }
@@ -69,7 +69,7 @@ fn catalog(index: file_index::Index, query: Str) [palette::Item] {
 
 // The row a typed path offers, which also matches the query as typed.
 private fn path_item(query: Str) palette::Item {
-  let typed = hostfilebridge::Typed(query)
+  let typed = host_file::typed(query)
   palette::Item{
     key: "{path_key}{typed}",
     label: typed,

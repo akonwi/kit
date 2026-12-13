@@ -8,10 +8,10 @@ use cooper/testing as headless
 use cooper/ui
 use go:kit/ffi/attachmentbridge
 use go:kit/ffi/filedownload
-use go:kit/ffi/hostfilebridge
 use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/file_pane
+use kit/tui/host_file
 use kit/tui/theme
 use kit/tui/workspace
 use go:strings
@@ -590,7 +590,7 @@ fn show_host(
   width: Int,
   height: Int,
   file_path: Str,
-  read: fn(Str, Int, Int, Str) hostfilebridge::File!Error,
+  read: fn(Str, Int, Int, Str) host_file::File!Error,
 ) Shown {
   let terminal = headless::new(width, height)
   let tabs = workspace::tabs()
@@ -635,16 +635,16 @@ test fn a_host_file_without_a_revision_shows_its_text_without_annotations() Void
     48,
     6,
     "/etc/hosts",
-    fn(file_path: Str, width: Int, height: Int, held: Str) hostfilebridge::File!Error {
+    fn(file_path: Str, width: Int, height: Int, held: Str) host_file::File!Error {
       let content = "127.0.0.1 localhost\n::1 localhost\n"
       Result::ok(
-        hostfilebridge::File{
-          Text: filedownload::File{
+        host_file::text_file(
+          filedownload::File{
             Path: file_path,
             Content: content,
             Size: Int64::from(content.size()),
           },
-        },
+        ),
       )
     },
   )
@@ -670,7 +670,7 @@ test fn a_host_image_fills_the_pane_keeping_its_proportions() Void!Str {
     48,
     8,
     "/Users/me/shot.png",
-    fn(file_path: Str, width: Int, height: Int, held: Str) hostfilebridge::File!Error {
+    fn(file_path: Str, width: Int, height: Int, held: Str) host_file::File!Error {
       let pixels = &mut List::new<Byte>()
       for index in 1..32 {
         pixels.push(Byte::from(255))
@@ -679,17 +679,20 @@ test fn a_host_image_fills_the_pane_keeping_its_proportions() Void!Str {
         pixels.push(Byte::from(255))
       }
       Result::ok(
-        hostfilebridge::File{
-          Text: filedownload::File{Path: file_path, Size: Int64::from(2048)},
-          Image: true,
-          MediaType: "image/png",
-          Width: 800,
-          Height: 400,
-          Pixels: attachmentbridge::Pixels{
+        host_file::File{
+          text: filedownload::File{Path: file_path, Size: Int64::from(2048)},
+          image: true,
+          media_type: "image/png",
+          width: 800,
+          height: 400,
+          pixels: attachmentbridge::Pixels{
             Width: 8,
             Height: 4,
             RGBA: pixels.*,
           },
+          revision: "",
+          unchanged: false,
+          changed: false,
         },
       )
     },
@@ -724,7 +727,7 @@ test fn a_host_file_that_cannot_be_shown_says_why() Void!Str {
     64,
     5,
     "/bin/ls",
-    fn(file_path: Str, width: Int, height: Int, held: Str) hostfilebridge::File!Error {
+    fn(file_path: Str, width: Int, height: Int, held: Str) host_file::File!Error {
       Result::err(Error::new("context canceled"))
     },
   )
@@ -837,16 +840,16 @@ test fn a_host_markdown_file_shows_rendered() Void!Str {
     48,
     6,
     "/srv/docs/guide.md",
-    fn(file_path: Str, width: Int, height: Int, held: Str) hostfilebridge::File!Error {
+    fn(file_path: Str, width: Int, height: Int, held: Str) host_file::File!Error {
       let content = "## Guide\n\n> Read me.\n"
       Result::ok(
-        hostfilebridge::File{
-          Text: filedownload::File{
+        host_file::text_file(
+          filedownload::File{
             Path: file_path,
             Content: content,
             Size: Int64::from(content.size()),
           },
-        },
+        ),
       )
     },
   )
@@ -1679,17 +1682,16 @@ fn annotated_host(
         tab: tabs.current().expect("the host file tab"),
         stale: false,
         shown: true,
-        read_host: Maybe::new(fn(read_path: Str, width: Int, height: Int, held: Str) hostfilebridge::File!Error {
+        read_host: Maybe::new(fn(read_path: Str, width: Int, height: Int, held: Str) host_file::File!Error {
           Result::ok(
-            hostfilebridge::File{
-              Text: filedownload::File{
+            host_file::text_file(
+              filedownload::File{
                 Path: read_path,
                 Revision: "hostfile-1",
                 Content: content,
                 Size: Int64::from(content.size()),
               },
-              Revision: "hostfile-1",
-            },
+            ),
           )
         }),
         annotations: notes,

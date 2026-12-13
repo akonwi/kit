@@ -14,9 +14,7 @@ use cooper/testing as headless
 use cooper/ui
 use go:github.com/akonwi/kit/internal/theme as kittheme
 use kit/cancellation
-use go:kit/ffi/authbridge
 use go:kit/ffi/cli
-use go:kit/ffi/hostfilebridge
 use go:kit/ffi/sessionbridge
 use go:kit/ffi/toolpresentation
 use go:kit/ffi/updatebridge
@@ -36,10 +34,12 @@ use kit/tui/diagram_notes
 use kit/tui/diff_pane
 use kit/tui/file_pane
 use kit/tui/file_picker
+use kit/tui/host_file
 use kit/tui/image_gallery
 use kit/tui/image_preview
 use kit/tui/interaction_dock
 use kit/tui/layout
+use go:kit/ffi/authbridge
 use kit/tui/mcp
 use kit/tui/mermaid
 use kit/tui/mermaid/annotation
@@ -2953,10 +2953,10 @@ impl Shell {
   // tab and annotations; it opens as typed when the server can't report it.
   fn mut open_server_path(file_path: Str, line: Int) {
     let cwd = self.attached.info.or(protocol::SessionInfo{}).CWD
-    let target = hostfilebridge::Resolve(cwd, file_path)
+    let target = host_file::resolve(cwd, file_path)
     match {
-      target.Workspace != "" => self.open_file(target.Workspace, line),
-      target.Host != "" => self.open_host_file(target.Host, line),
+      target.workspace != "" => self.open_file(target.workspace, line),
+      target.host != "" => self.open_host_file(target.host, line),
       _ => self.notify("File unavailable", "Kit can't open {file_path}.", toast::Variant::warning, false),
     }
   }
@@ -2997,10 +2997,10 @@ impl Shell {
   // a workspace file when it is in the working directory.
   private fn mut open_located(home: Str, located: Str, line: Int) {
     let cwd = self.attached.info.or(protocol::SessionInfo{}).CWD
-    let target = hostfilebridge::Resolve(cwd, located)
+    let target = host_file::resolve(cwd, located)
     match {
-      target.Workspace != "" => self.open_file(target.Workspace, line),
-      target.Host != "" => self.open_tab(workspace::host_file(target.Host, line)),
+      target.workspace != "" => self.open_file(target.workspace, line),
+      target.host != "" => self.open_tab(workspace::host_file(target.host, line)),
       _ => self.open_tab(workspace::host_file(home, line)),
     }
   }

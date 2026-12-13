@@ -14,7 +14,6 @@ use go:github.com/akonwi/kit/internal/highlight
 use go:github.com/akonwi/kit/internal/markdown as parser
 use kit/cancellation
 use go:kit/ffi/filedownload
-use go:kit/ffi/hostfilebridge
 use go:kit/ffi/sessionbridge
 use kit/tui/after_commit
 use kit/tui/annotations
@@ -22,6 +21,7 @@ use kit/tui/code
 use kit/tui/controls
 use kit/tui/delimited_table as tables
 use kit/tui/file_find
+use kit/tui/host_file
 use kit/tui/layout
 use kit/tui/markdown
 use kit/tui/selection_menu
@@ -221,7 +221,7 @@ struct Props {
   read: (fn(protocol::DownloadFileInput, Str) filedownload::Read!Error)?,
   // Reads a host file within image bounds in pixels, given the revision of
   // the text shown, or ""; blocks.
-  read_host: (fn(Str, Int, Int, Str) hostfilebridge::File!Error)?,
+  read_host: (fn(Str, Int, Int, Str) host_file::File!Error)?,
   video_action: fn(Bool)?,
   // The session's annotations, and what saves them; without it, lines can't
   // be annotated.
@@ -555,13 +555,13 @@ private fn read_failure(error: Error) Failure {
 
 // What a failed host file read shows.
 fn host_failure(error: Error) Failure {
-  let problem = hostfilebridge::Describe(error)
-  match problem.Title == "" {
+  let problem = host_file::describe(error)
+  match problem.title == "" {
     true => failure(error),
     false => {
       Failure{
-        title: problem.Title,
-        detail: problem.Detail,
+        title: problem.title,
+        detail: problem.detail,
         stale: false,
       }
     },
@@ -894,11 +894,11 @@ impl Pane {
             async::start(fn() {
               let result = read(file_path, image_width, image_height, held)
               let text = match result {
-                ok(file) => not file.Image and not file.Unchanged,
+                ok(file) => not file.image or file.unchanged,
                 err(_) => false,
               }
               let parsed = match result {
-                ok(file) => parse_if(wanted and text, file.Text.Content),
+                ok(file) => parse_if(wanted and text, file.text.Content),
                 err(_) => Maybe::new<Parsed>(),
               }
               let table = match result {
@@ -906,8 +906,8 @@ impl Pane {
                   read_table_if(
                     tabular and text,
                     file_path,
-                    file.Text.Content,
-                    file.Text.Truncated,
+                    file.text.Content,
+                    file.text.Truncated,
                     column,
                     descending,
                   )
@@ -915,7 +915,7 @@ impl Pane {
                 err(_) => Maybe::new<TableRead>(),
               }
               let shown = match result {
-                ok(file) => shown_read(file.Text, table),
+                ok(file) => shown_read(file.text, table),
                 err(_) => filedownload::File{},
               }
               let prepared = match result {
@@ -933,15 +933,15 @@ impl Pane {
                   match result {
                     ok(file) => {
                       match {
-                        file.Unchanged => { self.failed = Maybe::new<Failure>() },
-                        file.Image => {
-                          self.revision = file.Revision
-                          self.changed = file.Changed
+                        file.unchanged => { self.failed = Maybe::new<Failure>() },
+                        file.image => {
+                          self.revision = file.revision
+                          self.changed = file.changed
                           self.loaded_image(file, matte)
                         },
                         _ => {
                           self.image = Maybe::new<ui::ImageData>()
-                          self.loaded(shown, file.Revision, file.Changed, parsed, prepared, table)
+                          self.loaded(shown, file.revision, file.changed, parsed, prepared, table)
                         },
                       }
                     },
@@ -966,24 +966,24 @@ impl Pane {
     }
   }
 
-  private fn mut loaded_image(file: hostfilebridge::File, matte: ui::Color) {
+  private fn mut loaded_image(file: host_file::File, matte: ui::Color) {
     let background = match matte.index.is_none() and not matte.terminal_default {
       true => matte,
       false => ui::rgb(0, 0, 0),
     }
-    self.read = Maybe::new(file.Text)
+    self.read = Maybe::new(file.text)
     self.rows = []
     self.widest = 0
     self.failed = Maybe::new<Failure>()
     self.image = Maybe::new(
       ui::image_rgba(
-        file.Pixels.Width,
-        file.Pixels.Height,
-        file.Pixels.RGBA,
+        file.pixels.Width,
+        file.pixels.Height,
+        file.pixels.RGBA,
         Maybe::new(background),
       ),
     )
-    self.image_label = "{file.Width} × {file.Height} · {size_label(Int::fit(file.Text.Size))}"
+    self.image_label = "{file.width} × {file.height} · {size_label(Int::fit(file.text.Size))}"
   }
 
   private fn mut load_workspace() {

@@ -1,0 +1,292 @@
+use ard/testing
+
+use go:api
+use go:api/contract as protocol
+use go:bytes
+use go:context
+use go:fmt
+use go:image
+use go:image/color
+use go:image/png
+use go:io
+use go:kit/ffi/filedownload
+use kit/tui/host_file
+use go:strings
+
+fn target_text(target: host_file::Target) Str {
+  "{target.workspace}|{target.host}"
+}
+
+test fn resolve_opens_workspace_files_inside_the_directory_and_host_files_outside() Void!Str {
+  let cases: [(Str, Str, Str)] = [
+    ("/repo", "/repo/cmd/main.go", "cmd/main.go|"),
+    ("/repo", "cmd/main.go", "cmd/main.go|"),
+    ("/repo", "/var/log/system.log", "|/var/log/system.log"),
+    ("/repo", "../other/b.go", "|/other/b.go"),
+    ("/repo", "/repo/../etc//hosts", "|/etc/hosts"),
+    ("/repo", "~/notes.md", "|~/notes.md"),
+    ("", "/etc/hosts", "|/etc/hosts"),
+    ("", "notes.md", "|"),
+    ("/repo", "  ", "|"),
+    ("/repo", "/a\x00b", "|"),
+  ]
+  for case in cases {
+    let cwd, path, want = case
+    let got = target_text(host_file::resolve(cwd, path))
+    try testing::assert(got == want, "resolve({cwd}, {path}) = {got}, want {want}")
+  }
+  testing::pass()
+}
+
+test fn typed_paths_lose_quotes_and_shell_escapes() Void!Str {
+  let cases: [(Str, Str)] = [
+    ("  /var/log/app.log\n", "/var/log/app.log"),
+    ("'/Users/me/My File.txt'", "/Users/me/My File.txt"),
+    (`/Users/me/My\ File\ \(1\).txt`, "/Users/me/My File (1).txt"),
+    ("\"~/notes.md\"", "~/notes.md"),
+    ("cmd/main", "cmd/main"),
+    ("/a\nb", ""),
+  ]
+  for case in cases {
+    let text, want = case
+    let got = host_file::typed(text)
+    try testing::assert(got == want, "typed({text}) = {got}, want {want}")
+  }
+  let paths: [(Str, Bool)] = [
+    ("/etc/hosts", true),
+    ("~/a", true),
+    ("~", true),
+    (" '/tmp/x' ", true),
+    ("cmd/main.go", false),
+    ("main", false),
+  ]
+  for case in paths {
+    let text, want = case
+    try testing::assert(host_file::is_path(text) == want, "is_path({text}) should be {want}")
+  }
+  testing::pass()
+}
+
+fn workspace_failure(code: protocol::WorkspaceErrorCode, details: [Str: Str]) Error {
+  &mut protocol::WorkspaceError{
+    Code: code,
+    Message: "x",
+    Details: details,
+  }
+}
+
+// failure wrapped as fmt.Errorf's %w wraps it.
+fn wrapped(failure: Error) Error {
+  match fmt::Errorf("download: %w", failure) {
+    err(wrapping) => wrapping,
+    ok(_) => failure,
+  }
+}
+
+fn problem_text(problem: host_file::Problem) Str {
+  "{problem.title}|{problem.detail}"
+}
+
+test fn describe_explains_host_read_failures() Void!Str {
+  let none: [Str: Str] = [:]
+  let cases: [(Error, Str)] = [
+    (
+      &mut api::UnsupportedError{Capability: "downloadFile"},
+      "Server needs an update|This server's Kit can't download files.",
+    ),
+    (
+      workspace_failure(protocol::WorkspaceErrorBinary, none),
+      "Can't show this file|Kit shows text files and PNG, JPEG, GIF, or WebP images.",
+    ),
+    (
+      workspace_failure(protocol::WorkspaceErrorNotFile, none),
+      "Not a file|The path names a directory or another kind of file.",
+    ),
+    (
+      workspace_failure(protocol::WorkspaceErrorPermissionDenied, none),
+      "File is unreadable|Permission was denied by the server.",
+    ),
+    (
+      workspace_failure(protocol::WorkspaceErrorLimit, ["limit": "image_pixels"]),
+      "Image too large|Kit shows images up to 16 MiB and 24 megapixels.",
+    ),
+    (
+      workspace_failure(protocol::WorkspaceErrorLimit, ["limit": "path_bytes"]),
+      "Not a path Kit can open|The path is too long.",
+    ),
+    (workspace_failure(protocol::WorkspaceErrorNotFound, none), "|"),
+    (Error::new("context canceled"), "|"),
+    (
+      wrapped(workspace_failure(protocol::WorkspaceErrorNotFile, none)),
+      "Not a file|The path names a directory or another kind of file.",
+    ),
+  ]
+  for case in cases {
+    let failure, want = case
+    let got = problem_text(host_file::describe(failure))
+    try testing::assert(got == want, "describe({failure}) = {got}, want {want}")
+  }
+  testing::pass()
+}
+
+// A server with one host file, ~/notes.txt.
+struct HostSession {
+  content: Str,
+}
+
+impl filedownload::Downloader for HostSession {
+  fn download_file(
+    ctx: context::Context,
+    input: protocol::DownloadFileInput,
+    conditions: protocol::DownloadConditions,
+  ) (protocol::FileDownloadResponse, io::ReadCloser)!Error {
+    let info = protocol::DownloadedFileInfo{
+      SessionID: "s",
+      Path: "/home/me/notes.txt",
+      Revision: "hostfile_1",
+      Size: Int64::from(self.content.size()),
+    }
+    let body = io::NopCloser(strings::NewReader(self.content))
+    match {
+      input.HasWorkspace or input.Path != "~/notes.txt" => Result::err(Error::new("unexpected input")),
+      conditions.CachedRevision == info.Revision => {
+        Result::ok(
+          (
+            protocol::FileDownloadResponse{Info: info, NotModified: true},
+            io::NopCloser(strings::NewReader("")),
+          ),
+        )
+      },
+      _ => Result::ok((protocol::FileDownloadResponse{Info: info}, body)),
+    }
+  }
+
+  fn check_file(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
+    Result::ok(protocol::DownloadedFileInfo{Revision: "hostfile_1"})
+  }
+}
+
+test fn read_downloads_text_with_the_revision_its_lines_are_annotated_at() Void!Str {
+  let session = HostSession{content: "a\nb\n"}
+  let file = try host_file::read(session, context::Background(), "~/notes.txt", 100, 100, "") -> failure {
+    Result::err(failure.error())
+  }
+  let text = file.text
+  try testing::assert(
+    text.Content == "a\nb\n" and text.Path == "/home/me/notes.txt" and text.Revision == "hostfile_1" and text.ReturnedLines == 2,
+    "text {text.Path} {text.Revision} {text.ReturnedLines}",
+  )
+  try testing::assert(file.revision == "hostfile_1" and not file.image, "the file keeps its revision")
+  let again = try host_file::read(session, context::Background(), "~/notes.txt", 100, 100, "hostfile_1") -> failure {
+    Result::err(failure.error())
+  }
+  testing::assert(again.unchanged and again.text.Content == "", "a held revision is unchanged")
+}
+
+fn encoded_png(width: Int, height: Int) Str {
+  let picture = image::NewNRGBA(image::Rect(0, 0, width, height))
+  for x in 0..width - 1 {
+    for y in 0..height - 1 {
+      picture.Set(x, y, color::NRGBA{B: 255, A: 255})
+    }
+  }
+  let encoded = &mut bytes::Buffer{}
+  let _ = png::Encode(encoded, picture)
+  encoded.String()
+}
+
+test fn read_decodes_an_image_to_fit_its_bounds() Void!Str {
+  let encoded = encoded_png(400, 100)
+  let file = try host_file::read(HostSession{content: encoded}, context::Background(), "~/notes.txt", 100, 100, "") -> failure {
+    Result::err(failure.error())
+  }
+  try testing::assert(file.image and file.media_type == "image/png", "an image: {file.media_type}")
+  try testing::assert(file.width == 400 and file.height == 100, "stored size {file.width}x{file.height}")
+  try testing::assert(
+    file.pixels.Width == 100 and file.pixels.Height == 25,
+    "shown {file.pixels.Width}x{file.pixels.Height}",
+  )
+  try testing::assert(
+    file.text.Path == "/home/me/notes.txt" and file.text.Size == Int64::from(encoded.size()),
+    "the text carries the path and size",
+  )
+  testing::assert(
+    file.revision == "hostfile_1" and file.text.Revision == "",
+    "an image has no lines to annotate",
+  )
+}
+
+test fn read_refuses_what_isnt_text_or_an_image() Void!Str {
+  let binary = Str::from(
+    [
+      Byte::from(127),
+      Byte::from(69),
+      Byte::from(76),
+      Byte::from(70),
+      Byte::from(2),
+      Byte::from(1),
+      Byte::from(1),
+      Byte::from(0),
+    ],
+  )
+  let broken_png = Str::from(
+    [
+      Byte::from(137),
+      Byte::from(80),
+      Byte::from(78),
+      Byte::from(71),
+      Byte::from(13),
+      Byte::from(10),
+      Byte::from(26),
+      Byte::from(10),
+      Byte::from(0),
+      Byte::from(0),
+    ],
+  )
+  for content in [binary, broken_png] {
+    match host_file::read(HostSession{content: content}, context::Background(), "~/notes.txt", 100, 100, "") {
+      ok(_) => try testing::fail("read {content.size()} bytes that aren't text or an image"),
+      err(failure) => {
+        let got = problem_text(host_file::describe(failure))
+        try testing::assert(
+          got == "Can't show this file|Kit shows text files and PNG, JPEG, GIF, or WebP images.",
+          got,
+        )
+      },
+    }
+  }
+  testing::pass()
+}
+
+test fn locate_finds_the_absolute_path_of_a_home_path() Void!Str {
+  let checked = &mut List::new<Str>()
+  let server = fn(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
+    checked.push(input.Path)
+    Result::ok(protocol::DownloadedFileInfo{Path: "/home/me/notes.md", Revision: "hostfile_1"})
+  }
+  let home = host_file::locate(server, context::Background(), "~/notes.md")
+  try testing::assert(home == "/home/me/notes.md", "locate = {home}")
+  let absolute = host_file::locate(server, context::Background(), "/srv/notes.md")
+  try testing::assert(absolute == "/srv/notes.md", "an absolute path is unchanged: {absolute}")
+  testing::assert(
+    checked.size() == 1 and checked.at(0).or("") == "~/notes.md",
+    "only the home path is checked",
+  )
+}
+
+test fn locate_keeps_a_home_path_the_server_cant_report() Void!Str {
+  let missing = fn(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
+    Result::err(&mut protocol::WorkspaceError{Code: protocol::WorkspaceErrorNotFound})
+  }
+  let relative = fn(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
+    Result::ok(protocol::DownloadedFileInfo{Path: "notes.md"})
+  }
+  let in_workspace = fn(ctx: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
+    Result::ok(protocol::DownloadedFileInfo{WorkspaceID: "workspace_1", Path: "/home/me/notes.md"})
+  }
+  for server in [missing, relative, in_workspace] {
+    let got = host_file::locate(server, context::Background(), "~/notes.md")
+    try testing::assert(got == "~/notes.md", "locate = {got}, want ~/notes.md")
+  }
+  testing::pass()
+}

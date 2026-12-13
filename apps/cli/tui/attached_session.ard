@@ -14,7 +14,6 @@ use kit/cancellation
 use go:kit/ffi/attachmentbridge
 use go:kit/ffi/cli
 use go:kit/ffi/filedownload
-use go:kit/ffi/hostfilebridge
 use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/attachments
@@ -24,6 +23,7 @@ use kit/tui/diagram_notes
 use kit/tui/file_index
 use kit/tui/footer_layout
 use kit/tui/format
+use kit/tui/host_file
 use kit/tui/image_preview
 use kit/tui/mermaid/canvas
 use kit/tui/prompt_command
@@ -2239,33 +2239,33 @@ impl Controller {
 
   // host_reader reads files on the session's server outside its working
   // directory for host File panes. Like `file_reader`, its calls block.
-  fn host_reader() (fn(Str, Int, Int, Str) hostfilebridge::File!Error)? {
+  fn host_reader() (fn(Str, Int, Int, Str) host_file::File!Error)? {
     match self.lifetime {
       lifetime => {
         match self.session {
           session => {
             Maybe::new(
-              fn(file_path: Str, width: Int, height: Int, held: Str) hostfilebridge::File!Error {
-                hostfilebridge::Read(session, lifetime.context, file_path, width, height, held)
+              fn(file_path: Str, width: Int, height: Int, held: Str) host_file::File!Error {
+                host_file::read_session(session, lifetime.context, file_path, width, height, held)
               },
             )
           },
-          _ => Maybe::new<fn(Str, Int, Int, Str) hostfilebridge::File!Error>(),
+          _ => Maybe::new<fn(Str, Int, Int, Str) host_file::File!Error>(),
         }
       },
-      _ => Maybe::new<fn(Str, Int, Int, Str) hostfilebridge::File!Error>(),
+      _ => Maybe::new<fn(Str, Int, Int, Str) host_file::File!Error>(),
     }
   }
 
   // host_locator returns the absolute path the server reports for a "~/"
-  // path, as hostfilebridge::Locate does. Its calls block.
+  // path, as host_file::locate does. Its calls block.
   fn host_locator() (fn(Str) Str)? {
     match self.lifetime {
       lifetime => {
         match self.session {
           session => {
             Maybe::new(fn(file_path: Str) Str {
-              hostfilebridge::Locate(session, lifetime.context, file_path)
+              host_file::locate_session(session, lifetime.context, file_path)
             })
           },
           _ => Maybe::new<fn(Str) Str>(),

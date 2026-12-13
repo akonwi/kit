@@ -1,0 +1,307 @@
+use ard/unsafe
+
+use go:api
+use go:api/contract as protocol
+use go:context
+use go:errors
+use go:kit/ffi/attachmentbridge
+use go:kit/ffi/filedownload
+use go:kit/ffi/toolpresentation
+use go:path/filepath
+use go:strings
+
+// Host files (ADR 0050, ADR 0074) as the terminal client shows them: where a
+// path the client shows opens, the text or image a host File tab reads, and
+// what it shows when the file can't be read.
+
+// A file on the session's server as a File tab shows it: text as a
+// workspace-style read that names no workspace, whose revision anchors
+// annotations to its lines (ADR 0087), or an image decoded for the terminal.
+struct File {
+  // The text of a text file, with the cleaned absolute path that was read and
+  // its revision, which is empty for a copy that changed while it
+  // downloaded. An image's text names no revision and carries only its path
+  // and size.
+  text: filedownload::File,
+  // Whether the file is an image, which media_type, width, and height
+  // describe as stored, and pixels shows scaled to the requested bounds.
+  image: Bool,
+  media_type: Str,
+  width: Int,
+  height: Int,
+  pixels: attachmentbridge::Pixels,
+  // The download's revision, to revalidate it with, or empty.
+  revision: Str,
+  // As for filedownload.Read.
+  unchanged: Bool,
+  changed: Bool,
+}
+
+// A host text file, as a fake server returns it.
+fn text_file(text: filedownload::File) File {
+  File{
+    text: text,
+    image: false,
+    media_type: "",
+    width: 0,
+    height: 0,
+    pixels: attachmentbridge::Pixels{},
+    revision: text.Revision,
+    unchanged: false,
+    changed: false,
+  }
+}
+
+// What a download shows: text, or an image whose text names no revision, as
+// an image has no lines to annotate.
+fn from_download(download: filedownload::Read) File {
+  let file = File{
+    text: download.File,
+    image: false,
+    media_type: "",
+    width: 0,
+    height: 0,
+    pixels: attachmentbridge::Pixels{},
+    revision: download.File.Revision,
+    unchanged: download.Unchanged,
+    changed: download.Changed,
+  }
+  match unsafe::is_nil(download.Image) {
+    true => file,
+    false => {
+      mut image = file
+      image.text.Revision = ""
+      image.image = true
+      image.media_type = download.MediaType
+      image.width = download.Width
+      image.height = download.Height
+      image.pixels = download.Pixels
+      image
+    },
+  }
+}
+
+// Downloads path, absolute or "~/…", from source as filedownload.Download
+// does: text, or a supported image scaled to fit within max_width by
+// max_height pixels. held is the revision of the file the caller shows, or
+// empty.
+fn read(
+  source: filedownload::Downloader,
+  ctx: context::Context,
+  path: Str,
+  max_width: Int,
+  max_height: Int,
+  held: Str,
+) File!Error {
+  let bounds = &mut filedownload::ImageBounds{Width: max_width, Height: max_height}
+  let download = try filedownload::Download(ctx, source, protocol::DownloadFileInput{Path: path}, held, bounds)
+  Result::ok(from_download(download))
+}
+
+// Reads path from the session's server; see read.
+fn read_session(
+  session: &mut api::Session,
+  ctx: context::Context,
+  path: Str,
+  max_width: Int,
+  max_height: Int,
+  held: Str,
+) File!Error {
+  match unsafe::is_nil(session) {
+    true => Result::err(Error::new("session is unavailable")),
+    false => read(session, ctx, path, max_width, max_height, held),
+  }
+}
+
+// Where a path the terminal client shows opens: a workspace file relative to
+// the working directory, or a host file by absolute or "~/" path.
+struct Target {
+  // The workspace-relative path, or "".
+  workspace: Str,
+  // The host path, or "".
+  host: Str,
+}
+
+private fn nowhere() Target {
+  Target{workspace: "", host: ""}
+}
+
+// Where path opens for a session in cwd (ADR 0050): a path in the working
+// directory opens its workspace file, any other absolute or "~/" path its
+// host file. A relative path is resolved against cwd. The empty Target means
+// path names nothing that opens.
+fn resolve(cwd: Str, path: Str) Target {
+  let home = path == "~" or strings::HasPrefix(path, "~/")
+  let usable_cwd = cwd != "" and filepath::IsAbs(cwd)
+  let relative_without_cwd = not filepath::IsAbs(path) or usable_cwd
+  match {
+    strings::TrimSpace(path) == "" or strings::Contains(path, "\x00") => nowhere(),
+    home => Target{workspace: "", host: path},
+    relative_without_cwd => nowhere(),
+    _ => {
+      let absolute = match filepath::IsAbs(path) {
+        true => filepath::Clean(path),
+        false => filepath::Clean(filepath::Join(cwd, path)),
+      }
+      let relative = toolpresentation::WorkspacePath(cwd, absolute)
+      match {
+        relative != "" => Target{workspace: relative, host: ""},
+        protocol::ValidateHostFilePath(absolute, false).is_err() => nowhere(),
+        _ => Target{workspace: "", host: absolute},
+      }
+    },
+  }
+}
+
+// The path in text typed or pasted into the file picker, without surrounding
+// whitespace or quotes or shell escapes, or "" when it is empty.
+fn typed(text: Str) Str {
+  let trimmed = strings::TrimSpace(text)
+  let first = trimmed.slice(0, 1).or("")
+  let quoted = trimmed.size() >= 2 and (first == "'" or first == "\"") and strings::HasSuffix(trimmed, first)
+  let unquoted = match quoted {
+    true => trimmed.slice(1, trimmed.size() - 1).or(""),
+    false => trimmed,
+  }
+  let value = match strings::Contains(unquoted, "\\") {
+    true => unescaped(unquoted),
+    false => unquoted,
+  }
+  match strings::ContainsAny(value, "\x00\n") {
+    true => "",
+    false => value,
+  }
+}
+
+// value with each backslash removed and the character after it kept.
+private fn unescaped(value: Str) Str {
+  let result = &mut strings::Builder{}
+  mut escaping = false
+  for character in value.runes() {
+    match character == '\\' and not escaping {
+      true => { escaping = true },
+      false => {
+        escaping = false
+        let _ = result.WriteRune(Int32::from(character))
+      },
+    }
+  }
+  result.String()
+}
+
+// Whether text typed into the file picker is a path to open rather than a
+// query: absolute or home-relative.
+fn is_path(text: Str) Bool {
+  let value = typed(text)
+  value == "~" or strings::HasPrefix(value, "~/") or strings::HasPrefix(value, "/")
+}
+
+// The absolute path source reports for a "~" or "~/…" path, so a File tab
+// opened by that path is the tab its absolute path and its annotations open.
+// Any other path is returned unchanged, and path itself when the server
+// can't report it: the tab then shows why it can't be read.
+fn locate(
+  check: fn(context::Context, protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error,
+  ctx: context::Context,
+  path: Str,
+) Str {
+  match path == "~" or strings::HasPrefix(path, "~/") {
+    false => path,
+    true => {
+      match check(ctx, protocol::DownloadFileInput{Path: path}) {
+        ok(info) => {
+          match info.WorkspaceID == "" and protocol::ValidateHostFilePath(info.Path, false).is_ok() {
+            true => info.Path,
+            false => path,
+          }
+        },
+        err(_) => path,
+      }
+    },
+  }
+}
+
+// Locates path on the session's server; see locate.
+fn locate_session(session: &mut api::Session, ctx: context::Context, path: Str) Str {
+  match unsafe::is_nil(session) {
+    true => path,
+    false => {
+      locate(
+        fn(inner: context::Context, input: protocol::DownloadFileInput) protocol::DownloadedFileInfo!Error {
+          session.CheckFile(inner, input)
+        },
+        ctx,
+        path,
+      )
+    },
+  }
+}
+
+// What a host File tab shows when its file can't be read.
+struct Problem {
+  title: Str,
+  detail: Str,
+}
+
+private fn problem(title: Str, detail: Str) Problem {
+  Problem{title: title, detail: detail}
+}
+
+// The workspace error failure is or wraps, as errors.As finds it.
+private fn workspace_error(failure: Error) (&mut protocol::WorkspaceError)? {
+  match unsafe::cast<&mut protocol::WorkspaceError>(failure) {
+    found => Maybe::new(found),
+    _ => {
+      match errors::Unwrap(failure) {
+        err(wrapped) => workspace_error(wrapped),
+        ok(_) => Maybe::new<&mut protocol::WorkspaceError>(),
+      }
+    },
+  }
+}
+
+// What a failed host file read shows, or an empty title for a failure that a
+// workspace read would describe the same way, such as a missing file or a
+// canceled read.
+fn describe(failure: Error) Problem {
+  match errors::Is(failure, api::ErrUnsupported) {
+    true => problem("Server needs an update", "This server's Kit can't download files."),
+    false => {
+      match workspace_error(failure) {
+        workspace => describe_workspace(workspace),
+        _ => problem("", ""),
+      }
+    },
+  }
+}
+
+private fn describe_workspace(failure: &mut protocol::WorkspaceError) Problem {
+  let code = failure.Code
+  match {
+    code == protocol::WorkspaceErrorBinary => {
+      problem("Can't show this file", "Kit shows text files and PNG, JPEG, GIF, or WebP images.")
+    },
+    code == protocol::WorkspaceErrorLimit and failure.Details.get("limit").or("") == "path_bytes" => {
+      problem("Not a path Kit can open", "The path is too long.")
+    },
+    code == protocol::WorkspaceErrorLimit => {
+      problem("Image too large", "Kit shows images up to 16 MiB and 24 megapixels.")
+    },
+    code == protocol::WorkspaceErrorNotFile => {
+      problem("Not a file", "The path names a directory or another kind of file.")
+    },
+    code == protocol::WorkspaceErrorInvalidPath => {
+      problem("Not a path Kit can open", "Open an absolute or ~/ path.")
+    },
+    code == protocol::WorkspaceErrorPermissionDenied => {
+      problem("File is unreadable", "Permission was denied by the server.")
+    },
+    code == protocol::WorkspaceErrorUnavailable => {
+      problem("File unavailable", "It loads again when this tab is next shown.")
+    },
+    code == protocol::WorkspaceErrorCapacity => {
+      problem("Server is busy", "It loads again when this tab is next shown.")
+    },
+    _ => problem("", ""),
+  }
+}
