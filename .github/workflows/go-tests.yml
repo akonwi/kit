@@ -133,3 +133,12 @@ jobs:
 
       - name: Build
         run: ard build main.ard --out "$RUNNER_TEMP/kit-ard/kit"
+
+      # The smoke tests start real daemons from the kit just built, and from
+      # a build labeled with another version, in temporary Kit homes.
+      - name: Smoke test the built kit
+        run: |
+          ard build main.ard --define version=smoke-other --out "$RUNNER_TEMP/kit-ard-other/kit"
+          KIT_SMOKE_KIT="$RUNNER_TEMP/kit-ard/kit" \
+          KIT_SMOKE_OTHER_KIT="$RUNNER_TEMP/kit-ard-other/kit" \
+            go test -tags smoke -count=1 ./smoke

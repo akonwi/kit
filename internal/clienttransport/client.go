@@ -307,6 +307,16 @@ type ServerBusyError struct {
 	Activity httpapi.ServerActivity
 }
 
+// AsServerBusy finds the first *ServerBusyError in err's tree, as
+// errors.As does, for callers that can't take a pointer to one.
+func AsServerBusy(err error) (*ServerBusyError, bool) {
+	var busy *ServerBusyError
+	if errors.As(err, &busy) {
+		return busy, true
+	}
+	return nil, false
+}
+
 func (e *ServerBusyError) Error() string {
 	return fmt.Sprintf("the server has %d sessions working and %d waiting on their user", e.Activity.Working, e.Activity.Waiting)
 }

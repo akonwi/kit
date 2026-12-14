@@ -4,6 +4,7 @@ use go:api
 use go:context
 use go:errors
 use go:io
+use kit/command_line/local_kit
 use kit/command_line/servers
 use go:kit/ffi/cli
 use go:kit/ffi/sessionbridge
@@ -23,14 +24,21 @@ private fn write(writer: io::Writer, text: Str) {
   let _ = io::WriteString(writer, text)
 }
 
-// Runs `kit auth` with args after `auth`: status, login, or logout.
-fn run(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+// Runs `kit auth` with args after `auth`: status, login, or logout. A
+// login or logout starts the server, as a kit that started as started does.
+fn run(
+  ctx: context::Context,
+  started: local_kit::Started,
+  args: [Str],
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
   let action = args.at(0).or("")
   let argument = args.at(1).or("")
   match {
     action == "status" and args.size() == 1 => status(ctx, stdout, stderr),
     action == "login" and args.size() == 2 and argument == device_login_provider => {
-      match cli::ConnectLocalServer(ctx) {
+      match local_kit::connect(ctx, started) {
         err(failure) => write_failure(ctx, stderr, "connect to server", failure),
         ok(client) => {
           let device = cli::NewDeviceLogin(client)
@@ -47,7 +55,7 @@ fn run(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Write
         },
       }
     },
-    action == "logout" and args.size() == 2 => logout(ctx, argument, stdout, stderr),
+    action == "logout" and args.size() == 2 => logout(ctx, started, argument, stdout, stderr),
     _ => usage(stderr),
   }
 }
@@ -121,8 +129,14 @@ fn login(ctx: context::Context, device: DeviceLogin, stdout: io::Writer, stderr:
   }
 }
 
-private fn logout(ctx: context::Context, provider_id: Str, stdout: io::Writer, stderr: io::Writer) Int {
-  match cli::ConnectLocalServer(ctx) {
+private fn logout(
+  ctx: context::Context,
+  started: local_kit::Started,
+  provider_id: Str,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  match local_kit::connect(ctx, started) {
     err(failure) => write_failure(ctx, stderr, "connect to server", failure),
     ok(client) => {
       let logout_context, cancel = context::WithTimeout(ctx, time::Second * 5)

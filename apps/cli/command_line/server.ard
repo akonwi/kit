@@ -1,0 +1,567 @@
+use ard/unsafe
+
+use go:context
+use go:encoding/json
+use go:errors
+use go:flag
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/clienttransport
+use go:github.com/akonwi/kit/internal/daemonctl
+use go:github.com/akonwi/kit/internal/httpapi
+use go:github.com/akonwi/kit/internal/localdiscovery
+use go:github.com/akonwi/kit/internal/server as kitserver
+use go:github.com/akonwi/kit/internal/serverbundle
+use go:github.com/akonwi/kit/internal/serverlisten
+use go:github.com/akonwi/kit/internal/serverstatus
+use go:github.com/akonwi/kit/internal/shellenv
+use go:github.com/akonwi/kit/internal/version
+use go:io
+use go:log/slog
+use go:os
+use go:runtime
+use go:strconv
+use go:strings
+use go:time
+
+// `kit server` start, status, stop, restart, and run, and the daemon role
+// a start runs, `kit __server`.
+
+// How `kit server stop` and `restart` exit when the server doesn't meet
+// --if-idle or --pid and keeps running, so programs such as Kit for Mac and
+// the Homebrew cask can tell it from a failure.
+let refused_exit = 3
+
+// Why Kit does not restart a foreground server.
+let foreground_restart = "the server runs in the foreground with `kit server run`; restart it with whatever started it, such as its service manager"
+
+// Tells clients the server runs without the login-shell environment.
+let login_shell_warning = "Kit couldn't read your login shell's environment, so commands may not find programs your terminal does. The server log says why."
+
+private fn write(writer: io::Writer, text: Str) {
+  let _ = io::WriteString(writer, text)
+}
+
+private fn usage(output: io::Writer) Int {
+  write(
+    output,
+    "usage: kit server <start|status [--json]|stop [--if-idle] [--pid N]|restart [--if-idle] [--pid N]|run> [--listen host:port]\n",
+  )
+  2
+}
+
+// Runs `kit server` with args after `server`: start, status, stop,
+// restart, or run, and their flags.
+fn run(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+  match args.size() == 0 {
+    true => {
+      write(stderr, "usage: kit server <start|status|stop|restart|run|update>\n")
+      2
+    },
+    false => {
+      match apphome::Resolve("") {
+        err(failure) => {
+          write(stderr, "kit: {failure}\n")
+          1
+        },
+        ok(paths) => run_action(ctx, paths, args, stdout, stderr),
+      }
+    },
+  }
+}
+
+private fn run_action(
+  ctx: context::Context,
+  paths: apphome::Paths,
+  args: [Str],
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  let action = args.at(0).or("")
+  let listened = (action == "start" or action == "restart") and args.size() == 3 and args.at(1).or("") == "--listen"
+  match {
+    action == "run" and args.size() == 1 => run_foreground(ctx, paths, "", stderr),
+    action == "run" and args.size() == 3 and args.at(1).or("") == "--listen" => {
+      run_foreground(ctx, paths, args.at(2).or(""), stderr)
+    },
+    action == "run" => usage(stderr),
+    listened => {
+      match serverlisten::Parse(args.at(2).or("")) {
+        err(failure) => {
+          write(stderr, "kit: {failure}\n")
+          2
+        },
+        ok(address) => {
+          manage(
+            ctx,
+            paths,
+            daemonctl::NewManager(paths, daemonctl::WithListen(address)),
+            [action],
+            stdout,
+            stderr,
+          )
+        },
+      }
+    },
+    _ => manage(ctx, paths, daemonctl::NewManager(paths), args, stdout, stderr),
+  }
+}
+
+// Runs start, status, stop, or restart with manager.
+private fn manage(
+  ctx: context::Context,
+  paths: apphome::Paths,
+  manager: &mut daemonctl::Manager,
+  args: [Str],
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  let action = args.at(0).or("")
+  let rest = args.slice(start: 1).expect("arguments after the action").to_list()
+  match {
+    action == "start" and rest.size() == 0 => {
+      let operation, cancel = context::WithTimeout(ctx, daemonctl::EnsureTimeout + time::Second * 2)
+      let started = manager.Ensure(operation)
+      cancel()
+      match started {
+        err(failure) => {
+          write(stderr, "kit: start server: {failure}\n")
+          1
+        },
+        ok(registry) => {
+          write(stdout, "server running: pid {registry.PID}, {registry.URL}\n")
+          0
+        },
+      }
+    },
+    action == "status" and (rest.size() == 0 or rest.size() == 1 and rest.at(0).or("") == "--json") => {
+      let operation, cancel = context::WithTimeout(ctx, time::Second * 3)
+      let status = manager.StatusConnection(operation)
+      cancel()
+      match status {
+        err(failure) => {
+          write(stderr, "server unavailable: {failure}\n")
+          1
+        },
+        ok(found) => {
+          let registry, connection, health = found
+          match rest.size() == 1 {
+            true => write_status_json(stdout, stderr, paths, registry, connection, health),
+            false => {
+              write_status(stdout, registry, health)
+              0
+            },
+          }
+        },
+      }
+    },
+    action == "stop" => {
+      match parse_stop_conditions(rest) {
+        conditions => {
+          let operation, cancel = context::WithTimeout(ctx, daemonctl::StopTimeout)
+          let stopped = manager.StopWhen(operation, conditions)
+          cancel()
+          match stopped {
+            err(failure) => report_refused_stop(stderr, failure, "stop", "stopped"),
+            ok(_) => {
+              write(stdout, "server stopped\n")
+              0
+            },
+          }
+        },
+        _ => usage(stderr),
+      }
+    },
+    action == "restart" => {
+      match parse_stop_conditions(rest) {
+        conditions => {
+          let operation, cancel = context::WithTimeout(
+            ctx,
+            daemonctl::RestartTimeout + time::Second * 2,
+          )
+          let code = restart(operation, paths, manager, conditions, stdout, stderr)
+          cancel()
+          code
+        },
+        _ => usage(stderr),
+      }
+    },
+    _ => usage(stderr),
+  }
+}
+
+private fn restart(
+  ctx: context::Context,
+  paths: apphome::Paths,
+  manager: &mut daemonctl::Manager,
+  conditions: daemonctl::StopConditions,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  match {
+    running_in_foreground(ctx, paths) => {
+      write(stderr, "kit: {foreground_restart}\n")
+      1
+    },
+    _ => {
+      match manager.CheckStart() {
+        err(failure) => {
+          write(stderr, "kit: restart server: {failure}\n")
+          1
+        },
+        ok(_) => {
+          match manager.StopWhen(ctx, conditions) {
+            err(failure) => report_refused_stop(stderr, failure, "restart", "restarted"),
+            ok(_) => {
+              match manager.Ensure(ctx) {
+                err(failure) => {
+                  write(stderr, "kit: restart server: {failure}\n")
+                  1
+                },
+                ok(registry) => {
+                  write(stdout, "server restarted: pid {registry.PID}, {registry.URL}\n")
+                  0
+                },
+              }
+            },
+          }
+        },
+      }
+    },
+  }
+}
+
+// Whether this home's running server was started with `kit server run`.
+private fn running_in_foreground(ctx: context::Context, paths: apphome::Paths) Bool {
+  match daemonctl::NewManager(paths).Status(ctx) {
+    ok(status) => {
+      let registry, _ = status
+      registry.Foreground
+    },
+    err(_) => false,
+  }
+}
+
+// Writes `kit server status`'s report for people.
+fn write_status(output: io::Writer, registry: localdiscovery::Registry, health: daemonctl::Health) {
+  // A dev build's home is not the familiar default, so name it wherever a
+  // daemon is described.
+  let home = apphome::Resolve("")
+  match home {
+    ok(paths) => write(output, "home: {paths.Home}\n"),
+    err(_) => (),
+  }
+  write(output, "server running: pid {registry.PID}, {registry.URL}\n")
+  write(output, "daemon: version {registry.KitVersion}, protocol {registry.ProtocolVersion}\n")
+  write(output, "client: version {version::Version}, protocol {version::SessionProtocolVersion}\n")
+  match health.DatabaseReady {
+    true => write(output, "database: ready\n"),
+    false => write(output, "database: not ready\n"),
+  }
+  if not unsafe::is_nil(health.Activity) {
+    write(
+      output,
+      "sessions: {health.Activity.Working} working, {health.Activity.Waiting} waiting on you\n",
+    )
+  }
+  if health.EnvironmentWarning != "" {
+    write(output, "environment: {health.EnvironmentWarning}\n")
+  }
+  match clienttransport::CheckCompatibility(registry.ProtocolVersion, registry.KitVersion) {
+    err(failure) => write(output, "compatibility: {failure}\n"),
+    ok(_) => write(output, "compatibility: compatible\n"),
+  }
+  match home {
+    ok(paths) => {
+      let waiting = waiting_version(paths)
+      if waiting != "" {
+        write(output, "waiting: Kit Server {waiting}, which `kit server restart` runs\n")
+      }
+    },
+    err(_) => (),
+  }
+}
+
+// The version of a newer Kit Server waiting for this home's server to
+// restart, or "".
+private fn waiting_version(paths: apphome::Paths) Str {
+  match serverbundle::Inspect(paths) {
+    ok(installed) => {
+      match unsafe::is_nil(installed.Waiting) {
+        true => "",
+        false => installed.Waiting.Version,
+      }
+    },
+    err(_) => "",
+  }
+}
+
+// Writes the status report programs read, such as the SSH connector on
+// another machine. It includes the local token.
+fn write_status_json(
+  stdout: io::Writer,
+  stderr: io::Writer,
+  paths: apphome::Paths,
+  registry: localdiscovery::Registry,
+  connection: clienttransport::Connection,
+  health: daemonctl::Health,
+) Int {
+  let report = &mut serverstatus::Report{
+    Home: paths.Home,
+    PID: registry.PID,
+    URL: registry.URL,
+    KitVersion: registry.KitVersion,
+    ProtocolVersion: registry.ProtocolVersion,
+    InstanceID: registry.InstanceID,
+    DatabaseReady: health.DatabaseReady,
+    Token: connection.Token,
+    WaitingVersion: waiting_version(paths),
+    EnvironmentWarning: health.EnvironmentWarning,
+  }
+  if not unsafe::is_nil(health.Activity) {
+    report.Activity = &mut serverstatus::Activity{Working: health.Activity.Working, Waiting: health.Activity.Waiting}
+  }
+  match json::Marshal(report.*) {
+    err(failure) => {
+      write(stderr, "kit: {failure}\n")
+      1
+    },
+    ok(encoded) => {
+      write(stdout, Str::from(encoded) + "\n")
+      0
+    },
+  }
+}
+
+// Reads `kit server stop`'s and `restart`'s --if-idle and --pid, or none
+// for anything else.
+fn parse_stop_conditions(args: [Str]) daemonctl::StopConditions? {
+  let conditions = &mut daemonctl::StopConditions{}
+  mut valid = true
+  mut index = 0
+  while valid and index < args.size() {
+    let argument = args.at(index).or("")
+    match {
+      argument == "--if-idle" and not conditions.IfIdle => { conditions.IfIdle = true },
+      argument == "--pid" and conditions.PID == 0 and index + 1 < args.size() => {
+        match strconv::Atoi(args.at(index + 1).or("")) {
+          ok(pid) => {
+            match pid < 1 {
+              true => { valid = false },
+              false => { conditions.PID = pid },
+            }
+          },
+          err(_) => { valid = false },
+        }
+        index = index + 1
+      },
+      _ => { valid = false },
+    }
+    index = index + 1
+  }
+  match valid {
+    true => Maybe::new(conditions.*),
+    false => Maybe::new<daemonctl::StopConditions>(),
+  }
+}
+
+// Says why the stop of `kit server <verb>` failed, where verb is stop or
+// restart and done its past tense, and returns the exit code: refused_exit
+// when the server didn't meet --if-idle or --pid and keeps running.
+fn report_refused_stop(stderr: io::Writer, failure: Error, verb: Str, done: Str) Int {
+  match clienttransport::AsServerBusy(failure) {
+    busy => {
+      write(
+        stderr,
+        "kit: the server keeps running: {busy.Activity.Working} sessions are working and {busy.Activity.Waiting} are waiting on you\n",
+      )
+      refused_exit
+    },
+    _ => {
+      match {
+        errors::Is(failure, daemonctl::ErrServerReplaced) => {
+          write(stderr, "kit: nothing was {done}: {failure}\n")
+          refused_exit
+        },
+        errors::Is(failure, httpapi::ErrOperationNotServed) => {
+          write(
+            stderr,
+            "kit: the server keeps running: it is too old to {verb} only when idle; {verb} it with `kit server {verb}`\n",
+          )
+          1
+        },
+        _ => {
+          write(stderr, "kit: stop server: {failure}\n")
+          1
+        },
+      }
+    },
+  }
+}
+
+// A logger of server log lines on output.
+private fn server_logger(output: io::Writer) &mut slog::Logger {
+  slog::New(slog::NewTextHandler(output, &mut slog::HandlerOptions{Level: slog::LevelInfo}))
+}
+
+// Runs this home's server in the foreground until ctx ends, logging to
+// stderr, for containers and service managers. Clients discover it as they
+// do a daemon, and `kit server stop` ends it.
+fn run_foreground(ctx: context::Context, paths: apphome::Paths, listen: Str, stderr: io::Writer) Int {
+  let valid = match listen == "" {
+    true => "",
+    false => {
+      match serverlisten::Parse(listen) {
+        ok(_) => "",
+        err(failure) => "{failure}",
+      }
+    },
+  }
+  match valid == "" {
+    false => {
+      write(stderr, "kit: {valid}\n")
+      2
+    },
+    true => {
+      let served = kitserver::Run(
+        ctx,
+        kitserver::RunOptions{
+          Paths: paths,
+          Logger: server_logger(stderr),
+          Listen: listen,
+          Foreground: true,
+          RefreshModelCatalog: true,
+        },
+      )
+      match served {
+        ok(_) => 0,
+        err(failure) => {
+          match errors::Is(failure, kitserver::ErrAlreadyRunning) {
+            true => {
+              write(
+                stderr,
+                "kit: a server is already running for this Kit home; stop it with `kit server stop`\n",
+              )
+            },
+            false => write(stderr, "kit: server failed: {failure}\n"),
+          }
+          1
+        },
+      }
+    },
+  }
+}
+
+// Runs the daemon as the hidden `kit __server` command, parsing its own
+// flags from args.
+fn run_daemon(ctx: context::Context, args: [Str], stderr: io::Writer) Int {
+  let flags = flag::NewFlagSet("__server", flag::ContinueOnError)
+  flags.SetOutput(stderr)
+  let home = &mut ""
+  let listen = &mut ""
+  flags.StringVar(home, "home", "", "Kit home directory")
+  flags.StringVar(listen, "listen", "", "listen address overriding server.listen")
+  match flags.Parse(args) {
+    err(_) => 2,
+    ok(_) => {
+      match flags.NArg() != 0 {
+        true => {
+          write(stderr, "kit: __server accepts no positional arguments\n")
+          2
+        },
+        false => {
+          match apphome::Resolve(home.*) {
+            err(failure) => {
+              write(stderr, "kit: {failure}\n")
+              1
+            },
+            ok(paths) => serve_daemon(ctx, paths, listen.*, stderr),
+          }
+        },
+      }
+    },
+  }
+}
+
+private fn serve_daemon(
+  ctx: context::Context,
+  paths: apphome::Paths,
+  listen: Str,
+  stderr: io::Writer,
+) Int {
+  let logger = server_logger(stderr)
+  let warning = match runtime::GOOS == "darwin" {
+    true => use_login_shell_environment(ctx, logger),
+    false => "",
+  }
+  let served = kitserver::Run(
+    ctx,
+    kitserver::RunOptions{
+      Paths: paths,
+      Logger: logger,
+      Listen: listen,
+      RefreshModelCatalog: true,
+      EnvironmentWarning: warning,
+    },
+  )
+  match served {
+    ok(_) => 0,
+    err(failure) => {
+      match errors::Is(failure, kitserver::ErrAlreadyRunning) {
+        true => {
+          write(stderr, "kit: local daemon is already running\n")
+          2
+        },
+        false => {
+          write(stderr, "kit: local daemon failed: {failure}\n")
+          1
+        },
+      }
+    },
+  }
+}
+
+// Gives the daemon the user's login-shell environment, which its tools,
+// shell commands, and MCP servers inherit, whoever started it (ADR 0076).
+// When the shell can't be read, the daemon runs with what it inherited plus
+// Homebrew's directories on PATH, and returns a warning for clients to
+// show. The warning names no detail, which may include what the user's
+// shell printed; the server log has it.
+fn use_login_shell_environment(ctx: context::Context, logger: &mut slog::Logger) Str {
+  let inherited = os::Environ()
+  mut warning = ""
+  let environment = match shellenv::Resolve(ctx, inherited) {
+    ok(resolved) => {
+      logger.Info("using the login-shell environment", "path", lookup_environment(resolved, "PATH"))
+      resolved
+    },
+    err(failure) => {
+      logger.Warn(
+        "couldn't read the login-shell environment; using the inherited one with Homebrew on PATH",
+        "error",
+        failure,
+      )
+      warning = login_shell_warning
+      shellenv::Fallback(inherited)
+    },
+  }
+  match shellenv::Replace(environment) {
+    ok(_) => (),
+    err(failure) => {
+      logger.Warn("couldn't apply the login-shell environment", "error", failure)
+      warning = login_shell_warning
+    },
+  }
+  warning
+}
+
+// The last value of name in environment.
+fn lookup_environment(environment: [Str], name: Str) Str {
+  mut value = ""
+  for entry in environment {
+    let key, rest, found = strings::Cut(entry, "=")
+    if found and key == name {
+      value = rest
+    }
+  }
+  value
+}

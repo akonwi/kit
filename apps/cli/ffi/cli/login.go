@@ -1,3 +1,6 @@
+// Package cli holds the provider login services the terminal client runs
+// against a Kit server: device, browser, and API-key logins, and logouts.
+// Kit's command line itself is Ard (ADR 0088).
 package cli
 
 import (

@@ -61,6 +61,9 @@ type Manager struct {
 	removeJob func(context.Context, apphome.Paths) error
 	// start hands a daemon to its launcher.
 	start func(context.Context, daemonSpec) (stopLaunched, error)
+	// executable returns the kit this process runs, which a start runs as
+	// the daemon or which decides the installed version it runs.
+	executable func() (string, error)
 }
 
 // Option configures a Manager.
@@ -74,7 +77,7 @@ func WithListen(address serverlisten.Address) Option {
 
 // NewManager creates a daemon lifecycle manager.
 func NewManager(paths apphome.Paths, options ...Option) *Manager {
-	manager := &Manager{paths: paths, client: NewClient(paths), startTimeout: StartTimeout, removeJob: removeLauncherJob, start: startDaemon}
+	manager := &Manager{paths: paths, client: NewClient(paths), startTimeout: StartTimeout, removeJob: removeLauncherJob, start: startDaemon, executable: os.Executable}
 	for _, option := range options {
 		option(manager)
 	}
@@ -321,7 +324,7 @@ func (m *Manager) launch(ctx context.Context) (stopLaunched, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	executable, err := os.Executable()
+	executable, err := m.executable()
 	if err != nil {
 		return nil, fmt.Errorf("resolve Kit executable: %w", err)
 	}
@@ -384,7 +387,7 @@ func (m *Manager) daemonExecutable(ctx context.Context, executable string) (stri
 // CheckStart reports whether this kit may start this home's server, without
 // starting it, so a restart never stops a server it can't replace.
 func (m *Manager) CheckStart() error {
-	executable, err := os.Executable()
+	executable, err := m.executable()
 	if err != nil {
 		return fmt.Errorf("resolve Kit executable: %w", err)
 	}

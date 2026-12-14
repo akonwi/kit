@@ -1,0 +1,145 @@
+use ard/testing
+
+use go:context
+use go:errors
+use go:github.com/akonwi/kit/api
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/serverbundle
+use kit/command_line/local_kit
+use kit/test/support
+use go:os
+use go:path/filepath
+use go:runtime
+
+// This home's own kit: which installed kit runs in place of one a start
+// replaced, and how connecting to the home's server reports a failure.
+
+// Writes a Kit Server bundle of kit_version and build, as Kit.app includes
+// one, inside root.
+fn included(root: Str, kit_version: Str, build: Str) serverbundle::Bundle!Str {
+  let path = filepath::Join(root, "Kit.app", "Contents", "Helpers", "Server.kit")
+  try os::MkdirAll(filepath::Join(path, "Contents", "MacOS"), 493) -> failure {
+    Result::err("{failure}")
+  }
+  let info = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>com.akonwi.kit.server</string><key>CFBundleShortVersionString</key><string>{kit_version}</string><key>CFBundleVersion</key><string>{build}</string></dict></plist>"
+  try os::WriteFile(filepath::Join(path, "Contents", "Info.plist"), info.bytes(), 420) -> failure {
+    Result::err("{failure}")
+  }
+  try os::WriteFile(filepath::Join(path, "Contents", "MacOS", "kit"), "#!/bin/sh\n".bytes(), 493) -> failure {
+    Result::err("{failure}")
+  }
+  match serverbundle::Read(path) {
+    ok(bundle) => Result::ok(bundle),
+    err(failure) => Result::err("{failure}"),
+  }
+}
+
+// Installs bundle into paths's home and makes the newest version current,
+// as a start does, returning it.
+fn install_and_activate(paths: apphome::Paths, bundle: serverbundle::Bundle) serverbundle::Bundle!Str {
+  // Test bundles carry no Developer ID signature.
+  let installer = serverbundle::Installer{Verify: fn(ctx: context::Context, path: Str) Void!Error {
+    Result::ok(())
+  }}
+  let ctx = context::Background()
+  try installer.Install(ctx, paths, bundle) -> failure { Result::err("install: {failure}") }
+  match serverbundle::Activate(ctx, paths) {
+    ok(current) => Result::ok(current),
+    err(failure) => Result::err("activate: {failure}"),
+  }
+}
+
+// What a kit started as bundle records about itself.
+fn started_as(bundle: serverbundle::Bundle) os::FileInfo!Str {
+  match os::Stat(bundle.Executable()) {
+    ok(info) => Result::ok(info),
+    err(failure) => Result::err("{failure}"),
+  }
+}
+
+// An installed kit that a start replaced runs the new current one in its
+// place; the current one runs itself.
+fn replaced_kit_runs_the_current_one(
+  kit_version: Str,
+  first_build: Str,
+  next_version: Str,
+  next_build: Str,
+) Void!Str {
+  let root = try support::temp_dir("kit-installed-")
+  defer os::RemoveAll(root)
+  let paths = apphome::FromHome(filepath::Join(root, "home"))
+  let first = try install_and_activate(paths, try included(filepath::Join(root, "a"), kit_version, first_build))
+  let own = try started_as(first)
+  try testing::assert(
+    local_kit::current_kit(paths, own).is_none(),
+    "the current kit runs another in its place",
+  )
+  let second = try install_and_activate(paths, try included(filepath::Join(root, "b"), next_version, next_build))
+  // Its own version is gone, but the file it started from identifies it.
+  let current = local_kit::current_kit(paths, own).or("")
+  try testing::assert(current == second.Executable(), "current kit {current}, want {second.Executable()}")
+  let new_own = try started_as(second)
+  try testing::assert(
+    local_kit::current_kit(paths, new_own).is_none(),
+    "the new current kit runs another in its place",
+  )
+  Result::ok(())
+}
+
+// Kit Server bundles are installed only on macOS.
+test fn an_installed_kit_that_a_start_replaced_runs_the_current_one() Void!Str {
+  match runtime::GOOS == "darwin" {
+    false => Result::ok(()),
+    true => replaced_kit_runs_the_current_one("0.68.0", "1", "0.69.0", "1"),
+  }
+}
+
+// Development builds share a version and may carry no source commit; a kit
+// started as one still runs the build a start made current in its place.
+test fn an_installed_development_kit_that_a_start_replaced_runs_the_current_build() Void!Str {
+  match runtime::GOOS == "darwin" {
+    false => Result::ok(()),
+    true => replaced_kit_runs_the_current_one("dev", "5", "dev", "6"),
+  }
+}
+
+test fn connecting_says_which_step_failed() Void!Str {
+  let ctx = context::Background()
+  let start_failed = local_kit::connect_with(
+    ctx,
+    fn(ctx: context::Context) Void!Error {
+      Result::err(os::ErrPermission)
+    },
+    fn(ctx: context::Context) (&mut api::Client)!Error {
+      Result::err(Error::new("unreachable"))
+    },
+  )
+  match start_failed {
+    ok(_) => try testing::assert(false, "a failed start connected"),
+    err(failure) => {
+      try testing::assert(
+        "{failure}" == "start local server: permission denied" and errors::Is(failure, os::ErrPermission),
+        "start failure {failure}",
+      )
+    },
+  }
+  let connect_failed = local_kit::connect_with(
+    ctx,
+    fn(ctx: context::Context) Void!Error {
+      Result::ok(())
+    },
+    fn(ctx: context::Context) (&mut api::Client)!Error {
+      Result::err(os::ErrNotExist)
+    },
+  )
+  match connect_failed {
+    ok(_) => try testing::assert(false, "a failed connection connected"),
+    err(failure) => {
+      try testing::assert(
+        "{failure}" == "connect local client: file does not exist" and errors::Is(failure, os::ErrNotExist),
+        "connect failure {failure}",
+      )
+    },
+  }
+  Result::ok(())
+}

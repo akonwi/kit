@@ -9,12 +9,10 @@ and runs the headless commands (`command_line::parse`), which are Ard under
 settings an interactive command runs with and prepares the terminal client's
 options (`tui/launch.ard`), while `main.ard` runs the terminal apps in
 between: `kit sessions` runs the inline session picker (`tui::pick_session`)
-and then the terminal client (`tui::run`). `kit server`, the daemon role,
-`kit acp`, and handing a command to an installed Kit Server still run their
-Go implementations in `ffi/cli`, which also holds the provider login
-services the terminal client runs. `cancellation.ard` wraps Go contexts for
-cancellation and timeouts. Go calls that Ard interop doesn't express use
-small bridges under `ffi/`.
+and then the terminal client (`tui::run`). `ffi/cli` holds the provider
+login services the terminal client runs. `cancellation.ard` wraps Go
+contexts for cancellation and timeouts. Go calls that Ard interop doesn't
+express use small bridges under `ffi/`.
 
 Tests of commands that need a server run one in process for an isolated home
 with `ffi/servertest`; `test/support.ard` holds the helpers they share.
@@ -69,6 +67,26 @@ KIT_HOME=/tmp/kit-dev/home /tmp/kit-dev/kit version
 
 The last line prints the isolated home a channel-bound build resolves, because
 that home is not the default one.
+
+## Smoke tests
+
+The smoke tests in `smoke/` run a built `kit` for what only a real process
+shows: the daemon a start leaves running and the launcher that owns it, a
+restart replacing a daemon another build started, how the kit inside Kit.app
+runs the Kit Server it installs, and that `kit acp` writes only protocol
+messages to stdout. They need a second build labeled with another version,
+and start real daemons in temporary Kit homes, so they run only when asked:
+
+```sh
+ard build main.ard --out /tmp/kit-dev/kit
+ard build main.ard --define version=smoke-other --out /tmp/kit-dev/other/kit
+KIT_SMOKE_KIT=/tmp/kit-dev/kit KIT_SMOKE_OTHER_KIT=/tmp/kit-dev/other/kit \
+  go test -tags smoke -count=1 ./smoke
+```
+
+CI runs them after building `kit`. Run them before landing a change to the
+daemon's lifecycle, `kit acp`, or how Kit.app's kit runs an installed Kit
+Server, and before a release.
 
 `ard build` regenerates `ard-out/`, which is ignored and not formatted.
 

@@ -8,11 +8,11 @@ use go:github.com/spf13/cobra
 use go:github.com/spf13/pflag
 use go:io
 use kit/command_line
+use kit/command_line/acp
 use kit/command_line/interactive
 use kit/command_line/print
 use kit/command_line/server_update
 use kit/command_line/update
-use go:kit/ffi/cli
 use go:os
 use go:path/filepath
 use go:sort
@@ -218,12 +218,12 @@ fn recording_with(stdin: Str, ran: &mut [Str], code: Int) command_line::Runners 
     },
     acp: fn(
       ctx: context::Context,
-      options: cli::ACPOptions,
+      options: acp::Options,
       stdin: io::Reader,
       stdout: io::Writer,
       stderr: io::Writer,
     ) Int {
-      record(describe("acp", [flag("Temporary", options.Temporary)]))
+      record(describe("acp", [flag("Temporary", options.temporary)]))
     },
   }
 }

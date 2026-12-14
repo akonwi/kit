@@ -115,11 +115,11 @@ other concurrency-sensitive code when the platform supports it.
 
 `apps/cli` is a separate Go module and Ard project that builds the released
 `kit` executable. `command_line.ard` builds its command tree, its commands
-are Ard under `command_line/`, and its interactive flow runs in `main.ard`;
-`kit server`, the daemon role, `kit acp`, and handing a command to an
-installed Kit Server still run Go in `ffi/cli` until they move to Ard
+are Ard under `command_line/`, and its interactive flow runs in `main.ard`
 ([ADR 0088](docs/adrs/0088-move-the-command-line-into-ard.md)). For changes
-there, run the checks listed in `apps/cli/README.md`.
+there, run the checks listed in `apps/cli/README.md`, including its smoke
+tests of the built `kit` when a change touches the daemon's lifecycle,
+`kit acp`, or how Kit.app's kit runs an installed Kit Server.
 
 For macOS app changes, run the tests with `xcodebuild` as
 `apps/macos/README.md` shows; `swift test` doesn't run that suite reliably.

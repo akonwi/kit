@@ -9,15 +9,17 @@ use go:github.com/akonwi/kit/internal/version
 use go:github.com/mattn/go-isatty as isatty
 use go:github.com/spf13/cobra
 use go:io
+use kit/command_line/acp
 use kit/command_line/auth
 use kit/command_line/expose
 use kit/command_line/interactive
+use kit/command_line/local_kit
 use kit/command_line/pair
 use kit/command_line/print
+use kit/command_line/server
 use kit/command_line/server_update
 use kit/command_line/servers
 use kit/command_line/update
-use go:kit/ffi/cli
 use kit/tui/launch
 use go:os
 use go:path/filepath
@@ -25,10 +27,9 @@ use go:strconv
 use go:strings
 
 // Kit's command line (ADR 0088): the Cobra command tree, built here, whose
-// commands run in Ard under command_line/, except `kit server`, the daemon
-// role, and `kit acp`, which still run Go in kit/ffi/cli. Cobra parses
-// arguments and flags and prints help and usage errors; `execute` maps the
-// result to an exit code.
+// commands run in Ard under command_line/. Cobra parses arguments and flags
+// and prints help and usage errors; `execute` maps the result to an exit
+// code.
 
 // The most bytes `kit print` reads as its prompt.
 let max_print_prompt_bytes = 131072
@@ -62,7 +63,7 @@ struct Runners {
   attach: fn(context::Context, interactive::Options, Str, io::Writer, io::Writer) Int,
   update: fn(context::Context, update::Options, io::Writer, io::Writer) Int,
   server_update: fn(context::Context, server_update::Options, io::Writer, io::Writer) Int,
-  acp: fn(context::Context, cli::ACPOptions, io::Reader, io::Writer, io::Writer) Int,
+  acp: fn(context::Context, acp::Options, io::Reader, io::Writer, io::Writer) Int,
 }
 
 // How a command that ran ended: the nonzero exit code it reported, if it
@@ -528,7 +529,7 @@ fn validate_print(options: print::Options) Str {
 }
 
 private fn acp_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
-  let options = &mut cli::ACPOptions{}
+  let options = &mut acp::Options{temporary: false}
   let command = &mut cobra::Command{
     Use: "acp",
     Short: "Serve the Agent Client Protocol on stdin and stdout",
@@ -555,7 +556,7 @@ private fn acp_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
     )
   }
   command.Flags().BoolVar(
-    &mut options.Temporary,
+    &mut options.temporary,
     "temp",
     false,
     "create temporary sessions, discarded when closed or when kit acp exits",
@@ -1177,6 +1178,7 @@ private fn internal_server_command(runners: Runners, exit: &mut Exit) &mut cobra
 // The commands as `kit` runs them, reading this process's stdin. Interactive commands are left to `interactive`,
 // `sessions`, and `attach`.
 fn default_runners(
+  started: local_kit::Started,
   interactive: fn(context::Context, interactive::Options, io::Writer, io::Writer) Int,
   sessions: fn(context::Context, interactive::Options, io::Writer, io::Writer) Int,
   attach: fn(context::Context, interactive::Options, Str, io::Writer, io::Writer) Int,
@@ -1187,15 +1189,15 @@ fn default_runners(
       isatty::IsTerminal(os::Stdin.Fd())
     },
     interactive: interactive,
-    print: print::run,
+    print: fn(ctx: context::Context, options: print::Options, stdout: io::Writer, stderr: io::Writer) Int {
+      print::run(ctx, started, options, stdout, stderr)
+    },
     sessions: sessions,
-    internal_server: fn(ctx: context::Context, args: [Str], stderr: io::Writer) Int {
-      cli::RunInternalServer(ctx, args, stderr)
+    internal_server: server::run_daemon,
+    auth: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+      auth::run(ctx, started, args, stdout, stderr)
     },
-    auth: auth::run,
-    server: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
-      cli::RunServer(ctx, args, stdout, stderr)
-    },
+    server: server::run,
     servers: servers::run,
     pair: pair::run,
     devices: pair::devices,
@@ -1207,12 +1209,12 @@ fn default_runners(
     server_update: server_update::run,
     acp: fn(
       ctx: context::Context,
-      options: cli::ACPOptions,
+      options: acp::Options,
       stdin: io::Reader,
       stdout: io::Writer,
       stderr: io::Writer,
     ) Int {
-      cli::RunACP(ctx, options, stdin, stdout, stderr)
+      acp::run(ctx, started, options, stdin, stdout, stderr)
     },
   }
 }
@@ -1226,12 +1228,14 @@ struct Parsed {
 // auth, server, version, and the rest) run here and report their exit code;
 // the interactive commands are returned for the entry point to run.
 fn parse(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) interactive::Invocation {
-  match cli::ForwardToInstalledKit(ctx, stderr) {
+  let forwarded = local_kit::forward(ctx, stderr)
+  match forwarded.here {
     false => interactive::exited(1),
     true => {
-      cli::ReportIgnoredHome(args, stderr)
+      local_kit::report_ignored_home(args, stderr)
       let parsed = &mut Parsed{invocation: interactive::exited(0)}
       let runners = default_runners(
+        forwarded.started,
         fn(ctx: context::Context, options: interactive::Options, stdout: io::Writer, stderr: io::Writer) Int {
           parsed.invocation = interactive::interactive(options)
           0
@@ -1254,7 +1258,11 @@ fn parse(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Wri
       let code = execute(ctx, args, stdout, stderr, runners)
       match code != 0 or parsed.invocation.kind == interactive::kind_exit {
         true => interactive::exited(code),
-        false => parsed.invocation,
+        false => {
+          mut invocation = parsed.invocation
+          invocation.started = forwarded.started
+          invocation
+        },
       }
     },
   }

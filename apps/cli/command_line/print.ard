@@ -8,8 +8,8 @@ use go:github.com/akonwi/kit/internal/apphome
 use go:github.com/akonwi/kit/internal/daemonctl
 use go:github.com/akonwi/kit/internal/identifier
 use go:io
+use kit/command_line/local_kit
 use kit/command_line/workdir
-use go:kit/ffi/cli
 use go:kit/ffi/sessionbridge
 use go:strconv
 use go:strings
@@ -108,8 +108,15 @@ fn client_operations(client: &mut api::Client) Operations {
   }
 }
 
-// Runs one headless turn of `kit print`.
-fn run(ctx: context::Context, options: Options, stdout: io::Writer, stderr: io::Writer) Int {
+// Runs one headless turn of `kit print`, starting the server as a kit that
+// started as started does.
+fn run(
+  ctx: context::Context,
+  started: local_kit::Started,
+  options: Options,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
   let prepared = match options.session_id == "" {
     false => Result::ok(options.cwd),
     true => workdir::resolve_cwd(options.cwd),
@@ -120,7 +127,7 @@ fn run(ctx: context::Context, options: Options, stdout: io::Writer, stderr: io::
       1
     },
     ok(cwd) => {
-      match connect(ctx) {
+      match connect(ctx, started) {
         err(failure) => {
           write(stderr, "kit: {failure}\n")
           1
@@ -149,9 +156,9 @@ fn run(ctx: context::Context, options: Options, stdout: io::Writer, stderr: io::
 
 // Connects to this home's server, starting it when needed, and reads the
 // providers it has credentials for.
-private fn connect(ctx: context::Context) (&mut api::Client, [Str: Bool])!Str {
+private fn connect(ctx: context::Context, started: local_kit::Started) (&mut api::Client, [Str: Bool])!Str {
   let paths = try apphome::Resolve("") -> failure { Result::err("{failure}") }
-  let client = try cli::ConnectLocalServer(ctx) -> failure { Result::err("{failure}") }
+  let client = try local_kit::connect(ctx, started) -> failure { Result::err("{failure}") }
   let probe_context, cancel = context::WithTimeout(ctx, time::Second * 3)
   let probed = daemonctl::NewClient(paths).Probe(probe_context)
   cancel()

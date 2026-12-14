@@ -140,8 +140,9 @@ Kit's command line and server); see `apps/cli/README.md`. A release candidate
    git diff --check
    ```
    Then run the `apps/cli` checks listed in `apps/cli/README.md` (Ard
-   formatting, type checks, and tests; vet and tests of its Go bridges) with
-   the Ard version pinned in `.github/actions/setup-ard/action.yml`.
+   formatting, type checks, and tests; vet and tests of its Go bridges; and
+   its smoke tests of the built `kit`, which start daemons in temporary
+   homes) with the Ard version pinned in `.github/actions/setup-ard/action.yml`.
    Formatting must produce no filenames. Use an isolated `KIT_HOME` for tests.
    CGO and a C/C++ toolchain are required for Tree-sitter (ADR 0021).
 

@@ -4,6 +4,7 @@ use go:bytes
 use go:context
 use go:io
 use kit/command_line/auth
+use kit/command_line/local_kit
 use go:kit/ffi/cli
 use go:kit/ffi/servertest
 use go:os
@@ -33,7 +34,7 @@ let environment_refusal = "the server's credentials for OpenAI Codex come from i
 fn run(args: [Str]) (Int, Str, Str) {
   let stdout = &mut bytes::Buffer{}
   let stderr = &mut bytes::Buffer{}
-  let code = auth::run(context::Background(), args, stdout, stderr)
+  let code = auth::run(context::Background(), local_kit::not_installed(), args, stdout, stderr)
   (code, stdout.String(), stderr.String())
 }
 

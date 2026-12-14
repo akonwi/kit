@@ -23,7 +23,7 @@ A change to any listed path, or a different toolchain, reruns the check.
 | Go (gofmt, build, vet, test, `-race`) | the tree outside `apps/` (less the paths no check reads, below), plus `apps/macos/perf/`; `go version`, Bun 1.3.14 |
 | `apps/cli` (Ard and bridges) | `apps/cli/` plus the Go inputs; `ard version` equal to `.github/actions/setup-ard` |
 | actionlint | `.github/` |
-| Mac tests and scripts (step 3) | `apps/macos/`, `apps/apple/`, `api/`, `internal/version/`, `internal/serverbundle/`, `internal/apphome/`, `apps/cli/ffi/cli/`, `assets/kit/`, `testdata/mermaid/`, `website/server.json`; `xcodebuild -version`, `sw_vers` |
+| Mac tests and scripts (step 3) | `apps/macos/`, `apps/apple/`, `api/`, `internal/version/`, `internal/serverbundle/`, `internal/apphome/`, `apps/cli/command_line.ard`, `apps/cli/command_line/`, `assets/kit/`, `testdata/mermaid/`, `website/server.json`; `xcodebuild -version`, `sw_vers` |
 | iPhone unit tests | `apps/ios/`, `apps/apple/`, `api/`; Xcode, simulator runtime and device |
 | iPhone UI scripts | the unit-test inputs plus the Go and `apps/cli` inputs, since they run against a server built from the source |
 

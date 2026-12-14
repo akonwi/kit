@@ -1,0 +1,464 @@
+use ard/async
+use ard/testing
+
+use go:bytes
+use go:context
+use go:encoding/json
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/clienttransport
+use go:github.com/akonwi/kit/internal/daemonctl
+use go:github.com/akonwi/kit/internal/httpapi
+use go:github.com/akonwi/kit/internal/localdiscovery
+use go:github.com/akonwi/kit/internal/serverstatus
+use go:github.com/akonwi/kit/internal/version
+use go:github.com/gofrs/flock
+use kit/command_line/server
+use kit/test/support
+use go:net/http
+use go:net/http/httptest
+use go:os
+use go:path/filepath
+use go:strconv
+use go:strings
+use go:sync/atomic
+use go:time
+
+// `kit server`: its status reports, the stop conditions it reads, and a
+// foreground server's lifecycle, against isolated Kit homes.
+
+// Runs `kit server` with args, returning its exit code, stdout, and stderr.
+fn run(args: [Str]) (Int, Str, Str) {
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = server::run(context::Background(), args, stdout, stderr)
+  (code, stdout.String(), stderr.String())
+}
+
+// The report `kit server status` writes for registry and health.
+fn status_of(registry: localdiscovery::Registry, health: daemonctl::Health) Str {
+  let output = &mut bytes::Buffer{}
+  server::write_status(output, registry, health)
+  output.String()
+}
+
+// The JSON report `kit server status --json` writes, and its exit code.
+fn status_json_of(home: Str, registry: localdiscovery::Registry, health: daemonctl::Health) (Int, Str) {
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = server::write_status_json(
+    stdout,
+    stderr,
+    apphome::Paths{Home: home},
+    registry,
+    clienttransport::Connection{Token: "secret"},
+    health,
+  )
+  (code, stdout.String())
+}
+
+struct CompatibilityCase {
+  name: Str,
+  protocol: Int,
+  release: Str,
+  ready: Bool,
+  verdict: Str,
+}
+
+// The verdict on a daemon of protocol, as `kit server status` reports it.
+fn incompatible(reason: Str, protocol: Int) Str {
+  let action = match reason == "client_protocol_older" {
+    true => "Update this client; do not replace the newer daemon with an older binary.",
+    false => "Restart the daemon with a newer binary only when interrupting active work is acceptable.",
+  }
+  "compatibility: local daemon is incompatible ({reason}): client {version::Version} (protocol {version::SessionProtocolVersion}), daemon {version::Version} (protocol {protocol}); the daemon was left running. {action}"
+}
+
+test fn status_shows_daemon_and_client_compatibility() Void!Str {
+  let compatible = "compatibility: compatible"
+  let cases = [
+    CompatibilityCase{
+      name: "compatible",
+      protocol: version::SessionProtocolVersion,
+      release: version::Version,
+      ready: true,
+      verdict: compatible,
+    },
+    CompatibilityCase{
+      name: "different release on the same protocol",
+      protocol: version::SessionProtocolVersion,
+      release: "0.0.1-other",
+      ready: true,
+      verdict: compatible,
+    },
+    CompatibilityCase{
+      name: "older daemon",
+      protocol: version::SessionProtocolVersion - 1,
+      release: version::Version,
+      ready: true,
+      verdict: incompatible("server_protocol_older", version::SessionProtocolVersion - 1),
+    },
+    CompatibilityCase{
+      name: "newer daemon",
+      protocol: version::SessionProtocolVersion + 1,
+      release: version::Version,
+      ready: true,
+      verdict: incompatible("client_protocol_older", version::SessionProtocolVersion + 1),
+    },
+    CompatibilityCase{
+      name: "unready incompatible daemon",
+      protocol: version::SessionProtocolVersion - 1,
+      release: version::Version,
+      ready: false,
+      verdict: incompatible("server_protocol_older", version::SessionProtocolVersion - 1),
+    },
+    CompatibilityCase{
+      name: "unready compatible daemon",
+      protocol: version::SessionProtocolVersion,
+      release: version::Version,
+      ready: false,
+      verdict: compatible,
+    },
+  ]
+  for tc in cases {
+    let home = try support::temp_dir("kit-server-status-")
+    defer os::RemoveAll(home)
+    // The home an invocation uses is part of its status, so a dev build's
+    // isolated state is never mistaken for production.
+    let restore = support::setenv("KIT_HOME", home)
+    defer restore()
+    let registry = localdiscovery::Registry{
+      PID: 42,
+      URL: "http://127.0.0.1:2345",
+      KitVersion: tc.release,
+      ProtocolVersion: tc.protocol,
+    }
+    let output = status_of(registry, daemonctl::Health{DatabaseReady: tc.ready})
+    let readiness = match tc.ready {
+      true => "database: ready\n",
+      false => "database: not ready\n",
+    }
+    let want = "home: {home}\nserver running: pid 42, http://127.0.0.1:2345\ndaemon: version {tc.release}, protocol {tc.protocol}\nclient: version {version::Version}, protocol {version::SessionProtocolVersion}\n{readiness}{tc.verdict}\n"
+    try testing::assert(output == want, "{tc.name}: status\n{output}\nwant\n{want}")
+  }
+  Result::ok(())
+}
+
+test fn status_json_is_the_report_programs_read() Void!Str {
+  let registry = localdiscovery::Registry{
+    PID: 42,
+    URL: "http://127.0.0.1:2345",
+    KitVersion: "0.48.0",
+    ProtocolVersion: 47,
+    InstanceID: "instance_1",
+  }
+  let code, output = status_json_of(
+    "/home/me/.kit",
+    registry,
+    daemonctl::Health{DatabaseReady: true},
+  )
+  let want = "{{\"home\":\"/home/me/.kit\",\"pid\":42,\"url\":\"http://127.0.0.1:2345\",\"kitVersion\":\"0.48.0\",\"protocolVersion\":47,\"instanceId\":\"instance_1\",\"databaseReady\":true,\"token\":\"secret\"}}\n"
+  try testing::assert(code == 0 and output == want, "exit {code}, output {output}")
+  try serverstatus::Decode(output.bytes()) -> failure {
+    Result::err("the report does not decode: {failure}")
+  }
+  Result::ok(())
+}
+
+test fn status_reports_activity_and_an_environment_warning() Void!Str {
+  let home = try support::temp_dir("kit-server-status-")
+  defer os::RemoveAll(home)
+  let restore = support::setenv("KIT_HOME", home)
+  defer restore()
+  let registry = localdiscovery::Registry{
+    PID: 42,
+    URL: "http://127.0.0.1:2345",
+    KitVersion: version::Version,
+    ProtocolVersion: version::SessionProtocolVersion,
+    InstanceID: "instance_1",
+  }
+  let health = daemonctl::Health{
+    DatabaseReady: true,
+    Activity: &mut httpapi::ServerActivity{Working: 2, Waiting: 1},
+    EnvironmentWarning: server::login_shell_warning,
+  }
+  let output = status_of(registry, health)
+  let want = "database: ready\nsessions: 2 working, 1 waiting on you\nenvironment: {server::login_shell_warning}\ncompatibility: compatible\n"
+  try testing::assert(strings::HasSuffix(output, want), "status\n{output}\nwant it to end\n{want}")
+
+  let code, encoded = status_json_of("/home/me/.kit", registry, health)
+  let report = try serverstatus::Decode(encoded.bytes()) -> failure {
+    Result::err("exit {code}, {failure}: {encoded}")
+  }
+  try testing::assert(code == 0, "exit {code}")
+  let activity = try json::Marshal(report.Activity) -> failure { Result::err("{failure}") }
+  try testing::assert(
+    Str::from(activity) == "{{\"working\":2,\"waiting\":1}}" and report.EnvironmentWarning == server::login_shell_warning,
+    "activity {Str::from(activity)}, warning {report.EnvironmentWarning}",
+  )
+  Result::ok(())
+}
+
+// Describes stop conditions, or "invalid".
+fn describe(conditions: daemonctl::StopConditions?) Str {
+  match conditions {
+    found => "if-idle {found.IfIdle}, pid {found.PID}",
+    _ => "invalid",
+  }
+}
+
+test fn stop_and_restart_read_if_idle_and_a_pid() Void!Str {
+  let cases: [([Str], Str)] = [
+    ([], "if-idle false, pid 0"),
+    (["--if-idle"], "if-idle true, pid 0"),
+    (["--if-idle", "--pid", "42"], "if-idle true, pid 42"),
+    (["--pid", "42", "--if-idle"], "if-idle true, pid 42"),
+    (["--pid"], "invalid"),
+    (["--pid", "0"], "invalid"),
+    (["--pid", "x"], "invalid"),
+    (["--if-idle", "--if-idle"], "invalid"),
+    (["--json"], "invalid"),
+  ]
+  for tc in cases {
+    let args, want = tc
+    let got = describe(server::parse_stop_conditions(args))
+    try testing::assert(got == want, "{strings::Join(args, " ")}: {got}, want {want}")
+  }
+  Result::ok(())
+}
+
+test fn start_rejects_an_unreachable_listen_address() Void!Str {
+  let home = try support::temp_dir("kit-server-listen-")
+  defer os::RemoveAll(home)
+  let restore = support::setenv("KIT_HOME", home)
+  defer restore()
+  let code, _, stderr = run(["start", "--listen", "192.168.1.10:7777"])
+  try testing::assert(
+    code == 2 and stderr == "kit: listen address \"192.168.1.10:7777\" must use a loopback address or 0.0.0.0/::\n",
+    "exit {code}, stderr {stderr}",
+  )
+  Result::ok(())
+}
+
+test fn status_without_a_server_says_it_is_unavailable() Void!Str {
+  let root = try support::temp_dir("kit-server-status-")
+  defer os::RemoveAll(root)
+  let restore = support::setenv("KIT_HOME", filepath::Join(root, "kit"))
+  defer restore()
+  let code, stdout, stderr = run(["status"])
+  try testing::assert(
+    code == 1 and stdout == "" and strings::HasPrefix(stderr, "server unavailable: "),
+    "exit {code}, stdout {stdout}, stderr {stderr}",
+  )
+  Result::ok(())
+}
+
+test fn run_rejects_an_invalid_listen_address() Void!Str {
+  let root = try support::temp_dir("kit-server-run-")
+  defer os::RemoveAll(root)
+  let restore = support::setenv("KIT_HOME", filepath::Join(root, "kit"))
+  defer restore()
+  let code, _, stderr = run(["run", "--listen", "192.168.1.10:7777"])
+  try testing::assert(
+    code == 2 and stderr == "kit: listen address \"192.168.1.10:7777\" must use a loopback address or 0.0.0.0/::\n",
+    "exit {code}, stderr {stderr}",
+  )
+  Result::ok(())
+}
+
+test fn run_serves_in_the_foreground_until_stopped() Void!Str {
+  let root = try support::temp_dir("kit-server-run-")
+  defer os::RemoveAll(root)
+  let home = try support::home_in(root, "kit")
+  let restore = support::setenv("KIT_HOME", home)
+  defer restore()
+  let paths = apphome::FromHome(home)
+  // The server logs to a file, which this test reads while it writes.
+  let log_path = filepath::Join(root, "server.log")
+  let log = try os::Create(log_path) -> failure { Result::err("{failure}") }
+  defer log.Close()
+  let read_log = fn() Str {
+    match os::ReadFile(log_path) {
+      ok(data) => Str::from(data),
+      err(failure) => "unreadable log: {failure}",
+    }
+  }
+
+  let exited = Chan::new<Int>(1)
+  async::start(fn() {
+    exited.send(
+      server::run(
+        context::Background(),
+        ["run", "--listen", "127.0.0.1:0"],
+        &mut bytes::Buffer{},
+        log,
+      ),
+    )
+  })
+  let manager = daemonctl::NewManager(paths)
+  mut ready = false
+  mut early = -1
+  mut tries = 0
+  while (not ready) and early < 0 and tries < 500 {
+    match manager.Status(context::Background()) {
+      ok(_) => { ready = true },
+      err(_) => {
+        select {
+          let code = exited.recv() => { early = code.or(-2) },
+          _ => time::Sleep(time::Millisecond * 10),
+        }
+      },
+    }
+    tries = tries + 1
+  }
+  try testing::assert(ready, "the server did not become ready (exit {early}): {read_log()}")
+  try testing::assert(
+    strings::Contains(read_log(), "level=INFO"),
+    "logs {read_log()}, want server log lines on stderr",
+  )
+  let foreground = match manager.Status(context::Background()) {
+    ok(status) => {
+      let registry, _ = status
+      registry.Foreground
+    },
+    err(_) => false,
+  }
+  try testing::assert(foreground, "the registry doesn't mark a foreground server")
+
+  let restarted, _, restart_stderr = run(["restart"])
+  try testing::assert(
+    restarted == 1 and restart_stderr == "kit: {server::foreground_restart}\n",
+    "restart: exit {restarted}, stderr {restart_stderr}",
+  )
+  let second, _, second_stderr = run(["run"])
+  try testing::assert(
+    second == 1 and second_stderr == "kit: a server is already running for this Kit home; stop it with `kit server stop`\n",
+    "second run: exit {second}, stderr {second_stderr}",
+  )
+  let stopped, stop_stdout, stop_stderr = run(["stop"])
+  try testing::assert(
+    stopped == 0 and stop_stdout == "server stopped\n",
+    "stop: exit {stopped}, stdout {stop_stdout}, stderr {stop_stderr}",
+  )
+  let code = select {
+    let value = exited.recv() => value.or(-2),
+    let _ = time::After(time::Second * 5).recv() => -1,
+  }
+  try testing::assert(code == 0, "the foreground server exited with {code}, -1 for still running")
+  Result::ok(())
+}
+
+// Answers a fake server request with value encoded as JSON.
+fn answer(writer: http::ResponseWriter, status: Int, value: Str) {
+  writer.Header().Set("Content-Type", "application/json")
+  writer.WriteHeader(status)
+  let _ = writer.Write(value.bytes())
+}
+
+// `kit server stop` against a fake published server: it stops only the
+// process --pid names, and only an idle one with --if-idle, exiting 3 with
+// the server running otherwise.
+test fn stop_with_a_pid_stops_only_that_server() Void!Str {
+  let token = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  let instance_id = "stop-instance"
+  let busy = &mut atomic::Bool{}
+  let stops = &mut atomic::Int32{}
+  let routes = http::NewServeMux()
+  routes.HandleFunc("/", fn(writer: http::ResponseWriter, request: &mut http::Request) {
+    let path = request.URL.Path
+    match {
+      request.Header.Get("Authorization") != "Bearer {token}" or request.Header.Get(httpapi::InstanceHeader) != instance_id => {
+        http::Error(writer, "unauthorized", http::StatusUnauthorized)
+      },
+      request.Method == http::MethodGet and path == "/v1/health" => {
+        answer(
+          writer,
+          http::StatusOK,
+          "{{\"instanceId\":\"{instance_id}\",\"pid\":{os::Getpid()},\"kitVersion\":\"test\",\"protocolVersion\":{version::SessionProtocolVersion},\"databaseReady\":true}}",
+        )
+      },
+      request.Method == http::MethodPost and path == httpapi::ShutdownIfIdle.Path and busy.Load() => {
+        answer(
+          writer,
+          http::StatusConflict,
+          "{{\"error\":{{\"code\":\"conflict\",\"message\":\"sessions are working or waiting on their user\",\"details\":{{\"working\":2,\"waiting\":0}}}}}}",
+        )
+      },
+      request.Method == http::MethodPost and (path == httpapi::Shutdown.Path or path == httpapi::ShutdownIfIdle.Path) => {
+        stops.Add(Int32::from(1))
+        answer(writer, http::StatusAccepted, "{{\"stopping\":true}}")
+      },
+      _ => http::NotFound(writer, request),
+    }
+  })
+  let fake = httptest::NewServer(routes)
+  defer fake.Close()
+
+  let root = try support::temp_dir("kit-server-stop-")
+  defer os::RemoveAll(root)
+  let home = filepath::Join(root, "kit")
+  let restore = support::setenv("KIT_HOME", home)
+  defer restore()
+  let paths = apphome::FromHome(home)
+  try paths.Ensure() -> failure { Result::err("{failure}") }
+  try localdiscovery::Publish(
+    paths,
+    token,
+    localdiscovery::Registry{
+      RegistryVersion: version::LocalRegistryVersion,
+      ProtocolVersion: version::SessionProtocolVersion,
+      KitVersion: "test",
+      PID: os::Getpid(),
+      InstanceID: instance_id,
+      URL: fake.URL,
+      StartedAt: time::Now().UTC(),
+    },
+  ) -> failure {
+    Result::err("{failure}")
+  }
+  // The running server holds its lifetime lock; a refused stop must not
+  // wait for it.
+  let lifetime = flock::New(paths.ServerLock)
+  let locked = try lifetime.TryLock() -> failure { Result::err("{failure}") }
+  try testing::assert(locked, "hold the lifetime lock")
+  let stop = fn(args: [Str]) (Int, Str) {
+    let all = &mut ["stop"]
+    for argument in args {
+      all.push(argument)
+    }
+    let code, stdout, stderr = run(all.*)
+    (code, stdout + stderr)
+  }
+  let published = fn() Bool {
+    localdiscovery::Load(paths).is_ok()
+  }
+
+  let other = strconv::Itoa(os::Getpid() + 1)
+  let replaced, replaced_output = stop(["--pid", other])
+  try testing::assert(
+    replaced == server::refused_exit and replaced_output == "kit: nothing was stopped: the server no longer runs as the expected process {other}\n",
+    "stop --pid {other}: exit {replaced}, output {replaced_output}",
+  )
+  busy.Store(true)
+  let refused, refused_output = stop(["--if-idle", "--pid", strconv::Itoa(os::Getpid())])
+  try testing::assert(
+    refused == server::refused_exit and refused_output == "kit: the server keeps running: 2 sessions are working and 0 are waiting on you\n",
+    "stop --if-idle on a busy server: exit {refused}, output {refused_output}",
+  )
+  try testing::assert(
+    stops.Load() == 0 and published(),
+    "a refused stop stopped the server: {stops.Load()} stops, published {published()}",
+  )
+
+  busy.Store(false)
+  let _ = lifetime.Unlock()
+  let stopped, stopped_output = stop(["--if-idle", "--pid", strconv::Itoa(os::Getpid())])
+  try testing::assert(
+    stopped == 0 and strings::HasPrefix(stopped_output, "server stopped"),
+    "stop --if-idle --pid on the idle server: exit {stopped}, output {stopped_output}",
+  )
+  try testing::assert(
+    stops.Load() == 1 and not published(),
+    "the matching stop: {stops.Load()} stops, published {published()}",
+  )
+  Result::ok(())
+}

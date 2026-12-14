@@ -88,6 +88,9 @@ type RunOptions struct {
 	// EnvironmentWarning, when set, says why the server couldn't read its
 	// user's login-shell environment. Health reports it.
 	EnvironmentWarning string
+	// KitVersion, when set, is the version the server reports in place of
+	// this build's, so a test can run servers that stand for other builds.
+	KitVersion string
 }
 
 // environmentWarning makes a warning one printable line no longer than
@@ -416,10 +419,14 @@ func Run(ctx context.Context, options RunOptions) error {
 		return err
 	}
 	startedAt := time.Now().UTC()
+	kitVersion := options.KitVersion
+	if kitVersion == "" {
+		kitVersion = version.Version
+	}
 	registry := localdiscovery.Registry{
 		RegistryVersion:   version.LocalRegistryVersion,
 		ProtocolVersion:   version.SessionProtocolVersion,
-		KitVersion:        version.Version,
+		KitVersion:        kitVersion,
 		Commit:            version.Commit,
 		PID:               os.Getpid(),
 		InstanceID:        instanceID,

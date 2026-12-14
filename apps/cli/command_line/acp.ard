@@ -1,0 +1,176 @@
+use ard/unsafe
+
+use go:context
+use go:errors
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/identifier
+use go:github.com/akonwi/kit/internal/version
+use go:golang.org/x/sys/unix
+use go:io
+use kit/command_line/local_kit
+use go:kit/ffi/acp as protocol
+use go:log/slog
+use go:os
+use go:sync
+
+// `kit acp`: serving the Agent Client Protocol on stdin and stdout against
+// this home's server.
+
+// `kit acp`'s flags.
+struct Options {
+  // Makes its sessions temporary.
+  temporary: Bool,
+}
+
+private fn write(writer: io::Writer, text: Str) {
+  let _ = io::WriteString(writer, text)
+}
+
+// The clients a connection opened, closed when it ends.
+private struct Connected {
+  lock: &mut sync::Mutex,
+  clients: [io::Closer],
+}
+
+// Serves ACP on stdin and stdout against this home's server, which it
+// starts when needed.
+fn run(
+  ctx: context::Context,
+  started: local_kit::Started,
+  options: Options,
+  stdin: io::Reader,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  match reserve(stdout) {
+    err(failure) => {
+      write(stderr, "kit: {failure}\n")
+      1
+    },
+    ok(out) => {
+      let code = match apphome::Resolve("") {
+        err(failure) => {
+          write(stderr, "kit: {failure}\n")
+          1
+        },
+        ok(_) => {
+          let connected = &mut Connected{lock: &mut sync::Mutex{}, clients: []}
+          let code = serve(
+            ctx,
+            options,
+            stdin,
+            out.writer,
+            stderr,
+            fn(ctx: context::Context) protocol::Backend!Error {
+              match local_kit::connect(ctx, started) {
+                err(failure) => Result::err(failure),
+                ok(client) => {
+                  connected.lock.Lock()
+                  connected.clients.push(client)
+                  connected.lock.Unlock()
+                  Result::ok(protocol::ClientBackend{Client: client})
+                },
+              }
+            },
+          )
+          connected.lock.Lock()
+          for client in connected.clients {
+            let _ = client.Close()
+          }
+          connected.lock.Unlock()
+          code
+        },
+      }
+      match out.reserved {
+        file => {
+          let _ = file.Close()
+        },
+        _ => (),
+      }
+      code
+    },
+  }
+}
+
+// Where protocol messages go, and the private copy of stdout it is, if any.
+private struct Out {
+  writer: io::Writer,
+  reserved: (&mut os::File)?,
+}
+
+// Keeps the process's stdout for protocol messages only when stdout is it:
+// it writes to a private copy of stdout and points descriptor 1 at stderr,
+// so anything else that writes to stdout, in this process or a child,
+// writes to stderr instead.
+private fn reserve(stdout: io::Writer) Out!Str {
+  let is_stdout = match unsafe::cast<&mut os::File>(stdout) {
+    file => file == os::Stdout,
+    _ => false,
+  }
+  match is_stdout {
+    false => Result::ok(Out{writer: stdout, reserved: Maybe::new<&mut os::File>()}),
+    true => {
+      let descriptor = Int::fit(os::Stdout.Fd())
+      let copy = try unix::Dup(descriptor) -> failure { Result::err("reserve stdout: {failure}") }
+      unix::CloseOnExec(copy)
+      match unix::Dup2(Int::fit(os::Stderr.Fd()), descriptor) {
+        err(failure) => {
+          let _ = unix::Close(copy)
+          Result::err("redirect stdout to stderr: {failure}")
+        },
+        ok(_) => {
+          let file = os::NewFile(Uintptr::fit(copy), "protocol stdout")
+          Result::ok(Out{writer: file, reserved: Maybe::new(file)})
+        },
+      }
+    },
+  }
+}
+
+// Runs one ACP connection and reports its exit code.
+fn serve(
+  ctx: context::Context,
+  options: Options,
+  stdin: io::Reader,
+  stdout: io::Writer,
+  stderr: io::Writer,
+  connect: fn(context::Context) protocol::Backend!Error,
+) Int {
+  let logger = slog::New(
+    slog::NewTextHandler(stderr, &mut slog::HandlerOptions{}),
+  ).With("component", "kit acp")
+  let served = protocol::Serve(
+    ctx,
+    protocol::Options{
+      In: stdin,
+      Out: stdout,
+      Logger: logger,
+      Connect: connect,
+      Temporary: options.temporary,
+      NewSessionID: fn() Str!Error {
+        identifier::New("session_")
+      },
+      Version: version::Version,
+    },
+  )
+  match served {
+    err(failure) => {
+      match errors::Is(failure, context::Canceled) {
+        true => canceled(ctx),
+        false => {
+          write(stderr, "kit: acp: {failure}\n")
+          1
+        },
+      }
+    },
+    ok(_) => canceled(ctx),
+  }
+}
+
+// 130 when ctx ended, and 0 otherwise.
+private fn canceled(ctx: context::Context) Int {
+  match ctx.Err() {
+    err(_) => 130,
+    ok(_) => 0,
+  }
+}

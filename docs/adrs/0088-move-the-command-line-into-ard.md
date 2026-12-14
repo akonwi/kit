@@ -66,6 +66,19 @@ recorded as fixtures run against the Go implementation, and the Ard
 implementation must produce the same bytes. When a command moves, its
 recorded cases move to the Ard tests unchanged.
 
+### Only what a process shows is tested through one
+
+Tests run Kit's code in process: the command line with `ard test`, and the
+daemon's lifecycle in `internal/daemonctl` against servers it runs in the
+test's process. No Go test builds `kit`.
+
+What only a real process shows is covered by smoke tests of the built `kit`
+in `apps/cli/smoke`: the daemon a start leaves running and the launcher that
+owns it, a restart replacing a daemon another build started, how the kit
+inside Kit.app runs the Kit Server it installs, and that `kit acp` writes
+only protocol messages to stdout. They start real daemons, so they run only
+when asked: in CI after `kit` is built, and before a release.
+
 ## Consequences
 
 - The command line is tested with `ard test`. Go tests of code that moves are

@@ -1,0 +1,270 @@
+use ard/unsafe
+
+use go:context
+use go:fmt
+use go:github.com/akonwi/kit/api
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/daemonctl
+use go:github.com/akonwi/kit/internal/serverbundle
+use go:github.com/akonwi/kit/internal/version
+use go:io
+use go:os
+use go:runtime
+use go:syscall
+use go:time
+
+// This home's own kit: handing a command to the Kit Server version
+// installed in the home (ADR 0076), and connecting to the home's server,
+// starting it when needed.
+
+// What this kit process started as.
+struct Started {
+  // The file it started from when it started as a Kit Server version
+  // installed in its home, read when it started, while that version was
+  // certainly present: a start by another client may remove it.
+  installed: os::FileInfo?,
+}
+
+// A kit that didn't start as an installed version.
+fn not_installed() Started {
+  Started{installed: Maybe::new<os::FileInfo>()}
+}
+
+// What `forward` decided.
+struct Forwarded {
+  // Whether this kit runs the command itself.
+  here: Bool,
+  started: Started,
+}
+
+private fn write(writer: io::Writer, text: Str) {
+  let _ = io::WriteString(writer, text)
+}
+
+private fn runs_here(started: Started) Forwarded {
+  Forwarded{here: true, started: started}
+}
+
+private fn stopped() Forwarded {
+  Forwarded{here: false, started: not_installed()}
+}
+
+// Runs this home's installed kit in place of the kit inside Kit.app (ADR
+// 0076). The kit that Kit.app carries first installs its Kit Server into
+// this home when it is newer, then runs the home's current version, which
+// matches the running server, or the waiting one when no version is current
+// yet. This kit runs the command itself when it isn't inside Kit.app, or is
+// the installed version. It fails closed: when installing or running the
+// installed version fails, which it reports, it runs nothing, so a Kit
+// Server the home refused, such as a development build named at ~/.kit,
+// never runs a command there.
+fn forward(ctx: context::Context, stderr: io::Writer) Forwarded {
+  let executable = match runtime::GOOS == "darwin" {
+    true => os::Executable().or(""),
+    false => "",
+  }
+  match serverbundle::Enclosing(executable) {
+    bundle => {
+      match apphome::Resolve("") {
+        err(failure) => {
+          write(stderr, "kit: {failure}\n")
+          stopped()
+        },
+        ok(paths) => {
+          match serverbundle::InHome(bundle, paths) {
+            // The file this process runs stays as it is while it runs, even
+            // when a start removes or replaces its version.
+            true => {
+              match os::Stat(executable) {
+                ok(info) => runs_here(Started{installed: Maybe::new(info)}),
+                err(_) => runs_here(not_installed()),
+              }
+            },
+            false => {
+              run_installed(ctx, paths, bundle, stderr)
+              stopped()
+            },
+          }
+        },
+      }
+    },
+    _ => runs_here(not_installed()),
+  }
+}
+
+// Installs bundle, the Kit Server Kit.app includes, into paths's home, then
+// runs the home's current or waiting version in place of this process.
+// It returns only when that fails, which it reports.
+private fn run_installed(
+  ctx: context::Context,
+  paths: apphome::Paths,
+  bundle: serverbundle::Bundle,
+  stderr: io::Writer,
+) {
+  // A release's installed copy must be Kit's Developer ID build and carry
+  // no quarantine flag (serverbundle.VerifyInstalled).
+  let installer = serverbundle::Installer{}
+  match installer.Install(ctx, paths, bundle) {
+    err(failure) => write(stderr, "kit: install Kit Server {bundle.Version}: {failure}\n"),
+    ok(_) => {
+      match serverbundle::Inspect(paths) {
+        err(failure) => write(stderr, "kit: {failure}\n"),
+        ok(installed) => {
+          let target = match current_version(installed) {
+            current => Maybe::new(current),
+            _ => installed_next(installed),
+          }
+          match target {
+            next => run_instead(next.Executable(), stderr),
+            _ => write(stderr, "kit: no Kit Server is installed in {paths.Home}\n"),
+          }
+        },
+      }
+    },
+  }
+}
+
+// installed's current version, if it has one.
+private fn current_version(installed: serverbundle::Installed) serverbundle::Bundle? {
+  match unsafe::is_nil(installed.Current) {
+    true => Maybe::new<serverbundle::Bundle>(),
+    false => Maybe::new(installed.Current.*),
+  }
+}
+
+// The version a start activates, if any.
+private fn installed_next(installed: serverbundle::Installed) serverbundle::Bundle? {
+  let next = installed.Next()
+  match unsafe::is_nil(next) {
+    true => Maybe::new<serverbundle::Bundle>(),
+    false => Maybe::new(next.*),
+  }
+}
+
+// The current kit of paths when it is another file than own, the file a
+// kit started from. Files, not versions, tell builds apart: development
+// builds share a version and may carry no source commit.
+fn current_kit(paths: apphome::Paths, own: os::FileInfo) Str? {
+  match serverbundle::Inspect(paths) {
+    err(_) => Maybe::new<Str>(),
+    ok(installed) => {
+      match current_version(installed) {
+        current => {
+          let executable = current.Executable()
+          match os::Stat(executable) {
+            ok(info) => {
+              match os::SameFile(info, own) {
+                true => Maybe::new<Str>(),
+                false => Maybe::new(executable),
+              }
+            },
+            err(_) => Maybe::new<Str>(),
+          }
+        },
+        _ => Maybe::new<Str>(),
+      }
+    },
+  }
+}
+
+// Runs this home's current kit in place of this one when this kit started
+// as an installed version and a start since made another version current,
+// so a client never stays attached to a server it doesn't match.
+private fn run_current_kit(paths: apphome::Paths, started: Started, stderr: io::Writer) {
+  match started.installed {
+    own => {
+      match current_kit(paths, own) {
+        executable => run_instead(executable, stderr),
+        _ => (),
+      }
+    },
+    _ => (),
+  }
+}
+
+// Replaces this process with executable, given this process's arguments.
+// It returns only when that fails, which it reports.
+private fn run_instead(executable: Str, stderr: io::Writer) {
+  let arguments = &mut [executable]
+  for argument in os::Args.slice(start: 1).expect("process arguments").to_list() {
+    arguments.push(argument)
+  }
+  match syscall::Exec(executable, arguments.*, os::Environ()) {
+    ok(_) => (),
+    err(failure) => write(stderr, "kit: run {executable}: {failure}\n"),
+  }
+}
+
+// Says when a build bound to a channel ignores a KIT_HOME that looks meant
+// for it, such as a scratch home, since it reads KIT_DEV_HOME instead (ADR
+// 0047). A server is given its home explicitly.
+fn report_ignored_home(args: [Str], stderr: io::Writer) {
+  match args.at(0).or("") == "__server" {
+    true => (),
+    false => {
+      match apphome::Resolve("") {
+        ok(paths) => {
+          match apphome::IgnoredHome(paths) {
+            ignored => {
+              write(
+                stderr,
+                "kit: ignoring {apphome::EnvHome}={ignored}; a build for channel {version::Channel} uses {paths.Home} (set {apphome::EnvDevHome} to choose another home)\n",
+              )
+            },
+            _ => (),
+          }
+        },
+        err(_) => (),
+      }
+    },
+  }
+}
+
+// Connects to this home's server, starting it as `kit` does. A start may
+// make a newer installed version current, which then runs in place of this
+// kit when it started as an installed version.
+fn connect(ctx: context::Context, started: Started) (&mut api::Client)!Error {
+  let paths = try apphome::Resolve("")
+  connect_with(
+    ctx,
+    fn(start_context: context::Context) Void!Error {
+      let _ = try daemonctl::NewManager(paths).Ensure(start_context)
+      run_current_kit(paths, started, os::Stderr)
+      Result::ok(())
+    },
+    fn(connect_context: context::Context) (&mut api::Client)!Error {
+      api::Connect(connect_context, api::Local())
+    },
+  )
+}
+
+// Connects with ensure, which starts the server, and connect, each within
+// its own time.
+fn connect_with(
+  ctx: context::Context,
+  ensure: fn(context::Context) Void!Error,
+  connect: fn(context::Context) (&mut api::Client)!Error,
+) (&mut api::Client)!Error {
+  let start_context, start_cancel = context::WithTimeout(
+    ctx,
+    daemonctl::EnsureTimeout + time::Second * 2,
+  )
+  let started = ensure(start_context)
+  start_cancel()
+  try started -> failure { Result::err(wrap("start local server", failure)) }
+  let connect_context, connect_cancel = context::WithTimeout(ctx, time::Second * 3)
+  let connected = connect(connect_context)
+  connect_cancel()
+  match connected {
+    ok(client) => Result::ok(client),
+    err(failure) => Result::err(wrap("connect local client", failure)),
+  }
+}
+
+// failure, which errors.Is and errors.As still see, after context.
+private fn wrap(context: Str, failure: Error) Error {
+  match fmt::Errorf("%s: %w", context, failure) {
+    err(wrapped) => wrapped,
+    ok(_) => failure,
+  }
+}
