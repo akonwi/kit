@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 
 /// What Settings › Servers says about this Mac's Kit Server (ADR 0076,

@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 
 /// Dims the window and holds the new session form 180 pt from its top.

@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import KitMermaid
 import KitPresentation
 import KitTranscript

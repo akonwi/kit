@@ -1,6 +1,7 @@
 @preconcurrency import CodeEditSourceEditor
 import AppKit
 import KitClient
+import KitConversationUI
 import SwiftUI
 
 /// Space between tiles.

@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 
 /// What a transcript does with its images: opens them in the image tab and

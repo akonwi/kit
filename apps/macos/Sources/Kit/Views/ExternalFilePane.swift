@@ -1,5 +1,6 @@
 @preconcurrency import CodeEditSourceEditor
 import AppKit
+import KitConversationUI
 import SwiftUI
 
 /// Chooses files on this Mac with the system open panel, the only way a

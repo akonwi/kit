@@ -1,15 +1,18 @@
 import SwiftUI
 
-/// The TUI's ten Braille frames, drawn independently of the user's font.
-struct KitSpinner: View {
-    static let frames: [UInt8] = [0x0b, 0x19, 0x39, 0x38, 0x3c, 0x34, 0x26, 0x27, 0x07, 0x0f]
-    static let interval = 0.08
+/// The TUI's ten Braille frames, drawn independently of the user's font, in
+/// the foreground style. It holds its first frame when Reduce Motion is on.
+public struct KitSpinner: View {
+    public static let frames: [UInt8] = [0x0b, 0x19, 0x39, 0x38, 0x3c, 0x34, 0x26, 0x27, 0x07, 0x0f]
+    public static let interval = 0.08
     let label: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(_ label: String? = nil) { self.label = label }
+    /// - Parameter label: Text beside the spinner, which is also what it
+    ///   says to accessibility; without one it says "Loading".
+    public init(_ label: String? = nil) { self.label = label }
 
-    var body: some View {
+    public var body: some View {
         HStack(spacing: 8) {
             TimelineView(.animation(minimumInterval: Self.interval, paused: reduceMotion)) { timeline in
                 let frame = reduceMotion ? Self.frames[0] : Self.frame(at: timeline.date.timeIntervalSinceReferenceDate)
@@ -25,6 +28,7 @@ struct KitSpinner: View {
         .accessibilityLabel(label ?? "Loading")
     }
 
+    /// The dots a frame lights, as the Braille cell's 2×4 grid.
     static func dots(for frame: UInt8) -> [CGRect] {
         let positions = [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (0, 3), (1, 3)]
         return positions.enumerated().compactMap { bit, point in
@@ -33,7 +37,8 @@ struct KitSpinner: View {
         }
     }
 
-    static func frame(at seconds: TimeInterval) -> UInt8 {
+    /// The frame shown `seconds` after the reference date.
+    public static func frame(at seconds: TimeInterval) -> UInt8 {
         frames[Int((max(0, seconds) / interval).rounded(.down)).quotientAndRemainder(dividingBy: frames.count).remainder]
     }
 }

@@ -1,3 +1,4 @@
+import KitConversationUI
 import SwiftUI
 
 /// The selected session's bar above its tiles: its title (with side tabs),

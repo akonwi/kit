@@ -53,7 +53,8 @@ iOS app. It holds no AppKit or UIKit code.
   `MarkdownLinks` say, and reads a file's front matter (`FrontMatter`) as the
   terminal client does. It never imports `KitClient`.
 - `KitPresentation` is how Kit presents its own transcripts, on `KitClient`'s
-  models: tool call presentation (`ToolPresentation`), tool group activity,
+  models: tool call presentation (`ToolPresentation`) and the row models
+  `KitConversationUI` draws from it, with each tool's icon, tool group activity,
   session mention links (`SessionMentions`), and Kit's Markdown links to files
   and sessions (`MarkdownLinks.kit`, `MarkdownContentCache.kit`).
 - `KitHighlighting` highlights code with tree-sitter: fence language aliases,
@@ -79,9 +80,14 @@ iOS app. It holds no AppKit or UIKit code.
   views draw, in the module's asset catalog. An icon moves here when a shared
   view first uses it, and an app that also draws it elsewhere loads it from
   `ConversationIcon.bundle`, so there's one copy of each. `FigureView` draws a
-  `KitFigures` figure; each app puts it in its own fence card. Where the Mac
-  and iOS designs differ, in type sizes, tooltips, and the compare figure's
-  layout, the view keeps each platform's.
+  `KitFigures` figure; each app puts it in its own fence card.
+  `ToolCallBatch` draws a batch of tool calls from `ToolCallRowModel`s, with
+  their disclosure header, chips, and facts; the app keeps its state and
+  supplies what each chip opens and what an opened row shows. `KitSpinner`
+  is Kit's Braille spinner, which both apps use everywhere. Where the Mac
+  and iOS designs differ, in type sizes, tooltips, the compare figure's
+  layout, and a tool row's chips, hover, and title column, the view keeps
+  each platform's.
 
 The macOS app's tests cover these modules (client, Mermaid, figure, Markdown, tool presentation, and highlighting tests);
 run them as the macOS README describes. The iOS app's tests cover `KitDictation`. Check that the package still builds

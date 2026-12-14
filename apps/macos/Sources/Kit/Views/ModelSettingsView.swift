@@ -1,3 +1,4 @@
+import KitConversationUI
 import SwiftUI
 
 /// Settings › Models: the settings the Kit server uses for every session,

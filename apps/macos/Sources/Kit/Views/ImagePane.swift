@@ -2,6 +2,7 @@ import AppKit
 import AVKit
 import ImageIO
 import KitClient
+import KitConversationUI
 import SwiftUI
 
 /// A transcript image at full size, loaded from its attachment and shown in

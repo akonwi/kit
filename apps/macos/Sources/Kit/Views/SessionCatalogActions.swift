@@ -1,3 +1,4 @@
+import KitConversationUI
 import SwiftUI
 
 /// Shared catalog operations; the server decides whether a session can be deleted.

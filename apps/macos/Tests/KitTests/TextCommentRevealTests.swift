@@ -1,5 +1,6 @@
 import AppKit
 @preconcurrency import CodeEditSourceEditor
+import KitConversationUI
 import KitTranscript
 import SwiftUI
 import Testing

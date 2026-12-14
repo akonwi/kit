@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 
 /// The update chip: at the bottom of the sidebar with side tabs, or before

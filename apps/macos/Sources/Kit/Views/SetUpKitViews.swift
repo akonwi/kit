@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 
 /// The Set up Kit checklist's two items, as the first-launch sheet and

@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 
 /// The command palette: the TUI's catalog plus tile commands, run from one

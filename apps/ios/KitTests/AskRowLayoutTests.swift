@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import KitTranscript
 import SwiftUI
 import Testing

@@ -1,3 +1,4 @@
+import KitConversationUI
 import KitDictation
 import SwiftUI
 import UIKit
@@ -412,7 +413,9 @@ struct DictationProblemLine: View {
 struct DictationReadyLine: View {
     var body: some View {
         HStack(spacing: 8) {
-            LaneSpinner()
+            KitSpinner().foregroundStyle(Theme.accent)
+                // The text beside it says what's happening.
+                .accessibilityHidden(true)
             Text("Getting dictation ready…")
                 .font(.system(size: 14))
                 .foregroundStyle(Theme.muted)

@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 
 /// The window's first-run screen: Kit's wordmark over the provider list,

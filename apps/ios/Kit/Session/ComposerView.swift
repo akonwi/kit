@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import KitDictation
 import SwiftUI
 import UIKit
@@ -460,7 +461,9 @@ private struct ReconnectLine: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            LaneSpinner(tint: Theme.warning)
+            KitSpinner().foregroundStyle(Theme.warning)
+                // The text beside it says what's happening.
+                .accessibilityHidden(true)
             Text("Reconnecting to \(server)…")
                 .font(.system(size: 14))
                 .foregroundStyle(Theme.muted)
@@ -517,7 +520,9 @@ private struct ProgressLine: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            LaneSpinner()
+            KitSpinner().foregroundStyle(Theme.accent)
+                // The text beside it says what's happening.
+                .accessibilityHidden(true)
             Text(text)
                 .font(.system(size: 14))
                 .foregroundStyle(Theme.muted)

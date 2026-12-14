@@ -1,3 +1,4 @@
+import KitConversationUI
 import SwiftUI
 
 /// The session's subagents, shown inside the command palette as the TUI's

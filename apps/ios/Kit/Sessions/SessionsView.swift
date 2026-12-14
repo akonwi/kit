@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import SwiftUI
 
 /// Every session on every paired server, what needs you first, with
@@ -474,7 +475,7 @@ struct SessionLane: View {
                         .frame(width: 18, height: 18)
                         .background(Theme.warning, in: Circle())
                 case .running:
-                    LaneSpinner()
+                    KitSpinner().foregroundStyle(Theme.accent)
                 case .idle:
                     if row.unseen {
                         Image(systemName: "checkmark")
@@ -485,24 +486,6 @@ struct SessionLane: View {
             }
         }
         .accessibilityHidden(true)
-    }
-}
-
-/// A small ring with a turning accent arc.
-struct LaneSpinner: View {
-    var tint = Theme.accent
-
-    var body: some View {
-        TimelineView(.animation) { context in
-            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
-            ZStack {
-                Circle().stroke(Theme.border, lineWidth: 2)
-                Circle().trim(from: 0, to: 0.25)
-                    .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .rotationEffect(.degrees(turn * 360 - 90))
-            }
-            .frame(width: 13, height: 13)
-        }
     }
 }
 

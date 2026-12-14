@@ -1,5 +1,6 @@
 import AppKit
 import CoreImage.CIFilterBuiltins
+import KitConversationUI
 import SwiftUI
 
 /// What Pair a Device offers for a pairing code: the addresses another

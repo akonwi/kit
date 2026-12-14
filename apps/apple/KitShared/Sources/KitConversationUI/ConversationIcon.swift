@@ -7,7 +7,31 @@ import SwiftUI
 /// so each icon has one copy.
 public enum ConversationIcon: String, CaseIterable, Sendable {
     case arrowRight = "arrow-right"
+    case arrowUpRight = "arrow-up-right"
+    case arrowsLeftRight = "arrows-left-right"
+    case caretDown = "caret-down"
+    case caretRight = "caret-right"
+    case chatCircleDots = "chat-circle-dots"
     case check
+    case file
+    case filePlus = "file-plus"
+    case files
+    case folder
+    case image
+    case magnifyingGlass = "magnifying-glass"
+    case note
+    case notePencil = "note-pencil"
+    case pencilSimple = "pencil-simple"
+    case plug
+    case plugsConnected = "plugs-connected"
+    case plusSquare = "plus-square"
+    case prohibit
+    case robot
+    case sparkle
+    case terminalWindow = "terminal-window"
+    case trash
+    case warningCircle = "warning-circle"
+    case wrench
     case x
 
     /// The bundle whose asset catalog holds the icons, named by raw value.

@@ -1,3 +1,4 @@
+import KitConversationUI
 import SwiftUI
 
 /// What a conversation pane's activity card reports, most urgent first.

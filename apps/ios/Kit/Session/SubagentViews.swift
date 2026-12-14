@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import SwiftUI
 
 extension EnvironmentValues {
@@ -144,7 +145,7 @@ private struct AgentChip: View {
     @ViewBuilder
     private func icon(_ status: Status) -> some View {
         switch status {
-        case .working: LaneSpinner()
+        case .working: KitSpinner().foregroundStyle(Theme.accent)
         case .queued: symbol("clock", Theme.muted)
         case .failed: symbol("exclamationmark.circle", Theme.danger)
         case .interrupted: symbol("exclamationmark.circle", Theme.warning)
@@ -219,7 +220,7 @@ struct SubagentTranscript: View {
                     .foregroundStyle(Theme.muted)
             } else {
                 HStack(spacing: 8) {
-                    LaneSpinner().frame(width: 16, height: 16)
+                    KitSpinner().foregroundStyle(Theme.accent).frame(width: 16, height: 16)
                     Text("Loading conversation…")
                         .font(.system(size: 15))
                         .foregroundStyle(Theme.muted)

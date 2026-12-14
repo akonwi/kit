@@ -1,3 +1,4 @@
+import KitConversationUI
 import Testing
 @testable import Kit
 

@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import KitMermaid
 import KitPresentation
 import KitTranscript
@@ -121,255 +122,45 @@ private struct UserMessage: View {
 
 // MARK: Tool calls
 
-/// A batch of tool calls. One call is just its row; several have a header
-/// that opens and closes them, closed when there are more than five.
+/// A batch of tool calls, drawn by the shared ``ToolCallBatch``. One call is
+/// just its row; several have a header that opens and closes them, closed
+/// when there are more than five. A chip naming a started subagent or
+/// another listed session opens it.
 struct ToolBatch: View {
+    @Environment(\.agentLinks) private var agentLinks
+    @Environment(\.sessionLinks) private var sessionLinks
     let tools: [ToolActivity]
     let live: Bool
     @State private var expanded: Bool?
     @State private var open: String?
 
-    static let collapseThreshold = 5
-
-    private var isExpanded: Bool { expanded ?? (tools.count <= Self.collapseThreshold) }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if tools.count > 1 {
-                Button {
-                    withAnimation(.snappy) { expanded = !isExpanded }
-                } label: {
-                    HStack(spacing: 8) {
-                        Group {
-                            if live && !isExpanded {
-                                LaneSpinner()
-                            } else {
-                                Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                                    .font(.system(size: 11, weight: .semibold))
-                            }
-                        }
-                        .frame(width: 16)
-                        Text("\(tools.count) tool calls")
-                        let failed = tools.filter(\.failed).count
-                        if failed > 0 {
-                            Text("· \(failed) failed").foregroundStyle(Theme.danger)
-                        }
-                    }
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.muted)
-                    .frame(height: 28)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(tools.count) tool calls")
-                .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
-            }
-            if tools.count == 1 || isExpanded {
-                ForEach(tools) { tool in
-                    ToolRow(tool: tool, open: open == tool.id) {
-                        withAnimation(.snappy) { open = open == tool.id ? nil : tool.id }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// The flexible middle of a tool row, as on the Mac: the chip at the
-/// leading edge and the facts at the trailing edge, on one line that never
-/// outgrows the row. When both don't fit, the chip keeps its width up to half
-/// the space, or more if the facts are short, and each cuts what it can't show.
-struct ToolRowDetails: Layout {
-    var spacing: CGFloat
-
-    /// The chip's and facts' widths within `width`, from their ideal widths.
-    static func widths(_ width: CGFloat, chip: CGFloat, facts: CGFloat, spacing: CGFloat) -> (chip: CGFloat, facts: CGFloat) {
-        let gap = chip > 0 && facts > 0 ? spacing : 0
-        guard chip + gap + facts > width else { return (chip, facts) }
-        let room = max(0, width - gap)
-        let chipWidth = min(chip, max(room / 2, room - facts))
-        return (chipWidth, min(facts, room - chipWidth))
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard subviews.count == 2 else { return .zero }
-        let chip = subviews[0].sizeThatFits(.unspecified), facts = subviews[1].sizeThatFits(.unspecified)
-        let ideal = chip.width + facts.width + (chip.width > 0 && facts.width > 0 ? spacing : 0)
-        // It fills the width it's offered and, offered none, takes its own.
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? ideal
-        return CGSize(width: width, height: max(chip.height, facts.height))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 else { return }
-        let chip = subviews[0].sizeThatFits(.unspecified), facts = subviews[1].sizeThatFits(.unspecified)
-        let widths = Self.widths(bounds.width, chip: chip.width, facts: facts.width, spacing: spacing)
-        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
-                          proposal: ProposedViewSize(width: widths.chip, height: bounds.height))
-        subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
-                          proposal: ProposedViewSize(width: widths.facts, height: bounds.height))
-    }
-}
-
-/// A tool call: icon, title, chip, and results. A row with details opens
-/// beneath itself.
-private struct ToolRow: View {
-    @Environment(\.agentLinks) private var agentLinks
-    @Environment(\.sessionLinks) private var sessionLinks
-    let tool: ToolActivity
-    let open: Bool
-    let toggle: () -> Void
-
-    /// The started subagent the call names, which its chip opens.
-    private func linkedAgent(_ presentation: ToolPresentation) -> String? {
-        guard case .agent(let name)? = presentation.link, agentLinks?.names.contains(name) == true else { return nil }
-        return name
-    }
-
-    /// The session the call names, such as one it created or consulted,
-    /// which its chip opens, with its title when it's listed. The
-    /// transcript's own session opens nothing.
-    private func linkedSession(_ presentation: ToolPresentation) -> (id: String, title: String?)? {
-        guard case .session(let id)? = presentation.link, let links = sessionLinks, id != links.current else { return nil }
-        return (id, links.title(id))
-    }
-
-    /// A chip that opens what it names, with a chevron.
-    private func linkChip(_ text: String, label: String, identifier: String, open: @escaping () -> Void) -> some View {
-        Button(action: open) {
-            HStack(spacing: 4) {
-                chipText(text, color: Theme.accent, truncation: .tail)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(Theme.strongBorder)
-            }
-            .chipBox()
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(identifier)
-    }
-
-    private func chipText(_ text: String, color: Color, truncation: Text.TruncationMode) -> some View {
-        Text(text)
-            .font(.system(size: 12, design: .monospaced))
-            .foregroundStyle(color)
-            .lineLimit(1)
-            .truncationMode(truncation)
-    }
-
-    var body: some View {
-        let presentation = ToolPresentation(tool)
-        let agent = linkedAgent(presentation), session = linkedSession(presentation)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                icon(presentation).frame(width: 16)
-                Text(presentation.title)
-                    .font(.system(size: 15))
-                    .foregroundStyle(tool.notRun == true ? Theme.muted : Theme.text)
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                // The chip and the facts share one line that never outgrows the row.
-                ToolRowDetails(spacing: 8) {
-                    if let agent, let links = agentLinks {
-                        linkChip(presentation.chip ?? agent, label: "Open \(agent)", identifier: "open-agent-\(agent)") {
-                            links.open(agent)
-                        }
-                    } else if let session, let links = sessionLinks {
-                        linkChip(presentation.chip ?? SessionMentions.label(title: session.title),
-                                 label: "Open \(session.title ?? "session")",
-                                 identifier: "open-session-\(session.id)") {
-                            links.open(session.id)
-                        }
-                    } else if let chip = presentation.chip {
-                        chipText(chip, color: Theme.text, truncation: presentation.chipIsPath ? .head : .tail)
-                            .chipBox()
-                    } else {
-                        Color.clear.frame(width: 0, height: 0)
-                    }
-                    facts(presentation)
-                }
-            }
-            .frame(minHeight: 32)
-            .contentShape(Rectangle())
-            .onTapGesture { if presentation.expandable { toggle() } }
-            // A row that opens an agent keeps the link its own element.
-            .accessibilityElement(children: agent == nil && session == nil ? .combine : .contain)
-            .accessibilityAddTraits(presentation.expandable ? .isButton : [])
-            if open && presentation.expandable {
-                ToolDetail(tool: tool, presentation: presentation)
-                    .padding(.leading, 24)
-                    .padding(.bottom, 6)
+        let presentations = tools.map { ToolPresentation($0) }
+        let calls = Dictionary(zip(tools.map(\.id), zip(tools, presentations)), uniquingKeysWith: { first, _ in first })
+        ToolCallBatch(
+            rows: zip(tools, presentations).map { ToolCallRowModel($0, presentation: $1, chipFallback: link(for: $1)?.chip) },
+            expanded: $expanded, selected: $open, live: live,
+            link: { row in calls[row.id].flatMap { link(for: $0.1)?.link } }
+        ) { row in
+            if let call = calls[row.id] {
+                ToolDetail(tool: call.0, presentation: call.1)
             }
         }
     }
 
-    @ViewBuilder
-    private func icon(_ presentation: ToolPresentation) -> some View {
-        if tool.running {
-            LaneSpinner()
-        } else if tool.notRun == true {
-            Image(systemName: "nosign").foregroundStyle(Theme.muted).font(.system(size: 13))
-        } else if tool.failed {
-            Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.danger).font(.system(size: 14))
-        } else {
-            Image(systemName: Self.symbol(for: tool, presentation: presentation))
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.muted)
+    /// What the call's chip opens, and its text when the call has no chip:
+    /// a started subagent it names, or a session it names other than the
+    /// transcript's own, with its title when it's listed.
+    private func link(for presentation: ToolPresentation) -> (chip: String, link: ToolCallChipLink)? {
+        if case .agent(let name)? = presentation.link, let links = agentLinks, links.names.contains(name) {
+            return (name, ToolCallChipLink(label: "Open \(name)", identifier: "open-agent-\(name)") { links.open(name) })
         }
-    }
-
-    @ViewBuilder
-    private func facts(_ presentation: ToolPresentation) -> some View {
-        if tool.notRun == true {
-            Text("Not run").font(.system(size: 12)).foregroundStyle(Theme.muted)
-        } else {
-            HStack(spacing: 6) {
-                ForEach(Array(presentation.facts.enumerated()), id: \.offset) { _, fact in
-                    Text(fact.text)
-                        .font(.system(size: 12, design: fact.monospaced ? .monospaced : .default))
-                        .foregroundStyle(color(fact.tone))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        // Counts and codes are short; prose, such as an answer, is cut.
-                        .fixedSize(horizontal: fact.monospaced, vertical: false)
-                }
-            }
+        if case .session(let id)? = presentation.link, let links = sessionLinks, id != links.current {
+            let title = links.title(id)
+            return (SessionMentions.label(title: title),
+                    ToolCallChipLink(label: "Open \(title ?? "session")", identifier: "open-session-\(id)") { links.open(id) })
         }
-    }
-
-    private func color(_ tone: ToolFact.Tone) -> Color {
-        switch tone {
-        case .muted: Theme.muted
-        case .text: Theme.text
-        case .success: Theme.success
-        case .danger: Theme.danger
-        }
-    }
-
-    /// The Mac's tool icons, as SF Symbols.
-    static func symbol(for tool: ToolActivity, presentation: ToolPresentation) -> String {
-        if presentation.server != nil { return "powerplug" }
-        if presentation.pluginTool != nil { return "puzzlepiece.extension" }
-        if tool.bashCommand != nil { return "apple.terminal" }
-        switch tool.name.lowercased() {
-        case "peer_session": return "arrow.left.arrow.right"
-        case "create_session": return "plus.square"
-        case "delete_session": return "trash"
-        case "show_image", "inspect_image": return "photo"
-        case "read": return "doc"
-        case "write": return "doc.badge.plus"
-        case "edit", "apply_patch": return "pencil"
-        case "grep", "search": return "magnifyingglass"
-        case "find", "glob": return "doc.on.doc"
-        case "ls", "change_cwd": return "folder"
-        case "activate_skill": return "sparkles"
-        case "subagent", "subagent_send", "subagent_post", "subagent_reply", "subagent_inspect", "subagent_inbox": return "person.2"
-        case "edit_scratchpad": return "square.and.pencil"
-        case "read_scratchpad": return "note.text"
-        case "confirm_from_user", "input_from_user", "select_from_user", "guided_questions": return "bubble.left.and.text.bubble.right"
-        default: return "wrench.and.screwdriver"
-        }
+        return nil
     }
 }
 
@@ -453,7 +244,7 @@ struct BashRow: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Group {
-                    if execution.running { LaneSpinner() } else {
+                    if execution.running { KitSpinner().foregroundStyle(Theme.accent) } else {
                         Image(systemName: "apple.terminal")
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.muted)
@@ -717,15 +508,5 @@ private struct PeerMessageRow: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-    }
-}
-
-private extension View {
-    /// The box a tool row's chip sits in.
-    func chipBox() -> some View {
-        padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
-            .overlay { RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.border, lineWidth: 0.5) }
     }
 }

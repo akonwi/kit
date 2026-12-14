@@ -1,5 +1,6 @@
 import AVKit
 import KitClient
+import KitConversationUI
 import SwiftUI
 
 /// The existing File tab for a workspace or server-host MP4. Hidden retained

@@ -1,4 +1,5 @@
 import Foundation
+import KitConversationUI
 import KitPresentation
 import KitTranscript
 import Testing
@@ -114,10 +115,10 @@ struct ToolRowPresentationTests {
     }
 
     @Test func durationsReadInTheLargestUsefulUnits() {
-        #expect(ToolTiming.format(0.4) == "<1s")
-        #expect(ToolTiming.format(8.9) == "8s")
-        #expect(ToolTiming.format(72) == "1m 12s")
-        #expect(ToolTiming.format(7500) == "2h 5m")
+        #expect(ToolCallRowModel.Timing.format(0.4) == "<1s")
+        #expect(ToolCallRowModel.Timing.format(8.9) == "8s")
+        #expect(ToolCallRowModel.Timing.format(72) == "1m 12s")
+        #expect(ToolCallRowModel.Timing.format(7500) == "2h 5m")
     }
 
     @Test func timesSurviveSnapshotsThatCarryNone() {

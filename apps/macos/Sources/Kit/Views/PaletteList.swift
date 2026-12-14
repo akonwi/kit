@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 
 /// Palette metrics from Paper's "Command palette" boards.

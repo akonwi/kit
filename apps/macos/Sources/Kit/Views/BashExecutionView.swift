@@ -1,3 +1,4 @@
+import KitConversationUI
 import SwiftUI
 
 struct BashExecutionView: View {

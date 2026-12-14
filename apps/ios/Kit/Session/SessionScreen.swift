@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import KitPresentation
 import KitTranscript
 import SwiftUI
@@ -456,7 +457,9 @@ struct ActivityLine: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            LaneSpinner()
+            KitSpinner().foregroundStyle(Theme.accent)
+                // The text beside it says what's happening.
+                .accessibilityHidden(true)
             Text(content.label)
                 .font(.system(size: 14))
                 .foregroundStyle(Theme.muted)

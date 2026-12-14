@@ -54,8 +54,9 @@ let package = Package(
         ]),
         // How Kit presents its own transcript: its tools' rows, session
         // mentions, tool group activity, and Kit's Markdown links to files
-        // and sessions. Built on KitClient's models.
-        .target(name: "KitPresentation", dependencies: ["KitClient", "KitTranscript"]),
+        // and sessions. Built on KitClient's models; it makes the row models
+        // KitConversationUI draws.
+        .target(name: "KitPresentation", dependencies: ["KitClient", "KitTranscript", "KitConversationUI"]),
         // Code highlighting with tree-sitter. Each app supplies the grammars
         // it bundles through `SyntaxGrammars`.
         .target(name: "KitHighlighting", dependencies: [

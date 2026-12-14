@@ -29,13 +29,4 @@ struct ToolTiming: Equatable, Sendable {
         }
         return result
     }
-
-    /// A duration as the transcript shows it: "<1s", "8s", "1m 12s", "2h 5m".
-    static func format(_ interval: TimeInterval) -> String {
-        let seconds = Int(max(0, interval))
-        if seconds < 1 { return "<1s" }
-        if seconds < 60 { return "\(seconds)s" }
-        if seconds < 3600 { return "\(seconds / 60)m \(seconds % 60)s" }
-        return "\(seconds / 3600)h \(seconds % 3600 / 60)m"
-    }
 }

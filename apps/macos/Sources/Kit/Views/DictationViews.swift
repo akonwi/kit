@@ -1,5 +1,6 @@
 import AppKit
 import AVFAudio
+import KitConversationUI
 import KitDictation
 import SwiftUI
 

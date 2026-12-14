@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import SwiftUI
 
 /// A browser annotation waiting in the composer: the element's screenshot,

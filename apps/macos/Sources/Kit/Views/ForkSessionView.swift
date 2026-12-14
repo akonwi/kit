@@ -1,3 +1,4 @@
+import KitConversationUI
 import SwiftUI
 
 /// Forks the session. With a message typed after `fork`, it submits as soon
