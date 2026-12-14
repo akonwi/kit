@@ -1,5 +1,4 @@
 use ard/testing
-use ard/unsafe
 
 use go:api
 use go:bytes
@@ -8,8 +7,8 @@ use go:github.com/akonwi/kit/internal/pairing
 use kit/command_line/pair
 use kit/command_line/servers
 use go:kit/ffi/servertest
-use go:kit/ffi/sessionbridge
 use kit/test/support
+use kit/tui/session_errors
 use go:os
 use go:path/filepath
 use go:rsc.io/qr
@@ -103,11 +102,11 @@ test fn pairing_and_devices_end_to_end() Void!Str {
   match remote.Devices(ctx) {
     ok(_) => try Result::err("a revoked device still lists devices"),
     err(refused) => {
-      let failure = sessionbridge::ServerFailure(refused)
-      try testing::assert(
-        (not unsafe::is_nil(failure)) and failure.Code == api::ErrorUnauthorized,
-        "revoked device error {refused}, want unauthorized",
-      )
+      let unauthorized = match session_errors::server_failure(refused) {
+        failure => failure.Code == api::ErrorUnauthorized,
+        _ => false,
+      }
+      try testing::assert(unauthorized, "revoked device error {refused}, want unauthorized")
     },
   }
   let none, none_stdout, _ = devices([])

@@ -1,5 +1,3 @@
-use ard/unsafe
-
 use go:api
 use go:api/contract as protocol
 use go:context
@@ -10,7 +8,7 @@ use go:github.com/akonwi/kit/internal/identifier
 use go:io
 use kit/command_line/local_kit
 use kit/command_line/workdir
-use go:kit/ffi/sessionbridge
+use kit/tui/session_errors
 use go:strconv
 use go:strings
 use go:time
@@ -202,8 +200,10 @@ private fn provider_available(providers: [Str: Bool]?, selector: Str) Bool {
 
 // Whether failure means the session was already gone.
 private fn missing_session(failure: Error) Bool {
-  let server = sessionbridge::ServerFailure(failure)
-  (not unsafe::is_nil(server)) and server.Code == api::ErrorNotFound
+  match session_errors::server_failure(failure) {
+    server => server.Code == api::ErrorNotFound,
+    _ => false,
+  }
 }
 
 // Runs one headless turn with operations.
@@ -388,7 +388,9 @@ private fn prompt(
                 false => {
                   let message = match {
                     "{outcome.CompactionFailureReason}" != "" => {
-                      sessionbridge::CompactionFailedTurnText("{outcome.CompactionFailureReason}")
+                      session_errors::compaction_failed_turn_text(
+                        "{outcome.CompactionFailureReason}",
+                      )
                     },
                     outcome.ErrorMessage == "" => "agent turn {outcome.Status}",
                     _ => outcome.ErrorMessage,
@@ -420,8 +422,11 @@ private fn interrupted(ctx: context::Context, turn: Turn, failure: Error, stderr
       match aborted {
         ok(_) => (),
         err(refused) => {
-          let server = sessionbridge::ServerFailure(refused)
-          if unsafe::is_nil(server) or server.Code != api::ErrorConflict {
+          let conflict = match session_errors::server_failure(refused) {
+            server => server.Code == api::ErrorConflict,
+            _ => false,
+          }
+          if not conflict {
             write(stderr, "kit: abort session after interruption: {refused}\n")
           }
         },

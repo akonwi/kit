@@ -6,10 +6,10 @@ use cooper/cui
 use cooper/keymap
 use cooper/ui
 use kit/cancellation
-use go:kit/ffi/sessionbridge
 use kit/tui/format
 use kit/tui/modal
 use kit/tui/palette
+use kit/tui/session_errors
 use kit/tui/spinner
 use kit/tui/theme
 use go:strconv
@@ -253,7 +253,7 @@ impl Picker {
             // A model change may need compaction, and a failure says why.
             match result {
               ok(applied) => self.props.applied(applied),
-              err(failure) => { self.error = sessionbridge::OperationErrorText(failure) },
+              err(failure) => { self.error = session_errors::operation_error_text(failure) },
             }
           }
         })

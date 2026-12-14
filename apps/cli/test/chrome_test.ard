@@ -6,10 +6,10 @@ use cooper/cui
 use cooper/keymap
 use cooper/testing as headless
 use cooper/ui
-use go:kit/ffi/sessionbridge
 use kit/tui/attachments
 use kit/tui/chrome
 use kit/tui/footer_layout as footerlayout
+use kit/tui/session_annotations
 use kit/tui/theme
 use go:strings
 
@@ -419,7 +419,7 @@ fn held_pending(notice: Str, activity: Str) chrome::Pending {
     annotations: [],
     rejecting_model: "",
     remove_attachment: fn(index: Int) {},
-    open_annotation: fn(annotation: sessionbridge::Annotation) {},
+    open_annotation: fn(annotation: session_annotations::Annotation) {},
     remove_annotation: fn(id: Uint64) {},
   }
 }
@@ -463,7 +463,7 @@ test fn pending_row_previews_follow_ups_and_summarizes_the_rest() Void!Str {
           annotations: [],
           rejecting_model: "",
           remove_attachment: fn(index: Int) {},
-          open_annotation: fn(annotation: sessionbridge::Annotation) {},
+          open_annotation: fn(annotation: session_annotations::Annotation) {},
           remove_annotation: fn(id: Uint64) {},
         },
       ),
@@ -485,7 +485,7 @@ test fn pending_row_previews_follow_ups_and_summarizes_the_rest() Void!Str {
           annotations: [],
           rejecting_model: "",
           remove_attachment: fn(index: Int) {},
-          open_annotation: fn(annotation: sessionbridge::Annotation) {},
+          open_annotation: fn(annotation: session_annotations::Annotation) {},
           remove_annotation: fn(id: Uint64) {},
         },
       ),
@@ -532,7 +532,7 @@ fn staged(rejecting_model: Str, removed: &mut [Int]) chrome::Pending {
     remove_attachment: fn(index: Int) {
       removed.push(index)
     },
-    open_annotation: fn(annotation: sessionbridge::Annotation) {},
+    open_annotation: fn(annotation: session_annotations::Annotation) {},
     remove_annotation: fn(id: Uint64) {},
   }
 }
@@ -596,16 +596,16 @@ test fn a_staged_image_the_model_cannot_receive_is_a_warning() Void!Str {
   )
 }
 
-private fn annotation(id: Int, path: Str, start: Int, end: Int) sessionbridge::Annotation {
-  sessionbridge::Annotation{
-    ID: Uint64::fit(id),
-    Kind: "file",
-    WorkspaceID: "workspace-a",
-    Path: path,
-    FileRevision: "rev-1",
-    StartLine: start,
-    EndLine: end,
-  }
+private fn annotation(id: Int, path: Str, start: Int, end: Int) session_annotations::Annotation {
+  session_annotations::annotation(
+    id: Uint64::fit(id),
+    kind: "file",
+    workspace_id: "workspace-a",
+    path: path,
+    file_revision: "rev-1",
+    start_line: start,
+    end_line: end,
+  )
 }
 
 test fn annotations_are_chips_that_open_and_remove() Void!Str {
@@ -613,10 +613,10 @@ test fn annotations_are_chips_that_open_and_remove() Void!Str {
   let opened = &mut List::new<Int>()
   let removed = &mut List::new<Uint64>()
   let stale = &mut annotation(4, "tui/shell.ard", 120, 120)
-  stale.Stale = true
+  stale.stale = true
   let diff = &mut annotation(5, "tui/diff_pane.ard", 941, 941)
-  diff.Kind = "diff"
-  diff.Side = "old"
+  diff.kind = "diff"
+  diff.side = "old"
   let terminal = headless::new(60, 3)
   defer terminal.destroy()
   let app = cooper::App{context: terminal.context, root: terminal.root}
@@ -633,8 +633,8 @@ test fn annotations_are_chips_that_open_and_remove() Void!Str {
         annotations: [annotation(3, "tui/diff_pane.ard", 939, 941), diff.*, stale.*],
         rejecting_model: "",
         remove_attachment: fn(index: Int) {},
-        open_annotation: fn(opened_annotation: sessionbridge::Annotation) {
-          opened.push(opened_annotation.StartLine)
+        open_annotation: fn(opened_annotation: session_annotations::Annotation) {
+          opened.push(opened_annotation.start_line)
         },
         remove_annotation: fn(id: Uint64) {
           removed.push(id)

@@ -4,7 +4,6 @@ use go:api/contract as protocol
 use cooper/cui
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/attachments
 use kit/tui/controls
@@ -13,6 +12,7 @@ use kit/tui/footer_layout as footerlayout
 use kit/tui/format
 use kit/tui/layout
 use kit/tui/markdown
+use kit/tui/session_annotations
 use kit/tui/spinner
 use kit/tui/text_notes
 use kit/tui/theme
@@ -327,13 +327,13 @@ struct Pending {
   activity: Str,
   follow_ups: protocol::FollowUpQueue,
   attachments: [attachments::Staged],
-  annotations: [sessionbridge::Annotation],
+  annotations: [session_annotations::Annotation],
   // The session's model name when it cannot receive images.
   rejecting_model: Str,
   // Removes the staged file at an index.
   remove_attachment: fn(Int),
   // Opens an annotation's lines, and deletes one.
-  open_annotation: fn(sessionbridge::Annotation),
+  open_annotation: fn(session_annotations::Annotation),
   remove_annotation: fn(Uint64),
   // Comments on diagram parts, what deletes one, and what opens one's box
   // at its chip's cells to edit it.
@@ -442,13 +442,13 @@ private fn status_rows(themes: theme::Context, spec: Pending) [cui::View] {
 // a × that deletes it. A stale one, whose file has changed, is a warning.
 private fn annotation_chip(
   themes: theme::Context,
-  annotation: sessionbridge::Annotation,
-  open: fn(sessionbridge::Annotation),
+  annotation: session_annotations::Annotation,
+  open: fn(session_annotations::Annotation),
   remove: fn(Uint64),
 ) cui::View {
   let colors = themes.current()
-  let id = annotation.ID
-  let label = match annotation.Stale {
+  let id = annotation.id
+  let label = match annotation.stale {
     true => "{annotations::glyph} {annotations::label(annotation)} · stale",
     false => "{annotations::glyph} {annotations::label(annotation)}",
   }
@@ -470,7 +470,7 @@ private fn annotation_chip(
         compact: true,
         focusable: false,
         trailing_padding: 0,
-        foreground: match annotation.Stale {
+        foreground: match annotation.stale {
           true => colors.warning_text,
           false => colors.foreground,
         },

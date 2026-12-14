@@ -1,0 +1,106 @@
+use go:api
+use go:api/contract as protocol
+use go:errors
+
+// How the terminal client reads a failed session request.
+
+// Whether an earlier-transcript request failed because its cursor is no
+// longer valid, as after compaction. The caller recovers from a fresh
+// snapshot.
+fn cursor_unavailable(failure: Error) Bool {
+  errors::Is(failure, api::ErrTranscriptCursorUnavailable)
+}
+
+// Whether a request or stream failed because the server can no longer serve
+// this client, as after the daemon was replaced by another release.
+// Retrying cannot recover; the client must be restarted.
+fn incompatible(failure: Error) Bool {
+  errors::Is(failure, api::ErrIncompatibleServer)
+}
+
+// Whether the server refused a request because it conflicts with the
+// session's current state, as a new prompt does while follow-ups are queued
+// on an idle session.
+fn conflict(failure: Error) Bool {
+  match server_failure(failure) {
+    server => server.Code == api::ErrorConflict,
+    _ => false,
+  }
+}
+
+// The workspace error failure is or wraps, as errors.As finds it.
+fn workspace_failure(failure: Error) (&mut protocol::WorkspaceError)? {
+  errors::AsType<&mut protocol::WorkspaceError>(failure)
+}
+
+// The server error failure is or wraps, as errors.As finds it.
+fn server_failure(failure: Error) (&mut api::ServerError)? {
+  errors::AsType<&mut api::ServerError>(failure)
+}
+
+// The title of a failed compaction, and the start of a failed turn's row
+// when compaction failed it.
+let compaction_failed = "Context compaction failed."
+
+// The sentence that explains why a compaction failed, or empty for a reason
+// this client does not know.
+fn compaction_failure_text(reason: Str) Str {
+  let known: [(protocol::CompactionFailureReason, Str)] = [
+    (
+      protocol::CompactionFailureSummaryTruncated,
+      "The summary was longer than the compaction model's output limit.",
+    ),
+    (protocol::CompactionFailureSummaryInvalid, "The compaction model didn't return a usable summary."),
+    (protocol::CompactionFailurePolicyStop, "The provider stopped the summary under its usage policy."),
+    (protocol::CompactionFailureProviderError, "The request to the model provider failed."),
+    (
+      protocol::CompactionFailureNotAdaptable,
+      "The conversation can't be reduced to fit the model's context.",
+    ),
+    (protocol::CompactionFailureCanceled, "Compaction was canceled before it finished."),
+    (protocol::CompactionFailureConflict, "The session changed while compacting."),
+    (
+      protocol::CompactionFailureInternal,
+      "Kit couldn't finish compacting because of an internal error.",
+    ),
+  ]
+  mut text = ""
+  for entry in known {
+    let candidate, sentence = entry
+    let name: Str = candidate
+    if name == reason {
+      text = sentence
+    }
+  }
+  text
+}
+
+// The row of a turn that failed because its context could not be compacted:
+// the failure and, when known, its reason.
+fn compaction_failed_turn_text(reason: Str) Str {
+  match compaction_failure_text(reason) {
+    "" => compaction_failed,
+    text => "{compaction_failed} {text}",
+  }
+}
+
+// The reason failure reports that a compaction, or a model change that
+// needed one, failed, or empty for any other error.
+fn compaction_failure_reason(failure: Error) Str {
+  match api::CompactionFailure(failure) {
+    reason => {
+      let named: Str = reason
+      named
+    },
+    _ => "",
+  }
+}
+
+// How a client shows a failed session operation: the reason a compaction
+// failed, or the failure's own text.
+fn operation_error_text(failure: Error) Str {
+  match compaction_failure_text(compaction_failure_reason(failure)) {
+    "" => failure.error(),
+    text => text,
+  }
+}

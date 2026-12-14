@@ -2,7 +2,6 @@ use cooper
 use cooper/cui
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/attachments
 use kit/tui/comment_regions
@@ -13,6 +12,8 @@ use kit/tui/markdown
 use kit/tui/mermaid
 use kit/tui/mermaid/annotation
 use kit/tui/plugin_message
+use kit/tui/session_annotations
+use kit/tui/session_boundaries
 use kit/tui/spinner
 use kit/tui/text_annotation
 use kit/tui/theme
@@ -582,7 +583,7 @@ private fn comment_label(message: transcript::Message) Str {
     transcript::Role::assistant => "Assistant reply",
     transcript::Role::bash => {
       match message.bash {
-        run => "Shell output · {run.Command}",
+        run => "Shell output · {run.command}",
         _ => "",
       }
     },
@@ -913,9 +914,9 @@ let sent_preview_lines = 3
 
 // A sent annotation, expanded: where it was, the start of its source as it
 // was then, and the note, beside an accent bar.
-private fn sent_annotation(colors: theme::Theme, annotation: sessionbridge::Annotation) cui::View {
+private fn sent_annotation(colors: theme::Theme, annotation: session_annotations::Annotation) cui::View {
   let fill = colors.user_fill
-  let lines = strings::Split(strings::TrimRight(annotation.Preview, "\n"), "\n")
+  let lines = strings::Split(strings::TrimRight(annotation.preview, "\n"), "\n")
   let shown = &mut List::new<cui::View>()
   shown.push(
     cui::text(
@@ -944,7 +945,7 @@ private fn sent_annotation(colors: theme::Theme, annotation: sessionbridge::Anno
   }
   shown.push(
     cui::text(
-      annotation.Body,
+      annotation.body,
       text_style: ui::text_style(foreground: colors.foreground, background: fill),
     ),
   )
@@ -1107,15 +1108,15 @@ private fn video_label(
 // A shell command typed in the composer: a success rule on the left, a spinner
 // while it runs and then its outcome, the command, and its muted output.
 // Clicking a finished header folds the output.
-private fn bash_entry(colors: theme::Theme, bash: Bash, run: sessionbridge::Bash) cui::View {
-  let output: [Str] = match run.Output == "" {
+private fn bash_entry(colors: theme::Theme, bash: Bash, run: session_boundaries::Bash) cui::View {
+  let output: [Str] = match run.output == "" {
     true => [],
-    false => strings::Split(run.Output, "\n"),
+    false => strings::Split(run.output, "\n"),
   }
-  let foldable = (not run.Running()) and output.size() > 0
-  let folded = bash.folded.get(run.ID).or(false)
+  let foldable = (not run.running()) and output.size() > 0
+  let folded = bash.folded.get(run.id).or(false)
   let header = &mut List::new<cui::View>()
-  if run.Running() {
+  if run.running() {
     header.push(spinner::spinner(styles: ui::style(foreground: colors.success_text)))
   } else {
     let outcome = bash_outcome(colors, run)
@@ -1123,7 +1124,7 @@ private fn bash_entry(colors: theme::Theme, bash: Bash, run: sessionbridge::Bash
   }
   header.push(
     cui::text(
-      strings::ReplaceAll(run.Command, "\t", "  "),
+      strings::ReplaceAll(run.command, "\t", "  "),
       styles: ui::style(
         flex_grow: 1.0,
         flex_basis: ui::cells(0),
@@ -1152,7 +1153,7 @@ private fn bash_entry(colors: theme::Theme, bash: Bash, run: sessionbridge::Bash
     )
   }
   let toggle = bash.toggle
-  let id = run.ID
+  let id = run.id
   let body = &mut List::new<cui::View>()
   body.push(
     cui::box(
@@ -1235,8 +1236,8 @@ private fn bash_entry(colors: theme::Theme, bash: Bash, run: sessionbridge::Bash
 
 // A message another session sent: a header naming the sender, then the whole
 // message as Markdown, beside a left rule that spans both.
-fn peer_entry(themes: theme::Context, key: Str, sent: sessionbridge::Peer) cui::View {
-  incoming_message(themes, key, "Message from", sent.Sender(), sent.Text)
+fn peer_entry(themes: theme::Context, key: Str, sent: session_boundaries::Peer) cui::View {
+  incoming_message(themes, key, "Message from", sent.sender(), sent.text)
 }
 
 // An incoming subagent message uses the peer-message frame. Legacy inbox
@@ -1244,13 +1245,13 @@ fn peer_entry(themes: theme::Context, key: Str, sent: sessionbridge::Peer) cui::
 fn subagent_boundary_entry(
   themes: theme::Context,
   key: Str,
-  exchange: sessionbridge::SubagentBoundary,
+  exchange: session_boundaries::SubagentBoundary,
 ) cui::View {
-  match exchange.Kind {
-    "message" => incoming_message(themes, key, "Message from", exchange.Sender, exchange.Text),
-    "request" => incoming_message(themes, key, "Request from", exchange.Sender, exchange.Text),
-    "reply" => incoming_message(themes, key, "Reply from", exchange.Sender, exchange.Text),
-    _ => subagent_outcomes(themes, exchange.Outcomes),
+  match exchange.kind {
+    "message" => incoming_message(themes, key, "Message from", exchange.sender, exchange.text),
+    "request" => incoming_message(themes, key, "Request from", exchange.sender, exchange.text),
+    "reply" => incoming_message(themes, key, "Reply from", exchange.sender, exchange.text),
+    _ => subagent_outcomes(themes, exchange.outcomes),
   }
 }
 
@@ -1322,27 +1323,27 @@ fn incoming_message(themes: theme::Context, key: Str, label: Str, sender: Str, t
   )
 }
 
-fn subagent_outcomes(themes: theme::Context, outcomes: [sessionbridge::SubagentOutcome]) cui::View {
+fn subagent_outcomes(themes: theme::Context, outcomes: [session_boundaries::SubagentOutcome]) cui::View {
   let colors = themes.current()
   let rows = &mut List::new<cui::View>()
   for outcome in outcomes {
-    let done = outcome.Kind == "task" and outcome.State == "completed" or outcome.Kind == "request" and outcome.State == "replied"
-    let failed = outcome.Kind == "task" and outcome.State == "failed" or outcome.Kind == "request" and (outcome.State == "failed" or outcome.State == "expired")
+    let done = outcome.kind == "task" and outcome.state == "completed" or outcome.kind == "request" and outcome.state == "replied"
+    let failed = outcome.kind == "task" and outcome.state == "failed" or outcome.kind == "request" and (outcome.state == "failed" or outcome.state == "expired")
     let title = match {
-      outcome.Kind == "task" and outcome.State == "completed" => "{outcome.Agent} finished",
-      outcome.Kind == "task" and outcome.State == "failed" => "{outcome.Agent} failed",
-      outcome.Kind == "task" and outcome.State == "aborted" => "{outcome.Agent} was cancelled",
-      outcome.Kind == "task" and outcome.State == "interrupted" => "{outcome.Agent} was interrupted",
-      outcome.Kind == "task" => "{outcome.Agent} {outcome.State}",
-      outcome.State == "replied" => "{outcome.Agent} replied",
-      _ => "Request to {outcome.Agent} {outcome.State}",
+      outcome.kind == "task" and outcome.state == "completed" => "{outcome.agent} finished",
+      outcome.kind == "task" and outcome.state == "failed" => "{outcome.agent} failed",
+      outcome.kind == "task" and outcome.state == "aborted" => "{outcome.agent} was cancelled",
+      outcome.kind == "task" and outcome.state == "interrupted" => "{outcome.agent} was interrupted",
+      outcome.kind == "task" => "{outcome.agent} {outcome.state}",
+      outcome.state == "replied" => "{outcome.agent} replied",
+      _ => "Request to {outcome.agent} {outcome.state}",
     }
-    let error = match outcome.Error == "request {outcome.State}" {
+    let error = match outcome.error == "request {outcome.state}" {
       true => "",
-      false => outcome.Error,
+      false => outcome.error,
     }
     let fact = match error == "" {
-      true => outcome.Summary,
+      true => outcome.summary,
       false => error,
     }
     let detail = strings::Split(fact, "\n").at(0).or("")
@@ -1399,16 +1400,16 @@ fn subagent_outcomes(themes: theme::Context, outcomes: [sessionbridge::SubagentO
 fn resource_update_entry(
   themes: theme::Context,
   plugins: Plugins,
-  update: sessionbridge::ResourceUpdate,
+  update: session_boundaries::ResourceUpdate,
 ) cui::View {
   let colors = themes.current()
-  let lead = "↻ {update.Server} updated "
-  match update.Count() == 1 {
+  let lead = "↻ {update.server} updated "
+  match update.count() == 1 {
     true => {
       update_row(
         [
           fixed_text(lead, ui::text_style(foreground: colors.muted)),
-          update_text(colors, update.URIs.at(0).expect("a resource"), colors.foreground),
+          update_text(colors, update.uris.at(0).expect("a resource"), colors.foreground),
         ],
       )
     },
@@ -1419,18 +1420,18 @@ fn resource_update_entry(
 private fn updated_resources(
   themes: theme::Context,
   plugins: Plugins,
-  update: sessionbridge::ResourceUpdate,
+  update: session_boundaries::ResourceUpdate,
   lead: Str,
 ) cui::View {
   let colors = themes.current()
   let muted = ui::text_style(foreground: colors.muted)
-  let id = update.BoundaryID
+  let id = update.boundary_id
   let expanded = plugins.expanded.get(id).or(false)
   let toggle = plugins.toggle
   let header = cui::box(
     [
       fixed_text(lead, muted),
-      fixed_text("{update.Count()} resources", ui::text_style(foreground: colors.foreground)),
+      fixed_text("{update.count()} resources", ui::text_style(foreground: colors.foreground)),
       fixed_text(
         match expanded {
           true => " ▾",
@@ -1455,11 +1456,11 @@ private fn updated_resources(
     false => header,
     true => {
       let listed = &mut List::new<cui::View>()
-      for uri in update.URIs {
+      for uri in update.uris {
         listed.push(update_row([update_text(colors, uri, colors.foreground)]))
       }
-      if update.More > 0 {
-        listed.push(update_row([update_text(colors, "and {update.More} more", colors.muted)]))
+      if update.more > 0 {
+        listed.push(update_row([update_text(colors, "and {update.more} more", colors.muted)]))
       }
       cui::box(
         [
@@ -1733,10 +1734,10 @@ private struct Outcome {
 
 // A finished command's glyph: ✓ for exit code zero, ⊘ when it was stopped,
 // and ✗ for any other result.
-private fn bash_outcome(colors: theme::Theme, run: sessionbridge::Bash) Outcome {
+private fn bash_outcome(colors: theme::Theme, run: session_boundaries::Bash) Outcome {
   match {
-    run.Status == "aborted" or run.Status == "interrupted" => Outcome{glyph: "⊘", color: colors.muted},
-    run.Succeeded() => Outcome{glyph: "✓", color: colors.success_text},
+    run.status == "aborted" or run.status == "interrupted" => Outcome{glyph: "⊘", color: colors.muted},
+    run.succeeded() => Outcome{glyph: "✓", color: colors.success_text},
     _ => Outcome{glyph: "✗", color: colors.danger_text},
   }
 }

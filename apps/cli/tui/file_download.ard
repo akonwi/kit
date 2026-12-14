@@ -9,8 +9,8 @@ use go:errors
 use go:github.com/akonwi/kit/internal/delimited
 use go:image
 use go:io
-use go:kit/ffi/sessionbridge
 use kit/tui/pixels
+use kit/tui/session_errors
 use go:os
 use go:path/filepath
 use go:unicode/utf8
@@ -355,12 +355,11 @@ private fn changed(
       match ctx.Err() {
         err(ended) => Result::err(ended),
         ok(_) => {
-          let workspace = sessionbridge::WorkspaceFailure(failure)
-          let gone = match unsafe::is_nil(workspace) {
-            true => false,
-            false => {
+          let gone = match session_errors::workspace_failure(failure) {
+            workspace => {
               workspace.Code == protocol::WorkspaceErrorStaleWorkspace or workspace.Code == protocol::WorkspaceErrorNotFound
             },
+            _ => false,
           }
           Result::ok(gone)
         },

@@ -13,7 +13,6 @@ use cooper/testing as headless
 use cooper/ui
 use go:github.com/akonwi/kit/internal/theme as kittheme
 use kit/cancellation
-use go:kit/ffi/sessionbridge
 use kit/tui/after_commit
 use kit/tui/attached_session
 use kit/tui/attachments
@@ -49,7 +48,10 @@ use kit/tui/rename
 use kit/tui/rex_panes
 use kit/tui/scratchpad
 use kit/tui/selection_menu
+use kit/tui/session_annotations
 use kit/tui/session_debug
+use kit/tui/session_events
+use kit/tui/session_history
 use kit/tui/sessions
 use kit/tui/settings
 use kit/tui/status
@@ -1438,7 +1440,7 @@ impl Shell {
           self.attached.remove_attachment(index)
         })
       },
-      open_annotation: fn(annotation: sessionbridge::Annotation) {
+      open_annotation: fn(annotation: session_annotations::Annotation) {
         self.dispatch(fn() {
           self.open_annotation(annotation)
         })
@@ -1534,39 +1536,39 @@ impl Shell {
   // Opens an annotation's lines: a diff's in the Diff tab, a file's in its
   // File tab, and a host file's in its host File tab. A stale one opens the
   // file as it is now, to annotate again.
-  fn mut open_annotation(annotation: sessionbridge::Annotation) {
-    if annotation.Kind == "host" {
-      let tab = &mut workspace::host_file(annotation.Path, annotation.StartLine)
+  fn mut open_annotation(annotation: session_annotations::Annotation) {
+    if annotation.kind == "host" {
+      let tab = &mut workspace::host_file(annotation.path, annotation.start_line)
       // A Markdown file's preview shows a current note in place; a stale
       // one opens the source at its line.
-      tab.reveals_note = not annotation.Stale
-      self.open_tab_revealing(tab.*, Maybe::new(annotation.ID))
+      tab.reveals_note = not annotation.stale
+      self.open_tab_revealing(tab.*, Maybe::new(annotation.id))
     } else {
-      match annotation.Kind == "diff" and not annotation.Stale {
+      match annotation.kind == "diff" and not annotation.stale {
         true => {
           self.diff_reveal = diff_pane::Reveal{
             opening: self.diff_reveal.opening + 1,
-            target_id: annotation.TargetID,
-            working_tree: annotation.TargetKind == "working_tree",
-            path: annotation.Path,
-            side: annotation.Side,
-            line: annotation.StartLine,
+            target_id: annotation.target_id,
+            working_tree: annotation.target_kind == "working_tree",
+            path: annotation.path,
+            side: annotation.side,
+            line: annotation.start_line,
           }
-          self.open_tab_revealing(workspace::diff(), Maybe::new(annotation.ID))
+          self.open_tab_revealing(workspace::diff(), Maybe::new(annotation.id))
         },
         false => {
-          match self.attached.workspace_id == "" or annotation.Stale {
-            true => self.open_file(annotation.Path, annotation.StartLine),
+          match self.attached.workspace_id == "" or annotation.stale {
+            true => self.open_file(annotation.path, annotation.start_line),
             false => {
               // A Markdown file's preview shows a current note in place; a
               // stale one opens the source at its line.
               let tab = &mut workspace::file(
                 self.attached.workspace_id,
-                annotation.Path,
-                annotation.StartLine,
+                annotation.path,
+                annotation.start_line,
               )
               tab.reveals_note = true
-              self.open_tab_revealing(tab.*, Maybe::new(annotation.ID))
+              self.open_tab_revealing(tab.*, Maybe::new(annotation.id))
             },
           }
         },
@@ -1715,7 +1717,7 @@ impl Shell {
         self.attached.load_bash_history(
           Int64::from(0),
           10,
-          fn(page: sessionbridge::BashHistoryPage?) {
+          fn(page: session_history::BashHistoryPage?) {
             let _ = control.answer_bash_history(bash_page(page), false)
           },
         )
@@ -1728,7 +1730,7 @@ impl Shell {
     if self.phase == Phase::ready {
       let control = self.composer_control
       self.dispatch(fn() {
-        self.attached.load_bash_history(before, 100, fn(page: sessionbridge::BashHistoryPage?) {
+        self.attached.load_bash_history(before, 100, fn(page: session_history::BashHistoryPage?) {
           let _ = control.answer_bash_history(bash_page(page), true)
         })
       })
@@ -1741,12 +1743,12 @@ impl Shell {
     if self.phase == Phase::ready {
       let control = self.composer_control
       self.dispatch(fn() {
-        self.attached.load_message_history(fn(entries: [sessionbridge::HistoryEntry]) {
+        self.attached.load_message_history(fn(entries: [session_history::HistoryEntry]) {
           let recalled = &mut List::new<composer::HistoryEntry>()
           for entry in entries {
-            let text = recalled_text(entry.Text)
+            let text = recalled_text(entry.text)
             if text != "" {
-              recalled.push(composer::HistoryEntry{id: entry.ID, text: text})
+              recalled.push(composer::HistoryEntry{id: entry.id, text: text})
             }
           }
           let _ = control.open_history(recalled.*)
@@ -3187,7 +3189,7 @@ impl Shell {
     let view = self.props.options.view
     if reveal.Annotation != Uint64::from(0) {
       for annotation in self.attached.annotations {
-        if annotation.ID == reveal.Annotation {
+        if annotation.id == reveal.Annotation {
           self.open_annotation(annotation)
         }
       }
@@ -3265,9 +3267,9 @@ impl Shell {
   // session no longer has opens the view without it.
   private fn mut open_view() {
     let view = self.props.options.view
-    mut revealed = Maybe::new<sessionbridge::Annotation>()
+    mut revealed = Maybe::new<session_annotations::Annotation>()
     for annotation in self.attached.annotations {
-      if view.annotation != Uint64::from(0) and annotation.ID == view.annotation {
+      if view.annotation != Uint64::from(0) and annotation.id == view.annotation {
         revealed = Maybe::new(annotation)
       }
     }
@@ -3429,24 +3431,24 @@ private fn selection_text(selection: cooper::Selection) Str {
   selection.copy_text.or(selection.selected_text)
 }
 
-private fn bash_entries(items: [sessionbridge::BashHistoryItem]) [composer::HistoryEntry] {
+private fn bash_entries(items: [session_history::BashHistoryItem]) [composer::HistoryEntry] {
   let entries = &mut List::new<composer::HistoryEntry>()
   for item in items {
     entries.push(
-      composer::HistoryEntry{id: item.ID, text: composer::bash_text(item.Command, item.Exclude)},
+      composer::HistoryEntry{id: item.id, text: composer::bash_text(item.command, item.exclude)},
     )
   }
   entries.*
 }
 
-private fn bash_page(page: sessionbridge::BashHistoryPage?) composer::BashPage? {
+private fn bash_page(page: session_history::BashHistoryPage?) composer::BashPage? {
   match page {
     loaded => {
       Maybe::new(
         composer::BashPage{
-          entries: bash_entries(loaded.Items),
-          more: loaded.More,
-          before: loaded.Before,
+          entries: bash_entries(loaded.items),
+          more: loaded.more,
+          before: loaded.before,
         },
       )
     },
@@ -3671,11 +3673,11 @@ test fn a_pending_request_replaces_the_composer_until_it_settles() Void!Str {
   renderer.update(fn() {
     subject.attached.apply_events(
       [
-        sessionbridge::Event{
-          Kind: "interaction.resolved",
-          Sequence: 1,
-          InteractionID: "interaction_1",
-        },
+        session_events::event(
+          kind: "interaction.resolved",
+          sequence: Int64::from(1),
+          interaction_id: "interaction_1",
+        ),
       ],
     )
   })
@@ -4286,16 +4288,16 @@ test fn a_reveal_of_an_annotation_shows_it_as_its_chip_does() Void!Str {
   subject.view_opening = true
   subject.open_tab(workspace::diff())
   subject.attached.annotations = [
-    sessionbridge::Annotation{
-      ID: Uint64::from(7),
-      Kind: "diff",
-      TargetID: "target-1",
-      TargetKind: "working_tree",
-      Side: "new",
-      Path: "main.go",
-      StartLine: 12,
-      EndLine: 14,
-    },
+    session_annotations::annotation(
+      id: Uint64::from(7),
+      kind: "diff",
+      target_id: "target-1",
+      target_kind: "working_tree",
+      side: "new",
+      path: "main.go",
+      start_line: 12,
+      end_line: 14,
+    ),
   ]
   subject.reveal_here(protocol::ViewReveal{Annotation: Uint64::from(7)})
   let reveal = subject.diff_reveal

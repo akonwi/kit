@@ -1,0 +1,135 @@
+use ard/testing
+
+use go:api/contract as protocol
+use kit/tui/session_annotations
+use go:strings
+
+// A session's annotations as the terminal client projects them.
+
+fn shown(annotation: session_annotations::Annotation) Str {
+  "{annotation.id} {annotation.kind} ws[{annotation.workspace_id}] target[{annotation.target_id} {annotation.target_revision} {annotation.target_kind} {annotation.side}] {annotation.path}@{annotation.file_revision}:{annotation.start_line}-{annotation.end_line} body[{annotation.body}] preview[{annotation.preview}] stale[{annotation.stale} {annotation.stale_reason}] deferred {annotation.validation_deferred}"
+}
+
+test fn summaries_flatten_file_and_diff_anchors() Void!Str {
+  let got = session_annotations::summaries(
+    [
+      protocol::AnnotationSummary{
+        ID: Uint64::from(3),
+        Anchor: session_annotations::file_anchor("workspace_a", "main.go", "rev", 4, 6),
+        BodyPreview: "tighten",
+        Preview: "func main() {{",
+      },
+      protocol::AnnotationSummary{
+        ID: Uint64::from(7),
+        Anchor: session_annotations::diff_anchor("difftarget_a", "diffrev_a", "main.go", "diff_file_a", "old", 2, 2),
+        BodyPreview: "why?",
+        Stale: true,
+        StaleReason: protocol::AnnotationStaleFile,
+      },
+    ],
+  )
+  try testing::assert(got.size() == 2, "{got.size()} annotations")
+  let file = shown(got.at(0).expect("file"))
+  let want_file = shown(
+    session_annotations::annotation(
+      id: Uint64::from(3),
+      kind: "file",
+      workspace_id: "workspace_a",
+      path: "main.go",
+      file_revision: "rev",
+      start_line: 4,
+      end_line: 6,
+      body: "tighten",
+      preview: "func main() {{",
+    ),
+  )
+  try testing::assert(file == want_file, "file\n{file}\nwant\n{want_file}")
+  let diff = got.at(1).expect("diff")
+  testing::assert(
+    diff.kind == "diff" and diff.target_id == "difftarget_a" and diff.target_revision == "diffrev_a" and diff.side == "old" and diff.stale and diff.stale_reason == "file_changed",
+    shown(diff),
+  )
+}
+
+test fn summaries_flatten_host_file_anchors() Void!Str {
+  let got = session_annotations::summaries(
+    [
+      protocol::AnnotationSummary{
+        ID: Uint64::from(4),
+        Anchor: session_annotations::host_file_anchor("/var/log/kit/server.log", "hostfile_a", 2, 3),
+        BodyPreview: "why twice?",
+        Preview: "retry",
+      },
+    ],
+  )
+  let want = shown(
+    session_annotations::annotation(
+      id: Uint64::from(4),
+      kind: "host",
+      path: "/var/log/kit/server.log",
+      file_revision: "hostfile_a",
+      start_line: 2,
+      end_line: 3,
+      body: "why twice?",
+      preview: "retry",
+    ),
+  )
+  testing::assert(
+    got.size() == 1 and shown(got.at(0).expect("host")) == want,
+    "got {got.size()}, want {want}",
+  )
+}
+
+test fn a_record_bounds_its_body_without_splitting_a_character() Void!Str {
+  let kept = strings::Repeat("a", protocol::MaxAnnotationSummaryTextBytes - 1)
+  let got = session_annotations::record(
+    protocol::Annotation{
+      ID: Uint64::from(1),
+      Anchor: session_annotations::file_anchor("workspace_a", "a.go", "rev", 1, 1),
+      Body: kept + "é",
+    },
+  )
+  testing::assert(got.body == kept, "body has {got.body.size()} bytes")
+}
+
+test fn submitted_annotations_keep_their_whole_notes_and_targets() Void!Str {
+  let got = session_annotations::submitted(
+    [
+      protocol::SubmittedAnnotation{
+        OriginalAnnotationID: Uint64::from(2),
+        Anchor: session_annotations::file_anchor("workspace_a", "a.go", "rev", 3, 4),
+        Body: "the whole note",
+        Preview: protocol::AnnotationPreview{
+          StartLine: 3,
+          EndLine: 4,
+          Text: "a\nb",
+        },
+      },
+      protocol::SubmittedAnnotation{
+        OriginalAnnotationID: Uint64::from(3),
+        Anchor: session_annotations::diff_anchor("difftarget_a", "diffrev_a", "a.go", "diff_file_a", "new", 1, 1),
+        DiffTarget: &mut protocol::PinnedDiffTarget{Kind: protocol::DiffTargetCommit},
+      },
+    ],
+  )
+  let file = got.at(0).expect("file")
+  try testing::assert(
+    file.id == Uint64::from(2) and file.body == "the whole note" and file.preview == "a\nb" and file.kind == "file",
+    shown(file),
+  )
+  let commit: Str = protocol::DiffTargetCommit
+  try testing::assert(got.at(1).expect("diff").target_kind == commit, shown(got.at(1).expect("diff")))
+  let working_tree: Str = protocol::DiffTargetWorkingTree
+  let diff = session_annotations::summaries(
+    [
+      protocol::AnnotationSummary{
+        ID: Uint64::from(1),
+        Anchor: session_annotations::diff_anchor("difftarget_a", "diffrev_a", "a.go", "diff_file_a", "old", 1, 1),
+      },
+    ],
+  )
+  testing::assert(
+    diff.at(0).expect("diff").target_kind == working_tree,
+    shown(diff.at(0).expect("diff")),
+  )
+}

@@ -5,11 +5,12 @@ use cooper
 use cooper/cui
 use cooper/testing as headless
 use cooper/ui
-use go:kit/ffi/sessionbridge
 use kit/tui/attachments
 use kit/tui/comment_regions
 use kit/tui/image_gallery
 use kit/tui/image_preview
+use kit/tui/session_annotations
+use kit/tui/session_boundaries
 use kit/tui/theme
 use kit/tui/transcript
 use kit/tui/transcript_pane
@@ -206,7 +207,7 @@ fn identified_message(id: Str, role: transcript::Role, text: Str, pending: Bool)
     pending: pending,
     attachments: [],
     annotations: [],
-    bash: Maybe::new<sessionbridge::Bash>(),
+    bash: Maybe::new<session_boundaries::Bash>(),
     plugin_id: "",
     details: "",
     output_truncated: false,
@@ -337,7 +338,7 @@ test fn an_optimistic_user_message_replaces_the_empty_transcript_immediately() V
         pending: false,
         attachments: [],
         annotations: [],
-        bash: Maybe::new<sessionbridge::Bash>(),
+        bash: Maybe::new<session_boundaries::Bash>(),
         plugin_id: "",
         details: "",
         output_truncated: false,
@@ -1627,16 +1628,16 @@ test fn a_message_with_several_images_shows_them_as_a_filmstrip_in_its_wash() Vo
 
 fn bash_row(id: Str, command: Str, status: Str, exit_code: Int, output: Str) transcript::Message {
   transcript::bash_message(
-    sessionbridge::Bash{
-      ID: id,
-      Command: command,
-      Status: status,
-      ExitCode: exit_code,
-      HasExitCode: status == "completed",
-      TimedOut: false,
-      Exclude: false,
-      Output: output,
-    },
+    session_boundaries::bash(
+      id: id,
+      command: command,
+      status: status,
+      exit_code: exit_code,
+      has_exit_code: status == "completed",
+      timed_out: false,
+      exclude: false,
+      output: output,
+    ),
   )
 }
 
@@ -1784,12 +1785,12 @@ test fn long_output_shows_its_first_lines_and_counts_the_rest() Void!Str {
 
 fn peer_message(name: Str, text: Str) transcript::Message {
   transcript::peer_message(
-    sessionbridge::Peer{
-      MessageID: "peermsg_1",
-      SenderSessionID: "session_0123456789abcdef0123456789abcdef",
-      SenderName: name,
-      Text: text,
-    },
+    session_boundaries::peer(
+      message_id: "peermsg_1",
+      sender_session_id: "session_0123456789abcdef0123456789abcdef",
+      sender_name: name,
+      text: text,
+    ),
     "turn_1",
   )
 }
@@ -1843,7 +1844,7 @@ test fn a_peer_message_from_an_unnamed_session_names_its_id() Void!Str {
   )
 }
 
-fn subagent_exchange(exchange: sessionbridge::SubagentBoundary) transcript::Message {
+fn subagent_exchange(exchange: session_boundaries::SubagentBoundary) transcript::Message {
   transcript::subagent_boundary_message(exchange, "turn_1")
 }
 
@@ -1853,14 +1854,14 @@ test fn an_incoming_subagent_message_reuses_the_peer_frame() Void!Str {
   let model = bash_model(
     [
       subagent_exchange(
-        sessionbridge::SubagentBoundary{
-          ID: "submsg_1",
-          Kind: "message",
-          Sender: "reviewer",
-          Text: "Check the **auth** path.\n\n- Report risks.",
-          InReplyTo: "",
-          Outcomes: [],
-        },
+        session_boundaries::subagent_exchange(
+          id: "submsg_1",
+          kind: "message",
+          sender: "reviewer",
+          text: "Check the **auth** path.\n\n- Report risks.",
+          in_reply_to: "",
+          outcomes: [],
+        ),
       ),
     ],
   )
@@ -1888,24 +1889,24 @@ test fn legacy_subagent_requests_and_replies_are_named_distinctly() Void!Str {
   let model = bash_model(
     [
       subagent_exchange(
-        sessionbridge::SubagentBoundary{
-          ID: "inbox_1",
-          Kind: "request",
-          Sender: "planner",
-          Text: "Review this.",
-          InReplyTo: "",
-          Outcomes: [],
-        },
+        session_boundaries::subagent_exchange(
+          id: "inbox_1",
+          kind: "request",
+          sender: "planner",
+          text: "Review this.",
+          in_reply_to: "",
+          outcomes: [],
+        ),
       ),
       subagent_exchange(
-        sessionbridge::SubagentBoundary{
-          ID: "inbox_2",
-          Kind: "reply",
-          Sender: "reviewer",
-          Text: "Done.",
-          InReplyTo: "",
-          Outcomes: [],
-        },
+        session_boundaries::subagent_exchange(
+          id: "inbox_2",
+          kind: "reply",
+          sender: "reviewer",
+          text: "Done.",
+          in_reply_to: "",
+          outcomes: [],
+        ),
       ),
     ],
   )
@@ -1935,22 +1936,22 @@ test fn a_legacy_failed_reply_is_a_compact_request_failure() Void!Str {
   let model = bash_model(
     [
       subagent_exchange(
-        sessionbridge::SubagentBoundary{
-          ID: "inbox_2",
-          Kind: "request_result",
-          Sender: "",
-          Text: "",
-          InReplyTo: "",
-          Outcomes: [
-            sessionbridge::SubagentOutcome{
-              Kind: "request",
-              Agent: "reviewer",
-              State: "expired",
-              Summary: "",
-              Error: "request expired",
-            },
+        session_boundaries::subagent_exchange(
+          id: "inbox_2",
+          kind: "request_result",
+          sender: "",
+          text: "",
+          in_reply_to: "",
+          outcomes: [
+            session_boundaries::subagent_outcome(
+              kind: "request",
+              agent: "reviewer",
+              state: "expired",
+              summary: "",
+              error: "request expired",
+            ),
           ],
-        },
+        ),
       ),
     ],
   )
@@ -1966,29 +1967,29 @@ test fn subagent_outcomes_are_compact_task_and_failure_rows() Void!Str {
   let model = bash_model(
     [
       subagent_exchange(
-        sessionbridge::SubagentBoundary{
-          ID: "mail_1",
-          Kind: "result",
-          Sender: "",
-          Text: "",
-          InReplyTo: "",
-          Outcomes: [
-            sessionbridge::SubagentOutcome{
-              Kind: "task",
-              Agent: "reviewer",
-              State: "completed",
-              Summary: "Looks good.",
-              Error: "",
-            },
-            sessionbridge::SubagentOutcome{
-              Kind: "task",
-              Agent: "tester",
-              State: "failed",
-              Summary: "",
-              Error: "Build failed.",
-            },
+        session_boundaries::subagent_exchange(
+          id: "mail_1",
+          kind: "result",
+          sender: "",
+          text: "",
+          in_reply_to: "",
+          outcomes: [
+            session_boundaries::subagent_outcome(
+              kind: "task",
+              agent: "reviewer",
+              state: "completed",
+              summary: "Looks good.",
+              error: "",
+            ),
+            session_boundaries::subagent_outcome(
+              kind: "task",
+              agent: "tester",
+              state: "failed",
+              summary: "",
+              error: "Build failed.",
+            ),
           ],
-        },
+        ),
       ),
     ],
   )
@@ -2142,12 +2143,12 @@ test fn clicking_a_plugin_message_shows_it_in_full_beneath_a_rule() Void!Str {
 
 fn resource_update(uris: [Str], more: Int) transcript::Message {
   transcript::resource_update_message(
-    sessionbridge::ResourceUpdate{
-      BoundaryID: "mcpupdate_1",
-      Server: "filesystem",
-      URIs: uris,
-      More: more,
-    },
+    session_boundaries::resource_update(
+      boundary_id: "mcpupdate_1",
+      server: "filesystem",
+      uris: uris,
+      more: more,
+    ),
     "",
   )
 }
@@ -3008,25 +3009,25 @@ test fn sent_annotations_expand_from_one_row() Void!Str {
   defer terminal.destroy()
   let sent = &mut identified_message("user-1", transcript::Role::user, "tighten these", false)
   sent.annotations = [
-    sessionbridge::Annotation{
-      ID: Uint64::from(1),
-      Kind: "file",
-      Path: "tui/shell.ard",
-      StartLine: 3,
-      EndLine: 6,
-      Body: "Keep the cursor visible.",
-      Preview: "one\ntwo\nthree\nfour",
-    },
-    sessionbridge::Annotation{
-      ID: Uint64::from(2),
-      Kind: "diff",
-      Side: "old",
-      Path: "main.go",
-      StartLine: 9,
-      EndLine: 9,
-      Body: "Why?",
-      Preview: "x := 1",
-    },
+    session_annotations::annotation(
+      id: Uint64::from(1),
+      kind: "file",
+      path: "tui/shell.ard",
+      start_line: 3,
+      end_line: 6,
+      body: "Keep the cursor visible.",
+      preview: "one\ntwo\nthree\nfour",
+    ),
+    session_annotations::annotation(
+      id: Uint64::from(2),
+      kind: "diff",
+      side: "old",
+      path: "main.go",
+      start_line: 9,
+      end_line: 9,
+      body: "Why?",
+      preview: "x := 1",
+    ),
   ]
   let model = &mut Model{
     messages: [sent.*],

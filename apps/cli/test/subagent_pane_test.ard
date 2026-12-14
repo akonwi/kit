@@ -4,7 +4,7 @@ use go:api/contract as protocol
 use cooper
 use cooper/cui
 use cooper/testing as headless
-use go:kit/ffi/sessionbridge
+use kit/tui/session_events
 use kit/tui/subagent_pane
 use kit/tui/theme
 use kit/tui/tool_presentation
@@ -76,7 +76,7 @@ fn show(
   height: Int,
   subject: protocol::SubagentConversation,
   history: [protocol::TranscriptMessage],
-  live: [sessionbridge::Event],
+  live: [session_events::Event],
 ) Shown {
   let terminal = headless::new(width, height)
   let renderer = cui::mount(
@@ -90,18 +90,19 @@ fn show(
           transcript: fn(before: Str) protocol::SubagentTranscript!Error {
             Result::ok(protocol::SubagentTranscript{ConversationID: subject.ID, Messages: history})
           },
-          events: fn(stream: Str, after: Int64) sessionbridge::SubagentPage!Error {
-            let fresh = &mut List::new<sessionbridge::Event>()
+          events: fn(stream: Str, after: Int64) session_events::SubagentPage!Error {
+            let fresh = &mut List::new<session_events::Event>()
             for event in live {
-              if event.Sequence > after {
+              if event.sequence > after {
                 fresh.push(event)
               }
             }
             Result::ok(
-              sessionbridge::SubagentPage{
-                StreamID: "substream_a",
-                LastSequence: Int64::from(live.size()),
-                Events: fresh.*,
+              session_events::SubagentPage{
+                stream_id: "substream_a",
+                last_sequence: Int64::from(live.size()),
+                resync_required: false,
+                events: fresh.*,
               },
             )
           },
@@ -119,25 +120,25 @@ fn show(
   Shown{terminal: terminal, renderer: renderer}
 }
 
-fn event(sequence: Int, kind: Str) sessionbridge::Event {
-  sessionbridge::Event{
-    StreamID: "substream_a",
-    Sequence: Int64::from(sequence),
-    TurnID: "turn_a",
-    Kind: kind,
-  }
+fn event(sequence: Int, kind: Str) session_events::Event {
+  session_events::event(
+    stream_id: "substream_a",
+    sequence: Int64::from(sequence),
+    turn_id: "turn_a",
+    kind: kind,
+  )
 }
 
 test fn a_running_conversation_shows_its_history_live_run_and_activity() Void!Str {
   let thinking = &mut event(1, "assistant.thinking.delta")
-  thinking.MessageID = "m1"
-  thinking.Delta = "Read the tokenizer first."
+  thinking.message_id = "m1"
+  thinking.delta = "Read the tokenizer first."
   let planned = &mut event(2, "tool.planned")
-  planned.ToolCallID = "c1"
-  planned.ToolName = "read"
+  planned.tool_call_id = "c1"
+  planned.tool_name = "read"
   let started = &mut event(3, "tool.started")
-  started.ToolCallID = "c1"
-  started.ToolName = "read"
+  started.tool_call_id = "c1"
+  started.tool_name = "read"
   let subject = &mut conversation("running")
   subject.QueuedTasks = 1
   subject.ActiveTaskID = "task_a"

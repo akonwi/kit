@@ -1,0 +1,147 @@
+use ard/testing
+
+use go:api
+use go:api/contract as protocol
+use go:errors
+use go:fmt
+use kit/tui/session_errors
+
+// How the terminal client reads a failed session request.
+
+fn wrapped(format: Str, failure: Error) Error {
+  match fmt::Errorf(format, failure) {
+    err(wrapping) => wrapping,
+    ok => failure,
+  }
+}
+
+fn joined(first: Error, second: Error) Error {
+  match errors::Join(first, second) {
+    err(both) => both,
+    ok => first,
+  }
+}
+
+test fn compaction_failure_text_explains_each_reason() Void!Str {
+  let cases: [(protocol::CompactionFailureReason, Str)] = [
+    (
+      protocol::CompactionFailureSummaryTruncated,
+      "The summary was longer than the compaction model's output limit.",
+    ),
+    (protocol::CompactionFailureSummaryInvalid, "The compaction model didn't return a usable summary."),
+    (protocol::CompactionFailurePolicyStop, "The provider stopped the summary under its usage policy."),
+    (protocol::CompactionFailureProviderError, "The request to the model provider failed."),
+    (
+      protocol::CompactionFailureNotAdaptable,
+      "The conversation can't be reduced to fit the model's context.",
+    ),
+    (protocol::CompactionFailureCanceled, "Compaction was canceled before it finished."),
+    (protocol::CompactionFailureConflict, "The session changed while compacting."),
+    (
+      protocol::CompactionFailureInternal,
+      "Kit couldn't finish compacting because of an internal error.",
+    ),
+  ]
+  // Every reason the protocol declares has a sentence.
+  try testing::assert(
+    cases.size() == protocol::CompactionFailureReason("").Values().size(),
+    "{protocol::CompactionFailureReason("").Values().size()} reasons, {cases.size()} sentences",
+  )
+  for tc in cases {
+    let reason, want = tc
+    let name: Str = reason
+    let got = session_errors::compaction_failure_text(name)
+    try testing::assert(got == want, "{name}: {got}, want {want}")
+  }
+  try testing::assert(
+    session_errors::compaction_failed_turn_text("conflict") == "Context compaction failed. The session changed while compacting.",
+    session_errors::compaction_failed_turn_text("conflict"),
+  )
+  testing::assert(
+    session_errors::compaction_failed_turn_text("disk_full") == "Context compaction failed.",
+    session_errors::compaction_failed_turn_text("disk_full"),
+  )
+}
+
+test fn operation_error_text_explains_a_failed_compaction() Void!Str {
+  let failed = wrapped(
+    "compact session: %w",
+    &mut api::ServerError{
+      Code: api::ErrorCompactionFailed,
+      Message: "context compaction failed",
+      Details: protocol::CompactionFailedErrorDetails{Reason: protocol::CompactionFailurePolicyStop},
+    },
+  )
+  let compaction = session_errors::operation_error_text(failed)
+  try testing::assert(
+    compaction == "The provider stopped the summary under its usage policy.",
+    compaction,
+  )
+  let other = session_errors::operation_error_text(
+    &mut api::ServerError{Code: api::ErrorConflict, Message: "operation conflicts with session state"},
+  )
+  try testing::assert(
+    other == "Kit server request failed (conflict): operation conflicts with session state",
+    other,
+  )
+  testing::assert(
+    session_errors::compaction_failure_reason(Error::new("Unprocessable Entity")) == "",
+    "a plain failure has a reason",
+  )
+}
+
+test fn incompatible_recognizes_wrapped_compatibility_failures() Void!Str {
+  try testing::assert(
+    session_errors::incompatible(wrapped("watch session: %w", api::ErrIncompatibleServer)),
+    "a wrapped compatibility failure isn't incompatible",
+  )
+  testing::assert(
+    not session_errors::incompatible(Error::new("connection refused")),
+    "a transport failure is incompatible",
+  )
+}
+
+test fn conflict_recognizes_declared_conflicts() Void!Str {
+  try testing::assert(
+    session_errors::conflict(
+      wrapped(
+        "submit prompt: %w",
+        &mut api::ServerError{Code: api::ErrorConflict, Message: "operation conflicts with session state"},
+      ),
+    ),
+    "a declared conflict isn't a conflict",
+  )
+  let invalid = &mut api::ServerError{Code: api::ErrorInvalidRequest, Message: "invalid request"}
+  let either = session_errors::conflict(invalid) or session_errors::conflict(Error::new("connection refused"))
+  testing::assert(not either, "another failure is a conflict")
+}
+
+test fn workspace_failure_finds_a_wrapped_workspace_error() Void!Str {
+  let gone = &mut protocol::WorkspaceError{Code: protocol::WorkspaceErrorNotFound, Message: "gone"}
+  for failure in [gone, wrapped("check: %w", gone), joined(Error::new("other"), gone)] {
+    let found = match session_errors::workspace_failure(failure) {
+      workspace => workspace.Message,
+      _ => "none",
+    }
+    try testing::assert(found == "gone", "{failure}: {found}")
+  }
+  testing::assert(
+    session_errors::workspace_failure(Error::new("connection refused")).is_none(),
+    "another failure is a workspace error",
+  )
+}
+
+test fn server_failure_finds_a_wrapped_server_error() Void!Str {
+  let missing = &mut api::ServerError{Code: api::ErrorNotFound, Message: "provider not found"}
+  for failure in [missing, wrapped("log out: %w", missing), joined(Error::new("other"), missing)] {
+    let found = match session_errors::server_failure(failure) {
+      server => server.Message,
+      _ => "none",
+    }
+    try testing::assert(found == "provider not found", "{failure}: {found}")
+  }
+  testing::assert(
+    session_errors::server_failure(Error::new("connection refused")).is_none(),
+    "another failure is a server error",
+  )
+}

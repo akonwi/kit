@@ -1,0 +1,1475 @@
+use ard/testing
+
+use go:api/contract as protocol
+use kit/tui/session_annotations
+use kit/tui/session_boundaries
+use kit/tui/session_events
+use go:strings
+
+// The terminal client's projection of session events and transcript
+// messages, and the boundaries shown as their own rows.
+
+let peer_sender = "session_0123456789abcdef0123456789abcdef"
+
+fn shown_bash(run: session_boundaries::Bash?) Str {
+  match run {
+    value => {
+      "bash[{value.id} {value.command} {value.status} exit {value.exit_code}/{value.has_exit_code} timed out {value.timed_out} exclude {value.exclude} output {strings::ReplaceAll(value.output, "\n", "⏎")}]"
+    },
+    _ => "no bash",
+  }
+}
+
+fn shown_peer(peer: session_boundaries::Peer?) Str {
+  match peer {
+    value => "peer[{value.message_id} {value.sender_session_id} {value.sender_name} {value.text}]",
+    _ => "no peer",
+  }
+}
+
+fn shown_update(update: session_boundaries::ResourceUpdate?) Str {
+  match update {
+    value => "update[{value.boundary_id} {value.server} {strings::Join(value.uris, ",")} +{value.more}]",
+    _ => "no update",
+  }
+}
+
+fn shown_exchange(exchange: session_boundaries::SubagentBoundary?) Str {
+  match exchange {
+    value => {
+      let outcomes = &mut List::new<Str>()
+      for outcome in value.outcomes {
+        outcomes.push(
+          "{outcome.kind}/{outcome.agent}/{outcome.state}/{outcome.summary}/{outcome.error}",
+        )
+      }
+      "exchange[{value.id} {value.kind} {value.sender} {value.text} {value.in_reply_to} ({strings::Join(outcomes.*, "; ")})]"
+    },
+    _ => "no exchange",
+  }
+}
+
+fn shown_content(blocks: [session_events::Content]) Str {
+  let shown = &mut List::new<Str>()
+  for block in blocks {
+    shown.push(
+      "{block.kind}:{block.text}:{block.tool_call_id}:{block.tool_name}:{block.arguments}:{block.arguments_truncated}:{block.filename}:{block.media_type}:{block.attachment_id}:{block.annotations.size()}",
+    )
+  }
+  "[{strings::Join(shown.*, ", ")}]"
+}
+
+fn shown_message(message: session_events::Message) Str {
+  "{message.id} {message.turn_id} #{message.sequence} {message.role} {shown_content(message.content)} err[{message.error_message}] call[{message.tool_call_id} {message.tool_name}] details[{message.details}] {message.is_error} stop[{message.stop_reason}] plugin[{message.plugin_id}] {shown_bash(message.bash)} {shown_peer(message.peer)} {shown_update(message.resource_update)} {shown_exchange(message.subagent_boundary)}"
+}
+
+fn shown_messages(messages: [session_events::Message]) Str {
+  let shown = &mut List::new<Str>()
+  for message in messages {
+    shown.push(shown_message(message))
+  }
+  strings::Join(shown.*, "\n")
+}
+
+fn present(value: Bool) Str {
+  match value {
+    true => "set",
+    false => "none",
+  }
+}
+
+fn shown_event(event: session_events::Event) Str {
+  let ids = &mut List::new<Str>()
+  for id in event.annotation_ids {
+    ids.push("{id}")
+  }
+  "{event.stream_id} #{event.sequence} {event.session_id} {event.turn_id} {event.kind} msg[{event.message_id} {event.content_index}] text[{event.text}] thinking[{event.thinking}] delta[{event.delta}] call[{event.tool_call_id} {event.tool_name} {event.arguments} {event.arguments_truncated}] {shown_content(event.content)} {event.content_truncated} details[{event.details} {event.details_omitted}] {event.is_error} context[{event.context_tokens}/{event.context_window}] err[{event.error_message}] status[{event.status}] scratchpad {present(event.scratchpad.is_some())} cwd[{event.cwd} {event.workspace_id}] interaction {present(event.interaction.is_some())} [{event.interaction_id}] plugin[{event.plugin_id}] annotation {present(event.annotation.is_some())} [{event.annotation_id}] [{strings::Join(ids.*, ",")}] subagent[{event.subagent_conversation_id}] {shown_bash(event.bash)} {shown_peer(event.peer)} {shown_update(event.resource_update)} {shown_exchange(event.subagent_boundary)} name[{event.session_name}] configuration {present(event.configuration.is_some())} follow-ups {present(event.follow_ups.is_some())} compaction[{event.compaction_id} {event.compaction_failure_reason}]"
+}
+
+fn shown_events(events: [session_events::Event]) Str {
+  let shown = &mut List::new<Str>()
+  for event in events {
+    shown.push(shown_event(event))
+  }
+  strings::Join(shown.*, "\n")
+}
+
+fn wire(sequence: Int, payload: protocol::SessionEventPayload) protocol::SessionEvent {
+  protocol::SessionEvent{
+    StreamID: "stream_test",
+    Sequence: Int64::from(sequence),
+    SessionID: "session_test",
+    Payload: payload,
+  }
+}
+
+test fn scratchpad_changes_carry_the_record() Void!Str {
+  let record = &mut protocol::Scratchpad{
+    OwnerSessionID: "session_test",
+    Content: "remote notes",
+    Revision: protocol::ScratchpadRevision(2),
+  }
+  let projected = session_events::events(
+    [wire(1, protocol::ScratchpadChangedEvent{Scratchpad: record})],
+  )
+  let carried = match projected.at(0).expect("the event").scratchpad {
+    scratchpad => scratchpad == record,
+    _ => false,
+  }
+  testing::assert(projected.size() == 1 and carried, shown_events(projected))
+}
+
+test fn working_directory_changes() Void!Str {
+  let projected = session_events::events(
+    [
+      wire(
+        1,
+        protocol::SessionCWDChangedEvent{
+          Workspace: &mut protocol::WorkspaceRef{
+            SessionID: "session_test",
+            CWD: "/repo/app",
+            WorkspaceID: "workspace_app",
+          },
+        },
+      ),
+    ],
+  )
+  let first = projected.at(0).expect("the event")
+  testing::assert(
+    projected.size() == 1 and first.kind == "session.cwd.changed" and first.cwd == "/repo/app" and first.workspace_id == "workspace_app",
+    shown_events(projected),
+  )
+}
+
+test fn session_changes_another_client_made() Void!Str {
+  let queue = &mut protocol::FollowUpQueue{
+    Count: 1,
+    Previews: ["next"],
+    AdmissionFailure: &mut protocol::FollowUpAdmissionFailure{Message: "attachment is unavailable"},
+  }
+  let configuration = &mut protocol::SessionConfiguration{
+    Model: "openai/gpt-5",
+    ThinkingLevel: "high",
+    ConfigurationRevision: Uint64::from(3),
+  }
+  let failed = protocol::SessionEvent{
+    StreamID: "stream_test",
+    Sequence: Int64::from(6),
+    SessionID: "session_test",
+    TurnID: "turn_1",
+    Payload: protocol::TurnCompletedEvent{
+      Status: protocol::TurnStatusFailed,
+      ErrorMessage: "Context compaction failed",
+      CompactionFailureReason: protocol::CompactionFailureNotAdaptable,
+    },
+  }
+  let projected = session_events::events(
+    [
+      wire(1, protocol::SessionNameChangedEvent{SessionName: "Renamed"}),
+      wire(2, protocol::SessionConfigurationChangedEvent{Configuration: configuration}),
+      wire(3, protocol::FollowUpsChangedEvent{FollowUps: queue}),
+      wire(4, protocol::CompactionStartedEvent{CompactionID: "compact_1"}),
+      wire(
+        5,
+        protocol::CompactionCompletedEvent{
+          CompactionID: "compact_1",
+          CompactionFailureReason: protocol::CompactionFailureSummaryTruncated,
+        },
+      ),
+      failed,
+    ],
+  )
+  let want = shown_events(
+    [
+      session_events::event(
+        stream_id: "stream_test",
+        sequence: Int64::from(1),
+        session_id: "session_test",
+        kind: "session.name.changed",
+        session_name: "Renamed",
+      ),
+      session_events::event(
+        stream_id: "stream_test",
+        sequence: Int64::from(2),
+        session_id: "session_test",
+        kind: "session.configuration.changed",
+        configuration: configuration,
+      ),
+      session_events::event(
+        stream_id: "stream_test",
+        sequence: Int64::from(3),
+        session_id: "session_test",
+        kind: "follow_ups.changed",
+        follow_ups: queue,
+      ),
+      session_events::event(
+        stream_id: "stream_test",
+        sequence: Int64::from(4),
+        session_id: "session_test",
+        kind: "compaction.started",
+        compaction_id: "compact_1",
+      ),
+      session_events::event(
+        stream_id: "stream_test",
+        sequence: Int64::from(5),
+        session_id: "session_test",
+        kind: "compaction.completed",
+        compaction_id: "compact_1",
+        compaction_failure_reason: "summary_truncated",
+      ),
+      session_events::event(
+        stream_id: "stream_test",
+        sequence: Int64::from(6),
+        session_id: "session_test",
+        turn_id: "turn_1",
+        kind: "turn.completed",
+        status: "failed",
+        error_message: "Context compaction failed",
+        compaction_failure_reason: "not_adaptable",
+      ),
+    ],
+  )
+  let got = shown_events(projected)
+  try testing::assert(got == want, "got\n{got}\nwant\n{want}")
+  let carried = projected.at(1).expect("configuration").configuration.expect("configuration") == configuration and projected.at(2).expect("follow-ups").follow_ups.expect("follow-ups") == queue
+  testing::assert(carried, "the configuration and queue are carried")
+}
+
+test fn interaction_lifecycle() Void!Str {
+  let request = &mut protocol::InteractionRequest{
+    ID: "interaction_1",
+    Kind: protocol::InteractionConfirm,
+    Title: "Proceed?",
+  }
+  let projected = session_events::events(
+    [
+      protocol::SessionEvent{
+        Sequence: Int64::from(1),
+        TurnID: "turn_1",
+        Payload: protocol::InteractionRequestedEvent{Interaction: request},
+      },
+      protocol::SessionEvent{
+        Sequence: Int64::from(2),
+        TurnID: "turn_1",
+        Payload: protocol::InteractionResolvedEvent{InteractionID: "interaction_1", InteractionResolution: "answered"},
+      },
+    ],
+  )
+  try testing::assert(projected.size() == 2, shown_events(projected))
+  let requested = projected.at(0).expect("requested")
+  let same = match requested.interaction {
+    interaction => interaction == request,
+    _ => false,
+  }
+  try testing::assert(
+    requested.kind == "interaction.requested" and same and requested.interaction_id == "interaction_1",
+    shown_event(requested),
+  )
+  let resolved = projected.at(1).expect("resolved")
+  testing::assert(
+    resolved.kind == "interaction.resolved" and resolved.interaction.is_none() and resolved.interaction_id == "interaction_1",
+    shown_event(resolved),
+  )
+}
+
+test fn messages_carry_their_session_sequence() Void!Str {
+  let got = session_events::messages(
+    [
+      protocol::TranscriptMessage{
+        ID: "message_1",
+        TurnID: "turn_1",
+        Sequence: Int64::from(42),
+        Role: "user",
+        Content: [protocol::TextBlock("hello")],
+      },
+    ],
+  )
+  let want = shown_messages(
+    [
+      session_events::message(
+        id: "message_1",
+        turn_id: "turn_1",
+        sequence: 42,
+        role: "user",
+        content: [session_events::content_block(kind: "text", text: "hello")],
+      ),
+    ],
+  )
+  testing::assert(shown_messages(got) == want, "got\n{shown_messages(got)}\nwant\n{want}")
+}
+
+test fn plugin_messages() Void!Str {
+  let projected = session_events::events(
+    [
+      protocol::SessionEvent{
+        Sequence: Int64::from(2),
+        TurnID: "turn_1",
+        Payload: protocol::PluginMessageAddedEvent{PluginID: "autoresearch", Text: "Continue the experiment loop."},
+      },
+    ],
+  )
+  let first = projected.at(0).expect("the event")
+  try testing::assert(
+    projected.size() == 1 and first.kind == "plugin.message.added" and first.plugin_id == "autoresearch" and first.text == "Continue the experiment loop.",
+    shown_events(projected),
+  )
+  let persisted = session_events::messages(
+    [
+      protocol::TranscriptMessage{
+        ID: "pluginmsg_1",
+        TurnID: "turn_1",
+        Sequence: Int64::from(1),
+        Role: "context",
+        BoundaryID: "pluginmsg_1",
+        BoundaryKind: protocol::PluginMessageBoundaryKind,
+        BoundarySource: "autoresearch",
+        Content: [protocol::TextBlock("Continue the experiment loop.")],
+      },
+    ],
+  )
+  let want = shown_messages(
+    [
+      session_events::message(
+        id: "pluginmsg_1",
+        turn_id: "turn_1",
+        sequence: 1,
+        role: "plugin",
+        plugin_id: "autoresearch",
+        content: [session_events::content_block(kind: "text", text: "Continue the experiment loop.")],
+      ),
+    ],
+  )
+  testing::assert(
+    shown_messages(persisted) == want,
+    "got\n{shown_messages(persisted)}\nwant\n{want}",
+  )
+}
+
+fn bash_details(fields: Str) [Byte] {
+  "{{\"version\":1,\"startedAt\":\"2026-10-09T10:00:00Z\",\"completedAt\":\"2026-10-09T10:00:01Z\",{fields}}}".bytes()
+}
+
+test fn composer_command_boundaries() Void!Str {
+  let projected = session_events::events(
+    [
+      protocol::SessionEvent{
+        Sequence: Int64::from(3),
+        SessionID: "session_1",
+        Payload: protocol::BoundaryCreatedEvent{
+          BoundaryID: "bash_1",
+          BoundaryKind: "bash",
+          BoundarySource: "composer",
+          CreatedAt: "2026-10-09T10:00:01Z",
+          Content: [protocol::TextBlock("[bash from composer]"), protocol::TextBlock("[bash command: ls]\nREADME.md")],
+          Details: bash_details("\"command\":\"ls\",\"status\":\"completed\",\"exitCode\":0"),
+        },
+      },
+      protocol::SessionEvent{
+        Sequence: Int64::from(4),
+        SessionID: "session_1",
+        Payload: protocol::BoundaryCreatedEvent{
+          BoundaryID: "cwd:1",
+          BoundaryKind: "cwd",
+          BoundarySource: "user",
+          CreatedAt: "2026-10-09T10:00:02Z",
+          Content: [protocol::TextBlock("[cwd from user]")],
+        },
+      },
+    ],
+  )
+  let want = shown_bash(
+    Maybe::new(
+      session_boundaries::bash(
+        id: "bash_1",
+        command: "ls",
+        status: "completed",
+        has_exit_code: true,
+        output: "README.md",
+      ),
+    ),
+  )
+  let first = projected.at(0).expect("the command")
+  try testing::assert(
+    projected.size() == 2 and first.kind == "boundary.created" and shown_bash(first.bash) == want,
+    shown_events(projected),
+  )
+  let other = projected.at(1).expect("the other boundary")
+  testing::assert(other.kind == "boundary.created" and other.bash.is_none(), shown_event(other))
+}
+
+test fn a_prompt_command_reads_as_its_invocation() Void!Str {
+  let got = session_events::messages(
+    [
+      protocol::TranscriptMessage{
+        ID: "message_command",
+        TurnID: "turn_command",
+        Role: "user",
+        Content: [
+          protocol::NewTranscriptContent(
+            protocol::PromptCommandContent{
+              Name: "claude-fix",
+              Arguments: "123 high",
+              Source: protocol::PromptCommandSourceClaudeProject,
+              Text: "Pretend to fix issue #123 at high priority.",
+            },
+          ),
+        ],
+      },
+    ],
+  )
+  let content = shown_content(got.at(0).expect("the message").content)
+  let want = shown_content(
+    [session_events::content_block(kind: "promptCommand", text: "/claude-fix 123 high")],
+  )
+  testing::assert(got.size() == 1 and content == want, "got {content}, want {want}")
+}
+
+test fn tool_calls_carry_their_arguments_and_results_their_details() Void!Str {
+  let messages = session_events::messages(
+    [
+      protocol::TranscriptMessage{
+        ID: "assistant_1",
+        TurnID: "turn_1",
+        Role: "assistant",
+        Content: [
+          protocol::NewTranscriptContent(
+            protocol::ToolCallContent{
+              ToolCallID: "call_1",
+              ToolName: "read",
+              Arguments: "{{\"path\":\"a.go\"}}",
+            },
+          ),
+          protocol::NewTranscriptContent(
+            protocol::ToolCallContent{
+              ToolCallID: "call_2",
+              ToolName: "write",
+              ArgumentsTruncated: true,
+            },
+          ),
+        ],
+      },
+      protocol::TranscriptMessage{
+        ID: "result_1",
+        TurnID: "turn_1",
+        Role: "tool",
+        ToolCallID: "call_1",
+        ToolName: "read",
+        Details: "{{\"lines\":2}}".bytes(),
+      },
+    ],
+  )
+  let calls = messages.at(0).expect("the calls").content
+  let first = calls.at(0).expect("the first call")
+  let second = calls.at(1).expect("the second call")
+  try testing::assert(
+    first.arguments == "{{\"path\":\"a.go\"}}" and (not first.arguments_truncated) and second.arguments_truncated,
+    shown_content(calls),
+  )
+  try testing::assert(
+    messages.at(1).expect("the result").details == "{{\"lines\":2}}",
+    shown_messages(messages),
+  )
+  let events = session_events::events(
+    [
+      protocol::SessionEvent{
+        Sequence: Int64::from(1),
+        TurnID: "turn_1",
+        Payload: protocol::ToolStartedEvent{
+          ToolCallID: "call_1",
+          ToolName: "read",
+          Arguments: "{{\"path\":\"a.go\"}}",
+        },
+      },
+      protocol::SessionEvent{
+        Sequence: Int64::from(2),
+        TurnID: "turn_1",
+        Payload: protocol::ToolCompletedEvent{
+          ToolCallID: "call_1",
+          ToolName: "read",
+          Details: "{{\"lines\":2}}".bytes(),
+        },
+      },
+    ],
+  )
+  testing::assert(
+    events.at(0).expect("started").arguments == "{{\"path\":\"a.go\"}}" and events.at(1).expect("completed").details == "{{\"lines\":2}}",
+    shown_events(events),
+  )
+}
+
+test fn shell_commands_from_any_client() Void!Str {
+  mut code = 1
+  let running = protocol::BashExecution{
+    ID: "bash_1",
+    SessionID: "session_test",
+    Command: "make",
+    Status: protocol::BashExecutionRunning,
+    ExcludeFromContext: true,
+    StartedAt: "2026-01-01T00:00:00Z",
+  }
+  let settled = protocol::BashExecution{
+    ID: "bash_1",
+    SessionID: "session_test",
+    Command: "make",
+    Status: protocol::BashExecutionCompleted,
+    Output: "fail",
+    ExitCode: &mut code,
+    ExcludeFromContext: true,
+    StartedAt: "2026-01-01T00:00:00Z",
+    CompletedAt: "2026-01-01T00:00:01Z",
+  }
+  mut started = running
+  mut completed = settled
+  let projected = session_events::events(
+    [
+      wire(1, protocol::BashStartedEvent{BashExecution: &mut started}),
+      wire(2, protocol::UnrecognizedSessionEvent{Kind: "widget.spun"}),
+      wire(3, protocol::BashCompletedEvent{BashExecution: &mut completed}),
+    ],
+  )
+  let want = shown_events(
+    [
+      session_events::event(
+        stream_id: "stream_test",
+        sequence: Int64::from(1),
+        session_id: "session_test",
+        kind: "bash.started",
+        bash: session_boundaries::bash(id: "bash_1", command: "make", status: "running", exclude: true),
+      ),
+      session_events::event(
+        stream_id: "stream_test",
+        sequence: Int64::from(3),
+        session_id: "session_test",
+        kind: "bash.completed",
+        bash: session_boundaries::bash(
+          id: "bash_1",
+          command: "make",
+          status: "completed",
+          exit_code: 1,
+          has_exit_code: true,
+          exclude: true,
+          output: "fail",
+        ),
+      ),
+    ],
+  )
+  let got = shown_events(projected)
+  testing::assert(got == want, "got\n{got}\nwant\n{want}")
+}
+
+fn user_message(id: Str, created_at: Str) protocol::TranscriptMessage {
+  protocol::TranscriptMessage{
+    ID: id,
+    TurnID: "turn_1",
+    Role: "user",
+    Content: [protocol::TextBlock(id)],
+    CreatedAt: created_at,
+  }
+}
+
+fn execution(id: Str, sequence: Int, started_at: Str) protocol::BashExecution {
+  protocol::BashExecution{
+    ID: id,
+    SessionID: "session_test",
+    Sequence: Int64::from(sequence),
+    Command: "ls",
+    Status: protocol::BashExecutionCompleted,
+    ExcludeFromContext: true,
+    StartedAt: started_at,
+    CompletedAt: started_at,
+  }
+}
+
+test fn snapshot_commands_are_placed_by_start_time() Void!Str {
+  let projected = session_events::snapshot_messages(
+    [
+      user_message("message_1", "2026-01-01T00:00:01Z"),
+      user_message("message_2", "2026-01-01T00:00:03Z"),
+    ],
+    [
+      execution("bash_1", 1, "2026-01-01T00:00:00Z"),
+      execution("bash_2", 2, "2026-01-01T00:00:02Z"),
+      execution("bash_3", 3, "2026-01-01T00:00:04Z"),
+    ],
+  )
+  let order = &mut List::new<Str>()
+  for message in projected {
+    order.push("{message.role}:{message.id}")
+  }
+  let got = strings::Join(order.*, " ")
+  try testing::assert(
+    got == "bash:bash_1 user:message_1 bash:bash_2 user:message_2 bash:bash_3",
+    "order {got}",
+  )
+  let placed = projected.at(2).expect("the placed command").bash
+  testing::assert(placed.is_some() and placed.expect("its run").exclude, shown_bash(placed))
+}
+
+test fn bash_of_shows_notices_and_the_failure_without_output() Void!Str {
+  mut timeout_code = 124
+  let timed_out = session_boundaries::bash_of(
+    protocol::BashExecution{
+      ID: "bash_1",
+      Command: "sleep 9",
+      Status: protocol::BashExecutionCompleted,
+      Output: "tick\n",
+      TimedOut: true,
+      Truncated: true,
+      ExitCode: &mut timeout_code,
+    },
+  )
+  let want = session_boundaries::bash(
+    id: "bash_1",
+    command: "sleep 9",
+    status: "completed",
+    exit_code: 124,
+    has_exit_code: true,
+    timed_out: true,
+    output: "tick\n[timed out]\n[output truncated]",
+  )
+  try testing::assert(
+    shown_bash(Maybe::new(timed_out)) == shown_bash(Maybe::new(want)) and not timed_out.succeeded(),
+    shown_bash(Maybe::new(timed_out)),
+  )
+  let failed = session_boundaries::bash_of(
+    protocol::BashExecution{
+      ID: "bash_2",
+      Command: "x",
+      Status: protocol::BashExecutionFailed,
+      ErrorMessage: "no shell",
+    },
+  )
+  try testing::assert(
+    failed.output == "no shell" and not failed.has_exit_code,
+    shown_bash(Maybe::new(failed)),
+  )
+  mut zero = 0
+  let succeeded = session_boundaries::bash_of(
+    protocol::BashExecution{
+      ID: "bash_3",
+      Command: "true",
+      Status: protocol::BashExecutionCompleted,
+      ExitCode: &mut zero,
+    },
+  )
+  testing::assert(
+    succeeded.succeeded() and not succeeded.running(),
+    shown_bash(Maybe::new(succeeded)),
+  )
+}
+
+test fn persisted_bash_runs_become_bash_messages() Void!Str {
+  let messages = session_events::messages(
+    [
+      protocol::TranscriptMessage{
+        ID: "msg_1",
+        Sequence: Int64::from(4),
+        Role: "context",
+        BoundaryID: "bash_1",
+        BoundaryKind: "bash",
+        BoundarySource: "composer",
+        Content: [protocol::TextBlock("[bash command: ls\n-la] (exit code: 2)\nmissing\n[output truncated]")],
+        Details: bash_details("\"command\":\"ls\\n-la\",\"status\":\"completed\",\"exitCode\":2"),
+      },
+      protocol::TranscriptMessage{
+        ID: "msg_2",
+        Sequence: Int64::from(5),
+        Role: "context",
+        BoundaryKind: "note",
+        Content: [protocol::TextBlock("other context")],
+      },
+    ],
+  )
+  let first = messages.at(0).expect("the run")
+  let second = messages.at(1).expect("the note")
+  try testing::assert(
+    first.role == "bash" and second.role == "context" and second.bash.is_none(),
+    shown_messages(messages),
+  )
+  let want = shown_bash(
+    Maybe::new(
+      session_boundaries::bash(
+        id: "bash_1",
+        command: "ls\n-la",
+        status: "completed",
+        exit_code: 2,
+        has_exit_code: true,
+        output: "missing\n[output truncated]",
+      ),
+    ),
+  )
+  testing::assert(shown_bash(first.bash) == want, "got {shown_bash(first.bash)}, want {want}")
+}
+
+test fn bash_records_without_a_turn_show_the_failure_in_place_of_its_notice() Void!Str {
+  let messages = session_events::messages(
+    [
+      protocol::TranscriptMessage{
+        ID: "bash_2",
+        Role: "context",
+        BoundaryID: "bash_2",
+        BoundaryKind: "bash",
+        BoundarySource: "composer",
+        Content: [
+          protocol::TextBlock("[bash from composer]"),
+          protocol::TextBlock("[bash command: make]\n[aborted: aborted by user]"),
+        ],
+        Details: bash_details("\"command\":\"make\",\"status\":\"aborted\",\"errorMessage\":\"aborted by user\""),
+      },
+    ],
+  )
+  let want = shown_bash(
+    Maybe::new(
+      session_boundaries::bash(
+        id: "bash_2",
+        command: "make",
+        status: "aborted",
+        output: "aborted by user",
+      ),
+    ),
+  )
+  let first = messages.at(0).expect("the run")
+  testing::assert(
+    messages.size() == 1 and first.role == "bash" and first.turn_id == "" and shown_bash(first.bash) == want,
+    "got {shown_messages(messages)}, want {want}",
+  )
+}
+
+fn peer_content(text: Str) [protocol::TranscriptContent] {
+  [
+    protocol::TextBlock("[peer_message from {peer_sender}]"),
+    protocol::TextBlock("Message peermsg_1 from session \"Coordinator\" ({peer_sender}):\n{text}"),
+  ]
+}
+
+fn peer_message(details: Str) protocol::TranscriptMessage {
+  protocol::TranscriptMessage{
+    ID: "message_1",
+    TurnID: "turn_1",
+    Sequence: Int64::from(1),
+    Role: "context",
+    BoundaryID: "peermsg_1",
+    BoundaryKind: "peer_message",
+    BoundarySource: peer_sender,
+    Content: peer_content("Hi"),
+    Details: details.bytes(),
+  }
+}
+
+test fn peer_messages_read_as_their_text() Void!Str {
+  let got = session_events::messages(
+    [
+      protocol::TranscriptMessage{
+        ID: "message_1",
+        TurnID: "turn_1",
+        Sequence: Int64::from(4),
+        Role: "context",
+        BoundaryID: "peermsg_1",
+        BoundaryKind: "peer_message",
+        BoundarySource: peer_sender,
+        Content: peer_content("Run the **API** tests."),
+        Details: "{{\"version\":1,\"messageId\":\"peermsg_1\",\"senderSessionId\":\"{peer_sender}\",\"senderName\":\"Coordinator\",\"inReplyTo\":\"peermsg_0\",\"text\":\"Run the **API** tests.\"}}".bytes(),
+      },
+      protocol::TranscriptMessage{
+        ID: "message_2",
+        TurnID: "turn_2",
+        Sequence: Int64::from(5),
+        Role: "context",
+        BoundaryID: "peermsg_2",
+        BoundaryKind: "peer_message",
+        BoundarySource: peer_sender,
+        Content: peer_content("Thanks."),
+        Details: "{{\"version\":1,\"messageId\":\"peermsg_2\",\"senderSessionId\":\"{peer_sender}\",\"text\":\"Thanks.\"}}".bytes(),
+      },
+    ],
+  )
+  let first_peer = session_boundaries::peer(
+    message_id: "peermsg_1",
+    sender_session_id: peer_sender,
+    sender_name: "Coordinator",
+    text: "Run the **API** tests.",
+  )
+  let second_peer = session_boundaries::peer(
+    message_id: "peermsg_2",
+    sender_session_id: peer_sender,
+    sender_name: "",
+    text: "Thanks.",
+  )
+  let want = shown_messages(
+    [
+      session_events::message(
+        id: "message_1",
+        turn_id: "turn_1",
+        sequence: 4,
+        role: "peer",
+        content: [session_events::content_block(kind: "text", text: "Run the **API** tests.")],
+        peer: first_peer,
+      ),
+      session_events::message(
+        id: "message_2",
+        turn_id: "turn_2",
+        sequence: 5,
+        role: "peer",
+        content: [session_events::content_block(kind: "text", text: "Thanks.")],
+        peer: second_peer,
+      ),
+    ],
+  )
+  try testing::assert(shown_messages(got) == want, "got\n{shown_messages(got)}\nwant\n{want}")
+  let senders = "{got.at(0).expect("first").peer.expect("peer").sender()} {got.at(1).expect("second").peer.expect("peer").sender()}"
+  testing::assert(senders == "Coordinator {peer_sender}", senders)
+}
+
+test fn peer_messages_this_client_cannot_read_stay_context() Void!Str {
+  let cases: [(Str, Str)] = [
+    (
+      "later version",
+      "{{\"version\":2,\"messageId\":\"peermsg_1\",\"senderSessionId\":\"{peer_sender}\",\"text\":\"Hi\"}}",
+    ),
+    (
+      "invalid sender",
+      "{{\"version\":1,\"messageId\":\"peermsg_1\",\"senderSessionId\":\"session_partial\",\"text\":\"Hi\"}}",
+    ),
+    (
+      "no text",
+      "{{\"version\":1,\"messageId\":\"peermsg_1\",\"senderSessionId\":\"{peer_sender}\",\"text\":\"  \"}}",
+    ),
+    (
+      "another message",
+      "{{\"version\":1,\"messageId\":\"peermsg_2\",\"senderSessionId\":\"{peer_sender}\",\"text\":\"Hi\"}}",
+    ),
+    (
+      "another sender",
+      "{{\"version\":1,\"messageId\":\"peermsg_1\",\"senderSessionId\":\"session_fedcba9876543210fedcba9876543210\",\"text\":\"Hi\"}}",
+    ),
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in cases {
+    let name, details = tc
+    let got = session_events::messages([peer_message(details)])
+    let first = got.at(0).expect("the message")
+    if got.size() != 1 or first.role != "context" or first.peer.is_some() {
+      failures.push("{name}: {shown_messages(got)}")
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+test fn peer_message_boundaries_arrive_live() Void!Str {
+  let projected = session_events::events(
+    [
+      protocol::SessionEvent{
+        Sequence: Int64::from(3),
+        SessionID: "session_1",
+        TurnID: "turn_1",
+        Payload: protocol::BoundaryCreatedEvent{
+          BoundaryID: "peermsg_1",
+          BoundaryKind: "peer_message",
+          BoundarySource: peer_sender,
+          CreatedAt: "2026-10-09T10:00:01Z",
+          Content: peer_content("Run the tests."),
+          Details: "{{\"version\":1,\"messageId\":\"peermsg_1\",\"senderSessionId\":\"{peer_sender}\",\"senderName\":\"Coordinator\",\"text\":\"Run the tests.\"}}".bytes(),
+        },
+      },
+    ],
+  )
+  let want = shown_peer(
+    Maybe::new(
+      session_boundaries::peer(
+        message_id: "peermsg_1",
+        sender_session_id: peer_sender,
+        sender_name: "Coordinator",
+        text: "Run the tests.",
+      ),
+    ),
+  )
+  let first = projected.at(0).expect("the event")
+  testing::assert(
+    projected.size() == 1 and first.kind == "boundary.created" and shown_peer(first.peer) == want and first.bash.is_none(),
+    shown_events(projected),
+  )
+}
+
+// Transcripts from before ADR 0080 keep their peer query boundaries, which
+// no client shows.
+test fn peer_query_boundaries_stay_context() Void!Str {
+  let got = session_events::messages(
+    [
+      protocol::TranscriptMessage{
+        ID: "message_1",
+        TurnID: "turn_1",
+        Sequence: Int64::from(1),
+        Role: "context",
+        BoundaryID: "peer_1",
+        BoundaryKind: "peer_query",
+        BoundarySource: peer_sender,
+        Content: [protocol::TextBlock("Peer question")],
+      },
+      protocol::TranscriptMessage{
+        ID: "message_2",
+        TurnID: "turn_2",
+        Sequence: Int64::from(2),
+        Role: "context",
+        BoundaryID: "peer_2",
+        BoundaryKind: "peer_result",
+        BoundarySource: peer_sender,
+        Content: [protocol::TextBlock("Peer reply")],
+      },
+    ],
+  )
+  let want = shown_messages(
+    [
+      session_events::message(
+        id: "message_1",
+        turn_id: "turn_1",
+        sequence: 1,
+        role: "context",
+        content: [session_events::content_block(kind: "text", text: "Peer question")],
+      ),
+      session_events::message(
+        id: "message_2",
+        turn_id: "turn_2",
+        sequence: 2,
+        role: "context",
+        content: [session_events::content_block(kind: "text", text: "Peer reply")],
+      ),
+    ],
+  )
+  testing::assert(shown_messages(got) == want, "got\n{shown_messages(got)}\nwant\n{want}")
+}
+
+test fn resource_updates() Void!Str {
+  let got = session_events::messages(
+    [
+      protocol::TranscriptMessage{
+        ID: "message_1",
+        TurnID: "turn_1",
+        Sequence: Int64::from(2),
+        Role: "context",
+        BoundaryID: "mcpupdate_1",
+        BoundaryKind: "mcp_resource_updated",
+        BoundarySource: "filesystem",
+        Content: [protocol::TextBlock("[mcp_resource_updated from filesystem]")],
+        Details: "{{\"version\":1,\"server\":\"filesystem\",\"uris\":[\"file:///a.md\",\"file:///b.md\"],\"more\":3}}".bytes(),
+      },
+    ],
+  )
+  let update = session_boundaries::resource_update(
+    boundary_id: "mcpupdate_1",
+    server: "filesystem",
+    uris: ["file:///a.md", "file:///b.md"],
+    more: 3,
+  )
+  let want = shown_messages(
+    [
+      session_events::message(
+        id: "message_1",
+        turn_id: "turn_1",
+        sequence: 2,
+        role: "resource_update",
+        content: [
+          session_events::content_block(kind: "text", text: "[mcp_resource_updated from filesystem]"),
+        ],
+        resource_update: update,
+      ),
+    ],
+  )
+  try testing::assert(shown_messages(got) == want, "got\n{shown_messages(got)}\nwant\n{want}")
+  let count = got.at(0).expect("the update").resource_update.expect("update").count()
+  testing::assert(count == 5, "count {count}")
+}
+
+test fn resource_updates_this_client_cannot_read_stay_context() Void!Str {
+  let cases: [(Str, Str)] = [
+    ("later version", "{{\"version\":2,\"server\":\"filesystem\",\"uris\":[\"file:///a.md\"]}}"),
+    ("another server", "{{\"version\":1,\"server\":\"github\",\"uris\":[\"file:///a.md\"]}}"),
+    ("no resources", "{{\"version\":1,\"server\":\"filesystem\",\"uris\":[]}}"),
+    ("blank resource", "{{\"version\":1,\"server\":\"filesystem\",\"uris\":[\" \"]}}"),
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in cases {
+    let name, details = tc
+    let got = session_events::messages(
+      [
+        protocol::TranscriptMessage{
+          ID: "message_1",
+          TurnID: "turn_1",
+          Sequence: Int64::from(1),
+          Role: "context",
+          BoundaryID: "mcpupdate_1",
+          BoundaryKind: "mcp_resource_updated",
+          BoundarySource: "filesystem",
+          Details: details.bytes(),
+        },
+      ],
+    )
+    let first = got.at(0).expect("the message")
+    if got.size() != 1 or first.role != "context" or first.resource_update.is_some() {
+      failures.push("{name}: {shown_messages(got)}")
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+test fn resource_update_boundaries_arrive_live() Void!Str {
+  let projected = session_events::events(
+    [
+      protocol::SessionEvent{
+        Sequence: Int64::from(3),
+        SessionID: "session_1",
+        Payload: protocol::BoundaryCreatedEvent{
+          BoundaryID: "mcpupdate_1",
+          BoundaryKind: "mcp_resource_updated",
+          BoundarySource: "filesystem",
+          CreatedAt: "2026-10-09T10:00:01Z",
+          Content: [protocol::TextBlock("The filesystem MCP server says these subscribed resources changed:")],
+          Details: "{{\"version\":1,\"server\":\"filesystem\",\"uris\":[\"file:///a.md\"]}}".bytes(),
+        },
+      },
+    ],
+  )
+  let want = shown_update(
+    Maybe::new(
+      session_boundaries::resource_update(
+        boundary_id: "mcpupdate_1",
+        server: "filesystem",
+        uris: ["file:///a.md"],
+        more: 0,
+      ),
+    ),
+  )
+  let first = projected.at(0).expect("the event")
+  testing::assert(
+    projected.size() == 1 and shown_update(first.resource_update) == want and first.peer.is_none(),
+    shown_events(projected),
+  )
+}
+
+test fn subagent_pages_project_as_session_events() Void!Str {
+  let got = session_events::subagent_page(
+    protocol::SubagentLiveEventPage{
+      StreamID: "substream_a",
+      FirstSequence: Int64::from(4),
+      LastSequence: Int64::from(7),
+      Events: [
+        protocol::SubagentLiveEvent{
+          Sequence: Int64::from(4),
+          Kind: "message.thinking.delta",
+          TurnID: "turn_a",
+          MessageID: "m1",
+          Delta: "Plan",
+        },
+        protocol::SubagentLiveEvent{
+          Sequence: Int64::from(5),
+          Kind: "tool.planned",
+          TurnID: "turn_a",
+          ToolCallID: "c1",
+          ToolName: "read",
+        },
+        protocol::SubagentLiveEvent{
+          Sequence: Int64::from(6),
+          Kind: "tool.completed",
+          TurnID: "turn_a",
+          ToolCallID: "c1",
+          ToolName: "read",
+          Text: "body",
+          IsError: true,
+        },
+        protocol::SubagentLiveEvent{
+          Sequence: Int64::from(7),
+          Kind: "turn.settled",
+          TurnID: "turn_a",
+        },
+      ],
+    },
+  )
+  try testing::assert(
+    got.stream_id == "substream_a" and got.last_sequence == Int64::from(7) and got.events.size() == 4,
+    shown_events(got.events),
+  )
+  let kinds = &mut List::new<Str>()
+  for event in got.events {
+    try testing::assert(event.stream_id == "substream_a" and event.turn_id == "turn_a", shown_event(event))
+    kinds.push(event.kind)
+  }
+  try testing::assert(
+    strings::Join(kinds.*, " ") == "assistant.thinking.delta tool.planned tool.completed turn.completed",
+    strings::Join(kinds.*, " "),
+  )
+  let thinking = got.events.at(0).expect("thinking")
+  try testing::assert(
+    thinking.message_id == "m1" and thinking.delta == "Plan" and thinking.sequence == Int64::from(4),
+    shown_event(thinking),
+  )
+  let completed = got.events.at(2).expect("completed")
+  testing::assert(
+    shown_content(completed.content) == shown_content([session_events::content_block(kind: "text", text: "body")]) and completed.is_error,
+    shown_event(completed),
+  )
+}
+
+test fn subagent_changes_name_their_conversation() Void!Str {
+  let got = session_events::events(
+    [
+      protocol::SessionEvent{Payload: protocol::SubagentChangedEvent{SubagentConversationID: "subagent_a"}},
+    ],
+  )
+  let first = got.at(0).expect("the event")
+  testing::assert(
+    got.size() == 1 and first.kind == "subagent.changed" and first.subagent_conversation_id == "subagent_a",
+    shown_events(got),
+  )
+}
+
+fn context_message(
+  id: Str,
+  boundary_id: Str,
+  kind: Str,
+  source: Str,
+  content: [protocol::TranscriptContent],
+  details: Str,
+) protocol::TranscriptMessage {
+  protocol::TranscriptMessage{
+    ID: id,
+    Role: "context",
+    BoundaryID: boundary_id,
+    BoundaryKind: kind,
+    BoundarySource: source,
+    Content: content,
+    Details: details.bytes(),
+  }
+}
+
+test fn subagent_messages_and_outcomes() Void!Str {
+  let got = session_events::messages(
+    [
+      protocol::TranscriptMessage{
+        ID: "history_1",
+        TurnID: "turn_1",
+        Sequence: Int64::from(2),
+        Role: "context",
+        BoundaryID: "submsg_1",
+        BoundaryKind: "subagent_message",
+        BoundarySource: "reviewer",
+        Content: [
+          protocol::TextBlock("[subagent_message from reviewer]"),
+          protocol::TextBlock("Message submsg_1 from reviewer:"),
+          protocol::TextBlock("Please check **auth**."),
+        ],
+        Details: "{{\"version\":1,\"messageId\":\"submsg_1\",\"sender\":\"reviewer\"}}".bytes(),
+      },
+      protocol::TranscriptMessage{
+        ID: "history_2",
+        TurnID: "turn_1",
+        Sequence: Int64::from(3),
+        Role: "context",
+        BoundaryID: "mail_1",
+        BoundaryKind: "subagent_result",
+        BoundarySource: "subagent",
+        Content: [protocol::TextBlock("model fallback")],
+        Details: "{{\"version\":2,\"items\":[{{\"agent\":\"reviewer\",\"state\":\"completed\",\"summary\":\"Looks good.\"}},{{\"agent\":\"tester\",\"state\":\"failed\",\"error\":\"Build failed.\"}}]}}".bytes(),
+      },
+    ],
+  )
+  let want = [
+    shown_exchange(
+      Maybe::new(
+        session_boundaries::subagent_exchange(
+          id: "submsg_1",
+          kind: "message",
+          sender: "reviewer",
+          text: "Please check **auth**.",
+        ),
+      ),
+    ),
+    shown_exchange(
+      Maybe::new(
+        session_boundaries::subagent_exchange(
+          id: "mail_1",
+          kind: "result",
+          outcomes: [
+            session_boundaries::subagent_outcome(
+              kind: "task",
+              agent: "reviewer",
+              state: "completed",
+              summary: "Looks good.",
+            ),
+            session_boundaries::subagent_outcome(
+              kind: "task",
+              agent: "tester",
+              state: "failed",
+              error: "Build failed.",
+            ),
+          ],
+        ),
+      ),
+    ),
+  ]
+  let first = got.at(0).expect("the message")
+  let second = got.at(1).expect("the outcomes")
+  testing::assert(
+    got.size() == 2 and first.role == "subagent_boundary" and second.role == "subagent_boundary" and shown_exchange(first.subagent_boundary) == want.at(0).or("") and shown_exchange(second.subagent_boundary) == want.at(1).or(""),
+    "got\n{shown_messages(got)}\nwant\n{strings::Join(want, "\n")}",
+  )
+}
+
+test fn subagent_message_details_text_and_fallback_sender_win() Void!Str {
+  let got = session_events::messages(
+    [
+      context_message(
+        "history_1",
+        "submsg_1",
+        "subagent_message",
+        "source-agent",
+        [protocol::TextBlock("ignored body")],
+        "{{\"version\":1,\"messageId\":\"submsg_1\",\"text\":\"details body\"}}",
+      ),
+    ],
+  )
+  let want = shown_exchange(
+    Maybe::new(
+      session_boundaries::subagent_exchange(
+        id: "submsg_1",
+        kind: "message",
+        sender: "source-agent",
+        text: "details body",
+      ),
+    ),
+  )
+  testing::assert(
+    got.size() == 1 and shown_exchange(got.at(0).expect("the message").subagent_boundary) == want,
+    "got {shown_messages(got)}, want {want}",
+  )
+}
+
+test fn legacy_inbox_and_result_fallbacks() Void!Str {
+  let got = session_events::messages(
+    [
+      context_message(
+        "history_1",
+        "inbox_1",
+        "subagent_inbox",
+        "subagent",
+        [protocol::TextBlock("fallback request")],
+        "{{\"version\":1,\"kind\":\"request\",\"from\":\"planner\",\"message\":\"Review this.\"}}",
+      ),
+      context_message(
+        "history_2",
+        "inbox_2",
+        "subagent_inbox",
+        "subagent",
+        [protocol::TextBlock("fallback reply")],
+        "{{\"version\":1,\"kind\":\"reply\",\"from\":\"reviewer\",\"failure\":\"request expired\"}}",
+      ),
+      context_message(
+        "history_3",
+        "mail_1",
+        "subagent_request_result",
+        "subagent",
+        [
+          protocol::TextBlock("Subagent reviewer replied to request req_1 with state replied.\nResult: Done."),
+        ],
+        "{{\"version\":2,\"items\":[{{\"agent\":\"reviewer\",\"state\":\"replied\"}}]}}",
+      ),
+    ],
+  )
+  let want = [
+    session_boundaries::subagent_exchange(
+      id: "inbox_1",
+      kind: "request",
+      sender: "planner",
+      text: "Review this.",
+    ),
+    session_boundaries::subagent_exchange(
+      id: "inbox_2",
+      kind: "request_result",
+      outcomes: [
+        session_boundaries::subagent_outcome(
+          kind: "request",
+          agent: "reviewer",
+          state: "expired",
+          error: "request expired",
+        ),
+      ],
+    ),
+    session_boundaries::subagent_exchange(
+      id: "mail_1",
+      kind: "request_result",
+      outcomes: [
+        session_boundaries::subagent_outcome(
+          kind: "request",
+          agent: "reviewer",
+          state: "replied",
+          summary: "Done.",
+        ),
+      ],
+    ),
+  ]
+  let failures = &mut List::new<Str>()
+  mut index = 0
+  for expected in want {
+    let shown = shown_exchange(got.at(index).expect("a message").subagent_boundary)
+    if shown != shown_exchange(Maybe::new(expected)) {
+      failures.push("message {index}: {shown}, want {shown_exchange(Maybe::new(expected))}")
+    }
+    index =+ 1
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+test fn subagent_messages_arrive_live() Void!Str {
+  let got = session_events::events(
+    [
+      protocol::SessionEvent{
+        Payload: protocol::BoundaryCreatedEvent{
+          BoundaryID: "submsg_1",
+          BoundaryKind: "subagent_message",
+          BoundarySource: "reviewer",
+          Content: [protocol::TextBlock("Message submsg_1 from reviewer:"), protocol::TextBlock("Live body.")],
+          Details: "{{\"version\":1,\"messageId\":\"submsg_1\",\"sender\":\"reviewer\"}}".bytes(),
+        },
+      },
+    ],
+  )
+  let want = shown_exchange(
+    Maybe::new(
+      session_boundaries::subagent_exchange(
+        id: "submsg_1",
+        kind: "message",
+        sender: "reviewer",
+        text: "Live body.",
+      ),
+    ),
+  )
+  let first = got.at(0).expect("the event")
+  testing::assert(
+    got.size() == 1 and first.kind == "boundary.created" and shown_exchange(first.subagent_boundary) == want,
+    "got {shown_events(got)}, want {want}",
+  )
+}
+
+test fn a_subagent_message_fallback_strips_the_flattened_heading() Void!Str {
+  let body = strings::Repeat("plain text ", 200)
+  let got = session_events::subagent_page(
+    protocol::SubagentLiveEventPage{
+      Events: [
+        protocol::SubagentLiveEvent{
+          Sequence: Int64::from(1),
+          Kind: "boundary.created",
+          BoundaryID: "submsg_1",
+          BoundaryKind: "subagent_message",
+          BoundarySource: "reviewer",
+          Text: "[subagent_message from reviewer]\nMessage submsg_1 from reviewer:\n{body}",
+        },
+      ],
+    },
+  )
+  let text = match got.events.at(0) {
+    first => {
+      match first.subagent_boundary {
+        exchange => exchange.text,
+        _ => "no exchange",
+      }
+    },
+    _ => "no event",
+  }
+  testing::assert(got.events.size() == 1 and text == strings::TrimSpace(body), "text {text}")
+}
+
+test fn subagent_pages_project_flattened_message_bodies() Void!Str {
+  let got = session_events::subagent_page(
+    protocol::SubagentLiveEventPage{
+      StreamID: "substream_1",
+      Events: [
+        protocol::SubagentLiveEvent{
+          Sequence: Int64::from(1),
+          Kind: "boundary.created",
+          BoundaryID: "submsg_1",
+          BoundaryKind: "subagent_message",
+          BoundarySource: "reviewer",
+          Text: "Message submsg_1 from reviewer:\nLive child body.",
+          Details: "{{\"version\":1,\"messageId\":\"submsg_1\"}}".bytes(),
+        },
+      ],
+    },
+  )
+  let want = shown_exchange(
+    Maybe::new(
+      session_boundaries::subagent_exchange(
+        id: "submsg_1",
+        kind: "message",
+        sender: "reviewer",
+        text: "Live child body.",
+      ),
+    ),
+  )
+  let first = got.events.at(0).expect("the event")
+  testing::assert(
+    got.events.size() == 1 and first.kind == "boundary.created" and shown_exchange(first.subagent_boundary) == want,
+    "got {shown_events(got.events)}, want {want}",
+  )
+}
+
+test fn annotation_changes() Void!Str {
+  let created = &mut protocol::Annotation{
+    ID: Uint64::from(9),
+    Anchor: session_annotations::file_anchor("workspace_a", "a.go", "rev", 1, 2),
+    Body: "note",
+  }
+  let got = session_events::events(
+    [
+      protocol::SessionEvent{
+        Payload: protocol::AnnotationCreatedEvent{AnnotationID: Uint64::from(9), Annotation: created},
+      },
+      protocol::SessionEvent{Payload: protocol::AnnotationDeletedEvent{AnnotationID: Uint64::from(9)}},
+      protocol::SessionEvent{
+        Payload: protocol::AnnotationSubmittedEvent{
+          AnnotationIDs: [Uint64::from(4), Uint64::from(5)],
+          AcceptedMessageID: "message_a",
+        },
+      },
+    ],
+  )
+  let note = match got.at(0).expect("created").annotation {
+    annotation => "{annotation.id} {annotation.body}",
+    _ => "none",
+  }
+  try testing::assert(note == "9 note", "created {note}")
+  try testing::assert(got.at(1).expect("deleted").annotation_id == Uint64::from(9), shown_events(got))
+  let sent = got.at(2).expect("submitted").annotation_ids
+  testing::assert(
+    sent.size() == 2 and sent.at(1).or(Uint64::from(0)) == Uint64::from(5),
+    shown_events(got),
+  )
+}
+
+test fn messages_carry_their_sent_annotations() Void!Str {
+  let got = session_events::messages(
+    [
+      protocol::TranscriptMessage{
+        ID: "message_a",
+        Role: "user",
+        Content: [
+          protocol::TextBlock("look"),
+          protocol::NewTranscriptContent(
+            protocol::AnnotationsContent{
+              Annotations: [
+                protocol::SubmittedAnnotation{
+                  OriginalAnnotationID: Uint64::from(4),
+                  Anchor: session_annotations::file_anchor("workspace_a", "a.go", "rev", 1, 1),
+                  Body: "why",
+                },
+              ],
+            },
+          ),
+        ],
+      },
+    ],
+  )
+  let blocks = got.at(0).expect("the message").content
+  let annotated = blocks.at(1).expect("the annotations")
+  testing::assert(
+    blocks.size() == 2 and annotated.kind == "annotations" and annotated.annotations.size() == 1 and annotated.annotations.at(0).expect("the annotation").body == "why",
+    shown_content(blocks),
+  )
+}

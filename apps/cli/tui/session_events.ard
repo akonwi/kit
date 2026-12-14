@@ -1,0 +1,877 @@
+use ard/unsafe
+
+use go:api
+use go:api/contract as protocol
+use go:bytes
+use go:context
+use go:encoding/json
+use kit/tui/session_annotations
+use kit/tui/session_boundaries
+use go:strings
+use go:time
+
+// The terminal client's flat projection of a session's canonical events and
+// transcript, which keeps rendering independent of the protocol's unions.
+
+// One canonical session event, flattened.
+struct Event {
+  stream_id: Str,
+  sequence: Int64,
+  session_id: Str,
+  turn_id: Str,
+  kind: Str,
+  message_id: Str,
+  content_index: Int,
+  text: Str,
+  thinking: Str,
+  delta: Str,
+  tool_call_id: Str,
+  tool_name: Str,
+  // A planned or started call's JSON arguments, unless arguments_truncated
+  // reports that the server omitted them.
+  arguments: Str,
+  arguments_truncated: Bool,
+  content: [Content],
+  content_truncated: Bool,
+  // A completed call's raw JSON details.
+  details: Str,
+  details_omitted: Bool,
+  is_error: Bool,
+  context_tokens: Int,
+  context_window: Int,
+  error_message: Str,
+  status: Str,
+  scratchpad: (&mut protocol::Scratchpad)?,
+  // The session's new working directory after session.cwd.changed, and the
+  // workspace it opened.
+  cwd: Str,
+  workspace_id: Str,
+  interaction: (&mut protocol::InteractionRequest)?,
+  interaction_id: Str,
+  // The plugin that submitted a plugin message.
+  plugin_id: Str,
+  // The created or updated annotation; annotation_id names a deleted one,
+  // and annotation_ids the annotations a message sent.
+  annotation: session_annotations::Annotation?,
+  annotation_id: Uint64,
+  annotation_ids: [Uint64],
+  // The conversation a subagent.changed event reports.
+  subagent_conversation_id: Str,
+  // The run a boundary.created event records when the boundary is a
+  // composer command, and the command a bash.started or bash.completed event
+  // carries.
+  bash: session_boundaries::Bash?,
+  // The message a boundary.created event records when another session sent
+  // it.
+  peer: session_boundaries::Peer?,
+  // The update a boundary.created event records when an MCP server said
+  // subscribed resources changed. A later event with the same boundary ID
+  // replaces it.
+  resource_update: session_boundaries::ResourceUpdate?,
+  // A visible message or outcome exchanged with a subagent.
+  subagent_boundary: session_boundaries::SubagentBoundary?,
+  // The session's new name after session.name.changed.
+  session_name: Str,
+  // The session's applied configuration after session.configuration.changed.
+  configuration: (&mut protocol::SessionConfiguration)?,
+  // The session's follow-up queue after follow_ups.changed.
+  follow_ups: (&mut protocol::FollowUpQueue)?,
+  // The compaction a compaction event reports.
+  compaction_id: Str,
+  // Why a compaction failed, on its compaction.completed event and on the
+  // turn.completed of a turn it failed.
+  compaction_failure_reason: Str,
+}
+
+// An event with the given fields, and the rest empty.
+fn event(
+  stream_id: Str?,
+  sequence: Int64?,
+  session_id: Str?,
+  turn_id: Str?,
+  kind: Str?,
+  message_id: Str?,
+  content_index: Int?,
+  text: Str?,
+  thinking: Str?,
+  delta: Str?,
+  tool_call_id: Str?,
+  tool_name: Str?,
+  arguments: Str?,
+  arguments_truncated: Bool?,
+  content: [Content]?,
+  content_truncated: Bool?,
+  details: Str?,
+  details_omitted: Bool?,
+  is_error: Bool?,
+  context_tokens: Int?,
+  context_window: Int?,
+  error_message: Str?,
+  status: Str?,
+  scratchpad: (&mut protocol::Scratchpad)?,
+  cwd: Str?,
+  workspace_id: Str?,
+  interaction: (&mut protocol::InteractionRequest)?,
+  interaction_id: Str?,
+  plugin_id: Str?,
+  annotation: session_annotations::Annotation?,
+  annotation_id: Uint64?,
+  annotation_ids: [Uint64]?,
+  subagent_conversation_id: Str?,
+  bash: session_boundaries::Bash?,
+  peer: session_boundaries::Peer?,
+  resource_update: session_boundaries::ResourceUpdate?,
+  subagent_boundary: session_boundaries::SubagentBoundary?,
+  session_name: Str?,
+  configuration: (&mut protocol::SessionConfiguration)?,
+  follow_ups: (&mut protocol::FollowUpQueue)?,
+  compaction_id: Str?,
+  compaction_failure_reason: Str?,
+) Event {
+  Event{
+    stream_id: stream_id.or(""),
+    sequence: sequence.or(Int64::from(0)),
+    session_id: session_id.or(""),
+    turn_id: turn_id.or(""),
+    kind: kind.or(""),
+    message_id: message_id.or(""),
+    content_index: content_index.or(0),
+    text: text.or(""),
+    thinking: thinking.or(""),
+    delta: delta.or(""),
+    tool_call_id: tool_call_id.or(""),
+    tool_name: tool_name.or(""),
+    arguments: arguments.or(""),
+    arguments_truncated: arguments_truncated.or(false),
+    content: content.or([]),
+    content_truncated: content_truncated.or(false),
+    details: details.or(""),
+    details_omitted: details_omitted.or(false),
+    is_error: is_error.or(false),
+    context_tokens: context_tokens.or(0),
+    context_window: context_window.or(0),
+    error_message: error_message.or(""),
+    status: status.or(""),
+    scratchpad,
+    cwd: cwd.or(""),
+    workspace_id: workspace_id.or(""),
+    interaction,
+    interaction_id: interaction_id.or(""),
+    plugin_id: plugin_id.or(""),
+    annotation,
+    annotation_id: annotation_id.or(Uint64::from(0)),
+    annotation_ids: annotation_ids.or([]),
+    subagent_conversation_id: subagent_conversation_id.or(""),
+    bash,
+    peer,
+    resource_update,
+    subagent_boundary,
+    session_name: session_name.or(""),
+    configuration,
+    follow_ups,
+    compaction_id: compaction_id.or(""),
+    compaction_failure_reason: compaction_failure_reason.or(""),
+  }
+}
+
+// One block of transcript content, flattened.
+struct Content {
+  kind: Str,
+  text: Str,
+  tool_call_id: Str,
+  tool_name: Str,
+  // A tool call's JSON arguments, unless arguments_truncated reports that
+  // the server omitted them.
+  arguments: Str,
+  arguments_truncated: Bool,
+  filename: Str,
+  media_type: Str,
+  attachment_id: Str,
+  // Those an "annotations" block sent with the message.
+  annotations: [session_annotations::Annotation],
+}
+
+// A block with the given fields, and the rest empty.
+fn content_block(
+  kind: Str?,
+  text: Str?,
+  tool_call_id: Str?,
+  tool_name: Str?,
+  arguments: Str?,
+  arguments_truncated: Bool?,
+  filename: Str?,
+  media_type: Str?,
+  attachment_id: Str?,
+  annotations: [session_annotations::Annotation]?,
+) Content {
+  Content{
+    kind: kind.or(""),
+    text: text.or(""),
+    tool_call_id: tool_call_id.or(""),
+    tool_name: tool_name.or(""),
+    arguments: arguments.or(""),
+    arguments_truncated: arguments_truncated.or(false),
+    filename: filename.or(""),
+    media_type: media_type.or(""),
+    attachment_id: attachment_id.or(""),
+    annotations: annotations.or([]),
+  }
+}
+
+private fn text_block(text: Str) Content {
+  content_block(kind: "text", text: text)
+}
+
+// One persisted transcript message.
+struct Message {
+  id: Str,
+  turn_id: Str,
+  // Orders persisted messages within the session; zero for messages that
+  // have not been persisted.
+  sequence: Int,
+  role: Str,
+  content: [Content],
+  error_message: Str,
+  tool_call_id: Str,
+  tool_name: Str,
+  // A tool result's raw JSON details.
+  details: Str,
+  is_error: Bool,
+  stop_reason: Str,
+  // A persisted bash run, whose role is then "bash".
+  bash: session_boundaries::Bash?,
+  // The plugin that submitted a message whose role is "plugin".
+  plugin_id: Str,
+  // A message another session sent, whose role is then "peer" and whose
+  // content is the message's text.
+  peer: session_boundaries::Peer?,
+  // Resources an MCP server said changed, whose role is then
+  // "resource_update".
+  resource_update: session_boundaries::ResourceUpdate?,
+  // A visible subagent exchange, whose role is then "subagent_boundary".
+  subagent_boundary: session_boundaries::SubagentBoundary?,
+}
+
+// A message with the given fields, and the rest empty.
+fn message(
+  id: Str?,
+  turn_id: Str?,
+  sequence: Int?,
+  role: Str?,
+  content: [Content]?,
+  error_message: Str?,
+  tool_call_id: Str?,
+  tool_name: Str?,
+  details: Str?,
+  is_error: Bool?,
+  stop_reason: Str?,
+  bash: session_boundaries::Bash?,
+  plugin_id: Str?,
+  peer: session_boundaries::Peer?,
+  resource_update: session_boundaries::ResourceUpdate?,
+  subagent_boundary: session_boundaries::SubagentBoundary?,
+) Message {
+  Message{
+    id: id.or(""),
+    turn_id: turn_id.or(""),
+    sequence: sequence.or(0),
+    role: role.or(""),
+    content: content.or([]),
+    error_message: error_message.or(""),
+    tool_call_id: tool_call_id.or(""),
+    tool_name: tool_name.or(""),
+    details: details.or(""),
+    is_error: is_error.or(false),
+    stop_reason: stop_reason.or(""),
+    bash,
+    plugin_id: plugin_id.or(""),
+    peer,
+    resource_update,
+    subagent_boundary,
+  }
+}
+
+// Projects canonical events. Kinds this protocol doesn't declare change
+// nothing shown (ADR 0072), so they are left out.
+fn events(source: [protocol::SessionEvent]) [Event] {
+  let result = &mut List::new<Event>()
+  for wire in source {
+    if unsafe::cast<protocol::UnrecognizedSessionEvent>(wire.Payload).is_none() {
+      result.push(project_event(wire))
+    }
+  }
+  result.*
+}
+
+private fn project_event(wire: protocol::SessionEvent) Event {
+  let payload = wire.Payload
+  let kind: Str = wire.Kind()
+  mut projected = event(
+    stream_id: wire.StreamID,
+    sequence: wire.Sequence,
+    session_id: wire.SessionID,
+    turn_id: wire.TurnID,
+    kind: kind,
+  )
+  match unsafe::cast<protocol::UserMessageAddedEvent>(payload) {
+    value => { projected.text = value.Text },
+    _ => (),
+  }
+  match unsafe::cast<protocol::PluginMessageAddedEvent>(payload) {
+    value => {
+      projected.text = value.Text
+      projected.plugin_id = value.PluginID
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::AssistantStartedEvent>(payload) {
+    value => {
+      projected.message_id = value.MessageID
+      projected.text = value.Text
+      projected.thinking = value.Thinking
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::AssistantTextDeltaEvent>(payload) {
+    value => {
+      projected.message_id = value.MessageID
+      projected.content_index = value.ContentIndex
+      projected.delta = value.Delta
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::ThinkingDeltaEvent>(payload) {
+    value => {
+      projected.message_id = value.MessageID
+      projected.content_index = value.ContentIndex
+      projected.delta = value.Delta
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::AssistantCompletedEvent>(payload) {
+    value => {
+      projected.message_id = value.MessageID
+      projected.text = value.Text
+      projected.thinking = value.Thinking
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::ToolPlannedEvent>(payload) {
+    value => {
+      projected.message_id = value.MessageID
+      projected.content_index = value.ContentIndex
+      projected.tool_call_id = value.ToolCallID
+      projected.tool_name = value.ToolName
+      projected.arguments = value.Arguments
+      projected.arguments_truncated = value.ArgumentsTruncated
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::ToolStartedEvent>(payload) {
+    value => {
+      projected.tool_call_id = value.ToolCallID
+      projected.tool_name = value.ToolName
+      projected.arguments = value.Arguments
+      projected.arguments_truncated = value.ArgumentsTruncated
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::ToolOutputDeltaEvent>(payload) {
+    value => {
+      projected.tool_call_id = value.ToolCallID
+      projected.tool_name = value.ToolName
+      projected.content = content(value.Content)
+      projected.is_error = value.IsError
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::ToolCompletedEvent>(payload) {
+    value => {
+      projected.tool_call_id = value.ToolCallID
+      projected.tool_name = value.ToolName
+      projected.content = content(value.Content)
+      projected.is_error = value.IsError
+      projected.content_truncated = value.ContentTruncated
+      projected.details_omitted = value.DetailsOmitted
+      projected.details = raw_text(value.Details)
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::ContextChangedEvent>(payload) {
+    value => {
+      projected.context_tokens = value.ContextTokens
+      projected.context_window = value.ContextWindow
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::ScratchpadChangedEvent>(payload) {
+    value => { projected.scratchpad = present(value.Scratchpad) },
+    _ => (),
+  }
+  match unsafe::cast<protocol::SessionCWDChangedEvent>(payload) {
+    value => {
+      if not unsafe::is_nil(value.Workspace) {
+        projected.cwd = value.Workspace.CWD
+        projected.workspace_id = value.Workspace.WorkspaceID
+      }
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::InteractionRequestedEvent>(payload) {
+    value => {
+      projected.interaction = present(value.Interaction)
+      if not unsafe::is_nil(value.Interaction) {
+        projected.interaction_id = value.Interaction.ID
+      }
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::InteractionResolvedEvent>(payload) {
+    value => { projected.interaction_id = value.InteractionID },
+    _ => (),
+  }
+  match unsafe::cast<protocol::AnnotationCreatedEvent>(payload) {
+    value => {
+      projected.annotation_id = value.AnnotationID
+      if not unsafe::is_nil(value.Annotation) {
+        projected.annotation = Maybe::new(session_annotations::record(value.Annotation.*))
+      }
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::AnnotationUpdatedEvent>(payload) {
+    value => {
+      projected.annotation_id = value.AnnotationID
+      if not unsafe::is_nil(value.Annotation) {
+        projected.annotation = Maybe::new(session_annotations::record(value.Annotation.*))
+      }
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::AnnotationDeletedEvent>(payload) {
+    value => { projected.annotation_id = value.AnnotationID },
+    _ => (),
+  }
+  match unsafe::cast<protocol::AnnotationSubmittedEvent>(payload) {
+    value => { projected.annotation_ids = value.AnnotationIDs },
+    _ => (),
+  }
+  match unsafe::cast<protocol::TurnCompletedEvent>(payload) {
+    value => {
+      projected.status = value.Status
+      projected.error_message = value.ErrorMessage
+      projected.compaction_failure_reason = value.CompactionFailureReason
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::CompactionStartedEvent>(payload) {
+    value => { projected.compaction_id = value.CompactionID },
+    _ => (),
+  }
+  match unsafe::cast<protocol::CompactionCompletedEvent>(payload) {
+    value => {
+      projected.compaction_id = value.CompactionID
+      projected.compaction_failure_reason = value.CompactionFailureReason
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::SessionNameChangedEvent>(payload) {
+    value => { projected.session_name = value.SessionName },
+    _ => (),
+  }
+  match unsafe::cast<protocol::SessionConfigurationChangedEvent>(payload) {
+    value => { projected.configuration = present(value.Configuration) },
+    _ => (),
+  }
+  match unsafe::cast<protocol::FollowUpsChangedEvent>(payload) {
+    value => { projected.follow_ups = present(value.FollowUps) },
+    _ => (),
+  }
+  match unsafe::cast<protocol::SubagentChangedEvent>(payload) {
+    value => { projected.subagent_conversation_id = value.SubagentConversationID },
+    _ => (),
+  }
+  match unsafe::cast<protocol::BashStartedEvent>(payload) {
+    value => {
+      if not unsafe::is_nil(value.BashExecution) {
+        projected.bash = Maybe::new(session_boundaries::bash_of(value.BashExecution.*))
+      }
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::BashCompletedEvent>(payload) {
+    value => {
+      if not unsafe::is_nil(value.BashExecution) {
+        projected.bash = Maybe::new(session_boundaries::bash_of(value.BashExecution.*))
+      }
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::BoundaryCreatedEvent>(payload) {
+    value => {
+      let id = value.BoundaryID
+      let boundary_kind = value.BoundaryKind
+      let source = value.BoundarySource
+      let details = value.Details
+      match session_boundaries::bash_boundary(id, boundary_kind, source, value.Content, details) {
+        run => { projected.bash = Maybe::new(run) },
+        _ => {
+          match session_boundaries::peer_boundary(id, boundary_kind, source, details) {
+            peer => { projected.peer = Maybe::new(peer) },
+            _ => {
+              match session_boundaries::resource_update_boundary(id, boundary_kind, source, details) {
+                update => { projected.resource_update = Maybe::new(update) },
+                _ => {
+                  projected.subagent_boundary = session_boundaries::subagent_boundary(
+                    id,
+                    boundary_kind,
+                    source,
+                    boundary_body(content(value.Content)),
+                    details,
+                  )
+                },
+              }
+            },
+          }
+        },
+      }
+    },
+    _ => (),
+  }
+  projected
+}
+
+// pointer, unless it is nil.
+private fn present(pointer: $T) $T? {
+  match unsafe::is_nil(pointer) {
+    true => Maybe::new<$T>(),
+    false => Maybe::new(pointer),
+  }
+}
+
+// raw's JSON text.
+private fn raw_text(raw: json::RawMessage) Str {
+  Str::from(bytes::Clone(raw))
+}
+
+// Projects persisted transcript messages.
+fn messages(source: [protocol::TranscriptMessage]) [Message] {
+  let result = &mut List::new<Message>()
+  for persisted in source {
+    result.push(project_message(persisted))
+  }
+  result.*
+}
+
+private fn project_message(persisted: protocol::TranscriptMessage) Message {
+  mut projected = message(
+    id: persisted.ID,
+    turn_id: persisted.TurnID,
+    sequence: Int::fit(persisted.Sequence),
+    role: persisted.Role,
+    content: content(persisted.Content),
+    error_message: persisted.ErrorMessage,
+    tool_call_id: persisted.ToolCallID,
+    tool_name: persisted.ToolName,
+    is_error: persisted.IsError,
+    stop_reason: persisted.StopReason,
+  )
+  if persisted.Role == "tool" {
+    projected.details = raw_text(persisted.Details)
+  }
+  if persisted.Role == "context" {
+    let id = persisted.BoundaryID
+    let kind = persisted.BoundaryKind
+    let source = persisted.BoundarySource
+    let details = persisted.Details
+    match session_boundaries::bash_boundary(id, kind, source, persisted.Content, details) {
+      run => {
+        projected.role = "bash"
+        projected.bash = Maybe::new(run)
+      },
+      _ => {
+        match kind == protocol::PluginMessageBoundaryKind {
+          true => {
+            projected.role = "plugin"
+            projected.plugin_id = source
+          },
+          false => {
+            match session_boundaries::peer_boundary(id, kind, source, details) {
+              peer => {
+                projected.role = "peer"
+                projected.peer = Maybe::new(peer)
+                projected.content = [text_block(peer.text)]
+              },
+              _ => {
+                match session_boundaries::resource_update_boundary(id, kind, source, details) {
+                  update => {
+                    projected.role = "resource_update"
+                    projected.resource_update = Maybe::new(update)
+                  },
+                  _ => {
+                    match session_boundaries::subagent_boundary(id, kind, source, boundary_body(projected.content), details) {
+                      exchange => {
+                        projected.role = "subagent_boundary"
+                        projected.subagent_boundary = Maybe::new(exchange)
+                      },
+                      _ => (),
+                    }
+                  },
+                }
+              },
+            }
+          },
+        }
+      },
+    }
+  }
+  projected
+}
+
+// A snapshot's transcript with the shell commands it lists but doesn't
+// record. Each command is a "bash" message placed after the last message
+// created before it started.
+fn snapshot_messages(source: [protocol::TranscriptMessage], executions: [protocol::BashExecution]) [Message] {
+  let projected = messages(source)
+  let result = &mut List::new<Message>()
+  mut next = 0
+  mut index = 0
+  while index <= projected.size() {
+    // Before each message, then after the last.
+    let before = match index < projected.size() {
+      true => source.at(index).expect("the message's source").CreatedAt,
+      false => "",
+    }
+    while next < executions.size() {
+      let execution = executions.at(next).expect("an execution")
+      if before != "" and not started_before(execution.StartedAt, before) {
+        break
+      }
+      let run = session_boundaries::bash_of(execution)
+      result.push(message(id: run.id, role: "bash", bash: run))
+      next =+ 1
+    }
+    if index < projected.size() {
+      result.push(projected.at(index).expect("a message"))
+    }
+    index =+ 1
+  }
+  result.*
+}
+
+// Whether a command that started at started began before a message created
+// at created. Unparseable times sort the command last.
+private fn started_before(started: Str, created: Str) Bool {
+  match time::Parse(time::RFC3339Nano, started) {
+    ok(start) => {
+      match time::Parse(time::RFC3339Nano, created) {
+        ok(creation) => start.Before(creation),
+        err => false,
+      }
+    },
+    err => false,
+  }
+}
+
+// The body a boundary's last text block carries, without the model-facing
+// heading of a subagent message.
+fn boundary_body(source: [Content]) Str {
+  mut last = ""
+  for block in source {
+    if block.kind == "text" and strings::TrimSpace(block.text) != "" {
+      last = block.text
+    }
+  }
+  // Child live events flatten the model-facing heading and its following
+  // body into one string. Persisted records keep the body as its own block.
+  let lines = strings::Split(last, "\n")
+  mut body = last
+  mut found = false
+  mut index = 0
+  while (not found) and index < lines.size() {
+    let line = lines.at(index).or("")
+    if strings::HasPrefix(line, "Message submsg_") and strings::HasSuffix(line, ":") and index + 1 < lines.size() {
+      body = strings::Join(
+        lines.slice(index + 1, lines.size()).expect("the body's lines").to_list(),
+        "\n",
+      )
+      found = true
+    }
+    index =+ 1
+  }
+  body
+}
+
+// Projects transcript content.
+fn content(source: [protocol::TranscriptContent]) [Content] {
+  let result = &mut List::new<Content>()
+  for block in source {
+    let kind: Str = block.Kind()
+    mut projected = content_block(kind: kind)
+    let payload = block.Payload
+    match unsafe::cast<protocol::TextContent>(payload) {
+      value => { projected.text = value.Text },
+      _ => (),
+    }
+    match unsafe::cast<protocol::ThinkingContent>(payload) {
+      value => { projected.text = value.Text },
+      _ => (),
+    }
+    match unsafe::cast<protocol::ToolCallContent>(payload) {
+      value => {
+        projected.tool_call_id = value.ToolCallID
+        projected.tool_name = value.ToolName
+        projected.arguments = value.Arguments
+        projected.arguments_truncated = value.ArgumentsTruncated
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::ImageContent>(payload) {
+      value => {
+        projected.filename = value.Filename
+        projected.attachment_id = value.AttachmentID
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::FileContent>(payload) {
+      value => {
+        projected.media_type = value.MediaType
+        projected.filename = value.Filename
+        projected.attachment_id = value.AttachmentID
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::AnnotationsContent>(payload) {
+      value => { projected.annotations = session_annotations::submitted(value.Annotations) },
+      _ => (),
+    }
+    match unsafe::cast<protocol::PromptCommandContent>(payload) {
+      // A prompt command's message reads as the invocation the user typed.
+      value => { projected.text = value.InvocationText() },
+      _ => (),
+    }
+    result.push(projected)
+  }
+  result.*
+}
+
+// One page of a subagent conversation's live events, projected as session
+// events so the transcript's live model applies them as it does the attached
+// session's. resync_required reports that the events after the requested
+// sequence are gone; the page is then empty.
+struct SubagentPage {
+  stream_id: Str,
+  last_sequence: Int64,
+  resync_required: Bool,
+  events: [Event],
+}
+
+// The session event kind of a subagent event kind, or empty for one with
+// no counterpart.
+private fn subagent_kind(kind: Str) Str {
+  match kind {
+    "turn.started" => "turn.started",
+    "turn.settled" => "turn.completed",
+    "message.text.delta" => "assistant.text.delta",
+    "message.thinking.delta" => "assistant.thinking.delta",
+    "message.completed" => "assistant.completed",
+    "tool.planned" => "tool.planned",
+    "tool.started" => "tool.started",
+    "tool.output.delta" => "tool.output.delta",
+    "tool.completed" => "tool.completed",
+    _ => "",
+  }
+}
+
+// A conversation's live events after the given sequence of the given
+// stream. An empty stream reads the retained events from the start.
+fn subagent_events(
+  ctx: context::Context,
+  session: &mut api::Session,
+  conversation_id: Str,
+  stream_id: Str,
+  after: Int64,
+) SubagentPage!Error {
+  let page = try session.SubagentEvents(ctx, conversation_id, stream_id, after)
+  Result::ok(subagent_page(page))
+}
+
+// A page of a subagent conversation's live events, projected.
+fn subagent_page(page: protocol::SubagentLiveEventPage) SubagentPage {
+  let projected = &mut List::new<Event>()
+  for live in page.Events {
+    match live.Kind == "boundary.created" {
+      true => {
+        match session_boundaries::subagent_boundary(
+          live.BoundaryID,
+          live.BoundaryKind,
+          live.BoundarySource,
+          boundary_body([text_block(live.Text)]),
+          live.Details,
+        ) {
+          exchange => {
+            projected.push(
+              event(
+                stream_id: page.StreamID,
+                sequence: live.Sequence,
+                kind: "boundary.created",
+                subagent_boundary: exchange,
+              ),
+            )
+          },
+          _ => (),
+        }
+      },
+      false => {
+        let kind = subagent_kind(live.Kind)
+        if kind != "" {
+          mut current = event(
+            stream_id: page.StreamID,
+            sequence: live.Sequence,
+            turn_id: live.TurnID,
+            kind: kind,
+            message_id: live.MessageID,
+            content_index: live.ContentIndex,
+            delta: live.Delta,
+            tool_call_id: live.ToolCallID,
+            tool_name: live.ToolName,
+            is_error: live.IsError,
+          )
+          if live.Kind == "tool.output.delta" or live.Kind == "tool.completed" {
+            current.content = [text_block(live.Text)]
+          }
+          projected.push(current)
+        }
+      },
+    }
+  }
+  SubagentPage{
+    stream_id: page.StreamID,
+    last_sequence: page.LastSequence,
+    resync_required: page.ResyncRequired,
+    events: projected.*,
+  }
+}
+
+// Sets a conversation's model or thinking level, leaving an empty one
+// unchanged, and returns the updated conversation.
+fn configure_subagent(
+  ctx: context::Context,
+  session: &mut api::Session,
+  conversation_id: Str,
+  generation: Uint64,
+  model: Str,
+  thinking: Str,
+) protocol::SubagentConversation!Error {
+  mut input = protocol::ConfigureSubagentInput{Generation: generation}
+  mut chosen_model = strings::TrimSpace(model)
+  if chosen_model != "" {
+    input.Model = &mut chosen_model
+  }
+  mut level = protocol::ThinkingLevel(strings::TrimSpace(thinking))
+  if strings::TrimSpace(thinking) != "" {
+    input.ThinkingLevel = &mut level
+  }
+  let result = try session.ConfigureSubagent(ctx, conversation_id, input)
+  Result::ok(result.Conversation)
+}

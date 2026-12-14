@@ -6,9 +6,9 @@ use cooper/cui
 use cooper/event
 use cooper/testing as headless
 use cooper/ui
-use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/diff_pane
+use kit/tui/session_annotations
 use kit/tui/theme
 use go:strings
 use go:time
@@ -635,7 +635,11 @@ fn calls() &mut Calls {
 
 // Props for an annotated pane over `observed` and `read`, recording what
 // it asks.
-fn annotated(notes: [sessionbridge::Annotation], recorded: &mut Calls, reveal: diff_pane::Reveal) diff_pane::Props {
+fn annotated(
+  notes: [session_annotations::Annotation],
+  recorded: &mut Calls,
+  reveal: diff_pane::Reveal,
+) diff_pane::Props {
   let made = &mut props(Maybe::new(observed), Maybe::new(read))
   made.annotations = notes
   made.annotate = Maybe::new(
@@ -666,20 +670,20 @@ fn annotated(notes: [sessionbridge::Annotation], recorded: &mut Calls, reveal: d
   made.*
 }
 
-fn diff_note(id: Int, side: Str, start: Int, end: Int, body: Str) sessionbridge::Annotation {
-  sessionbridge::Annotation{
-    ID: Uint64::fit(id),
-    Kind: "diff",
-    TargetID: "difftarget_1",
-    TargetRevision: "revision_1",
-    TargetKind: "working_tree",
-    Side: side,
-    Path: "main.go",
-    FileRevision: "file_1",
-    StartLine: start,
-    EndLine: end,
-    Body: body,
-  }
+fn diff_note(id: Int, side: Str, start: Int, end: Int, body: Str) session_annotations::Annotation {
+  session_annotations::annotation(
+    id: Uint64::fit(id),
+    kind: "diff",
+    target_id: "difftarget_1",
+    target_revision: "revision_1",
+    target_kind: "working_tree",
+    side: side,
+    path: "main.go",
+    file_revision: "file_1",
+    start_line: start,
+    end_line: end,
+    body: body,
+  )
 }
 
 fn typed(terminal: headless::TestApp, text: Str) {

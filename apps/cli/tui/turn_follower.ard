@@ -3,7 +3,7 @@ use ard/testing
 use go:api
 use go:api/contract as protocol
 use go:fmt
-use go:kit/ffi/sessionbridge
+use kit/tui/session_errors
 use go:strings
 
 // Follows one active turn's event stream and recovers it when the stream is
@@ -81,7 +81,7 @@ private struct Progress {
 private fn stops(follower: Follower, failure: Error) Bool {
   match {
     (follower.ended)() => true,
-    sessionbridge::Incompatible(failure) => {
+    session_errors::incompatible(failure) => {
       (follower.incompatible)(failure)
       true
     },

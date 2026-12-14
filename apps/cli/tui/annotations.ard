@@ -5,8 +5,8 @@ use go:api/contract as protocol
 use cooper/cui
 use cooper/keymap
 use cooper/ui
-use go:kit/ffi/sessionbridge
 use kit/tui/controls
+use kit/tui/session_annotations
 use kit/tui/theme
 use go:path/filepath
 use go:strings
@@ -41,15 +41,15 @@ struct Service {
 
 // The annotations with `annotation` added, or replacing the one it updates,
 // in ID order.
-fn upsert(existing: [sessionbridge::Annotation], annotation: sessionbridge::Annotation) [sessionbridge::Annotation] {
-  let merged = &mut List::new<sessionbridge::Annotation>()
+fn upsert(existing: [session_annotations::Annotation], annotation: session_annotations::Annotation) [session_annotations::Annotation] {
+  let merged = &mut List::new<session_annotations::Annotation>()
   mut placed = false
   for current in existing {
-    if (not placed) and annotation.ID < current.ID {
+    if (not placed) and annotation.id < current.id {
       merged.push(annotation)
       placed = true
     }
-    if current.ID == annotation.ID {
+    if current.id == annotation.id {
       merged.push(annotation)
       placed = true
     } else {
@@ -63,10 +63,10 @@ fn upsert(existing: [sessionbridge::Annotation], annotation: sessionbridge::Anno
 }
 
 // The annotations except those with the given IDs.
-fn without(existing: [sessionbridge::Annotation], ids: [Uint64]) [sessionbridge::Annotation] {
-  let kept = &mut List::new<sessionbridge::Annotation>()
+fn without(existing: [session_annotations::Annotation], ids: [Uint64]) [session_annotations::Annotation] {
+  let kept = &mut List::new<session_annotations::Annotation>()
   for current in existing {
-    if not includes(ids, current.ID) {
+    if not includes(ids, current.id) {
       kept.push(current)
     }
   }
@@ -84,15 +84,15 @@ fn includes(ids: [Uint64], id: Uint64) Bool {
 // The annotations a file's tab shows inline: current ones of its kind, "file"
 // or "host", on the revision it shows. A host file names no workspace.
 fn on_file(
-  existing: [sessionbridge::Annotation],
+  existing: [session_annotations::Annotation],
   kind: Str,
   workspace_id: Str,
   file_path: Str,
   revision: Str,
-) [sessionbridge::Annotation] {
-  let shown = &mut List::new<sessionbridge::Annotation>()
+) [session_annotations::Annotation] {
+  let shown = &mut List::new<session_annotations::Annotation>()
   for current in existing {
-    if current.Kind == kind and (not current.Stale) and current.WorkspaceID == workspace_id and current.Path == file_path and current.FileRevision == revision {
+    if current.kind == kind and (not current.stale) and current.workspace_id == workspace_id and current.path == file_path and current.file_revision == revision {
       shown.push(current)
     }
   }
@@ -109,24 +109,24 @@ fn range(start: Int, end: Int) Str {
 
 // An annotation's chip label: the file's name and lines, with a diff side
 // marked − for old and + for new.
-fn label(annotation: sessionbridge::Annotation) Str {
-  let name = filepath::Base(annotation.Path)
-  let lines = range(annotation.StartLine, annotation.EndLine)
+fn label(annotation: session_annotations::Annotation) Str {
+  let name = filepath::Base(annotation.path)
+  let lines = range(annotation.start_line, annotation.end_line)
   match {
-    annotation.Kind != "diff" => "{name}:{lines}",
-    annotation.Side == "old" => "{name} −{lines}",
+    annotation.kind != "diff" => "{name}:{lines}",
+    annotation.side == "old" => "{name} −{lines}",
     _ => "{name} +{lines}",
   }
 }
 
 // Where an annotation is: its path and lines, with a diff side marked −
 // for old and + for new.
-fn location(annotation: sessionbridge::Annotation) Str {
-  let lines = range(annotation.StartLine, annotation.EndLine)
+fn location(annotation: session_annotations::Annotation) Str {
+  let lines = range(annotation.start_line, annotation.end_line)
   match {
-    annotation.Kind != "diff" => "{annotation.Path}:{lines}",
-    annotation.Side == "old" => "{annotation.Path} −{lines}",
-    _ => "{annotation.Path} +{lines}",
+    annotation.kind != "diff" => "{annotation.path}:{lines}",
+    annotation.side == "old" => "{annotation.path} −{lines}",
+    _ => "{annotation.path} +{lines}",
   }
 }
 
@@ -319,29 +319,29 @@ impl Drafting {
 
   // Opens the editor on a saved note, loading its body when the snapshot
   // may have cut it short.
-  fn mut edit(note: sessionbridge::Annotation, context: cui::Context, service: Service) {
+  fn mut edit(note: session_annotations::Annotation, context: cui::Context, service: Service) {
     self.generation =+ 1
     let generation = self.generation
-    let loading = may_be_cut(note.Body)
+    let loading = may_be_cut(note.body)
     self.current = Maybe::new(
       Draft{
-        path: note.Path,
-        side: note.Side,
-        start: note.StartLine,
-        end: note.EndLine,
-        id: note.ID,
+        path: note.path,
+        side: note.side,
+        start: note.start_line,
+        end: note.end_line,
+        id: note.id,
         anchor: protocol::AnnotationAnchor{},
-        text: note.Body,
+        text: note.body,
         loading: loading,
         saving: false,
         failure: "",
       },
     )
     if loading {
-      let preview = note.Body
+      let preview = note.body
       let dispatch = context.dispatch
       async::start(fn() {
-        let result = service.body(note.ID)
+        let result = service.body(note.id)
         let _ = dispatch(fn() {
           if generation == self.generation {
             self.change(fn(draft: &mut Draft) {
@@ -475,7 +475,7 @@ impl Drafting {
 // column, where the + would be, then the note, which a click edits.
 fn note_row(
   themes: theme::Context,
-  note: sessionbridge::Annotation,
+  note: session_annotations::Annotation,
   gutter: Int,
   remove: fn(),
   edit: fn(),
@@ -489,9 +489,9 @@ fn note_row(
     edit()
     true
   })
-  let body = match may_be_cut(note.Body) {
-    true => "{note.Body}…",
-    false => note.Body,
+  let body = match may_be_cut(note.body) {
+    true => "{note.body}…",
+    false => note.body,
   }
   cui::box(
     [
@@ -529,22 +529,22 @@ fn note_row(
   )
 }
 
-private fn note(id: Int, start: Int, end: Int) sessionbridge::Annotation {
-  sessionbridge::Annotation{
-    ID: Uint64::fit(id),
-    Kind: "file",
-    WorkspaceID: "workspace-a",
-    Path: "apps/cli/main.ard",
-    FileRevision: "rev-1",
-    StartLine: start,
-    EndLine: end,
-  }
+private fn note(id: Int, start: Int, end: Int) session_annotations::Annotation {
+  session_annotations::annotation(
+    id: Uint64::fit(id),
+    kind: "file",
+    workspace_id: "workspace-a",
+    path: "apps/cli/main.ard",
+    file_revision: "rev-1",
+    start_line: start,
+    end_line: end,
+  )
 }
 
-private fn ids(annotations: [sessionbridge::Annotation]) Str {
+private fn ids(annotations: [session_annotations::Annotation]) Str {
   mut joined = ""
   for annotation in annotations {
-    joined = "{joined}[{annotation.ID}]"
+    joined = "{joined}[{annotation.id}]"
   }
   joined
 }
@@ -555,7 +555,7 @@ test fn upsert_keeps_id_order_and_replaces_by_id() Void!Str {
   try testing::assert(ids(upsert(base, note(9, 1, 1))) == "[2][5][9]", "a newer one goes last")
   let replaced = upsert(base, note(5, 4, 4))
   try testing::assert(ids(replaced) == "[2][5]", "an update replaces")
-  try testing::assert(replaced.at(1).or(note(0, 0, 0)).StartLine == 4, "with the new record")
+  try testing::assert(replaced.at(1).or(note(0, 0, 0)).start_line == 4, "with the new record")
   testing::assert(ids(without(base, [Uint64::from(2)])) == "[5]", "deleted ones go")
 }
 
@@ -563,20 +563,20 @@ test fn chips_name_the_file_and_lines() Void!Str {
   try testing::assert(label(note(1, 939, 941)) == "main.ard:939–941", "a file range")
   try testing::assert(label(note(1, 12, 12)) == "main.ard:12", "one line")
   let removed = &mut note(1, 941, 941)
-  removed.Kind = "diff"
-  removed.Side = "old"
+  removed.kind = "diff"
+  removed.side = "old"
   try testing::assert(label(removed.*) == "main.ard −941", "a removed line")
-  removed.Side = "new"
+  removed.side = "new"
   testing::assert(label(removed.*) == "main.ard +941", "an added line")
 }
 
 test fn files_show_their_current_annotations() Void!Str {
   let stale = &mut note(2, 1, 1)
-  stale.Stale = true
+  stale.stale = true
   let other = &mut note(3, 1, 1)
-  other.Path = "other.ard"
+  other.path = "other.ard"
   let older = &mut note(4, 1, 1)
-  older.FileRevision = "rev-0"
+  older.file_revision = "rev-0"
   let shown = on_file(
     [note(1, 1, 1), stale.*, other.*, older.*],
     "file",
@@ -589,11 +589,11 @@ test fn files_show_their_current_annotations() Void!Str {
 
 test fn host_files_show_their_own_annotations() Void!Str {
   let host = &mut note(5, 2, 3)
-  host.Kind = "host"
-  host.WorkspaceID = ""
-  host.Path = "/var/log/kit/server.log"
+  host.kind = "host"
+  host.workspace_id = ""
+  host.path = "/var/log/kit/server.log"
   let same_path = &mut note(6, 1, 1)
-  same_path.Path = "/var/log/kit/server.log"
+  same_path.path = "/var/log/kit/server.log"
   let shown = on_file(
     [note(1, 1, 1), host.*, same_path.*],
     "host",

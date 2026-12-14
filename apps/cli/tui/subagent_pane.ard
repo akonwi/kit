@@ -1,6 +1,5 @@
 use ard/async
 use ard/testing
-use ard/unsafe
 
 use go:api/contract as protocol
 use go:context
@@ -8,12 +7,13 @@ use cooper/cui
 use cooper/keymap
 use cooper/ui
 use kit/cancellation
-use go:kit/ffi/sessionbridge
 use kit/tui/chrome
 use kit/tui/controls
 use kit/tui/format
 use kit/tui/image_gallery
 use kit/tui/layout
+use kit/tui/session_boundaries
+use kit/tui/session_events
 use kit/tui/status
 use kit/tui/subagents
 use kit/tui/theme
@@ -40,7 +40,7 @@ struct Service {
   transcript: fn(Str) protocol::SubagentTranscript!Error,
   // Live events after a sequence of a stream; an empty stream reads the
   // retained events from the start.
-  events: fn(Str, Int64) sessionbridge::SubagentPage!Error,
+  events: fn(Str, Int64) session_events::SubagentPage!Error,
 }
 
 struct Props {
@@ -141,7 +141,7 @@ fn merged(durable: [transcript::Message], live: [transcript::Message]) [transcri
   for message in durable {
     ids.set(message.id, true)
     match message.subagent_boundary {
-      exchange => boundaries.set(exchange.ID, true),
+      exchange => boundaries.set(exchange.id, true),
       _ => (),
     }
     for call in message.tool_calls {
@@ -188,7 +188,7 @@ fn merged(durable: [transcript::Message], live: [transcript::Message]) [transcri
       transcript::Role::subagent_boundary => {
         match message.subagent_boundary {
           exchange => {
-            if not boundaries.get(exchange.ID).or(false) {
+            if not boundaries.get(exchange.id).or(false) {
               result.push(message)
             }
           },
@@ -238,7 +238,7 @@ fn with_result(conversation: protocol::SubagentConversation, messages: [transcri
 }
 
 // The events of a poll, unless it was superseded.
-private fn if_current(current: Bool, events: [sessionbridge::Event]) [sessionbridge::Event] {
+private fn if_current(current: Bool, events: [session_events::Event]) [session_events::Event] {
   match current {
     true => events,
     false => [],
@@ -462,18 +462,18 @@ impl Pane {
               match result {
                 // The next poll tries again; history still shows.
                 ok(page) => {
-                  let replaced = self.live.stream_id != "" and page.StreamID != "" and page.StreamID != self.live.stream_id
-                  if current and (page.ResyncRequired or replaced) {
+                  let replaced = self.live.stream_id != "" and page.stream_id != "" and page.stream_id != self.live.stream_id
+                  if current and (page.resync_required or replaced) {
                     self.reset_live()
                   }
                   mut settled = false
-                  for event in if_current(current, page.Events) {
-                    if event.Kind == "boundary.created" and not unsafe::is_nil(event.SubagentBoundary) {
-                      self.show_subagent_boundary(event.SubagentBoundary.*)
+                  for event in if_current(current, page.events) {
+                    if event.kind == "boundary.created" and event.subagent_boundary.is_some() {
+                      self.show_subagent_boundary(event.subagent_boundary.expect("the exchange"))
                     } else {
                       let _ = self.live.apply_event(event)
                     }
-                    let kind = transcript::classify(event.Kind)
+                    let kind = transcript::classify(event.kind)
                     if kind == transcript::Event::assistant_completed or kind == transcript::Event::tool_completed or kind == transcript::Event::run_finished {
                       settled = true
                     }
@@ -492,7 +492,7 @@ impl Pane {
     }
   }
 
-  private fn mut show_subagent_boundary(exchange: sessionbridge::SubagentBoundary) {
+  private fn mut show_subagent_boundary(exchange: session_boundaries::SubagentBoundary) {
     self.live.messages = with_subagent_boundary(self.durable, self.live.messages, exchange)
   }
 
@@ -815,14 +815,14 @@ impl cui::Component for Pane {
 private fn with_subagent_boundary(
   durable: [transcript::Message],
   live: [transcript::Message],
-  exchange: sessionbridge::SubagentBoundary,
+  exchange: session_boundaries::SubagentBoundary,
 ) [transcript::Message] {
   mut shown = false
   for message in durable {
-    shown = shown or transcript::shows_subagent_boundary(message, exchange.ID)
+    shown = shown or transcript::shows_subagent_boundary(message, exchange.id)
   }
   for message in live {
-    shown = shown or transcript::shows_subagent_boundary(message, exchange.ID)
+    shown = shown or transcript::shows_subagent_boundary(message, exchange.id)
   }
   match shown {
     true => live,
@@ -838,14 +838,14 @@ private fn with_subagent_boundary(
 }
 
 test fn a_live_subagent_exchange_is_deduplicated_against_live_and_history() Void!Str {
-  let exchange = sessionbridge::SubagentBoundary{
-    ID: "submsg_1",
-    Kind: "message",
-    Sender: "reviewer",
-    Text: "Look.",
-    InReplyTo: "",
-    Outcomes: [],
-  }
+  let exchange = session_boundaries::subagent_exchange(
+    id: "submsg_1",
+    kind: "message",
+    sender: "reviewer",
+    text: "Look.",
+    in_reply_to: "",
+    outcomes: [],
+  )
   let once = with_subagent_boundary([], [], exchange)
   let twice = with_subagent_boundary([], once, exchange)
   try testing::assert(twice.size() == 1, "live duplicate")

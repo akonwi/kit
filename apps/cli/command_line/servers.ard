@@ -1,5 +1,4 @@
 use ard/async
-use ard/unsafe
 
 use go:api
 use go:context
@@ -14,7 +13,7 @@ use go:github.com/akonwi/kit/internal/sshtunnel
 use go:github.com/akonwi/kit/internal/theme as kittheme
 use go:github.com/akonwi/kit/internal/version
 use go:io
-use go:kit/ffi/sessionbridge
+use kit/tui/session_errors
 use go:net/netip
 use go:net/url
 use go:os
@@ -388,13 +387,16 @@ private fn retire_device(ctx: context::Context, server_url: Str, token: Str) {
 }
 
 private fn describe_pairing_failure(refused: Error) Str {
-  let server = sessionbridge::ServerFailure(refused)
-  match {
-    unsafe::is_nil(server) => refused.error(),
-    server.Code == api::ErrorUnauthorized => {
-      "the pairing code was already used or has expired; get a new link with `kit server pair` on the server"
+  match session_errors::server_failure(refused) {
+    server => {
+      match {
+        server.Code == api::ErrorUnauthorized => {
+          "the pairing code was already used or has expired; get a new link with `kit server pair` on the server"
+        },
+        server.Code == api::ErrorRateLimited => "too many failed attempts; try again shortly",
+        _ => refused.error(),
+      }
     },
-    server.Code == api::ErrorRateLimited => "too many failed attempts; try again shortly",
     _ => refused.error(),
   }
 }
@@ -595,18 +597,23 @@ let no_token_message = "no device token is saved for this server"
 
 // Whether failure is the server's error with code.
 fn is_server_error(failure: Error, code: api::ErrorCode) Bool {
-  let server = sessionbridge::ServerFailure(failure)
-  (not unsafe::is_nil(server)) and server.Code == code
+  match session_errors::server_failure(failure) {
+    server => server.Code == code,
+    _ => false,
+  }
 }
 
 // Whether pairing again resolves refused: a missing, revoked, or expired
 // device token.
 private fn needs_pairing(refused: Error) Bool {
-  let server = sessionbridge::ServerFailure(refused)
-  match {
-    refused.error() == no_token_message => true,
-    unsafe::is_nil(server) => false,
-    _ => server.Code == api::ErrorUnauthorized or server.Code == api::ErrorCredentialExpired,
+  match refused.error() == no_token_message {
+    true => true,
+    false => {
+      match session_errors::server_failure(refused) {
+        server => server.Code == api::ErrorUnauthorized or server.Code == api::ErrorCredentialExpired,
+        _ => false,
+      }
+    },
   }
 }
 

@@ -11,7 +11,6 @@ use go:errors
 use go:fmt
 use go:github.com/akonwi/kit/internal/identifier
 use kit/cancellation
-use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/attachments
 use kit/tui/bootstrap
@@ -26,6 +25,11 @@ use kit/tui/image_preview
 use kit/tui/launch
 use kit/tui/mermaid/canvas
 use kit/tui/prompt_command
+use kit/tui/session_annotations
+use kit/tui/session_boundaries
+use kit/tui/session_errors
+use kit/tui/session_events
+use kit/tui/session_history
 use kit/tui/session_mentions
 use kit/tui/subagent_pane
 use kit/tui/subagents
@@ -95,7 +99,7 @@ struct Controller {
   attachment_token: Int,
   // The session's live annotations in ID order, and those whose prompt is
   // being sent, which leave the composer meanwhile.
-  annotations: [sessionbridge::Annotation],
+  annotations: [session_annotations::Annotation],
   sending_annotations: [Uint64],
   // Comments on diagram parts waiting for the next prompt, the ID the next
   // one takes, and those whose prompt is being sent, which leave the
@@ -500,7 +504,7 @@ impl Controller {
   // the operation; once frozen, failures of the cancelled work are expected.
   // Returns true when the caller should report nothing.
   private fn mut absorbs(failure: Error) Bool {
-    if sessionbridge::Incompatible(failure) {
+    if session_errors::incompatible(failure) {
       self.freeze(failure.error())
     }
     not self.connected()
@@ -632,7 +636,7 @@ impl Controller {
       // A session compaction holds the session until it ends, so a snapshot
       // is never taken during one.
       self.session_compaction = ""
-      self.annotations = sessionbridge::Summaries(snapshot.Annotations)
+      self.annotations = session_annotations::summaries(snapshot.Annotations)
       self.context_tokens = snapshot.ContextTokens
       self.context_window = snapshot.ContextWindow
       self.usage = snapshot.Usage
@@ -713,7 +717,7 @@ impl Controller {
         // running; it stays settled.
         for run in settled {
           for message in self.messages {
-            if transcript::shows_bash(message, run.ID) and message.pending {
+            if transcript::shows_bash(message, run.id) and message.pending {
               self.place_bash(run)
             }
           }
@@ -742,13 +746,13 @@ impl Controller {
   // events, which its own stream delivers. A turn started elsewhere is
   // followed so its stream replays it from its start.
   fn mut apply_watched_events(batch: [protocol::SessionEvent]) {
-    let kept = &mut List::new<sessionbridge::Event>()
+    let kept = &mut List::new<session_events::Event>()
     mut started = ""
-    for event in sessionbridge::Events(batch) {
-      if event.TurnID == "" or event.TurnID != self.followed_run {
+    for event in session_events::events(batch) {
+      if event.turn_id == "" or event.turn_id != self.followed_run {
         kept.push(event)
-        if transcript::classify(event.Kind) == transcript::Event::run_started {
-          started = event.TurnID
+        if transcript::classify(event.kind) == transcript::Event::run_started {
+          started = event.turn_id
         }
       }
     }
@@ -773,105 +777,114 @@ impl Controller {
 
   // Applies a batch from the followed turn's own stream.
   fn mut apply_followed_events(batch: [protocol::SessionEvent]) {
-    self.apply_events(sessionbridge::Events(batch))
+    self.apply_events(session_events::events(batch))
   }
 
   // A remote client can start the turn, and one session batch can finish a
   // turn before starting its queued successor, so lifecycle and transcript
   // updates are reduced together in wire order.
-  fn mut apply_events(events: [sessionbridge::Event]) {
+  fn mut apply_events(events: [session_events::Event]) {
     for event in events {
-      let kind = transcript::classify(event.Kind)
-      if event.Kind == "scratchpad.changed" and not unsafe::is_nil(event.Scratchpad) {
-        self.scratchpad_record = Maybe::new(event.Scratchpad.*)
+      let kind = transcript::classify(event.kind)
+      if event.kind == "scratchpad.changed" and event.scratchpad.is_some() {
+        self.scratchpad_record = Maybe::new(event.scratchpad.expect("the scratchpad").*)
         self.scratchpad_failure = ""
       }
       if kind == transcript::Event::run_started {
-        self.claim_run(event.TurnID)
+        self.claim_run(event.turn_id)
       }
-      if (event.Kind == "annotation.created" or event.Kind == "annotation.updated") and not unsafe::is_nil(event.Annotation) {
-        self.annotations = annotations::upsert(self.annotations, event.Annotation.*)
+      if (event.kind == "annotation.created" or event.kind == "annotation.updated") and event.annotation.is_some() {
+        self.annotations = annotations::upsert(
+          self.annotations,
+          event.annotation.expect("the annotation"),
+        )
       }
-      if event.Kind == "annotation.deleted" {
-        self.annotations = annotations::without(self.annotations, [event.AnnotationID])
+      if event.kind == "annotation.deleted" {
+        self.annotations = annotations::without(self.annotations, [event.annotation_id])
       }
-      if event.Kind == "annotation.submitted" {
-        self.annotations = annotations::without(self.annotations, event.AnnotationIDs)
+      if event.kind == "annotation.submitted" {
+        self.annotations = annotations::without(self.annotations, event.annotation_ids)
       }
-      if event.Kind == "interaction.requested" and not unsafe::is_nil(event.Interaction) {
-        self.add_interaction(event.Interaction.*)
-        self.alert_request(event.Interaction.*)
+      if event.kind == "interaction.requested" and event.interaction.is_some() {
+        self.add_interaction(event.interaction.expect("the interaction").*)
+        self.alert_request(event.interaction.expect("the interaction").*)
       }
-      if event.Kind == "interaction.resolved" {
-        self.remove_interaction(event.InteractionID)
+      if event.kind == "interaction.resolved" {
+        self.remove_interaction(event.interaction_id)
       }
-      if event.Kind == "subagent.changed" {
+      if event.kind == "subagent.changed" {
         self.reload_subagents()
       }
       // A finished composer command is a record from creation, including one
       // another client ran.
-      if event.Kind == "boundary.created" and not unsafe::is_nil(event.Bash) {
-        self.show_bash(event.Bash.*)
+      if event.kind == "boundary.created" and event.bash.is_some() {
+        self.show_bash(event.bash.expect("the bash"))
       }
       // A message from another session shows when it arrives, whether it
       // starts a turn or waits for the running one to read it.
-      if event.Kind == "boundary.created" and not unsafe::is_nil(event.Peer) {
-        self.show_peer_message(event.Peer.*, event.TurnID)
+      if event.kind == "boundary.created" and event.peer.is_some() {
+        self.show_peer_message(event.peer.expect("the peer"), event.turn_id)
       }
       // Resources an MCP server said changed show when the update arrives;
       // later changes fold into it until a turn reads it.
-      if event.Kind == "boundary.created" and not unsafe::is_nil(event.ResourceUpdate) {
-        self.show_resource_update(event.ResourceUpdate.*, event.TurnID)
+      if event.kind == "boundary.created" and event.resource_update.is_some() {
+        self.show_resource_update(
+          event.resource_update.expect("the resource update"),
+          event.turn_id,
+        )
       }
       // Messages and outcomes exchanged with subagents show at creation and
       // reconcile with their durable record by boundary ID.
-      if event.Kind == "boundary.created" and not unsafe::is_nil(event.SubagentBoundary) {
-        self.show_subagent_boundary(event.SubagentBoundary.*, event.TurnID)
+      if event.kind == "boundary.created" and event.subagent_boundary.is_some() {
+        self.show_subagent_boundary(
+          event.subagent_boundary.expect("the subagent boundary"),
+          event.turn_id,
+        )
       }
       // Every client's shell commands, including those kept from the model,
       // start and settle on the stream (ADR 0072).
-      if event.Kind == "bash.started" and not unsafe::is_nil(event.Bash) {
-        let started = event.Bash.*
-        if not self.bash_settled(started.ID) {
-          self.bash_id = started.ID
+      if event.kind == "bash.started" and event.bash.is_some() {
+        let started = event.bash.expect("the bash")
+        if not self.bash_settled(started.id) {
+          self.bash_id = started.id
         }
         self.show_bash(started)
       }
-      if event.Kind == "bash.completed" and not unsafe::is_nil(event.Bash) {
-        self.settle_bash(event.Bash.*)
+      if event.kind == "bash.completed" and event.bash.is_some() {
+        self.settle_bash(event.bash.expect("the bash"))
       }
-      if event.Kind == "session.cwd.changed" and event.CWD != "" {
-        self.follow_cwd(event.CWD)
-        if event.WorkspaceID != "" {
-          self.workspace_id = event.WorkspaceID
+      if event.kind == "session.cwd.changed" and event.cwd != "" {
+        self.follow_cwd(event.cwd)
+        if event.workspace_id != "" {
+          self.workspace_id = event.workspace_id
         }
       }
-      if event.Kind == "session.name.changed" and event.SessionName != "" {
-        self.rename(event.SessionName)
+      if event.kind == "session.name.changed" and event.session_name != "" {
+        self.rename(event.session_name)
       }
-      if event.Kind == "session.configuration.changed" and not unsafe::is_nil(event.Configuration) {
-        self.configure(event.Configuration.*)
+      if event.kind == "session.configuration.changed" and event.configuration.is_some() {
+        self.configure(event.configuration.expect("the configuration").*)
       }
-      if event.Kind == "follow_ups.changed" and not unsafe::is_nil(event.FollowUps) {
-        self.apply_follow_ups(event.FollowUps.*)
+      if event.kind == "follow_ups.changed" and event.follow_ups.is_some() {
+        self.apply_follow_ups(event.follow_ups.expect("the follow ups").*)
       }
-      if event.TurnID == "" and event.Kind == "compaction.started" {
-        self.session_compaction = event.CompactionID
+      if event.turn_id == "" and event.kind == "compaction.started" {
+        self.session_compaction = event.compaction_id
       }
       // The client that asked for the compaction, or for the model change
       // that needed it, reports how it ended.
-      if event.TurnID == "" and event.Kind == "compaction.completed" {
+      if event.turn_id == "" and event.kind == "compaction.completed" {
         self.session_compaction = ""
       }
       // A transcript pinned to its end follows new content on its own.
       let _ = self.live.apply_event(event)
       if kind == transcript::Event::run_finished {
-        self.alert_turn(event.TurnID, event.Status)
+        self.alert_turn(event.turn_id, event.status)
       }
-      if kind == transcript::Event::run_finished and event.TurnID == self.followed_run {
+      if kind == transcript::Event::run_finished and event.turn_id == self.followed_run {
         self.followed_run = ""
       }
-      if kind == transcript::Event::run_finished and event.TurnID == self.run_id {
+      if kind == transcript::Event::run_finished and event.turn_id == self.run_id {
         self.run_id = ""
         self.abort_pending = false
         self.abort_after_start = false
@@ -1377,7 +1390,7 @@ impl Controller {
       let row = &mut transcript::message("", info.TurnID, transcript::Role::assistant)
       let compaction = info.CompactionFailureReason.to_str()
       row.text = match {
-        compaction != "" => sessionbridge::CompactionFailedTurnText(compaction),
+        compaction != "" => session_errors::compaction_failed_turn_text(compaction),
         info.ErrorMessage == "" => "Run {status}",
         _ => info.ErrorMessage,
       }
@@ -1401,8 +1414,8 @@ impl Controller {
   }
 
   // The settled commands shown.
-  private fn settled_bash_runs() [sessionbridge::Bash] {
-    let runs = &mut List::new<sessionbridge::Bash>()
+  private fn settled_bash_runs() [session_boundaries::Bash] {
+    let runs = &mut List::new<session_boundaries::Bash>()
     for message in self.transcript_messages() {
       match message.bash {
         run => {
@@ -1433,19 +1446,19 @@ impl Controller {
   // shown, otherwise after the active turn's rows or the transcript. A
   // settled command never shows as running again, since a start's answer
   // may arrive after the stream reported the command settled.
-  fn mut show_bash(run: sessionbridge::Bash) {
-    let stale = run.Running() and self.bash_settled(run.ID)
+  fn mut show_bash(run: session_boundaries::Bash) {
+    let stale = run.running() and self.bash_settled(run.id)
     if not stale {
       self.place_bash(run)
     }
   }
 
-  private fn mut place_bash(run: sessionbridge::Bash) {
+  private fn mut place_bash(run: session_boundaries::Bash) {
     let row = transcript::bash_message(run)
     mut replaced = false
     // A shown row keeps its own identity, which may be a history message ID.
     for message, index in self.messages {
-      if transcript::shows_bash(message, run.ID) {
+      if transcript::shows_bash(message, run.id) {
         let kept = &mut transcript::bash_message(run)
         kept.id = message.id
         self.messages.set(index, kept.*)
@@ -1453,7 +1466,7 @@ impl Controller {
       }
     }
     for message, index in self.live.messages {
-      if transcript::shows_bash(message, run.ID) {
+      if transcript::shows_bash(message, run.id) {
         let kept = &mut transcript::bash_message(run)
         kept.id = message.id
         self.live.messages.set(index, kept.*)
@@ -1469,11 +1482,11 @@ impl Controller {
   }
 
   // Shows update, in place of the row of the update it revises.
-  private fn mut show_resource_update(update: sessionbridge::ResourceUpdate, turn_id: Str) {
+  private fn mut show_resource_update(update: session_boundaries::ResourceUpdate, turn_id: Str) {
     mut replaced = false
     // A shown row keeps its own identity, which may be a history message ID.
     for message, index in self.messages {
-      if transcript::shows_resource_update(message, update.BoundaryID) {
+      if transcript::shows_resource_update(message, update.boundary_id) {
         let kept = &mut transcript::resource_update_message(update, message.turn_id)
         kept.id = message.id
         self.messages.set(index, kept.*)
@@ -1481,7 +1494,7 @@ impl Controller {
       }
     }
     for message, index in self.live.messages {
-      if transcript::shows_resource_update(message, update.BoundaryID) {
+      if transcript::shows_resource_update(message, update.boundary_id) {
         let kept = &mut transcript::resource_update_message(update, message.turn_id)
         kept.id = message.id
         self.live.messages.set(index, kept.*)
@@ -1497,13 +1510,13 @@ impl Controller {
     }
   }
 
-  private fn mut show_peer_message(sent: sessionbridge::Peer, turn_id: Str) {
+  private fn mut show_peer_message(sent: session_boundaries::Peer, turn_id: Str) {
     mut shown = false
     for message in self.messages {
-      shown = shown or transcript::shows_peer(message, sent.MessageID)
+      shown = shown or transcript::shows_peer(message, sent.message_id)
     }
     for message in self.live.messages {
-      shown = shown or transcript::shows_peer(message, sent.MessageID)
+      shown = shown or transcript::shows_peer(message, sent.message_id)
     }
     if not shown {
       let row = transcript::peer_message(sent, turn_id)
@@ -1514,13 +1527,13 @@ impl Controller {
     }
   }
 
-  private fn mut show_subagent_boundary(exchange: sessionbridge::SubagentBoundary, turn_id: Str) {
+  private fn mut show_subagent_boundary(exchange: session_boundaries::SubagentBoundary, turn_id: Str) {
     mut shown = false
     for message in self.messages {
-      shown = shown or transcript::shows_subagent_boundary(message, exchange.ID)
+      shown = shown or transcript::shows_subagent_boundary(message, exchange.id)
     }
     for message in self.live.messages {
-      shown = shown or transcript::shows_subagent_boundary(message, exchange.ID)
+      shown = shown or transcript::shows_subagent_boundary(message, exchange.id)
     }
     if not shown {
       let row = transcript::subagent_boundary_message(exchange, turn_id)
@@ -1743,10 +1756,10 @@ impl Controller {
   // while it started. The stream reports how it settles.
   private fn mut adopt_bash(execution: &mut api::BashExecution) {
     self.bash_admission = Maybe::new<Admission>()
-    let run = sessionbridge::BashOf(execution.State())
+    let run = session_boundaries::bash_of(execution.State())
     self.show_bash(run)
-    if run.Running() and not self.bash_settled(run.ID) {
-      self.bash_id = run.ID
+    if run.running() and not self.bash_settled(run.id) {
+      self.bash_id = run.id
     }
     if self.bash_abort_requested {
       self.bash_abort_requested = false
@@ -1799,8 +1812,8 @@ impl Controller {
   }
 
   // Shows a settled command and releases Escape for the turn.
-  fn mut settle_bash(run: sessionbridge::Bash) {
-    if self.bash_id == run.ID {
+  fn mut settle_bash(run: session_boundaries::Bash) {
+    if self.bash_id == run.id {
       self.bash_id = ""
     }
     self.show_bash(run)
@@ -1945,7 +1958,7 @@ impl Controller {
                             if not self.absorbs(failure) {
                               (self.host.toast)(
                                 "Compaction failed",
-                                sessionbridge::OperationErrorText(failure),
+                                session_errors::operation_error_text(failure),
                                 toast::Variant::error,
                                 true,
                               )
@@ -2098,19 +2111,19 @@ impl Controller {
                 match session.TranscriptPage(attempt.context, cursor) {
                   ok(page) => { outcome.page = Maybe::new(page) },
                   err(failure) => {
-                    match sessionbridge::CursorUnavailable(failure) {
+                    match session_errors::cursor_unavailable(failure) {
                       true => {
                         match session.Snapshot(attempt.context) {
                           ok(snapshot) => { outcome.snapshot = Maybe::new(snapshot) },
                           err(refresh_failure) => {
                             outcome.failure = refresh_failure.error()
-                            outcome.incompatible = sessionbridge::Incompatible(refresh_failure)
+                            outcome.incompatible = session_errors::incompatible(refresh_failure)
                           },
                         }
                       },
                       false => {
                         outcome.failure = failure.error()
-                        outcome.incompatible = sessionbridge::Incompatible(failure)
+                        outcome.incompatible = session_errors::incompatible(failure)
                       },
                     }
                   },
@@ -2286,8 +2299,8 @@ impl Controller {
                 transcript: fn(before: Str) protocol::SubagentTranscript!Error {
                   session.SubagentTranscript(lifetime.context, conversation_id, before)
                 },
-                events: fn(stream: Str, after: Int64) sessionbridge::SubagentPage!Error {
-                  sessionbridge::SubagentEvents(lifetime.context, session, conversation_id, stream, after)
+                events: fn(stream: Str, after: Int64) session_events::SubagentPage!Error {
+                  session_events::subagent_events(lifetime.context, session, conversation_id, stream, after)
                 },
               },
             )
@@ -2344,7 +2357,7 @@ impl Controller {
           session => {
             let dispatch = self.host.dispatch
             Maybe::new(fn(model: Str, thinking: Str) Void!Error {
-              let _ = try sessionbridge::ConfigureSubagent(
+              let _ = try session_events::configure_subagent(
                 lifetime.context,
                 session,
                 conversation_id,
@@ -3053,20 +3066,20 @@ impl Controller {
 
   // The finished commands shown in the transcript, newest first, which
   // command history lists until the session's history loads.
-  fn shown_commands() [sessionbridge::BashHistoryItem] {
+  fn shown_commands() [session_history::BashHistoryItem] {
     let messages = self.transcript_messages()
-    let items = &mut List::new<sessionbridge::BashHistoryItem>()
+    let items = &mut List::new<session_history::BashHistoryItem>()
     mut index = messages.size() - 1
     while index >= 0 {
       let message = messages.at(index).expect("message")
       match message.bash {
         run => {
-          if (not run.Running()) and strings::TrimSpace(run.Command) != "" {
+          if (not run.running()) and strings::TrimSpace(run.command) != "" {
             items.push(
-              sessionbridge::BashHistoryItem{
-                ID: run.ID,
-                Command: run.Command,
-                Exclude: run.Exclude,
+              session_history::BashHistoryItem{
+                id: run.id,
+                command: run.command,
+                exclude: run.exclude,
               },
             )
           }
@@ -3082,7 +3095,7 @@ impl Controller {
   // for the composer's command history; a zero cursor reads the newest. A read
   // that fails is reported and answers with nothing; one that times out after
   // three seconds answers with nothing quietly.
-  fn mut load_bash_history(before: Int64, limit: Int, answer: fn(sessionbridge::BashHistoryPage?)) {
+  fn mut load_bash_history(before: Int64, limit: Int, answer: fn(session_history::BashHistoryPage?)) {
     match self.lifetime {
       lifetime => {
         match self.session {
@@ -3091,7 +3104,7 @@ impl Controller {
             let dispatch = self.host.dispatch
             async::start(fn() {
               let bounded = cancellation::with_timeout(ctx, 3000)
-              let result = sessionbridge::BashHistory(bounded.context, session, before, limit)
+              let result = session_history::bash_history(bounded.context, session, before, limit)
               let timed_out = cancellation::done(bounded.context) and not cancellation::done(ctx)
               bounded.cancel()
               let _ = dispatch(fn() {
@@ -3099,7 +3112,7 @@ impl Controller {
                   match result {
                     ok(page) => answer(Maybe::new(page)),
                     err(failure) => {
-                      answer(Maybe::new<sessionbridge::BashHistoryPage>())
+                      answer(Maybe::new<session_history::BashHistoryPage>())
                       if (not timed_out) and not self.absorbs(failure) {
                         let title = match before == Int64::from(0) {
                           true => "Could not load bash history",
@@ -3223,7 +3236,7 @@ impl Controller {
   // Loads the session's earlier prompts, newest first, for the composer's
   // history picker. Nothing opens until they load; a failure or an empty
   // history is reported instead.
-  fn mut load_message_history(loaded: fn([sessionbridge::HistoryEntry])) {
+  fn mut load_message_history(loaded: fn([session_history::HistoryEntry])) {
     if self.can_submit() {
       match self.lifetime {
         lifetime => {
@@ -3232,7 +3245,7 @@ impl Controller {
               let ctx = lifetime.context
               let dispatch = self.host.dispatch
               async::start(fn() {
-                let result = sessionbridge::MessageHistory(ctx, session)
+                let result = session_history::message_history(ctx, session)
                 let _ = dispatch(fn() {
                   if self.active {
                     match result {
@@ -3393,7 +3406,7 @@ impl Controller {
   private fn mut begin_submission(
     display: Str,
     staged: [attachments::Staged],
-    notes: [sessionbridge::Annotation],
+    notes: [session_annotations::Annotation],
   ) Bool {
     self.notice = ""
     let optimistic = self.live.activity == "" and not self.start_pending
@@ -3450,7 +3463,7 @@ impl Controller {
     if not self.absorbs(failure) {
       // An idle session with queued follow-ups starts nothing else until
       // they are restored.
-      self.notice = match sessionbridge::Conflict(failure) and self.follow_ups.Count > 0 and self.run_id == "" {
+      self.notice = match session_errors::conflict(failure) and self.follow_ups.Count > 0 and self.run_id == "" {
         true => "Restore the queued follow-ups (↑) before sending a new prompt",
         false => failure.error(),
       }
@@ -3564,7 +3577,7 @@ impl Controller {
       let sent_notes = self.pending_annotations()
       let notes = &mut List::new<Uint64>()
       for annotation in sent_notes {
-        notes.push(annotation.ID)
+        notes.push(annotation.id)
       }
       let annotation_ids = notes.*
       let diagrams = self.pending_diagram_notes()
@@ -3670,7 +3683,7 @@ impl Controller {
     let pending = self.pending_annotations()
     mut stale = false
     for annotation in pending {
-      stale = stale or annotation.Stale
+      stale = stale or annotation.stale
     }
     let command = self.prompt_invocation(text).is_some()
     match {
@@ -3891,10 +3904,10 @@ impl Controller {
 
   // The annotations waiting for the next prompt: those not queued with a
   // follow-up or being sent.
-  fn pending_annotations() [sessionbridge::Annotation] {
-    let pending = &mut List::new<sessionbridge::Annotation>()
+  fn pending_annotations() [session_annotations::Annotation] {
+    let pending = &mut List::new<session_annotations::Annotation>()
     for annotation in self.annotations {
-      let claimed = annotations::includes(self.follow_ups.AnnotationIDs, annotation.ID) or annotations::includes(self.sending_annotations, annotation.ID)
+      let claimed = annotations::includes(self.follow_ups.AnnotationIDs, annotation.id) or annotations::includes(self.sending_annotations, annotation.id)
       if not claimed {
         pending.push(annotation)
       }
@@ -3978,7 +3991,7 @@ impl Controller {
     self.text_notes = text_notes::without(self.text_notes, [id])
   }
 
-  fn mut apply_annotation(annotation: sessionbridge::Annotation) {
+  fn mut apply_annotation(annotation: session_annotations::Annotation) {
     self.annotations = annotations::upsert(self.annotations, annotation)
   }
 
@@ -3997,7 +4010,7 @@ impl Controller {
                     ok(created) => {
                       let _ = dispatch(fn() {
                         if self.active {
-                          self.apply_annotation(sessionbridge::Record(created))
+                          self.apply_annotation(session_annotations::record(created))
                         }
                       })
                       ""
@@ -4010,7 +4023,7 @@ impl Controller {
                     ok(updated) => {
                       let _ = dispatch(fn() {
                         if self.active {
-                          self.apply_annotation(sessionbridge::Record(updated))
+                          self.apply_annotation(session_annotations::record(updated))
                         }
                       })
                       ""
@@ -4032,7 +4045,7 @@ impl Controller {
                   }
                 },
                 body: fn(id: Uint64) Str!Str {
-                  match sessionbridge::AnnotationBody(ctx, session, id) {
+                  match session_annotations::annotation_body(ctx, session, id) {
                     ok(body) => Result::ok(body),
                     err(failure) => Result::err(failure.error()),
                   }
@@ -4391,9 +4404,9 @@ test fn a_changed_working_directory_moves_the_session_and_its_location() Void!St
     protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1", CWD: "/repo"}},
   )
   subject.location = "~/repo (main)"
-  subject.apply_events([sessionbridge::Event{Kind: "session.cwd.changed", CWD: "/repo"}])
+  subject.apply_events([session_events::event(kind: "session.cwd.changed", cwd: "/repo")])
   try testing::assert(subject.location == "~/repo (main)", "the same directory keeps its location")
-  subject.apply_events([sessionbridge::Event{Kind: "session.cwd.changed", CWD: "/repo/app"}])
+  subject.apply_events([session_events::event(kind: "session.cwd.changed", cwd: "/repo/app")])
   try testing::assert(subject.info.expect("info").CWD == "/repo/app", "the session moved")
   testing::assert(
     subject.location == "/repo/app",
@@ -4421,16 +4434,16 @@ test fn another_clients_rename_and_configuration_update_the_session() Void!Str {
   )
   subject.apply_events(
     [
-      sessionbridge::Event{Kind: "session.name.changed", SessionName: "Renamed"},
-      sessionbridge::Event{
-        Kind: "session.configuration.changed",
-        Configuration: &mut protocol::SessionConfiguration{
+      session_events::event(kind: "session.name.changed", session_name: "Renamed"),
+      session_events::event(
+        kind: "session.configuration.changed",
+        configuration: &mut protocol::SessionConfiguration{
           Model: "openai/gpt-5",
           ThinkingLevel: "high",
           Inputs: [],
           ConfigurationRevision: 3,
         },
-      },
+      ),
     ],
   )
   let info = subject.info.expect("info")
@@ -4442,15 +4455,15 @@ test fn another_clients_rename_and_configuration_update_the_session() Void!Str {
   // A configuration older than the one shown changes nothing.
   subject.apply_events(
     [
-      sessionbridge::Event{
-        Kind: "session.configuration.changed",
-        Configuration: &mut protocol::SessionConfiguration{
+      session_events::event(
+        kind: "session.configuration.changed",
+        configuration: &mut protocol::SessionConfiguration{
           Model: "openai/gpt-5",
           ThinkingLevel: "low",
           Inputs: [],
           ConfigurationRevision: 2,
         },
-      },
+      ),
     ],
   )
   testing::assert(
@@ -4469,14 +4482,14 @@ test fn another_clients_queue_changes_update_the_queue_and_a_held_queue_is_repor
   subject.apply_snapshot(protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1"}})
   subject.apply_events(
     [
-      sessionbridge::Event{
-        Kind: "follow_ups.changed",
-        FollowUps: &mut protocol::FollowUpQueue{
+      session_events::event(
+        kind: "follow_ups.changed",
+        follow_ups: &mut protocol::FollowUpQueue{
           Count: 1,
           Previews: ["next"],
           AnnotationIDs: [],
         },
-      },
+      ),
     ],
   )
   try testing::assert(
@@ -4484,15 +4497,15 @@ test fn another_clients_queue_changes_update_the_queue_and_a_held_queue_is_repor
     "the queued message is shown",
   )
   try testing::assert(effects.toasts.size() == 0, "a waiting queue is not an alert")
-  let held = sessionbridge::Event{
-    Kind: "follow_ups.changed",
-    FollowUps: &mut protocol::FollowUpQueue{
+  let held = session_events::event(
+    kind: "follow_ups.changed",
+    follow_ups: &mut protocol::FollowUpQueue{
       Count: 1,
       Previews: ["next"],
       AnnotationIDs: [],
       AdmissionFailure: &mut protocol::FollowUpAdmissionFailure{Message: "attachment is unavailable"},
     },
-  }
+  )
   subject.apply_events([held])
   subject.apply_events([held])
   try testing::assert(
@@ -4505,14 +4518,14 @@ test fn another_clients_queue_changes_update_the_queue_and_a_held_queue_is_repor
   )
   subject.apply_events(
     [
-      sessionbridge::Event{
-        Kind: "follow_ups.changed",
-        FollowUps: &mut protocol::FollowUpQueue{
+      session_events::event(
+        kind: "follow_ups.changed",
+        follow_ups: &mut protocol::FollowUpQueue{
           Count: 0,
           Previews: [],
           AnnotationIDs: [],
         },
-      },
+      ),
     ],
   )
   testing::assert(subject.follow_ups.Count == 0, "the restored queue is empty")
@@ -4560,12 +4573,12 @@ test fn a_session_compaction_is_session_work_until_it_ends() Void!Str {
   subject.apply_snapshot(protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1"}})
   subject.apply_events(
     [
-      sessionbridge::Event{
-        StreamID: "stream-1",
-        Sequence: 1,
-        Kind: "compaction.started",
-        CompactionID: "compact_other",
-      },
+      session_events::event(
+        stream_id: "stream-1",
+        sequence: Int64::from(1),
+        kind: "compaction.started",
+        compaction_id: "compact_other",
+      ),
     ],
   )
   try testing::assert(subject.busy(), "another client's compaction is session work")
@@ -4575,13 +4588,13 @@ test fn a_session_compaction_is_session_work_until_it_ends() Void!Str {
   )
   subject.apply_events(
     [
-      sessionbridge::Event{
-        StreamID: "stream-1",
-        Sequence: 2,
-        Kind: "compaction.completed",
-        CompactionID: "compact_other",
-        CompactionFailureReason: "canceled",
-      },
+      session_events::event(
+        stream_id: "stream-1",
+        sequence: Int64::from(2),
+        kind: "compaction.completed",
+        compaction_id: "compact_other",
+        compaction_failure_reason: "canceled",
+      ),
     ],
   )
   testing::assert(not subject.busy() and subject.activity() == "", "the compaction ended")
@@ -4773,23 +4786,11 @@ test fn watched_turn_lifecycle_tracks_and_releases_the_active_turn() Void!Str {
   }
   let subject = active_controller(effects)
   subject.apply_events(
-    [
-      sessionbridge::Event{
-        Kind: "turn.started",
-        TurnID: "turn-1",
-        Sequence: 1,
-      },
-    ],
+    [session_events::event(kind: "turn.started", turn_id: "turn-1", sequence: Int64::from(1))],
   )
   try testing::assert(subject.run_id == "turn-1" and subject.busy(), "a remote turn is claimed")
   subject.apply_events(
-    [
-      sessionbridge::Event{
-        Kind: "turn.completed",
-        TurnID: "turn-1",
-        Sequence: 2,
-      },
-    ],
+    [session_events::event(kind: "turn.completed", turn_id: "turn-1", sequence: Int64::from(2))],
   )
   testing::assert(
     subject.run_id == "" and not subject.busy(),
@@ -4797,17 +4798,17 @@ test fn watched_turn_lifecycle_tracks_and_releases_the_active_turn() Void!Str {
   )
 }
 
-private fn run(id: Str, status: Str) sessionbridge::Bash {
-  sessionbridge::Bash{
-    ID: id,
-    Command: "ls",
-    Status: status,
-    ExitCode: 0,
-    HasExitCode: status == "completed",
-    TimedOut: false,
-    Exclude: false,
-    Output: "",
-  }
+private fn run(id: Str, status: Str) session_boundaries::Bash {
+  session_boundaries::bash(
+    id: id,
+    command: "ls",
+    status: status,
+    exit_code: 0,
+    has_exit_code: status == "completed",
+    timed_out: false,
+    exclude: false,
+    output: "",
+  )
 }
 
 private fn bash_ids(messages: [transcript::Message]) Str {
@@ -4910,13 +4911,13 @@ test fn command_history_starts_from_the_finished_commands_shown() Void!Str {
   let subject = active_controller(effects)
   subject.show_bash(run("bash_1", "completed"))
   let excluded = &mut run("bash_2", "completed")
-  excluded.Exclude = true
+  excluded.exclude = true
   subject.show_bash(excluded.*)
   subject.show_bash(run("bash_3", "running"))
   let commands = subject.shown_commands()
   let first = commands.at(0).expect("newest")
   testing::assert(
-    commands.size() == 2 and first.ID == "bash_2" and first.Exclude and commands.at(1).expect("older").ID == "bash_1",
+    commands.size() == 2 and first.id == "bash_2" and first.exclude and commands.at(1).expect("older").id == "bash_1",
     "newest first, without the running command",
   )
 }
@@ -4935,20 +4936,20 @@ test fn another_clients_command_starts_and_settles_from_the_stream() Void!Str {
     },
   )
   let started = &mut run("bash_1", "running")
-  started.Exclude = true
-  subject.apply_events([sessionbridge::Event{Kind: "bash.started", Bash: started}])
+  started.exclude = true
+  subject.apply_events([session_events::event(kind: "bash.started", bash: started.*)])
   try testing::assert(
     shown(subject) == "a bash_1" and subject.messages.at(1).expect("row").pending and subject.bash_id == "bash_1",
     "a running command from elsewhere keeps the session busy",
   )
   try testing::assert(subject.can_abort_bash(), "Escape stops it")
   let settled = &mut run("bash_1", "completed")
-  settled.Exclude = true
-  settled.Output = "file"
-  subject.apply_events([sessionbridge::Event{Kind: "bash.completed", Bash: settled}])
+  settled.exclude = true
+  settled.output = "file"
+  subject.apply_events([session_events::event(kind: "bash.completed", bash: settled.*)])
   let row = subject.messages.at(1).expect("row")
   testing::assert(
-    shown(subject) == "a bash_1" and (not row.pending) and row.bash.expect("run").Output == "file" and row.bash.expect("run").Exclude and subject.bash_id == "",
+    shown(subject) == "a bash_1" and (not row.pending) and row.bash.expect("run").output == "file" and row.bash.expect("run").exclude and subject.bash_id == "",
     "its outcome replaces the row and frees the composer",
   )
 }
@@ -4961,10 +4962,10 @@ test fn a_start_answered_after_its_command_settled_stays_settled() Void!Str {
   }
   let subject = active_controller(effects)
   subject.apply_events(
-    [sessionbridge::Event{Kind: "bash.started", Bash: &mut run("bash_1", "running")}],
+    [session_events::event(kind: "bash.started", bash: run("bash_1", "running"))],
   )
   subject.apply_events(
-    [sessionbridge::Event{Kind: "bash.completed", Bash: &mut run("bash_1", "completed")}],
+    [session_events::event(kind: "bash.completed", bash: run("bash_1", "completed"))],
   )
   subject.show_bash(run("bash_1", "running"))
   subject.resume_bash("bash_1")
@@ -5040,10 +5041,10 @@ test fn a_lagging_snapshot_does_not_restart_a_settled_command() Void!Str {
   }
   let subject = active_controller(effects)
   subject.apply_events(
-    [sessionbridge::Event{Kind: "bash.started", Bash: &mut run("bash_1", "running")}],
+    [session_events::event(kind: "bash.started", bash: run("bash_1", "running"))],
   )
   subject.apply_events(
-    [sessionbridge::Event{Kind: "bash.completed", Bash: &mut run("bash_1", "completed")}],
+    [session_events::event(kind: "bash.completed", bash: run("bash_1", "completed"))],
   )
   subject.apply_snapshot(
     protocol::SessionSnapshot{
@@ -5277,13 +5278,13 @@ test fn a_turn_without_a_final_snapshot_settles_what_streamed() Void!Str {
   subject.live.submit("hello", [])
   subject.apply_events(
     [
-      sessionbridge::Event{
-        Kind: "tool.started",
-        TurnID: "turn-1",
-        ToolCallID: "call-1",
-        ToolName: "bash",
-        Sequence: 1,
-      },
+      session_events::event(
+        kind: "tool.started",
+        turn_id: "turn-1",
+        tool_call_id: "call-1",
+        tool_name: "bash",
+        sequence: Int64::from(1),
+      ),
     ],
   )
   subject.show_recovery("turn-1", turn_follower::Recovery::syncing)
@@ -5728,20 +5729,20 @@ test fn a_snapshot_after_a_stream_replacement_rebases_the_live_turn() Void!Str {
   subject.apply_snapshot(protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1"}})
   subject.apply_events(
     [
-      sessionbridge::Event{
-        Kind: "turn.started",
-        TurnID: "turn-1",
-        StreamID: "stream-a",
-        Sequence: 1,
-      },
-      sessionbridge::Event{
-        Kind: "assistant.text.delta",
-        TurnID: "turn-1",
-        StreamID: "stream-a",
-        Sequence: 2,
-        MessageID: "assistant-1",
-        Delta: "one",
-      },
+      session_events::event(
+        kind: "turn.started",
+        turn_id: "turn-1",
+        stream_id: "stream-a",
+        sequence: Int64::from(1),
+      ),
+      session_events::event(
+        kind: "assistant.text.delta",
+        turn_id: "turn-1",
+        stream_id: "stream-a",
+        sequence: Int64::from(2),
+        message_id: "assistant-1",
+        delta: "one",
+      ),
     ],
   )
   subject.apply_snapshot(
@@ -5754,14 +5755,14 @@ test fn a_snapshot_after_a_stream_replacement_rebases_the_live_turn() Void!Str {
   )
   subject.apply_events(
     [
-      sessionbridge::Event{
-        Kind: "assistant.text.delta",
-        TurnID: "turn-1",
-        StreamID: "stream-b",
-        Sequence: 1,
-        MessageID: "assistant-1",
-        Delta: " two",
-      },
+      session_events::event(
+        kind: "assistant.text.delta",
+        turn_id: "turn-1",
+        stream_id: "stream-b",
+        sequence: Int64::from(1),
+        message_id: "assistant-1",
+        delta: " two",
+      ),
     ],
   )
   let messages = subject.transcript_messages()
@@ -5800,35 +5801,31 @@ test fn pending_requests_queue_in_order_and_settle_by_id() Void!Str {
   subject.apply_events(
     [
       // The session watch and the turn stream both deliver requests.
-      sessionbridge::Event{
-        Kind: "turn.started",
-        TurnID: "turn-1",
-        Sequence: 1,
-      },
-      sessionbridge::Event{
-        Kind: "interaction.requested",
-        Sequence: 2,
-        Interaction: &mut first,
-        InteractionID: first.ID,
-      },
-      sessionbridge::Event{
-        Kind: "interaction.requested",
-        Sequence: 3,
-        Interaction: &mut second,
-        InteractionID: second.ID,
-      },
-      sessionbridge::Event{
-        Kind: "interaction.requested",
-        Sequence: 3,
-        Interaction: &mut first,
-        InteractionID: first.ID,
-      },
-      sessionbridge::Event{
-        Kind: "interaction.requested",
-        Sequence: 4,
-        Interaction: &mut plugin,
-        InteractionID: plugin.ID,
-      },
+      session_events::event(kind: "turn.started", turn_id: "turn-1", sequence: Int64::from(1)),
+      session_events::event(
+        kind: "interaction.requested",
+        sequence: Int64::from(2),
+        interaction: &mut first,
+        interaction_id: first.ID,
+      ),
+      session_events::event(
+        kind: "interaction.requested",
+        sequence: Int64::from(3),
+        interaction: &mut second,
+        interaction_id: second.ID,
+      ),
+      session_events::event(
+        kind: "interaction.requested",
+        sequence: Int64::from(3),
+        interaction: &mut first,
+        interaction_id: first.ID,
+      ),
+      session_events::event(
+        kind: "interaction.requested",
+        sequence: Int64::from(4),
+        interaction: &mut plugin,
+        interaction_id: plugin.ID,
+      ),
     ],
   )
   try testing::assert(subject.interactions.size() == 3, "{subject.interactions.size()} pending requests")
@@ -5843,11 +5840,11 @@ test fn pending_requests_queue_in_order_and_settle_by_id() Void!Str {
 
   subject.apply_events(
     [
-      sessionbridge::Event{
-        Kind: "interaction.resolved",
-        Sequence: 5,
-        InteractionID: "interaction_1",
-      },
+      session_events::event(
+        kind: "interaction.resolved",
+        sequence: Int64::from(5),
+        interaction_id: "interaction_1",
+      ),
     ],
   )
   try testing::assert(
@@ -5856,11 +5853,11 @@ test fn pending_requests_queue_in_order_and_settle_by_id() Void!Str {
   )
   subject.apply_events(
     [
-      sessionbridge::Event{
-        Kind: "interaction.resolved",
-        Sequence: 6,
-        InteractionID: "interaction_2",
-      },
+      session_events::event(
+        kind: "interaction.resolved",
+        sequence: Int64::from(6),
+        interaction_id: "interaction_2",
+      ),
     ],
   )
   try testing::assert(
@@ -5869,11 +5866,11 @@ test fn pending_requests_queue_in_order_and_settle_by_id() Void!Str {
   )
   subject.apply_events(
     [
-      sessionbridge::Event{
-        Kind: "interaction.resolved",
-        Sequence: 7,
-        InteractionID: "interaction_plugin",
-      },
+      session_events::event(
+        kind: "interaction.resolved",
+        sequence: Int64::from(7),
+        interaction_id: "interaction_plugin",
+      ),
     ],
   )
   testing::assert(
@@ -5892,28 +5889,28 @@ test fn a_late_copy_of_a_settled_request_does_not_reopen_it() Void!Str {
   mut request = model_request("interaction_1")
   subject.apply_events(
     [
-      sessionbridge::Event{
-        Kind: "interaction.requested",
-        Sequence: 1,
-        Interaction: &mut request,
-        InteractionID: request.ID,
-      },
-      sessionbridge::Event{
-        Kind: "interaction.resolved",
-        Sequence: 2,
-        InteractionID: request.ID,
-      },
+      session_events::event(
+        kind: "interaction.requested",
+        sequence: Int64::from(1),
+        interaction: &mut request,
+        interaction_id: request.ID,
+      ),
+      session_events::event(
+        kind: "interaction.resolved",
+        sequence: Int64::from(2),
+        interaction_id: request.ID,
+      ),
     ],
   )
   // The turn stream lags the session watch and delivers the request again.
   subject.apply_events(
     [
-      sessionbridge::Event{
-        Kind: "interaction.requested",
-        Sequence: 1,
-        Interaction: &mut request,
-        InteractionID: request.ID,
-      },
+      session_events::event(
+        kind: "interaction.requested",
+        sequence: Int64::from(1),
+        interaction: &mut request,
+        interaction_id: request.ID,
+      ),
     ],
   )
   try testing::assert(subject.interaction().is_none(), "the event stream copy stays settled")
@@ -6203,13 +6200,13 @@ private fn shown_roles(subject: &mut Controller) Str {
       transcript::Role::peer => "peer:{message.text}",
       transcript::Role::resource_update => {
         match message.resource_update {
-          update => "resources:{update.Count()}",
+          update => "resources:{update.count()}",
           _ => "resources",
         }
       },
       transcript::Role::subagent_boundary => {
         match message.subagent_boundary {
-          exchange => "subagent:{exchange.ID}",
+          exchange => "subagent:{exchange.id}",
           _ => "subagent",
         }
       },
@@ -6292,12 +6289,12 @@ test fn a_peer_message_shows_once_when_it_arrives() Void!Str {
   subject.apply_followed_events(
     [wire(1, "turn-1", protocol::TurnStartedEvent{Status: protocol::TurnStatusRunning})],
   )
-  let sent = sessionbridge::Peer{
-    MessageID: "peermsg_1",
-    SenderSessionID: "session_0123456789abcdef0123456789abcdef",
-    SenderName: "Coordinator",
-    Text: "Run the tests.",
-  }
+  let sent = session_boundaries::peer(
+    message_id: "peermsg_1",
+    sender_session_id: "session_0123456789abcdef0123456789abcdef",
+    sender_name: "Coordinator",
+    text: "Run the tests.",
+  )
   subject.show_peer_message(sent, "turn-1")
   subject.show_peer_message(sent, "turn-1")
   subject.apply_followed_events(
@@ -6318,14 +6315,14 @@ test fn a_subagent_exchange_shows_once_when_it_arrives() Void!Str {
   let subject = active_controller(effects)
   subject.apply_snapshot(protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1"}})
   subject.follow_run("turn-1")
-  let exchange = sessionbridge::SubagentBoundary{
-    ID: "submsg_1",
-    Kind: "message",
-    Sender: "reviewer",
-    Text: "Please inspect this.",
-    InReplyTo: "",
-    Outcomes: [],
-  }
+  let exchange = session_boundaries::subagent_exchange(
+    id: "submsg_1",
+    kind: "message",
+    sender: "reviewer",
+    text: "Please inspect this.",
+    in_reply_to: "",
+    outcomes: [],
+  )
   subject.show_subagent_boundary(exchange, "turn-1")
   subject.show_subagent_boundary(exchange, "turn-1")
   testing::assert(
@@ -6344,20 +6341,20 @@ test fn a_revised_resource_update_replaces_its_row() Void!Str {
   }
   let subject = active_controller(effects)
   subject.apply_snapshot(protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1"}})
-  let first = sessionbridge::ResourceUpdate{
-    BoundaryID: "mcpupdate_1",
-    Server: "filesystem",
-    URIs: ["file:///a.md"],
-    More: 0,
-  }
+  let first = session_boundaries::resource_update(
+    boundary_id: "mcpupdate_1",
+    server: "filesystem",
+    uris: ["file:///a.md"],
+    more: 0,
+  )
   subject.show_resource_update(first, "")
   try testing::assert(shown_roles(subject) == "resources:1", "the update shows: {shown_roles(subject)}")
-  let revised = sessionbridge::ResourceUpdate{
-    BoundaryID: "mcpupdate_1",
-    Server: "filesystem",
-    URIs: ["file:///a.md", "file:///b.md"],
-    More: 0,
-  }
+  let revised = session_boundaries::resource_update(
+    boundary_id: "mcpupdate_1",
+    server: "filesystem",
+    uris: ["file:///a.md", "file:///b.md"],
+    more: 0,
+  )
   subject.show_resource_update(revised, "")
   testing::assert(
     shown_roles(subject) == "resources:2",
@@ -6395,23 +6392,23 @@ test fn another_turn_being_followed_is_not_replaced_by_a_lagging_snapshot() Void
   testing::assert(subject.followed_run == "turn-2", "the newer turn stays followed")
 }
 
-private fn file_annotation(id: Int, line: Int) sessionbridge::Annotation {
-  sessionbridge::Annotation{
-    ID: Uint64::fit(id),
-    Kind: "file",
-    WorkspaceID: "workspace-1",
-    Path: "notes.txt",
-    FileRevision: "rev-1",
-    StartLine: line,
-    EndLine: line,
-    Body: "note {id}",
-  }
+private fn file_annotation(id: Int, line: Int) session_annotations::Annotation {
+  session_annotations::annotation(
+    id: Uint64::fit(id),
+    kind: "file",
+    workspace_id: "workspace-1",
+    path: "notes.txt",
+    file_revision: "rev-1",
+    start_line: line,
+    end_line: line,
+    body: "note {id}",
+  )
 }
 
-private fn annotation_ids(annotations: [sessionbridge::Annotation]) Str {
+private fn annotation_ids(annotations: [session_annotations::Annotation]) Str {
   mut joined = ""
   for annotation in annotations {
-    joined = "{joined}[{annotation.ID}]"
+    joined = "{joined}[{annotation.id}]"
   }
   joined
 }
@@ -6429,7 +6426,7 @@ test fn annotations_follow_snapshots_and_events() Void!Str {
       Annotations: [
         protocol::AnnotationSummary{
           ID: Uint64::from(2),
-          Anchor: sessionbridge::FileAnchor("workspace-1", "notes.txt", "rev-1", 3, 4),
+          Anchor: session_annotations::file_anchor("workspace-1", "notes.txt", "rev-1", 3, 4),
           BodyPreview: "tighten",
         },
       ],
@@ -6438,11 +6435,11 @@ test fn annotations_follow_snapshots_and_events() Void!Str {
   try testing::assert(annotation_ids(subject.annotations) == "[2]", "a snapshot carries them")
   let created = &mut file_annotation(5, 1)
   let updated = &mut file_annotation(2, 3)
-  updated.Body = "tighten more"
+  updated.body = "tighten more"
   subject.apply_events(
     [
-      sessionbridge::Event{Kind: "annotation.created", Annotation: created},
-      sessionbridge::Event{Kind: "annotation.updated", Annotation: updated},
+      session_events::event(kind: "annotation.created", annotation: created.*),
+      session_events::event(kind: "annotation.updated", annotation: updated.*),
     ],
   )
   try testing::assert(
@@ -6450,15 +6447,15 @@ test fn annotations_follow_snapshots_and_events() Void!Str {
     annotation_ids(subject.annotations),
   )
   try testing::assert(
-    subject.annotations.at(0).expect("updated").Body == "tighten more",
+    subject.annotations.at(0).expect("updated").body == "tighten more",
     "an update replaces",
   )
   subject.apply_events(
-    [sessionbridge::Event{Kind: "annotation.deleted", AnnotationID: Uint64::from(5)}],
+    [session_events::event(kind: "annotation.deleted", annotation_id: Uint64::from(5))],
   )
   try testing::assert(annotation_ids(subject.annotations) == "[2]", "a deletion removes it")
   subject.apply_events(
-    [sessionbridge::Event{Kind: "annotation.submitted", AnnotationIDs: [Uint64::from(2)]}],
+    [session_events::event(kind: "annotation.submitted", annotation_ids: [Uint64::from(2)])],
   )
   testing::assert(subject.annotations.size() == 0, "a sent prompt takes them")
 }
@@ -6506,8 +6503,8 @@ test fn stale_annotations_block_sending() Void!Str {
     blocked(subject, "/review"),
   )
   let stale = &mut file_annotation(2, 2)
-  stale.Stale = true
-  stale.StaleReason = "file_changed"
+  stale.stale = true
+  stale.stale_reason = "file_changed"
   subject.annotations = [file_annotation(1, 1), stale.*]
   try testing::assert(
     blocked(subject, "go") == "Remove stale annotations before sending",
@@ -6532,13 +6529,13 @@ private fn alert_log(effects: &mut Effects) Str {
   strings::Join(&mut effects.alerts, " | ")
 }
 
-private fn finished(turn_id: Str, status: Str, sequence: Int64) sessionbridge::Event {
-  sessionbridge::Event{
-    Kind: "turn.completed",
-    TurnID: turn_id,
-    Status: status,
-    Sequence: sequence,
-  }
+private fn finished(turn_id: Str, status: Str, sequence: Int64) session_events::Event {
+  session_events::event(
+    kind: "turn.completed",
+    turn_id: turn_id,
+    status: status,
+    sequence: sequence,
+  )
 }
 
 test fn each_finished_turn_alerts_once_unless_it_was_aborted() Void!Str {
@@ -6616,12 +6613,12 @@ test fn requests_waiting_at_attach_do_not_alert_but_later_ones_do_once() Void!St
     Kind: protocol::InteractionInput,
     Title: "Which branch?",
   }
-  let event = sessionbridge::Event{
-    Kind: "interaction.requested",
-    Sequence: 2,
-    Interaction: &mut asked,
-    InteractionID: asked.ID,
-  }
+  let event = session_events::event(
+    kind: "interaction.requested",
+    sequence: Int64::from(2),
+    interaction: &mut asked,
+    interaction_id: asked.ID,
+  )
   subject.apply_events([event, event])
   // A request first seen in a later snapshot, as after a reconnect, alerts.
   let untitled = protocol::InteractionRequest{ID: "interaction_3", Kind: protocol::InteractionConfirm}

@@ -1,8 +1,8 @@
-use ard/unsafe
-
 use go:api/contract as protocol
 use cooper/ui
-use go:kit/ffi/sessionbridge
+use kit/tui/session_annotations
+use kit/tui/session_boundaries
+use kit/tui/session_events
 use go:strings
 
 // The transcript model: messages projected from session snapshots plus the
@@ -76,17 +76,17 @@ struct Message {
   // Files attached to a user message.
   attachments: [Attachment],
   // Annotations a user message sent.
-  annotations: [sessionbridge::Annotation],
+  annotations: [session_annotations::Annotation],
   // The direct shell run of a bash message.
-  bash: sessionbridge::Bash?,
+  bash: session_boundaries::Bash?,
   // The plugin that submitted a plugin message.
   plugin_id: Str,
   // The message another session sent, for a peer message.
-  peer: sessionbridge::Peer?,
+  peer: session_boundaries::Peer?,
   // The changed resources, for a resource update.
-  resource_update: sessionbridge::ResourceUpdate?,
+  resource_update: session_boundaries::ResourceUpdate?,
   // A visible message or outcome exchanged with a subagent.
-  subagent_boundary: sessionbridge::SubagentBoundary?,
+  subagent_boundary: session_boundaries::SubagentBoundary?,
   // A tool result's raw JSON details.
   details: Str,
   // Whether a tool result's output was cut short, live or by the server.
@@ -180,11 +180,11 @@ fn message(id: Str, turn_id: Str, role: Role) Message {
     pending: false,
     attachments: [],
     annotations: [],
-    bash: Maybe::new<sessionbridge::Bash>(),
+    bash: Maybe::new<session_boundaries::Bash>(),
     plugin_id: "",
-    peer: Maybe::new<sessionbridge::Peer>(),
-    resource_update: Maybe::new<sessionbridge::ResourceUpdate>(),
-    subagent_boundary: Maybe::new<sessionbridge::SubagentBoundary>(),
+    peer: Maybe::new<session_boundaries::Peer>(),
+    resource_update: Maybe::new<session_boundaries::ResourceUpdate>(),
+    subagent_boundary: Maybe::new<session_boundaries::SubagentBoundary>(),
     details: "",
     output_truncated: false,
     details_omitted: false,
@@ -192,42 +192,42 @@ fn message(id: Str, turn_id: Str, role: Role) Message {
 }
 
 // A bash message showing run, keyed by its execution.
-fn bash_message(run: sessionbridge::Bash) Message {
-  let shown = &mut message(run.ID, "", Role::bash)
-  shown.text = run.Command
-  shown.pending = run.Running()
+fn bash_message(run: session_boundaries::Bash) Message {
+  let shown = &mut message(run.id, "", Role::bash)
+  shown.text = run.command
+  shown.pending = run.running()
   shown.bash = Maybe::new(run)
   shown.*
 }
 
 // A peer message's row, keyed by its message ID until a snapshot shows it
 // under its history ID.
-fn peer_message(sent: sessionbridge::Peer, turn_id: Str) Message {
-  let shown = &mut message(sent.MessageID, turn_id, Role::peer)
-  shown.text = sent.Text
+fn peer_message(sent: session_boundaries::Peer, turn_id: Str) Message {
+  let shown = &mut message(sent.message_id, turn_id, Role::peer)
+  shown.text = sent.text
   shown.peer = Maybe::new(sent)
   shown.*
 }
 
 // A subagent exchange row, keyed by its boundary ID until a snapshot shows it
 // under its history ID.
-fn subagent_boundary_message(exchange: sessionbridge::SubagentBoundary, turn_id: Str) Message {
-  let shown = &mut message(exchange.ID, turn_id, Role::subagent_boundary)
+fn subagent_boundary_message(exchange: session_boundaries::SubagentBoundary, turn_id: Str) Message {
+  let shown = &mut message(exchange.id, turn_id, Role::subagent_boundary)
   shown.subagent_boundary = Maybe::new(exchange)
   shown.*
 }
 
 fn shows_subagent_boundary(message: Message, id: Str) Bool {
   match message.subagent_boundary {
-    exchange => message.role == Role::subagent_boundary and exchange.ID == id,
+    exchange => message.role == Role::subagent_boundary and exchange.id == id,
     _ => false,
   }
 }
 
 // A resource update's row, keyed by its boundary ID until a snapshot shows
 // it under its history ID.
-fn resource_update_message(update: sessionbridge::ResourceUpdate, turn_id: Str) Message {
-  let shown = &mut message(update.BoundaryID, turn_id, Role::resource_update)
+fn resource_update_message(update: session_boundaries::ResourceUpdate, turn_id: Str) Message {
+  let shown = &mut message(update.boundary_id, turn_id, Role::resource_update)
   shown.resource_update = Maybe::new(update)
   shown.*
 }
@@ -235,7 +235,7 @@ fn resource_update_message(update: sessionbridge::ResourceUpdate, turn_id: Str) 
 // Whether message shows the resource update with this boundary ID.
 fn shows_resource_update(message: Message, id: Str) Bool {
   match message.resource_update {
-    update => message.role == Role::resource_update and update.BoundaryID == id,
+    update => message.role == Role::resource_update and update.boundary_id == id,
     _ => false,
   }
 }
@@ -243,7 +243,7 @@ fn shows_resource_update(message: Message, id: Str) Bool {
 // Whether message shows the peer message with this message ID.
 fn shows_peer(message: Message, id: Str) Bool {
   match message.peer {
-    sent => message.role == Role::peer and sent.MessageID == id,
+    sent => message.role == Role::peer and sent.message_id == id,
     _ => false,
   }
 }
@@ -253,7 +253,7 @@ fn shows_peer(message: Message, id: Str) Bool {
 // joined a turn, or a turn's history.
 fn shows_bash(message: Message, id: Str) Bool {
   match message.bash {
-    run => message.role == Role::bash and run.ID == id,
+    run => message.role == Role::bash and run.id == id,
     _ => false,
   }
 }
@@ -261,60 +261,60 @@ fn shows_bash(message: Message, id: Str) Bool {
 // Projects persisted transcript messages into displayable messages, skipping
 // messages with no displayable content.
 fn project(messages: [protocol::TranscriptMessage]) [Message] {
-  project_sources(sessionbridge::Messages(messages))
+  project_sources(session_events::messages(messages))
 }
 
 // Projects a snapshot's transcript with the shell commands it lists but
 // doesn't record, each after the last message created before it started.
 fn project_snapshot(snapshot: protocol::SessionSnapshot) [Message] {
-  project_sources(sessionbridge::SnapshotMessages(snapshot.Messages, snapshot.BashExecutions))
+  project_sources(session_events::snapshot_messages(snapshot.Messages, snapshot.BashExecutions))
 }
 
-private fn project_sources(sources: [sessionbridge::Message]) [Message] {
+private fn project_sources(sources: [session_events::Message]) [Message] {
   let result = &mut List::new<Message>()
   for source in sources {
     let text_parts = &mut List::new<Str>()
     let thinking_parts = &mut List::new<Str>()
     let calls = &mut List::new<ToolCall>()
     let attached = &mut List::new<Attachment>()
-    let noted = &mut List::new<sessionbridge::Annotation>()
-    let user = source.Role == "user"
-    for block in source.Content {
+    let noted = &mut List::new<session_annotations::Annotation>()
+    let user = source.role == "user"
+    for block in source.content {
       match {
-        block.Kind == "text" => text_parts.push(block.Text),
-        user and block.Kind == "promptCommand" => {
+        block.kind == "text" => text_parts.push(block.text),
+        user and block.kind == "promptCommand" => {
           // A prompt command's message reads as its invocation.
-          text_parts.push(block.Text)
+          text_parts.push(block.text)
         },
-        block.Kind == "thinking" => thinking_parts.push(block.Text),
-        block.Kind == "toolCall" => {
+        block.kind == "thinking" => thinking_parts.push(block.text),
+        block.kind == "toolCall" => {
           calls.push(
             ToolCall{
-              id: block.ToolCallID,
-              name: block.ToolName,
-              arguments: block.Arguments,
-              arguments_truncated: block.ArgumentsTruncated,
+              id: block.tool_call_id,
+              name: block.tool_name,
+              arguments: block.arguments,
+              arguments_truncated: block.arguments_truncated,
             },
           )
         },
-        block.AttachmentID != "" and (user and (block.Kind == "image" or block.Kind == "file") or block.Kind == "file" and block.MediaType == "video/mp4") => {
+        block.attachment_id != "" and (user and (block.kind == "image" or block.kind == "file") or block.kind == "file" and block.media_type == "video/mp4") => {
           attached.push(
             Attachment{
-              id: block.AttachmentID,
-              image: block.Kind == "image",
-              video: block.MediaType == "video/mp4",
-              filename: block.Filename,
+              id: block.attachment_id,
+              image: block.kind == "image",
+              video: block.media_type == "video/mp4",
+              filename: block.filename,
             },
           )
         },
-        block.Kind == "image" => {
-          if block.AttachmentID == "" {
+        block.kind == "image" => {
+          if block.attachment_id == "" {
             text_parts.push("[image]")
           }
         },
-        block.Kind == "file" => text_parts.push("[file: {block.Filename}]"),
-        user and block.Kind == "annotations" => {
-          for annotation in block.Annotations {
+        block.kind == "file" => text_parts.push("[file: {block.filename}]"),
+        user and block.kind == "annotations" => {
+          for annotation in block.annotations {
             noted.push(annotation)
           }
         },
@@ -323,49 +323,45 @@ private fn project_sources(sources: [sessionbridge::Message]) [Message] {
     }
     mut text = strings::Join(text_parts, "\n")
     let thinking = strings::Join(thinking_parts, "\n")
-    if text == "" and source.ErrorMessage != "" {
-      text = source.ErrorMessage
+    if text == "" and source.error_message != "" {
+      text = source.error_message
     }
-    let empty = strings::TrimSpace(text) == "" and strings::TrimSpace(thinking) == "" and source.ToolName == "" and calls.size() == 0 and source.Content.size() == 0 and attached.size() == 0 and unsafe::is_nil(source.Bash)
+    let empty = strings::TrimSpace(text) == "" and strings::TrimSpace(thinking) == "" and source.tool_name == "" and calls.size() == 0 and source.content.size() == 0 and attached.size() == 0 and source.bash.is_none()
     if not empty {
-      let kind = role(source.Role)
-      let projected = &mut message(source.ID, source.TurnID, kind)
+      let kind = role(source.role)
+      let projected = &mut message(source.id, source.turn_id, kind)
       projected.text = text
       projected.thinking = thinking
-      projected.tool_call_id = source.ToolCallID
-      projected.tool_name = source.ToolName
+      projected.tool_call_id = source.tool_call_id
+      projected.tool_name = source.tool_name
       projected.tool_calls = calls.*
       projected.tool_state = match kind == Role::tool {
         true => {
-          match source.IsError {
+          match source.is_error {
             true => ToolState::failed,
             false => ToolState::completed,
           }
         },
         false => ToolState::none,
       }
-      projected.error_message = source.ErrorMessage
-      projected.is_error = source.IsError
-      projected.aborted = source.StopReason == "aborted"
-      projected.sequence = source.Sequence
+      projected.error_message = source.error_message
+      projected.is_error = source.is_error
+      projected.aborted = source.stop_reason == "aborted"
+      projected.sequence = source.sequence
       projected.attachments = attached.*
       projected.annotations = noted.*
-      projected.plugin_id = source.PluginID
-      if not unsafe::is_nil(source.Peer) {
-        projected.peer = Maybe::new(source.Peer.*)
-      }
-      if not unsafe::is_nil(source.ResourceUpdate) {
-        projected.resource_update = Maybe::new(source.ResourceUpdate.*)
-      }
-      if not unsafe::is_nil(source.SubagentBoundary) {
-        projected.subagent_boundary = Maybe::new(source.SubagentBoundary.*)
-      }
-      projected.details = source.Details
-      if not unsafe::is_nil(source.Bash) {
-        let run = source.Bash.*
-        projected.text = run.Command
-        projected.pending = run.Running()
-        projected.bash = Maybe::new(run)
+      projected.plugin_id = source.plugin_id
+      projected.peer = source.peer
+      projected.resource_update = source.resource_update
+      projected.subagent_boundary = source.subagent_boundary
+      projected.details = source.details
+      match source.bash {
+        run => {
+          projected.text = run.command
+          projected.pending = run.running()
+          projected.bash = Maybe::new(run)
+        },
+        _ => (),
       }
       result.push(projected.*)
     }
@@ -732,13 +728,13 @@ fn live() Live {
 }
 
 // The text of a tool result's content blocks.
-fn content_text(content: [sessionbridge::Content]) Str {
+fn content_text(content: [session_events::Content]) Str {
   let parts = &mut List::new<Str>()
   for block in content {
     match {
-      block.Kind == "text" => parts.push(block.Text),
-      block.Kind == "image" => parts.push("[image]"),
-      block.Kind == "file" => parts.push("[file: {block.Filename}]"),
+      block.kind == "text" => parts.push(block.text),
+      block.kind == "image" => parts.push("[image]"),
+      block.kind == "file" => parts.push("[file: {block.filename}]"),
       _ => (),
     }
   }
@@ -821,7 +817,7 @@ impl Live {
   }
 
   // Shows a submitted prompt before the server accepts it.
-  fn mut submit(text: Str, attachments: [Attachment], annotations: [sessionbridge::Annotation]?) {
+  fn mut submit(text: Str, attachments: [Attachment], annotations: [session_annotations::Annotation]?) {
     self.reset()
     self.activity = "Working…"
     let user = &mut message("", "", Role::user)
@@ -942,21 +938,21 @@ impl Live {
 
   // Records a tool call on its assistant message, creating one when the call
   // arrives before any assistant content for the turn.
-  private fn mut ensure_tool_call(event: sessionbridge::Event) {
+  private fn mut ensure_tool_call(event: session_events::Event) {
     mut known = false
-    let informed = event.Arguments != "" or event.ArgumentsTruncated
+    let informed = event.arguments != "" or event.arguments_truncated
     for current, index in self.messages {
-      if current.role == Role::assistant and current.turn_id == event.TurnID {
+      if current.role == Role::assistant and current.turn_id == event.turn_id {
         for call, position in current.tool_calls {
           mut call = call
-          if call.id == event.ToolCallID {
+          if call.id == event.tool_call_id {
             known = true
             // A started call can bring arguments its plan did not have.
             if informed {
               self.edit(index, fn(owner: &mut Message) {
                 let updated = &mut call
-                updated.arguments = event.Arguments
-                updated.arguments_truncated = event.ArgumentsTruncated
+                updated.arguments = event.arguments
+                updated.arguments_truncated = event.arguments_truncated
                 owner.tool_calls.set(position, updated.*)
               })
             }
@@ -966,16 +962,16 @@ impl Live {
     }
     if not known {
       let call = ToolCall{
-        id: event.ToolCallID,
-        name: event.ToolName,
-        arguments: event.Arguments,
-        arguments_truncated: event.ArgumentsTruncated,
+        id: event.tool_call_id,
+        name: event.tool_name,
+        arguments: event.arguments,
+        arguments_truncated: event.arguments_truncated,
       }
       mut owner = -1
       mut index = self.messages.size() - 1
       while index >= 0 and owner < 0 {
         let current = self.messages.at(index).expect("live message")
-        if current.role == Role::assistant and current.turn_id == event.TurnID and (event.MessageID == "" or current.id == event.MessageID) {
+        if current.role == Role::assistant and current.turn_id == event.turn_id and (event.message_id == "" or current.id == event.message_id) {
           owner = index
         }
         index =- 1
@@ -987,11 +983,11 @@ impl Live {
           })
         },
         false => {
-          let id = match event.MessageID == "" {
-            true => "live-assistant:{event.ToolCallID}",
-            false => event.MessageID,
+          let id = match event.message_id == "" {
+            true => "live-assistant:{event.tool_call_id}",
+            false => event.message_id,
           }
-          let created = &mut message(id, event.TurnID, Role::assistant)
+          let created = &mut message(id, event.turn_id, Role::assistant)
           created.tool_calls = [call]
           self.messages.push(created.*)
         },
@@ -1005,7 +1001,7 @@ impl Live {
   // added or reshaped, which asks a view pinned to the end to follow. Streamed
   // assistant text does not request a follow by itself. Events at or before
   // the last applied sequence are ignored, so replayed batches are harmless.
-  fn mut apply(events: [sessionbridge::Event]) Bool {
+  fn mut apply(events: [session_events::Event]) Bool {
     mut changed = false
     for event in events {
       if self.apply_event(event) {
@@ -1017,21 +1013,21 @@ impl Live {
 
   // Applies one ordered event. Session-watch consumers use this boundary so
   // turn lifecycle bookkeeping and transcript reduction stay in wire order.
-  fn mut apply_event(event: sessionbridge::Event) Bool {
-    let replaced = self.stream_id != "" and event.StreamID != "" and event.StreamID != self.stream_id
-    if replaced or event.Sequence <= self.sequence {
+  fn mut apply_event(event: session_events::Event) Bool {
+    let replaced = self.stream_id != "" and event.stream_id != "" and event.stream_id != self.stream_id
+    if replaced or event.sequence <= self.sequence {
       false
     } else {
-      self.sequence = event.Sequence
-      if event.StreamID != "" {
-        self.stream_id = event.StreamID
+      self.sequence = event.sequence
+      if event.stream_id != "" {
+        self.stream_id = event.stream_id
       }
       self.apply_one(event)
     }
   }
 
-  private fn mut apply_one(event: sessionbridge::Event) Bool {
-    match classify(event.Kind) {
+  private fn mut apply_one(event: session_events::Event) Bool {
+    match classify(event.kind) {
       Event::run_started => {
         // A queued successor can start in the same session batch that settled
         // its predecessor. Preserve accumulated rows while resetting state
@@ -1052,8 +1048,8 @@ impl Live {
         }
         match self.has_user {
           false => {
-            let user = &mut message("live-user:{event.TurnID}", event.TurnID, Role::user)
-            user.text = event.Text
+            let user = &mut message("live-user:{event.turn_id}", event.turn_id, Role::user)
+            user.text = event.text
             self.messages.push(user.*)
             self.has_user = true
           },
@@ -1067,9 +1063,9 @@ impl Live {
               index =+ 1
             }
             self.edit(pending, fn(current: &mut Message) {
-              current.id = "live-user:{event.TurnID}"
-              current.turn_id = event.TurnID
-              current.text = event.Text
+              current.id = "live-user:{event.turn_id}"
+              current.turn_id = event.turn_id
+              current.text = event.text
             })
           },
         }
@@ -1080,7 +1076,7 @@ impl Live {
         if self.activity == "" {
           self.activity = "Working…"
         }
-        let id = "live-plugin:{event.TurnID}"
+        let id = "live-plugin:{event.turn_id}"
         mut present = false
         for current in self.messages {
           if current.id == id {
@@ -1088,44 +1084,44 @@ impl Live {
           }
         }
         if not present {
-          let row = &mut message(id, event.TurnID, Role::plugin)
-          row.text = event.Text
-          row.plugin_id = event.PluginID
+          let row = &mut message(id, event.turn_id, Role::plugin)
+          row.text = event.text
+          row.plugin_id = event.plugin_id
           self.messages.push(row.*)
         }
         true
       },
       Event::assistant_started => {
         self.activity = "Working…"
-        self.thinking = match event.Text == "" {
-          true => event.Thinking,
+        self.thinking = match event.text == "" {
+          true => event.thinking,
           false => "",
         }
         self.assistant = self.messages.size()
         self.content = [:]
-        if event.Thinking != "" {
-          self.content.set(-2, Block{thinking: true, text: event.Thinking})
+        if event.thinking != "" {
+          self.content.set(-2, Block{thinking: true, text: event.thinking})
         }
-        if event.Text != "" {
-          self.content.set(-1, Block{thinking: false, text: event.Text})
+        if event.text != "" {
+          self.content.set(-1, Block{thinking: false, text: event.text})
         }
-        let started = &mut message(event.MessageID, event.TurnID, Role::assistant)
-        started.text = event.Text
-        started.thinking = event.Thinking
+        let started = &mut message(event.message_id, event.turn_id, Role::assistant)
+        started.text = event.text
+        started.thinking = event.thinking
         started.pending = true
         self.messages.push(started.*)
-        event.Thinking != ""
+        event.thinking != ""
       },
       Event::text_delta => self.delta(event, false),
       Event::thinking_delta => self.delta(event, true),
       Event::assistant_completed => {
-        let index = self.ensure_assistant(event.MessageID, event.TurnID)
+        let index = self.ensure_assistant(event.message_id, event.turn_id)
         self.edit(index, fn(current: &mut Message) {
-          if event.Text != "" {
-            current.text = event.Text
+          if event.text != "" {
+            current.text = event.text
           }
-          if event.Thinking != "" {
-            current.thinking = event.Thinking
+          if event.thinking != "" {
+            current.thinking = event.thinking
           }
           current.pending = false
         })
@@ -1145,10 +1141,10 @@ impl Live {
         self.thinking = ""
         self.activity = "Working…"
         self.ensure_tool_call(event)
-        let index = self.ensure_tool(event.TurnID, event.ToolCallID, event.ToolName)
-        let delta = content_text(event.Content)
+        let index = self.ensure_tool(event.turn_id, event.tool_call_id, event.tool_name)
+        let delta = content_text(event.content)
         self.edit(index, fn(current: &mut Message) {
-          current.is_error = event.IsError
+          current.is_error = event.is_error
           if not current.output_truncated {
             let room = live_output_limit - current.text.size()
             if delta.size() <= room {
@@ -1165,20 +1161,20 @@ impl Live {
         self.thinking = ""
         self.activity = "Working…"
         self.ensure_tool_call(event)
-        let index = self.ensure_tool(event.TurnID, event.ToolCallID, event.ToolName)
-        let text = content_text(event.Content)
+        let index = self.ensure_tool(event.turn_id, event.tool_call_id, event.tool_name)
+        let text = content_text(event.content)
         self.edit(index, fn(current: &mut Message) {
           current.text = text
-          current.output_truncated = event.ContentTruncated
-          current.details_omitted = event.DetailsOmitted
-          current.details = event.Details
+          current.output_truncated = event.content_truncated
+          current.details_omitted = event.details_omitted
+          current.details = event.details
           let attached = &mut List::new<Attachment>()
-          for block in event.Content {
-            if block.Kind == "file" and block.MediaType == "video/mp4" and block.AttachmentID != "" {
+          for block in event.content {
+            if block.kind == "file" and block.media_type == "video/mp4" and block.attachment_id != "" {
               attached.push(
                 Attachment{
-                  id: block.AttachmentID,
-                  filename: block.Filename,
+                  id: block.attachment_id,
+                  filename: block.filename,
                   image: false,
                   video: true,
                 },
@@ -1186,9 +1182,9 @@ impl Live {
             }
           }
           current.attachments = attached.*
-          current.is_error = event.IsError
+          current.is_error = event.is_error
           current.pending = false
-          current.tool_state = match event.IsError {
+          current.tool_state = match event.is_error {
             true => ToolState::failed,
             false => ToolState::completed,
           }
@@ -1198,14 +1194,14 @@ impl Live {
       Event::compaction_started => {
         // A compaction without a turn belongs to the session, which tracks
         // it apart from the live turn.
-        if event.TurnID != "" {
+        if event.turn_id != "" {
           self.thinking = ""
           self.activity = "Compacting session…"
         }
         false
       },
       Event::compaction_finished => {
-        if event.TurnID != "" {
+        if event.turn_id != "" {
           self.activity = "Working…"
         }
         false
@@ -1219,8 +1215,8 @@ impl Live {
         false
       },
       Event::context_updated => {
-        self.context_tokens = event.ContextTokens
-        self.context_window = event.ContextWindow
+        self.context_tokens = event.context_tokens
+        self.context_window = event.context_window
         false
       },
       Event::run_finished => {
@@ -1240,9 +1236,9 @@ impl Live {
     }
   }
 
-  private fn mut delta(event: sessionbridge::Event, thinking: Bool) Bool {
-    let index = self.ensure_assistant(event.MessageID, event.TurnID)
-    let existing = self.content.get(event.ContentIndex)
+  private fn mut delta(event: session_events::Event, thinking: Bool) Bool {
+    let index = self.ensure_assistant(event.message_id, event.turn_id)
+    let existing = self.content.get(event.content_index)
     let compatible = match existing {
       block => block.thinking == thinking,
       _ => true,
@@ -1254,7 +1250,7 @@ impl Live {
           block => block.text,
           _ => "",
         }
-        self.content.set(event.ContentIndex, Block{thinking: thinking, text: prior + event.Delta})
+        self.content.set(event.content_index, Block{thinking: thinking, text: prior + event.delta})
         self.sync_assistant(index)
         match thinking {
           true => {
@@ -1272,11 +1268,11 @@ impl Live {
     }
   }
 
-  private fn mut tool_scheduled(event: sessionbridge::Event, state: ToolState) Bool {
+  private fn mut tool_scheduled(event: session_events::Event, state: ToolState) Bool {
     self.thinking = ""
     self.activity = "Working…"
     self.ensure_tool_call(event)
-    let index = self.ensure_tool(event.TurnID, event.ToolCallID, event.ToolName)
+    let index = self.ensure_tool(event.turn_id, event.tool_call_id, event.tool_name)
     self.edit(index, fn(current: &mut Message) {
       current.pending = true
       current.tool_state = state

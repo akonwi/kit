@@ -10,7 +10,6 @@ use cooper/keymap
 use cooper/ui
 use go:github.com/akonwi/kit/internal/highlight
 use kit/cancellation
-use go:kit/ffi/sessionbridge
 use kit/tui/after_commit
 use kit/tui/annotations
 use kit/tui/code
@@ -18,6 +17,7 @@ use kit/tui/controls
 use kit/tui/file_pane
 use kit/tui/layout
 use kit/tui/selection_menu
+use kit/tui/session_annotations
 use kit/tui/spinner
 use kit/tui/theme
 use go:strings
@@ -81,7 +81,7 @@ struct Props {
   set_split: fn(Bool),
   // The session's annotations, and what saves them; without it, lines can't
   // be annotated.
-  annotations: [sessionbridge::Annotation],
+  annotations: [session_annotations::Annotation],
   annotate: annotations::Service?,
   remove_annotation: fn(Uint64),
   // Hands the keyboard back once the note editor closes.
@@ -531,7 +531,7 @@ fn rows(
   sections: [Str: Section],
   collapsed: [Str: Bool],
   split: Bool,
-  notes: [sessionbridge::Annotation],
+  notes: [session_annotations::Annotation],
   editor: annotations::Draft?,
 ) [Row] {
   let built = &mut List::new<Row>()
@@ -662,7 +662,7 @@ private fn follow(
   file: Int,
   old: Int,
   new: Int,
-  notes: [sessionbridge::Annotation],
+  notes: [session_annotations::Annotation],
   editor: annotations::Draft?,
 ) {
   let ends = fn(side: Str, line: Int) Bool {
@@ -674,17 +674,17 @@ private fn follow(
   }
   mut listed = false
   for note in notes {
-    if note.Path == path and ends(note.Side, note.EndLine) {
-      let made = &mut row("a:{note.ID}", RowKind::annotation, file, "")
-      if note.ID == edited {
+    if note.path == path and ends(note.side, note.end_line) {
+      let made = &mut row("a:{note.id}", RowKind::annotation, file, "")
+      if note.id == edited {
         made.key = "e:{path}"
         made.kind = RowKind::editor
       }
-      made.annotation = note.ID
-      made.side = note.Side
+      made.annotation = note.id
+      made.side = note.side
       built.push(made.*)
     }
-    listed = listed or note.ID == edited and edited != Uint64::from(0)
+    listed = listed or note.id == edited and edited != Uint64::from(0)
   }
   match editor {
     // A new note, or one deleted elsewhere while it was edited.
@@ -1755,16 +1755,16 @@ impl Pane {
 
   // The annotations shown inline: current ones on the observed target's
   // loaded files as they are.
-  private fn notes() [sessionbridge::Annotation] {
+  private fn notes() [session_annotations::Annotation] {
     match self.observation {
       observation => {
-        let shown = &mut List::new<sessionbridge::Annotation>()
+        let shown = &mut List::new<session_annotations::Annotation>()
         for note in self.props.annotations {
-          let revision = match self.sections.get(note.Path) {
+          let revision = match self.sections.get(note.path) {
             loaded => loaded.revision,
             _ => "",
           }
-          if note.Kind == "diff" and (not note.Stale) and note.TargetID == observation.Target.ID and note.TargetRevision == observation.Revision and revision != "" and note.FileRevision == revision {
+          if note.kind == "diff" and (not note.stale) and note.target_id == observation.Target.ID and note.target_revision == observation.Revision and revision != "" and note.file_revision == revision {
             shown.push(note)
           }
         }
@@ -1775,11 +1775,11 @@ impl Pane {
   }
 
   // Whether a line is in one of the notes shown.
-  private fn annotated(spot: Spot, notes: [sessionbridge::Annotation]) Bool {
+  private fn annotated(spot: Spot, notes: [session_annotations::Annotation]) Bool {
     mut found = false
     for note in notes {
-      let line = spot.on(note.Side)
-      found = found or note.Path == spot.path and line >= note.StartLine and line <= note.EndLine
+      let line = spot.on(note.side)
+      found = found or note.path == spot.path and line >= note.start_line and line <= note.end_line
     }
     found
   }
@@ -1876,7 +1876,7 @@ impl Pane {
                   from.side,
                   start,
                   end,
-                  sessionbridge::DiffAnchor(
+                  session_annotations::diff_anchor(
                     observation.Target.ID,
                     observation.Revision,
                     from.path,
@@ -1897,7 +1897,7 @@ impl Pane {
     }
   }
 
-  private fn mut begin_edit(note: sessionbridge::Annotation) {
+  private fn mut begin_edit(note: session_annotations::Annotation) {
     if self.can_annotate() and not self.annotating() {
       match self.context {
         context => {
@@ -1923,7 +1923,7 @@ impl Pane {
     changed: Bool,
     fill: ui::Color?,
     text: cui::View,
-    notes: [sessionbridge::Annotation],
+    notes: [session_annotations::Annotation],
   ) cui::View {
     let colors = self.props.themes.current()
     let style = match {
@@ -1972,7 +1972,7 @@ impl Pane {
     item: Row,
     line: protocol::DiffLine,
     current: Section,
-    notes: [sessionbridge::Annotation],
+    notes: [session_annotations::Annotation],
   ) cui::View {
     let removed = line.Kind == "deletion"
     let segments = match removed {
@@ -2003,7 +2003,7 @@ impl Pane {
 
   // A split row: the old line on the left and the new one on the right,
   // each with its own number, or a blank where a side has no line.
-  private fn mut pair_view(item: Row, current: Section, notes: [sessionbridge::Annotation]) cui::View {
+  private fn mut pair_view(item: Row, current: Section, notes: [session_annotations::Annotation]) cui::View {
     let hunk = current.hunks.at(item.hunk).expect("a hunk")
     let lines = hunk.Lines
     let path = self.files.at(item.file).expect("a changed file").Path
@@ -2064,7 +2064,11 @@ impl Pane {
 
   // A note or the editor under its line: across the row, indented past the
   // gutter, or in the split layout, in its side's half.
-  private fn mut annotation_view(item: Row, current: Section, notes: [sessionbridge::Annotation]) cui::View {
+  private fn mut annotation_view(
+    item: Row,
+    current: Section,
+    notes: [session_annotations::Annotation],
+  ) cui::View {
     let split = self.split_shown()
     let gutter_width = match split {
       true => {
@@ -2092,13 +2096,13 @@ impl Pane {
       },
       false => {
         for note in notes {
-          if note.ID == item.annotation {
+          if note.id == item.annotation {
             shown = annotations::note_row(
               self.props.themes,
               note,
               gutter_width,
               fn() {
-                remove(note.ID)
+                remove(note.id)
               },
               fn() {
                 self.begin_edit(note)
@@ -2160,7 +2164,7 @@ impl Pane {
     }
   }
 
-  private fn mut row_view(item: Row, notes: [sessionbridge::Annotation]) cui::View {
+  private fn mut row_view(item: Row, notes: [session_annotations::Annotation]) cui::View {
     let colors = self.props.themes.current()
     let file = self.files.at(item.file).expect("a changed file")
     match item.kind {
@@ -2744,15 +2748,15 @@ private fn numbered_hunk(kinds: [Str], old: Int, new: Int) protocol::DiffHunk {
   protocol::DiffHunk{Lines: lines.*}
 }
 
-private fn diff_note(id: Int, side: Str, start: Int, end: Int) sessionbridge::Annotation {
-  sessionbridge::Annotation{
-    ID: Uint64::fit(id),
-    Kind: "diff",
-    Side: side,
-    Path: "a.go",
-    StartLine: start,
-    EndLine: end,
-  }
+private fn diff_note(id: Int, side: Str, start: Int, end: Int) session_annotations::Annotation {
+  session_annotations::annotation(
+    id: Uint64::fit(id),
+    kind: "diff",
+    side: side,
+    path: "a.go",
+    start_line: start,
+    end_line: end,
+  )
 }
 
 test fn notes_follow_the_line_they_end_on_by_side() Void!Str {

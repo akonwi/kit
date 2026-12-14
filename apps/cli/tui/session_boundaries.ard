@@ -1,0 +1,591 @@
+use ard/unsafe
+
+use go:api/contract as protocol
+use go:encoding/json
+use go:regexp
+use go:strings
+
+// The boundaries a transcript shows as their own rows: shell commands run
+// from the composer, messages from other sessions, MCP resource updates,
+// and messages and outcomes exchanged with subagents.
+
+let peer_message_boundary_kind = "peer_message"
+
+let peer_session_id = regexp::MustCompile("^session_[0-9a-f]{{32}}$")
+
+let subagent_message_boundary_kind = "subagent_message"
+
+let subagent_inbox_boundary_kind = "subagent_inbox"
+
+let subagent_result_boundary_kind = "subagent_result"
+
+let subagent_request_result_boundary_kind = "subagent_request_result"
+
+let running_status: Str = protocol::BashExecutionRunning
+
+let completed_status: Str = protocol::BashExecutionCompleted
+
+// One direct shell run, whether it is running, finished in this attachment,
+// or persisted as session context.
+struct Bash {
+  // The execution ID, which a persisted run keeps as its boundary ID.
+  id: Str,
+  command: Str,
+  // The canonical execution status: running, completed, failed, aborted, or
+  // interrupted.
+  status: Str,
+  exit_code: Int,
+  has_exit_code: Bool,
+  timed_out: Bool,
+  // The result was kept out of the model's context.
+  exclude: Bool,
+  // What the transcript shows: the command's output followed by timeout and
+  // truncation notices, or the failure when there is no output.
+  output: Str,
+}
+
+// A run with the given fields, and the rest empty.
+fn bash(
+  id: Str?,
+  command: Str?,
+  status: Str?,
+  exit_code: Int?,
+  has_exit_code: Bool?,
+  timed_out: Bool?,
+  exclude: Bool?,
+  output: Str?,
+) Bash {
+  Bash{
+    id: id.or(""),
+    command: command.or(""),
+    status: status.or(""),
+    exit_code: exit_code.or(0),
+    has_exit_code: has_exit_code.or(false),
+    timed_out: timed_out.or(false),
+    exclude: exclude.or(false),
+    output: output.or(""),
+  }
+}
+
+impl Bash {
+  // The run has not settled.
+  fn running() Bool {
+    self.status == running_status
+  }
+
+  // The run completed with exit code zero.
+  fn succeeded() Bool {
+    self.status == completed_status and (not self.timed_out) and self.has_exit_code and self.exit_code == 0
+  }
+}
+
+// An execution the server reported.
+fn bash_of(execution: protocol::BashExecution) Bash {
+  mut output = strings::TrimRight(execution.Output, "\r\n")
+  if execution.TimedOut {
+    output = with_notice(output, "[timed out]")
+  }
+  if execution.Truncated {
+    output = with_notice(output, "[output truncated]")
+  }
+  if output == "" and execution.ErrorMessage != "" {
+    output = execution.ErrorMessage
+  }
+  let exited = not unsafe::is_nil(execution.ExitCode)
+  Bash{
+    id: execution.ID,
+    command: execution.Command,
+    status: execution.Status,
+    exit_code: match exited {
+      true => execution.ExitCode.*,
+      false => 0,
+    },
+    has_exit_code: exited,
+    timed_out: execution.TimedOut,
+    exclude: execution.ExcludeFromContext,
+    output: output,
+  }
+}
+
+private fn with_notice(output: Str, notice: Str) Str {
+  match output == "" {
+    true => notice,
+    false => "{output}\n{notice}",
+  }
+}
+
+// The version 1 bash boundary record the server persists.
+private struct BashDetails {
+  version: Int,
+  command: Str,
+  status: Str,
+  exitCode: Int?,
+  timedOut: Bool,
+  errorMessage: Str,
+}
+
+// A persisted bash boundary: its details record the run, and its text is
+// what the model read, "[bash command: <command>]" with any nonzero exit
+// code, then the output and its notices on later lines.
+fn bash_boundary(
+  id: Str,
+  kind: Str,
+  source: Str,
+  content: [protocol::TranscriptContent],
+  raw: json::RawMessage,
+) Bash? {
+  let details = &mut BashDetails{
+    version: 0,
+    command: "",
+    status: "",
+    exitCode: Maybe::new<Int>(),
+    timedOut: false,
+    errorMessage: "",
+  }
+  let readable = kind == "bash" and raw.size() > 0 and json::Unmarshal(raw, details).is_ok() and details.version == 1 and strings::TrimSpace(details.command) != ""
+  match readable {
+    false => Maybe::new<Bash>(),
+    true => {
+      // A boundary in the conversation leads with its model-facing source
+      // line.
+      let framing = match source == "" {
+        true => "[{kind}]",
+        false => "[{kind} from {source}]",
+      }
+      let text = &mut strings::Builder{}
+      mut first = true
+      for block in content {
+        match unsafe::cast<protocol::TextContent>(block.Payload) {
+          value => {
+            if not first and value.Text == framing {
+              let _ = text.WriteString(value.Text)
+            }
+          },
+          _ => (),
+        }
+        first = false
+      }
+      let exit = details.exitCode
+      let heading = match exit.or(0) != 0 {
+        true => "[bash command: {details.command}] (exit code: {exit.or(0)})",
+        false => "[bash command: {details.command}]",
+      }
+      let written = text.String()
+      mut output = match strings::HasPrefix(written, heading) {
+        true => strings::TrimPrefix(strings::TrimPrefix(written, heading), "\n"),
+        false => "",
+      }
+      if details.errorMessage != "" {
+        let failure = "[{details.status}: {details.errorMessage}]"
+        output = strings::TrimSuffix(strings::TrimSuffix(output, failure), "\n")
+        if output == "" {
+          output = details.errorMessage
+        }
+      }
+      Maybe::new(
+        Bash{
+          id: id,
+          command: details.command,
+          status: details.status,
+          exit_code: exit.or(0),
+          has_exit_code: exit.is_some(),
+          timed_out: details.timedOut,
+          exclude: false,
+          output: output,
+        },
+      )
+    },
+  }
+}
+
+// A message another session sent to this one.
+struct Peer {
+  // The boundary's ID, which a message keeps from creation.
+  message_id: Str,
+  sender_session_id: Str,
+  // The sender's name when it had one.
+  sender_name: Str,
+  // The message as the sender wrote it, in Markdown.
+  text: Str,
+}
+
+// A message with the given fields, and the rest empty.
+fn peer(message_id: Str?, sender_session_id: Str?, sender_name: Str?, text: Str?) Peer {
+  Peer{
+    message_id: message_id.or(""),
+    sender_session_id: sender_session_id.or(""),
+    sender_name: sender_name.or(""),
+    text: text.or(""),
+  }
+}
+
+impl Peer {
+  // The sender as a row names it: its name, or its ID when it has none.
+  fn sender() Str {
+    match self.sender_name == "" {
+      true => self.sender_session_id,
+      false => self.sender_name,
+    }
+  }
+}
+
+private struct PeerDetails {
+  version: Int,
+  messageId: Str,
+  senderSessionId: Str,
+  senderName: Str,
+  text: Str,
+}
+
+// A peer message boundary, from its details. A boundary of another kind, or
+// whose details this client doesn't read, has no row. The details repeat
+// the boundary's identity, which must agree.
+fn peer_boundary(id: Str, kind: Str, source: Str, raw: json::RawMessage) Peer? {
+  let details = &mut PeerDetails{
+    version: 0,
+    messageId: "",
+    senderSessionId: "",
+    senderName: "",
+    text: "",
+  }
+  let readable = kind == peer_message_boundary_kind and id != "" and raw.size() > 0 and json::Unmarshal(raw, details).is_ok() and details.version == 1 and details.messageId == id and details.senderSessionId == source and peer_session_id.MatchString(details.senderSessionId) and strings::TrimSpace(details.text) != ""
+  match readable {
+    false => Maybe::new<Peer>(),
+    true => {
+      Maybe::new(
+        Peer{
+          message_id: id,
+          sender_session_id: details.senderSessionId,
+          sender_name: strings::TrimSpace(details.senderName),
+          text: details.text,
+        },
+      )
+    },
+  }
+}
+
+// The subscribed resources an MCP server said changed.
+struct ResourceUpdate {
+  // The boundary's ID, which the update keeps while later changes fold into
+  // it.
+  boundary_id: Str,
+  server: Str,
+  // The changed resources, each once.
+  uris: [Str],
+  // The further resources that changed beyond uris.
+  more: Int,
+}
+
+// An update with the given fields, and the rest empty.
+fn resource_update(boundary_id: Str?, server: Str?, uris: [Str]?, more: Int?) ResourceUpdate {
+  ResourceUpdate{
+    boundary_id: boundary_id.or(""),
+    server: server.or(""),
+    uris: uris.or([]),
+    more: more.or(0),
+  }
+}
+
+impl ResourceUpdate {
+  // How many resources changed.
+  fn count() Int {
+    self.uris.size() + self.more
+  }
+}
+
+// An MCP resource update boundary, from its details. A boundary of another
+// kind, or whose details this client doesn't read, has no row. The details
+// name the boundary's source, which must agree.
+fn resource_update_boundary(id: Str, kind: Str, source: Str, raw: json::RawMessage) ResourceUpdate? {
+  let details = &mut protocol::MCPResourceUpdatedDetails{}
+  let readable = kind == protocol::MCPResourceUpdatedBoundaryKind and id != "" and raw.size() > 0 and json::Unmarshal(raw, details).is_ok() and details.Validate(source).is_ok()
+  match readable {
+    false => Maybe::new<ResourceUpdate>(),
+    true => {
+      Maybe::new(
+        ResourceUpdate{
+          boundary_id: id,
+          server: details.Server,
+          uris: details.URIs,
+          more: details.More,
+        },
+      )
+    },
+  }
+}
+
+// A visible message or outcome exchanged with a subagent.
+struct SubagentBoundary {
+  id: Str,
+  kind: Str,
+  sender: Str,
+  text: Str,
+  in_reply_to: Str,
+  outcomes: [SubagentOutcome],
+}
+
+// An exchange with the given fields, and the rest empty.
+fn subagent_exchange(
+  id: Str?,
+  kind: Str?,
+  sender: Str?,
+  text: Str?,
+  in_reply_to: Str?,
+  outcomes: [SubagentOutcome]?,
+) SubagentBoundary {
+  SubagentBoundary{
+    id: id.or(""),
+    kind: kind.or(""),
+    sender: sender.or(""),
+    text: text.or(""),
+    in_reply_to: in_reply_to.or(""),
+    outcomes: outcomes.or([]),
+  }
+}
+
+// One compact completed-task fact.
+struct SubagentOutcome {
+  kind: Str,
+  agent: Str,
+  state: Str,
+  summary: Str,
+  error: Str,
+}
+
+// An outcome with the given fields, and the rest empty.
+fn subagent_outcome(kind: Str?, agent: Str?, state: Str?, summary: Str?, error: Str?) SubagentOutcome {
+  SubagentOutcome{
+    kind: kind.or(""),
+    agent: agent.or(""),
+    state: state.or(""),
+    summary: summary.or(""),
+    error: error.or(""),
+  }
+}
+
+private struct MessageDetails {
+  version: Int,
+  messageId: Str,
+  sender: Str,
+  text: Str,
+  inReplyTo: Str,
+}
+
+private struct InboxDetails {
+  version: Int,
+  kind: Str,
+  from: Str,
+  message: Str,
+  failure: Str,
+}
+
+private struct ResultItem {
+  agent: Str,
+  state: Str,
+  summary: Str,
+  error: Str,
+}
+
+private struct ResultDetails {
+  version: Int,
+  items: [ResultItem],
+}
+
+// The current exchange records and their legacy predecessors. fallback is
+// the boundary's model-facing body without its source line.
+fn subagent_boundary(id: Str, kind: Str, source: Str, fallback: Str, raw: json::RawMessage) SubagentBoundary? {
+  let fallback = strings::TrimSpace(fallback)
+  match kind {
+    _ => {
+      match {
+        kind == subagent_message_boundary_kind => subagent_message(id, source, fallback, raw),
+        kind == subagent_inbox_boundary_kind => subagent_inbox(id, source, fallback, raw),
+        kind == subagent_result_boundary_kind or kind == subagent_request_result_boundary_kind => {
+          subagent_results(id, kind, fallback, raw)
+        },
+        _ => Maybe::new<SubagentBoundary>(),
+      }
+    },
+  }
+}
+
+private fn subagent_message(id: Str, source: Str, fallback: Str, raw: json::RawMessage) SubagentBoundary? {
+  let details = &mut MessageDetails{
+    version: 0,
+    messageId: "",
+    sender: "",
+    text: "",
+    inReplyTo: "",
+  }
+  let unreadable = raw.size() > 0 and (json::Unmarshal(raw, details).is_err() or details.version != 1 or details.messageId != "" and details.messageId != id)
+  let text = match strings::TrimSpace(details.text) {
+    "" => fallback,
+    text => text,
+  }
+  let sender = match strings::TrimSpace(details.sender) {
+    "" => strings::TrimSpace(source),
+    sender => sender,
+  }
+  match id == "" or unreadable or text == "" or sender == "" {
+    true => Maybe::new<SubagentBoundary>(),
+    false => {
+      Maybe::new(
+        subagent_exchange(
+          id: id,
+          kind: "message",
+          sender: sender,
+          text: text,
+          in_reply_to: strings::TrimSpace(details.inReplyTo),
+        ),
+      )
+    },
+  }
+}
+
+private fn subagent_inbox(id: Str, source: Str, fallback: Str, raw: json::RawMessage) SubagentBoundary? {
+  let details = &mut InboxDetails{
+    version: 0,
+    kind: "",
+    from: "",
+    message: "",
+    failure: "",
+  }
+  let decoded = id != "" and raw.size() > 0 and json::Unmarshal(raw, details).is_ok() and details.version == 1
+  let readable = decoded and (details.kind == "request" or details.kind == "reply")
+  let failure = strings::TrimSpace(details.failure)
+  let text = match strings::TrimSpace(details.message) {
+    "" => fallback,
+    text => text,
+  }
+  let sender = match strings::TrimSpace(details.from) {
+    "" => strings::TrimSpace(source),
+    sender => sender,
+  }
+  match {
+    (not readable) or text == "" and failure == "" => Maybe::new<SubagentBoundary>(),
+    details.kind == "reply" and failure != "" => {
+      let state = match failure == "request expired" {
+        true => "expired",
+        false => "failed",
+      }
+      Maybe::new(
+        subagent_exchange(
+          id: id,
+          kind: "request_result",
+          outcomes: [
+            subagent_outcome(kind: "request", agent: sender, state: state, error: failure),
+          ],
+        ),
+      )
+    },
+    _ => Maybe::new(subagent_exchange(id: id, kind: details.kind, sender: sender, text: text)),
+  }
+}
+
+private fn subagent_results(id: Str, kind: Str, fallback: Str, raw: json::RawMessage) SubagentBoundary? {
+  let details = &mut ResultDetails{version: 0, items: []}
+  let readable = id != "" and raw.size() > 0 and json::Unmarshal(raw, details).is_ok() and details.version == 2 and details.items.size() > 0
+  let request = kind == subagent_request_result_boundary_kind
+  let outcome_kind = match request {
+    true => "request",
+    false => "task",
+  }
+  let outcomes = &mut List::new<SubagentOutcome>()
+  mut whole = readable
+  for item in details.items {
+    if strings::TrimSpace(item.agent) == "" or strings::TrimSpace(item.state) == "" {
+      whole = false
+    }
+    outcomes.push(
+      subagent_outcome(
+        kind: outcome_kind,
+        agent: strings::TrimSpace(item.agent),
+        state: strings::TrimSpace(item.state),
+        summary: strings::TrimSpace(item.summary),
+        error: strings::TrimSpace(item.error),
+      ),
+    )
+  }
+  match whole {
+    false => Maybe::new<SubagentBoundary>(),
+    true => {
+      let legacy = legacy_outcome_text(fallback, outcome_kind, outcomes.*)
+      let filled = &mut List::new<SubagentOutcome>()
+      mut index = 0
+      for outcome in outcomes.* {
+        mut current = outcome
+        if current.summary == "" and current.error == "" and index < legacy.size() {
+          let found = legacy.at(index).expect("a legacy outcome")
+          current.summary = found.summary
+          current.error = found.error
+        }
+        filled.push(current)
+        index =+ 1
+      }
+      let projected_kind = match request {
+        true => "request_result",
+        false => "result",
+      }
+      Maybe::new(subagent_exchange(id: id, kind: projected_kind, outcomes: filled.*))
+    },
+  }
+}
+
+private struct LegacyOutcome {
+  summary: Str,
+  error: Str,
+}
+
+// The summaries and errors an exchange's legacy text gives its outcomes, in
+// order, or none when the text doesn't name each of them.
+private fn legacy_outcome_text(text: Str, kind: Str, outcomes: [SubagentOutcome]) [LegacyOutcome] {
+  let lines = strings::Split(text, "\n")
+  let starts = &mut List::new<Int>()
+  mut next = 0
+  mut all_found = true
+  for outcome in outcomes {
+    mut found = false
+    while all_found and (not found) and next < lines.size() {
+      let candidate = lines.at(next).or("")
+      next =+ 1
+      let matches = match kind == "request" {
+        true => {
+          strings::HasPrefix(candidate, "Subagent {outcome.agent} replied to request ") and strings::HasSuffix(candidate, " with state {outcome.state}.")
+        },
+        false => candidate == "Subagent {outcome.agent} finished with state {outcome.state}.",
+      }
+      if matches {
+        starts.push(next - 1)
+        found = true
+      }
+    }
+    if not found {
+      all_found = false
+    }
+  }
+  let result = &mut List::new<LegacyOutcome>()
+  if all_found {
+    mut index = 0
+    while index < starts.size() {
+      let start = starts.at(index).or(0)
+      let end = starts.at(index + 1).or(lines.size())
+      let body_lines = lines.slice(start + 1, end).expect("an outcome's lines").to_list()
+      mut body = strings::TrimSpace(strings::Join(body_lines, "\n"))
+      mut item = LegacyOutcome{summary: "", error: ""}
+      let marker = strings::LastIndex(body, "\nError: ")
+      if marker >= 0 {
+        item.error = strings::TrimSpace(body.slice(marker + "\nError: ".size(), body.size()).or(""))
+        body = strings::TrimSpace(body.slice(0, marker).or(""))
+      } else if strings::HasPrefix(body, "Error: ") {
+        item.error = strings::TrimSpace(strings::TrimPrefix(body, "Error: "))
+        body = ""
+      }
+      if strings::HasPrefix(body, "Result: ") {
+        item.summary = strings::TrimSpace(strings::TrimPrefix(body, "Result: "))
+      }
+      result.push(item)
+      index =+ 1
+    }
+  }
+  result.*
+}

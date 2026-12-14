@@ -1,13 +1,11 @@
-use ard/unsafe
-
 use go:api
 use go:context
 use go:errors
 use go:io
 use kit/command_line/local_kit
 use kit/command_line/servers
-use go:kit/ffi/sessionbridge
 use kit/tui/login as provider_login
+use kit/tui/session_errors
 use go:strconv
 use go:text/tabwriter
 use go:time
@@ -160,19 +158,22 @@ private fn logout(
 
 // Whether the server said what failure is about doesn't exist.
 private fn not_found(failure: Error) Bool {
-  let server = sessionbridge::ServerFailure(failure)
-  match unsafe::is_nil(server) {
-    true => false,
-    false => server.Code == api::ErrorNotFound,
+  match session_errors::server_failure(failure) {
+    server => server.Code == api::ErrorNotFound,
+    _ => false,
   }
 }
 
 // A server's refusal reported by its message alone.
 private fn login_error(failure: Error) Error {
-  let server = sessionbridge::ServerFailure(failure)
-  match unsafe::is_nil(server) or server.Message == "" {
-    true => failure,
-    false => Error::new(server.Message),
+  match session_errors::server_failure(failure) {
+    server => {
+      match server.Message == "" {
+        true => failure,
+        false => Error::new(server.Message),
+      }
+    },
+    _ => failure,
   }
 }
 

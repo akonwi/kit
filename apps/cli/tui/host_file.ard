@@ -4,9 +4,9 @@ use go:api
 use go:api/contract as protocol
 use go:context
 use go:errors
-use go:kit/ffi/sessionbridge
 use kit/tui/file_download
 use kit/tui/pixels
+use kit/tui/session_errors
 use kit/tui/tool_presentation
 use go:path/filepath
 use go:strings
@@ -257,11 +257,7 @@ private fn problem(title: Str, detail: Str) Problem {
 
 // The workspace error failure is or wraps, as errors.As finds it.
 private fn workspace_error(failure: Error) (&mut protocol::WorkspaceError)? {
-  let found = sessionbridge::WorkspaceFailure(failure)
-  match unsafe::is_nil(found) {
-    true => Maybe::new<&mut protocol::WorkspaceError>(),
-    false => Maybe::new(found),
-  }
+  session_errors::workspace_failure(failure)
 }
 
 // What a failed host file read shows, or an empty title for a failure that a

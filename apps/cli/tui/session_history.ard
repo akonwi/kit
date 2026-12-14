@@ -1,0 +1,178 @@
+use ard/unsafe
+
+use go:api
+use go:api/contract as protocol
+use go:context
+use go:strconv
+use go:strings
+
+// What a session's composer recalls: the prompts and shell commands sent
+// in it earlier.
+
+let history_page_limit = 100
+
+let history_max_pages = 5
+
+// One prompt the user sent in a session.
+struct HistoryEntry {
+  id: Str,
+  text: Str,
+}
+
+// Reads one page of a session's messages.
+type MessagePager = fn(context::Context, protocol::MessagePageQuery) protocol::MessagePage!Error
+
+// The session's recent prompts, newest first, without blank prompts or
+// repeats of a newer one. It reads up to five pages of user messages.
+fn message_history(ctx: context::Context, session: &mut api::Session) [HistoryEntry]!Error {
+  message_history_with(
+    ctx,
+    fn(context: context::Context, query: protocol::MessagePageQuery) protocol::MessagePage!Error {
+      session.MessagePage(context, query)
+    },
+  )
+}
+
+// message_history, reading pages from pager.
+fn message_history_with(ctx: context::Context, pager: MessagePager) [HistoryEntry]!Error {
+  let read = &mut List::new<protocol::TranscriptMessage>()
+  mut before = Uint64::from(0)
+  mut pages = 0
+  while pages < history_max_pages {
+    pages =+ 1
+    let page = try pager(
+      ctx,
+      protocol::MessagePageQuery{
+        Limit: history_page_limit,
+        Roles: ["user"],
+        Before: before,
+      },
+    )
+    for persisted in page.Messages {
+      read.push(persisted)
+    }
+    if (not page.HasMore) or page.NextCursor == "" {
+      break
+    }
+    match strconv::ParseUint(page.NextCursor, 10, 64) {
+      ok(cursor) => {
+        if cursor == Uint64::from(0) or cursor == before {
+          break
+        }
+        before = cursor
+      },
+      err => break,
+    }
+  }
+  Result::ok(history_entries(read.*))
+}
+
+private fn history_entries(messages: [protocol::TranscriptMessage]) [HistoryEntry] {
+  let entries = &mut List::new<HistoryEntry>()
+  mut recalled: [Str: Bool] = [:]
+  let seen = &mut recalled
+  for persisted in messages {
+    let text = strings::TrimSpace(user_text(persisted))
+    if persisted.Role == "user" and text != "" and (not seen.has(text)) {
+      seen.set(text, true)
+      entries.push(HistoryEntry{id: persisted.ID, text: text})
+    }
+  }
+  entries.*
+}
+
+// The recalled text of a user message: its text blocks and a prompt
+// command's invocation, in content order. Submitting a recalled invocation
+// runs the command again with its current template.
+private fn user_text(persisted: protocol::TranscriptMessage) Str {
+  let parts = &mut List::new<Str>()
+  for block in persisted.Content {
+    match unsafe::cast<protocol::TextContent>(block.Payload) {
+      value => {
+        if value.Text != "" {
+          parts.push(value.Text)
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::PromptCommandContent>(block.Payload) {
+      value => parts.push(value.InvocationText()),
+      _ => (),
+    }
+  }
+  strings::Join(parts.*, "\n")
+}
+
+// One command run earlier in a session.
+struct BashHistoryItem {
+  id: Str,
+  command: Str,
+  // The run kept its result out of the model's context.
+  exclude: Bool,
+}
+
+// One newest-first page of a session's command history.
+struct BashHistoryPage {
+  items: [BashHistoryItem],
+  // Older commands remain; before is the cursor for them.
+  more: Bool,
+  before: Int64,
+}
+
+// Reads a page of a session's commands before a cursor, up to a limit.
+type BashHistorian = fn(context::Context, Uint64, Int) protocol::BashHistoryPage!Error
+
+// Up to limit commands run in the session before the cursor before, newest
+// first; a zero cursor starts at the newest. Blank commands are skipped.
+fn bash_history(ctx: context::Context, session: &mut api::Session, before: Int64, limit: Int) BashHistoryPage!Error {
+  bash_history_with(
+    ctx,
+    fn(context: context::Context, cursor: Uint64, size: Int) protocol::BashHistoryPage!Error {
+      session.BashHistory(context, cursor, size)
+    },
+    before,
+    limit,
+  )
+}
+
+// bash_history, reading the page from history.
+fn bash_history_with(ctx: context::Context, history: BashHistorian, before: Int64, limit: Int) BashHistoryPage!Error {
+  let cursor = match before > Int64::from(0) {
+    true => Uint64::fit(before),
+    false => Uint64::from(0),
+  }
+  let page = try history(ctx, cursor, limit)
+  let items = &mut List::new<BashHistoryItem>()
+  for entry in page.Entries {
+    let command = strings::TrimSpace(entry.Command)
+    if command != "" {
+      items.push(
+        BashHistoryItem{
+          id: entry.ID,
+          command: command,
+          exclude: entry.ExcludeFromContext,
+        },
+      )
+    }
+  }
+  mut more = false
+  mut older = Int64::from(0)
+  if page.HasMore and page.NextCursor != "" {
+    match strconv::ParseUint(page.NextCursor, 10, 63) {
+      ok(next) => {
+        if next > Uint64::from(0) and next != cursor {
+          more = true
+          older = Int64::fit(next)
+        }
+      },
+      err => (),
+    }
+  }
+  Result::ok(
+    BashHistoryPage{
+      items: items.*,
+      more: more,
+      before: older,
+    },
+  )
+}

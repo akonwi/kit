@@ -13,7 +13,6 @@ use go:github.com/akonwi/kit/internal/delimited
 use go:github.com/akonwi/kit/internal/highlight
 use go:github.com/akonwi/kit/internal/markdown as parser
 use kit/cancellation
-use go:kit/ffi/sessionbridge
 use kit/tui/after_commit
 use kit/tui/annotations
 use kit/tui/code
@@ -25,6 +24,7 @@ use kit/tui/host_file
 use kit/tui/layout
 use kit/tui/markdown
 use kit/tui/selection_menu
+use kit/tui/session_annotations
 use kit/tui/theme
 use kit/tui/workspace
 use go:path
@@ -225,7 +225,7 @@ struct Props {
   video_action: fn(Bool)?,
   // The session's annotations, and what saves them; without it, lines can't
   // be annotated.
-  annotations: [sessionbridge::Annotation],
+  annotations: [session_annotations::Annotation],
   annotate: annotations::Service?,
   remove_annotation: fn(Uint64),
   // Hands the keyboard back once the note editor or find closes.
@@ -618,7 +618,7 @@ private enum ItemKind {
 private struct Item {
   kind: ItemKind,
   number: Int,
-  note: sessionbridge::Annotation?,
+  note: session_annotations::Annotation?,
 }
 
 private struct Lines {
@@ -1209,8 +1209,8 @@ impl Pane {
           let list = self.blocks
           mut key = "block:{index}"
           for note in self.notes() {
-            if note.StartLine == self.reveal_line and key.starts_with("block:") {
-              key = "note:{note.ID}"
+            if note.start_line == self.reveal_line and key.starts_with("block:") {
+              key = "note:{note.id}"
             }
           }
           let _ = after_commit::once(context, fn() {
@@ -1304,7 +1304,7 @@ impl Pane {
     mut empty: [Int: Bool] = [:]
     let holding = &mut empty
     for note in notes {
-      let index = self.block_of(note.EndLine)
+      let index = self.block_of(note.end_line)
       placed.push(index)
       holding.set(index, true)
     }
@@ -1318,7 +1318,7 @@ impl Pane {
       _ => -1,
     }
     let made = &mut List::new<Item>()
-    let none = Maybe::new<sessionbridge::Annotation>()
+    let none = Maybe::new<session_annotations::Annotation>()
     for block, index in self.preview_blocks() {
       made.push(
         Item{
@@ -1330,7 +1330,7 @@ impl Pane {
       if holding.has(index) {
         for note, at in notes {
           if placed.at(at).or(-1) == index {
-            match note.ID == edited {
+            match note.id == edited {
               true => {
                 made.push(
                   Item{
@@ -1370,7 +1370,7 @@ impl Pane {
   private fn followed(index: Int) Bool {
     mut found = false
     for note in self.notes() {
-      found = found or self.block_of(note.EndLine) == index
+      found = found or self.block_of(note.end_line) == index
     }
     match self.editing.current {
       open => found or self.block_of(open.end) == index,
@@ -1457,7 +1457,7 @@ impl Pane {
     }
     mut annotated = false
     for note in self.notes() {
-      annotated = annotated or block.StartLine > 0 and note.StartLine <= block.EndLine and note.EndLine >= block.StartLine
+      annotated = annotated or block.StartLine > 0 and note.start_line <= block.EndLine and note.end_line >= block.StartLine
     }
     let picked = match {
       self.drag_block >= 0 => self.block_lines(self.drag_block, self.hovered_block),
@@ -1660,7 +1660,7 @@ impl Pane {
       ItemKind::line => "{item.number}",
       ItemKind::block => "block:{item.number}",
       ItemKind::record => self.row_keys.at(item.number).or("row:{item.number}"),
-      ItemKind::note => "note:{item.note.or(sessionbridge::Annotation{}).ID}",
+      ItemKind::note => "note:{item.note.or(session_annotations::annotation()).id}",
       ItemKind::editor => "editor",
     }
   }
@@ -1825,7 +1825,7 @@ impl Pane {
                     Item{
                       kind: ItemKind::editor,
                       number: 0,
-                      note: Maybe::new<sessionbridge::Annotation>(),
+                      note: Maybe::new<session_annotations::Annotation>(),
                     },
                   ),
                 ) == key
@@ -1975,7 +1975,7 @@ impl Pane {
   }
 
   // The annotations shown on the file as loaded.
-  private fn notes() [sessionbridge::Annotation] {
+  private fn notes() [session_annotations::Annotation] {
     match self.read {
       file => {
         match self.props.tab.kind == workspace::Kind::host_file {
@@ -1999,8 +1999,16 @@ impl Pane {
   // on the session's server (ADR 0087), a workspace file's by its workspace.
   private fn anchor(file: file_download::File, start: Int, end: Int) protocol::AnnotationAnchor {
     match self.props.tab.kind == workspace::Kind::host_file {
-      true => sessionbridge::HostFileAnchor(file.path, file.revision, start, end),
-      false => sessionbridge::FileAnchor(file.workspace.WorkspaceID, file.path, file.revision, start, end),
+      true => session_annotations::host_file_anchor(file.path, file.revision, start, end),
+      false => {
+        session_annotations::file_anchor(
+          file.workspace.WorkspaceID,
+          file.path,
+          file.revision,
+          start,
+          end,
+        )
+      },
     }
   }
 
@@ -2025,7 +2033,7 @@ impl Pane {
     mut empty: [Int: Bool] = [:]
     let ends = &mut empty
     for note in notes {
-      ends.set(note.EndLine, true)
+      ends.set(note.end_line, true)
     }
     let editing = self.editing.current
     let edited = match editing {
@@ -2033,7 +2041,7 @@ impl Pane {
       _ => Uint64::from(0),
     }
     let made = &mut List::new<Item>()
-    let none = Maybe::new<sessionbridge::Annotation>()
+    let none = Maybe::new<session_annotations::Annotation>()
     for number in 1..self.rows.size() {
       made.push(
         Item{
@@ -2044,8 +2052,8 @@ impl Pane {
       )
       if ends.has(number) {
         for note in notes {
-          if note.EndLine == number {
-            match note.ID == edited {
+          if note.end_line == number {
+            match note.id == edited {
               true => {
                 made.push(
                   Item{
@@ -2087,10 +2095,10 @@ impl Pane {
     made.*
   }
 
-  private fn lists(notes: [sessionbridge::Annotation], id: Uint64) Bool {
+  private fn lists(notes: [session_annotations::Annotation], id: Uint64) Bool {
     mut found = false
     for note in notes {
-      found = found or note.ID == id and note.ID != Uint64::from(0)
+      found = found or note.id == id and note.id != Uint64::from(0)
     }
     found
   }
@@ -2227,7 +2235,7 @@ impl Pane {
     }
     mut annotated = false
     for note in self.notes() {
-      annotated = annotated or number >= note.StartLine and number <= note.EndLine
+      annotated = annotated or number >= note.start_line and number <= note.end_line
     }
     let range = self.picked()
     let current = number == self.cursor
@@ -2270,14 +2278,14 @@ impl Pane {
     }
   }
 
-  private fn mut note_view(note: sessionbridge::Annotation) cui::View {
+  private fn mut note_view(note: session_annotations::Annotation) cui::View {
     let remove = self.props.remove_annotation
     annotations::note_row(
       self.props.themes,
       note,
       self.note_indent(),
       fn() {
-        remove(note.ID)
+        remove(note.id)
       },
       fn() {
         self.begin_edit(note)
@@ -2298,7 +2306,7 @@ impl Pane {
     )
   }
 
-  private fn mut begin_edit(note: sessionbridge::Annotation) {
+  private fn mut begin_edit(note: session_annotations::Annotation) {
     if (not self.editing.is_open()) and self.can_annotate() {
       match self.context {
         context => {
@@ -2871,7 +2879,7 @@ impl Pane {
     mut empty: [Int: Bool] = [:]
     let holding = &mut empty
     for note in notes {
-      let position = self.note_position(note.EndLine)
+      let position = self.note_position(note.end_line)
       placed.push(position)
       holding.set(position, true)
     }
@@ -2885,7 +2893,7 @@ impl Pane {
       _ => -2,
     }
     let made = &mut List::new<Item>()
-    let none = Maybe::new<sessionbridge::Annotation>()
+    let none = Maybe::new<session_annotations::Annotation>()
     mut position = -1
     while position <= self.order.size() {
       if position >= 0 and position < self.order.size() {
@@ -2900,7 +2908,7 @@ impl Pane {
       if holding.has(position) {
         for note, at in notes {
           if placed.at(at).or(-2) == position {
-            match note.ID == edited {
+            match note.id == edited {
               true => {
                 made.push(
                   Item{
@@ -3299,7 +3307,7 @@ impl Pane {
     let lines = table.Lines(row)
     mut annotated = false
     for note in self.notes() {
-      annotated = annotated or note.StartLine <= lines.End and note.EndLine >= lines.Start
+      annotated = annotated or note.start_line <= lines.End and note.end_line >= lines.Start
     }
     let current = position == self.hovered_row
     let selected = self.is_selected(position)
@@ -3603,8 +3611,8 @@ impl Pane {
         true => {
           mut key = "row:{self.note_position(line)}"
           for note in self.notes() {
-            if note.StartLine == line and key.starts_with("row:") {
-              key = "note:{note.ID}"
+            if note.start_line == line and key.starts_with("row:") {
+              key = "note:{note.id}"
             }
           }
           self.reveal_key(self.table_list, key)

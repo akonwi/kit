@@ -1,0 +1,269 @@
+use ard/unsafe
+
+use go:api
+use go:api/contract as protocol
+use go:context
+use go:unicode/utf8
+
+// The terminal client's projection of a session's annotations: what their
+// chips, inline notes, and gutter markers need.
+
+// A live annotation. kind is "file" for a workspace-file range, "host" for a
+// range of a file on the session's server outside its workspace, whose path
+// is absolute, or "diff" for a side of a diff observation.
+struct Annotation {
+  id: Uint64,
+  kind: Str,
+  // A file annotation's workspace; a host file's annotation has none.
+  workspace_id: Str,
+  // A diff annotation's observation, and side its "old" or "new" side.
+  // target_kind is "working_tree", "commit", or "branch".
+  target_id: Str,
+  target_revision: Str,
+  target_kind: Str,
+  side: Str,
+  path: Str,
+  file_revision: Str,
+  start_line: Int,
+  end_line: Int,
+  // The note, bounded like a snapshot's body preview; preview is the start
+  // of the annotated source.
+  body: Str,
+  preview: Str,
+  stale: Bool,
+  stale_reason: Str,
+  validation_deferred: Bool,
+}
+
+// An annotation with the given fields, and the rest empty.
+fn annotation(
+  id: Uint64?,
+  kind: Str?,
+  workspace_id: Str?,
+  target_id: Str?,
+  target_revision: Str?,
+  target_kind: Str?,
+  side: Str?,
+  path: Str?,
+  file_revision: Str?,
+  start_line: Int?,
+  end_line: Int?,
+  body: Str?,
+  preview: Str?,
+  stale: Bool?,
+  stale_reason: Str?,
+  validation_deferred: Bool?,
+) Annotation {
+  Annotation{
+    id: id.or(Uint64::from(0)),
+    kind: kind.or(""),
+    workspace_id: workspace_id.or(""),
+    target_id: target_id.or(""),
+    target_revision: target_revision.or(""),
+    target_kind: target_kind.or(""),
+    side: side.or(""),
+    path: path.or(""),
+    file_revision: file_revision.or(""),
+    start_line: start_line.or(0),
+    end_line: end_line.or(0),
+    body: body.or(""),
+    preview: preview.or(""),
+    stale: stale.or(false),
+    stale_reason: stale_reason.or(""),
+    validation_deferred: validation_deferred.or(false),
+  }
+}
+
+// A snapshot's live annotations.
+fn summaries(source: [protocol::AnnotationSummary]) [Annotation] {
+  let result = &mut List::new<Annotation>()
+  for summary in source {
+    result.push(summary_annotation(summary))
+  }
+  result.*
+}
+
+private fn summary_annotation(summary: protocol::AnnotationSummary) Annotation {
+  mut projected = anchored(summary.Anchor, summary.DiffTarget)
+  projected.id = summary.ID
+  projected.body = summary.BodyPreview
+  projected.preview = summary.Preview
+  projected.stale = summary.Stale
+  projected.stale_reason = summary.StaleReason
+  projected.validation_deferred = summary.ValidationDeferred
+  projected
+}
+
+// A full annotation, as created and updated events carry it, its body and
+// preview bounded as a snapshot would.
+fn record(full: protocol::Annotation) Annotation {
+  mut projected = anchored(full.Anchor, full.DiffTarget)
+  projected.id = full.ID
+  projected.body = bounded(full.Body)
+  projected.preview = bounded(full.Preview.Text)
+  projected.stale = full.Stale
+  projected.stale_reason = full.StaleReason
+  projected.validation_deferred = full.ValidationDeferred
+  projected
+}
+
+private fn anchored(anchor: protocol::AnnotationAnchor, target: &mut protocol::PinnedDiffTarget) Annotation {
+  match {
+    not unsafe::is_nil(anchor.WorkspaceFile) => {
+      let file = anchor.WorkspaceFile
+      annotation(
+        kind: "file",
+        workspace_id: file.WorkspaceID,
+        path: file.Path,
+        file_revision: file.FileRevision,
+        start_line: file.StartLine,
+        end_line: file.EndLine,
+      )
+    },
+    not unsafe::is_nil(anchor.HostFile) => {
+      let file = anchor.HostFile
+      annotation(
+        kind: "host",
+        path: file.Path,
+        file_revision: file.FileRevision,
+        start_line: file.StartLine,
+        end_line: file.EndLine,
+      )
+    },
+    not unsafe::is_nil(anchor.WorkingTreeDiff) => {
+      let diff = anchor.WorkingTreeDiff
+      let kind: Str = match unsafe::is_nil(target) {
+        true => protocol::DiffTargetWorkingTree,
+        false => target.Kind,
+      }
+      annotation(
+        kind: "diff",
+        target_id: diff.TargetID,
+        target_revision: diff.TargetRevision,
+        target_kind: kind,
+        side: diff.Side,
+        path: diff.Path,
+        file_revision: diff.FileRevision,
+        start_line: diff.StartLine,
+        end_line: diff.EndLine,
+      )
+    },
+    _ => annotation(),
+  }
+}
+
+// The annotations a sent message carries, with their whole notes and frozen
+// source.
+fn submitted(source: [protocol::SubmittedAnnotation]) [Annotation] {
+  let result = &mut List::new<Annotation>()
+  for sent in source {
+    mut projected = anchored(sent.Anchor, sent.DiffTarget)
+    projected.id = sent.OriginalAnnotationID
+    projected.body = sent.Body
+    projected.preview = sent.Preview.Text
+    result.push(projected)
+  }
+  result.*
+}
+
+// value cut to the summary bound without splitting a character.
+fn bounded(value: Str) Str {
+  let bound = protocol::MaxAnnotationSummaryTextBytes
+  match value.size() <= bound {
+    true => value,
+    false => {
+      mut cut = value.slice(0, bound).or("")
+      while cut.size() > 0 {
+        if utf8::ValidString(cut) {
+          break
+        }
+        cut = cut.slice(0, cut.size() - 1).or("")
+      }
+      cut
+    },
+  }
+}
+
+// Anchors an annotation to lines of a workspace file revision.
+fn file_anchor(workspace_id: Str, path: Str, file_revision: Str, start_line: Int, end_line: Int) protocol::AnnotationAnchor {
+  protocol::AnnotationAnchor{
+    Kind: protocol::AnnotationAnchorWorkspaceFile,
+    WorkspaceFile: &mut protocol::WorkspaceFileAnnotationAnchor{
+      WorkspaceID: workspace_id,
+      Path: path,
+      FileRevision: file_revision,
+      StartLine: start_line,
+      EndLine: end_line,
+    },
+  }
+}
+
+// Anchors an annotation to lines of a revision of a file on the session's
+// server outside its workspace, by its cleaned absolute path.
+fn host_file_anchor(path: Str, file_revision: Str, start_line: Int, end_line: Int) protocol::AnnotationAnchor {
+  protocol::AnnotationAnchor{
+    Kind: protocol::AnnotationAnchorHostFile,
+    HostFile: &mut protocol::HostFileAnnotationAnchor{
+      Path: path,
+      FileRevision: file_revision,
+      StartLine: start_line,
+      EndLine: end_line,
+    },
+  }
+}
+
+// Anchors an annotation to lines of one side of a diff observation.
+fn diff_anchor(
+  target_id: Str,
+  target_revision: Str,
+  path: Str,
+  file_revision: Str,
+  side: Str,
+  start_line: Int,
+  end_line: Int,
+) protocol::AnnotationAnchor {
+  protocol::AnnotationAnchor{
+    Kind: protocol::AnnotationAnchorWorkingTreeDiff,
+    WorkingTreeDiff: &mut protocol::WorkingTreeDiffAnnotationAnchor{
+      TargetID: target_id,
+      TargetRevision: target_revision,
+      Path: path,
+      FileRevision: file_revision,
+      Side: side,
+      StartLine: start_line,
+      EndLine: end_line,
+    },
+  }
+}
+
+// Why reading an annotation's body fails when it was deleted or sent.
+let annotation_gone = "annotation no longer exists"
+
+// An annotation's full body, which snapshots bound, read by listing the
+// session's annotations until it is found.
+fn annotation_body(ctx: context::Context, session: &mut api::Session, id: Uint64) Str!Error {
+  mut cursor = ""
+  mut found = Maybe::new<Str!Error>()
+  while found.is_none() {
+    match session.ListAnnotations(
+      ctx,
+      protocol::ListAnnotationsInput{Cursor: cursor, PageSize: protocol::MaxAnnotationPageSize},
+    ) {
+      ok(page) => {
+        for entry in page.Entries {
+          if found.is_none() and entry.ID == id {
+            found = Maybe::new(Result::ok(entry.Body))
+          }
+        }
+        if found.is_none() {
+          match page.NextCursor == "" {
+            true => { found = Maybe::new(Result::err(Error::new(annotation_gone))) },
+            false => { cursor = page.NextCursor },
+          }
+        }
+      },
+      err(failure) => { found = Maybe::new(Result::err(failure)) },
+    }
+  }
+  found.expect("an outcome")
+}

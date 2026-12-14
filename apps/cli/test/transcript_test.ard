@@ -1,44 +1,40 @@
 use ard/testing
 
 use go:api/contract as protocol
-use go:kit/ffi/sessionbridge
+use kit/tui/session_events
 use kit/tui/transcript
 use go:strings
 
 // Numbers events 1, 2, 3, … in order, as one server stream would.
-fn sequenced(events: [sessionbridge::Event]) [sessionbridge::Event] {
-  let numbered = &mut List::new<sessionbridge::Event>()
+fn sequenced(events: [session_events::Event]) [session_events::Event] {
+  let numbered = &mut List::new<session_events::Event>()
   mut next: Int64 = 1
   for event in events {
     mut event = event
     let copy = &mut event
-    copy.Sequence = next
+    copy.sequence = next
     numbered.push(copy.*)
     next =+ 1
   }
   numbered.*
 }
 
-fn event(kind: Str) sessionbridge::Event {
-  sessionbridge::Event{Kind: kind, TurnID: "turn-1"}
+fn event(kind: Str) session_events::Event {
+  session_events::event(kind: kind, turn_id: "turn-1")
 }
 
-fn text_delta(delta: Str) sessionbridge::Event {
-  sessionbridge::Event{
-    Kind: "assistant.text.delta",
-    TurnID: "turn-1",
-    MessageID: "assistant-1",
-    ContentIndex: 0,
-    Delta: delta,
-  }
+fn text_delta(delta: Str) session_events::Event {
+  session_events::event(
+    kind: "assistant.text.delta",
+    turn_id: "turn-1",
+    message_id: "assistant-1",
+    content_index: 0,
+    delta: delta,
+  )
 }
 
-fn assistant_started() sessionbridge::Event {
-  sessionbridge::Event{
-    Kind: "assistant.started",
-    TurnID: "turn-1",
-    MessageID: "assistant-1",
-  }
+fn assistant_started() session_events::Event {
+  session_events::event(kind: "assistant.started", turn_id: "turn-1", message_id: "assistant-1")
 }
 
 fn describe(messages: [transcript::Message]) Str {
@@ -67,20 +63,16 @@ test fn a_streamed_reply_replaces_the_submitted_prompt_and_settles() Void!Str {
   let stream = sequenced(
     [
       event("turn.started"),
-      sessionbridge::Event{
-        Kind: "user.message.added",
-        TurnID: "turn-1",
-        Text: "hi",
-      },
+      session_events::event(kind: "user.message.added", turn_id: "turn-1", text: "hi"),
       assistant_started(),
       text_delta("Hel"),
       text_delta("lo"),
-      sessionbridge::Event{
-        Kind: "assistant.completed",
-        TurnID: "turn-1",
-        MessageID: "assistant-1",
-        Text: "Hello!",
-      },
+      session_events::event(
+        kind: "assistant.completed",
+        turn_id: "turn-1",
+        message_id: "assistant-1",
+        text: "Hello!",
+      ),
       event("turn.completed"),
     ],
   )
@@ -105,18 +97,14 @@ test fn a_watched_turn_from_another_client_shows_its_prompt_and_thinking() Void!
   let batch = sequenced(
     [
       event("turn.started"),
-      sessionbridge::Event{
-        Kind: "user.message.added",
-        TurnID: "turn-1",
-        Text: "commit",
-      },
-      sessionbridge::Event{
-        Kind: "assistant.thinking.delta",
-        TurnID: "turn-1",
-        MessageID: "assistant-1",
-        ContentIndex: 0,
-        Delta: "Reviewing changes\nCreating the commit",
-      },
+      session_events::event(kind: "user.message.added", turn_id: "turn-1", text: "commit"),
+      session_events::event(
+        kind: "assistant.thinking.delta",
+        turn_id: "turn-1",
+        message_id: "assistant-1",
+        content_index: 0,
+        delta: "Reviewing changes\nCreating the commit",
+      ),
     ],
   )
   let _ = live.apply(batch)
@@ -132,12 +120,12 @@ test fn a_watched_turn_from_another_client_shows_its_prompt_and_thinking() Void!
 
 test fn a_plugin_message_starts_its_turn_in_place_of_a_prompt() Void!Str {
   let live = &mut transcript::live()
-  mut plugin = sessionbridge::Event{
-    Kind: "plugin.message.added",
-    TurnID: "turn-1",
-    PluginID: "autoresearch",
-    Text: "Continue the experiment loop.",
-  }
+  mut plugin = session_events::event(
+    kind: "plugin.message.added",
+    turn_id: "turn-1",
+    plugin_id: "autoresearch",
+    text: "Continue the experiment loop.",
+  )
   let _ = live.apply(sequenced([event("turn.started"), plugin]))
   try testing::assert(
     describe(live.messages) == "[plugin live-plugin:turn-1 Continue the experiment loop.]",
@@ -150,7 +138,7 @@ test fn a_plugin_message_starts_its_turn_in_place_of_a_prompt() Void!Str {
   try testing::assert(live.activity == "Working…", "the turn shows activity")
   // A replayed copy from a reconnected stream adds no second row.
   let replayed = &mut plugin
-  replayed.Sequence = 3
+  replayed.sequence = 3
   let _ = live.apply([replayed.*])
   testing::assert(live.messages.size() == 1, "one row per turn")
 }
@@ -184,18 +172,10 @@ test fn watched_batches_reconcile_the_user_of_a_queued_successor() Void!Str {
     sequenced(
       [
         event("turn.started"),
-        sessionbridge::Event{
-          Kind: "user.message.added",
-          TurnID: "turn-1",
-          Text: "first",
-        },
+        session_events::event(kind: "user.message.added", turn_id: "turn-1", text: "first"),
         event("turn.completed"),
-        sessionbridge::Event{Kind: "turn.started", TurnID: "turn-2"},
-        sessionbridge::Event{
-          Kind: "user.message.added",
-          TurnID: "turn-2",
-          Text: "next",
-        },
+        session_events::event(kind: "turn.started", turn_id: "turn-2"),
+        session_events::event(kind: "user.message.added", turn_id: "turn-2", text: "next"),
       ],
     ),
   )
@@ -211,15 +191,7 @@ test fn active_turn_blocks_snapshots_after_the_user_event_claims_the_prompt() Vo
   live.submit("hi", [])
   try testing::assert(live.blocks_snapshot_replacement(), "new local prompt blocks stale snapshots")
   let _ = live.apply(
-    sequenced(
-      [
-        sessionbridge::Event{
-          Kind: "user.message.added",
-          TurnID: "turn-1",
-          Text: "hi",
-        },
-      ],
-    ),
+    sequenced([session_events::event(kind: "user.message.added", turn_id: "turn-1", text: "hi")]),
   )
   testing::assert(
     live.blocks_snapshot_replacement(),
@@ -240,15 +212,7 @@ test fn a_submitted_prompt_keeps_its_attachments_when_the_server_confirms_it() V
     ],
   )
   let _ = live.apply(
-    sequenced(
-      [
-        sessionbridge::Event{
-          Kind: "user.message.added",
-          TurnID: "turn-1",
-          Text: "look",
-        },
-      ],
-    ),
+    sequenced([session_events::event(kind: "user.message.added", turn_id: "turn-1", text: "look")]),
   )
   let user = live.messages.at(0).expect("user")
   testing::assert(
@@ -267,14 +231,14 @@ test fn replayed_events_are_ignored() Void!Str {
 }
 
 // Places events on one server stream from `start`.
-fn on_stream(stream_id: Str, start: Int, events: [sessionbridge::Event]) [sessionbridge::Event] {
-  let placed = &mut List::new<sessionbridge::Event>()
+fn on_stream(stream_id: Str, start: Int, events: [session_events::Event]) [session_events::Event] {
+  let placed = &mut List::new<session_events::Event>()
   mut next = Int64::from(start)
   for event in events {
     mut event = event
     let copy = &mut event
-    copy.StreamID = stream_id
-    copy.Sequence = next
+    copy.stream_id = stream_id
+    copy.sequence = next
     placed.push(copy.*)
     next =+ 1
   }
@@ -304,13 +268,13 @@ test fn a_replacement_stream_continues_the_live_turn_and_ignores_the_replaced_on
 
 test fn streamed_thinking_shows_its_latest_line_as_activity() Void!Str {
   let live = &mut transcript::live()
-  let thinking = sessionbridge::Event{
-    Kind: "assistant.thinking.delta",
-    TurnID: "turn-1",
-    MessageID: "assistant-1",
-    ContentIndex: 0,
-    Delta: "Reading files\nPlanning the change\n",
-  }
+  let thinking = session_events::event(
+    kind: "assistant.thinking.delta",
+    turn_id: "turn-1",
+    message_id: "assistant-1",
+    content_index: 0,
+    delta: "Reading files\nPlanning the change\n",
+  )
   let follow = live.apply(sequenced([thinking]))
   try testing::assert(follow, "thinking asks a pinned view to follow")
   try testing::assert(live.activity == "Planning the change", live.activity)
@@ -325,25 +289,25 @@ test fn tools_attach_to_their_turn_and_unrun_plans_settle_at_run_end() Void!Str 
   let _ = live.apply(
     sequenced(
       [
-        sessionbridge::Event{
-          Kind: "tool.planned",
-          TurnID: "turn-1",
-          ToolCallID: "call-1",
-          ToolName: "read",
-        },
-        sessionbridge::Event{
-          Kind: "tool.planned",
-          TurnID: "turn-1",
-          ToolCallID: "call-2",
-          ToolName: "bash",
-        },
-        sessionbridge::Event{
-          Kind: "tool.completed",
-          TurnID: "turn-1",
-          ToolCallID: "call-1",
-          ToolName: "read",
-          Content: [sessionbridge::Content{Kind: "text", Text: "file body"}],
-        },
+        session_events::event(
+          kind: "tool.planned",
+          turn_id: "turn-1",
+          tool_call_id: "call-1",
+          tool_name: "read",
+        ),
+        session_events::event(
+          kind: "tool.planned",
+          turn_id: "turn-1",
+          tool_call_id: "call-2",
+          tool_name: "bash",
+        ),
+        session_events::event(
+          kind: "tool.completed",
+          turn_id: "turn-1",
+          tool_call_id: "call-1",
+          tool_name: "read",
+          content: [session_events::content_block(kind: "text", text: "file body")],
+        ),
         event("turn.completed"),
       ],
     ),
@@ -366,14 +330,14 @@ test fn tools_attach_to_their_turn_and_unrun_plans_settle_at_run_end() Void!Str 
   )
 }
 
-fn output(text: Str) sessionbridge::Event {
-  sessionbridge::Event{
-    Kind: "tool.output.delta",
-    TurnID: "turn-1",
-    ToolCallID: "call-1",
-    ToolName: "bash",
-    Content: [sessionbridge::Content{Kind: "text", Text: text}],
-  }
+fn output(text: Str) session_events::Event {
+  session_events::event(
+    kind: "tool.output.delta",
+    turn_id: "turn-1",
+    tool_call_id: "call-1",
+    tool_name: "bash",
+    content: [session_events::content_block(kind: "text", text: text)],
+  )
 }
 
 test fn a_running_tool_streams_its_output_until_the_result_replaces_it() Void!Str {
@@ -381,13 +345,13 @@ test fn a_running_tool_streams_its_output_until_the_result_replaces_it() Void!St
   let _ = live.apply(
     sequenced(
       [
-        sessionbridge::Event{
-          Kind: "tool.started",
-          TurnID: "turn-1",
-          ToolCallID: "call-1",
-          ToolName: "bash",
-          Arguments: "{{\"command\":\"make\"}}",
-        },
+        session_events::event(
+          kind: "tool.started",
+          turn_id: "turn-1",
+          tool_call_id: "call-1",
+          tool_name: "bash",
+          arguments: "{{\"command\":\"make\"}}",
+        ),
         output("building\n"),
         output("linking\n"),
       ],
@@ -398,16 +362,16 @@ test fn a_running_tool_streams_its_output_until_the_result_replaces_it() Void!St
   try testing::assert(running.tool_state == transcript::ToolState::running, "still running")
   let _ = live.apply(
     [
-      sessionbridge::Event{
-        Kind: "tool.completed",
-        Sequence: 4,
-        TurnID: "turn-1",
-        ToolCallID: "call-1",
-        ToolName: "bash",
-        Content: [sessionbridge::Content{Kind: "text", Text: "built"}],
-        ContentTruncated: true,
-        DetailsOmitted: true,
-      },
+      session_events::event(
+        kind: "tool.completed",
+        sequence: Int64::from(4),
+        turn_id: "turn-1",
+        tool_call_id: "call-1",
+        tool_name: "bash",
+        content: [session_events::content_block(kind: "text", text: "built")],
+        content_truncated: true,
+        details_omitted: true,
+      ),
     ],
   )
   let done = live.messages.at(1).expect("bash")

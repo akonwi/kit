@@ -6,12 +6,12 @@ use cooper/cui
 use cooper/event
 use cooper/testing as headless
 use cooper/ui
-use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/file_download
 use kit/tui/file_pane
 use kit/tui/host_file
 use kit/tui/pixels
+use kit/tui/session_annotations
 use kit/tui/theme
 use kit/tui/workspace
 use go:strings
@@ -162,7 +162,7 @@ fn annotated(
   width: Int,
   height: Int,
   content: Str,
-  notes: [sessionbridge::Annotation],
+  notes: [session_annotations::Annotation],
   calls: &mut Calls,
   full_body: Str,
 ) Shown {
@@ -176,7 +176,7 @@ fn annotated_file(
   height: Int,
   file_path: Str,
   content: Str,
-  notes: [sessionbridge::Annotation],
+  notes: [session_annotations::Annotation],
   calls: &mut Calls,
   full_body: Str,
 ) Shown {
@@ -197,7 +197,7 @@ fn annotated_tab(
   height: Int,
   tab: workspace::Tab,
   content: Str,
-  notes: [sessionbridge::Annotation],
+  notes: [session_annotations::Annotation],
   calls: &mut Calls,
   full_body: Str,
 ) Shown {
@@ -287,17 +287,17 @@ fn calls() &mut Calls {
   }
 }
 
-fn note(id: Int, start: Int, end: Int, body: Str) sessionbridge::Annotation {
-  sessionbridge::Annotation{
-    ID: Uint64::fit(id),
-    Kind: "file",
-    WorkspaceID: "workspace_a",
-    Path: "notes.txt",
-    FileRevision: "rev-1",
-    StartLine: start,
-    EndLine: end,
-    Body: body,
-  }
+fn note(id: Int, start: Int, end: Int, body: Str) session_annotations::Annotation {
+  session_annotations::annotation(
+    id: Uint64::fit(id),
+    kind: "file",
+    workspace_id: "workspace_a",
+    path: "notes.txt",
+    file_revision: "rev-1",
+    start_line: start,
+    end_line: end,
+    body: body,
+  )
 }
 
 fn typed(terminal: headless::TestApp, text: Str) {
@@ -861,9 +861,9 @@ test fn markdown_past_the_parser_budget_shows_its_source() Void!Str {
 }
 
 // A note on PLAN.md's lines `start` to `end`.
-fn plan_note(id: Int, start: Int, end: Int, body: Str) sessionbridge::Annotation {
+fn plan_note(id: Int, start: Int, end: Int, body: Str) session_annotations::Annotation {
   let made = &mut note(id, start, end, body)
-  made.Path = "PLAN.md"
+  made.path = "PLAN.md"
   made.*
 }
 
@@ -1548,17 +1548,17 @@ test fn a_frozen_column_stays_as_the_rest_scroll_sideways() Void!Str {
 }
 
 // A note on orders.csv at rev-1.
-fn table_note(id: Int, start: Int, end: Int, body: Str) sessionbridge::Annotation {
-  sessionbridge::Annotation{
-    ID: Uint64::fit(id),
-    Kind: "file",
-    WorkspaceID: "workspace_a",
-    Path: "orders.csv",
-    FileRevision: "rev-1",
-    StartLine: start,
-    EndLine: end,
-    Body: body,
-  }
+fn table_note(id: Int, start: Int, end: Int, body: Str) session_annotations::Annotation {
+  session_annotations::annotation(
+    id: Uint64::fit(id),
+    kind: "file",
+    workspace_id: "workspace_a",
+    path: "orders.csv",
+    file_revision: "rev-1",
+    start_line: start,
+    end_line: end,
+    body: body,
+  )
 }
 
 test fn notes_sit_under_their_rows_and_past_the_last() Void!Str {
@@ -1643,7 +1643,7 @@ fn annotated_host(
   height: Int,
   file_path: Str,
   content: Str,
-  notes: [sessionbridge::Annotation],
+  notes: [session_annotations::Annotation],
   calls: &mut Calls,
 ) Shown {
   let terminal = headless::new(width, height)
@@ -1697,22 +1697,22 @@ fn annotated_host(
   Shown{terminal: terminal, renderer: renderer}
 }
 
-fn host_note(id: Int, start: Int, end: Int, body: Str) sessionbridge::Annotation {
-  sessionbridge::Annotation{
-    ID: Uint64::fit(id),
-    Kind: "host",
-    Path: "/srv/notes.txt",
-    FileRevision: "hostfile-1",
-    StartLine: start,
-    EndLine: end,
-    Body: body,
-  }
+fn host_note(id: Int, start: Int, end: Int, body: Str) session_annotations::Annotation {
+  session_annotations::annotation(
+    id: Uint64::fit(id),
+    kind: "host",
+    path: "/srv/notes.txt",
+    file_revision: "hostfile-1",
+    start_line: start,
+    end_line: end,
+    body: body,
+  )
 }
 
 test fn a_host_files_notes_sit_under_their_lines() Void!Str {
   let recorded = calls()
   let workspace_note = &mut note(5, 3, 3, "not this file")
-  workspace_note.Path = "/srv/notes.txt"
+  workspace_note.path = "/srv/notes.txt"
   let shown = annotated_host(
     40,
     8,

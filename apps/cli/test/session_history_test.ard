@@ -1,0 +1,213 @@
+use ard/testing
+
+use go:api/contract as protocol
+use go:context
+use go:errors
+use kit/tui/session_history
+use go:strings
+
+// The prompts and commands a session's composer recalls.
+
+fn user_message(id: Str, text: Str) protocol::TranscriptMessage {
+  protocol::TranscriptMessage{
+    ID: id,
+    Role: "user",
+    Content: [protocol::TextBlock(text)],
+  }
+}
+
+// The queries a scripted pager was asked, and its remaining pages.
+struct Pager {
+  pages: [protocol::MessagePage],
+  queries: [Str],
+}
+
+fn scripted(pager: &mut Pager) session_history::MessagePager {
+  fn(ctx: context::Context, query: protocol::MessagePageQuery) protocol::MessagePage!Error {
+    pager.queries.push(
+      "limit {query.Limit} roles {strings::Join(query.Roles, ",")} before {query.Before}",
+    )
+    let page = pager.pages.at(0).expect("a scripted page")
+    pager.pages = pager.pages.slice(1, pager.pages.size()).expect("the later pages").to_list()
+    Result::ok(page)
+  }
+}
+
+fn shown(entries: [session_history::HistoryEntry]) Str {
+  let shown = &mut List::new<Str>()
+  for entry in entries {
+    shown.push("{entry.id}:{entry.text}")
+  }
+  strings::Join(shown.*, " | ")
+}
+
+test fn the_newest_of_each_prompt_is_kept_and_blank_ones_skipped() Void!Str {
+  let pager = &mut Pager{
+    pages: [
+      protocol::MessagePage{
+        Messages: [
+          user_message("4", "  run the tests \n"),
+          user_message("3", "   "),
+          protocol::TranscriptMessage{
+            ID: "x",
+            Role: "assistant",
+            Content: [protocol::TextBlock("reply")],
+          },
+        ],
+        HasMore: true,
+        NextCursor: "3",
+      },
+      protocol::MessagePage{Messages: [user_message("2", "run the tests"), user_message("1", "first")]},
+    ],
+    queries: [],
+  }
+  let entries = try session_history::message_history_with(context::Background(), scripted(pager)) -> failure {
+    Result::err("{failure}")
+  }
+  try testing::assert(shown(entries) == "4:run the tests | 1:first", shown(entries))
+  let queries = strings::Join(pager.queries, "; ")
+  testing::assert(
+    queries == "limit 100 roles user before 0; limit 100 roles user before 3",
+    queries,
+  )
+}
+
+test fn at_most_five_pages_are_read() Void!Str {
+  let pages = &mut List::new<protocol::MessagePage>()
+  for page in 0..6 {
+    pages.push(
+      protocol::MessagePage{
+        Messages: [user_message("{page}", "prompt {page}")],
+        HasMore: true,
+        NextCursor: "{100 - page}",
+      },
+    )
+  }
+  let pager = &mut Pager{pages: pages.*, queries: []}
+  let entries = try session_history::message_history_with(context::Background(), scripted(pager)) -> failure {
+    Result::err("{failure}")
+  }
+  testing::assert(
+    pager.queries.size() == 5 and entries.size() == 5,
+    "{pager.queries.size()} queries, {entries.size()} entries",
+  )
+}
+
+test fn a_failed_page_is_reported() Void!Str {
+  let failure = Error::new("connection refused")
+  let got = session_history::message_history_with(
+    context::Background(),
+    fn(ctx: context::Context, query: protocol::MessagePageQuery) protocol::MessagePage!Error {
+      Result::err(failure)
+    },
+  )
+  match got {
+    ok(entries) => testing::fail("read {shown(entries)}"),
+    err(reported) => testing::assert(errors::Is(reported, failure), "{reported}"),
+  }
+}
+
+test fn prompt_command_invocations_are_recalled() Void!Str {
+  let command = protocol::TranscriptMessage{
+    ID: "2",
+    Role: "user",
+    Content: [
+      protocol::NewTranscriptContent(
+        protocol::PromptCommandContent{
+          Name: "claude-fix",
+          Arguments: "123 high",
+          Source: protocol::PromptCommandSourceClaudeProject,
+          Text: "Fix issue #123 at high priority.",
+        },
+      ),
+    ],
+  }
+  let pager = &mut Pager{
+    pages: [protocol::MessagePage{Messages: [command, user_message("1", "typed prompt")]}],
+    queries: [],
+  }
+  let entries = try session_history::message_history_with(context::Background(), scripted(pager)) -> failure {
+    Result::err("{failure}")
+  }
+  testing::assert(shown(entries) == "2:/claude-fix 123 high | 1:typed prompt", shown(entries))
+}
+
+// What a scripted historian was asked.
+struct Asked {
+  before: Uint64,
+  limit: Int,
+}
+
+fn historian(page: protocol::BashHistoryPage, asked: &mut Asked) session_history::BashHistorian {
+  fn(ctx: context::Context, before: Uint64, limit: Int) protocol::BashHistoryPage!Error {
+    asked.before = before
+    asked.limit = limit
+    Result::ok(page)
+  }
+}
+
+fn shown_page(page: session_history::BashHistoryPage) Str {
+  let items = &mut List::new<Str>()
+  for item in page.items {
+    items.push("{item.id}:{item.command}:{item.exclude}")
+  }
+  "{strings::Join(items.*, " ")} more {page.more} before {page.before}"
+}
+
+test fn commands_and_the_next_cursor_are_projected() Void!Str {
+  let asked = &mut Asked{before: Uint64::from(0), limit: 0}
+  let page = protocol::BashHistoryPage{
+    Entries: [
+      protocol::BashHistoryEntry{ID: "bash_3", Command: " git status "},
+      protocol::BashHistoryEntry{ID: "bash_2", Command: "  "},
+      protocol::BashHistoryEntry{
+        ID: "bash_1",
+        Command: "ls",
+        ExcludeFromContext: true,
+      },
+    ],
+    HasMore: true,
+    NextCursor: "7",
+  }
+  let got = try session_history::bash_history_with(
+    context::Background(),
+    historian(page, asked),
+    Int64::from(12),
+    10,
+  ) -> failure {
+    Result::err("{failure}")
+  }
+  testing::assert(
+    shown_page(got) == "bash_3:git status:false bash_1:ls:true more true before 7" and asked.before == Uint64::from(12) and asked.limit == 10,
+    "{shown_page(got)} (before {asked.before}, limit {asked.limit})",
+  )
+}
+
+test fn history_ends_without_a_usable_cursor() Void!Str {
+  for cursor in ["", "0", "x", "12"] {
+    let asked = &mut Asked{before: Uint64::from(0), limit: 0}
+    let page = protocol::BashHistoryPage{HasMore: true, NextCursor: cursor}
+    let got = try session_history::bash_history_with(
+      context::Background(),
+      historian(page, asked),
+      Int64::from(12),
+      100,
+    ) -> failure {
+      Result::err("{cursor}: {failure}")
+    }
+    try testing::assert((not got.more) and got.before == Int64::from(0), "{cursor}: {shown_page(got)}")
+  }
+  let failure = Error::new("connection refused")
+  let failed = session_history::bash_history_with(
+    context::Background(),
+    fn(ctx: context::Context, before: Uint64, limit: Int) protocol::BashHistoryPage!Error {
+      Result::err(failure)
+    },
+    Int64::from(0),
+    10,
+  )
+  match failed {
+    ok(page) => testing::fail("read {shown_page(page)}"),
+    err(reported) => testing::assert(errors::Is(reported, failure), "{reported}"),
+  }
+}
