@@ -1,0 +1,227 @@
+use ard/testing
+
+use go:bytes
+use go:context
+use go:io
+use kit/command_line/auth
+use go:kit/ffi/cli
+use go:kit/ffi/servertest
+use go:os
+use go:strings
+
+// `kit auth` as the user sees it: what each command writes and its exit
+// code, against a server running in the test for an isolated home.
+
+// The status of every provider before any is logged in.
+let logged_out_status = strings::Join(
+  [
+    "openai-codex  OpenAI Codex   not logged in\n",
+    "anthropic     Anthropic      not logged in\n",
+    "openai        OpenAI         not logged in\n",
+    "opencode      OpenCode Zen   not logged in\n",
+    "opencode-go   OpenCode Go    not logged in\n",
+    "google        Google Gemini  not logged in\n",
+  ],
+  "",
+)
+
+// What the server refuses to change while its environment supplies the
+// OpenAI Codex credential.
+let environment_refusal = "the server's credentials for OpenAI Codex come from its environment; change them there\n"
+
+// Runs `kit auth` with args, returning its exit code, stdout, and stderr.
+fn run(args: [Str]) (Int, Str, Str) {
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = auth::run(context::Background(), args, stdout, stderr)
+  (code, stdout.String(), stderr.String())
+}
+
+// Sets the environment variable name to value until the returned function
+// restores it.
+fn setenv(name: Str, value: Str) fn() {
+  let previous = os::LookupEnv(name)
+  let _ = os::Setenv(name, value)
+  fn() {
+    let _ = match previous {
+      set => os::Setenv(name, set),
+      _ => os::Unsetenv(name),
+    }
+  }
+}
+
+// A device login that shows instructions, when they name a page, and then
+// ends with outcome.
+fn device(instructions: cli::DeviceLoginInstructions, outcome: Void!Error) auth::DeviceLogin {
+  fn(_: context::Context, notify: fn(cli::DeviceLoginInstructions) Void!Error) Void!Error {
+    if not instructions.VerificationURI.is_empty() {
+      try notify(instructions)
+    }
+    outcome
+  }
+}
+
+test fn login_prints_where_to_enter_the_code_and_then_success() Void!Str {
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let login = device(
+    cli::DeviceLoginInstructions{VerificationURI: "https://example.test/device", UserCode: "ABCD-EFGH"},
+    Result::ok(()),
+  )
+  let code = auth::login(context::Background(), login, stdout, stderr)
+  testing::assert(
+    code == 0 and stdout.String() == "Open https://example.test/device\nEnter code: ABCD-EFGH\nWaiting for authorization…\nLogged in to OpenAI Codex.\n",
+    "login: exit {code}, stdout {stdout.String()}, stderr {stderr.String()}",
+  )
+}
+
+test fn login_stops_when_its_instructions_cannot_be_written() Void!Str {
+  let reader, writer = io::Pipe()
+  let _ = reader.CloseWithError(Error::new("write failed"))
+  let stderr = &mut bytes::Buffer{}
+  let login = device(
+    cli::DeviceLoginInstructions{VerificationURI: "https://example.test/device", UserCode: "CODE"},
+    Result::ok(()),
+  )
+  let code = auth::login(context::Background(), login, writer, stderr)
+  testing::assert(
+    code == 1 and stderr.String() == "kit: complete OpenAI Codex login: write failed\n",
+    "login: exit {code}, stderr {stderr.String()}",
+  )
+}
+
+test fn a_canceled_login_exits_130() Void!Str {
+  let ctx, cancel = context::WithCancel(context::Background())
+  cancel()
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let login = device(cli::DeviceLoginInstructions{}, Result::err(context::Canceled))
+  let code = auth::login(ctx, login, stdout, stderr)
+  testing::assert(
+    code == 130 and stdout.String() == "" and stderr.String() == "kit: complete OpenAI Codex login canceled\n",
+    "login: exit {code}, stdout {stdout.String()}, stderr {stderr.String()}",
+  )
+}
+
+test fn auth_logs_the_server_in_and_out() Void!Str {
+  let home = try os::MkdirTemp("", "kit-auth-") -> failure { Result::err("{failure}") }
+  defer os::RemoveAll(home)
+  let restore = setenv("KIT_HOME", home)
+  defer restore()
+  let server = try servertest::StartWithCodexLogins(home) -> failure { Result::err("start server: {failure}") }
+  defer server.Stop()
+
+  let before, before_status, before_stderr = run(["status"])
+  try testing::assert(
+    before == 0 and before_status == logged_out_status,
+    "status before login: exit {before}, stdout\n{before_status}stderr {before_stderr}",
+  )
+
+  server.Approve()
+  let login, login_stdout, login_stderr = run(["login", "openai-codex"])
+  try testing::assert(
+    login == 0 and login_stdout == "Open https://auth.openai.com/codex/device\nEnter code: ABCD-1234\nWaiting for authorization…\nLogged in to OpenAI Codex.\n",
+    "login: exit {login}, stdout {login_stdout}, stderr {login_stderr}",
+  )
+  let _, logged_in, _ = run(["status"])
+  try testing::assert(
+    logged_in == logged_out_status.replace("OpenAI Codex   not logged in", "OpenAI Codex   logged in"),
+    "status after login:\n{logged_in}",
+  )
+
+  let logout, logout_stdout, logout_stderr = run(["logout", "openai-codex"])
+  try testing::assert(
+    logout == 0 and logout_stdout == "Logged out of openai-codex.\n",
+    "logout: exit {logout}, stdout {logout_stdout}, stderr {logout_stderr}",
+  )
+  let _, logged_out, _ = run(["status"])
+  try testing::assert(logged_out == logged_out_status, "status after logout:\n{logged_out}")
+
+  let unknown, _, unknown_stderr = run(["logout", "nope"])
+  testing::assert(
+    unknown == 2 and unknown_stderr == "kit: unknown provider \"nope\"; list providers with `kit auth status`\n",
+    "logout nope: exit {unknown}, stderr {unknown_stderr}",
+  )
+}
+
+test fn a_failed_login_reports_the_servers_reason() Void!Str {
+  let home = try os::MkdirTemp("", "kit-auth-") -> failure { Result::err("{failure}") }
+  defer os::RemoveAll(home)
+  let restore = setenv("KIT_HOME", home)
+  defer restore()
+  let server = try servertest::StartWithCodexLogins(home) -> failure { Result::err("start server: {failure}") }
+  defer server.Stop()
+
+  server.Deny("device authorization was denied")
+  let code, _, stderr = run(["login", "openai-codex"])
+  testing::assert(
+    code == 1 and stderr == "kit: complete OpenAI Codex login: device authorization was denied\n",
+    "login: exit {code}, stderr {stderr}",
+  )
+}
+
+test fn environment_credentials_cannot_be_changed_from_the_cli() Void!Str {
+  let home = try os::MkdirTemp("", "kit-auth-") -> failure { Result::err("{failure}") }
+  defer os::RemoveAll(home)
+  let restore_home = setenv("KIT_HOME", home)
+  defer restore_home()
+  let restore_access = setenv("OPENAI_CODEX_ACCESS_TOKEN", "access")
+  defer restore_access()
+  let restore_account = setenv("OPENAI_CODEX_ACCOUNT_ID", "account")
+  defer restore_account()
+  let restore_refresh = setenv("OPENAI_CODEX_REFRESH_TOKEN", "")
+  defer restore_refresh()
+  let restore_id = setenv("OPENAI_CODEX_ID_TOKEN", "")
+  defer restore_id()
+  let restore_fedramp = setenv("OPENAI_CODEX_FEDRAMP", "")
+  defer restore_fedramp()
+  let restore_expiry = setenv("OPENAI_CODEX_EXPIRES_AT", "")
+  defer restore_expiry()
+  let server = try servertest::StartWithCodexLogins(home) -> failure { Result::err("start server: {failure}") }
+  defer server.Stop()
+
+  let status, status_stdout, _ = run(["status"])
+  try testing::assert(
+    status == 0 and strings::HasPrefix(
+      status_stdout,
+      "openai-codex  OpenAI Codex   logged in from the server's environment\n",
+    ),
+    "status: exit {status}\n{status_stdout}",
+  )
+  let login, _, login_stderr = run(["login", "openai-codex"])
+  try testing::assert(
+    login == 1 and login_stderr == "kit: complete OpenAI Codex login: {environment_refusal}",
+    "login: exit {login}, stderr {login_stderr}",
+  )
+  let logout, _, logout_stderr = run(["logout", "openai-codex"])
+  testing::assert(
+    logout == 1 and logout_stderr == "kit: log out of openai-codex: {environment_refusal}",
+    "logout: exit {logout}, stderr {logout_stderr}",
+  )
+}
+
+// Reading status never starts a server, which would replace one that is
+// serving sessions with an incompatible version.
+test fn auth_status_needs_a_running_server() Void!Str {
+  let home = try os::MkdirTemp("", "kit-auth-") -> failure { Result::err("{failure}") }
+  defer os::RemoveAll(home)
+  let restore = setenv("KIT_HOME", home)
+  defer restore()
+  let code, stdout, stderr = run(["status"])
+  testing::assert(
+    code == 1 and stdout == "" and stderr == "kit: server is not running; start it with `kit server start`\n",
+    "status: exit {code}, stdout {stdout}, stderr {stderr}",
+  )
+}
+
+test fn auth_without_a_known_command_prints_usage() Void!Str {
+  let cases: [[Str]] = [[], ["login"], ["login", "anthropic"], ["status", "extra"], ["logout"]]
+  for args in cases {
+    let code, stdout, stderr = run(args)
+    try testing::assert(
+      code == 2 and stdout == "" and stderr == "usage: kit auth <status|login openai-codex|logout PROVIDER>\n",
+      "kit auth {strings::Join(args, " ")}: exit {code}, stdout {stdout}, stderr {stderr}",
+    )
+  }
+  Result::ok(())
+}

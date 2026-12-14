@@ -44,3 +44,17 @@ func TestWorkspaceFailureFindsAWrappedWorkspaceError(t *testing.T) {
 		t.Fatalf("WorkspaceFailure() = %v for another failure", got)
 	}
 }
+
+func TestServerFailureFindsAWrappedServerError(t *testing.T) {
+	t.Parallel()
+
+	missing := &kit.ServerError{Code: kit.ErrorNotFound, Message: "provider not found"}
+	for _, err := range []error{missing, fmt.Errorf("log out: %w", missing), errors.Join(errors.New("other"), missing)} {
+		if got := ServerFailure(err); got != missing {
+			t.Fatalf("ServerFailure(%v) = %v, want the server error", err, got)
+		}
+	}
+	if got := ServerFailure(errors.New("connection refused")); got != nil {
+		t.Fatalf("ServerFailure() = %v for another failure", got)
+	}
+}

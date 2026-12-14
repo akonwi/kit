@@ -1,0 +1,199 @@
+use ard/unsafe
+
+use go:api
+use go:context
+use go:errors
+use go:io
+use go:kit/ffi/cli
+use go:kit/ffi/sessionbridge
+use go:strconv
+use go:text/tabwriter
+use go:time
+
+// `kit auth`: the provider logins it runs against this home's server, which
+// it starts when needed. The server runs each login and stores the
+// credential. `kit auth status` only reads, so it reports on a running
+// server and never starts or replaces one.
+
+// The provider `kit auth login` logs in to with a device code.
+let device_login_provider = "openai-codex"
+
+private fn write(writer: io::Writer, text: Str) {
+  let _ = io::WriteString(writer, text)
+}
+
+// Runs `kit auth` with args after `auth`: status, login, or logout.
+fn run(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+  let action = args.at(0).or("")
+  let argument = args.at(1).or("")
+  match {
+    action == "status" and args.size() == 1 => status(ctx, stdout, stderr),
+    action == "login" and args.size() == 2 and argument == device_login_provider => {
+      match cli::ConnectLocalServer(ctx) {
+        err(failure) => write_failure(ctx, stderr, "connect to server", failure),
+        ok(client) => {
+          let device = cli::NewDeviceLogin(client)
+          let code = login(
+            ctx,
+            fn(ctx: context::Context, notify: fn(cli::DeviceLoginInstructions) Void!Error) Void!Error {
+              device.Login(ctx, notify)
+            },
+            stdout,
+            stderr,
+          )
+          let _ = client.Close()
+          code
+        },
+      }
+    },
+    action == "logout" and args.size() == 2 => logout(ctx, argument, stdout, stderr),
+    _ => usage(stderr),
+  }
+}
+
+private fn status(ctx: context::Context, stdout: io::Writer, stderr: io::Writer) Int {
+  match cli::ConnectOwnServer(ctx) {
+    err(failure) => {
+      write(stderr, "kit: {failure}\n")
+      1
+    },
+    ok(connected) => {
+      let client, _ = connected
+      let code = list_providers(ctx, client, stdout, stderr)
+      let _ = client.Close()
+      code
+    },
+  }
+}
+
+private fn list_providers(
+  ctx: context::Context,
+  client: &mut api::Client,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  let list_context, cancel = context::WithTimeout(ctx, time::Second * 5)
+  let listed = client.Providers(list_context)
+  cancel()
+  match listed {
+    err(failure) => write_failure(ctx, stderr, "list providers", login_error(failure)),
+    ok(providers) => {
+      let table = tabwriter::NewWriter(stdout, 0, 4, 2, 32, 0)
+      for provider in providers {
+        let state = match {
+          provider.Configured and provider.Source == api::CredentialSourceEnvironment => {
+            "logged in from the server's environment"
+          },
+          provider.Configured => "logged in",
+          _ => "not logged in",
+        }
+        write(table, "{provider.ID}\t{provider.Name}\t{state}\n")
+      }
+      match table.Flush() {
+        err(failure) => write_failure(ctx, stderr, "write provider status", failure),
+        ok(_) => 0,
+      }
+    },
+  }
+}
+
+// A device login: it tells notify where to enter the code, then waits for
+// the user.
+type DeviceLogin = fn(context::Context, fn(cli::DeviceLoginInstructions) Void!Error) Void!Error
+
+// Logs in to OpenAI Codex with device, writing where to enter the code to
+// stdout.
+fn login(ctx: context::Context, device: DeviceLogin, stdout: io::Writer, stderr: io::Writer) Int {
+  let logged_in = device(ctx, fn(instructions: cli::DeviceLoginInstructions) Void!Error {
+    let text = "Open {instructions.VerificationURI}\nEnter code: {instructions.UserCode}\nWaiting for authorization…\n"
+    match io::WriteString(stdout, text) {
+      err(failure) => Result::err(failure),
+      ok(_) => Result::ok(()),
+    }
+  })
+  match logged_in {
+    err(failure) => write_failure(ctx, stderr, "complete OpenAI Codex login", failure),
+    ok(_) => {
+      write(stdout, "Logged in to OpenAI Codex.\n")
+      0
+    },
+  }
+}
+
+private fn logout(ctx: context::Context, provider_id: Str, stdout: io::Writer, stderr: io::Writer) Int {
+  match cli::ConnectLocalServer(ctx) {
+    err(failure) => write_failure(ctx, stderr, "connect to server", failure),
+    ok(client) => {
+      let logout_context, cancel = context::WithTimeout(ctx, time::Second * 5)
+      let logged_out = client.Logout(logout_context, provider_id)
+      cancel()
+      let _ = client.Close()
+      match logged_out {
+        ok(_) => {
+          write(stdout, "Logged out of {provider_id}.\n")
+          0
+        },
+        err(failure) => {
+          match not_found(failure) {
+            true => {
+              write(
+                stderr,
+                "kit: unknown provider {strconv::Quote(provider_id)}; list providers with `kit auth status`\n",
+              )
+              2
+            },
+            false => write_failure(ctx, stderr, "log out of " + provider_id, login_error(failure)),
+          }
+        },
+      }
+    },
+  }
+}
+
+// Whether the server said what failure is about doesn't exist.
+private fn not_found(failure: Error) Bool {
+  let server = sessionbridge::ServerFailure(failure)
+  match unsafe::is_nil(server) {
+    true => false,
+    false => server.Code == api::ErrorNotFound,
+  }
+}
+
+// A server's refusal reported by its message alone.
+private fn login_error(failure: Error) Error {
+  let server = sessionbridge::ServerFailure(failure)
+  match unsafe::is_nil(server) or server.Message == "" {
+    true => failure,
+    false => Error::new(server.Message),
+  }
+}
+
+// Reports that action failed and returns the exit code: 130 when it was
+// canceled, 1 otherwise.
+fn write_failure(ctx: context::Context, output: io::Writer, action: Str, failure: Error) Int {
+  let context_canceled, context_ended = match ctx.Err() {
+    err(reason) => (errors::Is(reason, context::Canceled), true),
+    ok(_) => (false, false),
+  }
+  let canceled = context_canceled or errors::Is(failure, context::Canceled)
+  let timed_out = context_ended or errors::Is(failure, context::DeadlineExceeded)
+  match {
+    canceled => {
+      write(output, "kit: {action} canceled\n")
+      130
+    },
+    timed_out => {
+      write(output, "kit: {action} timed out\n")
+      1
+    },
+    _ => {
+      write(output, "kit: {action}: {failure}\n")
+      1
+    },
+  }
+}
+
+private fn usage(output: io::Writer) Int {
+  write(output, "usage: kit auth <status|login openai-codex|logout PROVIDER>\n")
+  2
+}

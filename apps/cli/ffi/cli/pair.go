@@ -21,8 +21,8 @@ import (
 	"rsc.io/qr"
 )
 
-// connectOwnServer attaches to this home's running server without starting it.
-func connectOwnServer(ctx context.Context) (*kit.Client, apphome.Paths, error) {
+// ConnectOwnServer attaches to this home's running server without starting it.
+func ConnectOwnServer(ctx context.Context) (*kit.Client, apphome.Paths, error) {
 	paths, err := apphome.Resolve("")
 	if err != nil {
 		return nil, apphome.Paths{}, err
@@ -88,7 +88,7 @@ func runPair(ctx context.Context, server string, extraURLs []string, stdout, std
 	var paths apphome.Paths
 	switch {
 	case target.own():
-		client, paths, err = connectOwnServer(ctx)
+		client, paths, err = ConnectOwnServer(ctx)
 	case target.Home != "":
 		paths = apphome.FromHome(target.Home)
 		client, err = connectAttachTarget(ctx, target)
@@ -214,7 +214,7 @@ func renderQR(text string) (string, error) {
 // RunDevices runs `kit server devices` with args after `devices`: list, or
 // revoke and a device.
 func RunDevices(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	client, _, err := connectOwnServer(ctx)
+	client, _, err := ConnectOwnServer(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "kit: %v\n", err)
 		return 1

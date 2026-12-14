@@ -9,6 +9,7 @@ use go:github.com/akonwi/kit/internal/version
 use go:github.com/mattn/go-isatty as isatty
 use go:github.com/spf13/cobra
 use go:io
+use kit/command_line/auth
 use go:kit/ffi/cli
 use go:os
 use go:path/filepath
@@ -16,7 +17,8 @@ use go:strconv
 use go:strings
 
 // Kit's command line (ADR 0088): the Cobra command tree, built here, whose
-// commands run Go implementations in kit/ffi/cli. Cobra parses arguments and
+// commands run in Ard under command_line/ once ported and otherwise run Go
+// implementations in kit/ffi/cli. Cobra parses arguments and
 // flags and prints help and usage errors; `execute` maps the result to an
 // exit code.
 
@@ -1183,9 +1185,7 @@ fn default_runners(
     internal_server: fn(ctx: context::Context, args: [Str], stderr: io::Writer) Int {
       cli::RunInternalServer(ctx, args, stderr)
     },
-    auth: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
-      cli::RunAuth(ctx, args, stdout, stderr)
-    },
+    auth: auth::run,
     server: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
       cli::RunServer(ctx, args, stdout, stderr)
     },

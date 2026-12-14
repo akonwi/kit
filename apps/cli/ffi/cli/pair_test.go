@@ -5,21 +5,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	kit "github.com/akonwi/kit/api"
 	"github.com/akonwi/kit/internal/apphome"
-	"github.com/akonwi/kit/internal/daemonctl"
 	"github.com/akonwi/kit/internal/pairing"
 	"github.com/akonwi/kit/internal/providerlogin"
-	kitserver "github.com/akonwi/kit/internal/server"
 	"rsc.io/qr"
+
+	"github.com/akonwi/kit/apps/cli/ffi/servertest"
 )
 
 // startDaemon runs this home's server in process and stops it when the test
@@ -30,35 +27,19 @@ func startDaemon(t *testing.T, home string) { startDaemonWith(t, home, nil) }
 // flows, the real ones when nil, and stops it when the test ends.
 func startDaemonWith(t *testing.T, home string, flows *providerlogin.Flows) {
 	t.Helper()
-	paths := apphome.FromHome(home)
-	ctx, cancel := context.WithCancel(context.Background())
-	result := make(chan error, 1)
-	go func() {
-		result <- kitserver.Run(ctx, kitserver.RunOptions{Paths: paths, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), LoginFlows: flows})
-	}()
+	server, err := servertest.Start(home, flows)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
-		cancel()
-		select {
-		case <-result:
-		case <-time.After(5 * time.Second):
-			t.Error("daemon did not stop")
+		if err := server.Stop(); err != nil {
+			t.Error(err)
 		}
 	})
-	manager := daemonctl.NewManager(paths)
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if _, _, err := manager.Status(context.Background()); err == nil {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("daemon did not become ready")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
 }
 
 // runCLI runs the Go implementation of the command args name, for the
-// commands these tests run: auth, pair SERVER, and server with its pair
+// commands these tests run: pair SERVER, and server with its pair
 // --url and devices subcommands. It accepts only those shapes. Kit's
 // command tree parses command lines in Ard, and is tested against
 // testdata/command_cases.json.
@@ -67,8 +48,6 @@ func runCLI(args ...string) (int, string, string) {
 	ctx := context.Background()
 	var code int
 	switch {
-	case args[0] == "auth":
-		code = RunAuth(ctx, args[1:], &stdout, &stderr)
 	case args[0] == "pair" && len(args) == 2:
 		code = RunPair(ctx, args[1], nil, &stdout, &stderr)
 	case args[0] == "server" && len(args) > 1 && args[1] == "pair":

@@ -50,6 +50,10 @@ type serverBrowserLogin struct {
 // serverAPIKeyLogin saves API keys on the attached server.
 type serverAPIKeyLogin struct{ client *kit.Client }
 
+// NewDeviceLogin logs the server client is connected to in to OpenAI Codex
+// with a device code.
+func NewDeviceLogin(client *kit.Client) DeviceLogin { return serverDeviceLogin{client: client} }
+
 func (l serverDeviceLogin) Login(ctx context.Context, notify func(DeviceLoginInstructions) error) error {
 	login, err := l.client.StartProviderLogin(ctx, deviceLoginProvider, kit.LoginMethodDevice)
 	if err != nil {

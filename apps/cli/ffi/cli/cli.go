@@ -36,6 +36,16 @@ import (
 	"github.com/akonwi/kit/internal/version"
 )
 
+// ConnectLocalServer connects to this home's server, starting it as `kit`
+// does.
+func ConnectLocalServer(ctx context.Context) (*kit.Client, error) {
+	paths, err := apphome.Resolve("")
+	if err != nil {
+		return nil, err
+	}
+	return bootstrapLocalClient(ctx, paths)
+}
+
 func bootstrapLocalClient(ctx context.Context, paths apphome.Paths) (*kit.Client, error) {
 	client, err := bootstrapLocalClientWith(ctx,
 		func(startContext context.Context) error {

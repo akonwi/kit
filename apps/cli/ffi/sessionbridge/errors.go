@@ -38,3 +38,13 @@ func WorkspaceFailure(err error) *protocol.WorkspaceError {
 	}
 	return nil
 }
+
+// ServerFailure is the server error err is or wraps, through any wrapping
+// errors.As follows, or nil.
+func ServerFailure(err error) *kit.ServerError {
+	var failure *kit.ServerError
+	if errors.As(err, &failure) {
+		return failure
+	}
+	return nil
+}

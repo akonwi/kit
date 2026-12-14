@@ -4,8 +4,11 @@
 the process entry point: it applies build metadata, turns interrupt and
 termination signals into command cancellation and exit codes, and runs the
 interactive commands. `command_line.ard` builds the command tree with Cobra
-and runs the headless commands and the daemon role (`command_line::parse`)
-through their Go implementations in `ffi/cli`; for an interactive command
+and runs the headless commands and the daemon role (`command_line::parse`).
+Ported commands are implemented in Ard under `command_line/` (`kit auth` in
+`command_line/auth.ard`); the rest run their Go implementations in `ffi/cli`.
+Tests of commands that need a server run one in process for an isolated home
+with `ffi/servertest`. For an interactive command
 `ffi/cli` connects to the server and loads settings (`cli.OpenEnvironment`)
 and prepares the terminal client's options (`Environment.Prepare`), while
 `main.ard` runs the terminal apps in between: `kit sessions` runs the inline
