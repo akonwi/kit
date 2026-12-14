@@ -4,6 +4,43 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Kit for Mac</title>
     <item>
+      <title>Kit 0.31.0-beta.1</title>
+      <sparkle:version>1622.1</sparkle:version>
+      <sparkle:shortVersionString>0.31.0-beta.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <pubDate>Mon, 14 Dec 2026 17:42:47 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.31.0-beta.1
+
+- **Switch the Diff between Uncommitted and Branch.** The Diff header's target picker is now an **Uncommitted | Branch** toggle. **Branch** compares the current branch with its default base and is dimmed when there is none. A target neither names, such as one a note's chip opens, is shown by a label after the toggle. In a narrow tile, the header's counts make room for the toggle.
+- **Diff switches keep what you're reading.** Switching targets keeps the current diff on screen, dimmed, until the new one is ready, and a newer switch replaces a pending one. Going back to Uncommitted soon after showing a branch is immediate. A branch diff follows the branch to its new commits rather than falling back to uncommitted changes.
+- **One tab for a `~/` file.** A file on the session's server opened by a `~/` path opens the same tab as its absolute path, and its comment chips open that tab.
+- **VoiceOver reads a figure's marks**: done and ruled-out items, a comparison's yes and no, and the arrow in a change.
+
+## Compatibility
+
+Requires Apple Silicon and macOS 15 or newer. This beta includes Kit Server **0.75.0-rc.1**, a release candidate, and uses session protocol **53**, the same as Kit for Mac 0.30.0 and Kit 0.74.0, which it works with. Kit Server 0.75.0-rc.1 doesn't change the database.
+
+When it starts, the beta installs Kit Server 0.75.0-rc.1 in your Kit home to start at the next server restart (**Restart to update server**, or Settings › Servers). Until then the beta keeps using the server already running. Restarting stops work running there.
+
+Source commit: `da8f68dfce7e457e7033af7711d76266a10c05fd` · Build `1622.1`.
+
+## Install or upgrade
+
+With **Settings › Updates › Get beta updates** on, Kit for Mac 0.30.0 offers this beta. Or download `kit_macos-v0.31.0-beta.1_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications. The Homebrew cask stays on the stable release.
+
+If **Set up Kit** appears, it asks before restarting the local server onto the included version or replacing Homebrew's `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
+
+## Known issues
+
+- In the in-app browser, the **Copied** confirmation in the address field can end a few points away from the end of the address. This also affects 0.30.0.
+
+## Validation scope
+
+The full macOS test suite ran on this commit twice. The browser **Copied** confirmation test fails, as it does on 0.30.0. The scroller's widening knob test failed in both runs, and a repository status reconnect test and a browser agent ordering test each failed in one; all three pass when run alone. The signed app's notarization, Gatekeeper assessment and included Kit Server were checked before release. The beta wasn't tested against live compatible and incompatible servers or recovery from an incompatible one, for keeping settings, drafts and windows across the upgrade, for the Sparkle update from 0.30.0, or through the Set up Kit and Homebrew migration.]]></description>
+      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.31.0-beta.1/kit_macos-v0.31.0-beta.1_darwin_arm64.zip" length="53139021" type="application/octet-stream" sparkle:edSignature="g8daGjdMbbFIBAX6qRTm8/pgg0fFP1MJM12hKasp7/hhBG5uxAC0pjTXjpavZheJQWx4tWKl/zMJ0hizvAv3CQ=="></enclosure>
+    </item>
+    <item>
       <title>Kit 0.30.0</title>
       <sparkle:version>1574</sparkle:version>
       <sparkle:shortVersionString>0.30.0</sparkle:shortVersionString>
@@ -44,6 +81,6 @@ The signed app wasn't tested against live compatible and incompatible servers or
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: geUdcL4AyiAA253FVT+FOk5h2B8+VBJpYABJoQdrchjZCo11KeegkILGXKyVmnaER/p60GmpJQzo+6MdZYUcAA==
-length: 4879
+edSignature: l+VFSWACzCLvHDPU0GJ61MblAhIX22sTrN83T0dDPEHXnjO7GFSbWCk+DnJ/tXX+OYqzOIgR9lQ2oyXuAVCMDw==
+length: 8668
 -->
