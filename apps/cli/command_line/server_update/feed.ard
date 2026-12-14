@@ -1,0 +1,265 @@
+use go:bytes
+use go:context
+use go:encoding/json
+use go:errors
+use go:fmt
+use go:github.com/akonwi/kit/internal/selfupdate
+use go:io
+use go:net/http
+use go:regexp
+use go:time
+
+// The Kit Server feed, which lists the Kit Servers on offer to Kit homes,
+// and the choice of a home's update from it (ADR 0079).
+//
+// The feed is served from website/server.json:
+//
+//   {"servers": [
+//     {"version": "0.71.0", "tag": "v0.71.0", "protocol": 53,
+//      "channel": "stable", "sha256": "<64 lowercase hex digits>"}
+//   ]}
+//
+// The feed isn't signed. It only chooses among Kit Servers: an updater takes
+// the asset's location, digest and channel from GitHub and from the bundle's
+// signature, never from the feed alone.
+
+// Where Kit's server feed is published.
+let url = "https://akonwi.io/kit/server.json"
+
+// Bounds the feed a client reads.
+let max_bytes = 1048576
+
+// Offers a release.
+let channel_stable = "stable"
+
+// Offers a release candidate, to homes that take betas.
+let channel_beta = "beta"
+
+// Reports a feed that isn't a server feed.
+let err_malformed = Error::new("the Kit Server feed is malformed")
+
+// A Kit Server on offer.
+struct Item {
+  // The Kit Server's version, such as 0.71.0 or 0.71.0-rc.1.
+  version: selfupdate::Version,
+  // Its release's tag, "v" and its version.
+  tag: Str,
+  // The session protocol it speaks.
+  protocol: Int,
+  // channel_stable for a release and channel_beta for a release candidate.
+  channel: Str,
+  // The lowercase hex digest of its release asset.
+  sha256: Str,
+}
+
+// A server feed's valid items, in the feed's order.
+struct Feed {
+  items: [Item],
+}
+
+private struct WireFeed {
+  servers: [json::RawMessage]?,
+}
+
+// An item as listed. A field that is missing or null leaves it unset.
+private struct WireItem {
+  version: Str?,
+  tag: Str?,
+  protocol: Int?,
+  channel: Str?,
+  sha256: Str?,
+}
+
+// The error a Go formatting call made.
+private fn made(formatted: Void!Error) Error {
+  match formatted {
+    err(failure) => failure,
+    ok(_) => Error::new("unknown failure"),
+  }
+}
+
+private fn malformed(detail: Str) Error {
+  made(fmt::Errorf("%w: %s", err_malformed, detail))
+}
+
+// Reads a server feed. The document must be an object with a "servers"
+// array, or the feed is malformed. Items that don't validate, and every
+// item of a version listed more than once, are skipped. Fields the feed
+// adds later are ignored.
+fn parse(data: [Byte]) Feed!Error {
+  if data.size() > max_bytes {
+    try Result::err(malformed("it is larger than {max_bytes} bytes"))
+  }
+  let decoder = json::NewDecoder(bytes::NewReader(data))
+  let wire = &mut WireFeed{servers: Maybe::new<[json::RawMessage]>()}
+  try decoder.Decode(wire) -> failure { Result::err(malformed("{failure}")) }
+  let after = match decoder.Token() {
+    ok(_) => false,
+    err(failure) => errors::Is(failure, io::EOF),
+  }
+  if not after {
+    try Result::err(malformed("it holds more than one document"))
+  }
+  let servers = match wire.servers {
+    listed => listed,
+    _ => try Result::err(malformed("it lists no servers")),
+  }
+  let items = &mut List::new<Item>()
+  let listed: &mut [Str: Int] = &mut [:]
+  for raw in servers {
+    match parse_item(raw) {
+      item => {
+        let key = item.version.String()
+        listed.set(key, listed.get(key).or(0) + 1)
+        items.push(item)
+      },
+      _ => (),
+    }
+  }
+  let kept = &mut List::new<Item>()
+  for item in items.* {
+    if listed.get(item.version.String()).or(0) == 1 {
+      kept.push(item)
+    }
+  }
+  Result::ok(Feed{items: kept.*})
+}
+
+private fn parse_item(raw: json::RawMessage) Item? {
+  let none = Maybe::new<Item>()
+  let wire = &mut WireItem{
+    version: Maybe::new<Str>(),
+    tag: Maybe::new<Str>(),
+    protocol: Maybe::new<Int>(),
+    channel: Maybe::new<Str>(),
+    sha256: Maybe::new<Str>(),
+  }
+  match json::Unmarshal(raw, wire) {
+    err(_) => none,
+    ok(_) => {
+      let listed = wire.version.is_some() and wire.tag.is_some() and wire.protocol.is_some() and wire.channel.is_some() and wire.sha256.is_some()
+      match listed {
+        false => none,
+        true => {
+          let written = wire.version.or("")
+          match selfupdate::ParseVersion(written) {
+            version => {
+              let channel = match version.IsCandidate() {
+                true => channel_beta,
+                false => channel_stable,
+              }
+              let digest = wire.sha256.or("")
+              let protocol = wire.protocol.or(0)
+              let valid = written == version.String() and wire.tag.or("") == "v" + version.String() and wire.channel.or("") == channel and protocol >= 1 and is_digest(digest)
+              match valid {
+                true => {
+                  Maybe::new(
+                    Item{
+                      version: version,
+                      tag: wire.tag.or(""),
+                      protocol: protocol,
+                      channel: channel,
+                      sha256: digest,
+                    },
+                  )
+                },
+                false => none,
+              }
+            },
+            _ => none,
+          }
+        },
+      }
+    },
+  }
+}
+
+// Whether value is 64 lowercase hex digits.
+private fn is_digest(value: Str) Bool {
+  regexp::MustCompile("^[0-9a-f]{{64}}$").MatchString(value)
+}
+
+// What a feed offers a home.
+struct Choice {
+  // The newest Kit Server newer than the home's next version on its
+  // protocol.
+  offer: Item?,
+  // The newest Kit Server newer than offer, or than the home's next version
+  // without one, on a newer protocol: one that only a newer Kit for Mac
+  // brings.
+  needs_app: Item?,
+}
+
+private fn newer(item: Item, than: Item?) Bool {
+  match than {
+    found => item.version.Compare(found.version) > 0,
+    _ => true,
+  }
+}
+
+impl Feed {
+  // Picks the update for a home whose next version is next, speaking
+  // protocol. Release candidates count only when beta is set.
+  fn choose(next: selfupdate::Version, protocol: Int, beta: Bool) Choice {
+    mut offer = Maybe::new<Item>()
+    mut needs_app = Maybe::new<Item>()
+    for item in self.items {
+      let considered = item.version.Compare(next) > 0 and (beta or (not item.version.IsCandidate()))
+      if considered {
+        if item.protocol == protocol and newer(item, offer) {
+          offer = Maybe::new(item)
+        }
+        if item.protocol > protocol and newer(item, needs_app) {
+          needs_app = Maybe::new(item)
+        }
+      }
+    }
+    match offer {
+      offered => {
+        match needs_app {
+          needed => {
+            if not newer(needed, Maybe::new(offered)) {
+              needs_app = Maybe::new<Item>()
+            }
+          },
+          _ => (),
+        }
+      },
+      _ => (),
+    }
+    Choice{offer: offer, needs_app: needs_app}
+  }
+}
+
+// Reads the server feed.
+struct Fetcher {
+  // The feed's address.
+  url: Str,
+}
+
+// Reads the feed at url.
+fn fetcher() Fetcher {
+  Fetcher{url: url}
+}
+
+impl Fetcher {
+  // Reads and parses the feed.
+  fn fetch(ctx: context::Context) Feed!Error {
+    let request = try http::NewRequestWithContext(ctx, http::MethodGet, self.url, http::NoBody)
+    request.Header.Set("Accept", "application/json")
+    let client = &mut http::Client{Timeout: time::Second * 30}
+    let response = try client.Do(request) -> failure {
+      Result::err(made(fmt::Errorf("read the Kit Server feed: %w", failure)))
+    }
+    defer response.Body.Close()
+    if response.StatusCode != http::StatusOK {
+      try Result::err(
+        made(fmt::Errorf("read the Kit Server feed: %s responded %s", self.url, response.Status)),
+      )
+    }
+    let data = try io::ReadAll(io::LimitReader(response.Body, Int64::from(max_bytes + 1))) -> failure {
+      Result::err(made(fmt::Errorf("read the Kit Server feed: %w", failure)))
+    }
+    parse(data)
+  }
+}

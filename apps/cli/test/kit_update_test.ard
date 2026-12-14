@@ -8,7 +8,7 @@ use go:context
 use go:crypto/sha256
 use go:encoding/hex
 use go:github.com/akonwi/kit/internal/selfupdate
-use go:github.com/akonwi/kit/internal/serverupdate
+use kit/command_line/server_update/updater as server_updater
 use kit/test/support
 use kit/tui/kit_update
 use go:net/http
@@ -46,10 +46,10 @@ fn tarball(executable: Str) [Byte]!Str {
 // Fails a check that updates a Kit Server.
 fn no_server(
   ctx: context::Context,
-  options: serverupdate::Options,
-  progress: fn(serverupdate::Progress),
-) serverupdate::Result {
-  serverupdate::Result{Outcome: serverupdate::Failed, Err: Error::new("a Kit Server update was checked")}
+  options: server_updater::Options,
+  progress: fn(server_updater::Progress),
+) server_updater::Report {
+  server_updater::failure_report(Error::new("a Kit Server update was checked"))
 }
 
 // Where a fake GitHub serves from, known once it starts.
@@ -202,45 +202,72 @@ test fn a_kit_server_offers_its_homes_server_update() Void!Str {
   try os::WriteFile(executable, original.bytes(), 493) -> failure { Result::err("{failure}") }
   let asked = &mut List::new<Str>()
   let results = &mut [
-    serverupdate::Result{
-      Outcome: serverupdate::Available,
-      Next: "0.48.0",
-      Protocol: 52,
-      Version: "0.48.1",
-      Tag: "v0.48.1",
+    server_updater::Report{
+      outcome: server_updater::available,
+      next: "0.48.0",
+      protocol: 52,
+      version: "0.48.1",
+      tag: "v0.48.1",
+      needs_app: "",
+      failure: Maybe::new<Error>(),
+      reason: "",
     },
-    serverupdate::Result{
-      Outcome: serverupdate::Installed,
-      Next: "0.48.0",
-      Protocol: 52,
-      Version: "0.48.1",
-      Tag: "v0.48.1",
+    server_updater::Report{
+      outcome: server_updater::installed,
+      next: "0.48.0",
+      protocol: 52,
+      version: "0.48.1",
+      tag: "v0.48.1",
+      needs_app: "",
+      failure: Maybe::new<Error>(),
+      reason: "",
     },
-    serverupdate::Result{
-      Outcome: serverupdate::UpToDate,
-      Next: "0.48.1",
-      Protocol: 52,
+    server_updater::Report{
+      outcome: server_updater::up_to_date,
+      next: "0.48.1",
+      protocol: 52,
+      version: "",
+      tag: "",
+      needs_app: "",
+      failure: Maybe::new<Error>(),
+      reason: "",
     },
-    serverupdate::Result{Outcome: serverupdate::FeedUnavailable, Err: Error::new("offline")},
-    serverupdate::Result{Outcome: serverupdate::Failed, Err: Error::new("bad signature")},
+    server_updater::Report{
+      outcome: server_updater::feed_unavailable,
+      next: "",
+      protocol: 0,
+      version: "",
+      tag: "",
+      needs_app: "",
+      failure: Maybe::new(Error::new("offline")),
+      reason: "",
+    },
+    server_updater::failure_report(Error::new("bad signature")),
   ]
   mut next = 0
-  let fake = fn(ctx: context::Context, options: serverupdate::Options, progress: fn(serverupdate::Progress)) serverupdate::Result {
-    asked.push("check-only {options.CheckOnly}, version {options.Version}")
+  let fake = fn(ctx: context::Context, options: server_updater::Options, progress: fn(server_updater::Progress)) server_updater::Report {
+    asked.push("check-only {options.check_only}, version {options.version}")
     let result = results.at(next).expect("a scripted result")
     next = next + 1
-    if result.Outcome == serverupdate::Installed {
+    if result.outcome == server_updater::installed {
       for received in [0, 5, 5, 10] {
         progress(
-          serverupdate::Progress{
-            Phase: serverupdate::Downloading,
-            Version: result.Version,
-            Received: Int64::from(received),
-            Total: Int64::from(10),
+          server_updater::Progress{
+            phase: server_updater::downloading,
+            version: result.version,
+            received: received,
+            total: 10,
           },
         )
       }
-      progress(serverupdate::Progress{Phase: serverupdate::Verifying, Version: result.Version})
+      progress(
+        server_updater::Progress{
+          phase: server_updater::verifying,
+          version: result.version,
+          received: 0,
+          total: 0,
+        },
+      )
     }
     result
   }

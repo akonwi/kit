@@ -6,12 +6,12 @@
     server_feed.py live FEED [URL] [--wait SECONDS]
 
 check refuses a feed that clients wouldn't read in full: every item must be
-one internal/serverfeed accepts, each version once, and it holds no more than
-it should. add prints FEED with a new item, refusing one that isn't higher
-than every item in it or whose protocol is lower than theirs; it keeps, for
-each protocol, the newest release and the newest release candidate when that
-is newer. live checks that URL serves FEED byte for byte, waiting for a
-deploy up to SECONDS (default 600).
+one apps/cli/command_line/server_update/feed.ard accepts, each version
+once, and it holds no more than it should. add prints FEED with a new item,
+refusing one that isn't higher than every item in it or whose protocol is
+lower than theirs; it keeps, for each protocol, the newest release and the
+newest release candidate when that is newer. live checks that URL serves
+FEED byte for byte, waiting for a deploy up to SECONDS (default 600).
 
 Writes nothing: add prints the new feed for its caller to write.
 """

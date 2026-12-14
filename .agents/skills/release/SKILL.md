@@ -49,8 +49,8 @@ default; run only the checks with no matching evidence.
   A change to the protocol (`api/`, `internal/version/`) or to
   `apps/apple/` is shared: rerun every product's checks it reaches. A
   notes-only promotion still changes `website/server.json` when a feed
-  commit offered the candidate, and `go test ./internal/serverfeed/` and
-  `test_server_feed.sh` read it.
+  commit offered the candidate, and `ard test test/server_feed_test.ard` in
+  `apps/cli` and `test_server_feed.sh` read it.
 - **CI gotchas.** Tests run only on `pull_request` (`go-tests.yml`,
   `macos.yml`, `plugin-sdk.yml`); pushes to `main` run none, and most `main`
   commits land without a PR, so local runs are the usual source. Find runs

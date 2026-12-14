@@ -1,0 +1,1079 @@
+use ard/testing
+use ard/unsafe
+
+use go:archive/zip
+use go:bytes
+use go:context
+use go:crypto/sha256
+use go:encoding/hex
+use go:encoding/json
+use go:errors
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/selfupdate
+use go:github.com/akonwi/kit/internal/serverbundle
+use go:github.com/gofrs/flock
+use go:io
+use kit/command_line/server_update/feed
+use kit/command_line/server_update/updater
+use kit/test/support
+use go:net/http
+use go:net/http/httptest
+use go:os
+use go:path/filepath
+use go:runtime
+use go:strings
+
+// Updating a Kit home's Kit Server from the server feed and GitHub releases
+// (ADR 0079), against a fake feed and GitHub. Kit Server bundles and their
+// quarantine flags exist only on macOS.
+
+// Runs check on macOS, where Kit Server bundles are installed.
+private fn on_mac(check: fn() Void!Str) Void!Str {
+  match runtime::GOOS == "darwin" {
+    true => check(),
+    false => Result::ok(()),
+  }
+}
+
+private fn info_plist(server_version: Str, protocol: Str) Str {
+  let protocol_entry = match protocol == "" {
+    true => "",
+    false => "<key>KitSessionProtocol</key><string>{protocol}</string>",
+  }
+  "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n<key>CFBundleExecutable</key><string>kit</string>\n<key>CFBundleIdentifier</key><string>com.akonwi.kit.server</string>\n<key>CFBundleShortVersionString</key><string>{server_version}</string>\n<key>CFBundleVersion</key><string>1</string>\n{protocol_entry}\n</dict></plist>\n"
+}
+
+// Installs test bundles, which no Developer ID signed, checking only that
+// the installed copy carries no quarantine flag.
+private fn unchecked() serverbundle::Installer {
+  serverbundle::Installer{
+    Verify: fn(ctx: context::Context, bundle: Str) Void!Error {
+      match serverbundle::Quarantined(bundle) {
+        err(failure) => Result::err(failure),
+        ok(found) => {
+          match found == "" {
+            true => Result::ok(()),
+            false => Result::err(Error::new(found + " carries a quarantine flag")),
+          }
+        },
+      }
+    },
+  }
+}
+
+// Installs an unsigned Kit Server into paths, and makes it current when
+// current is set.
+private fn install_version(
+  scratch: Str,
+  paths: apphome::Paths,
+  server_version: Str,
+  protocol: Str,
+  current: Bool,
+) Void!Str {
+  let source = filepath::Join(
+    try support::temp_dir("kit-server-source-"),
+    "Kit.app",
+    "Contents",
+    "Helpers",
+    "Server.kit",
+  )
+  defer os::RemoveAll(filepath::Dir(filepath::Dir(filepath::Dir(filepath::Dir(source)))))
+  try os::MkdirAll(filepath::Join(source, "Contents", "MacOS"), 493) -> failure {
+    Result::err("{failure}")
+  }
+  try os::WriteFile(
+    filepath::Join(source, "Contents", "Info.plist"),
+    info_plist(server_version, protocol).bytes(),
+    420,
+  ) -> failure {
+    Result::err("{failure}")
+  }
+  try os::WriteFile(filepath::Join(source, "Contents", "MacOS", "kit"), "#!/bin/sh\n".bytes(), 493) -> failure {
+    Result::err("{failure}")
+  }
+  let bundle = try serverbundle::Read(source) -> failure { Result::err("{failure}") }
+  let ctx = context::Background()
+  let installed = try unchecked().Install(ctx, paths, bundle) -> failure {
+    Result::err("install {server_version}: {failure}")
+  }
+  try testing::assert(installed, "install {server_version} installed nothing")
+  if current {
+    try serverbundle::Activate(ctx, paths) -> failure { Result::err("activate: {failure}") }
+  }
+  Result::ok(())
+}
+
+// An entry of a zip archive; mode 0 is a regular file, or a directory when
+// name ends in a slash.
+private struct Entry {
+  name: Str,
+  body: Str,
+  mode: Int,
+}
+
+private fn named(name: Str) Entry {
+  Entry{
+    name: name,
+    body: "",
+    mode: 0,
+  }
+}
+
+private fn file(name: Str, body: Str) Entry {
+  Entry{
+    name: name,
+    body: body,
+    mode: 0,
+  }
+}
+
+private fn link(name: Str, target: Str) Entry {
+  Entry{
+    name: name,
+    body: target,
+    mode: Int::fit(os::ModeSymlink) + 511,
+  }
+}
+
+private fn archive_of(entries: [Entry]) [Byte]!Str {
+  let buffer = &mut bytes::Buffer{}
+  let writer = zip::NewWriter(buffer)
+  for entry in entries {
+    let header = &mut zip::FileHeader{Name: entry.name, Method: zip::Deflate}
+    let mode = match {
+      entry.mode != 0 => entry.mode,
+      strings::HasSuffix(entry.name, "/") => Int::fit(os::ModeDir) + 493,
+      _ => 420,
+    }
+    header.SetMode(os::FileMode::fit(mode))
+    let created = try writer.CreateHeader(header) -> failure { Result::err("{failure}") }
+    try created.Write(entry.body.bytes()) -> failure { Result::err("{failure}") }
+  }
+  try writer.Close() -> failure { Result::err("{failure}") }
+  Result::ok(buffer.Bytes())
+}
+
+let root = "Kit Server.app/"
+
+private fn server_entries(server_version: Str, protocol: Str) [Entry] {
+  [
+    named(root),
+    named(root + "Contents/"),
+    named(root + "Contents/MacOS/"),
+    named(root + "Contents/_CodeSignature/"),
+    file(root + "Contents/Info.plist", info_plist(server_version, protocol)),
+    Entry{
+      name: root + "Contents/MacOS/kit",
+      body: "#!/bin/sh\necho kit {server_version}\n",
+      mode: 493,
+    },
+    file(root + "Contents/_CodeSignature/CodeResources", "signature"),
+    file(root + "Contents/CodeResources", "ticket"),
+  ]
+}
+
+private fn digest_of(data: [Byte]) Str {
+  let hash = sha256::New()
+  let _ = hash.Write(data)
+  hex::EncodeToString(hash.Sum([]))
+}
+
+// A Kit release on the fake GitHub.
+private struct Release {
+  tag: Str,
+  prerelease: Bool,
+  draft: Bool,
+  archive: [Byte],
+  // GitHub's digest of the asset; empty is the archive's.
+  digest: Str,
+  // Replaces the bytes downloaded, when set.
+  served: [Byte]?,
+  no_asset: Bool,
+}
+
+// A fake feed and GitHub.
+private struct World {
+  feed: Str,
+  releases: [Str: Release],
+  downloads: [Str],
+  url: Str,
+}
+
+private struct WireAsset {
+  name: Str,
+  size: Int,
+  digest: Str,
+  state: Str,
+  browser_download_url: Str,
+}
+
+private struct WireRelease {
+  tag_name: Str,
+  draft: Bool,
+  prerelease: Bool,
+  assets: [WireAsset],
+}
+
+private fn serve(world: &mut World, writer: http::ResponseWriter, request: &mut http::Request) {
+  let path = request.URL.Path
+  let api = "/api/repos/akonwi/kit/releases/tags/"
+  let downloads = "/download/akonwi/kit/releases/download/"
+  match {
+    path == "/kit/server.json" => {
+      match world.feed == "" {
+        true => http::NotFound(writer, request),
+        false => {
+          let _ = writer.Write(world.feed.bytes())
+        },
+      }
+    },
+    strings::HasPrefix(path, api) => {
+      match world.releases.get(strings::TrimPrefix(path, api)) {
+        listed => {
+          let digest = match listed.digest == "" {
+            true => digest_of(listed.archive),
+            false => listed.digest,
+          }
+          let assets = &mut List::new<WireAsset>()
+          assets.push(
+            WireAsset{
+              name: "kit_" + listed.tag + "_darwin_arm64.tar.gz",
+              size: 10,
+              digest: "sha256:" + strings::Repeat("0", 64),
+              state: "uploaded",
+              browser_download_url: "",
+            },
+          )
+          if not listed.no_asset {
+            assets.push(
+              WireAsset{
+                name: updater::asset_name(listed.tag),
+                size: listed.archive.size(),
+                digest: "sha256:" + digest,
+                state: "uploaded",
+                browser_download_url: "https://elsewhere.invalid/" + updater::asset_name(listed.tag),
+              },
+            )
+          }
+          let release = WireRelease{
+            tag_name: listed.tag,
+            draft: listed.draft,
+            prerelease: listed.prerelease,
+            assets: assets.*,
+          }
+          match json::Marshal(release) {
+            ok(data) => {
+              let _ = writer.Write(data)
+            },
+            err(_) => http::Error(writer, "encode", 500),
+          }
+        },
+        _ => http::NotFound(writer, request),
+      }
+    },
+    strings::HasPrefix(path, downloads) => {
+      let parts = strings::Split(strings::TrimPrefix(path, downloads), "/")
+      let tag = parts.at(0).or("")
+      match world.releases.get(tag) {
+        listed => {
+          match parts.size() == 2 and parts.at(1).or("") == updater::asset_name(listed.tag) {
+            false => http::NotFound(writer, request),
+            true => {
+              world.downloads.push(tag)
+              let _ = writer.Write(listed.served.or(listed.archive))
+            },
+          }
+        },
+        _ => http::NotFound(writer, request),
+      }
+    },
+    _ => http::NotFound(writer, request),
+  }
+}
+
+// A fake feed and GitHub, served until stop is called.
+private fn new_world() (&mut World, &mut httptest::Server) {
+  let world = &mut World{
+    feed: "",
+    releases: [:],
+    downloads: [],
+    url: "",
+  }
+  let routes = http::NewServeMux()
+  routes.HandleFunc("/", fn(writer: http::ResponseWriter, request: &mut http::Request) {
+    serve(world, writer, request)
+  })
+  let server = httptest::NewServer(routes)
+  world.url = server.URL
+  (world, server)
+}
+
+impl World {
+  // Adds a release of server_version on protocol.
+  fn mut publish(server_version: Str, protocol: Str) Void!Str {
+    let tag = "v" + server_version
+    let archive = try archive_of(server_entries(server_version, protocol))
+    self.releases.set(
+      tag,
+      Release{
+        tag: tag,
+        prerelease: strings::Contains(server_version, "-rc."),
+        draft: false,
+        archive: archive,
+        digest: "",
+        served: Maybe::new<[Byte]>(),
+        no_asset: false,
+      },
+    )
+    Result::ok(())
+  }
+
+  // Changes the release of tag.
+  fn mut change(tag: Str, edit: fn(&mut Release)) {
+    match self.releases.get(tag) {
+      listed => {
+        mut changed = listed
+        edit(&mut changed)
+        self.releases.set(tag, changed)
+      },
+      _ => (),
+    }
+  }
+
+  fn mut set_feed(items: [Str]) {
+    self.feed = "{{\"servers\":[" + strings::Join(items, ",") + "]}}"
+  }
+
+  // The feed item of the published server_version.
+  fn item(server_version: Str, protocol: Int) Str {
+    let none: [Byte] = []
+    let archive = match self.releases.get("v" + server_version) {
+      listed => listed.archive,
+      _ => none,
+    }
+    feed_item(server_version, protocol, digest_of(archive))
+  }
+
+  fn updater(paths: apphome::Paths) updater::Updater {
+    mut made = updater::new(paths, "", 0)
+    made.feed = feed::Fetcher{url: self.url + "/kit/server.json"}
+    made.api_url = self.url + "/api"
+    made.download_url = self.url + "/download"
+    made.check = fake_check
+    made.installer = unchecked()
+    made
+  }
+}
+
+private fn feed_item(server_version: Str, protocol: Int, digest: Str) Str {
+  let channel = match strings::Contains(server_version, "-rc.") {
+    true => "beta",
+    false => "stable",
+  }
+  "{{\"channel\":\"{channel}\",\"protocol\":{protocol},\"sha256\":\"{digest}\",\"tag\":\"v{server_version}\",\"version\":\"{server_version}\"}}"
+}
+
+// Stands in for check_download, which needs Kit's Developer ID: it
+// quarantines the download as the real check does, and checks its
+// Info.plist.
+private fn fake_check(ctx: context::Context, bundle: Str, item: feed::Item) Void!Error {
+  try serverbundle::Quarantine(bundle, "Kit Server update")
+  updater::check_info(bundle, item)
+}
+
+private fn test_home(scratch: Str) apphome::Paths {
+  apphome::FromHome(filepath::Join(scratch, "home"))
+}
+
+private fn name_of(bundle: &mut serverbundle::Bundle) Str {
+  match unsafe::is_nil(bundle) {
+    true => "-",
+    false => bundle.Version,
+  }
+}
+
+// The home's current and waiting versions.
+private fn describe_home(paths: apphome::Paths) Str {
+  match serverbundle::Inspect(paths) {
+    err(failure) => "unreadable: {failure}",
+    ok(installed) => name_of(installed.Current) + " " + name_of(installed.Waiting),
+  }
+}
+
+// Downloads left in the home's server directory.
+private fn leftovers(paths: apphome::Paths) Str {
+  match os::ReadDir(paths.Server) {
+    err(failure) => "unreadable: {failure}",
+    ok(entries) => {
+      let names = &mut List::new<Str>()
+      for entry in entries {
+        if strings::HasPrefix(entry.Name(), ".update-") {
+          names.push(entry.Name())
+        }
+      }
+      strings::Join(names.*, " ")
+    },
+  }
+}
+
+private fn describe_result(result: updater::Report) Str {
+  let parts = &mut List::new<Str>()
+  parts.push(result.outcome)
+  if result.version != "" {
+    parts.push(result.version)
+  }
+  if result.needs_app != "" {
+    parts.push("needs-app:" + result.needs_app)
+  }
+  strings::Join(parts.*, " ")
+}
+
+private fn full(result: updater::Report) Str {
+  "{describe_result(result)} (next {result.next}, protocol {result.protocol}, tag {result.tag}, reason {result.reason}, error {updater::failure_text(result)})"
+}
+
+private fn options(check_only: Bool, beta: Bool, protocol: Int, server_version: Str) updater::Options {
+  updater::Options{
+    check_only: check_only,
+    beta: beta,
+    protocol: protocol,
+    version: server_version,
+  }
+}
+
+private fn ignore(progress: updater::Progress) {}
+
+private fn run(world: &mut World, paths: apphome::Paths, asked: updater::Options) updater::Report {
+  world.updater(paths).run(context::Background(), asked, ignore)
+}
+
+test fn an_update_installs_the_newest_server_on_the_homes_protocol_as_the_waiting_version() Void!Str {
+  on_mac(newest_on_the_homes_protocol)
+}
+
+private fn newest_on_the_homes_protocol() Void!Str {
+  let scratch = try support::temp_dir("kit-server-updater-")
+  defer os::RemoveAll(scratch)
+  let paths = test_home(scratch)
+  try install_version(scratch, paths, "0.71.0", "53", true)
+  let world, server = new_world()
+  defer server.Close()
+  try world.publish("0.71.1", "53")
+  try world.publish("0.71.2", "53")
+  try world.publish("0.71.3-rc.1", "53")
+  try world.publish("0.72.0", "54")
+  world.set_feed(
+    [
+      world.item("0.71.1", 53),
+      world.item("0.71.2", 53),
+      world.item("0.71.3-rc.1", 53),
+      world.item("0.72.0", 54),
+    ],
+  )
+
+  let phases = &mut List::new<Str>()
+  let result = world.updater(
+    paths,
+  ).run(context::Background(), updater::defaults(), fn(progress: updater::Progress) {
+    let phase = match progress.version == "" {
+      true => progress.phase,
+      false => progress.phase + " " + progress.version,
+    }
+    let last = match phases.size() == 0 {
+      true => "",
+      false => phases.at(phases.size() - 1).or(""),
+    }
+    if last != phase {
+      phases.push(phase)
+    }
+  })
+  try testing::assert(
+    describe_result(result) == "installed 0.71.2 needs-app:0.72.0" and result.next == "0.71.0" and result.protocol == 53 and result.tag == "v0.71.2" and result.failure.is_none(),
+    "run = {full(result)}",
+  )
+  let want_phases = "checking, downloading 0.71.2, verifying 0.71.2, installing 0.71.2"
+  try testing::assert(
+    strings::Join(phases.*, ", ") == want_phases,
+    "phases = {strings::Join(phases.*, ", ")}, want {want_phases}",
+  )
+  try testing::assert(
+    describe_home(paths) == "0.71.0 0.71.2",
+    "home = {describe_home(paths)}, want 0.71.0 running and 0.71.2 waiting",
+  )
+  try testing::assert(
+    strings::Join(world.downloads, " ") == "v0.71.2",
+    "downloads = {strings::Join(world.downloads, " ")}",
+  )
+  try testing::assert(leftovers(paths) == "", "downloads left in the home: {leftovers(paths)}")
+  // The download was quarantined while it was checked; the installed copy
+  // carries no flag.
+  let waiting = filepath::Join(paths.ServerVersions, "0.71.2", serverbundle::InstalledName)
+  let flag = try serverbundle::Quarantined(waiting) -> failure { Result::err("{failure}") }
+  try testing::assert(flag == "", "the installed copy carries a quarantine flag: {flag}")
+  let info = try os::Stat(filepath::Join(waiting, "Contents", "MacOS", "kit")) -> failure {
+    Result::err("{failure}")
+  }
+  try testing::assert(Int::fit(info.Mode().Perm()) == 493, "installed kit mode = {info.Mode()}")
+
+  // Then the waiting version is the one compared; betas take the
+  // candidate.
+  let second = run(world, paths, updater::defaults())
+  try testing::assert(
+    describe_result(second) == "needs-newer-app needs-app:0.72.0" and second.next == "0.71.2",
+    "second run = {full(second)}",
+  )
+  let beta_check = run(world, paths, options(true, true, 0, ""))
+  try testing::assert(
+    describe_result(beta_check) == "available 0.71.3-rc.1 needs-app:0.72.0",
+    "beta check = {full(beta_check)}",
+  )
+  try testing::assert(
+    describe_home(paths) == "0.71.0 0.71.2",
+    "a check changed the home: {describe_home(paths)}",
+  )
+  let beta = run(world, paths, options(false, true, 0, ""))
+  try testing::assert(
+    describe_result(beta) == "installed 0.71.3-rc.1 needs-app:0.72.0",
+    "beta update = {full(beta)}",
+  )
+  try testing::assert(describe_home(paths) == "0.71.0 0.71.3-rc.1", "home = {describe_home(paths)}")
+  // An update agreed to for one version never installs another.
+  try world.publish("0.71.4-rc.1", "53")
+  world.set_feed(
+    [
+      world.item("0.71.1", 53),
+      world.item("0.71.2", 53),
+      world.item("0.71.3-rc.1", 53),
+      world.item("0.71.4-rc.1", 53),
+      world.item("0.72.0", 54),
+    ],
+  )
+  let changed = run(world, paths, options(false, true, 0, "0.71.3-rc.1"))
+  try testing::assert(
+    changed.outcome == updater::failed and changed.reason == updater::reason_changed and updater::failure_text(changed) == "the Kit Server update is now 0.71.4-rc.1, not 0.71.3-rc.1; check again",
+    "a changed offer = {full(changed)}",
+  )
+  let agreed = run(world, paths, options(false, true, 0, "0.71.4-rc.1"))
+  try testing::assert(
+    describe_result(agreed) == "installed 0.71.4-rc.1 needs-app:0.72.0",
+    "the agreed offer = {full(agreed)}",
+  )
+  try testing::assert(describe_home(paths) == "0.71.0 0.71.4-rc.1", "home = {describe_home(paths)}")
+  // Turning betas off never moves the home back.
+  let stable = run(world, paths, updater::defaults())
+  testing::assert(
+    describe_result(stable) == "needs-newer-app needs-app:0.72.0",
+    "stable after a beta = {full(stable)}",
+  )
+}
+
+test fn an_update_offers_nothing_it_shouldnt() Void!Str {
+  on_mac(offers_nothing_it_shouldnt)
+}
+
+private fn offers_nothing_it_shouldnt() Void!Str {
+  let world, server = new_world()
+  defer server.Close()
+  try world.publish("0.71.1", "53")
+  world.set_feed([world.item("0.71.1", 53)])
+  // Each case: its name, the version installed and its protocol, the
+  // options, and the outcome.
+  let cases: [(Str, Str, Str, updater::Options, Str)] = [
+    ("up to date", "0.71.1", "53", updater::defaults(), "up-to-date"),
+    ("another protocol asked for", "0.71.0", "53", options(false, false, 54, ""), "other-protocol"),
+    ("the protocol asked for", "0.71.0", "53", options(true, false, 53, ""), "available 0.71.1"),
+    ("an older protocol", "0.70.0", "52", updater::defaults(), "needs-newer-app needs-app:0.71.1"),
+    ("nothing installed", "", "", updater::defaults(), "failed"),
+    ("a development build", "dev", "53", updater::defaults(), "failed"),
+    ("no protocol named", "0.71.0", "", updater::defaults(), "failed"),
+  ]
+  for case in cases {
+    let name, installed, protocol, asked, want = case
+    let scratch = try support::temp_dir("kit-server-updater-")
+    let checked = offers(world, scratch, installed, protocol, asked, want)
+    let _ = os::RemoveAll(scratch)
+    try checked -> failure { Result::err("{name}: {failure}") }
+  }
+  Result::ok(())
+}
+
+private fn offers(
+  world: &mut World,
+  scratch: Str,
+  installed: Str,
+  protocol: Str,
+  asked: updater::Options,
+  want: Str,
+) Void!Str {
+  let paths = test_home(scratch)
+  if installed != "" {
+    try install_version(scratch, paths, installed, protocol, true)
+  }
+  let before = describe_home(paths)
+  let result = run(world, paths, asked)
+  try testing::assert(describe_result(result) == want, "run = {full(result)}, want {want}")
+  testing::assert(
+    installed == "" or describe_home(paths) == before,
+    "home changed from {before} to {describe_home(paths)}",
+  )
+}
+
+test fn the_next_version_speaks_this_kits_protocol_when_it_is_this_kit() Void!Str {
+  on_mac(this_kits_protocol)
+}
+
+private fn this_kits_protocol() Void!Str {
+  let scratch = try support::temp_dir("kit-server-updater-")
+  defer os::RemoveAll(scratch)
+  let paths = test_home(scratch)
+  // Kit for Mac 0.26's Kit Server names no protocol.
+  try install_version(scratch, paths, "0.71.0", "", true)
+  let world, server = new_world()
+  defer server.Close()
+  try world.publish("0.71.1", "53")
+  world.set_feed([world.item("0.71.1", 53)])
+  let own = filepath::Join(
+    paths.ServerCurrent,
+    serverbundle::InstalledName,
+    "Contents",
+    "MacOS",
+    "kit",
+  )
+  mut this_kit = world.updater(paths)
+  this_kit.executable = own
+  this_kit.own_protocol = 53
+  let result = this_kit.run(context::Background(), updater::defaults(), ignore)
+  try testing::assert(
+    describe_result(result) == "installed 0.71.1" and result.protocol == 53,
+    "run = {full(result)}",
+  )
+  // Another kit doesn't speak for it.
+  let other = apphome::FromHome(filepath::Join(scratch, "other"))
+  try install_version(scratch, other, "0.71.0", "", true)
+  mut another = world.updater(other)
+  another.executable = own
+  another.own_protocol = 53
+  let elsewhere = another.run(context::Background(), updater::defaults(), ignore)
+  testing::assert(elsewhere.outcome == updater::failed, "run with another kit = {full(elsewhere)}")
+}
+
+test fn a_feed_that_cant_be_read_offers_nothing() Void!Str {
+  on_mac(unreadable_feeds)
+}
+
+private fn unreadable_feeds() Void!Str {
+  for name in ["missing", "malformed", "unreachable"] {
+    let scratch = try support::temp_dir("kit-server-updater-")
+    let checked = unreadable_feed(scratch, name)
+    let _ = os::RemoveAll(scratch)
+    try checked -> failure { Result::err("{name}: {failure}") }
+  }
+  Result::ok(())
+}
+
+private fn unreadable_feed(scratch: Str, name: Str) Void!Str {
+  let paths = test_home(scratch)
+  try install_version(scratch, paths, "0.71.0", "53", true)
+  let world, server = new_world()
+  defer server.Close()
+  try world.publish("0.71.1", "53")
+  if name == "malformed" {
+    world.feed = "{{\"servers\":"
+  }
+  if name == "unreachable" {
+    server.Close()
+  }
+  for asked in [options(true, false, 0, ""), updater::defaults()] {
+    let result = run(world, paths, asked)
+    try testing::assert(
+      result.outcome == updater::feed_unavailable and result.failure.is_some() and result.next == "0.71.0" and result.protocol == 53,
+      "run(check only {asked.check_only}) = {full(result)}",
+    )
+  }
+  testing::assert(
+    describe_home(paths) == "0.71.0 -" and world.downloads.size() == 0,
+    "home = {describe_home(paths)}, downloads {strings::Join(world.downloads, " ")}",
+  )
+}
+
+test fn a_second_update_reports_the_one_in_progress() Void!Str {
+  on_mac(second_update)
+}
+
+private fn second_update() Void!Str {
+  let scratch = try support::temp_dir("kit-server-updater-")
+  defer os::RemoveAll(scratch)
+  let paths = test_home(scratch)
+  try install_version(scratch, paths, "0.71.0", "53", true)
+  let world, server = new_world()
+  defer server.Close()
+  try world.publish("0.71.1", "53")
+  world.set_feed([world.item("0.71.1", 53)])
+  let held = flock::New(paths.ServerUpdateLock)
+  let locked = try held.TryLock() -> failure { Result::err("lock: {failure}") }
+  try testing::assert(locked, "the lock is taken")
+  let during = run(world, paths, updater::defaults())
+  try testing::assert(during.outcome == updater::in_progress, "run while locked = {full(during)}")
+  try held.Unlock() -> failure { Result::err("{failure}") }
+  let after = run(world, paths, updater::defaults())
+  testing::assert(after.outcome == updater::installed, "run after = {full(after)}")
+}
+
+test fn an_update_holds_the_lock_until_its_outcome() Void!Str {
+  on_mac(holds_the_lock)
+}
+
+private fn holds_the_lock() Void!Str {
+  let scratch = try support::temp_dir("kit-server-updater-")
+  defer os::RemoveAll(scratch)
+  let paths = test_home(scratch)
+  try install_version(scratch, paths, "0.71.0", "53", true)
+  let world, server = new_world()
+  defer server.Close()
+  try world.publish("0.71.1", "53")
+  world.set_feed([world.item("0.71.1", 53)])
+  let during = &mut List::new<Str>()
+  mut holding = world.updater(paths)
+  holding.check = fn(ctx: context::Context, bundle: Str, item: feed::Item) Void!Error {
+    during.push(world.updater(paths).run(ctx, updater::defaults(), ignore).outcome)
+    fake_check(ctx, bundle, item)
+  }
+  let result = holding.run(context::Background(), updater::defaults(), ignore)
+  try testing::assert(result.outcome == updater::installed, "run = {full(result)}")
+  testing::assert(
+    strings::Join(during.*, " ") == "in-progress",
+    "an update during another = {strings::Join(during.*, " ")}",
+  )
+}
+
+// An update that fails: its name, how the world is changed, the check it
+// runs, what its error says, and the step it reports.
+private struct Failing {
+  name: Str,
+  setup: fn(&mut World) Void!Str,
+  check: updater::Check?,
+  want: Str,
+  reason: Str,
+}
+
+private fn unchanged(world: &mut World) Void!Str {
+  Result::ok(())
+}
+
+// Replaces the published 0.71.1 with an archive of entries.
+private fn repacked(world: &mut World, entries: [Entry]) Void!Str {
+  let archive = try archive_of(entries)
+  world.change("v0.71.1", fn(release: &mut Release) {
+    release.archive = archive
+  })
+  world.set_feed([feed_item("0.71.1", 53, digest_of(archive))])
+  Result::ok(())
+}
+
+private fn failing(name: Str, setup: fn(&mut World) Void!Str, want: Str, reason: Str) Failing {
+  Failing{
+    name: name,
+    setup: setup,
+    check: Maybe::new<updater::Check>(),
+    want: want,
+    reason: reason,
+  }
+}
+
+test fn an_update_that_fails_leaves_the_home_as_it_was() Void!Str {
+  on_mac(failures)
+}
+
+private fn failures() Void!Str {
+  let cases = [
+    failing(
+      "GitHub's digest differs from the feed's",
+      fn(world: &mut World) Void!Str {
+        world.change("v0.71.1", fn(release: &mut Release) {
+          release.digest = strings::Repeat("b", 64)
+        })
+        Result::ok(())
+      },
+      "doesn't match the server feed's digest",
+      updater::reason_digest,
+    ),
+    failing(
+      "the download differs from its digest",
+      fn(world: &mut World) Void!Str {
+        world.change("v0.71.1", fn(release: &mut Release) {
+          let served = &mut bytes::Clone(release.archive)
+          let middle = served.size() / 2
+          let original = Int::from(served.at(middle).or(Byte::from(0)))
+          served.set(middle, Byte::fit(255 - original))
+          release.served = Maybe::new(served.*)
+        })
+        Result::ok(())
+      },
+      "doesn't match its SHA-256 digest",
+      updater::reason_digest,
+    ),
+    failing(
+      "the download is short",
+      fn(world: &mut World) Void!Str {
+        world.change("v0.71.1", fn(release: &mut Release) {
+          let short = io::ReadAll(
+            io::LimitReader(bytes::NewReader(release.archive), Int64::from(release.archive.size() - 1)),
+          )
+          release.served = Maybe::new(short.or(release.archive))
+        })
+        Result::ok(())
+      },
+      "received",
+      updater::reason_download,
+    ),
+    failing(
+      "a stable release is a prerelease on GitHub",
+      fn(world: &mut World) Void!Str {
+        world.change("v0.71.1", fn(release: &mut Release) {
+          release.prerelease = true
+        })
+        Result::ok(())
+      },
+      "is a prerelease",
+      updater::reason_release,
+    ),
+    failing(
+      "a draft",
+      fn(world: &mut World) Void!Str {
+        world.change("v0.71.1", fn(release: &mut Release) {
+          release.draft = true
+        })
+        Result::ok(())
+      },
+      "isn't published",
+      updater::reason_release,
+    ),
+    failing(
+      "no Kit Server asset",
+      fn(world: &mut World) Void!Str {
+        world.change("v0.71.1", fn(release: &mut Release) {
+          release.no_asset = true
+        })
+        Result::ok(())
+      },
+      "has no kit-server_v0.71.1_darwin_arm64.zip",
+      updater::reason_release,
+    ),
+    failing(
+      "no release",
+      fn(world: &mut World) Void!Str {
+        world.releases.delete("v0.71.1")
+        Result::ok(())
+      },
+      "404",
+      updater::reason_download,
+    ),
+    failing(
+      "another version inside",
+      fn(world: &mut World) Void!Str {
+        repacked(world, server_entries("0.71.9", "53"))
+      },
+      "is Kit Server 0.71.9, not 0.71.1",
+      updater::reason_signature,
+    ),
+    failing(
+      "another protocol inside",
+      fn(world: &mut World) Void!Str {
+        repacked(world, server_entries("0.71.1", "54"))
+      },
+      "speaks session protocol \"54\", not 53",
+      updater::reason_signature,
+    ),
+    failing(
+      "a link inside",
+      fn(world: &mut World) Void!Str {
+        let entries = &mut List::new<Entry>()
+        for entry in server_entries("0.71.1", "53") {
+          entries.push(entry)
+        }
+        entries.push(link(root + "Contents/Resources", "/etc"))
+        repacked(world, entries.*)
+      },
+      "unexpected entry",
+      updater::reason_signature,
+    ),
+    Failing{
+      name: "the check rejects it",
+      setup: unchanged,
+      check: Maybe::new(fn(ctx: context::Context, bundle: Str, item: feed::Item) Void!Error {
+        Result::err(Error::new("isn't signed by Kit's Developer ID"))
+      }),
+      want: "isn't signed by Kit's Developer ID",
+      reason: updater::reason_signature,
+    },
+    Failing{
+      name: "the real check rejects an unsigned download",
+      setup: unchanged,
+      check: Maybe::new(updater::check_download),
+      want: "isn't signed by Kit's Developer ID",
+      reason: updater::reason_signature,
+    },
+  ]
+  for case in cases {
+    let scratch = try support::temp_dir("kit-server-updater-")
+    let checked = fails(scratch, case)
+    let _ = os::RemoveAll(scratch)
+    try checked -> failure { Result::err("{case.name}: {failure}") }
+  }
+  Result::ok(())
+}
+
+private fn fails(scratch: Str, case: Failing) Void!Str {
+  let paths = test_home(scratch)
+  try install_version(scratch, paths, "0.71.0", "53", true)
+  let world, server = new_world()
+  defer server.Close()
+  try world.publish("0.71.1", "53")
+  world.set_feed([world.item("0.71.1", 53)])
+  try (case.setup)(world)
+  mut update = world.updater(paths)
+  match case.check {
+    check => { update.check = check },
+    _ => (),
+  }
+  let result = update.run(context::Background(), updater::defaults(), ignore)
+  try testing::assert(
+    result.outcome == updater::failed and strings::Contains(updater::failure_text(result), case.want),
+    "run = {full(result)}, want a failure saying {case.want}",
+  )
+  try testing::assert(result.reason == case.reason, "reason = {result.reason}, want {case.reason}")
+  try testing::assert(describe_home(paths) == "0.71.0 -", "home = {describe_home(paths)}")
+  testing::assert(leftovers(paths) == "", "downloads left in the home: {leftovers(paths)}")
+}
+
+test fn the_install_rechecks_the_home_under_its_lock() Void!Str {
+  on_mac(rechecks_the_home)
+}
+
+private fn rechecks_the_home() Void!Str {
+  let scratch = try support::temp_dir("kit-server-updater-")
+  defer os::RemoveAll(scratch)
+  let paths = test_home(scratch)
+  try install_version(scratch, paths, "0.71.0", "53", true)
+  let world, server = new_world()
+  defer server.Close()
+  try world.publish("0.71.1", "53")
+  world.set_feed([world.item("0.71.1", 53)])
+  mut update = world.updater(paths)
+  update.check = fn(ctx: context::Context, bundle: Str, item: feed::Item) Void!Error {
+    // Kit for Mac installs its own Kit Server on a newer protocol while the
+    // update downloads.
+    match install_version(scratch, paths, "0.72.0", "54", false) {
+      err(failure) => Result::err(Error::new(failure)),
+      ok(_) => fake_check(ctx, bundle, item),
+    }
+  }
+  let result = update.run(context::Background(), updater::defaults(), ignore)
+  try testing::assert(
+    result.outcome == updater::failed and result.reason == updater::reason_install and strings::Contains(updater::failure_text(result), "speaks another protocol"),
+    "run = {full(result)}",
+  )
+  testing::assert(describe_home(paths) == "0.71.0 0.72.0", "home = {describe_home(paths)}")
+}
+
+private fn without(entries: [Entry], name: Str) [Entry] {
+  let kept = &mut List::new<Entry>()
+  for entry in entries {
+    if entry.name != name {
+      kept.push(entry)
+    }
+  }
+  kept.*
+}
+
+private fn with(entries: [Entry], added: Entry) [Entry] {
+  let all = &mut List::new<Entry>()
+  for entry in entries {
+    all.push(entry)
+  }
+  all.push(added)
+  all.*
+}
+
+test fn extract_takes_only_kit_servers_own_files() Void!Str {
+  let good = server_entries("0.71.1", "53")
+  let cases: [(Str, [Entry], Str)] = [
+    ("a Kit Server", good, ""),
+    ("without its directories", without(good, root + "Contents/MacOS/"), ""),
+    (
+      "without its ticket",
+      without(good, root + "Contents/CodeResources"),
+      "has no Kit Server.app/Contents/CodeResources",
+    ),
+    (
+      "without its kit",
+      without(good, root + "Contents/MacOS/kit"),
+      "has no Kit Server.app/Contents/MacOS/kit",
+    ),
+    ("another file", with(good, named(root + "Contents/Resources/x")), "unexpected entry"),
+    ("another top-level entry", with(good, named("other")), "unexpected entry"),
+    ("resource forks", with(good, named("__MACOSX/._Kit Server.app")), "unexpected entry"),
+    ("a parent path", with(good, named("../evil")), "unexpected entry"),
+    ("an absolute path", with(good, named("/tmp/evil")), "unexpected entry"),
+    ("another directory", with(good, named(root + "Contents/Resources/")), "unexpected directory"),
+    ("a file listed twice", with(good, file(root + "Contents/MacOS/kit", "again")), "appears twice"),
+    (
+      "a link in a file's place",
+      with(without(good, root + "Contents/MacOS/kit"), link(root + "Contents/MacOS/kit", "/bin/sh")),
+      "isn't a regular file",
+    ),
+    (
+      "a directory in a file's place",
+      with(without(good, root + "Contents/Info.plist"), named(root + "Contents/Info.plist/")),
+      "unexpected directory",
+    ),
+  ]
+  for case in cases {
+    let name, entries, want = case
+    let scratch = try support::temp_dir("kit-server-extract-")
+    let checked = extracts(scratch, entries, want)
+    let _ = os::RemoveAll(scratch)
+    try checked -> failure { Result::err("{name}: {failure}") }
+  }
+  Result::ok(())
+}
+
+private fn extracts(scratch: Str, entries: [Entry], want: Str) Void!Str {
+  let archive = filepath::Join(scratch, "server.zip")
+  let data = try archive_of(entries)
+  try os::WriteFile(archive, data, 384) -> failure { Result::err("{failure}") }
+  let destination = filepath::Join(scratch, "extracted")
+  match updater::extract(archive, destination) {
+    ok(_) => {
+      try testing::assert(want == "", "extract succeeded, want {want}")
+      let bundle = try serverbundle::Read(filepath::Join(destination, serverbundle::InstalledName)) -> failure {
+        Result::err("read: {failure}")
+      }
+      testing::assert(
+        bundle.Version == "0.71.1" and bundle.Protocol == "53",
+        "read = {bundle.Version} on {bundle.Protocol}",
+      )
+    },
+    err(failure) => {
+      try testing::assert(
+        want != "" and strings::Contains("{failure}", want),
+        "extract = {failure}, want {want}",
+      )
+      let unpacked = match os::Stat(destination) {
+        ok(_) => true,
+        err(missing) => not errors::Is(missing, os::ErrNotExist),
+      }
+      testing::assert(not unpacked, "a refused archive was unpacked")
+    },
+  }
+}
+
+test fn asset_names_and_versions_match_the_release_workflow() Void!Str {
+  let name = updater::asset_name("v0.71.0-rc.1")
+  try testing::assert(name == "kit-server_v0.71.0-rc.1_darwin_arm64.zip", "asset_name = {name}")
+  let candidate = match selfupdate::ParseVersion("v0.71.0-rc.1") {
+    parsed => parsed.IsCandidate(),
+    _ => false,
+  }
+  testing::assert(candidate, "a release candidate's tag doesn't parse")
+}

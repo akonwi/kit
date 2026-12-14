@@ -5,10 +5,10 @@ use go:context
 use go:github.com/akonwi/kit/internal/apphome
 use go:github.com/akonwi/kit/internal/selfupdate
 use go:github.com/akonwi/kit/internal/serverbundle
-use go:github.com/akonwi/kit/internal/serverfeed
-use go:github.com/akonwi/kit/internal/serverupdate
 use go:io
 use kit/command_line/server_update
+use kit/command_line/server_update/feed
+use kit/command_line/server_update/updater
 use kit/command_line/update
 use kit/test/support
 use go:net
@@ -50,15 +50,15 @@ fn run(home: Str, release: Bool, update: server_update::Update, asked: server_up
 
 // What one update asked for.
 struct Asked {
-  options: [serverupdate::Options],
+  options: [updater::Options],
 }
 
 // An update that reports steps when result installs one, then ends with
 // result, recording what it was asked.
-fn reporting(result: serverupdate::Result, steps: [serverupdate::Progress], asked: &mut Asked) server_update::Update {
-  fn(ctx: context::Context, options: serverupdate::Options, report: fn(serverupdate::Progress)) serverupdate::Result {
+fn reporting(result: updater::Report, steps: [updater::Progress], asked: &mut Asked) server_update::Update {
+  fn(ctx: context::Context, options: updater::Options, report: fn(updater::Progress)) updater::Report {
     asked.options.push(options)
-    if result.Outcome == serverupdate::Installed {
+    if result.outcome == updater::installed {
       for step in steps {
         report(step)
       }
@@ -67,35 +67,37 @@ fn reporting(result: serverupdate::Result, steps: [serverupdate::Progress], aske
   }
 }
 
-fn progress(phase: serverupdate::Phase, update_version: Str, received: Int, total: Int) serverupdate::Progress {
-  serverupdate::Progress{
-    Phase: phase,
-    Version: update_version,
-    Received: Int64::from(received),
-    Total: Int64::from(total),
+fn progress(phase: Str, update_version: Str, received: Int, total: Int) updater::Progress {
+  updater::Progress{
+    phase: phase,
+    version: update_version,
+    received: received,
+    total: total,
   }
 }
 
 test fn server_update_json_and_exit_codes_are_a_contract() Void!Str {
   let steps = [
-    progress(serverupdate::Checking, "", 0, 0),
-    progress(serverupdate::Downloading, "0.71.1", 0, 200),
-    progress(serverupdate::Downloading, "0.71.1", 1, 200),
-    progress(serverupdate::Downloading, "0.71.1", 2, 200),
-    progress(serverupdate::Downloading, "0.71.1", 200, 200),
-    progress(serverupdate::Verifying, "0.71.1", 0, 0),
-    progress(serverupdate::Installing, "0.71.1", 0, 0),
+    progress(updater::checking, "", 0, 0),
+    progress(updater::downloading, "0.71.1", 0, 200),
+    progress(updater::downloading, "0.71.1", 1, 200),
+    progress(updater::downloading, "0.71.1", 2, 200),
+    progress(updater::downloading, "0.71.1", 200, 200),
+    progress(updater::verifying, "0.71.1", 0, 0),
+    progress(updater::installing, "0.71.1", 0, 0),
   ]
-  let cases: [(Str, serverupdate::Result, [Str], Int)] = [
+  let cases: [(Str, updater::Report, [Str], Int)] = [
     (
       "installed",
-      serverupdate::Result{
-        Outcome: serverupdate::Installed,
-        Next: "0.71.0",
-        Protocol: 53,
-        Version: "0.71.1",
-        Tag: "v0.71.1",
-        NeedsApp: "0.72.0",
+      updater::Report{
+        outcome: updater::installed,
+        next: "0.71.0",
+        protocol: 53,
+        version: "0.71.1",
+        tag: "v0.71.1",
+        needs_app: "0.72.0",
+        failure: Maybe::new<Error>(),
+        reason: "",
       },
       [
         "{{\"type\":\"progress\",\"phase\":\"checking\"}}",
@@ -110,11 +112,15 @@ test fn server_update_json_and_exit_codes_are_a_contract() Void!Str {
     ),
     (
       "available",
-      serverupdate::Result{
-        Outcome: serverupdate::Available,
-        Next: "0.71.0",
-        Protocol: 53,
-        Version: "0.71.1",
+      updater::Report{
+        outcome: updater::available,
+        next: "0.71.0",
+        protocol: 53,
+        version: "0.71.1",
+        tag: "",
+        needs_app: "",
+        failure: Maybe::new<Error>(),
+        reason: "",
       },
       [
         "{{\"type\":\"result\",\"outcome\":\"available\",\"next\":\"0.71.0\",\"protocol\":53,\"version\":\"0.71.1\"}}",
@@ -123,21 +129,30 @@ test fn server_update_json_and_exit_codes_are_a_contract() Void!Str {
     ),
     (
       "up to date",
-      serverupdate::Result{
-        Outcome: serverupdate::UpToDate,
-        Next: "0.71.1",
-        Protocol: 53,
+      updater::Report{
+        outcome: updater::up_to_date,
+        next: "0.71.1",
+        protocol: 53,
+        version: "",
+        tag: "",
+        needs_app: "",
+        failure: Maybe::new<Error>(),
+        reason: "",
       },
       ["{{\"type\":\"result\",\"outcome\":\"up-to-date\",\"next\":\"0.71.1\",\"protocol\":53}}"],
       0,
     ),
     (
       "needs a new app",
-      serverupdate::Result{
-        Outcome: serverupdate::NeedsNewerApp,
-        Next: "0.71.1",
-        Protocol: 53,
-        NeedsApp: "0.72.0",
+      updater::Report{
+        outcome: updater::needs_newer_app,
+        next: "0.71.1",
+        protocol: 53,
+        version: "",
+        tag: "",
+        needs_app: "0.72.0",
+        failure: Maybe::new<Error>(),
+        reason: "",
       },
       [
         "{{\"type\":\"result\",\"outcome\":\"needs-newer-app\",\"next\":\"0.71.1\",\"protocol\":53,\"needsApp\":\"0.72.0\"}}",
@@ -146,27 +161,36 @@ test fn server_update_json_and_exit_codes_are_a_contract() Void!Str {
     ),
     (
       "other protocol",
-      serverupdate::Result{
-        Outcome: serverupdate::OtherProtocol,
-        Next: "0.71.1",
-        Protocol: 53,
+      updater::Report{
+        outcome: updater::other_protocol,
+        next: "0.71.1",
+        protocol: 53,
+        version: "",
+        tag: "",
+        needs_app: "",
+        failure: Maybe::new<Error>(),
+        reason: "",
       },
       ["{{\"type\":\"result\",\"outcome\":\"other-protocol\",\"next\":\"0.71.1\",\"protocol\":53}}"],
       0,
     ),
     (
       "in progress",
-      serverupdate::Result{Outcome: serverupdate::InProgress},
+      updater::report(updater::in_progress),
       ["{{\"type\":\"result\",\"outcome\":\"in-progress\"}}"],
       3,
     ),
     (
       "feed",
-      serverupdate::Result{
-        Outcome: serverupdate::FeedUnavailable,
-        Next: "0.71.1",
-        Protocol: 53,
-        Err: Error::new("offline"),
+      updater::Report{
+        outcome: updater::feed_unavailable,
+        next: "0.71.1",
+        protocol: 53,
+        version: "",
+        tag: "",
+        needs_app: "",
+        failure: Maybe::new(Error::new("offline")),
+        reason: "",
       },
       [
         "{{\"type\":\"result\",\"outcome\":\"feed-unavailable\",\"next\":\"0.71.1\",\"protocol\":53,\"error\":\"offline\"}}",
@@ -175,13 +199,15 @@ test fn server_update_json_and_exit_codes_are_a_contract() Void!Str {
     ),
     (
       "failed",
-      serverupdate::Result{
-        Outcome: serverupdate::Failed,
-        Next: "0.71.1",
-        Protocol: 53,
-        Version: "0.71.2",
-        Err: Error::new("bad signature"),
-        Reason: serverupdate::ReasonSignature,
+      updater::Report{
+        outcome: updater::failed,
+        next: "0.71.1",
+        protocol: 53,
+        version: "0.71.2",
+        tag: "",
+        needs_app: "",
+        failure: Maybe::new(Error::new("bad signature")),
+        reason: updater::reason_signature,
       },
       [
         "{{\"type\":\"result\",\"outcome\":\"failed\",\"next\":\"0.71.1\",\"protocol\":53,\"version\":\"0.71.2\",\"error\":\"bad signature\",\"reason\":\"signature\"}}",
@@ -190,7 +216,7 @@ test fn server_update_json_and_exit_codes_are_a_contract() Void!Str {
     ),
     (
       "not installed",
-      serverupdate::Result{Outcome: serverupdate::Failed, Err: serverbundle::ErrNotInstalled},
+      updater::failure_report(serverbundle::ErrNotInstalled),
       [
         "{{\"type\":\"result\",\"outcome\":\"not-installed\",\"error\":\"no Kit Server is installed in this Kit home\"}}",
       ],
@@ -211,9 +237,18 @@ test fn server_update_json_and_exit_codes_are_a_contract() Void!Str {
       code == want_code and stderr == "" and stdout == want,
       "{name}: exit {code}, stderr {stderr}, stdout\n{stdout}want exit {want_code}, stdout\n{want}",
     )
-    let only = asked.options.at(0).or(serverupdate::Options{})
+    let only = asked.options.at(
+      0,
+    ).or(
+      updater::Options{
+        check_only: false,
+        beta: false,
+        protocol: 0,
+        version: "",
+      },
+    )
     try testing::assert(
-      asked.options.size() == 1 and only.Beta and only.Protocol == 53 and (not only.CheckOnly) and only.Version == "",
+      asked.options.size() == 1 and only.beta and only.protocol == 53 and (not only.check_only) and only.version == "",
       "{name}: asked {asked.options.size()} updates",
     )
   }
@@ -222,7 +257,7 @@ test fn server_update_json_and_exit_codes_are_a_contract() Void!Str {
   let code, stdout, _ = run(
     "/tmp/kit-home",
     false,
-    reporting(serverupdate::Result{}, [], checked),
+    reporting(updater::report(""), [], checked),
     options(false, false, 0, true),
   )
   testing::assert(
@@ -232,14 +267,19 @@ test fn server_update_json_and_exit_codes_are_a_contract() Void!Str {
 }
 
 test fn server_update_says_what_happened() Void!Str {
-  let cases: [(Str, server_update::Options, serverupdate::Result, Str, Str)] = [
+  let cases: [(Str, server_update::Options, updater::Report, Str, Str)] = [
     (
       "installed",
       options(false, false, 0, false),
-      serverupdate::Result{
-        Outcome: serverupdate::Installed,
-        Next: "0.71.0",
-        Version: "0.71.1",
+      updater::Report{
+        outcome: updater::installed,
+        next: "0.71.0",
+        protocol: 0,
+        version: "0.71.1",
+        tag: "",
+        needs_app: "",
+        failure: Maybe::new<Error>(),
+        reason: "",
       },
       "Downloading Kit Server 0.71.1…\nKit Server 0.71.1 is installed. It runs when the server restarts: `kit server restart`.\n",
       "",
@@ -247,11 +287,15 @@ test fn server_update_says_what_happened() Void!Str {
     (
       "available",
       options(true, false, 0, false),
-      serverupdate::Result{
-        Outcome: serverupdate::Available,
-        Next: "0.71.0",
-        Version: "0.71.1",
-        NeedsApp: "0.72.0",
+      updater::Report{
+        outcome: updater::available,
+        next: "0.71.0",
+        protocol: 0,
+        version: "0.71.1",
+        tag: "",
+        needs_app: "0.72.0",
+        failure: Maybe::new<Error>(),
+        reason: "",
       },
       "Kit Server 0.71.0 → 0.71.1\nInstall it with `kit server update`.\nKit Server 0.72.0 needs a newer Kit for Mac.\n",
       "",
@@ -259,17 +303,31 @@ test fn server_update_says_what_happened() Void!Str {
     (
       "up to date",
       options(false, false, 0, false),
-      serverupdate::Result{Outcome: serverupdate::UpToDate, Next: "0.71.1"},
+      updater::Report{
+        outcome: updater::up_to_date,
+        next: "0.71.1",
+        protocol: 0,
+        version: "",
+        tag: "",
+        needs_app: "",
+        failure: Maybe::new<Error>(),
+        reason: "",
+      },
       "Kit Server 0.71.1 is up to date.\n",
       "",
     ),
     (
       "other protocol",
       options(false, false, 54, false),
-      serverupdate::Result{
-        Outcome: serverupdate::OtherProtocol,
-        Next: "0.71.1",
-        Protocol: 53,
+      updater::Report{
+        outcome: updater::other_protocol,
+        next: "0.71.1",
+        protocol: 53,
+        version: "",
+        tag: "",
+        needs_app: "",
+        failure: Maybe::new<Error>(),
+        reason: "",
       },
       "Kit Server 0.71.1 speaks session protocol 53, not 54, so it isn't updated.\n",
       "",
@@ -277,28 +335,37 @@ test fn server_update_says_what_happened() Void!Str {
     (
       "in progress",
       options(false, false, 0, false),
-      serverupdate::Result{Outcome: serverupdate::InProgress},
+      updater::report(updater::in_progress),
       "",
       "kit: another update of /tmp/kit-home's Kit Server is in progress\n",
     ),
     (
       "not installed",
       options(false, false, 0, false),
-      serverupdate::Result{Outcome: serverupdate::Failed, Err: serverbundle::ErrNotInstalled},
+      updater::failure_report(serverbundle::ErrNotInstalled),
       "",
       "kit: no Kit Server is installed in /tmp/kit-home; Kit for Mac installs it\n",
     ),
     (
       "feed",
       options(false, false, 0, false),
-      serverupdate::Result{Outcome: serverupdate::FeedUnavailable, Err: Error::new("offline")},
+      updater::Report{
+        outcome: updater::feed_unavailable,
+        next: "",
+        protocol: 0,
+        version: "",
+        tag: "",
+        needs_app: "",
+        failure: Maybe::new(Error::new("offline")),
+        reason: "",
+      },
       "",
       "kit: check for a Kit Server update: offline\n",
     ),
     (
       "failed",
       options(false, false, 0, false),
-      serverupdate::Result{Outcome: serverupdate::Failed, Err: Error::new("bad signature")},
+      updater::failure_report(Error::new("bad signature")),
       "",
       "kit: Kit Server update failed: bad signature\n",
     ),
@@ -306,8 +373,8 @@ test fn server_update_says_what_happened() Void!Str {
   for case in cases {
     let name, asked, result, want_stdout, want_stderr = case
     let steps = [
-      progress(serverupdate::Downloading, result.Version, 0, 2),
-      progress(serverupdate::Downloading, result.Version, 2, 2),
+      progress(updater::downloading, result.version, 0, 2),
+      progress(updater::downloading, result.version, 2, 2),
     ]
     let _, stdout, stderr = run(
       "/tmp/kit-home",
@@ -387,9 +454,10 @@ fn unchanged(paths: apphome::Paths) Bool {
 }
 
 fn feed_update(paths: apphome::Paths, feed: Str) server_update::Update {
-  let updater = serverupdate::Updater{Paths: paths, Feed: serverfeed::Fetcher{URL: feed}}
-  fn(ctx: context::Context, asked: serverupdate::Options, report: fn(serverupdate::Progress)) serverupdate::Result {
-    updater.Run(ctx, asked, report)
+  mut home = updater::new(paths, "", 0)
+  home.feed = feed::Fetcher{url: feed}
+  fn(ctx: context::Context, asked: updater::Options, report: fn(updater::Progress)) updater::Report {
+    home.run(ctx, asked, report)
   }
 }
 

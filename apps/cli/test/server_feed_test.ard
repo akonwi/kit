@@ -1,0 +1,236 @@
+use ard/testing
+
+use go:context
+use go:encoding/json
+use go:errors
+use go:github.com/akonwi/kit/internal/selfupdate
+use kit/command_line/server_update/feed
+use go:net/http
+use go:net/http/httptest
+use go:os
+use go:strings
+
+// Reading the Kit Server feed and choosing a home's update from it
+// (ADR 0079).
+
+private fn digest(character: Str) Str {
+  strings::Repeat(character, 64)
+}
+
+private fn item(value: Str, protocol: Int) Str {
+  let channel = match strings::Contains(value, "-rc.") {
+    true => feed::channel_beta,
+    false => feed::channel_stable,
+  }
+  "{{\"version\":\"{value}\",\"tag\":\"v{value}\",\"protocol\":{protocol},\"channel\":\"{channel}\",\"sha256\":\"{digest("a")}\"}}"
+}
+
+private fn versions(read: feed::Feed) Str {
+  let names = &mut List::new<Str>()
+  for listed in read.items {
+    names.push(listed.version.String())
+  }
+  strings::Join(names.*, " ")
+}
+
+private fn version(value: Str) selfupdate::Version!Str {
+  match selfupdate::ParseVersion(value) {
+    parsed => Result::ok(parsed),
+    _ => Result::err("bad version {value}"),
+  }
+}
+
+private fn describe_item(listed: feed::Item) Str {
+  "{listed.version.String()} {listed.tag} {listed.protocol} {listed.channel} {listed.sha256}"
+}
+
+test fn parse_keeps_only_items_that_validate() Void!Str {
+  let c = digest("c")
+  let document = "{{\"servers\":[" + strings::Join(
+    [
+      item("0.71.0", 53),
+      item("0.71.1-rc.1", 53),
+      "{{\"version\":\"0.72.0\",\"tag\":\"v0.72.0\",\"protocol\":54,\"channel\":\"stable\",\"sha256\":\"{digest("b")}\",\"notes\":\"later fields are ignored\"}}",
+      "{{\"version\":\"0.73.0\",\"tag\":\"v0.73.1\",\"protocol\":54,\"channel\":\"stable\",\"sha256\":\"{c}\"}}",
+      "{{\"version\":\"0.74.0\",\"tag\":\"v0.74.0\",\"protocol\":54,\"channel\":\"beta\",\"sha256\":\"{c}\"}}",
+      "{{\"version\":\"0.75.0-rc.1\",\"tag\":\"v0.75.0-rc.1\",\"protocol\":54,\"channel\":\"stable\",\"sha256\":\"{c}\"}}",
+      "{{\"version\":\"0.76.0\",\"tag\":\"v0.76.0\",\"protocol\":0,\"channel\":\"stable\",\"sha256\":\"{c}\"}}",
+      "{{\"version\":\"0.77.0\",\"tag\":\"v0.77.0\",\"protocol\":54,\"channel\":\"stable\",\"sha256\":\"{strings::Repeat("A", 64)}\"}}",
+      "{{\"version\":\"0.78.0\",\"tag\":\"v0.78.0\",\"protocol\":54,\"channel\":\"stable\",\"sha256\":\"abc\"}}",
+      "{{\"version\":\"0.79.0\",\"tag\":\"v0.79.0\",\"protocol\":\"54\",\"channel\":\"stable\",\"sha256\":\"{c}\"}}",
+      "{{\"version\":\"0.80.0\",\"tag\":\"v0.80.0\",\"protocol\":54.5,\"channel\":\"stable\",\"sha256\":\"{c}\"}}",
+      "{{\"version\":\"0.81.0\",\"tag\":\"v0.81.0\",\"channel\":\"stable\",\"sha256\":\"{c}\"}}",
+      "{{\"version\":\"0.82.0\",\"tag\":\"v0.82.0\",\"protocol\":null,\"channel\":\"stable\",\"sha256\":\"{c}\"}}",
+      "{{\"version\":\"v0.83.0\",\"tag\":\"v0.83.0\",\"protocol\":54,\"channel\":\"stable\",\"sha256\":\"{c}\"}}",
+      "{{\"version\":\"dev\",\"tag\":\"vdev\",\"protocol\":54,\"channel\":\"stable\",\"sha256\":\"{c}\"}}",
+      "\"0.84.0\"",
+      "null",
+      item("0.85.0", 54),
+      "{{\"version\":\"0.85.0\",\"tag\":\"v0.85.0\",\"protocol\":54,\"channel\":\"stable\",\"sha256\":\"{digest("d")}\"}}",
+    ],
+    ",\n",
+  ) + "]}}"
+  let read = try feed::parse(document.bytes()) -> failure { Result::err("{failure}") }
+  try testing::assert(versions(read) == "0.71.0 0.71.1-rc.1 0.72.0", "items = {versions(read)}")
+  let second = match read.items.at(1) {
+    found => describe_item(found),
+    _ => "none",
+  }
+  let want = "0.71.1-rc.1 v0.71.1-rc.1 53 beta {digest("a")}"
+  testing::assert(second == want, "item = {second}, want {want}")
+}
+
+test fn parse_refuses_what_isnt_a_server_feed() Void!Str {
+  let documents = [
+    "",
+    "[]",
+    "null",
+    "{{}}",
+    "{{\"servers\":null}}",
+    "{{\"servers\":{{}}",
+    "{{\"servers\":[]}} {{\"servers\":[]}}",
+    "{{\"servers\":[" + item("0.71.0", 53),
+    "{{\"servers\":[]}}" + strings::Repeat(" ", feed::max_bytes),
+  ]
+  for document in documents {
+    match feed::parse(document.bytes()) {
+      ok(_) => try Result::err("parse({strings::TrimSpace(document)}) read a feed"),
+      err(failure) => {
+        try testing::assert(
+          errors::Is(failure, feed::err_malformed),
+          "parse({strings::TrimSpace(document)}) = {failure}, want err_malformed",
+        )
+      },
+    }
+  }
+  let empty = try feed::parse("{{\"servers\":[]}}".bytes()) -> failure {
+    Result::err("an empty feed = {failure}")
+  }
+  testing::assert(empty.items.size() == 0, "an empty feed lists {versions(empty)}")
+}
+
+private fn describe_choice(choice: feed::Choice) Str {
+  let offer = match choice.offer {
+    found => found.version.String(),
+    _ => "-",
+  }
+  let needs_app = match choice.needs_app {
+    found => found.version.String(),
+    _ => "-",
+  }
+  "{offer} {needs_app}"
+}
+
+test fn choose_offers_only_newer_servers_on_the_homes_protocol() Void!Str {
+  let listed = [
+    item("0.70.0", 53),
+    item("0.71.0", 53),
+    item("0.71.1", 53),
+    item("0.71.2-rc.1", 53),
+    item("0.72.0", 54),
+    item("0.73.0-rc.1", 54),
+    item("0.69.0", 52),
+  ]
+  let read = try feed::parse(("{{\"servers\":[" + strings::Join(listed, ",") + "]}}").bytes()) -> failure {
+    Result::err("{failure}")
+  }
+  let cases: [(Str, Int, Bool, Str)] = [
+    ("0.70.0", 53, false, "0.71.1 0.72.0"),
+    ("0.70.0", 53, true, "0.71.2-rc.1 0.73.0-rc.1"),
+    ("0.71.1", 53, false, "- 0.72.0"),
+    ("0.71.1", 53, true, "0.71.2-rc.1 0.73.0-rc.1"),
+    ("0.71.2-rc.1", 53, false, "- 0.72.0"),
+    // A home is never moved backwards, as when betas are turned off.
+    ("0.71.2-rc.1", 53, true, "- 0.73.0-rc.1"),
+    ("0.72.0", 54, false, "- -"),
+    ("0.72.0", 54, true, "0.73.0-rc.1 -"),
+    ("0.68.0", 52, false, "0.69.0 0.72.0"),
+    // An older protocol is never offered.
+    ("0.71.0", 55, true, "- -"),
+  ]
+  for case in cases {
+    let next, protocol, beta, want = case
+    let parsed = try version(next)
+    let got = describe_choice(read.choose(parsed, protocol, beta))
+    try testing::assert(got == want, "choose({next}, {protocol}, beta {beta}) = {got}, want {want}")
+  }
+  Result::ok(())
+}
+
+test fn fetch_reads_a_bounded_feed() Void!Str {
+  let body = "{{\"servers\":[" + item("0.71.0", 53) + "]}}"
+  let routes = http::NewServeMux()
+  routes.HandleFunc(
+    "/kit/server.json",
+    fn(writer: http::ResponseWriter, request: &mut http::Request) {
+      let _ = writer.Write(body.bytes())
+    },
+  )
+  routes.HandleFunc("/large.json", fn(writer: http::ResponseWriter, request: &mut http::Request) {
+    let _ = writer.Write(("{{\"servers\":[]}}" + strings::Repeat(" ", feed::max_bytes)).bytes())
+  })
+  let server = httptest::NewServer(routes)
+  defer server.Close()
+  let ctx = context::Background()
+  let current = feed::Fetcher{url: server.URL + "/kit/server.json"}
+  let read = try current.fetch(ctx) -> failure { Result::err("fetch = {failure}") }
+  try testing::assert(versions(read) == "0.71.0", "fetch = {versions(read)}")
+  let large = feed::Fetcher{url: server.URL + "/large.json"}
+  match large.fetch(ctx) {
+    ok(_) => try Result::err("a large feed was read"),
+    err(failure) => {
+      try testing::assert(errors::Is(failure, feed::err_malformed), "a large feed = {failure}")
+    },
+  }
+  let missing = feed::Fetcher{url: server.URL + "/missing.json"}
+  match missing.fetch(ctx) {
+    ok(_) => Result::err("a missing feed was read"),
+    err(failure) => {
+      testing::assert(
+        (not errors::Is(failure, feed::err_malformed)) and strings::Contains("{failure}", "404"),
+        "a missing feed = {failure}",
+      )
+    },
+  }
+}
+
+private struct Listed {
+  servers: [json::RawMessage],
+}
+
+test fn the_published_feed_parses_in_full() Void!Str {
+  let data = try os::ReadFile("../../website/server.json") -> failure { Result::err("{failure}") }
+  let read = try feed::parse(data) -> failure { Result::err("{failure}") }
+  let raw = &mut Listed{servers: []}
+  try json::Unmarshal(data, raw) -> failure { Result::err("{failure}") }
+  testing::assert(
+    read.items.size() == raw.servers.size(),
+    "website/server.json lists {raw.servers.size()} servers, and clients read {read.items.size()}",
+  )
+}
+
+// testdata/server-feed/largest.json holds the largest numbers
+// server_feed.py writes, which apps/macos/script/test_server_feed.sh checks
+// it accepts: clients read them all.
+test fn clients_read_the_largest_numbers_the_feed_tool_writes() Void!Str {
+  let data = try os::ReadFile("../../testdata/server-feed/largest.json") -> failure { Result::err("{failure}") }
+  let read = try feed::parse(data) -> failure { Result::err("{failure}") }
+  try testing::assert(read.items.size() == 1, "parse = {versions(read)}")
+  let largest = 2147483647
+  let listed = match read.items.at(0) {
+    found => found,
+    _ => try Result::err("no item"),
+  }
+  let parsed = listed.version
+  try testing::assert(
+    parsed.Major == largest and parsed.Minor == largest and parsed.Patch == largest and parsed.Candidate == largest and listed.protocol == largest and listed.channel == feed::channel_beta,
+    "item = {describe_item(listed)}",
+  )
+  // Beyond a Go int, an item is dropped, which is why the tool refuses it.
+  let over = try feed::parse(
+    ("{{\"servers\":[" + item("0.9223372036854775808.0", 53) + "," + item("0.72.0", 54) + "]}}").bytes(),
+  ) -> failure {
+    Result::err("parse(overflow) = {failure}")
+  }
+  testing::assert(versions(over) == "0.72.0", "parse(overflow) = {versions(over)}")
+}

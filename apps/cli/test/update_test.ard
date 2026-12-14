@@ -3,8 +3,8 @@ use ard/testing
 use go:bytes
 use go:context
 use go:github.com/akonwi/kit/internal/selfupdate
-use go:github.com/akonwi/kit/internal/serverupdate
 use go:io
+use kit/command_line/server_update/updater as server_updater
 use kit/command_line/update
 use go:os
 use go:strings
@@ -27,8 +27,8 @@ struct Fake {
   // Whether the kit runs from a Kit Server bundle.
   managed: Bool,
   // What successive Kit Server updates report, and what each was asked.
-  server_results: [serverupdate::Result],
-  server_options: [serverupdate::Options],
+  server_results: [server_updater::Report],
+  server_options: [server_updater::Options],
 }
 
 fn release_049() selfupdate::Release {
@@ -55,7 +55,7 @@ fn fake(latest: selfupdate::Release, running: Bool, version: Str, active: Int) &
   }
 }
 
-fn bundled(results: [serverupdate::Result], running: Bool, version: Str, active: Int) &mut Fake {
+fn bundled(results: [server_updater::Report], running: Bool, version: Str, active: Int) &mut Fake {
   let made = fake(selfupdate::Release{}, running, version, active)
   made.managed = true
   made.server_results = results
@@ -117,39 +117,38 @@ fn updater(f: &mut Fake, current: Str, stdin: Str, interactive: Bool) update::Up
     managed: fn() Bool {
       f.managed
     },
-    server_update: fn(ctx: context::Context, options: serverupdate::Options, progress: fn(serverupdate::Progress)) serverupdate::Result {
+    server_update: fn(ctx: context::Context, options: server_updater::Options, progress: fn(server_updater::Progress)) server_updater::Report {
       f.server_options.push(options)
       match f.server_results.at(0) {
         result => {
-          let rest = &mut List::new<serverupdate::Result>()
+          let rest = &mut List::new<server_updater::Report>()
           for later, index in f.server_results {
             if index > 0 {
               rest.push(later)
             }
           }
           f.server_results = rest.*
-          if result.Outcome == serverupdate::Installed {
+          if result.outcome == server_updater::installed {
             progress(
-              serverupdate::Progress{
-                Phase: serverupdate::Downloading,
-                Version: result.Version,
-                Total: Int64::from(10),
+              server_updater::Progress{
+                phase: server_updater::downloading,
+                version: result.version,
+                received: 0,
+                total: 10,
               },
             )
             progress(
-              serverupdate::Progress{
-                Phase: serverupdate::Downloading,
-                Version: result.Version,
-                Received: Int64::from(10),
-                Total: Int64::from(10),
+              server_updater::Progress{
+                phase: server_updater::downloading,
+                version: result.version,
+                received: 10,
+                total: 10,
               },
             )
           }
           result
         },
-        _ => {
-          serverupdate::Result{Outcome: serverupdate::Failed, Err: Error::new("unexpected server update")}
-        },
+        _ => server_updater::failure_report(Error::new("unexpected server update")),
       }
     },
     executable: fn() Str!Str {
@@ -176,7 +175,7 @@ fn asked(f: &mut Fake) Str {
   let described = &mut List::new<Str>()
   for options in f.server_options {
     described.push(
-      "check {options.CheckOnly}, version {options.Version}, beta {options.Beta}, protocol {options.Protocol}",
+      "check {options.check_only}, version {options.version}, beta {options.beta}, protocol {options.protocol}",
     )
   }
   strings::Join(described.*, "; ")
@@ -194,19 +193,25 @@ test fn update_installs_and_offers_to_restart_an_older_local_server() Void!Str {
 test fn update_of_a_kit_server_installs_its_homes_server_update_and_offers_a_restart() Void!Str {
   let f = bundled(
     [
-      serverupdate::Result{
-        Outcome: serverupdate::Available,
-        Next: "0.48.0",
-        Protocol: 52,
-        Version: "0.48.1",
-        Tag: "v0.48.1",
+      server_updater::Report{
+        outcome: server_updater::available,
+        next: "0.48.0",
+        protocol: 52,
+        version: "0.48.1",
+        tag: "v0.48.1",
+        needs_app: "",
+        failure: Maybe::new<Error>(),
+        reason: "",
       },
-      serverupdate::Result{
-        Outcome: serverupdate::Installed,
-        Next: "0.48.0",
-        Protocol: 52,
-        Version: "0.48.1",
-        Tag: "v0.48.1",
+      server_updater::Report{
+        outcome: server_updater::installed,
+        next: "0.48.0",
+        protocol: 52,
+        version: "0.48.1",
+        tag: "v0.48.1",
+        needs_app: "",
+        failure: Maybe::new<Error>(),
+        reason: "",
       },
     ],
     true,
@@ -230,11 +235,15 @@ test fn update_of_a_kit_server_installs_its_homes_server_update_and_offers_a_res
 test fn update_of_an_up_to_date_kit_server_still_offers_to_restart_onto_a_waiting_version() Void!Str {
   let f = bundled(
     [
-      serverupdate::Result{
-        Outcome: serverupdate::NeedsNewerApp,
-        Next: "0.48.1",
-        Protocol: 52,
-        NeedsApp: "0.50.0",
+      server_updater::Report{
+        outcome: server_updater::needs_newer_app,
+        next: "0.48.1",
+        protocol: 52,
+        version: "",
+        tag: "",
+        needs_app: "0.50.0",
+        failure: Maybe::new<Error>(),
+        reason: "",
       },
     ],
     true,
@@ -256,11 +265,17 @@ test fn update_of_a_kit_server_without_its_feed_says_so_and_changes_nothing() Vo
   // nothing installs, and a version Kit for Mac left waiting can still run.
   let f = bundled(
     [
-      serverupdate::Result{
-        Outcome: serverupdate::FeedUnavailable,
-        Next: "0.48.1",
-        Protocol: 52,
-        Err: Error::new("read the Kit Server feed: https://akonwi.io/kit/server.json responded 404 Not Found"),
+      server_updater::Report{
+        outcome: server_updater::feed_unavailable,
+        next: "0.48.1",
+        protocol: 52,
+        version: "",
+        tag: "",
+        needs_app: "",
+        failure: Maybe::new(
+          Error::new("read the Kit Server feed: https://akonwi.io/kit/server.json responded 404 Not Found"),
+        ),
+        reason: "",
       },
     ],
     true,
@@ -280,10 +295,15 @@ test fn update_of_a_kit_server_without_its_feed_says_so_and_changes_nothing() Vo
   // Up to date with its server, it only reports the failed check.
   let current = bundled(
     [
-      serverupdate::Result{
-        Outcome: serverupdate::FeedUnavailable,
-        Next: "0.48.1",
-        Err: Error::new("offline"),
+      server_updater::Report{
+        outcome: server_updater::feed_unavailable,
+        next: "0.48.1",
+        protocol: 0,
+        version: "",
+        tag: "",
+        needs_app: "",
+        failure: Maybe::new(Error::new("offline")),
+        reason: "",
       },
     ],
     true,
@@ -298,13 +318,17 @@ test fn update_of_a_kit_server_without_its_feed_says_so_and_changes_nothing() Vo
 }
 
 test fn update_of_a_kit_server_asks_or_fails() Void!Str {
-  let available = serverupdate::Result{
-    Outcome: serverupdate::Available,
-    Next: "0.48.0",
-    Version: "0.48.1",
-    Tag: "v0.48.1",
+  let available = server_updater::Report{
+    outcome: server_updater::available,
+    next: "0.48.0",
+    protocol: 0,
+    version: "0.48.1",
+    tag: "v0.48.1",
+    needs_app: "",
+    failure: Maybe::new<Error>(),
+    reason: "",
   }
-  let cases: [(Str, [serverupdate::Result], Str, Int, Str, Int)] = [
+  let cases: [(Str, [server_updater::Report], Str, Int, Str, Int)] = [
     (
       "unattended",
       [available],
@@ -316,7 +340,7 @@ test fn update_of_a_kit_server_asks_or_fails() Void!Str {
     ("declined", [available], "n\n", 0, "", 1),
     (
       "in progress",
-      [serverupdate::Result{Outcome: serverupdate::InProgress}],
+      [server_updater::report(server_updater::in_progress)],
       "",
       1,
       "kit: another update of this Kit home's Kit Server is in progress\n",
@@ -324,7 +348,7 @@ test fn update_of_a_kit_server_asks_or_fails() Void!Str {
     ),
     (
       "install fails",
-      [available, serverupdate::Result{Outcome: serverupdate::Failed, Err: Error::new("bad signature")}],
+      [available, server_updater::failure_report(Error::new("bad signature"))],
       "y\n",
       1,
       "kit: update failed: bad signature\n",

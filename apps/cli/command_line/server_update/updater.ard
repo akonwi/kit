@@ -1,0 +1,947 @@
+use ard/unsafe
+
+use go:archive/zip
+use go:context
+use go:crypto/sha256
+use go:encoding/hex
+use go:encoding/json
+use go:errors
+use go:fmt
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/selfupdate
+use go:github.com/akonwi/kit/internal/serverbundle
+use go:github.com/gofrs/flock
+use go:io
+use kit/command_line/server_update/feed
+use go:net/http
+use go:os
+use go:path/filepath
+use go:strings
+use go:time
+
+// Updating a Kit home's Kit Server from the server feed without a Kit for
+// Mac release (ADR 0079). It installs only Kit Servers on the home's
+// session protocol, as the version waiting for the server to restart; it
+// never changes Current or stops a server.
+//
+// Each step must pass, and a failure leaves the home as it was: choose from
+// the feed, resolve the release asset on GitHub, download it and check its
+// digest, extract only Kit Server's own files, verify the bundle, and
+// install it with serverbundle.Installer.
+
+// Size limits of a Kit Server archive, which
+// apps/macos/script/check_server_archive.sh checks when it is published.
+let max_archive_bytes = 134217728
+
+let max_entry_bytes = 268435456
+
+let max_total_bytes = 335544320
+
+// The origin release assets are downloaded from.
+let default_download_url = "https://github.com"
+
+// Names a download in progress in a home's server directory.
+let download_prefix = ".update-"
+
+// The release asset that carries the Kit Server of tag.
+fn asset_name(tag: Str) Str {
+  "kit-server_" + tag + "_darwin_arm64.zip"
+}
+
+// How an update check or install ended. Kit for Mac reads these from
+// `kit server update --json`; within a session protocol they are only
+// added to.
+
+// A Kit Server installed as the waiting version.
+let installed = "installed"
+
+// A Kit Server a check found and didn't install.
+let available = "available"
+
+// The feed offers nothing newer on the home's protocol.
+let up_to_date = "up-to-date"
+
+// Another update of the home is running.
+let in_progress = "in-progress"
+
+// A feed that couldn't be read or is malformed.
+let feed_unavailable = "feed-unavailable"
+
+// The newest Kit Server speaks a newer protocol, which only a newer Kit for
+// Mac brings.
+let needs_newer_app = "needs-newer-app"
+
+// The home's next version speaks another protocol than the one asked for.
+let other_protocol = "other-protocol"
+
+// An update that failed, leaving the home as it was.
+let failed = "failed"
+
+// The steps of an update in progress.
+
+// Reads the feed and resolves the release.
+let checking = "checking"
+
+// Downloads the Kit Server archive.
+let downloading = "downloading"
+
+// Checks the downloaded Kit Server.
+let verifying = "verifying"
+
+// Copies it into the home.
+let installing = "installing"
+
+// The step an update of a chosen Kit Server failed at, for a client to put
+// in its own words.
+
+// GitHub or the download couldn't be reached or ended early.
+let reason_download = "download"
+
+// The asset isn't the one the feed or GitHub names.
+let reason_digest = "digest"
+
+// GitHub doesn't publish the release as the feed says.
+let reason_release = "release"
+
+// The download isn't Kit's notarized Kit Server of the feed's version and
+// protocol.
+let reason_signature = "signature"
+
+// The update on offer changed since it was approved.
+let reason_changed = "changed"
+
+// It couldn't be installed in the home.
+let reason_install = "install"
+
+// An update's progress.
+struct Progress {
+  phase: Str,
+  // The update's version, empty while checking.
+  version: Str,
+  // Count the archive's bytes while downloading.
+  received: Int,
+  total: Int,
+}
+
+private fn step(phase: Str, version: Str) Progress {
+  Progress{
+    phase: phase,
+    version: version,
+    received: 0,
+    total: 0,
+  }
+}
+
+// What an update considers.
+struct Options {
+  // Reports an update without installing it.
+  check_only: Bool,
+  // Also takes release candidates.
+  beta: Bool,
+  // When not zero, offers nothing unless the home's next version speaks
+  // it, as Kit for Mac asks with its own protocol.
+  protocol: Int,
+  // When not empty, the version a person agreed to install: an update that
+  // would install another fails instead.
+  version: Str,
+}
+
+// Considers every stable Kit Server on the home's protocol and installs the
+// newest.
+fn defaults() Options {
+  Options{
+    check_only: false,
+    beta: false,
+    protocol: 0,
+    version: "",
+  }
+}
+
+// Reports the stable update on offer without installing it.
+fn check_only() Options {
+  Options{
+    check_only: true,
+    beta: false,
+    protocol: 0,
+    version: "",
+  }
+}
+
+// Installs the stable update on offer when it is still server_version.
+fn agreed(server_version: Str) Options {
+  Options{
+    check_only: false,
+    beta: false,
+    protocol: 0,
+    version: server_version,
+  }
+}
+
+// An update's outcome.
+struct Report {
+  // One of the outcomes above.
+  outcome: Str,
+  // The home's next version when the update began: the waiting version,
+  // else the current one. Empty when it wasn't read.
+  next: Str,
+  // The next version's session protocol, or 0 when unknown.
+  protocol: Int,
+  // Name the Kit Server installed or available.
+  version: Str,
+  tag: Str,
+  // A newer Kit Server on a newer protocol, which only a newer Kit for Mac
+  // brings, or empty.
+  needs_app: Str,
+  // Why an update failed or the feed was unavailable.
+  failure: Error?,
+  // The step an update of version failed at, or empty.
+  reason: Str,
+}
+
+// A report of outcome and nothing else.
+fn report(outcome: Str) Report {
+  Report{
+    outcome: outcome,
+    next: "",
+    protocol: 0,
+    version: "",
+    tag: "",
+    needs_app: "",
+    failure: Maybe::new<Error>(),
+    reason: "",
+  }
+}
+
+// A failed report of failure.
+fn failure_report(failure: Error) Report {
+  failed_with(report(failed), failure)
+}
+
+private fn failed_with(result: Report, failure: Error) Report {
+  mut ended = result
+  ended.outcome = failed
+  ended.failure = Maybe::new(failure)
+  ended
+}
+
+// Why report's update failed or its feed was unavailable, or "".
+fn failure_text(result: Report) Str {
+  match result.failure {
+    failure => failure.error(),
+    _ => "",
+  }
+}
+
+// Whether report's update failed because failure, or an error it wraps.
+fn failed_because(result: Report, failure: Error) Bool {
+  match result.failure {
+    found => errors::Is(found, failure),
+    _ => false,
+  }
+}
+
+// An error with the step it happened at.
+private struct Failure {
+  reason: Str,
+  error: Error,
+}
+
+private fn because(reason: Str, failure: Error) Failure {
+  Failure{reason: reason, error: failure}
+}
+
+// The error a Go formatting call made.
+private fn made(formatted: Void!Error) Error {
+  match formatted {
+    err(failure) => failure,
+    ok(_) => Error::new("unknown failure"),
+  }
+}
+
+// Verifies an extracted Kit Server against its feed item before it is
+// installed.
+type Check = fn(context::Context, Str, feed::Item) Void!Error
+
+// Updates one Kit home's Kit Server.
+struct Updater {
+  // The Kit home.
+  paths: apphome::Paths,
+  // The running kit, and its session protocol: the protocol of the home's
+  // next version when that is this kit.
+  executable: Str,
+  own_protocol: Int,
+  // Reads the server feed.
+  feed: feed::Fetcher,
+  // The GitHub API origin.
+  api_url: Str,
+  // The origin of release assets.
+  download_url: Str,
+  check: Check,
+  // Installs the checked Kit Server. Its Expect is replaced by the update's
+  // own recheck.
+  installer: serverbundle::Installer,
+}
+
+// Updates paths's Kit Server from Kit's feed and GitHub releases, as the
+// kit at executable, which speaks own_protocol.
+fn new(paths: apphome::Paths, executable: Str, own_protocol: Int) Updater {
+  Updater{
+    paths: paths,
+    executable: executable,
+    own_protocol: own_protocol,
+    feed: feed::fetcher(),
+    api_url: selfupdate::DefaultAPIURL,
+    download_url: default_download_url,
+    check: check_download,
+    installer: serverbundle::Installer{},
+  }
+}
+
+impl Updater {
+  // Checks for an update of the home's Kit Server and, unless
+  // options.check_only, installs it. It holds the home's update lock
+  // throughout, so a second update reports in_progress.
+  fn run(ctx: context::Context, options: Options, progress: fn(Progress)) Report {
+    match os::MkdirAll(self.paths.Server, os::FileMode::from(448)) {
+      err(failure) => failure_report(made(fmt::Errorf("create %s: %w", self.paths.Server, failure))),
+      ok(_) => {
+        let update_lock = flock::New(self.paths.ServerUpdateLock)
+        match update_lock.TryLock() {
+          err(failure) => failure_report(made(fmt::Errorf("take the Kit Server update lock: %w", failure))),
+          ok(locked) => {
+            match locked {
+              false => report(in_progress),
+              true => {
+                let result = self.locked_run(ctx, options, progress)
+                let _ = update_lock.Unlock()
+                result
+              },
+            }
+          },
+        }
+      },
+    }
+  }
+
+  private fn locked_run(ctx: context::Context, options: Options, progress: fn(Progress)) Report {
+    match self.decide(ctx, options, progress) {
+      ok(ended) => ended,
+      err(ended) => ended,
+    }
+  }
+
+  // The update's report, or an error of the report it ended early with.
+  private fn decide(ctx: context::Context, options: Options, progress: fn(Progress)) Report!Report {
+    // Under the update lock, any download left behind was abandoned.
+    remove_downloads(self.paths.Server)
+    progress(step(checking, ""))
+    let home = try serverbundle::Inspect(self.paths) -> failure { Result::err(failure_report(failure)) }
+    let next_bundle = home.Next()
+    if unsafe::is_nil(next_bundle) {
+      try Result::err(failure_report(serverbundle::ErrNotInstalled))
+    }
+    let next = next_bundle.*
+    mut result = report("")
+    result.next = next.Version
+    let next_version = match next.Release() {
+      parsed => parsed,
+      _ => try Result::err(failed_with(result, development_build(next.Version, self.paths.Home))),
+    }
+    if next.Channel != "" {
+      try Result::err(failed_with(result, development_build(next.Version, self.paths.Home)))
+    }
+    let protocol = match self.protocol_of(next) {
+      known => known,
+      _ => {
+        try Result::err(
+          failed_with(
+            result,
+            made(
+              fmt::Errorf(
+                "Kit Server %s in %s doesn't name its session protocol",
+                next.Version,
+                self.paths.Home,
+              ),
+            ),
+          ),
+        )
+      },
+    }
+    result.protocol = protocol
+    if options.protocol != 0 and options.protocol != protocol {
+      result.outcome = other_protocol
+      try Result::err(result)
+    }
+    let read = match self.feed.fetch(ctx) {
+      ok(found) => found,
+      err(failure) => {
+        result.outcome = feed_unavailable
+        result.failure = Maybe::new(failure)
+        try Result::err(result)
+      },
+    }
+    let choice = read.choose(next_version, protocol, options.beta)
+    match choice.needs_app {
+      needed => { result.needs_app = needed.version.String() },
+      _ => (),
+    }
+    let item = match choice.offer {
+      offered => offered,
+      _ => {
+        result.outcome = match choice.needs_app.is_some() {
+          true => needs_newer_app,
+          false => up_to_date,
+        }
+        try Result::err(result)
+      },
+    }
+    result.version = item.version.String()
+    result.tag = item.tag
+    if options.check_only {
+      result.outcome = available
+      try Result::err(result)
+    }
+    if options.version != "" and options.version != result.version {
+      mut changed = failed_with(
+        result,
+        made(
+          fmt::Errorf(
+            "the Kit Server update is now %s, not %s; check again",
+            result.version,
+            options.version,
+          ),
+        ),
+      )
+      changed.reason = reason_changed
+      try Result::err(changed)
+    }
+    match self.install(ctx, item, progress) {
+      err(failure) => {
+        mut ended = failed_with(result, failure.error)
+        ended.reason = failure.reason
+        Result::ok(ended)
+      },
+      ok(installed_now) => {
+        // Otherwise another install, such as Kit for Mac's, put this version
+        // or a newer one in first.
+        result.outcome = match installed_now {
+          true => installed,
+          false => up_to_date,
+        }
+        Result::ok(result)
+      },
+    }
+  }
+
+  // Downloads, checks and installs item, changing nothing in the home
+  // unless every step passes. It reports whether it installed item: not
+  // when another install put it, or a newer version, in first.
+  private fn install(ctx: context::Context, item: feed::Item, progress: fn(Progress)) Bool!Failure {
+    let item_version = item.version.String()
+    let asset = try self.resolve(ctx, item)
+    let work = try os::MkdirTemp(self.paths.Server, download_prefix) -> failure {
+      Result::err(
+        because(
+          reason_install,
+          made(fmt::Errorf("download Kit Server %s: %w", item_version, failure)),
+        ),
+      )
+    }
+    let result = self.install_from(ctx, item, asset, work, progress)
+    let _ = os::RemoveAll(work)
+    result
+  }
+
+  private fn install_from(
+    ctx: context::Context,
+    item: feed::Item,
+    asset: Asset,
+    work: Str,
+    progress: fn(Progress),
+  ) Bool!Failure {
+    let item_version = item.version.String()
+    let archive = filepath::Join(work, asset.name)
+    progress(
+      Progress{
+        phase: downloading,
+        version: item_version,
+        received: 0,
+        total: asset.size,
+      },
+    )
+    try self.download(ctx, asset, archive, fn(received: Int) {
+      progress(
+        Progress{
+          phase: downloading,
+          version: item_version,
+          received: received,
+          total: asset.size,
+        },
+      )
+    })
+    progress(step(verifying, item_version))
+    let extracted = filepath::Join(work, "extracted")
+    try extract(archive, extracted) -> failure {
+      Result::err(
+        because(
+          reason_signature,
+          made(fmt::Errorf("unpack Kit Server %s: %w", item_version, failure)),
+        ),
+      )
+    }
+    let bundle = filepath::Join(extracted, serverbundle::InstalledName)
+    try (self.check)(ctx, bundle, item) -> failure {
+      Result::err(
+        because(
+          reason_signature,
+          made(fmt::Errorf("check Kit Server %s: %w", item_version, failure)),
+        ),
+      )
+    }
+    // Gatekeeper assessed it as a download; installed, it runs as Kit's own.
+    try serverbundle::ClearQuarantine(bundle) -> failure {
+      Result::err(because(reason_install, failure))
+    }
+    let source = try serverbundle::Read(bundle) -> failure { Result::err(because(reason_install, failure)) }
+    progress(step(installing, item_version))
+    let updater = self
+    mut installer = self.installer
+    installer.Expect = fn(next: &mut serverbundle::Bundle) Void!Error {
+      // The home may have changed since the choice, as when Kit for Mac
+      // installed its own Kit Server.
+      let matches = match unsafe::is_nil(next) {
+        true => false,
+        false => {
+          match updater.protocol_of(next.*) {
+            protocol => protocol == item.protocol,
+            _ => false,
+          }
+        },
+      }
+      match {
+        unsafe::is_nil(next) => Result::err(serverbundle::ErrNotInstalled),
+        matches => Result::ok(()),
+        _ => {
+          Result::err(
+            made(
+              fmt::Errorf(
+                "Kit Server %s no longer goes in %s, whose next version %s speaks another protocol",
+                item_version,
+                updater.paths.Home,
+                next.Version,
+              ),
+            ),
+          )
+        },
+      }
+    }
+    installer.Install(
+      ctx,
+      self.paths,
+      source,
+    ).map_err(fn(failure: Error) Failure {
+      because(reason_install, failure)
+    })
+  }
+
+  // The session protocol a version speaks: its signed KitSessionProtocol,
+  // or this kit's own when it is this kit.
+  fn protocol_of(bundle: serverbundle::Bundle) Int? {
+    match bundle.SessionProtocol() {
+      protocol => Maybe::new(protocol),
+      _ => {
+        match self.is_this_kit(bundle) {
+          true => Maybe::new(self.own_protocol),
+          false => Maybe::new<Int>(),
+        }
+      },
+    }
+  }
+
+  private fn is_this_kit(bundle: serverbundle::Bundle) Bool {
+    match self.executable == "" or self.own_protocol < 1 {
+      true => false,
+      false => {
+        match (os::Stat(self.executable), os::Stat(bundle.Executable())) {
+          (ok(own), ok(theirs)) => os::SameFile(own, theirs),
+          _ => false,
+        }
+      },
+    }
+  }
+
+  // Finds item's asset on its GitHub release: a published release that is
+  // a prerelease exactly when item is a release candidate, with the asset
+  // and the item's digest. The asset's location is built from the tag.
+  private fn resolve(ctx: context::Context, item: feed::Item) Asset!Failure {
+    let address = strings::TrimRight(self.api_url, "/") + "/repos/" + selfupdate::Repository + "/releases/tags/" + item.tag
+    let request = try http::NewRequestWithContext(ctx, http::MethodGet, address, http::NoBody) -> failure {
+      Result::err(because(reason_install, failure))
+    }
+    request.Header.Set("Accept", "application/vnd.github+json")
+    request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+    let response = try client().Do(request) -> failure {
+      Result::err(
+        because(reason_download, made(fmt::Errorf("find release %s: %w", item.tag, failure))),
+      )
+    }
+    defer response.Body.Close()
+    if response.StatusCode != http::StatusOK {
+      try Result::err(
+        because(
+          reason_download,
+          made(fmt::Errorf("find release %s: GitHub responded %s", item.tag, response.Status)),
+        ),
+      )
+    }
+    let release = &mut GitHubRelease{
+      tag_name: "",
+      draft: false,
+      prerelease: false,
+      assets: [],
+    }
+    try json::NewDecoder(io::LimitReader(response.Body, Int64::from(4194304))).Decode(release) -> failure {
+      Result::err(
+        because(reason_release, made(fmt::Errorf("find release %s: %w", item.tag, failure))),
+      )
+    }
+    if release.tag_name != item.tag {
+      try Result::err(
+        because(
+          reason_release,
+          made(fmt::Errorf("GitHub returned release %q for %s", release.tag_name, item.tag)),
+        ),
+      )
+    }
+    if release.draft {
+      try Result::err(because(reason_release, made(fmt::Errorf("release %s isn't published", item.tag))))
+    }
+    if release.prerelease != item.version.IsCandidate() {
+      let described = match release.prerelease {
+        true => "a prerelease",
+        false => "not a prerelease",
+      }
+      try Result::err(
+        because(reason_release, made(fmt::Errorf("release %s is %s on GitHub", item.tag, described))),
+      )
+    }
+    let name = asset_name(item.tag)
+    mut found = Maybe::new<GitHubAsset>()
+    for listed in release.assets {
+      if listed.name == name and found.is_none() {
+        found = Maybe::new(listed)
+      }
+    }
+    let listed = match found {
+      asset => asset,
+      _ => {
+        try Result::err(because(reason_release, made(fmt::Errorf("release %s has no %s", item.tag, name))))
+      },
+    }
+    if listed.state != "" and listed.state != "uploaded" {
+      try Result::err(
+        because(
+          reason_release,
+          made(fmt::Errorf("%s isn't fully uploaded to release %s", name, item.tag)),
+        ),
+      )
+    }
+    if listed.digest != "sha256:" + item.sha256 {
+      try Result::err(
+        because(
+          reason_digest,
+          made(fmt::Errorf("%s on GitHub doesn't match the server feed's digest", name)),
+        ),
+      )
+    }
+    if listed.size <= 0 or listed.size > max_archive_bytes {
+      try Result::err(
+        because(reason_release, made(fmt::Errorf("%s on GitHub is %d bytes", name, listed.size))),
+      )
+    }
+    let downloads = strings::TrimRight(self.download_url, "/")
+    Result::ok(
+      Asset{
+        name: name,
+        size: listed.size,
+        sha256: item.sha256,
+        url: downloads + "/" + selfupdate::Repository + "/releases/download/" + item.tag + "/" + name,
+      },
+    )
+  }
+
+  // Writes asset to path, checking its size and SHA-256 digest before
+  // anything opens it.
+  private fn download(ctx: context::Context, asset: Asset, path: Str, received: fn(Int)) Void!Failure {
+    let request = try http::NewRequestWithContext(ctx, http::MethodGet, asset.url, http::NoBody) -> failure {
+      Result::err(because(reason_install, failure))
+    }
+    let response = try client().Do(request) -> failure {
+      Result::err(
+        because(reason_download, made(fmt::Errorf("download %s: %w", asset.name, failure))),
+      )
+    }
+    defer response.Body.Close()
+    if response.StatusCode != http::StatusOK {
+      try Result::err(
+        because(
+          reason_download,
+          made(fmt::Errorf("download %s: the server responded %s", asset.name, response.Status)),
+        ),
+      )
+    }
+    let file = try os::OpenFile(path, os::O_WRONLY + os::O_CREATE + os::O_EXCL, os::FileMode::from(384)) -> failure {
+      Result::err(
+        because(reason_install, made(fmt::Errorf("download %s: %w", asset.name, failure))),
+      )
+    }
+    defer file.Close()
+    let hash = sha256::New()
+    let sink = io::MultiWriter(file, hash)
+    let body = io::LimitReader(response.Body, Int64::from(asset.size + 1))
+    mut written = 0
+    mut reading = true
+    while reading {
+      // A chunk at a time, to report what has been received.
+      match io::CopyN(sink, body, Int64::from(32768)) {
+        ok(_) => (),
+        err(failure) => {
+          reading = false
+          if not errors::Is(failure, io::EOF) {
+            try Result::err(because(reason_download, made(fmt::Errorf("download %s: %w", asset.name, failure))))
+          }
+        },
+      }
+      let position = try file.Seek(Int64::from(0), io::SeekCurrent) -> failure {
+        Result::err(
+          because(reason_install, made(fmt::Errorf("download %s: %w", asset.name, failure))),
+        )
+      }
+      let now = Int::fit(position)
+      if now != written {
+        written = now
+        received(written)
+      }
+    }
+    if written != asset.size {
+      try Result::err(
+        because(
+          reason_download,
+          made(fmt::Errorf("download %s: received %d bytes, not %d", asset.name, written, asset.size)),
+        ),
+      )
+    }
+    if hex::EncodeToString(hash.Sum([])) != asset.sha256 {
+      try Result::err(
+        because(
+          reason_digest,
+          made(fmt::Errorf("%s doesn't match its SHA-256 digest on GitHub", asset.name)),
+        ),
+      )
+    }
+    try file.Close() -> failure {
+      Result::err(
+        because(reason_install, made(fmt::Errorf("download %s: %w", asset.name, failure))),
+      )
+    }
+    Result::ok(())
+  }
+}
+
+private fn development_build(server_version: Str, home: Str) Error {
+  made(
+    fmt::Errorf(
+      "Kit Server %s in %s is a development build, which never updates",
+      server_version,
+      home,
+    ),
+  )
+}
+
+private fn client() &mut http::Client {
+  &mut http::Client{Timeout: time::Minute * 10}
+}
+
+// A release asset to download.
+private struct Asset {
+  name: Str,
+  url: Str,
+  size: Int,
+  // The lowercase hex digest of its contents.
+  sha256: Str,
+}
+
+private struct GitHubAsset {
+  name: Str,
+  size: Int,
+  digest: Str,
+  state: Str,
+}
+
+private struct GitHubRelease {
+  tag_name: Str,
+  draft: Bool,
+  prerelease: Bool,
+  assets: [GitHubAsset],
+}
+
+// The root of a Kit Server archive.
+private fn archive_root() Str {
+  serverbundle::InstalledName + "/"
+}
+
+// The mode each of a Kit Server archive's files is unpacked with: its
+// Info.plist, kit, code signature and stapled notarization ticket.
+private fn archive_files() [Str: Int] {
+  let root = archive_root()
+  [
+    root + "Contents/Info.plist": 420,
+    root + "Contents/MacOS/kit": 493,
+    root + "Contents/_CodeSignature/CodeResources": 420,
+    root + "Contents/CodeResources": 420,
+  ]
+}
+
+// The directories of a Kit Server archive.
+private fn archive_directories() [Str] {
+  let root = archive_root()
+  [root, root + "Contents/", root + "Contents/MacOS/", root + "Contents/_CodeSignature/"]
+}
+
+// Unpacks the Kit Server archive at path into destination, which must not
+// exist. It takes only Kit Server's own files, each of them required: an
+// entry with another name, a link or special file, an entry listed twice,
+// or a size over the limits fails it.
+fn extract(path: Str, destination: Str) Void!Error {
+  let info = try os::Stat(path)
+  if Int::fit(info.Size()) > max_archive_bytes {
+    try Result::err(made(fmt::Errorf("the archive is larger than %d bytes", max_archive_bytes)))
+  }
+  let file = try os::Open(path)
+  defer file.Close()
+  let archive = try zip::NewReader(file, info.Size())
+  let files = archive_files()
+  let directories = archive_directories()
+  let seen: &mut [Str: Bool] = &mut [:]
+  mut total = 0
+  for entry in archive.File {
+    let name = entry.FileHeader.Name
+    if seen.has(name) {
+      try Result::err(made(fmt::Errorf("%s appears twice", name)))
+    }
+    seen.set(name, true)
+    let mode = entry.Mode()
+    if strings::HasSuffix(name, "/") {
+      if (not listed_in(directories, name)) or not mode.IsDir() {
+        try Result::err(made(fmt::Errorf("unexpected directory %q", name)))
+      }
+    } else {
+      if not files.has(name) {
+        try Result::err(made(fmt::Errorf("unexpected entry %q", name)))
+      }
+      if not mode.IsRegular() {
+        try Result::err(made(fmt::Errorf("%s isn't a regular file", name)))
+      }
+      let size = entry.FileHeader.UncompressedSize64
+      if size > Uint64::fit(max_entry_bytes) {
+        try Result::err(made(fmt::Errorf("%s is larger than %d bytes", name, max_entry_bytes)))
+      }
+      total = total + Int::fit(size)
+      if total > max_total_bytes {
+        try Result::err(made(fmt::Errorf("the archive unpacks to more than %d bytes", max_total_bytes)))
+      }
+    }
+  }
+  for name, _ in files {
+    if not seen.has(name) {
+      try Result::err(made(fmt::Errorf("the archive has no %s", name)))
+    }
+  }
+  for directory in directories {
+    try os::MkdirAll(filepath::Join(destination, filepath::FromSlash(directory)), os::FileMode::from(493))
+  }
+  for entry in archive.File {
+    let name = entry.FileHeader.Name
+    if not strings::HasSuffix(name, "/") {
+      try extract_file(entry, filepath::Join(destination, filepath::FromSlash(name)), files.get(name).or(420)) -> failure {
+        Result::err(made(fmt::Errorf("unpack %s: %w", name, failure)))
+      }
+    }
+  }
+  Result::ok(())
+}
+
+private fn listed_in(names: [Str], name: Str) Bool {
+  mut found = false
+  for listed in names {
+    if listed == name {
+      found = true
+    }
+  }
+  found
+}
+
+private fn extract_file(entry: &mut zip::File, path: Str, mode: Int) Void!Error {
+  let reader = try entry.Open()
+  defer reader.Close()
+  let file = try os::OpenFile(path, os::O_WRONLY + os::O_CREATE + os::O_EXCL, os::FileMode::fit(mode))
+  defer file.Close()
+  let declared = entry.FileHeader.UncompressedSize64
+  let written = try io::Copy(file, io::LimitReader(reader, Int64::from(Int::fit(declared) + 1)))
+  if Uint64::fit(written) != declared {
+    try Result::err(made(fmt::Errorf("it holds %d bytes, not the %d it declares", written, declared)))
+  }
+  try file.Chmod(os::FileMode::fit(mode))
+  file.Close()
+}
+
+// Names the updater in the quarantine flag it sets.
+let download_agent = "Kit Server update"
+
+// Verifies an extracted Kit Server before anything runs it: it is signed by
+// Kit's Developer ID, Gatekeeper accepts it while it carries a quarantine
+// flag, as a download does, and its signed Info.plist names item's version
+// and protocol and no channel.
+fn check_download(ctx: context::Context, bundle: Str, item: feed::Item) Void!Error {
+  try serverbundle::VerifyDeveloperID(ctx, bundle)
+  try serverbundle::Quarantine(bundle, download_agent)
+  try serverbundle::AssessGatekeeper(ctx, bundle)
+  check_info(bundle, item)
+}
+
+// Checks that the bundle's Info.plist names item's version and protocol,
+// and no channel.
+fn check_info(bundle: Str, item: feed::Item) Void!Error {
+  let read = try serverbundle::Read(bundle)
+  if read.Version != item.version.String() {
+    try Result::err(
+      made(fmt::Errorf("the bundle is Kit Server %s, not %s", read.Version, item.version.String())),
+    )
+  }
+  let speaks = match read.SessionProtocol() {
+    protocol => protocol == item.protocol,
+    _ => false,
+  }
+  if not speaks {
+    try Result::err(
+      made(fmt::Errorf("the bundle speaks session protocol %q, not %d", read.Protocol, item.protocol)),
+    )
+  }
+  if read.Channel != "" {
+    try Result::err(made(fmt::Errorf("the bundle is bound to channel %s", read.Channel)))
+  }
+  Result::ok(())
+}
+
+private fn remove_downloads(server: Str) {
+  match os::ReadDir(server) {
+    err(_) => (),
+    ok(entries) => {
+      for entry in entries {
+        if strings::HasPrefix(entry.Name(), download_prefix) {
+          let _ = os::RemoveAll(filepath::Join(server, entry.Name()))
+        }
+      }
+    },
+  }
+}

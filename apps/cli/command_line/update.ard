@@ -6,11 +6,11 @@ use go:github.com/akonwi/kit/internal/apphome
 use go:github.com/akonwi/kit/internal/daemonctl
 use go:github.com/akonwi/kit/internal/selfupdate
 use go:github.com/akonwi/kit/internal/serverbundle
-use go:github.com/akonwi/kit/internal/serverupdate
 use go:github.com/akonwi/kit/internal/version
 use go:github.com/mattn/go-isatty as isatty
 use go:io
 use kit/command_line/server_update
+use kit/command_line/server_update/updater as server_updater
 use go:os
 use go:os/exec
 use go:runtime
@@ -124,10 +124,10 @@ fn default_updater() Updater {
         err(_) => false,
       }
     },
-    server_update: fn(ctx: context::Context, options: serverupdate::Options, progress: fn(serverupdate::Progress)) serverupdate::Result {
+    server_update: fn(ctx: context::Context, options: server_updater::Options, progress: fn(server_updater::Progress)) server_updater::Report {
       match apphome::Resolve("") {
-        ok(paths) => server_update::home_updater(paths).Run(ctx, options, progress),
-        err(failure) => serverupdate::Result{Outcome: serverupdate::Failed, Err: failure},
+        ok(paths) => server_update::home_updater(paths).run(ctx, options, progress),
+        err(failure) => server_updater::failure_report(failure),
       }
     },
     executable: fn() Str!Str {
@@ -294,14 +294,14 @@ private fn update_server(
     ok(launcher) => {
       let check = (updater.server_update)(
         ctx,
-        serverupdate::Options{CheckOnly: true},
-        fn(progress: serverupdate::Progress) {},
+        server_updater::check_only(),
+        fn(progress: server_updater::Progress) {},
       )
-      let parsed_next = selfupdate::ParseVersion(check.Next)
+      let parsed_next = selfupdate::ParseVersion(check.next)
       let parsed = parsed_next.is_some()
       let next = parsed_next.or(selfupdate::Version{})
       match {
-        check.Outcome == serverupdate::FeedUnavailable => {
+        check.outcome == server_updater::feed_unavailable => {
           // Nothing is installed; a version already waiting can still run.
           write(
             stderr,
@@ -321,10 +321,10 @@ private fn update_server(
           match {
             reported >= 0 => reported,
             not parsed => {
-              write(stderr, "kit: this Kit home's Kit Server {check.Next} isn't a release\n")
+              write(stderr, "kit: this Kit home's Kit Server {check.next} isn't a release\n")
               1
             },
-            check.Outcome == serverupdate::Available => {
+            check.outcome == server_updater::available => {
               install_server(ctx, updater, options, launcher, next, check, answers, stdout, stderr)
             },
             _ => offer_restart(ctx, updater, options, launcher, next, answers, stdout, stderr),
@@ -341,13 +341,13 @@ private fn install_server(
   options: Options,
   launcher: Str,
   next: selfupdate::Version,
-  check: serverupdate::Result,
+  check: server_updater::Report,
   answers: &mut bufio::Scanner,
   stdout: io::Writer,
   stderr: io::Writer,
 ) Int {
-  write(stdout, "Kit Server {check.Next} → {check.Version}\n")
-  write(stdout, "\nRelease notes: {selfupdate::ReleaseURL(check.Tag)}\n")
+  write(stdout, "Kit Server {check.next} → {check.version}\n")
+  write(stdout, "\nRelease notes: {selfupdate::ReleaseURL(check.tag)}\n")
   let asked = match options.yes {
     true => 1,
     false => {
@@ -374,7 +374,7 @@ private fn install_server(
       let progress = server_update::human_progress(updater.progress_line, stdout)
       let result = (updater.server_update)(
         ctx,
-        serverupdate::Options{Version: check.Version},
+        server_updater::agreed(check.version),
         progress.report,
       )
       if progress.redrawn() {
@@ -384,10 +384,10 @@ private fn install_server(
       match reported >= 0 {
         true => reported,
         false => {
-          if result.Outcome == serverupdate::Installed {
-            write(stdout, "Kit Server {result.Version} is installed.\n")
+          if result.outcome == server_updater::installed {
+            write(stdout, "Kit Server {result.version} is installed.\n")
           }
-          let target = selfupdate::ParseVersion(result.Version).or(next)
+          let target = selfupdate::ParseVersion(result.version).or(next)
           offer_restart(ctx, updater, options, launcher, target, answers, stdout, stderr)
         },
       }
@@ -399,24 +399,24 @@ private fn install_server(
 // its exit code, or -1 for an update to offer or one that was installed.
 private fn report_server_check(
   ctx: context::Context,
-  result: serverupdate::Result,
+  result: server_updater::Report,
   stdout: io::Writer,
   stderr: io::Writer,
 ) Int {
   match {
-    result.Outcome == serverupdate::Available or result.Outcome == serverupdate::Installed => -1,
-    result.Outcome == serverupdate::UpToDate or result.Outcome == serverupdate::NeedsNewerApp => {
-      write(stdout, "Kit Server {result.Next} is up to date.\n")
-      if result.NeedsApp != "" {
-        write(stdout, "Kit Server {result.NeedsApp} needs a newer Kit for Mac.\n")
+    result.outcome == server_updater::available or result.outcome == server_updater::installed => -1,
+    result.outcome == server_updater::up_to_date or result.outcome == server_updater::needs_newer_app => {
+      write(stdout, "Kit Server {result.next} is up to date.\n")
+      if result.needs_app != "" {
+        write(stdout, "Kit Server {result.needs_app} needs a newer Kit for Mac.\n")
       }
       -1
     },
-    result.Outcome == serverupdate::InProgress => {
+    result.outcome == server_updater::in_progress => {
       write(stderr, "kit: another update of this Kit home's Kit Server is in progress\n")
       1
     },
-    result.Outcome == serverupdate::FeedUnavailable => {
+    result.outcome == server_updater::feed_unavailable => {
       write(stderr, "kit: check for updates: {server_update::failure_text(result)}\n")
       server_update::interrupted(ctx, 1)
     },

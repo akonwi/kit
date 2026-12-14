@@ -26,7 +26,7 @@ python3 "$feed_py" check "$work/feed.json" && pass "an empty feed checks" || fai
 cmp -s "$work/feed.json" "$SCRIPTS/../../../website/server.json" || python3 "$feed_py" check "$SCRIPTS/../../../website/server.json" &&
   pass "website/server.json checks" || fail "website/server.json checks"
 
-python3 "$feed_py" check "$SCRIPTS/../../../internal/serverfeed/testdata/largest.json" &&
+python3 "$feed_py" check "$SCRIPTS/../../../testdata/server-feed/largest.json" &&
   pass "the largest numbers clients read check" || fail "the largest numbers clients read check"
 
 # The feed keeps, for each protocol, the newest release and a newer candidate.

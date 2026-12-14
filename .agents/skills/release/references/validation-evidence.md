@@ -23,13 +23,13 @@ A change to any listed path, or a different toolchain, reruns the check.
 | Go (gofmt, build, vet, test, `-race`) | the tree outside `apps/` (less the paths no check reads, below), plus `apps/macos/perf/`; `go version`, Bun 1.3.14 |
 | `apps/cli` (Ard and bridges) | `apps/cli/` plus the Go inputs; `ard version` equal to `.github/actions/setup-ard` |
 | actionlint | `.github/` |
-| Mac tests and scripts (step 3) | `apps/macos/`, `apps/apple/`, `api/`, `internal/version/`, `internal/serverbundle/`, `internal/apphome/`, `apps/cli/command_line.ard`, `apps/cli/command_line/`, `assets/kit/`, `testdata/mermaid/`, `website/server.json`; `xcodebuild -version`, `sw_vers` |
+| Mac tests and scripts (step 3) | `apps/macos/`, `apps/apple/`, `api/`, `internal/version/`, `internal/serverbundle/`, `internal/apphome/`, `apps/cli/command_line.ard`, `apps/cli/command_line/`, `assets/kit/`, `testdata/mermaid/`, `testdata/server-feed/`, `website/server.json`; `xcodebuild -version`, `sw_vers` |
 | iPhone unit tests | `apps/ios/`, `apps/apple/`, `api/`; Xcode, simulator runtime and device |
 | iPhone UI scripts | the unit-test inputs plus the Go and `apps/cli` inputs, since they run against a server built from the source |
 
 No check reads `docs/releases/`, `docs/adrs/`, `.agents/skills/`, or
-`website/` other than `website/server.json`, which `go test
-./internal/serverfeed/` and `test_server_feed.sh` read.
+`website/` other than `website/server.json`, which `ard test
+test/server_feed_test.ard` in `apps/cli` and `test_server_feed.sh` read.
 
 ## Walkthrough (hypothetical)
 
@@ -42,9 +42,9 @@ docs/releases/v0.80.0.md     # read by no check
 website/server.json          # the feed commit offering the candidate
 ```
 
-Reuse C's Go, `apps/cli` and actionlint evidence. Rerun `go test -count=1
-./internal/serverfeed/` and its `-race` run, and `test_server_feed.sh` for a
-Mac release at N. `KIT_RELEASE` already reads `0.80.0`. Then run everything
+Reuse C's Go, `apps/cli` and actionlint evidence. Rerun `ard test
+test/server_feed_test.ard` in `apps/cli` and its `--race` run, and
+`test_server_feed.sh` for a Mac release at N. `KIT_RELEASE` already reads `0.80.0`. Then run everything
 the skill lists as not reusable, for `v0.80.0`.
 
 **Shared change.** Kit for Mac `0.9.0` adds a `fix(apple): …` in
