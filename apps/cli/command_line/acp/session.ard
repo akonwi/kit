@@ -356,7 +356,7 @@ impl Session {
     self.info = snapshot.Session
     self.commands = snapshot.PromptCommands
     self.translator.cwd = snapshot.Session.CWD
-    if not unsafe::is_nil(snapshot.Workspace) and snapshot.Workspace.*.CWD != "" {
+    if (not unsafe::is_nil(snapshot.Workspace)) and snapshot.Workspace.*.CWD != "" {
       self.translator.cwd = snapshot.Workspace.*.CWD
     }
     let servers = &mut List::new<Str>()
@@ -519,7 +519,7 @@ impl Session {
         }
       },
       _ => {
-        if not self.done_turns.has(turn_id) and not self.closing {
+        if (not self.done_turns.has(turn_id)) and not self.closing {
           // A session runs one turn at a time, so a turn still followed has
           // ended.
           self.stop_followers_locked(turn_id)
@@ -786,7 +786,7 @@ impl Session {
     }
     match unsafe::cast<protocol::InteractionRequestedEvent>(payload) {
       value => {
-        if not unsafe::is_nil(value.Interaction) and not self.interactions.has(value.Interaction.*.ID) {
+        if (not unsafe::is_nil(value.Interaction)) and not self.interactions.has(value.Interaction.*.ID) {
           interaction = Maybe::new(value.Interaction.*)
         }
       },
@@ -1148,7 +1148,7 @@ impl Session {
     let aborting, cancel = context::WithTimeout(context::Background(), request_timeout)
     match self.handle.Abort(aborting, turn_id) {
       err(failure) => {
-        if not backend::is_code(failure, api::ErrorConflict) and not backend::is_code(failure, api::ErrorNotFound) {
+        if (not backend::is_code(failure, api::ErrorConflict)) and not backend::is_code(failure, api::ErrorNotFound) {
           self.link.logger.Warn("abort turn", "session", self.id, "turn", turn_id, "err", failure)
         }
       },
@@ -1232,7 +1232,7 @@ impl Session {
             answer = Maybe::new(Result::ok(configured))
           },
           err(failure) => {
-            if not backend::is_code(failure, api::ErrorConflict) or attempt > 0 {
+            if (not backend::is_code(failure, api::ErrorConflict)) or attempt > 0 {
               answer = Maybe::new(Result::err(backend::project_operation(failure)))
             } else {
               match self.handle.Snapshot(ctx) {

@@ -261,7 +261,7 @@ impl Translator {
     }
     match unsafe::cast<protocol::ToolPlannedEvent>(payload) {
       value => {
-        if not self.finished.has(value.ToolCallID) and not self.tools.has(value.ToolCallID) {
+        if (not self.finished.has(value.ToolCallID)) and not self.tools.has(value.ToolCallID) {
           translated = sending(
             [
               schema::encode(
@@ -415,7 +415,7 @@ impl Translator {
     }
     match unsafe::cast<protocol::SessionCWDChangedEvent>(payload) {
       value => {
-        if not unsafe::is_nil(value.Workspace) and value.Workspace.*.CWD != "" {
+        if (not unsafe::is_nil(value.Workspace)) and value.Workspace.*.CWD != "" {
           self.cwd = value.Workspace.*.CWD
         }
       },
@@ -849,7 +849,7 @@ impl Translator {
           for block in message.Content {
             match unsafe::cast<protocol::ToolCallContent>(block.Payload) {
               call => {
-                if not self.finished.has(call.ToolCallID) and not self.tools.has(call.ToolCallID) {
+                if (not self.finished.has(call.ToolCallID)) and not self.tools.has(call.ToolCallID) {
                   updates.push(
                     schema::encode(
                       self.tool_planned(

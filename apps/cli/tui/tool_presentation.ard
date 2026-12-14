@@ -1128,7 +1128,7 @@ fn opens_file(call: Call, result: Result) FileTarget {
 // path relative to the working directory cwd, as workspace files are named,
 // or empty when it lies outside cwd.
 fn workspace_path(cwd: Str, path: Str) Str {
-  match cwd == "" or not filepath::IsAbs(cwd) or strings::TrimSpace(path) == "" {
+  match cwd == "" or (not filepath::IsAbs(cwd)) or strings::TrimSpace(path) == "" {
     true => "",
     false => {
       let absolute = match filepath::IsAbs(path) {

@@ -275,7 +275,7 @@ test fn a_csv_file_downloads_to_a_tables_limit_past_the_text_limits() Void!Str {
   let session = fake([version("file_1", within)])
   let got = try read(workspace(session, table, ""))
   try testing::assert(
-    got.file.content == within and not got.file.truncated and got.file.returned_lines == within.size() / line.size(),
+    got.file.content == within and (not got.file.truncated) and got.file.returned_lines == within.size() / line.size(),
     fields(got.file),
   )
   let wide = strings::Repeat("x", 99) + "\n"
@@ -473,7 +473,7 @@ test fn a_held_revision_that_is_current_is_unchanged() Void!Str {
   let session = fake([version("file_1", "a\n")])
   let got = try read(workspace(session, workspace_input(), "file_1"))
   try testing::assert(
-    got.unchanged and not got.changed and fields(got.file) == fields(file_download::empty()),
+    got.unchanged and (not got.changed) and fields(got.file) == fields(file_download::empty()),
     fields(got.file),
   )
   testing::assert(
@@ -486,7 +486,7 @@ test fn a_file_that_changes_while_it_downloads_downloads_again() Void!Str {
   let session = fake([version("file_1", "one\n"), version("file_2", "two\n")])
   let got = try read(workspace(session, workspace_input(), "file_0"))
   try testing::assert(
-    got.file.content == "two\n" and got.file.revision == "file_2" and (not got.changed and session.downloads == 2),
+    got.file.content == "two\n" and got.file.revision == "file_2" and (not got.changed) and session.downloads == 2,
     "{fields(got.file)}; {session.downloads} downloads",
   )
   testing::assert(
@@ -550,7 +550,7 @@ test fn a_file_gone_after_its_download_is_changed() Void!Str {
   refused.check_failure = Maybe::new(Error::new("connection refused"))
   let unchecked = try read(workspace(refused, workspace_input(), ""))
   try testing::assert(
-    unchecked.file.revision == "file_1" and not unchecked.changed and refused.downloads == 1,
+    unchecked.file.revision == "file_1" and (not unchecked.changed) and refused.downloads == 1,
     "a failed check: {fields(unchecked.file)}",
   )
   let busy = fake([version("file_1", "one\n")])
@@ -559,7 +559,7 @@ test fn a_file_gone_after_its_download_is_changed() Void!Str {
   )
   let checked = try read(workspace(busy, workspace_input(), ""))
   testing::assert(
-    checked.file.content == "one\n" and not checked.changed and busy.downloads == 1,
+    checked.file.content == "one\n" and (not checked.changed) and busy.downloads == 1,
     "busy check: {fields(checked.file)}",
   )
 }

@@ -587,7 +587,7 @@ fn golden(p: &mut Peer, name: Str, keep: fn(Str) Bool) Void!Str {
 fn wait_for(condition: fn() Bool) Void!Str {
   let deadline = time::Now().Add(peer_timeout)
   mut met = condition()
-  while not met and time::Now().Before(deadline) {
+  while (not met) and time::Now().Before(deadline) {
     time::Sleep(time::Millisecond * 10)
     met = condition()
   }

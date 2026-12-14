@@ -1650,6 +1650,20 @@ test fn a_workspace_path_stays_inside_the_working_directory() Void!Str {
       failures.push("{path}: {got}, want {want}")
     }
   }
+  // Without an absolute working directory, or a path, nothing is inside it.
+  let unusable: [(Str, Str)] = [
+    ("", "main.go"),
+    ("repo", "main.go"),
+    ("repo", "  "),
+    ("/repo", "  "),
+  ]
+  for tc in unusable {
+    let cwd, path = tc
+    let got = tool_presentation::workspace_path(cwd, path)
+    if got != "" {
+      failures.push("{cwd} {path}: {got}, want nothing")
+    }
+  }
   testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
 }
 
