@@ -1,0 +1,603 @@
+use ard/async
+
+use go:api
+use go:bufio
+use go:context
+use go:encoding/json
+use go:github.com/akonwi/kit/internal/identifier
+use go:io
+use kit/command_line/acp/agent
+use kit/command_line/acp/rpc
+use kit/command_line/acp/schema
+use go:kit/ffi/acptest
+use kit/test/support
+use go:log/slog
+use go:os
+use go:path/filepath
+use go:strings
+use go:sync
+use go:time
+
+// Driving `kit acp` as an ACP client would, over in-memory pipes, against a
+// Kit server with a scripted model provider. Every message `kit acp` writes
+// is checked against the ACP v1 schema, and the transcript can be compared
+// with a golden file in testdata/acp.
+
+// The longest a peer waits for `kit acp`.
+let peer_timeout = time::Second * 20
+
+// Where the golden transcripts are, from the tests' directory.
+let goldens = "testdata/acp"
+
+// A test's Kit server and the peers connected to it.
+struct Rig {
+  root: Str,
+  home: Str,
+  server: &mut acptest::Server,
+  restore: fn(),
+  peers: [&mut Peer],
+}
+
+// Starts a scripted Kit server on a new home.
+fn rig() (&mut Rig)!Str {
+  let root = try support::temp_dir("kit-acp-")
+  let home = try support::home_in(root, "home")
+  let restore = support::setenv("KIT_HOME", home)
+  match acptest::Start(home) {
+    err(failure) => {
+      restore()
+      let _ = os::RemoveAll(root)
+      Result::err("start server: {failure}")
+    },
+    ok(server) => {
+      Result::ok(
+        &mut Rig{
+          root: root,
+          home: home,
+          server: server,
+          restore: restore,
+          peers: [],
+        },
+      )
+    },
+  }
+}
+
+// Ends every peer, stops the server, and removes the home.
+fn stop(rig: &mut Rig) {
+  for peer in rig.peers {
+    finish(peer)
+  }
+  let _ = rig.server.Stop()
+  (rig.restore)()
+  let _ = os::RemoveAll(rig.root)
+}
+
+// A new directory for a session to work in.
+fn workdir(rig: &mut Rig) Str!Str {
+  match os::MkdirTemp(rig.root, "cwd-") {
+    ok(directory) => Result::ok(directory),
+    err(failure) => Result::err("{failure}"),
+  }
+}
+
+// Connects to rig's server.
+fn connector(rig: &mut Rig) fn(context::Context) (&mut api::Client)!Error {
+  let home = rig.home
+  fn(ctx: context::Context) (&mut api::Client)!Error {
+    api::Connect(ctx, api::Home(home))
+  }
+}
+
+// One message `kit acp` wrote.
+struct Message {
+  raw: Str,
+  id: json::RawMessage,
+  method: Str,
+  params: json::RawMessage,
+  result: json::RawMessage,
+  error: rpc::RpcError?,
+}
+
+// One ACP connection, driven as a client.
+struct Peer {
+  cwd: Str,
+  stdin: &mut io::PipeWriter,
+  lines: Chan<Str>,
+  served: Chan<Void!Str>,
+  stderr: &mut acptest::Buffer,
+  cancel: fn(),
+  next_id: Int,
+  // Answers the requests `kit acp` makes, when set; the result is sent as
+  // the response. None leaves the request unanswered.
+  answer: (fn(Str, json::RawMessage) json::RawMessage?)?,
+  lock: &mut sync::Mutex,
+  transcript: [Str],
+  finished: Bool,
+}
+
+// A peer in cwd on rig's server.
+fn peer(rig: &mut Rig, cwd: Str) &mut Peer {
+  connect(rig, cwd, connector(rig), false)
+}
+
+// A peer that reaches the server with connect, and makes temporary
+// sessions when temporary is set.
+fn connect(
+  rig: &mut Rig,
+  cwd: Str,
+  connect: fn(context::Context) (&mut api::Client)!Error,
+  temporary: Bool,
+) &mut Peer {
+  let input, stdin = io::Pipe()
+  let output, stdout = io::Pipe()
+  let stderr = acptest::NewBuffer()
+  let ctx, cancel = context::WithCancel(context::Background())
+  let created = &mut Peer{
+    cwd: cwd,
+    stdin: stdin,
+    lines: Chan::new<Str>(256),
+    served: Chan::new<Void!Str>(1),
+    stderr: stderr,
+    cancel: cancel,
+    next_id: 1,
+    answer: Maybe::new<fn(Str, json::RawMessage) json::RawMessage?>(),
+    lock: &mut sync::Mutex{},
+    transcript: [],
+    finished: false,
+  }
+  let logger = slog::New(
+    slog::NewTextHandler(stderr, &mut slog::HandlerOptions{Level: slog::LevelDebug}),
+  )
+  let served = created.served
+  async::start(fn() {
+    let outcome = agent::serve(
+      ctx,
+      agent::Options{
+        input: input,
+        output: stdout,
+        logger: logger,
+        connect: connect,
+        temporary: temporary,
+        new_session_id: fn() Str!Error {
+          identifier::New("session_")
+        },
+        version: "test",
+      },
+    )
+    served.send(outcome)
+    let _ = stdout.Close()
+  })
+  let lines = created.lines
+  async::start(fn() {
+    let reader = bufio::NewReaderSize(output, 1048576)
+    mut reading = true
+    while reading {
+      match reader.ReadString(Byte::from(10)) {
+        ok(line) => lines.send(line),
+        err(_) => { reading = false },
+      }
+    }
+    lines.close()
+  })
+  rig.peers.push(created)
+  created
+}
+
+// Closes the peer's stdin and waits for `kit acp` to stop.
+private fn finish(p: &mut Peer) {
+  if not p.finished {
+    p.finished = true
+    let _ = p.stdin.Close()
+    select {
+      let _ = p.served.recv() => (),
+      time::After(peer_timeout).recv() => (),
+    }
+    (p.cancel)()
+  }
+}
+
+// Ends the connection by closing stdin and returns how `kit acp` ended.
+fn close(p: &mut Peer) Void!Str {
+  p.finished = true
+  let _ = p.stdin.Close()
+  mut draining = true
+  while draining {
+    match p.lines.recv() {
+      _line => (),
+      _ => { draining = false },
+    }
+  }
+  let ended = select {
+    let served = p.served.recv() => served.or(Result::ok(())),
+    time::After(peer_timeout).recv() => Result::err("kit acp did not stop after stdin closed"),
+  }
+  (p.cancel)()
+  ended
+}
+
+private fn record(p: &mut Peer, direction: Str, line: Str) {
+  p.lock.Lock()
+  p.transcript.push("{direction} {strings::TrimRight(line, "\n")}")
+  p.lock.Unlock()
+}
+
+// Writes one raw line to `kit acp`.
+fn send(p: &mut Peer, line: Str) Void!Str {
+  record(p, "->", line)
+  match io::WriteString(p.stdin, "{line}\n") {
+    err(failure) => Result::err("write to kit acp: {failure}"),
+    ok(_) => Result::ok(()),
+  }
+}
+
+// Writes raw bytes to `kit acp`, unrecorded.
+fn write_raw(p: &mut Peer, data: Str) Void!Str {
+  match io::WriteString(p.stdin, data) {
+    err(failure) => Result::err("write to kit acp: {failure}"),
+    ok(_) => Result::ok(()),
+  }
+}
+
+// A JSON object of fields.
+fn object(fields: [Str: json::RawMessage]) json::RawMessage {
+  schema::encode(fields)
+}
+
+// value as JSON.
+fn json_of(value: $T) json::RawMessage {
+  schema::encode(value)
+}
+
+// text as a JSON value, which must be valid JSON.
+fn raw(text: Str) json::RawMessage {
+  text.bytes()
+}
+
+// A text prompt.
+fn text_prompt(text: Str) json::RawMessage {
+  json_of([object(["type": json_of("text"), "text": json_of(text)])])
+}
+
+// Sends a request and returns its id without waiting.
+fn request(p: &mut Peer, method: Str, params: json::RawMessage) Int!Str {
+  let id = p.next_id
+  p.next_id = p.next_id + 1
+  try send(
+    p,
+    schema::raw_text(
+      object(
+        ["jsonrpc": json_of("2.0"), "id": json_of(id), "method": json_of(method), "params": params],
+      ),
+    ),
+  )
+  Result::ok(id)
+}
+
+fn notify(p: &mut Peer, method: Str, params: json::RawMessage) Void!Str {
+  send(
+    p,
+    schema::raw_text(
+      object(["jsonrpc": json_of("2.0"), "method": json_of(method), "params": params]),
+    ),
+  )
+}
+
+private struct Decoded {
+  id: json::RawMessage,
+  method: Str,
+  params: json::RawMessage,
+  result: json::RawMessage,
+  error: rpc::RpcError?,
+}
+
+// `kit acp`'s next message, answering requests it makes.
+fn next(p: &mut Peer) Message!Str {
+  let received = select {
+    let line = p.lines.recv() => {
+      match line {
+        found => Result::ok(found),
+        _ => Result::err("kit acp closed stdout; stderr:\n{p.stderr.String()}"),
+      }
+    },
+    time::After(peer_timeout).recv() => {
+      Result::err("kit acp wrote nothing for 20s; stderr:\n{p.stderr.String()}")
+    },
+  }
+  let line = try received
+  record(p, "<-", line)
+  try acptest::Validate(line) -> failure { Result::err("{failure}") }
+  let decoded = &mut Decoded{
+    id: [],
+    method: "",
+    params: [],
+    result: [],
+    error: Maybe::new<rpc::RpcError>(),
+  }
+  try json::Unmarshal(line.bytes(), decoded) -> failure {
+    Result::err("kit acp wrote {line}: {failure}")
+  }
+  if decoded.method != "" and decoded.id.size() > 0 {
+    match p.answer {
+      answer => {
+        match answer(decoded.method, decoded.params) {
+          result => {
+            try send(p, schema::raw_text(object(["jsonrpc": json_of("2.0"), "id": decoded.id, "result": result])))
+          },
+          _ => (),
+        }
+      },
+      _ => (),
+    }
+  }
+  Result::ok(
+    Message{
+      raw: line,
+      id: decoded.id,
+      method: decoded.method,
+      params: decoded.params,
+      result: decoded.result,
+      error: decoded.error,
+    },
+  )
+}
+
+// The messages read until the response to id, which comes last.
+struct Awaited {
+  response: Message,
+  before: [Message],
+}
+
+// Reads until the response to id.
+fn await(p: &mut Peer, id: Int) Awaited!Str {
+  let want = "{id}"
+  let before = &mut List::new<Message>()
+  mut response = Maybe::new<Message>()
+  while response.is_none() {
+    let received = try next(p)
+    match received.method == "" and schema::raw_text(received.id) == want {
+      true => { response = Maybe::new(received) },
+      false => before.push(received),
+    }
+  }
+  Result::ok(Awaited{response: response.or(empty_message()), before: before.*})
+}
+
+private fn empty_message() Message {
+  Message{
+    raw: "",
+    id: [],
+    method: "",
+    params: [],
+    result: [],
+    error: Maybe::new<rpc::RpcError>(),
+  }
+}
+
+// Sends a request, waits for its response, and fails when the response is
+// an error.
+fn call(p: &mut Peer, method: Str, params: json::RawMessage) json::RawMessage!Str {
+  let awaited = try await(p, try request(p, method, params))
+  match awaited.response.error {
+    failure => Result::err("{method} failed: {rpc::describe(failure)}; stderr:\n{p.stderr.String()}"),
+    _ => Result::ok(awaited.response.result),
+  }
+}
+
+// Sends a request and returns the error it is answered with.
+fn call_error(p: &mut Peer, method: Str, params: json::RawMessage) rpc::RpcError!Str {
+  let awaited = try await(p, try request(p, method, params))
+  match awaited.response.error {
+    failure => Result::ok(failure),
+    _ => Result::err("{method} succeeded with {awaited.response.raw}, want an error"),
+  }
+}
+
+// Checks that `kit acp` writes nothing for a while.
+fn silent(p: &mut Peer) Void!Str {
+  select {
+    let line = p.lines.recv() => Result::err("kit acp wrote {line.or("(end)")}, want nothing"),
+    time::After(time::Millisecond * 150).recv() => Result::ok(()),
+  }
+}
+
+fn initialize(p: &mut Peer, capabilities: json::RawMessage) Void!Str {
+  let _ = try call(
+    p,
+    "initialize",
+    object(
+      [
+        "protocolVersion": json_of(1),
+        "clientCapabilities": capabilities,
+        "clientInfo": object(["name": json_of("test-client"), "version": json_of("1.0.0")]),
+      ],
+    ),
+  )
+  Result::ok(())
+}
+
+// The capabilities a client like Zed advertises.
+fn rich_client() json::RawMessage {
+  raw(
+    "{{\"fs\":{{\"readTextFile\":true,\"writeTextFile\":true}},\"terminal\":true,\"session\":{{\"compaction\":{{}},\"notices\":{{}}}},\"elicitation\":{{\"form\":{{}}}}}}",
+  )
+}
+
+fn no_capabilities() json::RawMessage {
+  raw("{{}}")
+}
+
+// The params of a request for a session in cwd.
+fn in_cwd(cwd: Str) json::RawMessage {
+  object(["cwd": json_of(cwd), "mcpServers": raw("[]")])
+}
+
+// The params of a request about a session opened in cwd.
+fn session_in(session_id: Str, cwd: Str) json::RawMessage {
+  object(["sessionId": json_of(session_id), "cwd": json_of(cwd), "mcpServers": raw("[]")])
+}
+
+// Opens a session in the peer's cwd and returns its ID.
+fn new_session(p: &mut Peer) Str!Str {
+  let created = &mut schema::NewSessionResult{sessionId: "", configOptions: []}
+  try json::Unmarshal(try call(p, "session/new", in_cwd(p.cwd)), created) -> failure {
+    Result::err("{failure}")
+  }
+  // The session's commands and usage follow its response.
+  let _ = try until_kind(p, "available_commands_update")
+  Result::ok(created.sessionId)
+}
+
+// Reads messages until one matches.
+fn until(p: &mut Peer, matches: fn(Message) Bool) Message!Str {
+  mut found = Maybe::new<Message>()
+  while found.is_none() {
+    let received = try next(p)
+    if matches(received) {
+      found = Maybe::new(received)
+    }
+  }
+  Result::ok(found.or(empty_message()))
+}
+
+// Reads messages until a session update of kind.
+fn until_kind(p: &mut Peer, kind: Str) Message!Str {
+  until(p, fn(received: Message) Bool {
+    update_kind(received) == kind
+  })
+}
+
+// Sends text and returns the response and the updates before it.
+fn prompt(p: &mut Peer, session_id: Str, text: Str) Awaited!Str {
+  let id = try request(
+    p,
+    "session/prompt",
+    object(["sessionId": json_of(session_id), "prompt": text_prompt(text)]),
+  )
+  await(p, id)
+}
+
+private struct UpdateKind {
+  sessionUpdate: Str,
+}
+
+private struct UpdateParams {
+  update: UpdateKind,
+}
+
+// The kind of a session update, or "" for another message.
+fn update_kind(received: Message) Str {
+  match received.method == "session/update" {
+    false => "",
+    true => {
+      let params = &mut UpdateParams{update: UpdateKind{sessionUpdate: ""}}
+      let _ = json::Unmarshal(received.params, params)
+      params.update.sessionUpdate
+    },
+  }
+}
+
+// The stop reason a prompt was answered with.
+fn stop_reason(response: Message) Str!Str {
+  match response.error {
+    failure => Result::err("prompt failed: {rpc::describe(failure)}"),
+    _ => {
+      let result = &mut schema::PromptResult{stopReason: ""}
+      try json::Unmarshal(response.result, result) -> failure { Result::err("{failure}") }
+      Result::ok(result.stopReason)
+    },
+  }
+}
+
+// Whether a transcript line is part of an interaction exchange: the prompt,
+// the requests `kit acp` makes, the client's answers, and the prompt's
+// response.
+fn interaction_exchange(line: Str) Bool {
+  strings::Contains(line, "\"method\":\"session/prompt\"") or strings::Contains(line, "\"method\":\"session/request_permission\"") or strings::Contains(line, "\"method\":\"elicitation/create\"") or strings::HasPrefix(line, "-> ") and strings::Contains(line, "\"result\":") or strings::Contains(line, "\"stopReason\"") or strings::Contains(line, "\"status\":\"completed\"")
+}
+
+fn every_line(_: Str) Bool {
+  true
+}
+
+// A transcript line with its JSON in canonical form, so lines that differ
+// only in member order compare equal.
+private fn canonical_line(line: Str) Str {
+  match strings::HasPrefix(line, "-> ") or strings::HasPrefix(line, "<- ") {
+    true => "{line.slice(0, 3).or("")}{acptest::Canonical(line.slice(3, line.size()).or(""))}",
+    false => line,
+  }
+}
+
+// The transcript's lines in canonical form, with generated identities,
+// times, and the working directory replaced by stable placeholders.
+fn normalized(p: &mut Peer) [Str] {
+  p.lock.Lock()
+  let lines = &mut List::new<Str>()
+  for line in p.transcript {
+    lines.push(canonical_line(line))
+  }
+  p.lock.Unlock()
+  strings::Split(
+    strings::TrimSuffix(acptest::Normalize("{strings::Join(lines.*, "\n")}\n", p.cwd), "\n"),
+    "\n",
+  )
+}
+
+// Compares the normalized transcript with testdata/acp/NAME.golden, line by
+// line in canonical form. keep chooses the lines compared, for exchanges
+// whose other lines the server may order either way. Set
+// KIT_UPDATE_ACP_GOLDEN=1 to write the transcript instead.
+fn golden(p: &mut Peer, name: Str, keep: fn(Str) Bool) Void!Str {
+  let path = filepath::Join(goldens, "{name}.golden")
+  let kept = &mut List::new<Str>()
+  for line in normalized(p) {
+    if keep(line) {
+      kept.push(line)
+    }
+  }
+  let actual = "{strings::Join(kept.*, "\n")}\n"
+  match os::Getenv("KIT_UPDATE_ACP_GOLDEN") != "" {
+    true => {
+      try os::WriteFile(path, actual.bytes(), 420) -> failure { Result::err("write {path}: {failure}") }
+      Result::ok(())
+    },
+    false => {
+      let expected = try os::ReadFile(path) -> failure {
+        Result::err("read golden transcript (KIT_UPDATE_ACP_GOLDEN=1 writes it): {failure}")
+      }
+      let wanted = &mut List::new<Str>()
+      for line in strings::Split(strings::TrimSuffix(Str::from(expected), "\n"), "\n") {
+        wanted.push(canonical_line(line))
+      }
+      let want = "{strings::Join(wanted.*, "\n")}\n"
+      match want == actual {
+        true => Result::ok(()),
+        false => {
+          Result::err(
+            "transcript differs from {path} (KIT_UPDATE_ACP_GOLDEN=1 rewrites it)\n--- want\n{want}\n--- got\n{actual}\n--- stderr\n{p.stderr.String()}",
+          )
+        },
+      }
+    },
+  }
+}
+
+// Waits until condition holds.
+fn wait_for(condition: fn() Bool) Void!Str {
+  let deadline = time::Now().Add(peer_timeout)
+  mut met = condition()
+  while not met and time::Now().Before(deadline) {
+    time::Sleep(time::Millisecond * 10)
+    met = condition()
+  }
+  match met {
+    true => Result::ok(()),
+    false => Result::err("condition not met in time"),
+  }
+}
+
+// text in canonical JSON form, with its objects' members sorted.
+fn canonical(text: Str) Str {
+  acptest::Canonical(text)
+}

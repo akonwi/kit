@@ -1,0 +1,809 @@
+use ard/testing
+
+use go:api
+use go:api/contract as protocol
+use go:context
+use go:encoding/json
+use kit/command_line/acp/prompt
+use kit/command_line/acp/rpc
+use kit/command_line/acp/schema
+use kit/command_line/acp/session
+use kit/test/acp_peer as peer
+use go:os
+use go:path/filepath
+use go:strings
+
+// `kit acp` driven as an ACP client would drive it.
+
+test fn initialize_negotiates_version_one_and_advertises_kits_capabilities() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  let _ = try peer::request(
+    p,
+    "initialize",
+    peer::raw(
+      "{{\"protocolVersion\":2,\"clientCapabilities\":{{\"fs\":{{\"readTextFile\":true}}}},\"clientInfo\":{{\"name\":\"test-client\",\"version\":\"1.0.0\"}}}}",
+    ),
+  )
+  let _ = try peer::next(p)
+  peer::golden(p, "initialize", peer::every_line)
+}
+
+test fn malformed_input_is_answered_and_the_stream_recovers() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  let answered = [
+    "{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"session/list\",\"params\":{{}}}}",
+    "this is not json",
+    "{{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"initialize\"",
+    "[{{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"initialize\",\"params\":{{\"protocolVersion\":1}}}}]",
+    "42",
+    "{{\"jsonrpc\":\"1.0\",\"id\":4,\"method\":\"initialize\",\"params\":{{\"protocolVersion\":1}}}}",
+    "{{\"jsonrpc\":\"2.0\",\"id\":{{\"nested\":true}},\"method\":\"initialize\"}}",
+    "{{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":7}}",
+    "{{\"jsonrpc\":\"2.0\",\"id\":6}}",
+  ]
+  for line in answered {
+    try peer::send(p, line)
+    let _ = try peer::next(p)
+  }
+  let ignored = [
+    "{{\"jsonrpc\":\"2.0\",\"method\":\"_kit/unknown\",\"params\":{{}}}}",
+    "{{\"jsonrpc\":\"2.0\",\"method\":\"session/cancel\",\"params\":\"not an object\"}}",
+    "{{\"jsonrpc\":\"1.0\",\"method\":\"session/cancel\",\"params\":{{}}}}",
+    "{{\"jsonrpc\":\"2.0\",\"method\":7}}",
+    "{{\"jsonrpc\":\"2.0\",\"method\":\"session/cancel\",\"result\":{{}}}}",
+  ]
+  for line in ignored {
+    try peer::send(p, line)
+  }
+  try peer::silent(p)
+  let after = [
+    "{{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"initialize\",\"params\":{{}}}}",
+    "{{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"initialize\",\"params\":{{\"protocolVersion\":1,\"clientCapabilities\":{{}}}}}}",
+    "{{\"jsonrpc\":\"2.0\",\"id\":\"nine\",\"method\":\"_kit/extension\",\"params\":{{}}}}",
+    "{{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"session/new\",\"params\":{{\"cwd\":\"relative/path\",\"mcpServers\":[]}}}}",
+    "{{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"session/prompt\",\"params\":{{\"sessionId\":\"session_missing\",\"prompt\":[]}}}}",
+    "{{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"session/list\",\"params\":{{\"cursor\":\"not-a-cursor\"}}}}",
+  ]
+  for line in after {
+    try peer::send(p, line)
+    let _ = try peer::next(p)
+  }
+  try peer::send(p, "{{\"jsonrpc\":\"2.0\",\"id\":13,\"result\":{{}}}}")
+  try peer::silent(p)
+  peer::golden(p, "malformed-input", peer::every_line)
+}
+
+test fn an_overlong_line_is_answered_and_skipped() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::no_capabilities())
+  let long = "{{\"jsonrpc\":\"2.0\",\"id\":99,\"method\":\"session/list\",\"params\":{{\"cwd\":\"{strings::Repeat("x", rpc::max_line_bytes)}\"}}}}"
+  try peer::write_raw(p, "{long}\n")
+  let response = try peer::next(p)
+  let parse_error = match response.error {
+    failure => failure.code == rpc::code_parse_error,
+    _ => false,
+  }
+  try testing::assert(
+    parse_error and schema::raw_text(response.id) == "null",
+    "response = {response.raw}, want a parse error for no request",
+  )
+  let listed = &mut schema::ListSessionsResult{sessions: [], nextCursor: Maybe::new<Str>()}
+  let result = try peer::call(p, "session/list", peer::object(["cwd": peer::json_of(p.cwd)]))
+  try json::Unmarshal(result, listed) -> failure { Result::err("{failure}") }
+  Result::ok(())
+}
+
+test fn stdin_closing_ends_the_connection_cleanly() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::no_capabilities())
+  match peer::close(p) {
+    err(failure) => Result::err("serve = {failure}, want success after stdin closes"),
+    ok(_) => Result::ok(()),
+  }
+}
+
+private struct Attempts {
+  count: Int,
+}
+
+test fn an_unreachable_server_is_reported_per_request() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let attempts = &mut Attempts{count: 0}
+  let reach = peer::connector(rig)
+  let p = peer::connect(
+    rig,
+    try peer::workdir(rig),
+    fn(ctx: context::Context) (&mut api::Client)!Error {
+      attempts.count = attempts.count + 1
+      match attempts.count == 1 {
+        true => Result::err(Error::new("connection refused")),
+        false => reach(context::Background()),
+      }
+    },
+    false,
+  )
+  try peer::initialize(p, peer::no_capabilities())
+  let failure = try peer::call_error(p, "session/list", peer::raw("{{}}"))
+  try testing::assert(
+    failure.code == rpc::code_internal_error and failure.message == "Kit server is unavailable: connection refused",
+    "session/list error = {rpc::describe(failure)}",
+  )
+  let _ = try peer::call(p, "session/list", peer::raw("{{}}"))
+  Result::ok(())
+}
+
+test fn request_ids_are_compared_exactly() Void!Str {
+  let cases: [(Str, Str, Bool)] = [
+    ("7", "7.0", true),
+    ("7", "7e0", true),
+    ("7", "\"7\"", false),
+    ("9007199254740993", "9007199254740992", false),
+    ("\"a\"", "\"a\"", true),
+    ("null", "null", true),
+  ]
+  for case in cases {
+    let a, b, same = case
+    try testing::assert(
+      (rpc::id_key(peer::raw(a)) == rpc::id_key(peer::raw(b))) == same,
+      "id_key({a}) == id_key({b}) should be {same}",
+    )
+  }
+  Result::ok(())
+}
+
+test fn a_prompt_streams_the_reply_and_ends_the_turn() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::no_capabilities())
+  let session_id = try peer::new_session(p)
+  let awaited = try peer::prompt(p, session_id, "hello")
+  let reason = try peer::stop_reason(awaited.response)
+  try testing::assert(reason == "end_turn", "stopReason = {reason}, want end_turn")
+  peer::golden(p, "prompt-turn", peer::every_line)
+}
+
+test fn tool_calls_report_their_kind_location_and_diff() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let cwd = try peer::workdir(rig)
+  try os::WriteFile(filepath::Join(cwd, "notes.txt"), "old line\n".bytes(), 420) -> failure {
+    Result::err("{failure}")
+  }
+  let p = peer::peer(rig, cwd)
+  try peer::initialize(p, peer::no_capabilities())
+  let session_id = try peer::new_session(p)
+  let awaited = try peer::prompt(p, session_id, "edit notes.txt")
+  let reason = try peer::stop_reason(awaited.response)
+  try testing::assert(reason == "end_turn", "stopReason = {reason}")
+  let content = match os::ReadFile(filepath::Join(cwd, "notes.txt")) {
+    ok(data) => Str::from(data),
+    err(failure) => "{failure}",
+  }
+  try testing::assert(content == "new line\n", "notes.txt = {content}; want the edit applied on disk")
+  peer::golden(p, "tool-edit", peer::every_line)
+}
+
+test fn a_read_tool_points_at_the_file() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let cwd = try peer::workdir(rig)
+  try os::WriteFile(filepath::Join(cwd, "notes.txt"), "first\nsecond\n".bytes(), 420) -> failure {
+    Result::err("{failure}")
+  }
+  let p = peer::peer(rig, cwd)
+  try peer::initialize(p, peer::no_capabilities())
+  let session_id = try peer::new_session(p)
+  let awaited = try peer::prompt(p, session_id, "read notes.txt")
+  let reason = try peer::stop_reason(awaited.response)
+  try testing::assert(reason == "end_turn", "stopReason = {reason}")
+  peer::golden(p, "tool-read", peer::every_line)
+}
+
+private struct Asked {
+  methods: [Str],
+}
+
+private fn confirmation(option: Str) Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  let asked = &mut Asked{methods: []}
+  p.answer = Maybe::new(fn(method: Str, params: json::RawMessage) json::RawMessage? {
+    asked.methods.push(method)
+    match method == "session/request_permission" {
+      true => {
+        Maybe::new(
+          peer::object(
+            [
+              "outcome": peer::object(["outcome": peer::json_of("selected"), "optionId": peer::json_of(option)]),
+            ],
+          ),
+        )
+      },
+      false => Maybe::new<json::RawMessage>(),
+    }
+  })
+  try peer::initialize(p, peer::no_capabilities())
+  let session_id = try peer::new_session(p)
+  let awaited = try peer::prompt(p, session_id, "confirm")
+  let reason = try peer::stop_reason(awaited.response)
+  try testing::assert(reason == "end_turn", "stopReason = {reason}")
+  for method in asked.methods {
+    try testing::assert(method == "session/request_permission", "kit acp asked {method}")
+  }
+  peer::golden(p, "permission-{option}", peer::interaction_exchange)
+}
+
+test fn a_confirmation_is_a_permission_request_on_its_tool_call_allow() Void!Str {
+  confirmation("allow")
+}
+
+test fn a_confirmation_is_a_permission_request_on_its_tool_call_reject() Void!Str {
+  confirmation("reject")
+}
+
+test fn a_choice_is_an_elicitation_form_when_the_client_supports_forms() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  let asked = &mut Asked{methods: []}
+  p.answer = Maybe::new(fn(method: Str, params: json::RawMessage) json::RawMessage? {
+    asked.methods.push(method)
+    let request = &mut schema::ElicitationParams{
+      sessionId: "",
+      toolCallId: Maybe::new<Str>(),
+      mode: "",
+      message: "",
+      requestedSchema: schema::ElicitationSchema{
+        kind: "",
+        properties: [:],
+        required: Maybe::new<[Str]>(),
+      },
+    }
+    let decoded = method == "elicitation/create" and json::Unmarshal(params, request).is_ok()
+    let choices = match request.requestedSchema.properties.get(session::form_choice) {
+      property => property.oneOf.or([]),
+      _ => List::new<schema::EnumOption>(),
+    }
+    match decoded and choices.size() > 1 {
+      true => {
+        Maybe::new(
+          peer::object(
+            [
+              "action": peer::json_of("accept"),
+              "content": peer::object(
+                [
+                  session::form_choice: peer::json_of(choices.at(1).or(choices.at(0).or(schema::EnumOption{value: "", title: ""})).value),
+                ],
+              ),
+            ],
+          ),
+        )
+      },
+      false => Maybe::new<json::RawMessage>(),
+    }
+  })
+  try peer::initialize(p, peer::rich_client())
+  let session_id = try peer::new_session(p)
+  let awaited = try peer::prompt(p, session_id, "choose")
+  let reason = try peer::stop_reason(awaited.response)
+  try testing::assert(reason == "end_turn", "stopReason = {reason}")
+  for method in asked.methods {
+    try testing::assert(method == "elicitation/create", "kit acp asked {method}")
+  }
+  mut reported = false
+  let lines = &mut List::new<Str>()
+  for update in awaited.before {
+    lines.push(strings::TrimSpace(update.raw))
+    if strings::Contains(update.raw, "\\\"label\\\":\\\"Blue\\\"") {
+      reported = true
+    }
+  }
+  try testing::assert(
+    reported,
+    "the tool result does not report the chosen option; updates:\n{strings::Join(lines.*, "\n")}",
+  )
+  peer::golden(p, "elicitation-select", peer::interaction_exchange)
+}
+
+private fn prompt_params(session_id: Str, text: Str) json::RawMessage {
+  peer::object(["sessionId": peer::json_of(session_id), "prompt": peer::text_prompt(text)])
+}
+
+private fn session_params(session_id: Str) json::RawMessage {
+  peer::object(["sessionId": peer::json_of(session_id)])
+}
+
+test fn a_choice_waits_for_another_client_when_the_client_has_no_forms() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::no_capabilities())
+  let session_id = try peer::new_session(p)
+  let id = try peer::request(p, "session/prompt", prompt_params(session_id, "choose"))
+  // The question is asked before its tool runs, so the call stays pending.
+  let _ = try peer::until(p, fn(received: peer::Message) Bool {
+    strings::Contains(received.raw, "\"status\":\"pending\"")
+  })
+  try peer::wait_for(fn() Bool {
+    strings::Contains(p.stderr.String(), "interaction left for another Kit client")
+  })
+  try peer::notify(p, "session/cancel", session_params(session_id))
+  let awaited = try peer::await(p, id)
+  let reason = try peer::stop_reason(awaited.response)
+  testing::assert(reason == "cancelled", "stopReason = {reason}, want cancelled")
+}
+
+test fn session_cancel_ends_the_prompt_as_cancelled() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::no_capabilities())
+  let session_id = try peer::new_session(p)
+  let id = try peer::request(p, "session/prompt", prompt_params(session_id, "slow"))
+  try peer::notify(p, "session/cancel", session_params(session_id))
+  let cancelled = try peer::stop_reason((try peer::await(p, id)).response)
+  try testing::assert(cancelled == "cancelled", "stopReason = {cancelled}, want cancelled")
+  let next = try peer::stop_reason((try peer::prompt(p, session_id, "hello")).response)
+  testing::assert(next == "end_turn", "next prompt stopReason = {next}, want end_turn")
+}
+
+test fn cancel_request_ends_the_prompt_as_cancelled() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::no_capabilities())
+  let session_id = try peer::new_session(p)
+  let id = try peer::request(p, "session/prompt", prompt_params(session_id, "slow"))
+  try peer::notify(p, "$/cancel_request", peer::object(["requestId": peer::json_of(id)]))
+  let reason = try peer::stop_reason((try peer::await(p, id)).response)
+  testing::assert(reason == "cancelled", "stopReason = {reason}, want cancelled")
+}
+
+test fn cancel_request_for_another_request_answers_it_cancelled() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let block = Chan::new<Void>(0)
+  let reach = peer::connector(rig)
+  let p = peer::connect(
+    rig,
+    try peer::workdir(rig),
+    fn(ctx: context::Context) (&mut api::Client)!Error {
+      select {
+        block.recv() => (),
+        ctx.Done().recv() => (),
+      }
+      reach(context::Background())
+    },
+    false,
+  )
+  try peer::initialize(p, peer::no_capabilities())
+  let id = try peer::request(p, "session/list", peer::raw("{{}}"))
+  try peer::notify(p, "$/cancel_request", peer::object(["requestId": peer::json_of(id)]))
+  let response = (try peer::await(p, id)).response
+  block.close()
+  let cancelled = match response.error {
+    failure => failure.code == rpc::code_cancelled,
+    _ => false,
+  }
+  testing::assert(cancelled, "response = {response.raw}, want -32800")
+}
+
+test fn a_failed_turn_answers_the_prompt_with_its_error() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::no_capabilities())
+  let session_id = try peer::new_session(p)
+  let response = (try peer::prompt(p, session_id, "fail auth")).response
+  let reported = match response.error {
+    failure => {
+      failure.code == rpc::code_internal_error and failure.message == "Provider authentication failed"
+    },
+    _ => false,
+  }
+  testing::assert(reported, "response = {response.raw}, want the turn's error")
+}
+
+test fn turn_outcomes_become_stop_reasons_or_errors() Void!Str {
+  let cases: [(Str, Str, Str, Str, Int)] = [
+    ("completed", "", "", "end_turn", 0),
+    ("aborted", "", "", "cancelled", 0),
+    ("interrupted", "", "", "cancelled", 0),
+    ("failed", "authentication", "Provider authentication failed", "", rpc::code_auth_required),
+    ("failed", "rate_limit", "Provider request was rate limited", "", rpc::code_internal_error),
+  ]
+  for case in cases {
+    let status, kind, message, reason, code = case
+    mut ended = session::outcome(status)
+    ended.kind = kind
+    ended.message = message
+    match session::prompt_outcome(false, ended) {
+      ok(result) => {
+        try testing::assert(
+          code == 0 and schema::raw_text(result) == "{{\"stopReason\":\"{reason}\"}}",
+          "{status} answered {schema::raw_text(result)}, want {reason}",
+        )
+      },
+      err(failure) => {
+        try testing::assert(
+          failure.code == code,
+          "{status} answered {rpc::describe(failure)}, want error {code}",
+        )
+      },
+    }
+  }
+  Result::ok(())
+}
+
+test fn loading_a_session_replays_its_transcript() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let cwd = try peer::workdir(rig)
+  try os::WriteFile(filepath::Join(cwd, "notes.txt"), "first\n".bytes(), 420) -> failure {
+    Result::err("{failure}")
+  }
+  let first = peer::peer(rig, cwd)
+  try peer::initialize(first, peer::no_capabilities())
+  let session_id = try peer::new_session(first)
+  let reason = try peer::stop_reason((try peer::prompt(first, session_id, "read notes.txt")).response)
+  try testing::assert(reason == "end_turn", "prompt did not end")
+  let _ = peer::close(first)
+
+  let second = peer::peer(rig, cwd)
+  try peer::initialize(second, peer::no_capabilities())
+  let listed = &mut schema::ListSessionsResult{sessions: [], nextCursor: Maybe::new<Str>()}
+  try json::Unmarshal(
+    try peer::call(second, "session/list", peer::object(["cwd": peer::json_of(cwd)])),
+    listed,
+  ) -> failure {
+    Result::err("{failure}")
+  }
+  let found = match listed.sessions.at(0) {
+    info => listed.sessions.size() == 1 and info.sessionId == session_id and info.cwd == cwd,
+    _ => false,
+  }
+  try testing::assert(
+    found,
+    "session/list = {schema::raw_text(schema::encode(listed.*))}, want the session in {cwd}",
+  )
+  let _ = try peer::call(second, "session/load", peer::session_in(session_id, cwd))
+  let _ = try peer::until_kind(second, "available_commands_update")
+  peer::golden(second, "load-replay", peer::every_line)
+}
+
+test fn loading_in_another_directory_is_rejected() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::no_capabilities())
+  let session_id = try peer::new_session(p)
+  let other = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(other, peer::no_capabilities())
+  let failure = try peer::call_error(other, "session/load", peer::session_in(session_id, other.cwd))
+  try testing::assert(
+    failure.code == rpc::code_invalid_params,
+    "session/load error = {rpc::describe(failure)}, want -32602",
+  )
+  let missing = try peer::call_error(
+    other,
+    "session/resume",
+    peer::session_in("session_00000000000000000000000000000000", other.cwd),
+  )
+  testing::assert(
+    missing.code == rpc::code_not_found,
+    "session/resume error = {rpc::describe(missing)}, want -32002",
+  )
+}
+
+test fn server_errors_become_acp_errors() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::no_capabilities())
+  let missing = "session_0123456789abcdef0123456789abcdef"
+  for method in ["session/load", "session/resume"] {
+    let failure = try peer::call_error(p, method, peer::session_in(missing, p.cwd))
+    let data = match failure.data {
+      raw => schema::raw_text(raw),
+      _ => "",
+    }
+    try testing::assert(
+      failure.code == rpc::code_not_found and data == "{{\"sessionId\":\"{missing}\"}}",
+      "{method} of a session the server lacks = {rpc::describe(failure)} {data}, want -32002 naming it",
+    )
+  }
+  // The server rejects a cwd that does not exist as an invalid request.
+  let failure = try peer::call_error(p, "session/new", peer::in_cwd(filepath::Join(p.cwd, "missing")))
+  testing::assert(
+    failure.code == rpc::code_invalid_params and failure.message == "invalid request",
+    "session/new in a missing directory = {rpc::describe(failure)}, want -32602 with the server's message",
+  )
+}
+
+test fn resuming_a_session_does_not_replay_and_shares_its_turns() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let cwd = try peer::workdir(rig)
+  let owner = peer::peer(rig, cwd)
+  try peer::initialize(owner, peer::no_capabilities())
+  let session_id = try peer::new_session(owner)
+
+  let watcher = peer::peer(rig, cwd)
+  try peer::initialize(watcher, peer::no_capabilities())
+  let resumed = try peer::await(
+    watcher,
+    try peer::request(watcher, "session/resume", peer::session_in(session_id, cwd)),
+  )
+  try testing::assert(
+    resumed.before.size() == 0,
+    "session/resume sent {resumed.before.size()} updates before answering, want none",
+  )
+  let _ = try peer::until_kind(watcher, "available_commands_update")
+
+  let id = try peer::request(owner, "session/prompt", prompt_params(session_id, "slow"))
+  let _ = try peer::until(watcher, fn(received: peer::Message) Bool {
+    peer::update_kind(received) == "user_message_chunk" and strings::Contains(received.raw, "\"text\":\"slow\"")
+  })
+  let busy = (try peer::prompt(watcher, session_id, "hello")).response
+  let refused = match busy.error {
+    failure => strings::Contains(failure.message, "busy"),
+    _ => false,
+  }
+  try testing::assert(refused, "prompt during another client's turn = {busy.raw}, want a busy error")
+  try peer::notify(owner, "session/cancel", session_params(session_id))
+  let reason = try peer::stop_reason((try peer::await(owner, id)).response)
+  testing::assert(reason == "cancelled", "the owner's prompt was not cancelled")
+}
+
+test fn config_options_select_the_model_and_thinking_level() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::no_capabilities())
+  let created = &mut schema::NewSessionResult{sessionId: "", configOptions: []}
+  try json::Unmarshal(try peer::call(p, "session/new", peer::in_cwd(p.cwd)), created) -> failure {
+    Result::err("{failure}")
+  }
+  let options = created.configOptions
+  let shaped = match options.at(0) {
+    model => {
+      match options.at(1) {
+        thinking => {
+          options.size() == 2 and model.id == "model" and model.currentValue == "test/script" and thinking.id == "thinking"
+        },
+        _ => false,
+      }
+    },
+    _ => false,
+  }
+  try testing::assert(
+    shaped,
+    "configOptions = {schema::raw_text(schema::encode(options))}, want the model and thinking options",
+  )
+  let thinking = &mut schema::SetConfigOptionResult{configOptions: []}
+  let chosen = try peer::call(
+    p,
+    "session/set_config_option",
+    peer::object(
+      [
+        "sessionId": peer::json_of(created.sessionId),
+        "configId": peer::json_of("thinking"),
+        "value": peer::json_of("high"),
+      ],
+    ),
+  )
+  try json::Unmarshal(chosen, thinking) -> failure { Result::err("{failure}") }
+  let high = match thinking.configOptions.at(1) {
+    option => option.currentValue == "high",
+    _ => false,
+  }
+  try testing::assert(high, "thinking = {schema::raw_text(chosen)}, want high")
+  // A model without thinking levels keeps the thinking option, offering
+  // only "off", so the client's list of options does not change shape.
+  let without_thinking = acptest_canonical(
+    "{{\"configOptions\":[{{\"id\":\"model\",\"name\":\"Model\",\"category\":\"model\",\"type\":\"select\",\"currentValue\":\"test/other\",\"options\":[{{\"group\":\"test\",\"name\":\"test\",\"options\":[{{\"value\":\"test/other\",\"name\":\"Other\"}},{{\"value\":\"test/script\",\"name\":\"Script\"}}]}}]}},{{\"id\":\"thinking\",\"name\":\"Thinking\",\"category\":\"thought_level\",\"type\":\"select\",\"currentValue\":\"off\",\"options\":[{{\"value\":\"off\",\"name\":\"Off\"}}]}}]}}",
+  )
+  let model = acptest_canonical(
+    schema::raw_text(
+      try peer::call(
+        p,
+        "session/set_config_option",
+        peer::object(
+          [
+            "sessionId": peer::json_of(created.sessionId),
+            "configId": peer::json_of("model"),
+            "value": peer::json_of("test/other"),
+          ],
+        ),
+      ),
+    ),
+  )
+  try testing::assert(
+    model == without_thinking,
+    "after choosing test/other:\n{model}\nwant\n{without_thinking}",
+  )
+  let off = acptest_canonical(
+    schema::raw_text(
+      try peer::call(
+        p,
+        "session/set_config_option",
+        peer::object(
+          [
+            "sessionId": peer::json_of(created.sessionId),
+            "configId": peer::json_of("thinking"),
+            "value": peer::json_of("off"),
+          ],
+        ),
+      ),
+    ),
+  )
+  try testing::assert(off == without_thinking, "after choosing off:\n{off}\nwant\n{without_thinking}")
+  let failure = try peer::call_error(
+    p,
+    "session/set_config_option",
+    peer::object(
+      [
+        "sessionId": peer::json_of(created.sessionId),
+        "configId": peer::json_of("model"),
+        "value": peer::json_of("test/missing"),
+      ],
+    ),
+  )
+  testing::assert(
+    failure.code == rpc::code_invalid_params,
+    "unknown model error = {rpc::describe(failure)}, want -32602",
+  )
+}
+
+test fn client_mcp_servers_are_reported_not_connected() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::rich_client())
+  let _ = try peer::call(
+    p,
+    "session/new",
+    peer::object(
+      [
+        "cwd": peer::json_of(p.cwd),
+        "mcpServers": peer::raw(
+          "[{{\"name\":\"filesystem\",\"command\":\"/usr/bin/false\",\"args\":[],\"env\":[{{\"name\":\"TOKEN\",\"value\":\"secret-value\"}}]}}]",
+        ),
+      ],
+    ),
+  )
+  let notice = try peer::until_kind(p, "notice")
+  try testing::assert(
+    strings::Contains(notice.raw, "filesystem") and not strings::Contains(notice.raw, "secret-value"),
+    "notice = {notice.raw}, want the server named without its env",
+  )
+  let stderr = p.stderr.String()
+  testing::assert(
+    strings::Count(stderr, "does not connect to MCP servers") == 1 and strings::Contains(stderr, "filesystem") and (not strings::Contains(stderr, "secret-value")),
+    "stderr = {stderr}, want one diagnostic naming the server without its env",
+  )
+}
+
+test fn temporary_sessions_are_not_listed_and_are_disposed_on_close() Void!Str {
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::connect(rig, try peer::workdir(rig), peer::connector(rig), true)
+  try peer::initialize(p, peer::no_capabilities())
+  let session_id = try peer::new_session(p)
+  let listed = &mut schema::ListSessionsResult{sessions: [], nextCursor: Maybe::new<Str>()}
+  try json::Unmarshal(
+    try peer::call(p, "session/list", peer::object(["cwd": peer::json_of(p.cwd)])),
+    listed,
+  ) -> failure {
+    Result::err("{failure}")
+  }
+  try testing::assert(
+    listed.sessions.size() == 0,
+    "session/list = {schema::raw_text(schema::encode(listed.*))}, want no temporary session",
+  )
+  let _ = try peer::call(p, "session/close", session_params(session_id))
+  let _ = try peer::call(p, "session/close", session_params(session_id))
+  let failure = try peer::call_error(p, "session/resume", peer::session_in(session_id, p.cwd))
+  testing::assert(
+    failure.code == rpc::code_not_found,
+    "resuming a disposed temporary session = {rpc::describe(failure)}, want -32002",
+  )
+}
+
+private fn block(kind: Str) schema::ContentBlock {
+  schema::content_block(kind)
+}
+
+test fn embedded_context_and_links_become_prompt_text() Void!Str {
+  mut link = block("resource_link")
+  link.uri = Maybe::new("file:///work/a.go")
+  link.name = Maybe::new("a.go")
+  mut resource = block("resource")
+  resource.resource = Maybe::new(
+    schema::EmbeddedResource{
+      uri: "file:///work/b.go",
+      mimeType: Maybe::new<Str>(),
+      text: Maybe::new("package b\n"),
+      blob: Maybe::new<Str>(),
+    },
+  )
+  mut spec = block("resource_link")
+  spec.uri = Maybe::new("https://example.com/spec")
+  spec.name = Maybe::new("the spec")
+  let converted = try prompt::convert(
+    [
+      schema::text_block("Compare "),
+      link,
+      schema::text_block(" with "),
+      resource,
+      schema::text_block(" and see "),
+      spec,
+    ],
+    true,
+  ) -> failure {
+    Result::err(rpc::describe(failure))
+  }
+  try testing::assert(converted.attachments.size() == 0, "attachments = {converted.attachments.size()}")
+  let want = "Compare /work/a.go with /work/b.go and see [the spec](https://example.com/spec)\n\nContents of /work/b.go:\n\n```\npackage b\n```"
+  testing::assert(converted.text == want, "prompt text =\n{converted.text}\nwant\n{want}")
+}
+
+test fn an_image_is_a_note_for_a_model_without_image_input() Void!Str {
+  mut image = block("image")
+  image.mimeType = Maybe::new("image/png")
+  image.data = Maybe::new("iVBORw0KGgo=")
+  let blocks = [schema::text_block("Describe "), image, schema::text_block(" please")]
+  let converted = try prompt::convert(blocks, false) -> failure { Result::err(rpc::describe(failure)) }
+  try testing::assert(converted.attachments.size() == 0, "attachments = {converted.attachments.size()}")
+  let want = "Describe [Image \"attachment-2.png\" omitted: this model does not accept image input.] please"
+  try testing::assert(converted.text == want, "prompt text = {converted.text}, want {want}")
+
+  let rig = try peer::rig()
+  defer peer::stop(rig)
+  let p = peer::peer(rig, try peer::workdir(rig))
+  try peer::initialize(p, peer::no_capabilities())
+  let session_id = try peer::new_session(p)
+  let id = try peer::request(
+    p,
+    "session/prompt",
+    peer::object(["sessionId": peer::json_of(session_id), "prompt": schema::encode(blocks)]),
+  )
+  let reason = try peer::stop_reason((try peer::await(p, id)).response)
+  testing::assert(reason == "end_turn", "stopReason = {reason}, want end_turn")
+}
+
+test fn prompt_commands_are_recognized_by_name() Void!Str {
+  let commands = [protocol::PromptCommand{Name: "review"}]
+  let cases: [(Str, Str, Str)] = [
+    ("/review src/main.go", "review", "src/main.go"),
+    ("  /review\nfocus on errors", "review", "focus on errors"),
+    ("/compact", "compact", ""),
+  ]
+  for case in cases {
+    let text, name, args = case
+    let recognized = match prompt::prompt_command(text, commands) {
+      invocation => invocation.name == name and invocation.args == args,
+      _ => false,
+    }
+    try testing::assert(recognized, "prompt_command({text}) should be {name} with {args}")
+  }
+  testing::assert(
+    prompt::prompt_command("/unknown thing", commands).is_none(),
+    "an unknown command was recognized",
+  )
+}
+
+private fn acptest_canonical(text: Str) Str {
+  peer::canonical(text)
+}

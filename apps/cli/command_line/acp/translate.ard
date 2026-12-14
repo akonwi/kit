@@ -1,0 +1,991 @@
+use ard/unsafe
+
+use go:api
+use go:api/contract as protocol
+use go:context
+use go:encoding/json
+use kit/command_line/acp/backend
+use kit/command_line/acp/rpc
+use kit/command_line/acp/schema
+use kit/tui/session_errors
+use kit/tui/tool_presentation
+use go:math
+use go:path/filepath
+use go:strings
+use go:time
+
+// Translating one session's Kit events into ACP session updates.
+
+// How often a running tool's output is sent at most.
+let output_interval = time::Millisecond * 100
+
+// The context record a compaction leaves.
+let summary_boundary_kind = "summary"
+
+struct MessageState {
+  text: &mut strings::Builder,
+  thinking: &mut strings::Builder,
+}
+
+struct ToolState {
+  // The client has been sent the tool call.
+  announced: Bool,
+  name: Str,
+  arguments: Str,
+  arguments_truncated: Bool,
+  output: &mut strings::Builder,
+  // Output not yet sent to the client.
+  unsent: Bool,
+  last_sent: time::Time,
+  timer: (&mut time::Timer)?,
+  done: Bool,
+}
+
+// What one event produces: updates to send, and a running tool whose
+// output should be sent after a delay.
+struct Translation {
+  updates: [json::RawMessage],
+  flush_in: time::Duration,
+  flush_for: Str,
+}
+
+private fn nothing() Translation {
+  Translation{
+    updates: [],
+    flush_in: time::Duration::from(0),
+    flush_for: "",
+  }
+}
+
+private fn sending(updates: [json::RawMessage]) Translation {
+  Translation{
+    updates: updates,
+    flush_in: time::Duration::from(0),
+    flush_for: "",
+  }
+}
+
+// Turns one session's Kit events into ACP session updates. It is not safe
+// for concurrent use; its session serializes access.
+struct Translator {
+  session_id: Str,
+  cwd: Str,
+  // The client's capabilities.
+  compaction: Bool,
+  notices: Bool,
+  // The session's MCP servers, for tool titles.
+  servers: [Str],
+  // The turns whose user message the client has: those it was sent, and
+  // those this connection prompted.
+  user_turns: [Str: Bool],
+  // The assistant messages being sent; completed holds those sent in full.
+  messages: [Str: &mut MessageState],
+  completed: [Str: Bool],
+  // The tool calls announced and not finished; finished holds those the
+  // client has been sent a final status for.
+  tools: [Str: &mut ToolState],
+  finished: [Str: Bool],
+  plugins: [Str: Bool],
+  context_tokens: Int,
+  context_window: Int,
+  cost: Float64?,
+}
+
+fn new_translator(session_id: Str) &mut Translator {
+  &mut Translator{
+    session_id: session_id,
+    cwd: "",
+    compaction: false,
+    notices: false,
+    servers: [],
+    user_turns: [:],
+    messages: [:],
+    completed: [:],
+    tools: [:],
+    finished: [:],
+    plugins: [:],
+    context_tokens: 0,
+    context_window: 0,
+    cost: Maybe::new<Float64>(),
+  }
+}
+
+private fn chunk(kind: Str, text: Str, message_id: Str) json::RawMessage {
+  schema::encode(
+    schema::ContentChunk{
+      sessionUpdate: kind,
+      content: schema::text_block(text),
+      messageId: schema::nonempty(message_id),
+    },
+  )
+}
+
+private fn tool_name_of(name: Str) Str {
+  strings::ToLower(name)
+}
+
+// The ACP kind of a Kit tool.
+fn tool_kind(name: Str) Str {
+  match tool_name_of(name) {
+    "read" => "read",
+    "write" => "edit",
+    "edit" => "edit",
+    "bash" => "execute",
+    "shell" => "execute",
+    "exec" => "execute",
+    "exec_command" => "execute",
+    "grep" => "search",
+    "find" => "search",
+    "glob" => "search",
+    "ls" => "search",
+    "fetch" => "fetch",
+    "web_fetch" => "fetch",
+    "webfetch" => "fetch",
+    _ => "other",
+  }
+}
+
+// A tool result's text, naming what it cannot show.
+fn result_text(content: [protocol::TranscriptContent]) Str {
+  let text = &mut strings::Builder{}
+  for block in content {
+    match unsafe::cast<protocol::TextContent>(block.Payload) {
+      value => {
+        let _ = text.WriteString(value.Text)
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::ImageContent>(block.Payload) {
+      value => {
+        let _ = text.WriteString("[image {value.Filename}]")
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::FileContent>(block.Payload) {
+      value => {
+        let _ = text.WriteString("[file {value.Filename}]")
+      },
+      _ => (),
+    }
+  }
+  text.String()
+}
+
+// Fences a command's output so the client shows it verbatim.
+fn present_output(name: Str, text: Str) Str {
+  match tool_kind(name) == "execute" {
+    false => text,
+    true => {
+      mut fence = "```"
+      while strings::Contains(text, fence) {
+        fence = "{fence}`"
+      }
+      "{fence}\n{strings::TrimSuffix(text, "\n")}\n{fence}"
+    },
+  }
+}
+
+fn text_content(text: Str) schema::ToolCallContent {
+  schema::ToolCallContent{
+    kind: "content",
+    content: Maybe::new(schema::text_block(text)),
+    path: Maybe::new<Str>(),
+    oldText: Maybe::new<Str>(),
+    newText: Maybe::new<Str>(),
+  }
+}
+
+private fn diff(path: Str, old_text: Str?, new_text: Str) schema::ToolCallContent {
+  schema::ToolCallContent{
+    kind: "diff",
+    content: Maybe::new<schema::ContentBlock>(),
+    path: Maybe::new(path),
+    oldText: old_text,
+    newText: Maybe::new(new_text),
+  }
+}
+
+private fn completed_compaction(id: Str) schema::CompactionUpdate {
+  schema::CompactionUpdate{
+    sessionUpdate: "compaction_update",
+    compactionId: id,
+    status: schema::compaction_status_complete,
+    summary: Maybe::new<[schema::ContentBlock]>(),
+    failure: Maybe::new<Str>(),
+  }
+}
+
+impl Translator {
+  fn mut event(event: protocol::SessionEvent, now: time::Time) Translation {
+    let payload = event.Payload
+    mut translated = nothing()
+    match unsafe::cast<protocol::UserMessageAddedEvent>(payload) {
+      value => { translated = self.user_message(event.TurnID, value.Text) },
+      _ => (),
+    }
+    match unsafe::cast<protocol::PluginMessageAddedEvent>(payload) {
+      value => { translated = self.user_message(event.TurnID, value.Text) },
+      _ => (),
+    }
+    match unsafe::cast<protocol::AssistantStartedEvent>(payload) {
+      value => {
+        if not self.completed.has(value.MessageID) {
+          translated = sending(self.assistant_text(value.MessageID, value.Text, value.Thinking))
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::AssistantTextDeltaEvent>(payload) {
+      value => {
+        if not self.completed.has(value.MessageID) {
+          let _ = self.message(value.MessageID).text.WriteString(value.Delta)
+          translated = sending([chunk("agent_message_chunk", value.Delta, value.MessageID)])
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::ThinkingDeltaEvent>(payload) {
+      value => {
+        if not self.completed.has(value.MessageID) {
+          let _ = self.message(value.MessageID).thinking.WriteString(value.Delta)
+          translated = sending([chunk("agent_thought_chunk", value.Delta, "")])
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::AssistantCompletedEvent>(payload) {
+      value => {
+        translated = sending(self.complete_message(value.MessageID, value.Text, value.Thinking))
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::ToolPlannedEvent>(payload) {
+      value => {
+        if not self.finished.has(value.ToolCallID) and not self.tools.has(value.ToolCallID) {
+          translated = sending(
+            [
+              schema::encode(
+                self.tool_planned(value.ToolCallID, value.ToolName, value.Arguments, value.ArgumentsTruncated),
+              ),
+            ],
+          )
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::ToolStartedEvent>(payload) {
+      value => {
+        if not self.finished.has(value.ToolCallID) {
+          translated = self.tool_started(value)
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::ToolOutputDeltaEvent>(payload) {
+      value => {
+        if not self.finished.has(value.ToolCallID) {
+          translated = self.tool_output(
+            value.ToolCallID,
+            value.ToolName,
+            result_text(value.Content),
+            now,
+          )
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::ToolCompletedEvent>(payload) {
+      value => {
+        if not self.finished.has(value.ToolCallID) {
+          let updates = &mut List::new<json::RawMessage>()
+          if not self.tool(value.ToolCallID, value.ToolName).announced {
+            updates.push(
+              schema::encode(self.tool_planned(value.ToolCallID, value.ToolName, "", true)),
+            )
+          }
+          updates.push(
+            schema::encode(
+              self.tool_completed(
+                value.ToolCallID,
+                value.ToolName,
+                value.Content,
+                value.Details,
+                value.IsError,
+              ),
+            ),
+          )
+          translated = sending(updates.*)
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::CompactionStartedEvent>(payload) {
+      value => {
+        if self.compaction {
+          translated = sending(
+            [
+              schema::encode(
+                schema::CompactionUpdate{
+                  sessionUpdate: "compaction_update",
+                  compactionId: value.CompactionID,
+                  status: schema::compaction_status_running,
+                  summary: Maybe::new<[schema::ContentBlock]>(),
+                  failure: Maybe::new<Str>(),
+                },
+              ),
+            ],
+          )
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::CompactionCompletedEvent>(payload) {
+      value => {
+        if self.compaction {
+          mut update = completed_compaction(value.CompactionID)
+          let reason: Str = value.CompactionFailureReason
+          if reason != "" {
+            update.status = schema::compaction_status_failed
+            update.failure = Maybe::new(session_errors::compaction_failed_turn_text(reason))
+          }
+          translated = sending([schema::encode(update)])
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::ProviderRetryScheduledEvent>(payload) {
+      value => {
+        if self.notices and not unsafe::is_nil(value.ProviderRetry) {
+          let retry = value.ProviderRetry.*
+          let description = match time::Parse(time::RFC3339Nano, retry.RetryAt) {
+            ok(retry_at) => {
+              let wait = retry_at.Sub(now).Round(time::Second)
+              let shown = match wait > time::Second {
+                true => wait,
+                false => time::Second,
+              }
+              Maybe::new("Kit retries in {shown.String()}.")
+            },
+            err(_) => Maybe::new<Str>(),
+          }
+          translated = sending(
+            [
+              schema::encode(
+                schema::NoticeUpdate{
+                  sessionUpdate: "notice",
+                  severity: "warning",
+                  title: "The model provider failed; retrying (attempt {retry.Count})",
+                  description: description,
+                },
+              ),
+            ],
+          )
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::ContextChangedEvent>(payload) {
+      value => {
+        self.context_tokens = value.ContextTokens
+        self.context_window = value.ContextWindow
+        translated = sending(self.usage())
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::UsageChangedEvent>(payload) {
+      value => {
+        if not unsafe::is_nil(value.Usage) {
+          self.cost = Maybe::new(value.Usage.*.Cost.Total)
+        }
+        translated = sending(self.usage())
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::SessionNameChangedEvent>(payload) {
+      value => {
+        translated = sending(
+          [
+            schema::encode(
+              schema::SessionInfoUpdate{sessionUpdate: "session_info_update", title: value.SessionName},
+            ),
+          ],
+        )
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::SessionCWDChangedEvent>(payload) {
+      value => {
+        if not unsafe::is_nil(value.Workspace) and value.Workspace.*.CWD != "" {
+          self.cwd = value.Workspace.*.CWD
+        }
+      },
+      _ => (),
+    }
+    translated
+  }
+
+  private fn mut user_message(turn_id: Str, text: Str) Translation {
+    match self.user_turns.has(turn_id) {
+      true => nothing(),
+      false => {
+        self.user_turns.set(turn_id, true)
+        sending([chunk("user_message_chunk", text, "")])
+      },
+    }
+  }
+
+  private fn mut tool_started(payload: protocol::ToolStartedEvent) Translation {
+    let tool = self.tool(payload.ToolCallID, payload.ToolName)
+    match tool.announced {
+      false => {
+        mut announced = self.tool_planned(
+          payload.ToolCallID,
+          payload.ToolName,
+          payload.Arguments,
+          payload.ArgumentsTruncated,
+        )
+        announced.status = schema::tool_status_in_progress
+        sending([schema::encode(announced)])
+      },
+      true => {
+        mut update = schema::tool_call_update(payload.ToolCallID)
+        update.sessionUpdate = Maybe::new("tool_call_update")
+        update.status = Maybe::new(schema::tool_status_in_progress)
+        if payload.Arguments != tool.arguments and payload.Arguments != "" {
+          tool.arguments = payload.Arguments
+          tool.arguments_truncated = payload.ArgumentsTruncated
+          update.title = Maybe::new(self.tool_title(tool, tool_presentation::unfinished()))
+          update.rawInput = schema::raw_json(tool.arguments)
+          update.locations = schema::some(self.tool_locations(tool))
+        }
+        sending([schema::encode(update)])
+      },
+    }
+  }
+
+  private fn mut tool_output(id: Str, name: Str, text: Str, now: time::Time) Translation {
+    let tool = self.tool(id, name)
+    match tool.announced {
+      false => {
+        mut announced = self.tool_planned(id, name, "", true)
+        announced.status = schema::tool_status_in_progress
+        let _ = tool.output.WriteString(text)
+        announced.content = Maybe::new(
+          [text_content(present_output(tool.name, tool.output.String()))],
+        )
+        tool.last_sent = now
+        sending([schema::encode(announced)])
+      },
+      true => {
+        let _ = tool.output.WriteString(text)
+        tool.unsent = true
+        let wait = output_interval - now.Sub(tool.last_sent)
+        match wait > time::Duration::from(0) {
+          true => {
+            Translation{
+              updates: [],
+              flush_in: wait,
+              flush_for: id,
+            }
+          },
+          false => {
+            match self.flush_output(id, now) {
+              update => sending([schema::encode(update)]),
+              _ => nothing(),
+            }
+          },
+        }
+      },
+    }
+  }
+
+  private fn mut message(id: Str) &mut MessageState {
+    match self.messages.get(id) {
+      found => found,
+      _ => {
+        let created = &mut MessageState{text: &mut strings::Builder{}, thinking: &mut strings::Builder{}}
+        self.messages.set(id, created)
+        created
+      },
+    }
+  }
+
+  // Sends what a completed message adds to what was sent and records it as
+  // sent in full.
+  fn mut complete_message(id: Str, text: Str, thinking: Str) [json::RawMessage] {
+    match self.completed.has(id) {
+      true => [],
+      false => {
+        let updates = self.assistant_text(id, text, thinking)
+        self.messages.delete(id)
+        self.completed.set(id, true)
+        updates
+      },
+    }
+  }
+
+  // Sends the part of a message's text and thinking that its deltas have
+  // not, as when a provider does not stream.
+  private fn mut assistant_text(id: Str, text: Str, thinking: Str) [json::RawMessage] {
+    let message = self.message(id)
+    let updates = &mut List::new<json::RawMessage>()
+    let sent_thinking = message.thinking.String()
+    if strings::HasPrefix(thinking, sent_thinking) {
+      let rest = strings::TrimPrefix(thinking, sent_thinking)
+      if rest != "" {
+        let _ = message.thinking.WriteString(rest)
+        updates.push(chunk("agent_thought_chunk", rest, ""))
+      }
+    }
+    let sent_text = message.text.String()
+    if strings::HasPrefix(text, sent_text) {
+      let rest = strings::TrimPrefix(text, sent_text)
+      if rest != "" {
+        let _ = message.text.WriteString(rest)
+        updates.push(chunk("agent_message_chunk", rest, id))
+      }
+    }
+    updates.*
+  }
+
+  // The session's context usage, when its context window is known.
+  fn usage() [json::RawMessage] {
+    match self.context_window <= 0 {
+      true => [],
+      false => {
+        let cost = match self.cost {
+          total => {
+            Maybe::new(
+              schema::UsageCost{amount: math::Round(total * 1000000.0) / 1000000.0, currency: "USD"},
+            )
+          },
+          _ => Maybe::new<schema::UsageCost>(),
+        }
+        [
+          schema::encode(
+            schema::UsageUpdate{
+              sessionUpdate: "usage_update",
+              used: self.context_tokens,
+              size: self.context_window,
+              cost: cost,
+            },
+          ),
+        ]
+      },
+    }
+  }
+
+  fn mut tool(id: Str, name: Str) &mut ToolState {
+    match self.tools.get(id) {
+      found => found,
+      _ => {
+        let created = &mut ToolState{
+          announced: false,
+          name: name,
+          arguments: "",
+          arguments_truncated: false,
+          output: &mut strings::Builder{},
+          unsent: false,
+          last_sent: time::Time{},
+          timer: Maybe::new<&mut time::Timer>(),
+          done: false,
+        }
+        self.tools.set(id, created)
+        created
+      },
+    }
+  }
+
+  fn mut tool_planned(id: Str, name: Str, arguments: Str, truncated: Bool) schema::ToolCall {
+    let tool = self.tool(id, name)
+    tool.announced = true
+    if arguments != "" or not truncated {
+      tool.arguments = arguments
+      tool.arguments_truncated = truncated
+    }
+    schema::ToolCall{
+      sessionUpdate: "tool_call",
+      toolCallId: id,
+      title: self.tool_title(tool, tool_presentation::unfinished()),
+      name: schema::nonempty(name),
+      kind: tool_kind(name),
+      status: schema::tool_status_pending,
+      content: Maybe::new<[schema::ToolCallContent]>(),
+      locations: schema::some(self.tool_locations(tool)),
+      rawInput: schema::raw_json(tool.arguments),
+    }
+  }
+
+  // An update carrying a running tool's output so far, unless it has none
+  // unsent.
+  fn mut flush_output(id: Str, now: time::Time) schema::ToolCallUpdate? {
+    match self.tools.get(id) {
+      tool => {
+        match tool.done or not tool.unsent {
+          true => Maybe::new<schema::ToolCallUpdate>(),
+          false => {
+            tool.unsent = false
+            tool.last_sent = now
+            mut update = schema::tool_call_update(id)
+            update.sessionUpdate = Maybe::new("tool_call_update")
+            update.content = Maybe::new(
+              [text_content(present_output(tool.name, tool.output.String()))],
+            )
+            Maybe::new(update)
+          },
+        }
+      },
+      _ => Maybe::new<schema::ToolCallUpdate>(),
+    }
+  }
+
+  fn mut tool_completed(
+    id: Str,
+    name: Str,
+    content: [protocol::TranscriptContent],
+    details: json::RawMessage,
+    is_error: Bool,
+  ) schema::ToolCallUpdate {
+    let tool = self.tool(id, name)
+    tool.done = true
+    match tool.timer {
+      timer => {
+        let _ = timer.Stop()
+      },
+      _ => (),
+    }
+    self.tools.delete(id)
+    self.finished.set(id, true)
+    let text = result_text(content)
+    let details_text = Str::from(bytes_of(details))
+    let status = match is_error {
+      true => schema::tool_status_failed,
+      false => schema::tool_status_completed,
+    }
+    let items = &mut List::new<schema::ToolCallContent>()
+    if not is_error {
+      for item in self.tool_diffs(tool) {
+        items.push(item)
+      }
+    }
+    if text != "" {
+      items.push(text_content(present_output(tool.name, text)))
+    }
+    mut update = schema::tool_call_update(id)
+    update.sessionUpdate = Maybe::new("tool_call_update")
+    update.status = Maybe::new(status)
+    update.title = Maybe::new(
+      self.tool_title(
+        tool,
+        tool_presentation::Result{
+          succeeded: not is_error,
+          text: text,
+          details: details_text,
+        },
+      ),
+    )
+    update.rawOutput = schema::raw_json(details_text)
+    update.content = schema::some(items.*)
+    update
+  }
+
+  // Stops sending output for tools the turn left running and treats its
+  // messages as complete.
+  fn mut end_turn() {
+    for _, tool in self.tools {
+      match tool.timer {
+        timer => {
+          let _ = timer.Stop()
+        },
+        _ => (),
+      }
+      tool.done = true
+    }
+    self.tools = [:]
+    for id, _ in self.messages {
+      self.completed.set(id, true)
+    }
+    self.messages = [:]
+  }
+
+  private fn tool_title(tool: &mut ToolState, result: tool_presentation::Result) Str {
+    let presentation = tool_presentation::present(
+      tool_presentation::Call{
+        name: tool.name,
+        arguments: tool.arguments,
+        arguments_truncated: tool.arguments_truncated,
+        arguments_unknown: false,
+      },
+      result,
+      self.servers,
+    )
+    let title = match presentation.title == "" {
+      true => tool.name,
+      false => presentation.title,
+    }
+    match presentation.summary == "" {
+      true => title,
+      false => "{title}: {presentation.summary}",
+    }
+  }
+
+  // A tool's arguments, when they are a JSON object.
+  private fn arguments(tool: &mut ToolState) [Str: json::RawMessage] {
+    match tool.arguments_truncated {
+      true => [:],
+      false => tool_presentation::arguments_of(tool.arguments).fields,
+    }
+  }
+
+  private fn absolute(path: Str) Str {
+    match path == "" or filepath::IsAbs(path) or self.cwd == "" {
+      true => path,
+      false => filepath::Join(self.cwd, path),
+    }
+  }
+
+  private fn tool_locations(tool: &mut ToolState) [schema::ToolCallLocation] {
+    let kind = tool_kind(tool.name)
+    match kind == "read" or kind == "edit" {
+      false => [],
+      true => {
+        let arguments = self.arguments(tool)
+        match tool_presentation::text_field(arguments, "path").or("") {
+          "" => [],
+          path => {
+            let line = match arguments.get("offset") {
+              raw => {
+                let offset = &mut 0.0
+                match json::Unmarshal(raw, offset).is_ok() and offset.* >= 1.0 {
+                  true => Maybe::new(Int::fit(offset.*)),
+                  false => Maybe::new<Int>(),
+                }
+              },
+              _ => Maybe::new<Int>(),
+            }
+            [schema::ToolCallLocation{path: self.absolute(path), line: line}]
+          },
+        }
+      },
+    }
+  }
+
+  // A completed edit or write as diffs.
+  private fn tool_diffs(tool: &mut ToolState) [schema::ToolCallContent] {
+    let arguments = self.arguments(tool)
+    match tool_presentation::text_field(arguments, "path").or("") {
+      "" => [],
+      relative => {
+        let path = self.absolute(relative)
+        match tool_name_of(tool.name) {
+          "write" => {
+            match tool_presentation::text_field(arguments, "content") {
+              content => [diff(path, Maybe::new<Str>(), content)],
+              _ => [],
+            }
+          },
+          "edit" => {
+            let listed = tool_presentation::list_field(arguments, "edits").or([])
+            let diffs = &mut List::new<schema::ToolCallContent>()
+            match listed.size() == 0 {
+              true => edit_diff(diffs, path, arguments),
+              false => {
+                for raw in listed {
+                  edit_diff(diffs, path, tool_presentation::object(raw).or([:]))
+                }
+              },
+            }
+            diffs.*
+          },
+          _ => [],
+        }
+      },
+    }
+  }
+
+  // Translates transcript messages into the updates the client has not been
+  // sent, as a client would have received them live: each tool call is
+  // announced and then completed with its result. It replays a transcript
+  // when a session is loaded, and catches up a turn whose stream was lost.
+  fn mut reconcile(messages: [protocol::TranscriptMessage]) [json::RawMessage] {
+    let updates = &mut List::new<json::RawMessage>()
+    for message in messages {
+      match message.Role {
+        "user" => {
+          let key = match message.TurnID == "" {
+            true => message.ID,
+            false => message.TurnID,
+          }
+          if not self.user_turns.has(key) {
+            self.user_turns.set(key, true)
+            for block in message.Content {
+              let text = user_block_text(block)
+              if text != "" {
+                updates.push(chunk("user_message_chunk", text, message.ID))
+              }
+            }
+          }
+        },
+        "assistant" => {
+          let text = &mut strings::Builder{}
+          let thinking = &mut strings::Builder{}
+          for block in message.Content {
+            match unsafe::cast<protocol::ThinkingContent>(block.Payload) {
+              value => {
+                let _ = thinking.WriteString(value.Text)
+              },
+              _ => (),
+            }
+            match unsafe::cast<protocol::TextContent>(block.Payload) {
+              value => {
+                let _ = text.WriteString(value.Text)
+              },
+              _ => (),
+            }
+          }
+          for update in self.complete_message(message.ID, text.String(), thinking.String()) {
+            updates.push(update)
+          }
+          for block in message.Content {
+            match unsafe::cast<protocol::ToolCallContent>(block.Payload) {
+              call => {
+                if not self.finished.has(call.ToolCallID) and not self.tools.has(call.ToolCallID) {
+                  updates.push(
+                    schema::encode(
+                      self.tool_planned(
+                        call.ToolCallID,
+                        call.ToolName,
+                        call.Arguments,
+                        call.ArgumentsTruncated,
+                      ),
+                    ),
+                  )
+                }
+              },
+              _ => (),
+            }
+          }
+        },
+        "tool" => {
+          if not self.finished.has(message.ToolCallID) {
+            if not self.tool(message.ToolCallID, message.ToolName).announced {
+              updates.push(
+                schema::encode(self.tool_planned(message.ToolCallID, message.ToolName, "", true)),
+              )
+            }
+            updates.push(
+              schema::encode(
+                self.tool_completed(
+                  message.ToolCallID,
+                  message.ToolName,
+                  message.Content,
+                  message.Details,
+                  message.IsError,
+                ),
+              ),
+            )
+          }
+        },
+        "context" => {
+          if not self.plugins.has(message.ID) {
+            self.plugins.set(message.ID, true)
+            let text = message.TextContent()
+            if message.BoundaryKind == protocol::PluginMessageBoundaryKind {
+              if text != "" {
+                updates.push(chunk("user_message_chunk", text, message.ID))
+              }
+            } else if message.BoundaryKind == summary_boundary_kind and self.compaction {
+              mut update = completed_compaction("replay_{message.ID}")
+              if text != "" {
+                update.summary = Maybe::new([schema::text_block(text)])
+              }
+              updates.push(schema::encode(update))
+            }
+          }
+        },
+        _ => (),
+      }
+    }
+    updates.*
+  }
+}
+
+private fn edit_diff(
+  diffs: &mut [schema::ToolCallContent],
+  path: Str,
+  edit: [Str: json::RawMessage],
+) {
+  match tool_presentation::text_field(edit, "oldText") {
+    old_text => {
+      match tool_presentation::text_field(edit, "newText") {
+        new_text => diffs.push(diff(path, Maybe::new(old_text), new_text)),
+        _ => (),
+      }
+    },
+    _ => (),
+  }
+}
+
+private fn bytes_of(raw: json::RawMessage) [Byte] {
+  raw
+}
+
+private fn user_block_text(block: protocol::TranscriptContent) Str {
+  mut text = ""
+  match unsafe::cast<protocol::TextContent>(block.Payload) {
+    value => { text = value.Text },
+    _ => (),
+  }
+  match unsafe::cast<protocol::PromptCommandContent>(block.Payload) {
+    value => { text = value.InvocationText() },
+    _ => (),
+  }
+  match unsafe::cast<protocol::ImageContent>(block.Payload) {
+    value => { text = "[image {value.Filename}]" },
+    _ => (),
+  }
+  match unsafe::cast<protocol::FileContent>(block.Payload) {
+    value => { text = "[file {value.Filename}]" },
+    _ => (),
+  }
+  text
+}
+
+// A session's whole transcript, oldest first, starting from the newest page
+// a snapshot carries.
+fn transcript(
+  ctx: context::Context,
+  session: &mut api::Session,
+  snapshot: protocol::SessionSnapshot,
+) [protocol::TranscriptMessage]!rpc::RpcError {
+  let pages = &mut List::new<[protocol::TranscriptMessage]>()
+  pages.push(snapshot.Messages)
+  mut cursor = snapshot.PreviousMessageCursor
+  mut more = snapshot.HasMoreMessages
+  mut failure: rpc::RpcError? = Maybe::new<rpc::RpcError>()
+  while more and cursor != "" and failure.is_none() {
+    match session.TranscriptPage(ctx, cursor) {
+      ok(page) => {
+        pages.push(page.Messages)
+        cursor = page.PreviousMessageCursor
+        more = page.HasMoreMessages
+      },
+      err(problem) => { failure = Maybe::new(backend::project(problem)) },
+    }
+  }
+  match failure {
+    found => Result::err(found),
+    _ => {
+      let messages = &mut List::new<protocol::TranscriptMessage>()
+      let collected = pages.*
+      mut index = collected.size() - 1
+      while index >= 0 {
+        for message in collected.at(index).or([]) {
+          messages.push(message)
+        }
+        index = index - 1
+      }
+      Result::ok(messages.*)
+    },
+  }
+}

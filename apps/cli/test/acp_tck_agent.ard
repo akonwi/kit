@@ -1,0 +1,65 @@
+use go:api
+use go:context
+use go:github.com/akonwi/kit/internal/identifier
+use go:io
+use kit/command_line/acp/agent
+use go:kit/ffi/acptest
+use go:log/slog
+use go:os
+use go:path/filepath
+
+// Stands in for `kit acp` under the ACP Test Compatibility Kit: it serves
+// ACP on stdin and stdout against its own Kit server, run in this process on
+// a temporary home with the tests' scripted provider, so the kit needs no
+// provider login and touches no real Kit home. See testdata/acp/README.md.
+fn main() {
+  os::Exit(serve())
+}
+
+private fn fail(text: Str) Int {
+  let _ = io::WriteString(os::Stderr, "{text}\n")
+  1
+}
+
+private fn serve() Int {
+  match os::MkdirTemp("", "kit-acp-tck-") {
+    err(failure) => fail("{failure}"),
+    ok(root) => {
+      let home = filepath::Join(root, "home")
+      let code = match os::MkdirAll(home, 448) {
+        err(failure) => fail("{failure}"),
+        ok(_) => {
+          let _ = os::Setenv("KIT_HOME", home)
+          match acptest::Start(home) {
+            err(failure) => fail("start server: {failure}"),
+            ok(server) => {
+              let served = agent::serve(
+                context::Background(),
+                agent::Options{
+                  input: os::Stdin,
+                  output: os::Stdout,
+                  logger: slog::New(slog::NewTextHandler(os::Stderr, &mut slog::HandlerOptions{Level: slog::LevelDebug})),
+                  connect: fn(ctx: context::Context) (&mut api::Client)!Error {
+                    api::Connect(ctx, api::Home(home))
+                  },
+                  temporary: false,
+                  new_session_id: fn() Str!Error {
+                    identifier::New("session_")
+                  },
+                  version: "test",
+                },
+              )
+              let _ = server.Stop()
+              match served {
+                err(failure) => fail(failure),
+                ok(_) => 0,
+              }
+            },
+          }
+        },
+      }
+      let _ = os::RemoveAll(root)
+      code
+    },
+  }
+}

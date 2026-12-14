@@ -1,0 +1,319 @@
+use go:api
+use go:api/contract as protocol
+use go:bytes
+use go:context
+use go:encoding/base64
+use kit/command_line/acp/backend
+use kit/command_line/acp/config
+use kit/command_line/acp/rpc
+use kit/command_line/acp/schema
+use go:mime
+use go:net/url
+use go:path
+use go:strconv
+use go:strings
+use go:unicode
+
+// Converting an ACP prompt for Kit.
+
+// An ACP prompt converted for Kit: a prompt input, or a prompt command
+// with its arguments when command is set.
+struct PromptRequest {
+  input: protocol::PromptInput,
+  command: Str,
+  args: Str,
+}
+
+// Binary prompt content Kit uploads as a session attachment.
+struct Attachment {
+  filename: Str,
+  data: [Byte],
+}
+
+// A prompt's text and the attachments to upload.
+struct Converted {
+  text: Str,
+  attachments: [Attachment],
+}
+
+// Converts ACP content blocks to Kit prompt text and the attachments to
+// upload. Text, links, and references stay in place; the contents of
+// embedded text resources follow the text. Without accepts_images, an image
+// is omitted and a note in its place tells the model so.
+fn convert(blocks: [schema::ContentBlock], accepts_images: Bool) Converted!rpc::RpcError {
+  let text = &mut strings::Builder{}
+  let contexts = &mut strings::Builder{}
+  let attachments = &mut List::new<Attachment>()
+  mut index = 0
+  mut failure: rpc::RpcError? = Maybe::new<rpc::RpcError>()
+  for block in blocks {
+    if failure.is_none() {
+      failure = convert_block(block, index, accepts_images, text, contexts, attachments)
+    }
+    index = index + 1
+  }
+  match failure {
+    found => Result::err(found),
+    _ => {
+      if contexts.Len() > 0 {
+        if text.Len() > 0 {
+          let _ = text.WriteString("\n\n")
+        }
+        let _ = text.WriteString(strings::TrimRight(contexts.String(), "\n"))
+      }
+      Result::ok(Converted{text: text.String(), attachments: attachments.*})
+    },
+  }
+}
+
+private fn convert_block(
+  block: schema::ContentBlock,
+  index: Int,
+  accepts_images: Bool,
+  text: &mut strings::Builder,
+  contexts: &mut strings::Builder,
+  attachments: &mut [Attachment],
+) rpc::RpcError? {
+  let none = Maybe::new<rpc::RpcError>()
+  match block.kind {
+    "text" => {
+      let _ = text.WriteString(block.text.or(""))
+      none
+    },
+    "resource_link" => {
+      match block.uri.or("") {
+        "" => Maybe::new(rpc::invalid_params("prompt block {index}: resource_link requires a uri")),
+        uri => {
+          let _ = text.WriteString(link_text(uri, block.name.or("")))
+          none
+        },
+      }
+    },
+    "resource" => {
+      match block.resource {
+        resource => {
+          match resource.uri {
+            "" => Maybe::new(rpc::invalid_params("prompt block {index}: resource requires a uri")),
+            uri => {
+              match resource.text {
+                content => {
+                  let _ = text.WriteString(link_text(uri, ""))
+                  write_context(contexts, uri, content)
+                  none
+                },
+                _ => {
+                  match resource.blob {
+                    blob => {
+                      match base64::StdEncoding.DecodeString(blob) {
+                        err(_) => Maybe::new(rpc::invalid_params("prompt block {index}: resource blob is not base64")),
+                        ok(data) => {
+                          let _ = text.WriteString(link_text(uri, ""))
+                          attachments.push(
+                            Attachment{filename: resource_filename(uri, resource.mimeType.or(""), index), data: data},
+                          )
+                          none
+                        },
+                      }
+                    },
+                    _ => Maybe::new(rpc::invalid_params("prompt block {index}: resource requires text or blob")),
+                  }
+                },
+              }
+            },
+          }
+        },
+        _ => Maybe::new(rpc::invalid_params("prompt block {index}: resource requires a uri")),
+      }
+    },
+    "image" => {
+      match base64::StdEncoding.DecodeString(block.data.or("")) {
+        ok(data) => {
+          match data.size() == 0 {
+            true => Maybe::new(rpc::invalid_params("prompt block {index}: image data is not base64")),
+            false => {
+              let filename = resource_filename(block.uri.or(""), block.mimeType.or(""), index)
+              if accepts_images {
+                attachments.push(Attachment{filename: filename, data: data})
+              } else {
+                let _ = text.WriteString(
+                  "[Image {strconv::Quote(filename)} omitted: this model does not accept image input.]",
+                )
+              }
+              none
+            },
+          }
+        },
+        err(_) => Maybe::new(rpc::invalid_params("prompt block {index}: image data is not base64")),
+      }
+    },
+    "audio" => Maybe::new(rpc::invalid_params("prompt block {index}: Kit does not accept audio")),
+    kind => {
+      Maybe::new(
+        rpc::invalid_params("prompt block {index}: unknown content type {strconv::Quote(kind)}"),
+      )
+    },
+  }
+}
+
+// How a link reads in prompt text: a file's absolute path, or another
+// resource's name and URI.
+fn link_text(uri: Str, name: Str) Str {
+  let file = match url::Parse(uri) {
+    ok(parsed) => {
+      match parsed.Scheme == "file" and parsed.Path != "" {
+        true => parsed.Path,
+        false => "",
+      }
+    },
+    err(_) => "",
+  }
+  if file != "" {
+    file
+  } else if name != "" and name != uri {
+    "[{name}]({uri})"
+  } else {
+    uri
+  }
+}
+
+private fn write_context(contexts: &mut strings::Builder, uri: Str, content: Str) {
+  mut fence = "```"
+  while strings::Contains(content, fence) {
+    fence = "{fence}`"
+  }
+  let _ = contexts.WriteString(
+    "Contents of {link_text(uri, "")}:\n\n{fence}\n{strings::TrimSuffix(content, "\n")}\n{fence}\n\n",
+  )
+}
+
+private fn resource_filename(uri: Str, mime_type: Str, index: Int) Str {
+  let named = match url::Parse(uri) {
+    ok(parsed) => {
+      match parsed.Path == "" {
+        true => "",
+        false => {
+          let name = path::Base(parsed.Path)
+          match name == "." or name == "/" {
+            true => "",
+            false => name,
+          }
+        },
+      }
+    },
+    err(_) => "",
+  }
+  match named {
+    "" => {
+      let extension = match mime::ExtensionsByType(mime_type) {
+        ok(extensions) => extensions.at(0).or(""),
+        err(_) => "",
+      }
+      "attachment-{index + 1}{extension}"
+    },
+    name => name,
+  }
+}
+
+// A prompt command invocation: the command's name and its arguments.
+struct Invocation {
+  name: Str,
+  args: Str,
+}
+
+// text as an invocation of one of commands, if it is one.
+fn prompt_command(text: Str, commands: [protocol::PromptCommand]) Invocation? {
+  let trimmed = strings::TrimLeft(text, " \t\n")
+  match strings::HasPrefix(trimmed, "/") {
+    false => Maybe::new<Invocation>(),
+    true => {
+      let invocation = strings::TrimPrefix(trimmed, "/")
+      let end = strings::IndexFunc(invocation, fn(character: Int32) Bool {
+        unicode::IsSpace(character)
+      })
+      let name = match end >= 0 {
+        true => invocation.slice(0, end).or(invocation),
+        false => invocation,
+      }
+      let args = match end >= 0 {
+        true => strings::TrimSpace(invocation.slice(end, invocation.size()).or("")),
+        false => "",
+      }
+      mut known = name == config::compact_command
+      for command in commands {
+        if command.Name == name {
+          known = true
+        }
+      }
+      match known {
+        true => Maybe::new(Invocation{name: name, args: args}),
+        false => Maybe::new<Invocation>(),
+      }
+    },
+  }
+}
+
+// Converts blocks and uploads their attachments to session.
+fn prepare(
+  ctx: context::Context,
+  session: &mut api::Session,
+  blocks: [schema::ContentBlock],
+  commands: [protocol::PromptCommand],
+  inputs: [protocol::ModelInputKind],
+) PromptRequest!rpc::RpcError {
+  // A session whose model the server cannot resolve lists no inputs; its
+  // images are left to the server's check.
+  mut accepts_images = inputs.size() == 0
+  for input in inputs {
+    if input == protocol::ModelInputImage {
+      accepts_images = true
+    }
+  }
+  let converted = try convert(blocks, accepts_images)
+  let command = match converted.attachments.size() == 0 {
+    true => prompt_command(converted.text, commands),
+    false => Maybe::new<Invocation>(),
+  }
+  match command {
+    invocation => {
+      Result::ok(
+        PromptRequest{
+          input: protocol::PromptInput{Text: ""},
+          command: invocation.name,
+          args: invocation.args,
+        },
+      )
+    },
+    _ => {
+      if strings::TrimSpace(converted.text) == "" and converted.attachments.size() == 0 {
+        Result::err(rpc::invalid_params("prompt is empty"))
+      } else {
+        let ids = &mut List::new<Str>()
+        mut failure: rpc::RpcError? = Maybe::new<rpc::RpcError>()
+        for attached in converted.attachments {
+          if failure.is_none() {
+            match session.UploadAttachment(ctx, attached.filename, bytes::NewReader(attached.data)) {
+              ok(info) => ids.push(info.ID),
+              err(problem) => { failure = Maybe::new(backend::project(problem)) },
+            }
+          }
+        }
+        match failure {
+          found => Result::err(found),
+          _ => {
+            let input = match ids.*.size() == 0 {
+              true => protocol::PromptInput{Text: converted.text},
+              false => protocol::PromptInput{Text: converted.text, AttachmentIDs: ids.*},
+            }
+            Result::ok(
+              PromptRequest{
+                input: input,
+                command: "",
+                args: "",
+              },
+            )
+          },
+        }
+      }
+    },
+  }
+}

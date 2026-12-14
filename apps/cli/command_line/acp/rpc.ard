@@ -1,0 +1,705 @@
+use ard/async
+
+use go:bufio
+use go:bytes
+use go:context
+use go:encoding/json
+use go:errors
+use go:io
+use kit/command_line/acp/schema
+use go:log/slog
+use go:math/big
+use go:sync
+
+// JSON-RPC 2.0 over newline-delimited streams, as ACP carries it.
+
+// JSON-RPC and ACP error codes.
+let code_parse_error = -32700
+
+let code_invalid_request = -32600
+
+let code_method_not_found = -32601
+
+let code_invalid_params = -32602
+
+let code_internal_error = -32603
+
+let code_cancelled = -32800
+
+let code_auth_required = -32000
+
+let code_not_found = -32002
+
+// The longest inbound message. A longer line is discarded up to its newline
+// and answered with a parse error.
+let max_line_bytes = 16777216
+
+// The most inbound requests handled at once.
+let max_in_flight = 64
+
+// A JSON-RPC error object, and how a handler chooses the error a request is
+// answered with.
+struct RpcError {
+  code: Int,
+  message: Str,
+  #json(omit: none)
+  data: json::RawMessage?,
+}
+
+fn rpc_error(code: Int, message: Str) RpcError {
+  RpcError{
+    code: code,
+    message: message,
+    data: Maybe::new<json::RawMessage>(),
+  }
+}
+
+fn invalid_params(message: Str) RpcError {
+  rpc_error(code_invalid_params, message)
+}
+
+fn internal_error(message: Str) RpcError {
+  rpc_error(code_internal_error, message)
+}
+
+// How a JSON-RPC error reads as a Go error's text: "message (code)".
+fn describe(failure: RpcError) Str {
+  "{failure.message} ({failure.code})"
+}
+
+// Any inbound JSON-RPC message. A member the sender omitted is empty; one it
+// sent as null holds the bytes "null".
+struct Wire {
+  jsonrpc: json::RawMessage,
+  id: json::RawMessage,
+  method: json::RawMessage,
+  params: json::RawMessage,
+  result: json::RawMessage,
+  error: json::RawMessage,
+}
+
+private fn empty_wire() Wire {
+  Wire{
+    jsonrpc: [],
+    id: [],
+    method: [],
+    params: [],
+    result: [],
+    error: [],
+  }
+}
+
+private struct OutboundRequest {
+  jsonrpc: Str,
+  id: Int,
+  method: Str,
+  #json(omit: none)
+  params: json::RawMessage?,
+}
+
+private struct OutboundNotification {
+  jsonrpc: Str,
+  method: Str,
+  #json(omit: none)
+  params: json::RawMessage?,
+}
+
+private struct OutboundResult {
+  jsonrpc: Str,
+  id: json::RawMessage,
+  result: json::RawMessage,
+}
+
+private struct OutboundError {
+  jsonrpc: Str,
+  id: json::RawMessage,
+  error: RpcError,
+}
+
+fn null_id() json::RawMessage {
+  "null".bytes()
+}
+
+// A request a handler accepted. Requests are accepted in the order they
+// arrive; run then executes concurrently with later messages, and its
+// result or error answers the request.
+struct Acceptance {
+  run: fn(context::Context) json::RawMessage!RpcError,
+  // How $/cancel_request cancels the request, when set; run still answers
+  // it. Otherwise run's context is cancelled and the request is answered
+  // with -32800.
+  cancel: fn()?,
+  // Runs once run's successful result has been sent, when set.
+  after: fn()?,
+}
+
+fn accepted(run: fn(context::Context) json::RawMessage!RpcError) Acceptance {
+  Acceptance{
+    run: run,
+    cancel: Maybe::new<fn()>(),
+    after: Maybe::new<fn()>(),
+  }
+}
+
+// The methods one side of the protocol serves.
+struct Handler {
+  // Validates and registers a request without blocking on I/O.
+  accept: fn(Str, json::RawMessage) Acceptance!RpcError,
+  // Handles a notification in arrival order.
+  notify: fn(Str, json::RawMessage),
+}
+
+// A request being handled.
+struct InFlight {
+  cancelled: Bool,
+  cancel: fn(),
+}
+
+private struct Line {
+  data: [Byte],
+  overflow: Bool,
+  failure: Str?,
+}
+
+// One JSON-RPC connection over newline-delimited streams. Only the
+// connection writes to its output, one complete message per line.
+struct Conn {
+  input: io::Reader,
+  output: io::Writer,
+  logger: &mut slog::Logger,
+  write_lock: &mut sync::Mutex,
+  write_failure: Str?,
+  lock: &mut sync::Mutex,
+  next_id: Int,
+  pending: [Str: Chan<Wire>],
+  in_flight: [Str: &mut InFlight],
+  handlers: &mut sync::WaitGroup,
+}
+
+fn new_conn(input: io::Reader, output: io::Writer, logger: &mut slog::Logger) &mut Conn {
+  &mut Conn{
+    input: input,
+    output: output,
+    logger: logger,
+    write_lock: &mut sync::Mutex{},
+    write_failure: Maybe::new<Str>(),
+    lock: &mut sync::Mutex{},
+    next_id: 0,
+    pending: [:],
+    in_flight: [:],
+    handlers: &mut sync::WaitGroup{},
+  }
+}
+
+impl Conn {
+  // Reads messages until the input ends or ctx is cancelled, then cancels
+  // the requests still running and waits for them to finish.
+  fn mut serve(ctx: context::Context, handler: Handler) Void!Str {
+    let serving, cancel = context::WithCancel(ctx)
+    let lines = Chan::new<Line>(0)
+    let input = self.input
+    async::start(fn() {
+      read_lines(serving, input, lines)
+    })
+    mut outcome: Void!Str = Result::ok(())
+    mut reading = true
+    while reading {
+      select {
+        serving.Done().recv() => { reading = false },
+        let received = lines.recv() => {
+          match received {
+            line => {
+              match line.failure {
+                failure => {
+                  outcome = Result::err(failure)
+                  reading = false
+                },
+                _ => {
+                  if line.overflow {
+                    self.write_error(
+                      null_id(),
+                      rpc_error(code_parse_error, "message exceeds {max_line_bytes} bytes"),
+                    )
+                  } else {
+                    self.dispatch(serving, line.data, handler)
+                  }
+                },
+              }
+            },
+            _ => { reading = false },
+          }
+        },
+      }
+    }
+    cancel()
+    self.handlers.Wait()
+    outcome
+  }
+
+  // Classifies one line and answers malformed input.
+  private fn mut dispatch(ctx: context::Context, line: [Byte], handler: Handler) {
+    let trimmed = bytes::TrimSpace(line)
+    if trimmed.size() == 0 {
+      ()
+    } else if not json::Valid(trimmed) {
+      self.write_error(
+        null_id(),
+        rpc_error(code_parse_error, "parse error: message is not valid JSON"),
+      )
+    } else if not bytes::HasPrefix(trimmed, "{{".bytes()) {
+      self.write_error(
+        null_id(),
+        rpc_error(code_invalid_request, "invalid request: expected a JSON-RPC message object"),
+      )
+    } else {
+      let message = &mut empty_wire()
+      match json::Unmarshal(trimmed, message) {
+        err(failure) => {
+          self.write_error(null_id(), rpc_error(code_invalid_request, "invalid request: {failure}"))
+        },
+        ok(_) => self.classify(ctx, message.*, handler),
+      }
+    }
+  }
+
+  private fn mut classify(ctx: context::Context, message: Wire, handler: Handler) {
+    let present = message.id.size() > 0
+    let valid = valid_id(message.id)
+    let reply_id = match present and valid {
+      true => message.id,
+      false => null_id(),
+    }
+    let version = bytes::Equal(message.jsonrpc, "\"2.0\"".bytes())
+    let method = method_name(message.method)
+    let carries_outcome = message.result.size() > 0 or message.error.size() > 0
+    // A message with a method and no id is a notification, which is never
+    // answered, even when it is malformed.
+    if message.method.size() > 0 and not present {
+      if not version {
+        self.logger.Warn("ignoring a notification whose jsonrpc is not \"2.0\"")
+      } else if method == "" {
+        self.logger.Warn("ignoring a notification without a method name")
+      } else if carries_outcome {
+        self.logger.Warn("ignoring a notification that carries a result or error", "method", method)
+      } else {
+        self.handle_notification(method, message.params, handler)
+      }
+    } else if not version {
+      self.write_error(
+        reply_id,
+        rpc_error(code_invalid_request, "invalid request: jsonrpc must be \"2.0\""),
+      )
+    } else if present and not valid {
+      self.write_error(
+        null_id(),
+        rpc_error(code_invalid_request, "invalid request: id must be a string, number, or null"),
+      )
+    } else if message.method.size() > 0 {
+      if method == "" {
+        self.write_error(
+          reply_id,
+          rpc_error(code_invalid_request, "invalid request: method must be a non-empty string"),
+        )
+      } else if carries_outcome {
+        self.write_error(
+          reply_id,
+          rpc_error(
+            code_invalid_request,
+            "invalid request: a request cannot carry a result or error",
+          ),
+        )
+      } else {
+        self.handle_request(ctx, message.id, method, message.params, handler)
+      }
+    } else if present and (message.result.size() > 0) != (message.error.size() > 0) {
+      self.handle_response(message)
+    } else {
+      self.write_error(
+        reply_id,
+        rpc_error(
+          code_invalid_request,
+          "invalid request: expected a request, notification, or response",
+        ),
+      )
+    }
+  }
+
+  private fn mut handle_notification(method: Str, params: json::RawMessage, handler: Handler) {
+    if method == schema::method_cancel_request {
+      let cancel = &mut schema::CancelRequestParams{requestId: []}
+      if json::Unmarshal(params, cancel).is_err() or not valid_id(cancel.requestId) {
+        self.logger.Warn("ignoring malformed $/cancel_request")
+      } else {
+        self.cancel_inbound(id_key(cancel.requestId))
+      }
+    } else {
+      (handler.notify)(method, params)
+    }
+  }
+
+  private fn mut cancel_inbound(key: Str) {
+    self.lock.Lock()
+    let request = self.in_flight.get(key)
+    match request {
+      found => { found.cancelled = true },
+      _ => (),
+    }
+    self.lock.Unlock()
+    match request {
+      found => (found.cancel)(),
+      _ => (),
+    }
+  }
+
+  private fn mut handle_request(
+    ctx: context::Context,
+    id: json::RawMessage,
+    method: Str,
+    params: json::RawMessage,
+    handler: Handler,
+  ) {
+    let key = id_key(id)
+    self.lock.Lock()
+    let duplicate = self.in_flight.has(key)
+    let full = self.in_flight.size() >= max_in_flight
+    self.lock.Unlock()
+    if duplicate {
+      self.write_error(
+        id,
+        rpc_error(
+          code_invalid_request,
+          "invalid request: id {schema::raw_text(id)} is already in use",
+        ),
+      )
+    } else if full {
+      self.write_error(id, internal_error("too many requests in flight"))
+    } else {
+      match (handler.accept)(method, params) {
+        err(failure) => self.write_error(id, failure),
+        ok(acceptance) => self.start(ctx, id, key, acceptance),
+      }
+    }
+  }
+
+  private fn mut start(ctx: context::Context, id: json::RawMessage, key: Str, acceptance: Acceptance) {
+    let running, cancel = context::WithCancel(ctx)
+    let answers_cancellation = acceptance.cancel.is_none()
+    let request = &mut InFlight{cancelled: false, cancel: acceptance.cancel.or(cancel)}
+    self.lock.Lock()
+    self.in_flight.set(key, request)
+    self.lock.Unlock()
+    self.handlers.Add(1)
+    async::start(fn() {
+      let outcome = (acceptance.run)(running)
+      self.lock.Lock()
+      let cancelled = request.cancelled
+      self.in_flight.delete(key)
+      self.lock.Unlock()
+      if cancelled and answers_cancellation {
+        self.write_error(id, rpc_error(code_cancelled, "request cancelled"))
+      } else {
+        match outcome {
+          err(failure) => self.write_error(id, failure),
+          ok(result) => {
+            let sent = self.write(
+              schema::encode(
+                OutboundResult{
+                  jsonrpc: "2.0",
+                  id: id,
+                  result: result,
+                },
+              ),
+            )
+            match acceptance.after {
+              after => {
+                if sent.is_ok() {
+                  after()
+                }
+              },
+              _ => (),
+            }
+          },
+        }
+      }
+      cancel()
+      self.handlers.Done()
+    })
+  }
+
+  private fn mut handle_response(message: Wire) {
+    let key = id_key(message.id)
+    self.lock.Lock()
+    let reply = self.pending.get(key)
+    self.pending.delete(key)
+    self.lock.Unlock()
+    match reply {
+      waiting => waiting.send(message),
+      _ => {
+        self.logger.Debug(
+          "ignoring a response to no outstanding request",
+          "id",
+          schema::raw_text(message.id),
+        )
+      },
+    }
+  }
+
+  // Sends a request and waits for its response. When ctx ends first, it
+  // sends $/cancel_request and stops waiting. A failure reads as a Go
+  // error would.
+  fn mut call(ctx: context::Context, method: Str, params: json::RawMessage) json::RawMessage!Str {
+    self.lock.Lock()
+    self.next_id = self.next_id + 1
+    let id = self.next_id
+    let key = "n:{id}"
+    let reply = Chan::new<Wire>(1)
+    self.pending.set(key, reply)
+    self.lock.Unlock()
+    match self.write(
+      schema::encode(
+        OutboundRequest{
+          jsonrpc: "2.0",
+          id: id,
+          method: method,
+          params: schema::raw_value(params),
+        },
+      ),
+    ) {
+      err(failure) => {
+        self.forget(key)
+        Result::err(failure)
+      },
+      ok(_) => {
+        select {
+          let received = reply.recv() => {
+            let message = received.or(empty_wire())
+            match message.error.size() > 0 {
+              true => {
+                let failure = &mut rpc_error(0, "")
+                match json::Unmarshal(message.error, failure) {
+                  err(_) => Result::err("{method}: malformed error response"),
+                  ok(_) => Result::err(describe(failure.*)),
+                }
+              },
+              false => Result::ok(message.result),
+            }
+          },
+          ctx.Done().recv() => {
+            self.forget(key)
+            let _ = self.notify(
+              schema::method_cancel_request,
+              schema::encode(CancelRequest{requestId: id}),
+            )
+            Result::err(cancellation_text(ctx))
+          },
+        }
+      },
+    }
+  }
+
+  private fn mut forget(key: Str) {
+    self.lock.Lock()
+    self.pending.delete(key)
+    self.lock.Unlock()
+  }
+
+  fn mut notify(method: Str, params: json::RawMessage) Void!Str {
+    self.write(
+      schema::encode(
+        OutboundNotification{
+          jsonrpc: "2.0",
+          method: method,
+          params: schema::raw_value(params),
+        },
+      ),
+    )
+  }
+
+  fn mut write_error(id: json::RawMessage, failure: RpcError) {
+    let _ = self.write(
+      schema::encode(
+        OutboundError{
+          jsonrpc: "2.0",
+          id: id,
+          error: failure,
+        },
+      ),
+    )
+  }
+
+  // Sends one encoded message as one line. After a write fails, every later
+  // write fails the same way.
+  private fn mut write(message: json::RawMessage) Void!Str {
+    let line = bytes::Join([message, "\n".bytes()], [])
+    self.write_lock.Lock()
+    let outcome = match self.write_failure {
+      failure => Result::err(failure),
+      _ => {
+        match self.output.Write(line) {
+          err(failure) => {
+            let text = "write protocol message: {failure}"
+            self.write_failure = Maybe::new(text)
+            self.logger.Error("write protocol message", "err", failure)
+            Result::err(text)
+          },
+          ok(_) => Result::ok(()),
+        }
+      },
+    }
+    self.write_lock.Unlock()
+    outcome
+  }
+}
+
+private struct CancelRequest {
+  requestId: Int,
+}
+
+// How ctx's end reads as an error.
+private fn cancellation_text(ctx: context::Context) Str {
+  match ctx.Err() {
+    err(failure) => failure.error(),
+    ok(_) => "context canceled",
+  }
+}
+
+// The name a method member holds, or "" when it is not a non-empty string.
+private fn method_name(raw: json::RawMessage) Str {
+  match raw.size() == 0 {
+    true => "",
+    false => {
+      let name = &mut ""
+      match json::Unmarshal(raw, name) {
+        ok(_) => name.*,
+        err(_) => "",
+      }
+    },
+  }
+}
+
+// Splits input into lines. A line longer than max_line_bytes is reported as
+// overflowing, without its bytes.
+private fn read_lines(ctx: context::Context, input: io::Reader, lines: Chan<Line>) {
+  let reader = bufio::NewReaderSize(input, 65536)
+  let collected = &mut bytes::Buffer{}
+  mut overflow = false
+  mut reading = true
+  while reading {
+    match reader.ReadLine() {
+      ok(read) => {
+        let chunk, prefix = read
+        if not overflow {
+          if collected.Len() + chunk.size() > max_line_bytes {
+            overflow = true
+            collected.Reset()
+          } else {
+            let _ = collected.Write(chunk)
+          }
+        }
+        if not prefix {
+          let line = Line{
+            data: collected_line(collected),
+            overflow: overflow,
+            failure: Maybe::new<Str>(),
+          }
+          if not deliver(ctx, lines, line) {
+            reading = false
+          }
+          collected.Reset()
+          overflow = false
+        }
+      },
+      err(failure) => {
+        if collected.Len() > 0 or overflow {
+          let _ = deliver(
+            ctx,
+            lines,
+            Line{
+              data: collected_line(collected),
+              overflow: overflow,
+              failure: Maybe::new<Str>(),
+            },
+          )
+        }
+        if not errors::Is(failure, io::EOF) {
+          let _ = deliver(
+            ctx,
+            lines,
+            Line{
+              data: [],
+              overflow: false,
+              failure: Maybe::new(failure.error()),
+            },
+          )
+        }
+        reading = false
+      },
+    }
+  }
+  lines.close()
+}
+
+// A copy of the line collected, without a trailing carriage return.
+private fn collected_line(collected: &mut bytes::Buffer) [Byte] {
+  bytes::TrimRight(bytes::Clone(collected.Bytes()), "\r")
+}
+
+private fn deliver(ctx: context::Context, lines: Chan<Line>, line: Line) Bool {
+  select {
+    lines.send(line) => true,
+    ctx.Done().recv() => false,
+  }
+}
+
+// Whether raw is a JSON-RPC id: a string, a number, or null.
+fn valid_id(raw: json::RawMessage) Bool {
+  match id_kind(raw) {
+    IdKind::invalid => false,
+    _ => true,
+  }
+}
+
+private enum IdKind {
+  null,
+  string,
+  number,
+  invalid,
+}
+
+private fn id_kind(raw: json::RawMessage) IdKind {
+  let trimmed = bytes::TrimSpace(raw)
+  if trimmed.size() == 0 or not json::Valid(trimmed) {
+    IdKind::invalid
+  } else if bytes::Equal(trimmed, "null".bytes()) {
+    IdKind::null
+  } else if bytes::HasPrefix(trimmed, "\"".bytes()) {
+    IdKind::string
+  } else if bytes::HasPrefix(trimmed, "-".bytes()) or bytes::IndexAny(trimmed, "0123456789") == 0 {
+    IdKind::number
+  } else {
+    IdKind::invalid
+  }
+}
+
+// An id's canonical form, so 7 and "7" are told apart but equal numbers,
+// such as 7 and 7.0, match. Numbers are compared exactly, not as floats.
+fn id_key(raw: json::RawMessage) Str {
+  let trimmed = bytes::TrimSpace(raw)
+  match id_kind(trimmed) {
+    IdKind::null => "null",
+    IdKind::string => {
+      let text = &mut ""
+      let _ = json::Unmarshal(trimmed, text)
+      "s:{text.*}"
+    },
+    IdKind::number => {
+      let written = Str::from(trimmed)
+      let exact = &mut big::Rat{}
+      match exact.SetString(written) {
+        parsed => "n:{parsed.RatString()}",
+        _ => "n:{written}",
+      }
+    },
+    IdKind::invalid => Str::from(trimmed),
+  }
+}

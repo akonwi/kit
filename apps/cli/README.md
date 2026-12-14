@@ -11,11 +11,15 @@ options (`tui/launch.ard`), while `main.ard` runs the terminal apps in
 between: `kit sessions` runs the inline session picker (`tui::pick_session`)
 and then the terminal client (`tui::run`). `tui/login.ard` runs the
 provider logins the terminal client and `kit auth` start on a server.
-`cancellation.ard` wraps Go contexts for cancellation and timeouts. Go calls that Ard interop doesn't
-express use small bridges under `ffi/`.
+`cancellation.ard` wraps Go contexts for cancellation and timeouts.
+`command_line/acp.ard` runs `kit acp`, which serves the Agent Client Protocol
+implemented in `command_line/acp/`.
 
 Tests of commands that need a server run one in process for an isolated home
-with `ffi/servertest`; `test/support.ard` holds the helpers they share.
+with `ffi/servertest`; `test/support.ard` holds the helpers they share. The
+`kit acp` tests run theirs with a scripted model provider and check its
+messages against the ACP schema with `ffi/acptest`; `test/acp_peer.ard` drives
+the connection (see `testdata/acp/README.md`).
 
 Releases build `kit` from this entry point (`.github/workflows/release.yml`).
 The terminal client is written in Ard with Cooper (`tui.ard`, `tui/`).

@@ -1,0 +1,244 @@
+use go:api/contract as protocol
+use go:encoding/json
+use kit/command_line/acp/rpc
+use kit/command_line/acp/schema
+use go:strconv
+
+// A session's model and thinking level as ACP config options, and the
+// commands it offers.
+
+// The built-in command that compacts the session.
+let compact_command = "compact"
+
+private struct Group {
+  provider: Str,
+  options: [schema::ConfigSelectOption],
+}
+
+private fn select_option(value: Str, name: Str) schema::ConfigSelectOption {
+  schema::ConfigSelectOption{
+    value: value,
+    name: name,
+    description: Maybe::new<Str>(),
+  }
+}
+
+// A session's model and thinking level as ACP select options. The model
+// option lists the catalog's available models, grouped by provider, and the
+// session's model even when it is unavailable. The thinking option is
+// always present, so the list a client holds keeps its options when the
+// model changes; a model without thinking levels offers only "off".
+fn config_options(info: protocol::SessionInfo, catalog: protocol::ModelCatalog) [schema::ConfigOption] {
+  mut groups: [Group] = []
+  mut current: protocol::ModelCapability? = Maybe::new<protocol::ModelCapability>()
+  for model in catalog.Models {
+    if model.ID == info.Model {
+      current = Maybe::new(model)
+    }
+    if model.Available or model.ID == info.Model {
+      let name = match model.Name == "" {
+        true => model.ID,
+        false => model.Name,
+      }
+      groups = grouped(groups, model.Provider, select_option(model.ID, name))
+    }
+  }
+  if current.is_none() and info.Model != "" {
+    groups = grouped(groups, "current", select_option(info.Model, info.Model))
+  }
+  let model_groups = &mut List::new<schema::ConfigSelectGroup>()
+  let model_values = &mut List::new<Str>()
+  for group in groups {
+    model_groups.push(
+      schema::ConfigSelectGroup{
+        group: group.provider,
+        name: group.provider,
+        options: group.options,
+      },
+    )
+    for option in group.options {
+      model_values.push(option.value)
+    }
+  }
+  let levels = &mut List::new<Str>()
+  match current {
+    model => {
+      for level in model.ThinkingLevels {
+        let named: Str = level
+        levels.push(named)
+      }
+    },
+    _ => (),
+  }
+  let thinking: Str = info.ThinkingLevel
+  if thinking != "" and not contains(levels.*, thinking) {
+    levels.push(thinking)
+  }
+  mut selected = thinking
+  if levels.*.size() == 0 {
+    let off: Str = protocol::ThinkingOff
+    levels.push(off)
+    selected = off
+  }
+  let level_options = &mut List::new<schema::ConfigSelectOption>()
+  for level in levels.* {
+    level_options.push(select_option(level, thinking_name(level)))
+  }
+  [
+    schema::ConfigOption{
+      id: schema::config_option_model,
+      name: "Model",
+      description: Maybe::new<Str>(),
+      category: Maybe::new("model"),
+      kind: "select",
+      currentValue: info.Model,
+      options: schema::encode(model_groups.*),
+      values: model_values.*,
+    },
+    schema::ConfigOption{
+      id: schema::config_option_thinking,
+      name: "Thinking",
+      description: Maybe::new<Str>(),
+      category: Maybe::new("thought_level"),
+      kind: "select",
+      currentValue: selected,
+      options: schema::encode(level_options.*),
+      values: levels.*,
+    },
+  ]
+}
+
+// groups with option added to provider's group, which is added last when
+// it is new.
+private fn grouped(groups: [Group], provider: Str, option: schema::ConfigSelectOption) [Group] {
+  let result = &mut List::new<Group>()
+  mut found = false
+  for group in groups {
+    if group.provider == provider {
+      let options = &mut List::new<schema::ConfigSelectOption>()
+      for existing in group.options {
+        options.push(existing)
+      }
+      options.push(option)
+      result.push(Group{provider: provider, options: options.*})
+      found = true
+    } else {
+      result.push(group)
+    }
+  }
+  if not found {
+    result.push(Group{provider: provider, options: [option]})
+  }
+  result.*
+}
+
+private fn contains(values: [Str], value: Str) Bool {
+  mut found = false
+  for candidate in values {
+    if candidate == value {
+      found = true
+    }
+  }
+  found
+}
+
+fn thinking_name(level: Str) Str {
+  let names: [(protocol::ThinkingLevel, Str)] = [
+    (protocol::ThinkingOff, "Off"),
+    (protocol::ThinkingMinimal, "Minimal"),
+    (protocol::ThinkingLow, "Low"),
+    (protocol::ThinkingMedium, "Medium"),
+    (protocol::ThinkingHigh, "High"),
+    (protocol::ThinkingXHigh, "Extra high"),
+    (protocol::ThinkingMax, "Max"),
+  ]
+  mut name = level
+  for entry in names {
+    let candidate, title = entry
+    let known: Str = candidate
+    if known == level {
+      name = title
+    }
+  }
+  name
+}
+
+// The option id's current value.
+fn current_value(options: [schema::ConfigOption], id: Str) Str {
+  mut value = ""
+  for option in options {
+    if option.id == id and value == "" {
+      value = option.currentValue
+    }
+  }
+  value
+}
+
+// Whether options offers value for the option id.
+fn has_option(options: [schema::ConfigOption], id: Str, value: Str) Bool {
+  mut found = false
+  for option in options {
+    if option.id == id and contains(option.values, value) {
+      found = true
+    }
+  }
+  found
+}
+
+// Whether two lists of options are the same.
+fn same_options(left: [schema::ConfigOption], right: [schema::ConfigOption]) Bool {
+  schema::raw_text(schema::encode(left)) == schema::raw_text(schema::encode(right))
+}
+
+// The select value a session/set_config_option request chooses. Kit offers
+// no boolean options.
+fn config_value(input: schema::SetConfigOptionParams) Str!rpc::RpcError {
+  if input.configId == "" {
+    Result::err(rpc::invalid_params("configId is required"))
+  } else if input.configId != schema::config_option_model and input.configId != schema::config_option_thinking {
+    Result::err(rpc::invalid_params("unknown config option {quoted(input.configId)}"))
+  } else if input.kind != "" and input.kind != "select" {
+    Result::err(rpc::invalid_params("config option {quoted(input.configId)} is a select option"))
+  } else {
+    let value = &mut ""
+    match json::Unmarshal(input.value, value).is_ok() and value.* != "" {
+      true => Result::ok(value.*),
+      false => Result::err(rpc::invalid_params("value must be one of the option's values")),
+    }
+  }
+}
+
+// text as Go's %q writes it.
+fn quoted(text: Str) Str {
+  strconv::Quote(text)
+}
+
+// The session's prompt commands and compact.
+fn available_commands(commands: [protocol::PromptCommand]) [schema::AvailableCommand] {
+  let result = &mut List::new<schema::AvailableCommand>()
+  for command in commands {
+    let description = match command.Description == "" {
+      true => "Run /{command.Name}",
+      false => command.Description,
+    }
+    let input = match command.ArgumentHint == "" {
+      true => Maybe::new<schema::AvailableCommandInput>(),
+      false => Maybe::new(schema::AvailableCommandInput{hint: command.ArgumentHint}),
+    }
+    result.push(
+      schema::AvailableCommand{
+        name: command.Name,
+        description: description,
+        input: input,
+      },
+    )
+  }
+  result.push(
+    schema::AvailableCommand{
+      name: compact_command,
+      description: "Compact the session's context",
+      input: Maybe::new<schema::AvailableCommandInput>(),
+    },
+  )
+  result.*
+}

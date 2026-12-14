@@ -1,14 +1,14 @@
 use ard/unsafe
 
+use go:api
 use go:context
-use go:errors
 use go:github.com/akonwi/kit/internal/apphome
 use go:github.com/akonwi/kit/internal/identifier
 use go:github.com/akonwi/kit/internal/version
 use go:golang.org/x/sys/unix
 use go:io
+use kit/command_line/acp/agent
 use kit/command_line/local_kit
-use go:kit/ffi/acp as protocol
 use go:log/slog
 use go:os
 use go:sync
@@ -61,14 +61,14 @@ fn run(
             stdin,
             out.writer,
             stderr,
-            fn(ctx: context::Context) protocol::Backend!Error {
+            fn(ctx: context::Context) (&mut api::Client)!Error {
               match local_kit::connect(ctx, started) {
                 err(failure) => Result::err(failure),
                 ok(client) => {
                   connected.lock.Lock()
                   connected.clients.push(client)
                   connected.lock.Unlock()
-                  Result::ok(protocol::ClientBackend{Client: client})
+                  Result::ok(client)
                 },
               }
             },
@@ -134,34 +134,29 @@ fn serve(
   stdin: io::Reader,
   stdout: io::Writer,
   stderr: io::Writer,
-  connect: fn(context::Context) protocol::Backend!Error,
+  connect: fn(context::Context) (&mut api::Client)!Error,
 ) Int {
   let logger = slog::New(
     slog::NewTextHandler(stderr, &mut slog::HandlerOptions{}),
   ).With("component", "kit acp")
-  let served = protocol::Serve(
+  let served = agent::serve(
     ctx,
-    protocol::Options{
-      In: stdin,
-      Out: stdout,
-      Logger: logger,
-      Connect: connect,
-      Temporary: options.temporary,
-      NewSessionID: fn() Str!Error {
+    agent::Options{
+      input: stdin,
+      output: stdout,
+      logger: logger,
+      connect: connect,
+      temporary: options.temporary,
+      new_session_id: fn() Str!Error {
         identifier::New("session_")
       },
-      Version: version::Version,
+      version: version::Version,
     },
   )
   match served {
     err(failure) => {
-      match errors::Is(failure, context::Canceled) {
-        true => canceled(ctx),
-        false => {
-          write(stderr, "kit: acp: {failure}\n")
-          1
-        },
-      }
+      write(stderr, "kit: acp: {failure}\n")
+      1
     },
     ok(_) => canceled(ctx),
   }

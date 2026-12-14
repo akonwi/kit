@@ -1,0 +1,1642 @@
+use ard/async
+use ard/unsafe
+
+use go:api
+use go:api/contract as protocol
+use go:context
+use go:encoding/json
+use go:fmt
+use kit/command_line/acp/backend
+use kit/command_line/acp/config
+use kit/command_line/acp/prompt
+use kit/command_line/acp/rpc
+use kit/command_line/acp/schema
+use kit/command_line/acp/translate
+use kit/tui/session_errors
+use go:log/slog
+use go:math/rand/v2 as random
+use go:strings
+use go:sync
+use go:time
+
+// One Kit session open on an ACP connection.
+
+// The longest one session API call made outside a client request takes.
+let request_timeout = time::Second * 30
+
+// The attempts to follow a turn whose stream keeps failing.
+let max_follow_failures = 8
+
+// Property names of the single-question forms Kit asks with.
+let form_confirmed = "confirmed"
+
+let form_value = "value"
+
+let form_choice = "choice"
+
+// What a session uses of its connection.
+struct Link {
+  conn: &mut rpc::Conn,
+  logger: &mut slog::Logger,
+  capabilities: schema::ClientCapabilities,
+}
+
+// How a turn ended, or why its end cannot be known.
+struct TurnOutcome {
+  status: Str,
+  kind: Str,
+  message: Str,
+  compaction_failure: Str,
+  // Why the turn's end is unknown, when it is.
+  failure: Str?,
+  lost: Bool,
+}
+
+fn outcome(status: Str) TurnOutcome {
+  TurnOutcome{
+    status: status,
+    kind: "",
+    message: "",
+    compaction_failure: "",
+    failure: Maybe::new<Str>(),
+    lost: false,
+  }
+}
+
+// The session/prompt this connection is running.
+struct PromptState {
+  turn_id: Str,
+  cancelled: Bool,
+  settled: Chan<TurnOutcome>,
+}
+
+fn new_prompt() &mut PromptState {
+  &mut PromptState{
+    turn_id: "",
+    cancelled: false,
+    settled: Chan::new<TurnOutcome>(1),
+  }
+}
+
+private fn settle(prompt: &mut PromptState, ended: TurnOutcome) {
+  select {
+    prompt.settled.send(ended) => (),
+    _ => (),
+  }
+}
+
+// An interaction the client is being asked to answer.
+struct Presentation {
+  turn_id: Str,
+  cancel: fn(),
+}
+
+// A turn followed through its own event stream. prompt is the
+// session/prompt that started it, if this connection started it.
+struct Follower {
+  turn_id: Str,
+  prompt: (&mut PromptState)?,
+  // Ends the current attempt to stream the turn, as when another turn has
+  // started and this one must have ended.
+  stop: fn(),
+}
+
+// One Kit session open on the connection. It watches the session's events,
+// translates them into session updates, and settles the prompt this
+// connection is running in it.
+struct Session {
+  link: Link,
+  client: &mut api::Client,
+  handle: &mut api::Session,
+  id: Str,
+  temporary: Bool,
+  // Ends when the session is detached.
+  ctx: context::Context,
+  cancel: fn(),
+  stream: (&mut api::SessionUpdateStream)?,
+  // The snapshot the session was opened with.
+  initial: protocol::SessionSnapshot,
+  started: Bool,
+  pump_done: Chan<Void>,
+  // Held while a prompt starts a turn and while the pump handles a batch,
+  // so the pump knows each turn this connection starts before it handles
+  // that turn's events.
+  admission: &mut sync::Mutex,
+  // Orders this session's updates, so a delayed tool output cannot follow
+  // a later update.
+  output: &mut sync::Mutex,
+  lock: &mut sync::Mutex,
+  info: protocol::SessionInfo,
+  catalog: protocol::ModelCatalog,
+  commands: [protocol::PromptCommand],
+  mcp_servers: [Str],
+  translator: &mut translate::Translator,
+  prompt: (&mut PromptState)?,
+  // Tells the prompts apart.
+  prompts: Int,
+  prompt_serial: Int,
+  interactions: [Str: &mut Presentation],
+  ended: Str?,
+  // The turns being followed through their own streams; done_turns holds
+  // the turns known to have ended.
+  followers: [Str: &mut Follower],
+  done_turns: [Str: Bool],
+  // Set when detach begins; workers then admits no more work, and detach
+  // waits for the work it admitted.
+  closing: Bool,
+  workers: &mut sync::WaitGroup,
+}
+
+fn new_session(
+  link: Link,
+  client: &mut api::Client,
+  handle: &mut api::Session,
+  id: Str,
+  temporary: Bool,
+) &mut Session {
+  let ctx, cancel = context::WithCancel(context::Background())
+  let translator = translate::new_translator(id)
+  match link.capabilities.session {
+    capabilities => {
+      translator.compaction = schema::advertised(capabilities.compaction)
+      translator.notices = schema::advertised(capabilities.notices)
+    },
+    _ => (),
+  }
+  &mut Session{
+    link: link,
+    client: client,
+    handle: handle,
+    id: id,
+    temporary: temporary,
+    ctx: ctx,
+    cancel: cancel,
+    stream: Maybe::new<&mut api::SessionUpdateStream>(),
+    initial: protocol::SessionSnapshot{},
+    started: false,
+    pump_done: Chan::new<Void>(0),
+    admission: &mut sync::Mutex{},
+    output: &mut sync::Mutex{},
+    lock: &mut sync::Mutex{},
+    info: protocol::SessionInfo{},
+    catalog: protocol::ModelCatalog{},
+    commands: [],
+    mcp_servers: [],
+    translator: translator,
+    prompt: Maybe::new<&mut PromptState>(),
+    prompts: 0,
+    prompt_serial: 0,
+    interactions: [:],
+    ended: Maybe::new<Str>(),
+    followers: [:],
+    done_turns: [:],
+    closing: false,
+    workers: &mut sync::WaitGroup{},
+  }
+}
+
+// ctx's end as an ACP error.
+fn context_error(ctx: context::Context) rpc::RpcError {
+  match ctx.Err() {
+    err(failure) => rpc::internal_error(failure.error()),
+    ok(_) => rpc::internal_error("context canceled"),
+  }
+}
+
+private fn ended(ctx: context::Context) Bool {
+  ctx.Err().is_err()
+}
+
+private fn prompt_result(reason: Str) json::RawMessage!rpc::RpcError {
+  Result::ok(schema::encode(schema::PromptResult{stopReason: reason}))
+}
+
+// How a prompt is answered once its turn ended. cancelled reports that the
+// client cancelled the prompt.
+fn prompt_outcome(cancelled: Bool, ended: TurnOutcome) json::RawMessage!rpc::RpcError {
+  match ended.failure {
+    failure => {
+      match cancelled {
+        true => prompt_result(schema::stop_reason_cancelled),
+        false => Result::err(rpc::internal_error("lost track of the turn: {failure}")),
+      }
+    },
+    _ => {
+      if ended.status == "completed" {
+        prompt_result(schema::stop_reason_end_turn)
+      } else if ended.status == "aborted" or ended.status == "interrupted" or cancelled {
+        prompt_result(schema::stop_reason_cancelled)
+      } else {
+        mut message = ended.message
+        if ended.compaction_failure != "" {
+          message = session_errors::compaction_failed_turn_text(ended.compaction_failure)
+        }
+        if message == "" {
+          message = "the turn {ended.status}"
+        }
+        mut failure = rpc::internal_error(message)
+        if ended.kind != "" {
+          failure.data = Maybe::new(schema::encode(["errorKind": ended.kind]))
+        }
+        let authentication: Str = protocol::ProviderErrorAuthentication
+        if ended.kind == authentication {
+          failure.code = rpc::code_auth_required
+        }
+        Result::err(failure)
+      }
+    },
+  }
+}
+
+// Answers a prompt while another client's turn runs.
+fn session_busy() rpc::RpcError {
+  rpc::internal_error("the session is busy: another Kit client is running a turn in it")
+}
+
+// How long to wait before following a turn again: 100ms doubling to 1.6s.
+fn follow_delay(failures: Int) time::Duration {
+  mut delay = time::Millisecond * 100
+  mut doubled = 1
+  while doubled < failures and doubled <= 4 {
+    delay = delay * 2
+    doubled = doubled + 1
+  }
+  delay
+}
+
+impl Session {
+  // Runs work on a goroutine detach waits for, unless detach has begun.
+  // The lock is held.
+  private fn mut spawn_locked(work: fn()) Bool {
+    match self.closing {
+      true => false,
+      false => {
+        self.workers.Add(1)
+        async::start(fn() {
+          work()
+          self.workers.Done()
+        })
+        true
+      },
+    }
+  }
+
+  // Watches the session, checks it, and when replay is set sends its
+  // transcript as session updates.
+  fn mut open(
+    ctx: context::Context,
+    replay: Bool,
+    check: fn(protocol::SessionInfo) Void!rpc::RpcError,
+  ) Void!rpc::RpcError {
+    let stream = try self.handle.Watch(self.ctx) -> failure { Result::err(backend::project(failure)) }
+    self.stream = Maybe::new(stream)
+    let first: protocol::SessionSnapshot!rpc::RpcError = select {
+      let received = stream.Updates().recv() => {
+        match received {
+          update => {
+            match unsafe::is_nil(update.Snapshot) {
+              true => Result::err(rpc::internal_error("the session stream did not start with a snapshot")),
+              false => Result::ok(update.Snapshot.*),
+            }
+          },
+          _ => {
+            match stream.Err() {
+              err(failure) => Result::err(backend::project(failure)),
+              ok(_) => Result::err(rpc::internal_error("the session stream ended")),
+            }
+          },
+        }
+      },
+      ctx.Done().recv() => Result::err(context_error(ctx)),
+    }
+    let snapshot = try first
+    try check(snapshot.Session)
+    let catalog = try self.client.Models(ctx) -> failure { Result::err(backend::project(failure)) }
+    self.lock.Lock()
+    self.catalog = catalog
+    self.apply_snapshot(snapshot)
+    for message in snapshot.Messages {
+      if message.TurnID != "" and message.TurnID != snapshot.ActiveTurnID {
+        self.done_turns.set(message.TurnID, true)
+      }
+    }
+    if not replay {
+      // The client already has the conversation so far.
+      let _ = self.translator.reconcile(snapshot.Messages)
+    }
+    self.lock.Unlock()
+    self.initial = snapshot
+    match replay {
+      true => self.replay_from(ctx, snapshot),
+      false => Result::ok(()),
+    }
+  }
+
+  // Sends the session's current transcript again.
+  fn mut replay(ctx: context::Context) Void!rpc::RpcError {
+    let snapshot = try self.handle.Snapshot(ctx) -> failure { Result::err(backend::project(failure)) }
+    self.replay_from(ctx, snapshot)
+  }
+
+  private fn mut replay_from(ctx: context::Context, snapshot: protocol::SessionSnapshot) Void!rpc::RpcError {
+    let messages = try translate::transcript(ctx, self.handle, snapshot)
+    self.output.Lock()
+    self.lock.Lock()
+    let updates = self.translator.reconcile(messages)
+    self.lock.Unlock()
+    for update in updates {
+      self.send(update)
+    }
+    self.output.Unlock()
+    Result::ok(())
+  }
+
+  // Records what a snapshot says about the session. The lock is held.
+  private fn mut apply_snapshot(snapshot: protocol::SessionSnapshot) {
+    self.info = snapshot.Session
+    self.commands = snapshot.PromptCommands
+    self.translator.cwd = snapshot.Session.CWD
+    if not unsafe::is_nil(snapshot.Workspace) and snapshot.Workspace.*.CWD != "" {
+      self.translator.cwd = snapshot.Workspace.*.CWD
+    }
+    let servers = &mut List::new<Str>()
+    for server in snapshot.MCPServers {
+      servers.push(server.Name)
+    }
+    self.translator.servers = servers.*
+    self.translator.context_tokens = snapshot.ContextTokens
+    self.translator.context_window = snapshot.ContextWindow
+    self.translator.cost = Maybe::new(snapshot.Usage.Cost.Total)
+  }
+
+  // Begins translating the session's events and presents the interactions
+  // it is waiting on.
+  fn mut start() {
+    self.lock.Lock()
+    self.started = true
+    self.lock.Unlock()
+    async::start(fn() {
+      self.pump()
+    })
+    let active = self.initial.ActiveTurnID
+    if active != "" {
+      self.follow_turn(active, Maybe::new<&mut PromptState>())
+    }
+    self.present_pending(self.initial.PendingInteractions)
+  }
+
+  // Notes the MCP servers a client asked for, which Kit does not connect
+  // to.
+  fn mut report_mcp_servers(servers: [schema::McpServer]) {
+    let names = &mut List::new<Str>()
+    for server in servers {
+      names.push(
+        match server.name == "" {
+          true => "(unnamed)",
+          false => server.name,
+        },
+      )
+    }
+    if names.*.size() > 0 {
+      self.lock.Lock()
+      self.mcp_servers = names.*
+      self.lock.Unlock()
+      self.link.logger.Warn(
+        "kit acp does not connect to MCP servers from the client; Kit uses the MCP servers configured in Kit",
+        "session",
+        self.id,
+        "servers",
+        strings::Join(names.*, ", "),
+      )
+    }
+  }
+
+  // Sends what a client learns about a session after opening it: its
+  // commands, its context usage, and the MCP servers Kit did not connect.
+  fn mut announce() {
+    self.output.Lock()
+    self.lock.Lock()
+    let commands = config::available_commands(self.commands)
+    let usage = self.translator.usage()
+    let servers = self.mcp_servers
+    let notices = self.translator.notices
+    self.lock.Unlock()
+    self.send(
+      schema::encode(
+        schema::AvailableCommandsUpdate{sessionUpdate: "available_commands_update", availableCommands: commands},
+      ),
+    )
+    for update in usage {
+      self.send(update)
+    }
+    if notices and servers.size() > 0 {
+      self.send(
+        schema::encode(
+          schema::NoticeUpdate{
+            sessionUpdate: "notice",
+            severity: "warning",
+            title: "Kit did not connect to this client's MCP servers",
+            description: Maybe::new("Kit uses the MCP servers configured in Kit, not {strings::Join(servers, ", ")}."),
+          },
+        ),
+      )
+    }
+    self.output.Unlock()
+  }
+
+  private fn mut send(update: json::RawMessage) {
+    if not ended(self.ctx) {
+      let _ = self.link.conn.notify(
+        schema::method_session_update,
+        schema::encode(schema::SessionNotification{sessionId: self.id, update: update}),
+      )
+    }
+  }
+
+  fn mut config_options() [schema::ConfigOption] {
+    self.lock.Lock()
+    let options = config::config_options(self.info, self.catalog)
+    self.lock.Unlock()
+    options
+  }
+
+  // Follows the session watch until it ends. The watch delivers the
+  // session's own events; each turn's events come from the turn's stream.
+  private fn mut pump() {
+    match self.stream {
+      stream => {
+        let updates = stream.Updates()
+        mut open = true
+        while open {
+          match updates.recv() {
+            update => {
+              self.admission.Lock()
+              match unsafe::is_nil(update.Snapshot) {
+                false => self.resync(update.Snapshot.*),
+                true => {
+                  let session_events = &mut List::new<protocol::SessionEvent>()
+                  for event in update.Events {
+                    match event.TurnID == "" {
+                      true => session_events.push(event),
+                      false => self.follow_turn(event.TurnID, Maybe::new<&mut PromptState>()),
+                    }
+                  }
+                  self.handle_events(session_events.*)
+                },
+              }
+              self.admission.Unlock()
+            },
+            _ => { open = false },
+          }
+        }
+        if not ended(self.ctx) {
+          let reason = match stream.Err() {
+            err(failure) => failure.error(),
+            ok(_) => "the session stream ended",
+          }
+          self.link.logger.Warn("session stream ended", "session", self.id, "err", reason)
+          // A running prompt is left to its turn's follower, which streams
+          // the turn on its own and settles the prompt after the turn's last
+          // update.
+          self.lock.Lock()
+          self.ended = Maybe::new(reason)
+          self.lock.Unlock()
+        }
+      },
+      _ => (),
+    }
+    self.pump_done.close()
+  }
+
+  // Follows a turn that has not ended through its own stream, which replays
+  // it from its start. prompt, when set, is settled when it ends.
+  fn mut follow_turn(turn_id: Str, prompt: (&mut PromptState)?) {
+    self.lock.Lock()
+    match self.followers.get(turn_id) {
+      existing => {
+        if prompt.is_some() {
+          existing.prompt = prompt
+        }
+      },
+      _ => {
+        if not self.done_turns.has(turn_id) and not self.closing {
+          // A session runs one turn at a time, so a turn still followed has
+          // ended.
+          self.stop_followers_locked(turn_id)
+          let following = &mut Follower{
+            turn_id: turn_id,
+            prompt: prompt,
+            stop: fn() {},
+          }
+          self.followers.set(turn_id, following)
+          let _ = self.spawn_locked(fn() {
+            self.follow(following)
+          })
+        }
+      },
+    }
+    self.lock.Unlock()
+  }
+
+  // Translates a turn's events until it ends. A lost stream is followed
+  // again while the turn runs; a turn that ended meanwhile is caught up from
+  // a snapshot and settled from its status.
+  private fn mut follow(following: &mut Follower) {
+    let turn_id = following.turn_id
+    mut stream_id = ""
+    mut after: Int64 = 0
+    mut failures = 0
+    mut following_turn = true
+    while following_turn and not ended(self.ctx) {
+      let attempt, stop = context::WithCancel(self.ctx)
+      self.lock.Lock()
+      following.stop = stop
+      self.lock.Unlock()
+      mut lost = Maybe::new<Str>()
+      match self.handle.Stream(attempt, turn_id) {
+        ok(stream) => {
+          let updates = stream.Updates()
+          mut open = true
+          while open {
+            match updates.recv() {
+              batch => {
+                let fresh = &mut List::new<protocol::SessionEvent>()
+                for event in batch {
+                  let seen = event.StreamID == stream_id and event.Sequence <= after
+                  if event.TurnID == turn_id and not seen {
+                    stream_id = event.StreamID
+                    after = event.Sequence
+                    fresh.push(event)
+                  }
+                }
+                self.handle_events(fresh.*)
+                failures = 0
+              },
+              _ => { open = false },
+            }
+          }
+          match stream.Err() {
+            err(failure) => { lost = Maybe::new(failure.error()) },
+            ok(_) => (),
+          }
+        },
+        err(failure) => { lost = Maybe::new(failure.error()) },
+      }
+      stop()
+      if self.turn_done(turn_id) or ended(self.ctx) {
+        following_turn = false
+      } else {
+        let checking, cancel = context::WithTimeout(self.ctx, request_timeout)
+        let status = self.handle.Turn(checking, turn_id)
+        cancel()
+        let finished = match status {
+          ok(info) => {
+            let state: Str = info.Status
+            match state != "running" and state != "queued" {
+              true => Maybe::new(info),
+              false => Maybe::new<protocol::TurnInfo>(),
+            }
+          },
+          err(_) => Maybe::new<protocol::TurnInfo>(),
+        }
+        match finished {
+          info => {
+            self.catch_up(turn_id)
+            let state: Str = info.Status
+            let reason: Str = info.CompactionFailureReason
+            mut ended_with = outcome(state)
+            ended_with.message = info.ErrorMessage
+            ended_with.compaction_failure = reason
+            self.finish_turn(turn_id, ended_with)
+            following_turn = false
+          },
+          _ => {
+            failures = failures + 1
+            if failures > max_follow_failures {
+              match status {
+                err(failure) => { lost = Maybe::new(failure.error()) },
+                ok(_) => (),
+              }
+              let reason = lost.or("")
+              self.link.logger.Warn(
+                "lost a turn's events",
+                "session",
+                self.id,
+                "turn",
+                turn_id,
+                "err",
+                reason,
+              )
+              mut ended_with = outcome("")
+              ended_with.lost = true
+              ended_with.failure = lost
+              self.finish_turn(turn_id, ended_with)
+              following_turn = false
+            } else {
+              select {
+                time::After(follow_delay(failures)).recv() => (),
+                self.ctx.Done().recv() => (),
+              }
+            }
+          },
+        }
+      }
+    }
+    self.lock.Lock()
+    self.followers.delete(turn_id)
+    self.lock.Unlock()
+  }
+
+  // Stops streaming every followed turn but turn_id. The lock is held.
+  private fn stop_followers_locked(turn_id: Str) {
+    for id, following in self.followers {
+      if id != turn_id {
+        (following.stop)()
+      }
+    }
+  }
+
+  private fn mut turn_done(turn_id: Str) Bool {
+    self.lock.Lock()
+    let done = self.done_turns.has(turn_id)
+    self.lock.Unlock()
+    done
+  }
+
+  // Sends what the client missed of a turn whose stream was lost, from the
+  // session's transcript.
+  private fn mut catch_up(turn_id: Str) {
+    let checking, cancel = context::WithTimeout(self.ctx, request_timeout)
+    let snapshot = self.handle.Snapshot(checking)
+    cancel()
+    match snapshot {
+      err(failure) => {
+        self.link.logger.Warn(
+          "catch up a turn",
+          "session",
+          self.id,
+          "turn",
+          turn_id,
+          "err",
+          failure,
+        )
+      },
+      ok(found) => {
+        let messages = &mut List::new<protocol::TranscriptMessage>()
+        for message in found.Messages {
+          if message.TurnID == turn_id {
+            messages.push(message)
+          }
+        }
+        self.output.Lock()
+        self.lock.Lock()
+        let updates = self.translator.reconcile(messages.*)
+        self.lock.Unlock()
+        for update in updates {
+          self.send(update)
+        }
+        self.output.Unlock()
+      },
+    }
+  }
+
+  // Records that a turn ended and settles its prompt.
+  private fn mut finish_turn(turn_id: Str, ended_with: TurnOutcome) {
+    self.output.Lock()
+    self.lock.Lock()
+    let settling = self.end_turn_locked(turn_id)
+    self.lock.Unlock()
+    match settling {
+      prompt => settle(prompt, ended_with),
+      _ => (),
+    }
+    self.output.Unlock()
+  }
+
+  // Records that a turn ended and returns its prompt. The lock is held.
+  private fn mut end_turn_locked(turn_id: Str) (&mut PromptState)? {
+    match self.done_turns.has(turn_id) {
+      true => Maybe::new<&mut PromptState>(),
+      false => {
+        self.done_turns.set(turn_id, true)
+        self.translator.end_turn()
+        let resolved = &mut List::new<Str>()
+        for id, presented in self.interactions {
+          if presented.turn_id == turn_id {
+            (presented.cancel)()
+            resolved.push(id)
+          }
+        }
+        for id in resolved.* {
+          self.interactions.delete(id)
+        }
+        match self.followers.get(turn_id) {
+          following => following.prompt,
+          _ => Maybe::new<&mut PromptState>(),
+        }
+      },
+    }
+  }
+
+  private fn mut handle_events(events: [protocol::SessionEvent]) {
+    if events.size() > 0 {
+      self.output.Lock()
+      for event in events {
+        self.handle_event(event)
+      }
+      self.output.Unlock()
+    }
+  }
+
+  // Translates one event. The output lock is held.
+  private fn mut handle_event(event: protocol::SessionEvent) {
+    self.link.logger.Debug(
+      "session event",
+      "session",
+      self.id,
+      "kind",
+      event.Kind().to_str(),
+      "turn",
+      event.TurnID,
+      "sequence",
+      event.Sequence,
+    )
+    self.lock.Lock()
+    let translated = self.translator.event(event, time::Now())
+    if translated.flush_in > time::Duration::from(0) {
+      self.schedule_flush(translated.flush_for, translated.flush_in)
+    }
+    let payload = event.Payload
+    mut settling = Maybe::new<&mut PromptState>()
+    mut ended_with = outcome("")
+    mut interaction = Maybe::new<protocol::InteractionRequest>()
+    mut configuration = Maybe::new<[schema::ConfigOption]>()
+    match unsafe::cast<protocol::TurnCompletedEvent>(payload) {
+      value => {
+        settling = self.end_turn_locked(event.TurnID)
+        let state: Str = value.Status
+        let kind: Str = value.ErrorKind
+        let reason: Str = value.CompactionFailureReason
+        ended_with = outcome(state)
+        ended_with.kind = kind
+        ended_with.message = value.ErrorMessage
+        ended_with.compaction_failure = reason
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::InteractionRequestedEvent>(payload) {
+      value => {
+        if not unsafe::is_nil(value.Interaction) and not self.interactions.has(value.Interaction.*.ID) {
+          interaction = Maybe::new(value.Interaction.*)
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::InteractionResolvedEvent>(payload) {
+      value => {
+        match self.interactions.get(value.InteractionID) {
+          presented => {
+            (presented.cancel)()
+            self.interactions.delete(value.InteractionID)
+          },
+          _ => (),
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::SessionConfigurationChangedEvent>(payload) {
+      value => {
+        if not unsafe::is_nil(value.Configuration) {
+          let changed = value.Configuration.*
+          self.info.Model = changed.Model
+          self.info.ThinkingLevel = changed.ThinkingLevel
+          self.info.Inputs = changed.Inputs
+          self.info.ConfigurationRevision = changed.ConfigurationRevision
+          configuration = Maybe::new(config::config_options(self.info, self.catalog))
+        }
+      },
+      _ => (),
+    }
+    match unsafe::cast<protocol::SessionNameChangedEvent>(payload) {
+      value => { self.info.Name = value.SessionName },
+      _ => (),
+    }
+    self.lock.Unlock()
+    for update in translated.updates {
+      self.send(update)
+    }
+    match configuration {
+      options => {
+        self.send(
+          schema::encode(
+            schema::ConfigOptionUpdate{sessionUpdate: "config_option_update", configOptions: options},
+          ),
+        )
+      },
+      _ => (),
+    }
+    match interaction {
+      request => self.start_interaction(request),
+      _ => (),
+    }
+    match settling {
+      prompt => settle(prompt, ended_with),
+      _ => (),
+    }
+  }
+
+  // Sends a running tool's output after delay. The lock is held.
+  private fn mut schedule_flush(tool_call_id: Str, delay: time::Duration) {
+    match self.translator.tools.get(tool_call_id) {
+      tool => {
+        if tool.timer.is_none() {
+          tool.timer = Maybe::new(
+            time::AfterFunc(delay, fn() {
+              self.output.Lock()
+              self.lock.Lock()
+              tool.timer = Maybe::new<&mut time::Timer>()
+              let update = self.translator.flush_output(tool_call_id, time::Now())
+              self.lock.Unlock()
+              match update {
+                flushed => {
+                  if not ended(self.ctx) {
+                    self.send(schema::encode(flushed))
+                  }
+                },
+                _ => (),
+              }
+              self.output.Unlock()
+            }),
+          )
+        }
+      },
+      _ => (),
+    }
+  }
+
+  // Applies a replacement snapshot after the watch lost its place, which
+  // happens when a turn starts a new event stream, and follows the active
+  // turn.
+  private fn mut resync(snapshot: protocol::SessionSnapshot) {
+    self.output.Lock()
+    self.lock.Lock()
+    let previous_commands = schema::raw_text(schema::encode(self.commands))
+    let previous_name = self.info.Name
+    let previous_configuration = config::config_options(self.info, self.catalog)
+    self.apply_snapshot(snapshot)
+    let commands_changed = previous_commands != schema::raw_text(schema::encode(self.commands))
+    let configuration = config::config_options(self.info, self.catalog)
+    self.lock.Unlock()
+    if commands_changed {
+      self.send(
+        schema::encode(
+          schema::AvailableCommandsUpdate{
+            sessionUpdate: "available_commands_update",
+            availableCommands: config::available_commands(snapshot.PromptCommands),
+          },
+        ),
+      )
+    }
+    if not config::same_options(previous_configuration, configuration) {
+      self.send(
+        schema::encode(
+          schema::ConfigOptionUpdate{sessionUpdate: "config_option_update", configOptions: configuration},
+        ),
+      )
+    }
+    if snapshot.Session.Name != previous_name and snapshot.Session.Name != "" {
+      self.send(
+        schema::encode(
+          schema::SessionInfoUpdate{sessionUpdate: "session_info_update", title: snapshot.Session.Name},
+        ),
+      )
+    }
+    self.output.Unlock()
+    if snapshot.ActiveTurnID != "" {
+      self.follow_turn(snapshot.ActiveTurnID, Maybe::new<&mut PromptState>())
+    }
+    // A followed turn the snapshot no longer shows as active has ended; its
+    // own stream ends after delivering the turn's last events.
+    self.present_pending(snapshot.PendingInteractions)
+  }
+
+  // Presents the pending interactions a snapshot lists, except those of a
+  // followed turn, whose stream presents them in order.
+  private fn mut present_pending(requests: [protocol::InteractionRequest]) {
+    for request in requests {
+      self.lock.Lock()
+      let followed = request.TurnID != "" and self.followers.has(request.TurnID)
+      self.lock.Unlock()
+      if not followed {
+        self.start_interaction(request)
+      }
+    }
+  }
+
+  private fn mut start_interaction(request: protocol::InteractionRequest) {
+    self.lock.Lock()
+    let skip = self.interactions.has(request.ID) or ended(self.ctx) or request.TurnID != "" and self.done_turns.has(request.TurnID)
+    if not skip {
+      self.link.logger.Debug(
+        "present interaction",
+        "session",
+        self.id,
+        "interaction",
+        request.ID,
+        "turn",
+        request.TurnID,
+        "followed",
+        self.followers.has(request.TurnID),
+      )
+      let presenting, cancel = context::WithCancel(self.ctx)
+      let spawned = self.spawn_locked(fn() {
+        self.present_interaction(presenting, request)
+        cancel()
+      })
+      match spawned {
+        true => {
+          self.interactions.set(
+            request.ID,
+            &mut Presentation{turn_id: request.TurnID, cancel: cancel},
+          )
+        },
+        false => cancel(),
+      }
+    }
+    self.lock.Unlock()
+  }
+
+  // Registers a prompt in arrival order, so a session/cancel that follows
+  // it applies to it even before its turn starts.
+  fn mut accept_prompt(blocks: [schema::ContentBlock]) rpc::Acceptance!rpc::RpcError {
+    self.lock.Lock()
+    let accepted = match self.ended {
+      reason => Result::err(rpc::internal_error("the session is no longer available: {reason}")),
+      _ => {
+        match self.prompt.is_some() {
+          true => {
+            Result::err(
+              rpc::rpc_error(
+                rpc::code_invalid_request,
+                "a prompt is already running in this session",
+              ),
+            )
+          },
+          false => {
+            let prompt = new_prompt()
+            self.prompts = self.prompts + 1
+            let serial = self.prompts
+            self.prompt = Maybe::new(prompt)
+            self.prompt_serial = serial
+            let commands = self.commands
+            let inputs = self.info.Inputs
+            Result::ok(
+              rpc::Acceptance{
+                run: fn(ctx: context::Context) json::RawMessage!rpc::RpcError {
+                  let answered = self.run_prompt(ctx, prompt, blocks, commands, inputs)
+                  self.lock.Lock()
+                  if self.prompt_serial == serial {
+                    self.prompt = Maybe::new<&mut PromptState>()
+                    self.prompt_serial = 0
+                  }
+                  self.lock.Unlock()
+                  answered
+                },
+                cancel: Maybe::new(fn() {
+                  self.cancel_prompt()
+                }),
+                after: Maybe::new<fn()>(),
+              },
+            )
+          },
+        }
+      },
+    }
+    self.lock.Unlock()
+    accepted
+  }
+
+  private fn mut run_prompt(
+    ctx: context::Context,
+    prompt: &mut PromptState,
+    blocks: [schema::ContentBlock],
+    commands: [protocol::PromptCommand],
+    inputs: [protocol::ModelInputKind],
+  ) json::RawMessage!rpc::RpcError {
+    let request = try prompt::prepare(ctx, self.handle, blocks, commands, inputs)
+    if self.prompt_cancelled(prompt) {
+      prompt_result(schema::stop_reason_cancelled)
+    } else if request.command == config::compact_command {
+      self.compact(ctx)
+    } else {
+      self.admission.Lock()
+      match self.following_another_turn() {
+        true => {
+          self.admission.Unlock()
+          Result::err(session_busy())
+        },
+        false => {
+          let starting, cancel = context::WithTimeout(ctx, request_timeout)
+          let started = match request.command == "" {
+            true => self.handle.StartPromptInput(starting, request.input),
+            false => self.handle.StartPromptCommand(starting, request.command, request.args),
+          }
+          cancel()
+          match started {
+            err(failure) => {
+              self.admission.Unlock()
+              match backend::is_code(failure, api::ErrorConflict) {
+                true => Result::err(session_busy()),
+                false => Result::err(backend::project(failure)),
+              }
+            },
+            ok(turn) => {
+              let turn_id = turn.ID()
+              self.lock.Lock()
+              prompt.turn_id = turn_id
+              self.translator.user_turns.set(turn_id, true)
+              if prompt.cancelled {
+                let _ = self.spawn_locked(fn() {
+                  self.abort(turn_id)
+                })
+              }
+              self.lock.Unlock()
+              self.follow_turn(turn_id, Maybe::new(prompt))
+              self.admission.Unlock()
+              select {
+                let settled = prompt.settled.recv() => {
+                  match settled {
+                    ended_with => prompt_outcome(self.prompt_cancelled(prompt), ended_with),
+                    _ => Result::err(context_error(ctx)),
+                  }
+                },
+                ctx.Done().recv() => Result::err(context_error(ctx)),
+              }
+            },
+          }
+        },
+      }
+    }
+  }
+
+  // Whether a running turn this connection did not start is being
+  // followed.
+  private fn mut following_another_turn() Bool {
+    self.lock.Lock()
+    mut another = false
+    for turn_id, _ in self.followers {
+      if not self.done_turns.has(turn_id) {
+        another = true
+      }
+    }
+    self.lock.Unlock()
+    another
+  }
+
+  private fn mut prompt_cancelled(prompt: &mut PromptState) Bool {
+    self.lock.Lock()
+    let cancelled = prompt.cancelled
+    self.lock.Unlock()
+    cancelled
+  }
+
+  private fn mut compact(ctx: context::Context) json::RawMessage!rpc::RpcError {
+    let operation = fmt::Sprintf("acp_compact_%016x", random::Uint64())
+    match self.handle.Compact(ctx, protocol::CompactSessionInput{OperationID: operation}) {
+      err(failure) => Result::err(backend::project_operation(failure)),
+      ok(_) => prompt_result(schema::stop_reason_end_turn),
+    }
+  }
+
+  // Cancels the prompt this connection is running in the session, aborting
+  // its turn once it has one.
+  fn mut cancel_prompt() {
+    self.lock.Lock()
+    let turn_id = self.mark_prompt_cancelled_locked()
+    if turn_id != "" {
+      let _ = self.spawn_locked(fn() {
+        self.abort(turn_id)
+      })
+    }
+    self.lock.Unlock()
+  }
+
+  // Marks this connection's prompt cancelled and returns its turn, if it
+  // has started one. The lock is held.
+  private fn mut mark_prompt_cancelled_locked() Str {
+    match self.prompt {
+      prompt => {
+        prompt.cancelled = true
+        prompt.turn_id
+      },
+      _ => "",
+    }
+  }
+
+  // Cancels this connection's prompt and waits for its turn to be aborted,
+  // as session/close requires before the session is detached.
+  fn mut cancel_and_abort() {
+    self.lock.Lock()
+    let turn_id = self.mark_prompt_cancelled_locked()
+    self.lock.Unlock()
+    if turn_id != "" {
+      self.abort(turn_id)
+    }
+  }
+
+  private fn mut abort(turn_id: Str) {
+    let aborting, cancel = context::WithTimeout(context::Background(), request_timeout)
+    match self.handle.Abort(aborting, turn_id) {
+      err(failure) => {
+        if not backend::is_code(failure, api::ErrorConflict) and not backend::is_code(failure, api::ErrorNotFound) {
+          self.link.logger.Warn("abort turn", "session", self.id, "turn", turn_id, "err", failure)
+        }
+      },
+      ok(_) => (),
+    }
+    cancel()
+  }
+
+  // Stops watching the session. A prompt still waiting is answered as
+  // cancelled.
+  fn mut detach() {
+    self.lock.Lock()
+    self.closing = true
+    let started = self.started
+    self.lock.Unlock()
+    (self.cancel)()
+    match self.stream {
+      stream => {
+        let _ = stream.Close()
+        if started {
+          let _ = self.pump_done.recv()
+        }
+      },
+      _ => (),
+    }
+    self.workers.Wait()
+    self.output.Lock()
+    self.lock.Lock()
+    self.translator.end_turn()
+    for _, presented in self.interactions {
+      (presented.cancel)()
+    }
+    self.interactions = [:]
+    let waiting = self.prompt
+    self.lock.Unlock()
+    self.output.Unlock()
+    match waiting {
+      prompt => settle(prompt, outcome("aborted")),
+      _ => (),
+    }
+  }
+
+  // Configures the session's model or thinking level and returns every
+  // option.
+  fn mut set_config_option(ctx: context::Context, id: Str, value: Str) [schema::ConfigOption]!rpc::RpcError {
+    mut attempt = 0
+    mut answer = Maybe::new<[schema::ConfigOption]!rpc::RpcError>()
+    while answer.is_none() {
+      self.lock.Lock()
+      let info = self.info
+      let options = config::config_options(info, self.catalog)
+      self.lock.Unlock()
+      if not config::has_option(options, id, value) {
+        answer = Maybe::new(
+          Result::err(
+            rpc::invalid_params(
+              "{config::quoted(value)} is not a value of config option {config::quoted(id)}",
+            ),
+          ),
+        )
+      } else if id == schema::config_option_thinking and value == config::current_value(options, id) {
+        answer = Maybe::new(Result::ok(options))
+      } else {
+        mut level: protocol::ThinkingLevel = value
+        let input = match id == schema::config_option_model {
+          true => protocol::ConfigureSessionInput{ExpectedRevision: info.ConfigurationRevision, Model: value},
+          false => {
+            protocol::ConfigureSessionInput{
+              ExpectedRevision: info.ConfigurationRevision,
+              Model: info.Model,
+              ThinkingLevel: &mut level,
+            }
+          },
+        }
+        match self.handle.Configure(ctx, input) {
+          ok(result) => {
+            self.lock.Lock()
+            self.info = result.Session
+            let configured = config::config_options(self.info, self.catalog)
+            self.lock.Unlock()
+            answer = Maybe::new(Result::ok(configured))
+          },
+          err(failure) => {
+            if not backend::is_code(failure, api::ErrorConflict) or attempt > 0 {
+              answer = Maybe::new(Result::err(backend::project_operation(failure)))
+            } else {
+              match self.handle.Snapshot(ctx) {
+                err(_) => { answer = Maybe::new(Result::err(backend::project(failure))) },
+                ok(snapshot) => {
+                  self.lock.Lock()
+                  self.info = snapshot.Session
+                  self.lock.Unlock()
+                },
+              }
+            }
+          },
+        }
+      }
+      attempt = attempt + 1
+    }
+    answer.or(Result::err(rpc::internal_error("configure the session")))
+  }
+
+  // Asks the client to answer request and relays the answer. ctx ends when
+  // the request is resolved elsewhere or the session is closed. A request
+  // the client cannot present stays pending for another attached client.
+  private fn mut present_interaction(ctx: context::Context, request: protocol::InteractionRequest) {
+    let form = match self.link.capabilities.elicitation {
+      elicitation => schema::advertised(elicitation.form),
+      _ => false,
+    }
+    let kind: Str = request.Kind
+    let confirm: Str = protocol::InteractionConfirm
+    let authorize: Str = protocol::InteractionAuthorize
+    let asked: protocol::InteractionResponse!Str = match {
+      kind == confirm and unsafe::is_nil(request.Plugin) and request.ToolCallID != "" => {
+        self.ask_permission(ctx, request)
+      },
+      kind == authorize => Result::err("the client cannot open authorization pages for Kit"),
+      form => self.ask_form(ctx, request),
+      _ => Result::err("the client does not support elicitation forms"),
+    }
+    match asked {
+      err(reason) => {
+        if not ended(ctx) {
+          self.leave_pending(request, reason)
+        }
+      },
+      ok(answered) => {
+        mut response = answered
+        response.RequestID = request.ID
+        // The answer is sent even if the request is resolved meanwhile,
+        // which the server reports as a conflict, but not after the session
+        // closes.
+        let responding, cancel = context::WithTimeout(self.ctx, request_timeout)
+        match self.handle.RespondInteraction(responding, response) {
+          err(failure) => {
+            if not ended(ctx) {
+              self.link.logger.Warn(
+                "answer interaction",
+                "session",
+                self.id,
+                "interaction",
+                request.ID,
+                "err",
+                failure,
+              )
+            }
+          },
+          ok(_) => (),
+        }
+        cancel()
+      },
+    }
+  }
+
+  private fn leave_pending(request: protocol::InteractionRequest, reason: Str) {
+    self.link.logger.Warn(
+      "interaction left for another Kit client",
+      "session",
+      self.id,
+      "interaction",
+      request.ID,
+      "kind",
+      request.Kind,
+      "title",
+      request.Title,
+      "reason",
+      reason,
+    )
+  }
+
+  private fn mut ask_permission(ctx: context::Context, request: protocol::InteractionRequest) protocol::InteractionResponse!Str {
+    let allow = match request.ConfirmLabel == "" {
+      true => "Yes",
+      false => request.ConfirmLabel,
+    }
+    let reject = match request.CancelLabel == "" {
+      true => "No",
+      false => request.CancelLabel,
+    }
+    mut update = schema::tool_call_update(request.ToolCallID)
+    update.title = schema::nonempty(request.Title)
+    if request.Detail != "" {
+      update.content = Maybe::new([translate::text_content(request.Detail)])
+    }
+    let raw = try self.link.conn.call(
+      ctx,
+      schema::method_request_permission,
+      schema::encode(
+        schema::RequestPermissionParams{
+          sessionId: self.id,
+          toolCall: update,
+          options: [
+            schema::PermissionOption{
+              optionId: schema::permission_option_allow,
+              name: allow,
+              kind: "allow_once",
+            },
+            schema::PermissionOption{
+              optionId: schema::permission_option_reject,
+              name: reject,
+              kind: "reject_once",
+            },
+          ],
+        },
+      ),
+    )
+    let result = &mut schema::RequestPermissionResult{outcome: schema::PermissionOutcome{outcome: "", optionId: ""}}
+    match json::Unmarshal(raw, result) {
+      err(_) => Result::err("malformed permission response"),
+      ok(_) => {
+        let chosen = result.outcome.outcome == schema::permission_outcome_chosen
+        if chosen and result.outcome.optionId == schema::permission_option_allow {
+          mut confirmed = true
+          Result::ok(protocol::InteractionResponse{Confirmed: &mut confirmed})
+        } else if chosen and result.outcome.optionId == schema::permission_option_reject {
+          mut confirmed = false
+          Result::ok(protocol::InteractionResponse{Confirmed: &mut confirmed})
+        } else {
+          // A cancelled or unrecognized outcome is never an approval.
+          Result::ok(protocol::InteractionResponse{Cancelled: true})
+        }
+      },
+    }
+  }
+
+  private fn mut ask_form(ctx: context::Context, request: protocol::InteractionRequest) protocol::InteractionResponse!Str {
+    let message = match request.Detail == "" {
+      true => request.Title,
+      false => "{request.Title}\n\n{request.Detail}",
+    }
+    let raw = try self.link.conn.call(
+      ctx,
+      schema::method_elicitation_create,
+      schema::encode(
+        schema::ElicitationParams{
+          sessionId: self.id,
+          toolCallId: schema::nonempty(request.ToolCallID),
+          mode: schema::elicitation_mode_form,
+          message: message,
+          requestedSchema: interaction_schema(request),
+        },
+      ),
+    )
+    let result = &mut schema::ElicitationResult{action: "", content: [:]}
+    match json::Unmarshal(raw, result) {
+      err(_) => Result::err("malformed elicitation response"),
+      ok(_) => {
+        let kind: Str = request.Kind
+        let confirm: Str = protocol::InteractionConfirm
+        if result.action != schema::elicitation_action_accept {
+          if result.action == "decline" and kind == confirm {
+            mut confirmed = false
+            Result::ok(protocol::InteractionResponse{Confirmed: &mut confirmed})
+          } else {
+            Result::ok(protocol::InteractionResponse{Cancelled: true})
+          }
+        } else {
+          Result::ok(
+            interaction_answer(
+              request,
+              result.content,
+            ).or(protocol::InteractionResponse{Cancelled: true}),
+          )
+        }
+      },
+    }
+  }
+}
+
+private fn property(kind: Str, title: Str, description: Str) schema::ElicitationProperty {
+  schema::ElicitationProperty{
+    kind: kind,
+    title: schema::nonempty(title),
+    description: schema::nonempty(description),
+    initial: Maybe::new<json::RawMessage>(),
+    oneOf: Maybe::new<[schema::EnumOption]>(),
+    items: Maybe::new<schema::ElicitationItems>(),
+  }
+}
+
+// The form that asks request: one property per guided question, or a
+// single property for the other kinds.
+fn interaction_schema(request: protocol::InteractionRequest) schema::ElicitationSchema {
+  let properties = &mut Map::new<schema::ElicitationProperty>()
+  let required = &mut List::new<Str>()
+  let kind: Str = request.Kind
+  let confirm: Str = protocol::InteractionConfirm
+  let input: Str = protocol::InteractionInput
+  let choose: Str = protocol::InteractionSelect
+  let guided: Str = protocol::InteractionGuided
+  if kind == confirm {
+    mut asked = property("boolean", request.Title, "")
+    if not unsafe::is_nil(request.DefaultValue) {
+      asked.initial = Maybe::new(schema::encode(request.DefaultValue.*))
+    }
+    properties.set(form_confirmed, asked)
+    required.push(form_confirmed)
+  } else if kind == input {
+    mut asked = property("string", request.Title, request.Placeholder)
+    if request.InitialValue != "" {
+      asked.initial = Maybe::new(schema::encode(request.InitialValue))
+    }
+    properties.set(form_value, asked)
+    required.push(form_value)
+  } else if kind == choose {
+    mut asked = property("string", request.Title, "")
+    asked.oneOf = Maybe::new(enum_options(request.Options))
+    properties.set(form_choice, asked)
+    required.push(form_choice)
+  } else if kind == guided {
+    for question in request.Questions {
+      let question_kind: Str = question.Kind
+      mut asked = property("", question.Prompt, question.Detail)
+      match question_kind {
+        "text" => { asked.kind = "string" },
+        "boolean" => { asked.kind = "boolean" },
+        "select" => {
+          asked.kind = "string"
+          asked.oneOf = Maybe::new(enum_options(question.Options))
+        },
+        "multiselect" => {
+          asked.kind = "array"
+          asked.items = Maybe::new(schema::ElicitationItems{anyOf: enum_options(question.Options)})
+        },
+        _ => (),
+      }
+      properties.set(question.ID, asked)
+      if question.Required {
+        required.push(question.ID)
+      }
+    }
+  }
+  schema::ElicitationSchema{
+    kind: "object",
+    properties: properties.*,
+    required: schema::some(required.*),
+  }
+}
+
+private fn enum_options(options: [protocol::InteractionOption]) [schema::EnumOption] {
+  let result = &mut List::new<schema::EnumOption>()
+  for option in options {
+    let title = match option.Detail == "" {
+      true => option.Label,
+      false => "{option.Label} — {option.Detail}",
+    }
+    result.push(schema::EnumOption{value: option.ID, title: title})
+  }
+  result.*
+}
+
+private fn decoded_text(raw: json::RawMessage?) Str? {
+  match raw {
+    found => {
+      let text = &mut ""
+      match json::Unmarshal(found, text) {
+        ok(_) => Maybe::new(text.*),
+        err(_) => Maybe::new<Str>(),
+      }
+    },
+    _ => Maybe::new<Str>(),
+  }
+}
+
+private fn decoded_flag(raw: json::RawMessage?) Bool? {
+  match raw {
+    found => {
+      let flag = &mut false
+      match json::Unmarshal(found, flag) {
+        ok(_) => Maybe::new(flag.*),
+        err(_) => Maybe::new<Bool>(),
+      }
+    },
+    _ => Maybe::new<Bool>(),
+  }
+}
+
+// An accepted form's answer to request, unless the content does not answer
+// it.
+fn interaction_answer(request: protocol::InteractionRequest, content: [Str: json::RawMessage]) protocol::InteractionResponse? {
+  let none = Maybe::new<protocol::InteractionResponse>()
+  let kind: Str = request.Kind
+  let confirm: Str = protocol::InteractionConfirm
+  let input: Str = protocol::InteractionInput
+  let choose: Str = protocol::InteractionSelect
+  let guided: Str = protocol::InteractionGuided
+  if kind == confirm {
+    match decoded_flag(content.get(form_confirmed)) {
+      flag => {
+        mut confirmed = flag
+        Maybe::new(protocol::InteractionResponse{Confirmed: &mut confirmed})
+      },
+      _ => none,
+    }
+  } else if kind == input {
+    match decoded_text(content.get(form_value)) {
+      text => {
+        mut value = text
+        Maybe::new(protocol::InteractionResponse{Value: &mut value})
+      },
+      _ => none,
+    }
+  } else if kind == choose {
+    match decoded_text(content.get(form_choice)).or("") {
+      "" => none,
+      choice => Maybe::new(protocol::InteractionResponse{SelectedOptionID: choice}),
+    }
+  } else if kind == guided {
+    let answers = &mut Map::new<protocol::InteractionAnswer>()
+    mut answered = true
+    for question in request.Questions {
+      if answered {
+        match question_answer(question, content.get(question.ID)) {
+          answer => answers.set(question.ID, answer),
+          _ => { answered = false },
+        }
+      }
+    }
+    match answered {
+      true => Maybe::new(protocol::InteractionResponse{Answers: answers.*}),
+      false => none,
+    }
+  } else {
+    none
+  }
+}
+
+// The answer to one guided question, unless raw does not answer it.
+private fn question_answer(question: protocol::InteractionQuestion, raw: json::RawMessage?) protocol::InteractionAnswer? {
+  let none = Maybe::new<protocol::InteractionAnswer>()
+  let absent = match raw {
+    found => bytes_null(found),
+    _ => true,
+  }
+  match absent {
+    true => {
+      match question.Required {
+        true => none,
+        false => Maybe::new(protocol::InteractionAnswer{Skipped: true}),
+      }
+    },
+    false => {
+      let kind: Str = question.Kind
+      match kind {
+        "text" => {
+          match decoded_text(raw) {
+            text => {
+              match strings::TrimSpace(text) == "" and not question.Required {
+                true => Maybe::new(protocol::InteractionAnswer{Skipped: true}),
+                false => {
+                  mut written = text
+                  Maybe::new(protocol::InteractionAnswer{Text: &mut written})
+                },
+              }
+            },
+            _ => none,
+          }
+        },
+        "boolean" => {
+          match decoded_flag(raw) {
+            flag => {
+              mut value = flag
+              Maybe::new(protocol::InteractionAnswer{Boolean: &mut value})
+            },
+            _ => none,
+          }
+        },
+        "select" => {
+          match decoded_text(raw).or("") {
+            "" => none,
+            choice => Maybe::new(protocol::InteractionAnswer{OptionIDs: [choice]}),
+          }
+        },
+        "multiselect" => {
+          mut choices: [Str] = []
+          match json::Unmarshal(raw.or([]), &mut choices) {
+            ok(_) => Maybe::new(protocol::InteractionAnswer{OptionIDs: choices}),
+            err(_) => none,
+          }
+        },
+        _ => Maybe::new(protocol::InteractionAnswer{}),
+      }
+    },
+  }
+}
+
+private fn bytes_null(raw: json::RawMessage) Bool {
+  schema::raw_text(raw) == "null"
+}

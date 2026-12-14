@@ -1,0 +1,793 @@
+use ard/async
+
+use go:api
+use go:api/contract as protocol
+use go:context
+use go:encoding/base64
+use go:encoding/json
+use go:io
+use kit/command_line/acp/backend
+use kit/command_line/acp/config
+use kit/command_line/acp/rpc
+use kit/command_line/acp/schema
+use kit/command_line/acp/session
+use go:log/slog
+use go:path/filepath
+use go:strconv
+use go:strings
+use go:sync
+use go:time
+
+// Serving ACP: the agent side of one connection.
+
+// One ACP connection's configuration.
+struct Options {
+  // Carry the protocol. output receives protocol messages only.
+  input: io::Reader,
+  output: io::Writer,
+  // Receives diagnostics; it must not write to output.
+  logger: &mut slog::Logger,
+  // Reaches the Kit server. It is called in the background when the
+  // connection starts and again by a later request after a failure.
+  connect: fn(context::Context) (&mut api::Client)!Error,
+  // Makes session/new create temporary sessions, disposed when they are
+  // closed or the connection ends.
+  temporary: Bool,
+  // A new Kit session ID for a temporary session.
+  new_session_id: fn() Str!Error,
+  // Kit's version, reported in agentInfo.
+  version: Str,
+}
+
+// The sessions session/list returns at once.
+let page_size = 100
+
+let cursor_prefix = "kit-sessions:"
+
+// Runs one ACP connection until its input ends or ctx is cancelled.
+// Sessions are detached when it returns; their running turns keep running,
+// and temporary sessions are disposed.
+fn serve(ctx: context::Context, options: Options) Void!Str {
+  let serving, cancel = context::WithCancel(ctx)
+  let conn = rpc::new_conn(options.input, options.output, options.logger)
+  let agent = &mut Agent{
+    options: options,
+    logger: options.logger,
+    conn: conn,
+    backend: &mut LazyBackend{
+      connect: options.connect,
+      ctx: serving,
+      lock: &mut sync::Mutex{},
+      client: Maybe::new<&mut api::Client>(),
+      attempt: Maybe::new<Chan<Void>>(),
+      attempts: 0,
+      failure: "",
+    },
+    lock: &mut sync::Mutex{},
+    initialized: false,
+    capabilities: schema::no_capabilities(),
+    sessions: [:],
+    opening: [:],
+  }
+  let _ = agent.backend.start()
+  let served = conn.serve(
+    serving,
+    rpc::Handler{
+      accept: fn(method: Str, params: json::RawMessage) rpc::Acceptance!rpc::RpcError {
+        agent.accept(method, params)
+      },
+      notify: fn(method: Str, params: json::RawMessage) {
+        agent.notify(method, params)
+      },
+    },
+  )
+  agent.close_all()
+  cancel()
+  served
+}
+
+// The session a request opened, for the updates sent once it is answered.
+private struct Opened {
+  session: (&mut session::Session)?,
+}
+
+private fn announce(opened: &mut Opened) {
+  match opened.session {
+    found => found.announce(),
+    _ => (),
+  }
+}
+
+// The agent side of one connection.
+struct Agent {
+  options: Options,
+  logger: &mut slog::Logger,
+  conn: &mut rpc::Conn,
+  backend: &mut LazyBackend,
+  lock: &mut sync::Mutex,
+  initialized: Bool,
+  capabilities: schema::ClientCapabilities,
+  sessions: [Str: &mut session::Session],
+  opening: [Str: Bool],
+}
+
+// The ACP error for a session that is not open, or that the server lacks.
+fn unknown_session(session_id: Str) rpc::RpcError {
+  mut failure = rpc::rpc_error(
+    rpc::code_not_found,
+    "session {config::quoted(session_id)} is not open on this connection",
+  )
+  failure.data = Maybe::new(schema::encode(["sessionId": session_id]))
+  failure
+}
+
+// Decodes a method's params object into target.
+private fn decode(params: json::RawMessage, target: &mut $T) Void!rpc::RpcError {
+  if params.size() == 0 or schema::raw_text(params) == "null" {
+    Result::err(rpc::invalid_params("params are required"))
+  } else {
+    match json::Unmarshal(params, target) {
+      err(failure) => Result::err(rpc::invalid_params("invalid params: {failure}")),
+      ok(_) => Result::ok(()),
+    }
+  }
+}
+
+private fn require_absolute(field: Str, path: Str) Void!rpc::RpcError {
+  if path == "" {
+    Result::err(rpc::invalid_params("{field} is required"))
+  } else if not filepath::IsAbs(path) {
+    Result::err(rpc::invalid_params("{field} must be an absolute path"))
+  } else {
+    Result::ok(())
+  }
+}
+
+fn encode_cursor(offset: Int) Str {
+  base64::RawURLEncoding.EncodeToString("{cursor_prefix}{offset}".bytes())
+}
+
+fn decode_cursor(cursor: Str) Int!rpc::RpcError {
+  let offset = match base64::RawURLEncoding.DecodeString(cursor) {
+    ok(raw) => {
+      let text = Str::from(raw)
+      match strings::HasPrefix(text, cursor_prefix) {
+        true => {
+          match strconv::Atoi(strings::TrimPrefix(text, cursor_prefix)) {
+            ok(found) => {
+              match found >= 0 {
+                true => Maybe::new(found),
+                false => Maybe::new<Int>(),
+              }
+            },
+            err(_) => Maybe::new<Int>(),
+          }
+        },
+        false => Maybe::new<Int>(),
+      }
+    },
+    err(_) => Maybe::new<Int>(),
+  }
+  match offset {
+    found => Result::ok(found),
+    _ => Result::err(rpc::invalid_params("cursor is invalid")),
+  }
+}
+
+private fn any_model_available(catalog: protocol::ModelCatalog) Bool {
+  mut available = false
+  for model in catalog.Models {
+    if model.Available {
+      available = true
+    }
+  }
+  available
+}
+
+private fn no_check(_: protocol::SessionInfo) Void!rpc::RpcError {
+  Result::ok(())
+}
+
+impl Agent {
+  fn mut accept(method: Str, params: json::RawMessage) rpc::Acceptance!rpc::RpcError {
+    self.lock.Lock()
+    let initialized = self.initialized
+    self.lock.Unlock()
+    if method == schema::method_initialize {
+      self.accept_initialize(params)
+    } else if not initialized {
+      Result::err(rpc::rpc_error(rpc::code_invalid_request, "the connection is not initialized"))
+    } else {
+      match method {
+        "authenticate" => {
+          Result::err(
+            rpc::invalid_params(
+              "Kit offers no authentication methods; log in with `kit auth` or the TUI's /login",
+            ),
+          )
+        },
+        "session/new" => self.accept_new(params),
+        "session/load" => self.accept_open(params, true),
+        "session/resume" => self.accept_open(params, false),
+        "session/list" => self.accept_list(params),
+        "session/close" => {
+          let input = &mut schema::SessionIdParams{sessionId: ""}
+          try decode(params, input)
+          match input.sessionId {
+            "" => Result::err(rpc::invalid_params("sessionId is required")),
+            session_id => {
+              Result::ok(
+                rpc::accepted(fn(_: context::Context) json::RawMessage!rpc::RpcError {
+                  self.close_session(session_id, true)
+                  Result::ok(schema::encode(schema::Empty{}))
+                }),
+              )
+            },
+          }
+        },
+        "session/prompt" => {
+          let input = &mut schema::PromptParams{sessionId: "", prompt: Maybe::new<[schema::ContentBlock]>()}
+          try decode(params, input)
+          match input.prompt {
+            blocks => {
+              let target = try self.session_of(input.sessionId)
+              target.accept_prompt(blocks)
+            },
+            _ => Result::err(rpc::invalid_params("prompt is required")),
+          }
+        },
+        "session/set_config_option" => {
+          let input = &mut schema::SetConfigOptionParams{
+            sessionId: "",
+            configId: "",
+            kind: "",
+            value: [],
+          }
+          try decode(params, input)
+          let target = try self.session_of(input.sessionId)
+          let value = try config::config_value(input.*)
+          let config_id = input.configId
+          Result::ok(
+            rpc::accepted(fn(ctx: context::Context) json::RawMessage!rpc::RpcError {
+              let options = try target.set_config_option(ctx, config_id, value)
+              Result::ok(schema::encode(schema::SetConfigOptionResult{configOptions: options}))
+            }),
+          )
+        },
+        _ => {
+          Result::err(
+            rpc::rpc_error(
+              rpc::code_method_not_found,
+              "method {config::quoted(method)} is not supported",
+            ),
+          )
+        },
+      }
+    }
+  }
+
+  private fn mut accept_new(params: json::RawMessage) rpc::Acceptance!rpc::RpcError {
+    let input = &mut schema::NewSessionParams{cwd: "", mcpServers: []}
+    try decode(params, input)
+    try require_absolute("cwd", input.cwd)
+    let opened = &mut Opened{session: Maybe::new<&mut session::Session>()}
+    let requested = input.*
+    Result::ok(
+      rpc::Acceptance{
+        run: fn(ctx: context::Context) json::RawMessage!rpc::RpcError {
+          self.new_session(ctx, requested, opened)
+        },
+        cancel: Maybe::new<fn()>(),
+        after: Maybe::new(fn() {
+          announce(opened)
+        }),
+      },
+    )
+  }
+
+  private fn mut accept_open(params: json::RawMessage, replay: Bool) rpc::Acceptance!rpc::RpcError {
+    let input = &mut schema::LoadSessionParams{
+      sessionId: "",
+      cwd: "",
+      mcpServers: [],
+    }
+    try decode(params, input)
+    if input.sessionId == "" {
+      Result::err(rpc::invalid_params("sessionId is required"))
+    } else {
+      try require_absolute("cwd", input.cwd)
+      let opened = &mut Opened{session: Maybe::new<&mut session::Session>()}
+      let requested = input.*
+      Result::ok(
+        rpc::Acceptance{
+          run: fn(ctx: context::Context) json::RawMessage!rpc::RpcError {
+            self.open_session(ctx, requested, replay, opened)
+          },
+          cancel: Maybe::new<fn()>(),
+          after: Maybe::new(fn() {
+            announce(opened)
+          }),
+        },
+      )
+    }
+  }
+
+  private fn mut accept_list(params: json::RawMessage) rpc::Acceptance!rpc::RpcError {
+    let input = &mut schema::ListSessionsParams{cwd: "", cursor: ""}
+    if params.size() > 0 and schema::raw_text(params) != "null" {
+      try decode(params, input)
+    }
+    if input.cwd != "" {
+      try require_absolute("cwd", input.cwd)
+    }
+    let offset = match input.cursor {
+      "" => 0,
+      cursor => try decode_cursor(cursor),
+    }
+    let cwd = input.cwd
+    Result::ok(
+      rpc::accepted(fn(ctx: context::Context) json::RawMessage!rpc::RpcError {
+        self.list_sessions(ctx, cwd, offset)
+      }),
+    )
+  }
+
+  fn mut notify(method: Str, params: json::RawMessage) {
+    self.lock.Lock()
+    let initialized = self.initialized
+    self.lock.Unlock()
+    if initialized and method == schema::method_session_cancel {
+      let input = &mut schema::SessionIdParams{sessionId: ""}
+      match json::Unmarshal(params, input) {
+        err(_) => self.logger.Warn("ignoring malformed session/cancel"),
+        ok(_) => {
+          self.lock.Lock()
+          let target = self.sessions.get(input.sessionId)
+          self.lock.Unlock()
+          match target {
+            found => found.cancel_prompt(),
+            _ => (),
+          }
+        },
+      }
+    }
+  }
+
+  private fn mut accept_initialize(params: json::RawMessage) rpc::Acceptance!rpc::RpcError {
+    let input = &mut schema::InitializeParams{
+      protocolVersion: Maybe::new<Int>(),
+      clientCapabilities: schema::no_capabilities(),
+      clientInfo: Maybe::new<schema::Implementation>(),
+    }
+    try decode(params, input)
+    match input.protocolVersion {
+      version => {
+        self.lock.Lock()
+        let accepted = match self.initialized {
+          true => {
+            Result::err(
+              rpc::rpc_error(rpc::code_invalid_request, "the connection is already initialized"),
+            )
+          },
+          false => {
+            self.initialized = true
+            self.capabilities = input.clientCapabilities
+            match input.clientInfo {
+              client => {
+                self.logger.Info(
+                  "acp client connected",
+                  "client",
+                  client.name,
+                  "version",
+                  client.version,
+                  "protocolVersion",
+                  version,
+                )
+              },
+              _ => (),
+            }
+            let result = schema::encode(
+              schema::InitializeResult{
+                protocolVersion: schema::protocol_version,
+                agentCapabilities: schema::AgentCapabilities{
+                  loadSession: true,
+                  promptCapabilities: schema::PromptCapabilities{
+                    image: true,
+                    audio: false,
+                    embeddedContext: true,
+                  },
+                  mcpCapabilities: schema::McpCapabilities{http: false, sse: false},
+                  sessionCapabilities: schema::SessionCapabilities{
+                    list: Maybe::new(schema::Empty{}),
+                    resume: Maybe::new(schema::Empty{}),
+                    close: Maybe::new(schema::Empty{}),
+                  },
+                },
+                agentInfo: schema::Implementation{
+                  name: "kit",
+                  title: Maybe::new("Kit"),
+                  version: self.options.version,
+                },
+                authMethods: [],
+              },
+            )
+            Result::ok(
+              rpc::accepted(fn(_: context::Context) json::RawMessage!rpc::RpcError {
+                Result::ok(result)
+              }),
+            )
+          },
+        }
+        self.lock.Unlock()
+        accepted
+      },
+      _ => Result::err(rpc::invalid_params("protocolVersion is required")),
+    }
+  }
+
+  private fn mut link() session::Link {
+    self.lock.Lock()
+    let capabilities = self.capabilities
+    self.lock.Unlock()
+    session::Link{
+      conn: self.conn,
+      logger: self.logger,
+      capabilities: capabilities,
+    }
+  }
+
+  private fn mut session_of(session_id: Str) (&mut session::Session)!rpc::RpcError {
+    self.lock.Lock()
+    let target = self.sessions.get(session_id)
+    self.lock.Unlock()
+    match target {
+      found => Result::ok(found),
+      _ => Result::err(unknown_session(session_id)),
+    }
+  }
+
+  private fn mut new_session(
+    ctx: context::Context,
+    input: schema::NewSessionParams,
+    opened: &mut Opened,
+  ) json::RawMessage!rpc::RpcError {
+    let client = try self.backend.get(ctx)
+    let catalog = try client.Models(ctx) -> failure { Result::err(backend::project(failure)) }
+    if not any_model_available(catalog) {
+      Result::err(
+        rpc::rpc_error(
+          rpc::code_auth_required,
+          "No model provider is logged in. Run `kit` and use /login, or `kit auth login openai-codex`, then try again.",
+        ),
+      )
+    } else {
+      let temporary = self.options.temporary
+      let id = match temporary {
+        true => {
+          try (self.options.new_session_id)() -> failure { Result::err(rpc::internal_error(failure.error())) }
+        },
+        false => "",
+      }
+      let create = protocol::CreateSessionInput{
+        ID: id,
+        CWD: filepath::Clean(input.cwd),
+        Temporary: temporary,
+      }
+      let info = try client.CreateSession(ctx, create) -> failure { Result::err(backend::project(failure)) }
+      match self.attach(ctx, client, info.ID, temporary, input.mcpServers, false, no_check) {
+        err(failure) => {
+          if temporary {
+            self.dispose(client, info.ID)
+          }
+          Result::err(failure)
+        },
+        ok(attached) => {
+          opened.session = Maybe::new(attached)
+          Result::ok(
+            schema::encode(
+              schema::NewSessionResult{sessionId: info.ID, configOptions: attached.config_options()},
+            ),
+          )
+        },
+      }
+    }
+  }
+
+  private fn mut open_session(
+    ctx: context::Context,
+    input: schema::LoadSessionParams,
+    replay: Bool,
+    opened: &mut Opened,
+  ) json::RawMessage!rpc::RpcError {
+    self.lock.Lock()
+    let existing = self.sessions.get(input.sessionId)
+    self.lock.Unlock()
+    match existing {
+      found => {
+        if replay {
+          try found.replay(ctx)
+        }
+        found.report_mcp_servers(input.mcpServers)
+        opened.session = Maybe::new(found)
+        Result::ok(schema::encode(schema::LoadSessionResult{configOptions: found.config_options()}))
+      },
+      _ => {
+        let client = try self.backend.get(ctx)
+        let wanted = input.cwd
+        let session_id = input.sessionId
+        let attached = try self.attach(
+          ctx,
+          client,
+          session_id,
+          false,
+          input.mcpServers,
+          replay,
+          fn(info: protocol::SessionInfo) Void!rpc::RpcError {
+            match filepath::Clean(info.CWD) == filepath::Clean(wanted) {
+              true => Result::ok(()),
+              false => {
+                Result::err(
+                  rpc::invalid_params(
+                    "session {config::quoted(session_id)} has working directory {info.CWD}, not {wanted}",
+                  ),
+                )
+              },
+            }
+          },
+        )
+        opened.session = Maybe::new(attached)
+        Result::ok(
+          schema::encode(schema::LoadSessionResult{configOptions: attached.config_options()}),
+        )
+      },
+    }
+  }
+
+  // Opens a Kit session on this connection and starts translating its
+  // events. check validates the session before it is opened.
+  private fn mut attach(
+    ctx: context::Context,
+    client: &mut api::Client,
+    session_id: Str,
+    temporary: Bool,
+    servers: [schema::McpServer],
+    replay: Bool,
+    check: fn(protocol::SessionInfo) Void!rpc::RpcError,
+  ) (&mut session::Session)!rpc::RpcError {
+    self.lock.Lock()
+    let busy = self.opening.has(session_id) or self.sessions.has(session_id)
+    if not busy {
+      self.opening.set(session_id, true)
+    }
+    self.lock.Unlock()
+    match busy {
+      true => {
+        Result::err(
+          rpc::rpc_error(
+            rpc::code_invalid_request,
+            "session {config::quoted(session_id)} is already open or opening",
+          ),
+        )
+      },
+      false => {
+        let attached = self.open_attached(
+          ctx,
+          client,
+          session_id,
+          temporary,
+          servers,
+          replay,
+          check,
+        )
+        self.lock.Lock()
+        self.opening.delete(session_id)
+        self.lock.Unlock()
+        attached
+      },
+    }
+  }
+
+  private fn mut open_attached(
+    ctx: context::Context,
+    client: &mut api::Client,
+    session_id: Str,
+    temporary: Bool,
+    servers: [schema::McpServer],
+    replay: Bool,
+    check: fn(protocol::SessionInfo) Void!rpc::RpcError,
+  ) (&mut session::Session)!rpc::RpcError {
+    match client.Attach(ctx, session_id) {
+      err(failure) => {
+        match backend::is_code(failure, api::ErrorNotFound) {
+          true => Result::err(unknown_session(session_id)),
+          false => Result::err(backend::project(failure)),
+        }
+      },
+      ok(handle) => {
+        let opened = session::new_session(self.link(), client, handle, session_id, temporary)
+        match opened.open(ctx, replay, check) {
+          err(failure) => {
+            opened.detach()
+            Result::err(failure)
+          },
+          ok(_) => {
+            self.lock.Lock()
+            self.sessions.set(session_id, opened)
+            self.lock.Unlock()
+            opened.start()
+            opened.report_mcp_servers(servers)
+            Result::ok(opened)
+          },
+        }
+      },
+    }
+  }
+
+  // Detaches a session. When cancel is set, the prompt this connection is
+  // running in it is cancelled first, as session/cancel does.
+  fn mut close_session(session_id: Str, cancel: Bool) {
+    self.lock.Lock()
+    let target = self.sessions.get(session_id)
+    self.sessions.delete(session_id)
+    self.lock.Unlock()
+    match target {
+      found => {
+        if cancel {
+          found.cancel_and_abort()
+        }
+        found.detach()
+        if found.temporary {
+          self.dispose(found.client, session_id)
+        }
+      },
+      _ => (),
+    }
+  }
+
+  fn mut close_all() {
+    self.lock.Lock()
+    let ids = &mut List::new<Str>()
+    for id, _ in self.sessions {
+      ids.push(id)
+    }
+    self.lock.Unlock()
+    for id in ids.* {
+      self.close_session(id, false)
+    }
+  }
+
+  private fn dispose(client: &mut api::Client, session_id: Str) {
+    let disposing, cancel = context::WithTimeout(context::Background(), time::Second * 10)
+    match client.DisposeTemporarySession(disposing, session_id) {
+      err(failure) => {
+        if not backend::is_code(failure, api::ErrorNotFound) {
+          self.logger.Warn("dispose temporary session", "session", session_id, "err", failure)
+        }
+      },
+      ok(_) => (),
+    }
+    cancel()
+  }
+
+  private fn mut list_sessions(ctx: context::Context, cwd: Str, offset: Int) json::RawMessage!rpc::RpcError {
+    let client = try self.backend.get(ctx)
+    let sessions = try client.ListSessions(ctx, api::ListSessionsOptions{CWD: cwd}) -> failure {
+      Result::err(backend::project(failure))
+    }
+    match offset > sessions.size() {
+      true => Result::err(rpc::invalid_params("cursor is out of range")),
+      false => {
+        let end = match offset + page_size < sessions.size() {
+          true => offset + page_size,
+          false => sessions.size(),
+        }
+        let listed = &mut List::new<schema::SessionInfo>()
+        mut index = 0
+        for info in sessions {
+          if index >= offset and index < end and (not info.Temporary) {
+            listed.push(
+              schema::SessionInfo{
+                sessionId: info.ID,
+                cwd: info.CWD,
+                title: schema::nonempty(info.Name),
+                updatedAt: schema::nonempty(info.UpdatedAt),
+              },
+            )
+          }
+          index = index + 1
+        }
+        let next = match end < sessions.size() {
+          true => Maybe::new(encode_cursor(end)),
+          false => Maybe::new<Str>(),
+        }
+        Result::ok(schema::encode(schema::ListSessionsResult{sessions: listed.*, nextCursor: next}))
+      },
+    }
+  }
+}
+
+// Connects to the Kit server once, in the background, and lets a later
+// request try again after a failure.
+struct LazyBackend {
+  connect: fn(context::Context) (&mut api::Client)!Error,
+  // Bounds every connection attempt; it ends with the connection.
+  ctx: context::Context,
+  lock: &mut sync::Mutex,
+  client: (&mut api::Client)?,
+  // Closed when the current attempt ends.
+  attempt: Chan<Void>?,
+  // Tells the attempts apart.
+  attempts: Int,
+  failure: Str,
+}
+
+// One connection attempt: its end and which attempt it is.
+private struct Attempt {
+  done: Chan<Void>,
+  serial: Int,
+}
+
+impl LazyBackend {
+  fn mut start() Chan<Void> {
+    self.current().done
+  }
+
+  private fn mut current() Attempt {
+    self.lock.Lock()
+    let attempt = match self.attempt {
+      running => Attempt{done: running, serial: self.attempts},
+      _ => {
+        let done = Chan::new<Void>(0)
+        self.attempt = Maybe::new(done)
+        self.attempts = self.attempts + 1
+        let connect = self.connect
+        let ctx = self.ctx
+        async::start(fn() {
+          let connected = connect(ctx)
+          self.lock.Lock()
+          match connected {
+            ok(client) => {
+              self.client = Maybe::new(client)
+              self.failure = ""
+            },
+            err(failure) => { self.failure = failure.error() },
+          }
+          done.close()
+          self.lock.Unlock()
+        })
+        Attempt{done: done, serial: self.attempts}
+      },
+    }
+    self.lock.Unlock()
+    attempt
+  }
+
+  fn mut get(ctx: context::Context) (&mut api::Client)!rpc::RpcError {
+    let attempt = self.current()
+    let finished = select {
+      attempt.done.recv() => true,
+      ctx.Done().recv() => false,
+    }
+    match finished {
+      false => Result::err(session::context_error(ctx)),
+      true => {
+        self.lock.Lock()
+        let outcome = match self.client {
+          client => Result::ok(client),
+          _ => {
+            if self.attempts == attempt.serial {
+              self.attempt = Maybe::new<Chan<Void>>()
+            }
+            let reason = match self.failure {
+              "" => "no server connection",
+              failure => failure,
+            }
+            Result::err(rpc::internal_error("Kit server is unavailable: {reason}"))
+          },
+        }
+        self.lock.Unlock()
+        outcome
+      },
+    }
+  }
+}

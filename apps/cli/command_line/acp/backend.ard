@@ -1,0 +1,58 @@
+use go:api
+use go:context
+use go:errors
+use kit/command_line/acp/rpc
+use kit/tui/session_errors
+
+// How session API failures reach an ACP client.
+
+// Whether failure is the server's error with code.
+fn is_code(failure: Error, code: api::ErrorCode) Bool {
+  match session_errors::server_failure(failure) {
+    server => server.Code == code,
+    _ => false,
+  }
+}
+
+// failure as an ACP error. The client shows the server's own message, which
+// says what failed.
+fn project(failure: Error) rpc::RpcError {
+  let server = session_errors::server_failure(failure)
+  let message = match server {
+    found => {
+      match found.Message == "" {
+        true => failure.error(),
+        false => found.Message,
+      }
+    },
+    _ => failure.error(),
+  }
+  let code = match server {
+    found => {
+      match found.Code == api::ErrorInvalidRequest or found.Code == api::ErrorUnprocessable or found.Code == api::ErrorLimitExceeded {
+        true => rpc::code_invalid_params,
+        false => {
+          match found.Code == api::ErrorUnauthorized {
+            true => rpc::code_auth_required,
+            false => rpc::code_internal_error,
+          }
+        },
+      }
+    },
+    _ => rpc::code_internal_error,
+  }
+  rpc::rpc_error(code, message)
+}
+
+// failure as an ACP error, naming a compaction that failed by its reason.
+fn project_operation(failure: Error) rpc::RpcError {
+  match session_errors::compaction_failure_reason(failure) {
+    "" => project(failure),
+    reason => rpc::internal_error(session_errors::compaction_failed_turn_text(reason)),
+  }
+}
+
+// Whether ctx's end caused failure.
+fn cancelled(failure: Error) Bool {
+  errors::Is(failure, context::Canceled) or errors::Is(failure, context::DeadlineExceeded)
+}

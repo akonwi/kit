@@ -1,0 +1,573 @@
+use go:bytes
+use go:encoding/json
+
+// The Agent Client Protocol v1 messages `kit acp` reads and writes. Optional
+// members are Maybe values omitted when none, as the protocol's empty
+// members are left out.
+
+// The ACP major version Kit speaks.
+let protocol_version = 1
+
+let method_initialize = "initialize"
+
+let method_authenticate = "authenticate"
+
+let method_session_new = "session/new"
+
+let method_session_load = "session/load"
+
+let method_session_resume = "session/resume"
+
+let method_session_list = "session/list"
+
+let method_session_close = "session/close"
+
+let method_session_prompt = "session/prompt"
+
+let method_session_cancel = "session/cancel"
+
+let method_set_config_option = "session/set_config_option"
+
+let method_session_update = "session/update"
+
+let method_request_permission = "session/request_permission"
+
+let method_elicitation_create = "elicitation/create"
+
+let method_cancel_request = "$/cancel_request"
+
+let stop_reason_end_turn = "end_turn"
+
+let stop_reason_cancelled = "cancelled"
+
+let permission_outcome_chosen = "selected"
+
+let permission_option_allow = "allow"
+
+let permission_option_reject = "reject"
+
+let elicitation_action_accept = "accept"
+
+let elicitation_mode_form = "form"
+
+let config_option_model = "model"
+
+let config_option_thinking = "thinking"
+
+let tool_status_pending = "pending"
+
+let tool_status_in_progress = "in_progress"
+
+let tool_status_completed = "completed"
+
+let tool_status_failed = "failed"
+
+let compaction_status_running = "in_progress"
+
+let compaction_status_complete = "completed"
+
+let compaction_status_failed = "failed"
+
+// value as JSON, without escaping HTML characters, as protocol messages are
+// written.
+fn encode(value: $T) json::RawMessage {
+  let buffer = &mut bytes::Buffer{}
+  let encoder = json::NewEncoder(buffer)
+  encoder.SetEscapeHTML(false)
+  match encoder.Encode(value) {
+    ok => bytes::TrimRight(buffer.Bytes(), "\n"),
+    err => "null".bytes(),
+  }
+}
+
+// value, unless it is empty.
+fn nonempty(value: Str) Str? {
+  match value == "" {
+    true => Maybe::new<Str>(),
+    false => Maybe::new(value),
+  }
+}
+
+// values, unless there are none.
+fn some(values: [$T]) [$T]? {
+  match values.size() == 0 {
+    true => Maybe::new<[$T]>(),
+    false => Maybe::new(values),
+  }
+}
+
+// raw, unless it is empty.
+fn raw_value(raw: json::RawMessage) json::RawMessage? {
+  match raw.size() == 0 {
+    true => Maybe::new<json::RawMessage>(),
+    false => {
+      let kept: json::RawMessage = raw
+      Maybe::new(kept)
+    },
+  }
+}
+
+// Whether a capability object is present and not null.
+fn advertised(raw: json::RawMessage) Bool {
+  raw.size() > 0 and not bytes::Equal(raw, "null".bytes())
+}
+
+// One side of the connection.
+struct Implementation {
+  name: Str,
+  #json(omit: none)
+  title: Str?,
+  version: Str,
+}
+
+struct InitializeParams {
+  protocolVersion: Int?,
+  clientCapabilities: ClientCapabilities,
+  clientInfo: Implementation?,
+}
+
+// The client capabilities Kit reads. An omitted or null object means the
+// client does not advertise the capability.
+struct ClientCapabilities {
+  session: ClientSessionCapabilities?,
+  elicitation: ElicitationCapabilities?,
+}
+
+fn no_capabilities() ClientCapabilities {
+  ClientCapabilities{
+    session: Maybe::new<ClientSessionCapabilities>(),
+    elicitation: Maybe::new<ElicitationCapabilities>(),
+  }
+}
+
+struct ClientSessionCapabilities {
+  compaction: json::RawMessage,
+  notices: json::RawMessage,
+}
+
+struct ElicitationCapabilities {
+  form: json::RawMessage,
+}
+
+struct InitializeResult {
+  protocolVersion: Int,
+  agentCapabilities: AgentCapabilities,
+  agentInfo: Implementation,
+  authMethods: [Empty],
+}
+
+struct AgentCapabilities {
+  loadSession: Bool,
+  promptCapabilities: PromptCapabilities,
+  mcpCapabilities: McpCapabilities,
+  sessionCapabilities: SessionCapabilities,
+}
+
+struct PromptCapabilities {
+  image: Bool,
+  audio: Bool,
+  embeddedContext: Bool,
+}
+
+struct McpCapabilities {
+  http: Bool,
+  sse: Bool,
+}
+
+struct Empty {}
+
+struct SessionCapabilities {
+  #json(omit: none)
+  list: Empty?,
+  #json(omit: none)
+  resume: Empty?,
+  #json(omit: none)
+  close: Empty?,
+}
+
+// The part of a client's MCP server entry Kit reports. Kit never reads,
+// logs, or forwards env values or headers.
+struct McpServer {
+  name: Str,
+}
+
+struct NewSessionParams {
+  cwd: Str,
+  mcpServers: [McpServer],
+}
+
+struct NewSessionResult {
+  sessionId: Str,
+  configOptions: [ConfigOption],
+}
+
+struct LoadSessionParams {
+  sessionId: Str,
+  cwd: Str,
+  mcpServers: [McpServer],
+}
+
+struct LoadSessionResult {
+  configOptions: [ConfigOption],
+}
+
+struct ListSessionsParams {
+  cwd: Str,
+  cursor: Str,
+}
+
+struct SessionInfo {
+  sessionId: Str,
+  cwd: Str,
+  #json(omit: none)
+  title: Str?,
+  #json(omit: none)
+  updatedAt: Str?,
+}
+
+struct ListSessionsResult {
+  sessions: [SessionInfo],
+  #json(omit: none)
+  nextCursor: Str?,
+}
+
+struct SessionIdParams {
+  sessionId: Str,
+}
+
+struct PromptParams {
+  sessionId: Str,
+  prompt: [ContentBlock]?,
+}
+
+struct PromptResult {
+  stopReason: Str,
+}
+
+struct SetConfigOptionParams {
+  sessionId: Str,
+  configId: Str,
+  #json(name: "type")
+  kind: Str,
+  value: json::RawMessage,
+}
+
+struct SetConfigOptionResult {
+  configOptions: [ConfigOption],
+}
+
+struct CancelRequestParams {
+  requestId: json::RawMessage,
+}
+
+// An ACP content block. Kit decodes the fields of every block type it
+// accepts and writes text and image blocks.
+struct ContentBlock {
+  #json(name: "type")
+  kind: Str,
+  #json(omit: none)
+  text: Str?,
+  #json(omit: none)
+  data: Str?,
+  #json(omit: none)
+  mimeType: Str?,
+  #json(omit: none)
+  uri: Str?,
+  #json(omit: none)
+  name: Str?,
+  #json(omit: none)
+  resource: EmbeddedResource?,
+}
+
+struct EmbeddedResource {
+  uri: Str,
+  #json(omit: none)
+  mimeType: Str?,
+  #json(omit: none)
+  text: Str?,
+  #json(omit: none)
+  blob: Str?,
+}
+
+// A block with the given fields, and the rest absent.
+fn content_block(
+  kind: Str,
+  text: Str?,
+  data: Str?,
+  mime_type: Str?,
+  uri: Str?,
+  name: Str?,
+  resource: EmbeddedResource?,
+) ContentBlock {
+  ContentBlock{
+    kind: kind,
+    text: text,
+    data: data,
+    mimeType: mime_type,
+    uri: uri,
+    name: name,
+    resource: resource,
+  }
+}
+
+fn text_block(text: Str) ContentBlock {
+  content_block("text", text: nonempty(text))
+}
+
+struct SessionNotification {
+  sessionId: Str,
+  update: json::RawMessage,
+}
+
+struct ContentChunk {
+  sessionUpdate: Str,
+  content: ContentBlock,
+  #json(omit: none)
+  messageId: Str?,
+}
+
+struct ToolCallLocation {
+  path: Str,
+  #json(omit: none)
+  line: Int?,
+}
+
+// One item of a tool call's content: "content" with a content block, or
+// "diff" with a path and its old and new text.
+struct ToolCallContent {
+  #json(name: "type")
+  kind: Str,
+  #json(omit: none)
+  content: ContentBlock?,
+  #json(omit: none)
+  path: Str?,
+  #json(omit: none)
+  oldText: Str?,
+  #json(omit: none)
+  newText: Str?,
+}
+
+struct ToolCall {
+  sessionUpdate: Str,
+  toolCallId: Str,
+  title: Str,
+  #json(omit: none)
+  name: Str?,
+  kind: Str,
+  status: Str,
+  #json(omit: none)
+  content: [ToolCallContent]?,
+  #json(omit: none)
+  locations: [ToolCallLocation]?,
+  #json(omit: none)
+  rawInput: json::RawMessage?,
+}
+
+// Patches a tool call; omitted fields keep their values.
+struct ToolCallUpdate {
+  #json(omit: none)
+  sessionUpdate: Str?,
+  toolCallId: Str,
+  #json(omit: none)
+  title: Str?,
+  #json(omit: none)
+  kind: Str?,
+  #json(omit: none)
+  status: Str?,
+  #json(omit: none)
+  content: [ToolCallContent]?,
+  #json(omit: none)
+  locations: [ToolCallLocation]?,
+  #json(omit: none)
+  rawInput: json::RawMessage?,
+  #json(omit: none)
+  rawOutput: json::RawMessage?,
+}
+
+// An update of the tool call id, changing nothing yet.
+fn tool_call_update(id: Str) ToolCallUpdate {
+  ToolCallUpdate{
+    sessionUpdate: Maybe::new<Str>(),
+    toolCallId: id,
+    title: Maybe::new<Str>(),
+    kind: Maybe::new<Str>(),
+    status: Maybe::new<Str>(),
+    content: Maybe::new<[ToolCallContent]>(),
+    locations: Maybe::new<[ToolCallLocation]>(),
+    rawInput: Maybe::new<json::RawMessage>(),
+    rawOutput: Maybe::new<json::RawMessage>(),
+  }
+}
+
+struct AvailableCommand {
+  name: Str,
+  description: Str,
+  #json(omit: none)
+  input: AvailableCommandInput?,
+}
+
+struct AvailableCommandInput {
+  hint: Str,
+}
+
+struct AvailableCommandsUpdate {
+  sessionUpdate: Str,
+  availableCommands: [AvailableCommand],
+}
+
+// A session config option. Its select values are either grouped or listed;
+// values holds them all, to check a chosen value against.
+struct ConfigOption {
+  id: Str,
+  name: Str,
+  #json(omit: none)
+  description: Str?,
+  #json(omit: none)
+  category: Str?,
+  #json(name: "type")
+  kind: Str,
+  currentValue: Str,
+  options: json::RawMessage,
+  #json(skip: true)
+  values: [Str],
+}
+
+struct ConfigSelectOption {
+  value: Str,
+  name: Str,
+  #json(omit: none)
+  description: Str?,
+}
+
+struct ConfigSelectGroup {
+  group: Str,
+  name: Str,
+  options: [ConfigSelectOption],
+}
+
+struct ConfigOptionUpdate {
+  sessionUpdate: Str,
+  configOptions: [ConfigOption],
+}
+
+struct SessionInfoUpdate {
+  sessionUpdate: Str,
+  title: Str,
+}
+
+struct UsageCost {
+  amount: Float64,
+  currency: Str,
+}
+
+struct UsageUpdate {
+  sessionUpdate: Str,
+  used: Int,
+  size: Int,
+  #json(omit: none)
+  cost: UsageCost?,
+}
+
+struct CompactionUpdate {
+  sessionUpdate: Str,
+  compactionId: Str,
+  status: Str,
+  #json(omit: none)
+  summary: [ContentBlock]?,
+  #json(name: "error", omit: none)
+  failure: Str?,
+}
+
+struct NoticeUpdate {
+  sessionUpdate: Str,
+  severity: Str,
+  title: Str,
+  #json(omit: none)
+  description: Str?,
+}
+
+struct PermissionOption {
+  optionId: Str,
+  name: Str,
+  kind: Str,
+}
+
+struct RequestPermissionParams {
+  sessionId: Str,
+  toolCall: ToolCallUpdate,
+  options: [PermissionOption],
+}
+
+struct PermissionOutcome {
+  outcome: Str,
+  optionId: Str,
+}
+
+struct RequestPermissionResult {
+  outcome: PermissionOutcome,
+}
+
+struct ElicitationParams {
+  sessionId: Str,
+  #json(omit: none)
+  toolCallId: Str?,
+  mode: Str,
+  message: Str,
+  requestedSchema: ElicitationSchema,
+}
+
+struct ElicitationSchema {
+  #json(name: "type")
+  kind: Str,
+  properties: [Str: ElicitationProperty],
+  #json(omit: none)
+  required: [Str]?,
+}
+
+struct ElicitationProperty {
+  #json(name: "type")
+  kind: Str,
+  #json(omit: none)
+  title: Str?,
+  #json(omit: none)
+  description: Str?,
+  #json(name: "default", omit: none)
+  initial: json::RawMessage?,
+  #json(omit: none)
+  oneOf: [EnumOption]?,
+  #json(omit: none)
+  items: ElicitationItems?,
+}
+
+struct ElicitationItems {
+  anyOf: [EnumOption],
+}
+
+struct EnumOption {
+  #json(name: "const")
+  value: Str,
+  title: Str,
+}
+
+struct ElicitationResult {
+  action: Str,
+  content: [Str: json::RawMessage],
+}
+
+// Whether text names a JSON value the way a protocol member holds one.
+fn is_json(text: Str) Bool {
+  text != "" and json::Valid(text.bytes())
+}
+
+// text as a raw JSON value, or none when it is not JSON.
+fn raw_json(text: Str) json::RawMessage? {
+  match is_json(text) {
+    true => raw_value(text.bytes()),
+    false => Maybe::new<json::RawMessage>(),
+  }
+}
+
+// raw's JSON text.
+fn raw_text(raw: json::RawMessage) Str {
+  Str::from(bytes::Clone(raw))
+}
