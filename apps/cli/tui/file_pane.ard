@@ -10,7 +10,6 @@ use cooper/keymap
 use cooper/ui
 use go:fmt
 use go:github.com/akonwi/kit/internal/highlight
-use go:github.com/akonwi/kit/internal/markdown as parser
 use kit/cancellation
 use kit/tui/after_commit
 use kit/tui/annotations
@@ -23,6 +22,7 @@ use kit/tui/file_find
 use kit/tui/host_file
 use kit/tui/layout
 use kit/tui/markdown
+use kit/tui/markdown/parser
 use kit/tui/selection_menu
 use kit/tui/session_annotations
 use kit/tui/theme
@@ -1232,7 +1232,7 @@ impl Pane {
   // The preview's blocks, or none before the file is parsed.
   private fn preview_blocks() [parser::Block] {
     match self.document {
-      document => document.Blocks,
+      document => document.blocks,
       _ => [],
     }
   }
@@ -1251,7 +1251,7 @@ impl Pane {
       mut probe = middle
       mut start = 0
       while probe >= low {
-        start = blocks.at(probe).or(parser::Block{}).StartLine
+        start = blocks.at(probe).or(parser::block(parser::BlockKind::paragraph)).start_line
         if start > 0 {
           break
         }
@@ -1275,17 +1275,17 @@ impl Pane {
   // Whether a block can be annotated whole: it has source lines, no more
   // than one note may cover.
   private fn annotatable(block: parser::Block) Bool {
-    block.StartLine > 0 and block.EndLine - block.StartLine < annotations::max_lines
+    block.start_line > 0 and block.end_line - block.start_line < annotations::max_lines
   }
 
   // The source lines from block `from` through block `to`, either way.
   private fn block_lines(from: Int, to: Int) Lines {
     let blocks = self.preview_blocks()
-    let first = blocks.at(from).or(parser::Block{})
-    let last = blocks.at(to).or(parser::Block{})
-    match first.StartLine <= last.StartLine {
-      true => Lines{start: first.StartLine, end: last.EndLine},
-      false => Lines{start: last.StartLine, end: first.EndLine},
+    let first = blocks.at(from).or(parser::block(parser::BlockKind::paragraph))
+    let last = blocks.at(to).or(parser::block(parser::BlockKind::paragraph))
+    match first.start_line <= last.start_line {
+      true => Lines{start: first.start_line, end: last.end_line},
+      false => Lines{start: last.start_line, end: first.end_line},
     }
   }
 
@@ -1382,9 +1382,9 @@ impl Pane {
   // one annotation may cover. A block without source lines, such as a
   // rule, is passed over.
   private fn mut extend_blocks(index: Int) {
-    let block = self.preview_blocks().at(index).or(parser::Block{})
+    let block = self.preview_blocks().at(index).or(parser::block(parser::BlockKind::paragraph))
     let range = self.block_lines(self.drag_block, index)
-    if block.StartLine > 0 and range.end - range.start < annotations::max_lines {
+    if block.start_line > 0 and range.end - range.start < annotations::max_lines {
       self.hovered_block = index
     }
   }
@@ -1426,7 +1426,7 @@ impl Pane {
   private fn mut block_gutter_mouse(index: Int, received: &mut event::MouseEvent) {
     let kind = received.event_type
     if kind == event::MouseEventType::down and received.button == event::MouseButton::left {
-      let block = self.preview_blocks().at(index).or(parser::Block{})
+      let block = self.preview_blocks().at(index).or(parser::block(parser::BlockKind::paragraph))
       if self.can_annotate() and self.annotatable(block) and (not self.editing.is_open()) {
         self.drag_block = index
         self.hovered_block = index
@@ -1444,7 +1444,7 @@ impl Pane {
   private fn mut block_row(index: Int) cui::View {
     let colors = self.props.themes.current()
     let blocks = self.preview_blocks()
-    let block = blocks.at(index).or(parser::Block{})
+    let block = blocks.at(index).or(parser::block(parser::BlockKind::paragraph))
     let top = match index == 0 {
       true => 1,
       false => 0,
@@ -1457,7 +1457,7 @@ impl Pane {
     }
     mut annotated = false
     for note in self.notes() {
-      annotated = annotated or block.StartLine > 0 and note.start_line <= block.EndLine and note.end_line >= block.StartLine
+      annotated = annotated or block.start_line > 0 and note.start_line <= block.end_line and note.end_line >= block.start_line
     }
     let picked = match {
       self.drag_block >= 0 => self.block_lines(self.drag_block, self.hovered_block),
@@ -1468,7 +1468,7 @@ impl Pane {
         }
       },
     }
-    let in_pick = block.StartLine > 0 and picked.start > 0 and block.StartLine >= picked.start and block.EndLine <= picked.end
+    let in_pick = block.start_line > 0 and picked.start > 0 and block.start_line >= picked.start and block.end_line <= picked.end
     let offers = index == self.hovered_block and self.can_annotate() and self.annotatable(block) and (not self.editing.is_open())
     let mark = match offers {
       true => " + ",
@@ -1479,7 +1479,7 @@ impl Pane {
       _ => Maybe::new<ui::Color>(),
     }
     let base = ui::text_style(foreground: colors.foreground)
-    let document = self.document.or(parser::Document{})
+    let document = self.document.or(parser::empty())
     // The find marks of the block's texts, and whether it holds the current
     // match.
     let block_marks = &mut List::new<[file_find::Mark]>()
@@ -1611,9 +1611,9 @@ impl Pane {
           }
         },
         rendered => {
-          let document = self.document.or(parser::Document{})
+          let document = self.document.or(parser::empty())
           let starts = &mut List::new<Int>()
-          for block, index in document.Blocks {
+          for block, index in document.blocks {
             starts.push(texts.size())
             for text in markdown::block_texts(document, index, self.fence_open) {
               texts.push(text)
@@ -2329,7 +2329,7 @@ impl Pane {
   // parser's budget.
   private fn showing_rendered() Bool {
     match self.document {
-      document => self.rendered and self.togglable() and (not document.PlainTextFallback),
+      document => self.rendered and self.togglable() and (not document.plain_text_fallback),
       _ => false,
     }
   }
@@ -2337,7 +2337,7 @@ impl Pane {
   // Whether rendering was chosen but the file is past the parser's budget.
   private fn too_large() Bool {
     match self.document {
-      document => self.rendered and self.togglable() and document.PlainTextFallback,
+      document => self.rendered and self.togglable() and document.plain_text_fallback,
       _ => false,
     }
   }

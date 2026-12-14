@@ -25,7 +25,6 @@ require (
 	github.com/tree-sitter/tree-sitter-ruby v0.23.1
 	github.com/tree-sitter/tree-sitter-rust v0.24.2
 	github.com/tree-sitter/tree-sitter-typescript v0.23.2
-	github.com/yuin/goldmark v1.8.4
 	go.yaml.in/yaml/v4 v4.0.0-rc.2
 	golang.org/x/image v0.35.0
 	golang.org/x/oauth2 v0.35.0

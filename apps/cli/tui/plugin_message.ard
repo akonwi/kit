@@ -1,6 +1,6 @@
 use ard/testing
 
-use go:github.com/akonwi/kit/internal/markdown as parser
+use kit/tui/markdown/parser
 use go:strings
 
 // The collapsed presentation of a plugin-submitted session message.
@@ -25,12 +25,12 @@ fn summary(text: Str) Str {
 
 private fn block_summary(source: Str) Str {
   mut found = ""
-  for block in parser::Parse(source).Blocks {
+  for block in parser::parse(source).blocks {
     if found == "" {
       let plain = match {
-        block.Runs.size() > 0 => plain_text(block.Runs),
-        block.Rows.size() > 0 => header_text(block.Rows),
-        _ => block.Code,
+        block.runs.size() > 0 => plain_text(block.runs),
+        block.rows.size() > 0 => header_text(block.rows),
+        _ => block.code,
       }
       found = first_non_blank_line(plain)
     }
@@ -43,8 +43,8 @@ private fn header_text(rows: [parser::TableRow]) Str {
   let cells = &mut List::new<Str>()
   match rows.at(0) {
     header => {
-      for cell in header.Cells {
-        cells.push(plain_text(cell.Runs))
+      for cell in header.cells {
+        cells.push(plain_text(cell.runs))
       }
     },
     _ => (),
@@ -55,7 +55,7 @@ private fn header_text(rows: [parser::TableRow]) Str {
 private fn plain_text(runs: [parser::Run]) Str {
   let text = &mut strings::Builder{}
   for run in runs {
-    let _ = text.WriteString(parser::VisibleText(run))
+    let _ = text.WriteString(parser::visible_text(run))
   }
   text.String()
 }

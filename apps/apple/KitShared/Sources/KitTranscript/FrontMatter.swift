@@ -9,8 +9,8 @@ import Foundation
 /// (`- a`) lists of scalars, literal (`|`) or folded (`>`) block scalars, or
 /// nested maps and lists of maps, which keep their lines. Comments and blank
 /// lines are skipped. Anything else shows as the block's source. It follows
-/// the terminal client's reader (`internal/markdown`), and both are checked
-/// against `testdata/markdown-front-matter`.
+/// the terminal client's reader (`apps/cli/tui/markdown/front_matter.ard`),
+/// and both are checked against `testdata/markdown-front-matter`.
 public struct FrontMatter: Equatable, Sendable {
     /// What the front matter shows as.
     public enum Kind: Equatable, Sendable {

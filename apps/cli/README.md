@@ -22,7 +22,9 @@ messages against the ACP schema with `ffi/acptest`; `test/acp_peer.ard` drives
 the connection (see `testdata/acp/README.md`).
 
 Releases build `kit` from this entry point (`.github/workflows/release.yml`).
-The terminal client is written in Ard with Cooper (`tui.ard`, `tui/`).
+The terminal client is written in Ard with Cooper (`tui.ard`, `tui/`). Its
+Markdown parser (`tui/markdown/parser.ard`) walks Goldmark's tree and reads
+the fields Ard interop doesn't reach with `ffi/markdownast`.
 
 The directory is a separate Go module (`github.com/akonwi/kit/apps/cli`) that
 replaces `github.com/akonwi/kit` with the repository root, so root

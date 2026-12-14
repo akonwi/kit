@@ -89,7 +89,7 @@ skill is drawn by the terminal client's tests.
 ### Rendering
 
 The reference renderer is written in Ard beside the Mermaid renderer in
-`apps/cli/tui` and draws the terminal client's figures. `internal/markdown`
+`apps/cli/tui` and draws the terminal client's figures. Its Markdown parser
 passes a code block's whole info string through; the reference parses the
 attributes and body into a figure model and lays it out. The macOS client
 draws with a Swift port of the parser and layout rules.
@@ -151,6 +151,5 @@ theme tokens.
 - Supported figures grow only as Kit implements and reviews each grammar.
   The `kit-figures` skill must teach only what both clients draw.
 - Both clients' Markdown models keep the whole info string of a code block,
-  not just its first word. This is a small change to `internal/markdown`,
-  which the terminal client consumes, and to the macOS client's code-block
-  content.
+  not just its first word. This is a small change to the terminal client's
+  Markdown parser and to the macOS client's code-block content.

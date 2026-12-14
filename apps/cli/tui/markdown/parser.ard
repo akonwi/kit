@@ -1,0 +1,1432 @@
+use ard/testing
+use ard/unsafe
+
+use go:github.com/yuin/goldmark
+use go:github.com/yuin/goldmark/ast
+use go:github.com/yuin/goldmark/extension
+use go:github.com/yuin/goldmark/extension/ast as extast
+use go:github.com/yuin/goldmark/text
+use go:github.com/yuin/goldmark/util
+use go:kit/ffi/markdownast
+use kit/tui/markdown/front_matter
+use go:strconv
+use go:strings
+use go:unicode
+use go:unicode/utf8
+
+// Parses Markdown into renderer-neutral semantic blocks with Goldmark,
+// configured for CommonMark and GFM tables, task lists, strikethrough, and
+// autolinks.
+
+let max_container_depth = 64
+
+let max_inline_depth = 64
+
+// Bounds the work one parse may do before it falls back to plain text.
+// Nesting depth is bounded separately, for every source alike.
+private struct Budget {
+  source_bytes: Int,
+  lines: Int,
+  container_layers: Int,
+  // Records each block's source lines.
+  source_lines: Bool,
+  inline_nodes: Int,
+  structural_nodes: Int,
+}
+
+// Suits one transcript message, which is parsed again as it streams.
+private fn message_budget() Budget {
+  Budget{
+    source_bytes: 262144,
+    lines: 10000,
+    container_layers: 4096,
+    source_lines: false,
+    inline_nodes: 10000,
+    structural_nodes: 20000,
+  }
+}
+
+// Suits a whole Markdown file, parsed once each time it is read: anything
+// within the workspace file preview's bounds of 1,000,000 bytes and 5,000
+// lines that isn't pathological. A file's blocks also record their source
+// lines.
+private fn file_budget() Budget {
+  Budget{
+    source_bytes: 1048576,
+    lines: 10000,
+    container_layers: 50000,
+    source_lines: true,
+    inline_nodes: 250000,
+    structural_nodes: 100000,
+  }
+}
+
+// A Markdown block's semantic role.
+enum BlockKind {
+  paragraph,
+  heading,
+  code,
+  quote,
+  rule,
+  table,
+  // A Markdown file's front matter read as properties. Only parse_file
+  // makes one, first and only once.
+  front_matter,
+}
+
+// A list item's marker, without choosing a renderer glyph.
+enum MarkerKind {
+  none,
+  bullet,
+  ordered,
+}
+
+// One ordered block-container layer.
+enum ContainerKind {
+  quote,
+  list_item,
+}
+
+// A GitHub alert: a quote whose first line is a marker such as
+// `[!WARNING]`.
+enum AlertKind {
+  none,
+  note,
+  tip,
+  important,
+  warning,
+  caution,
+}
+
+// Preserves the outer-to-inner order of quote and list-item layers.
+struct Container {
+  kind: ContainerKind,
+  quote_id: Int,
+  list_group_id: Int,
+  list_id: Int,
+  list_item_id: Int,
+  loose: Bool,
+  marker: MarkerKind,
+  number: Int,
+  task: Bool,
+  checked: Bool,
+  marker_width: Int,
+  // A quote's alert kind, and alert_title the text after its marker.
+  // alert_header is set on the quote's first block only, where the alert's
+  // kind and title are shown; the marker line itself is removed.
+  alert: AlertKind,
+  alert_title: Str,
+  alert_header: Bool,
+}
+
+// A container of kind with nothing else set.
+fn container(kind: ContainerKind) Container {
+  Container{
+    kind: kind,
+    quote_id: 0,
+    list_group_id: 0,
+    list_id: 0,
+    list_item_id: 0,
+    loose: false,
+    marker: MarkerKind::none,
+    number: 0,
+    task: false,
+    checked: false,
+    marker_width: 0,
+    alert: AlertKind::none,
+    alert_title: "",
+    alert_header: false,
+  }
+}
+
+// A Markdown table column's requested alignment.
+enum Alignment {
+  default,
+  left,
+  center,
+  right,
+}
+
+// One semantically styled inline text run.
+struct Run {
+  text: Str,
+  bold: Bool,
+  italic: Bool,
+  code: Bool,
+  strikethrough: Bool,
+  link: Str,
+  image: Bool,
+  raw_html: Bool,
+}
+
+// A run of plain text.
+fn run(value: Str) Run {
+  Run{
+    text: value,
+    bold: false,
+    italic: false,
+    code: false,
+    strikethrough: false,
+    link: "",
+    image: false,
+    raw_html: false,
+  }
+}
+
+// The renderer-neutral text shown for a semantic run. Images retain their
+// role in the label, and empty link labels fall back to a sanitized
+// destination so the rendered content remains identifiable.
+fn visible_text(shown: Run) Str {
+  match {
+    shown.image and shown.text == "" => "image",
+    shown.image => "image: " + shown.text,
+    shown.text == "" and shown.link != "" => sanitize_link_target(shown.link),
+    _ => shown.text,
+  }
+}
+
+private fn sanitize_link_target(target: Str) Str {
+  strings::Map(
+    fn(character: Int32) Int32 {
+      let hidden = unicode::IsControl(character) or unicode::Is(unicode::Cf, character) or unicode::Is(unicode::Zl, character) or unicode::Is(unicode::Zp, character)
+      match hidden {
+        true => Int32::from(65533),
+        false => character,
+      }
+    },
+    target,
+  )
+}
+
+// One table cell's inline content.
+struct TableCell {
+  runs: [Run],
+}
+
+// One Markdown table row.
+struct TableRow {
+  header: Bool,
+  cells: [TableCell],
+}
+
+// One renderer-neutral Markdown block.
+struct Block {
+  kind: BlockKind,
+  heading_level: Int,
+  language: Str,
+  code: Str,
+  containers: [Container],
+  runs: [Run],
+  rows: [TableRow],
+  alignments: [Alignment],
+  // The 1-based source lines, inclusive, that a block comes from, including
+  // a code block's fences and a setext heading's underline. parse_file
+  // records them; they are 0 from parse.
+  start_line: Int,
+  end_line: Int,
+  // A fenced code block's whole info string, such as
+  // `bars title="Routes"`, with entities and backslash escapes decoded as
+  // CommonMark decodes them.
+  info: Str,
+  // A front_matter block's keys and values.
+  properties: [front_matter::Property],
+}
+
+// A block of kind with nothing else set.
+fn block(kind: BlockKind) Block {
+  Block{
+    kind: kind,
+    heading_level: 0,
+    language: "",
+    code: "",
+    containers: [],
+    runs: [],
+    rows: [],
+    alignments: [],
+    start_line: 0,
+    end_line: 0,
+    info: "",
+    properties: [],
+  }
+}
+
+// A parsed Markdown document.
+struct Document {
+  blocks: [Block],
+  plain_text_fallback: Bool,
+}
+
+// A document of no blocks.
+fn empty() Document {
+  Document{blocks: [], plain_text_fallback: false}
+}
+
+let engine = goldmark::New(goldmark::WithExtensions(extension::GFM))
+
+// Converts source, such as a transcript message, into copied semantic data
+// that does not retain Goldmark source segments.
+fn parse(source: Str) Document {
+  parse_within(source, message_budget())
+}
+
+// Converts a whole Markdown file, such as one shown in a File tab, as parse
+// converts a message, within a budget sized for the workspace file
+// preview's bounds. Front matter the file opens with (see
+// front_matter::read) becomes its first block: a front_matter block of its
+// properties, a yaml code block of its source when they can't be read, or
+// nothing when it has none. Either spans lines 1 through the closing fence,
+// and the blocks after it keep their lines.
+fn parse_file(source: Str) Document {
+  let limits = file_budget()
+  match exceeds_complexity_budget(source, limits) {
+    true => plain_text_document(source),
+    false => with_front_matter(source, front_matter::read(source), limits),
+  }
+}
+
+private fn with_front_matter(source: Str, matter: front_matter::FrontMatter, limits: Budget) Document {
+  match {
+    matter.kind == front_matter::Kind::none => parse_within(source, limits),
+    _ => {
+      let document = parse_within(front_matter::blank(source, matter.end_line), limits)
+      match document.plain_text_fallback {
+        true => plain_text_document(source),
+        false => {
+          let blocks: &mut [Block] = &mut []
+          match matter.kind {
+            front_matter::Kind::properties => {
+              mut first = block(BlockKind::front_matter)
+              first.properties = matter.properties
+              first.start_line = 1
+              first.end_line = matter.end_line
+              blocks.push(first)
+            },
+            front_matter::Kind::source => {
+              mut first = block(BlockKind::code)
+              first.language = "yaml"
+              first.info = "yaml"
+              first.code = matter.source
+              first.start_line = 1
+              first.end_line = matter.end_line
+              blocks.push(first)
+            },
+            _ => (),
+          }
+          for parsed in document.blocks {
+            blocks.push(parsed)
+          }
+          Document{blocks: blocks.*, plain_text_fallback: false}
+        },
+      }
+    },
+  }
+}
+
+private fn parse_within(source: Str, limits: Budget) Document {
+  match exceeds_complexity_budget(source, limits) {
+    true => plain_text_document(source),
+    false => {
+      let bytes = source.bytes()
+      let document = engine.Parser().Parse(text::NewReader(bytes))
+      let walker = &mut Walker{
+        source: bytes,
+        text: source,
+        budget: limits,
+        line_starts: match limits.source_lines {
+          true => line_starts(source),
+          false => [],
+        },
+        blocks: [],
+        next_quote_id: 0,
+        next_list_id: 0,
+        next_list_item: 0,
+        inline_nodes: 0,
+        structural_nodes: 0,
+        exceeded: false,
+      }
+      walker.container(document, [], 0)
+      match walker.exceeded {
+        true => plain_text_document(source),
+        false => {
+          if limits.source_lines {
+            walker.end_lines()
+          }
+          Document{blocks: walker.blocks, plain_text_fallback: false}
+        },
+      }
+    },
+  }
+}
+
+private struct Walker {
+  source: [Byte],
+  // source as text, for reading its lines.
+  text: Str,
+  budget: Budget,
+  line_starts: [Int],
+  blocks: [Block],
+  next_quote_id: Int,
+  next_list_id: Int,
+  next_list_item: Int,
+  inline_nodes: Int,
+  structural_nodes: Int,
+  // Set when the parse passes its budget, which makes it fall back to
+  // plain text.
+  exceeded: Bool,
+}
+
+// containers and then one more.
+private fn with_container(containers: [Container], added: Container) [Container] {
+  let all: &mut [Container] = &mut []
+  for kept in containers {
+    all.push(kept)
+  }
+  all.push(added)
+  all.*
+}
+
+// A copy of containers, which no other block shares.
+private fn cloned(containers: [Container]) [Container] {
+  let all: &mut [Container] = &mut []
+  for kept in containers {
+    all.push(kept)
+  }
+  all.*
+}
+
+private fn has_kind(containers: [Container], kind: ContainerKind) Bool {
+  mut found = false
+  for kept in containers {
+    if kept.kind == kind {
+      found = true
+    }
+  }
+  found
+}
+
+// An item of a list, read before its blocks are.
+private struct Item {
+  node: ast::Node,
+  marker: MarkerKind,
+  number: Int,
+  task: Bool,
+  checked: Bool,
+}
+
+// The kinds of Goldmark block this reads.
+private enum BlockShape {
+  heading,
+  paragraph,
+  fenced_code,
+  code,
+  quote,
+  list,
+  rule,
+  table,
+  html,
+  other,
+}
+
+private fn block_shape(node: ast::Node) BlockShape {
+  match {
+    unsafe::cast<&mut ast::Heading>(node).is_some() => BlockShape::heading,
+    unsafe::cast<&mut ast::Paragraph>(node).is_some() => BlockShape::paragraph,
+    unsafe::cast<&mut ast::TextBlock>(node).is_some() => BlockShape::paragraph,
+    unsafe::cast<&mut ast::FencedCodeBlock>(node).is_some() => BlockShape::fenced_code,
+    unsafe::cast<&mut ast::CodeBlock>(node).is_some() => BlockShape::code,
+    unsafe::cast<&mut ast::Blockquote>(node).is_some() => BlockShape::quote,
+    unsafe::cast<&mut ast::List>(node).is_some() => BlockShape::list,
+    unsafe::cast<&mut ast::ThematicBreak>(node).is_some() => BlockShape::rule,
+    unsafe::cast<&mut extast::Table>(node).is_some() => BlockShape::table,
+    unsafe::cast<&mut ast::HTMLBlock>(node).is_some() => BlockShape::html,
+    _ => BlockShape::other,
+  }
+}
+
+// The kinds of Goldmark inline this reads.
+private enum InlineShape {
+  text,
+  string,
+  code_span,
+  emphasis,
+  strikethrough,
+  link,
+  auto_link,
+  image,
+  raw_html,
+  task_check_box,
+  other,
+}
+
+private fn inline_shape(node: ast::Node) InlineShape {
+  match {
+    unsafe::cast<&mut ast::Text>(node).is_some() => InlineShape::text,
+    unsafe::cast<&mut ast::String>(node).is_some() => InlineShape::string,
+    unsafe::cast<&mut ast::CodeSpan>(node).is_some() => InlineShape::code_span,
+    unsafe::cast<&mut ast::Emphasis>(node).is_some() => InlineShape::emphasis,
+    unsafe::cast<&mut extast::Strikethrough>(node).is_some() => InlineShape::strikethrough,
+    unsafe::cast<&mut ast::Link>(node).is_some() => InlineShape::link,
+    unsafe::cast<&mut ast::AutoLink>(node).is_some() => InlineShape::auto_link,
+    unsafe::cast<&mut ast::Image>(node).is_some() => InlineShape::image,
+    unsafe::cast<&mut ast::RawHTML>(node).is_some() => InlineShape::raw_html,
+    unsafe::cast<&mut extast::TaskCheckBox>(node).is_some() => InlineShape::task_check_box,
+    _ => InlineShape::other,
+  }
+}
+
+// The GitHub alert markers, by their lowercased kind.
+private fn alert_kind(name: Str) AlertKind {
+  match name {
+    "note" => AlertKind::note,
+    "tip" => AlertKind::tip,
+    "important" => AlertKind::important,
+    "warning" => AlertKind::warning,
+    "caution" => AlertKind::caution,
+    _ => AlertKind::none,
+  }
+}
+
+// The alert a quote opens with: its first block is a paragraph whose first
+// line is `[!KIND]`, optionally followed by a title.
+private struct Alert {
+  kind: AlertKind,
+  title: Str,
+  // Where the marker line's text ends.
+  line_stop: Int,
+}
+
+private fn no_alert() Alert {
+  Alert{
+    kind: AlertKind::none,
+    title: "",
+    line_stop: 0,
+  }
+}
+
+impl Walker {
+  // Reads node's child blocks inside containers, in the list group
+  // list_group.
+  fn mut container(node: ast::Node, containers: [Container], list_group: Int) {
+    mut child = node.FirstChild()
+    while (not unsafe::is_nil(child)) and not self.exceeded {
+      self.block(child, containers, list_group)
+      child = child.NextSibling()
+    }
+  }
+
+  private fn mut consume_structural_nodes(count: Int) Bool {
+    self.structural_nodes = self.structural_nodes + count
+    if self.structural_nodes > self.budget.structural_nodes {
+      self.exceeded = true
+    }
+    not self.exceeded
+  }
+
+  private fn mut block(node: ast::Node, containers: [Container], list_group: Int) {
+    if (not self.exceeded) and self.consume_structural_nodes(1) {
+      // Each block's first line; end_lines finds the last.
+      let start = self.start_line(node)
+      match block_shape(node) {
+        BlockShape::heading => {
+          mut shown = block(BlockKind::heading)
+          shown.heading_level = match unsafe::cast<&mut ast::Heading>(node) {
+            heading => heading.Level,
+            _ => 0,
+          }
+          shown.containers = cloned(containers)
+          shown.runs = self.inlines(node)
+          shown.start_line = start
+          self.emit(shown)
+        },
+        BlockShape::paragraph => {
+          let kind = match has_kind(containers, ContainerKind::quote) {
+            true => BlockKind::quote,
+            false => BlockKind::paragraph,
+          }
+          mut shown = block(kind)
+          shown.containers = cloned(containers)
+          shown.runs = self.inlines(node)
+          shown.start_line = start
+          self.emit(shown)
+        },
+        BlockShape::fenced_code => {
+          mut shown = block(BlockKind::code)
+          match unsafe::cast<&mut ast::FencedCodeBlock>(node) {
+            fenced => {
+              shown.language = strings::TrimSpace(Str::from(fenced.Language(self.source)))
+              if not unsafe::is_nil(fenced.Info) {
+                shown.info = decode_info(fenced.Info.Segment.Value(self.source))
+              }
+            },
+            _ => (),
+          }
+          shown.code = self.raw_lines(node)
+          shown.containers = cloned(containers)
+          shown.start_line = start
+          self.emit(shown)
+        },
+        BlockShape::code => {
+          mut shown = block(BlockKind::code)
+          shown.code = self.raw_lines(node)
+          shown.containers = cloned(containers)
+          shown.start_line = start
+          self.emit(shown)
+        },
+        BlockShape::quote => self.quote(node, containers, list_group),
+        BlockShape::list => {
+          match unsafe::cast<&mut ast::List>(node) {
+            list => self.list(list, containers, list_group),
+            _ => (),
+          }
+        },
+        BlockShape::rule => {
+          mut shown = block(BlockKind::rule)
+          shown.containers = cloned(containers)
+          shown.start_line = start
+          self.emit(shown)
+        },
+        BlockShape::table => {
+          match unsafe::cast<&mut extast::Table>(node) {
+            table => self.table(table, containers),
+            _ => (),
+          }
+        },
+        BlockShape::html => {
+          mut html = run(self.raw_lines(node))
+          html.raw_html = true
+          mut shown = block(BlockKind::paragraph)
+          shown.containers = cloned(containers)
+          shown.runs = [html]
+          shown.start_line = start
+          self.emit(shown)
+        },
+        BlockShape::other => {
+          if node.Type() == ast::TypeBlock {
+            self.container(node, containers, list_group)
+          }
+        },
+      }
+    }
+  }
+
+  private fn mut quote(node: ast::Node, containers: [Container], list_group: Int) {
+    self.next_quote_id = self.next_quote_id + 1
+    let alert = match unsafe::cast<&mut ast::Blockquote>(node) {
+      quote => self.alert_marker(quote),
+      _ => no_alert(),
+    }
+    mut quote = container(ContainerKind::quote)
+    quote.quote_id = self.next_quote_id
+    quote.alert = alert.kind
+    quote.alert_title = alert.title
+    let next = with_container(containers, quote)
+    match alert.kind == AlertKind::none {
+      true => self.container(node, next, list_group),
+      false => {
+        let first = node.FirstChild()
+        mut marked = quote
+        marked.alert_header = true
+        let header = with_container(containers, marked)
+        let runs = self.inlines_after(first, alert.line_stop)
+        if not self.exceeded {
+          // The header block is kept even when the marker was all it held.
+          mut shown = block(BlockKind::quote)
+          shown.containers = header
+          shown.runs = runs
+          shown.start_line = self.start_line(first)
+          self.blocks.push(shown)
+          mut child = first.NextSibling()
+          while (not unsafe::is_nil(child)) and not self.exceeded {
+            self.block(child, next, list_group)
+            child = child.NextSibling()
+          }
+        }
+      },
+    }
+  }
+
+  private fn mut list(list: &mut ast::List, containers: [Container], list_group: Int) {
+    self.next_list_id = self.next_list_id + 1
+    let list_id = self.next_list_id
+    let group_id = match list_group == 0 {
+      true => list_id,
+      false => list_group,
+    }
+    let items: &mut [Item] = &mut []
+    mut number = match list.Start == 0 {
+      true => 1,
+      false => list.Start,
+    }
+    mut marker_width = 1
+    mut item = list.FirstChild()
+    while (not unsafe::is_nil(item)) and self.consume_structural_nodes(1) {
+      let ordered = list.IsOrdered()
+      let checked, task = task_state(item)
+      let marker = match ordered {
+        true => MarkerKind::ordered,
+        false => MarkerKind::bullet,
+      }
+      let item_number = match ordered {
+        true => number,
+        false => 0,
+      }
+      if ordered {
+        number = number + 1
+      }
+      mut width = 1
+      if ordered {
+        width = utf8::RuneCountInString(strconv::Itoa(item_number)) + 1
+        if task {
+          width = width + 2
+        }
+      }
+      if width > marker_width {
+        marker_width = width
+      }
+      items.push(
+        Item{
+          node: item,
+          marker: marker,
+          number: item_number,
+          task: task,
+          checked: checked,
+        },
+      )
+      item = item.NextSibling()
+    }
+    if not self.exceeded {
+      for listed in items.* {
+        self.list_item(listed, list, containers, group_id, list_id, marker_width)
+      }
+    }
+  }
+
+  private fn mut list_item(
+    listed: Item,
+    list: &mut ast::List,
+    containers: [Container],
+    group_id: Int,
+    list_id: Int,
+    marker_width: Int,
+  ) {
+    self.next_list_item = self.next_list_item + 1
+    let item_id = self.next_list_item
+    mut layer = container(ContainerKind::list_item)
+    layer.list_group_id = group_id
+    layer.list_id = list_id
+    layer.list_item_id = item_id
+    layer.loose = not list.IsTight
+    layer.marker = listed.marker
+    layer.number = listed.number
+    layer.task = listed.task
+    layer.checked = listed.checked
+    layer.marker_width = marker_width
+    let item_containers = with_container(containers, layer)
+    let start = self.blocks.size()
+    mut child = listed.node.FirstChild()
+    while not unsafe::is_nil(child) {
+      self.block(child, item_containers, group_id)
+      child = child.NextSibling()
+    }
+    if self.blocks.size() == start {
+      mut empty_item = block(BlockKind::paragraph)
+      empty_item.containers = cloned(item_containers)
+      self.blocks.push(empty_item)
+    }
+    // Only the item's first block shows its marker.
+    mut first = true
+    mut index = start
+    while index < self.blocks.size() {
+      match self.blocks.at(index) {
+        shown => {
+          let layers: &mut [Container] = &mut []
+          mut found = false
+          for kept in shown.containers {
+            mut layer_shown = kept
+            if (not found) and kept.kind == ContainerKind::list_item and kept.list_item_id == item_id {
+              found = true
+              match first {
+                true => { first = false },
+                false => {
+                  layer_shown.marker = MarkerKind::none
+                  layer_shown.number = 0
+                  layer_shown.task = false
+                  layer_shown.checked = false
+                },
+              }
+            }
+            layers.push(layer_shown)
+          }
+          mut updated = shown
+          updated.containers = layers.*
+          self.blocks.set(index, updated)
+        },
+        _ => (),
+      }
+      index = index + 1
+    }
+  }
+
+  private fn mut table(table: &mut extast::Table, containers: [Container]) {
+    mut shown = block(BlockKind::table)
+    shown.containers = cloned(containers)
+    shown.start_line = self.start_line(table)
+    let alignments: &mut [Alignment] = &mut []
+    for alignment in table.Alignments {
+      alignments.push(
+        match {
+          alignment == extast::AlignLeft => Alignment::left,
+          alignment == extast::AlignCenter => Alignment::center,
+          alignment == extast::AlignRight => Alignment::right,
+          _ => Alignment::default,
+        },
+      )
+    }
+    shown.alignments = alignments.*
+    let rows: &mut [TableRow] = &mut []
+    mut row = table.FirstChild()
+    while (not unsafe::is_nil(row)) and (not self.exceeded) and self.consume_structural_nodes(1) {
+      let header = unsafe::cast<&mut extast::TableHeader>(row).is_some()
+      let cells: &mut [TableCell] = &mut []
+      mut cell = row.FirstChild()
+      while (not unsafe::is_nil(cell)) and (not self.exceeded) and self.consume_structural_nodes(1) {
+        cells.push(TableCell{runs: self.inlines(cell)})
+        cell = cell.NextSibling()
+      }
+      rows.push(TableRow{header: header, cells: cells.*})
+      row = row.NextSibling()
+    }
+    if not self.exceeded {
+      shown.rows = rows.*
+      self.emit(shown)
+    }
+  }
+
+  // The alert a quote opens with.
+  private fn alert_marker(quote: &mut ast::Blockquote) Alert {
+    match unsafe::cast<&mut ast::Paragraph>(quote.FirstChild()) {
+      paragraph => {
+        let lines = paragraph.Lines()
+        match lines.Len() == 0 {
+          true => no_alert(),
+          false => {
+            let line = &mut lines.At(0)
+            let marker = strings::TrimSpace(Str::from(line.Value(self.source)))
+            let end = strings::IndexByte(marker, Byte::from(93))
+            let kind = match strings::HasPrefix(marker, "[!") and end >= 0 {
+              true => alert_kind(strings::ToLower(marker.slice(2, end).or(""))),
+              false => AlertKind::none,
+            }
+            let rest = marker.slice(end + 1, marker.size()).or("")
+            let separated = rest == "" or strings::HasPrefix(rest, " ") or strings::HasPrefix(rest, "\t")
+            match kind == AlertKind::none or not separated {
+              true => no_alert(),
+              false => {
+                Alert{
+                  kind: kind,
+                  title: strings::TrimSpace(rest),
+                  line_stop: line.Stop,
+                }
+              },
+            }
+          },
+        }
+      },
+      _ => no_alert(),
+    }
+  }
+
+  // A paragraph's runs after its first line, which ends at line_stop: an
+  // alert's body without its marker.
+  private fn mut inlines_after(paragraph: ast::Node, line_stop: Int) [Run] {
+    let runs: &mut [Run] = &mut []
+    mut started = false
+    mut child = paragraph.FirstChild()
+    while (not unsafe::is_nil(child)) and not self.exceeded {
+      match started {
+        true => self.inline_node(child, run(""), runs, 0),
+        false => {
+          match unsafe::cast<&mut ast::Text>(child) {
+            line_end => {
+              if (line_end.SoftLineBreak() or line_end.HardLineBreak()) and line_end.Segment.Start < line_stop {
+                started = true
+              }
+            },
+            _ => (),
+          }
+        },
+      }
+      child = child.NextSibling()
+    }
+    match self.exceeded {
+      true => [],
+      false => coalesce_runs(runs.*),
+    }
+  }
+
+  private fn mut inlines(node: ast::Node) [Run] {
+    let runs: &mut [Run] = &mut []
+    self.inline(node, run(""), runs, 0)
+    match self.exceeded {
+      true => [],
+      false => coalesce_runs(runs.*),
+    }
+  }
+
+  fn mut inline(node: ast::Node, style: Run, runs: &mut [Run], depth: Int) {
+    match depth > max_inline_depth {
+      true => { self.exceeded = true },
+      false => {
+        mut child = node.FirstChild()
+        while (not unsafe::is_nil(child)) and not self.exceeded {
+          self.inline_node(child, style, runs, depth)
+          child = child.NextSibling()
+        }
+      },
+    }
+  }
+
+  // Adds the runs of one inline node in node's children.
+  private fn mut inline_node(child: ast::Node, style: Run, runs: &mut [Run], depth: Int) {
+    self.inline_nodes = self.inline_nodes + 1
+    match self.inline_nodes > self.budget.inline_nodes {
+      true => { self.exceeded = true },
+      false => self.add_inline(child, style, runs, depth),
+    }
+  }
+
+  private fn mut add_inline(child: ast::Node, style: Run, runs: &mut [Run], depth: Int) {
+    match inline_shape(child) {
+      InlineShape::text => {
+        match unsafe::cast<&mut ast::Text>(child) {
+          text_node => {
+            mut shown = style
+            shown.text = Str::from(text_node.Segment.Value(self.source))
+            push_run(runs, shown)
+            if text_node.HardLineBreak() or text_node.SoftLineBreak() {
+              mut line_break = style
+              line_break.text = "\n"
+              push_run(runs, line_break)
+            }
+          },
+          _ => (),
+        }
+      },
+      InlineShape::string => {
+        match unsafe::cast<&mut ast::String>(child) {
+          string => {
+            mut shown = style
+            shown.text = Str::from(string.Value)
+            push_run(runs, shown)
+          },
+          _ => (),
+        }
+      },
+      InlineShape::code_span => {
+        mut shown = style
+        shown.code = true
+        shown.text = self.code_span_text(child)
+        push_run(runs, shown)
+      },
+      InlineShape::emphasis => {
+        mut next = style
+        match unsafe::cast<&mut ast::Emphasis>(child) {
+          emphasis => {
+            match emphasis.Level >= 2 {
+              true => { next.bold = true },
+              false => { next.italic = true },
+            }
+          },
+          _ => (),
+        }
+        self.inline(child, next, runs, depth + 1)
+      },
+      InlineShape::strikethrough => {
+        mut next = style
+        next.strikethrough = true
+        self.inline(child, next, runs, depth + 1)
+      },
+      InlineShape::link => {
+        mut next = style
+        match unsafe::cast<&mut ast::Link>(child) {
+          link => { next.link = Str::from(markdownast::LinkDestination(link)) },
+          _ => (),
+        }
+        let start = runs.size()
+        self.inline(child, next, runs, depth + 1)
+        if runs.size() == start {
+          mut bare = run("")
+          bare.link = next.link
+          runs.push(bare)
+        }
+      },
+      InlineShape::auto_link => {
+        match unsafe::cast<&mut ast::AutoLink>(child) {
+          link => {
+            mut target = Str::from(link.URL(self.source))
+            if link.AutoLinkType == ast::AutoLinkEmail and not strings::HasPrefix(strings::ToLower(target), "mailto:") {
+              target = "mailto:" + target
+            }
+            mut shown = style
+            shown.text = Str::from(link.Label(self.source))
+            shown.link = target
+            push_run(runs, shown)
+          },
+          _ => (),
+        }
+      },
+      InlineShape::image => {
+        mut next = style
+        match unsafe::cast<&mut ast::Image>(child) {
+          image => { next.link = Str::from(markdownast::ImageDestination(image)) },
+          _ => (),
+        }
+        next.image = true
+        let start = runs.size()
+        self.inline(child, next, runs, depth + 1)
+        if runs.size() == start {
+          mut bare = run("")
+          bare.link = next.link
+          bare.image = true
+          runs.push(bare)
+        }
+      },
+      InlineShape::raw_html => {
+        match unsafe::cast<&mut ast::RawHTML>(child) {
+          raw => {
+            mut shown = style
+            shown.text = Str::from(raw.Segments.Value(self.source))
+            shown.raw_html = true
+            push_run(runs, shown)
+          },
+          _ => (),
+        }
+      },
+      // The block-level list marker carries task state.
+      InlineShape::task_check_box => (),
+      InlineShape::other => self.inline(child, style, runs, depth + 1),
+    }
+  }
+
+  // The 1-based line holding byte offset.
+  private fn line_at(offset: Int) Int {
+    mut low = 0
+    mut high = self.line_starts.size()
+    while low < high {
+      let middle = low + (high - low) / 2
+      match self.line_starts.at(middle).or(0) > offset {
+        true => { high = middle },
+        false => { low = middle + 1 },
+      }
+    }
+    low
+  }
+
+  // The 1-based source line a block starts on: where Goldmark opened it,
+  // such as a code block's opening fence, or its first line of text. It is
+  // 0 when lines aren't recorded or the block has none.
+  private fn start_line(node: ast::Node) Int {
+    match self.line_starts.size() == 0 {
+      true => 0,
+      false => {
+        let first = match unsafe::cast<&mut extast::Table>(node) {
+          // A table takes the position of the paragraph it was made from,
+          // which may begin with lines that stay a paragraph; its rows and
+          // cells have their own.
+          table => {
+            mut earliest = -1
+            mut row = table.FirstChild()
+            while not unsafe::is_nil(row) {
+              earliest = earlier(earliest, row.Pos())
+              mut cell = row.FirstChild()
+              while not unsafe::is_nil(cell) {
+                earliest = earlier(earliest, cell.Pos())
+                cell = cell.NextSibling()
+              }
+              row = row.NextSibling()
+            }
+            earliest
+          },
+          _ => {
+            let lines = node.Lines()
+            let opened = earlier(-1, node.Pos())
+            match unsafe::is_nil(lines) {
+              true => opened,
+              false => {
+                match lines.Len() > 0 {
+                  true => earlier(opened, lines.At(0).Start),
+                  false => opened,
+                }
+              },
+            }
+          },
+        }
+        match first < 0 {
+          true => 0,
+          false => self.line_at(first),
+        }
+      },
+    }
+  }
+
+  // Sets each block's last line: the line before the next block with lines
+  // starts, or the source's last line, less the blank lines and bare
+  // container markers before it. A block thus takes in what shows as part
+  // of it, such as closing fences, setext underlines, and HTML closers.
+  fn mut end_lines() {
+    mut limit = self.line_starts.size()
+    mut index = self.blocks.size() - 1
+    while index >= 0 {
+      match self.blocks.at(index) {
+        shown => {
+          if shown.start_line != 0 {
+            mut end = match limit > shown.start_line {
+              true => limit,
+              false => shown.start_line,
+            }
+            while end > shown.start_line and blank_line(self.line_text(end)) {
+              end = end - 1
+            }
+            mut updated = shown
+            updated.end_line = end
+            self.blocks.set(index, updated)
+            limit = shown.start_line - 1
+          }
+        },
+        _ => (),
+      }
+      index = index - 1
+    }
+  }
+
+  // The 1-based line number's text without its line ending.
+  private fn line_text(number: Int) Str {
+    let start = self.line_starts.at(number - 1).or(0)
+    let end = match number < self.line_starts.size() {
+      true => self.line_starts.at(number).or(self.source.size()),
+      false => self.source.size(),
+    }
+    let line = self.text.slice(start, end).or("")
+    strings::TrimRight(line, "\r\n")
+  }
+
+  private fn raw_lines(node: ast::Node) Str {
+    let builder = &mut strings::Builder{}
+    let lines = node.Lines()
+    mut index = 0
+    while index < lines.Len() {
+      let segment = &mut lines.At(index)
+      let _ = builder.Write(segment.Value(self.source))
+      index = index + 1
+    }
+    let content = strings::ReplaceAll(
+      strings::ReplaceAll(builder.String(), "\r\n", "\n"),
+      "\r",
+      "\n",
+    )
+    strings::TrimSuffix(content, "\n")
+  }
+
+  private fn mut emit(shown: Block) {
+    let kept = shown.kind == BlockKind::rule or shown.kind == BlockKind::code or shown.kind == BlockKind::table or shown.runs.size() > 0
+    if kept {
+      self.blocks.push(shown)
+    }
+  }
+
+  private fn mut code_span_text(span: ast::Node) Str {
+    let builder = &mut strings::Builder{}
+    mut child = span.FirstChild()
+    while (not unsafe::is_nil(child)) and not self.exceeded {
+      self.inline_nodes = self.inline_nodes + 1
+      match self.inline_nodes > self.budget.inline_nodes {
+        true => { self.exceeded = true },
+        false => {
+          match unsafe::cast<&mut ast::Text>(child) {
+            text_node => {
+              let value = Str::from(text_node.Segment.Value(self.source))
+              let _ = match strings::HasSuffix(value, "\n") {
+                true => builder.WriteString(strings::TrimSuffix(value, "\n") + " "),
+                false => builder.WriteString(value),
+              }
+            },
+            _ => (),
+          }
+        },
+      }
+      child = child.NextSibling()
+    }
+    match self.exceeded {
+      true => "",
+      false => builder.String(),
+    }
+  }
+}
+
+// The earlier of a known offset, or -1, and offset, when offset is one.
+private fn earlier(known: Int, offset: Int) Int {
+  match offset >= 0 and (known < 0 or offset < known) {
+    true => offset,
+    false => known,
+  }
+}
+
+// Whether item's first block opens with a task check box, and whether it is
+// checked: (checked, task).
+private fn task_state(item: ast::Node) (Bool, Bool) {
+  let first = item.FirstChild()
+  mut checked = false
+  mut task = false
+  if not unsafe::is_nil(first) {
+    mut child = first.FirstChild()
+    while (not task) and not unsafe::is_nil(child) {
+      match unsafe::cast<&mut extast::TaskCheckBox>(child) {
+        checkbox => {
+          checked = checkbox.IsChecked
+          task = true
+        },
+        _ => (),
+      }
+      child = child.NextSibling()
+    }
+  }
+  (checked, task)
+}
+
+// The byte offset each line of source starts at.
+private fn line_starts(source: Str) [Int] {
+  let starts: &mut [Int] = &mut [0]
+  mut offset = 0
+  mut searching = true
+  while searching {
+    let next = strings::IndexByte(source.slice(offset, source.size()).or(""), Byte::from(10))
+    match next < 0 {
+      true => { searching = false },
+      false => {
+        offset = offset + next + 1
+        if offset < source.size() {
+          starts.push(offset)
+        }
+      },
+    }
+  }
+  starts.*
+}
+
+// Whether line shows nothing of its own: it is empty once the quote and
+// list markers opening it are removed.
+private fn blank_line(line: Str) Bool {
+  let text = strings::TrimSpace(without_container_markers(line))
+  let digits = strings::TrimLeft(text, "0123456789")
+  text == "" or text == "-" or text == "+" or text == "*" or digits.size() < text.size() and (digits == "." or digits == ")")
+}
+
+// The byte of text at index as a one-byte string, or "" past its end.
+private fn at(text: Str, index: Int) Str {
+  text.slice(index, index + 1).or("")
+}
+
+// line without the indentation, quote markers, and list markers that open
+// it.
+private fn without_container_markers(line: Str) Str {
+  mut text = line
+  mut stripping = true
+  while stripping {
+    text = strings::TrimLeft(text, " \t")
+    let digits = strings::TrimLeft(text, "0123456789")
+    let first = at(text, 0)
+    let second = at(text, 1)
+    match {
+      first == ">" => { text = text.slice(1, text.size()).or("") },
+      text.size() > 1 and (first == "-" or first == "+" or first == "*") and (second == " " or second == "\t") => {
+        text = text.slice(2, text.size()).or("")
+      },
+      digits.size() < text.size() and digits.size() > 1 and (at(digits, 0) == "." or at(digits, 0) == ")") and (at(digits, 1) == " " or at(digits, 1) == "\t") => {
+        text = digits.slice(2, digits.size()).or("")
+      },
+      _ => { stripping = false },
+    }
+  }
+  text
+}
+
+private fn push_run(runs: &mut [Run], shown: Run) {
+  if shown.text != "" {
+    runs.push(shown)
+  }
+}
+
+// runs with neighbors of the same style joined, and runs that show nothing
+// dropped.
+private fn coalesce_runs(runs: [Run]) [Run] {
+  let result: &mut [Run] = &mut []
+  mut start = 0
+  while start < runs.size() {
+    let first = runs.at(start).or(run(""))
+    let text = &mut strings::Builder{}
+    let _ = text.WriteString(first.text)
+    mut end = start + 1
+    mut same = true
+    while same and end < runs.size() {
+      let next = runs.at(end).or(run(""))
+      match same_run_style(first, next) {
+        true => {
+          let _ = text.WriteString(next.text)
+          end = end + 1
+        },
+        false => { same = false },
+      }
+    }
+    mut joined = first
+    joined.text = text.String()
+    if joined.text != "" or joined.link != "" or joined.image {
+      result.push(joined)
+    }
+    start = end
+  }
+  result.*
+}
+
+private fn same_run_style(left: Run, right: Run) Bool {
+  left.bold == right.bold and left.italic == right.italic and left.code == right.code and left.strikethrough == right.strikethrough and left.link == right.link and left.image == right.image and left.raw_html == right.raw_html
+}
+
+private fn plain_text_document(source: Str) Document {
+  mut shown = block(BlockKind::paragraph)
+  shown.runs = [run(source)]
+  Document{blocks: [shown], plain_text_fallback: true}
+}
+
+private fn exceeds_complexity_budget(source: Str, limits: Budget) Bool {
+  match source.size() > limits.source_bytes {
+    true => true,
+    false => {
+      mut lines = 0
+      mut layers = 0
+      mut exceeded = false
+      mut start = 0
+      mut reading = source.size() > 0
+      while reading and not exceeded {
+        let rest = source.slice(start, source.size()).or("")
+        let found = strings::IndexByte(rest, Byte::from(10))
+        let end = match found < 0 {
+          true => source.size(),
+          false => start + found,
+        }
+        lines = lines + 1
+        let depth = container_prefix_depth(source.slice(start, end).or(""))
+        layers = layers + depth
+        exceeded = lines > limits.lines or depth > max_container_depth or layers > limits.container_layers
+        start = end + 1
+        reading = start < source.size()
+      }
+      exceeded
+    },
+  }
+}
+
+private fn is_digit(character: Str) Bool {
+  character != "" and strings::Contains("0123456789", character)
+}
+
+// How many containers line's prefix opens, counting deep indentation as
+// more: up to just past max_container_depth.
+private fn container_prefix_depth(line: Str) Int {
+  mut depth = 0
+  mut offset = 0
+  mut reading = true
+  while reading and offset < line.size() {
+    mut spaces = 0
+    while offset < line.size() and (at(line, offset) == " " or at(line, offset) == "\t") {
+      let width = match at(line, offset) == "\t" {
+        true => 4,
+        false => 1,
+      }
+      spaces = spaces + width
+      offset = offset + 1
+    }
+    match offset >= line.size() {
+      true => { reading = false },
+      false => {
+        let character = at(line, offset)
+        let next = at(line, offset + 1)
+        mut consumed = 0
+        match {
+          character == ">" => { consumed = 1 },
+          character == "-" or character == "+" or character == "*" => {
+            if next == " " or next == "\t" {
+              consumed = 1
+            }
+          },
+          _ => {
+            mut end = offset
+            while end < line.size() and end - offset < 10 and is_digit(at(line, end)) {
+              end = end + 1
+            }
+            let closer = at(line, end)
+            let after = at(line, end + 1)
+            if end > offset and (closer == "." or closer == ")") and (after == " " or after == "\t") {
+              consumed = end - offset + 1
+            }
+          },
+        }
+        match consumed == 0 {
+          true => { reading = false },
+          false => {
+            depth = depth + spaces / 2 + 1
+            match depth > max_container_depth {
+              true => { reading = false },
+              false => { offset = offset + consumed },
+            }
+          },
+        }
+      },
+    }
+  }
+  depth
+}
+
+// A fence's info string as CommonMark reads it: entity and numeric
+// references resolved, then backslash escapes removed, then trimmed. The
+// macOS client's parser (cmark) reads it the same way, so both clients see
+// the same figure attributes.
+private fn decode_info(raw: [Byte]) Str {
+  let decoded = util::ResolveEntityNames(util::ResolveNumericReferences(raw))
+  strings::TrimSpace(Str::from(util::UnescapePunctuations(decoded)))
+}
+
+// node as a Goldmark node of any kind.
+private fn node_of(node: ast::Node) ast::Node {
+  node
+}
+
+// Goldmark's own parser stops nesting before this budget does, so the
+// budget is checked against a hand-built tree.
+test fn the_inline_depth_budget_is_enforced() Void!Str {
+  let root = ast::NewTextBlock()
+  mut parent = node_of(root)
+  mut depth = 0
+  while depth <= max_inline_depth {
+    let emphasis = ast::NewEmphasis(1)
+    parent.AppendChild(parent, emphasis)
+    parent = node_of(emphasis)
+    depth = depth + 1
+  }
+  parent.AppendChild(parent, ast::NewString("x".bytes()))
+  let walker = &mut Walker{
+    source: [],
+    text: "",
+    budget: message_budget(),
+    line_starts: [],
+    blocks: [],
+    next_quote_id: 0,
+    next_list_id: 0,
+    next_list_item: 0,
+    inline_nodes: 0,
+    structural_nodes: 0,
+    exceeded: false,
+  }
+  let runs: &mut [Run] = &mut []
+  walker.inline(root, run(""), runs, 0)
+  testing::assert(walker.exceeded, "the inline depth budget was not enforced")
+}

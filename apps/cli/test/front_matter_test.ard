@@ -1,0 +1,156 @@
+use ard/testing
+
+use kit/tui/markdown/front_matter
+use kit/tui/markdown/parser
+use go:os
+use go:path/filepath
+use go:sort
+use go:strings
+
+// Reading the YAML front matter a Markdown file opens with. The shared
+// fixtures in testdata/markdown-front-matter hold this reader and the Apple
+// clients' reader in KitTranscript to the same records: each `.md` file
+// and, in the matching `.txt`, what parse_file reads as its front matter
+// and where the document after it starts. Set
+// KIT_UPDATE_FRONT_MATTER_FIXTURES=1 to write what this reader makes.
+
+let fixtures = "../../testdata/markdown-front-matter"
+
+private fn property_kind(kind: front_matter::PropertyKind) Str {
+  match kind {
+    front_matter::PropertyKind::text => "text",
+    front_matter::PropertyKind::list => "list",
+    front_matter::PropertyKind::raw => "raw",
+  }
+}
+
+private fn block_kind(kind: parser::BlockKind) Str {
+  match kind {
+    parser::BlockKind::paragraph => "paragraph",
+    parser::BlockKind::heading => "heading",
+    parser::BlockKind::code => "code",
+    parser::BlockKind::quote => "quote",
+    parser::BlockKind::rule => "rule",
+    parser::BlockKind::table => "table",
+    parser::BlockKind::front_matter => "front matter",
+  }
+}
+
+// What parse_file shows of source's front matter: `none`, `empty lines
+// 1-N`, `source lines 1-N`, or `properties lines 1-N` and each property as
+// `key <name> <text|list|raw>` with its value's lines, or a list's items,
+// after `| `; then the kind and lines of each block after it, so a fixture
+// shows the document keeps its line numbers.
+private fn record(source: Str) Str {
+  let out = &mut strings::Builder{}
+  let matter = front_matter::read(source)
+  let blocks = parser::parse_file(source).blocks
+  let lines = "lines 1-{matter.end_line}"
+  let first = blocks.at(0).or(parser::block(parser::BlockKind::paragraph))
+  mut skip = 0
+  mut problem = ""
+  match matter.kind {
+    front_matter::Kind::none => {
+      let _ = out.WriteString("none\n")
+    },
+    front_matter::Kind::empty => {
+      let _ = out.WriteString("empty {lines}\n")
+    },
+    front_matter::Kind::source => {
+      match first.kind == parser::BlockKind::code and first.language == "yaml" and first.code == matter.source and first.start_line == 1 and first.end_line == matter.end_line {
+        false => { problem = "front matter source isn't the first block\n" },
+        true => {
+          let _ = out.WriteString("source {lines}\n")
+          skip = 1
+        },
+      }
+    },
+    front_matter::Kind::properties => {
+      match first.kind == parser::BlockKind::front_matter and first.start_line == 1 and first.end_line == matter.end_line {
+        false => { problem = "front matter isn't the first block\n" },
+        true => {
+          let _ = out.WriteString("properties {lines}\n")
+          for property in first.properties {
+            let _ = out.WriteString("key {property.key} {property_kind(property.kind)}\n")
+            let values = match property.kind == front_matter::PropertyKind::list {
+              true => property.values,
+              false => strings::Split(property.values.at(0).or(""), "\n"),
+            }
+            for value in values {
+              let _ = out.WriteString(strings::TrimRight("| " + value, " ") + "\n")
+            }
+          }
+          skip = 1
+        },
+      }
+    },
+  }
+  match problem == "" {
+    false => problem,
+    true => {
+      for shown, index in blocks {
+        if index >= skip {
+          let _ = out.WriteString(
+            "block {block_kind(shown.kind)} lines {shown.start_line}-{shown.end_line}\n",
+          )
+        }
+      }
+      out.String()
+    },
+  }
+}
+
+test fn fixtures_read_as_their_records() Void!Str {
+  let update = os::Getenv("KIT_UPDATE_FRONT_MATTER_FIXTURES") == "1"
+  let sources = try filepath::Glob(filepath::Join(fixtures, "*.md")) -> failure { Result::err("{failure}") }
+  try testing::assert(sources.size() > 0, "no fixtures in {fixtures}")
+  sort::Strings(sources)
+  let failures: &mut [Str] = &mut []
+  for path in sources {
+    let source = try os::ReadFile(path) -> failure { Result::err("{path}: {failure}") }
+    let got = record(Str::from(source))
+    let want = strings::TrimSuffix(path, ".md") + ".txt"
+    match update {
+      true => try os::WriteFile(want, got.bytes(), 420) -> failure { Result::err("{want}: {failure}") },
+      false => {
+        let expected = try os::ReadFile(want) -> failure { Result::err("{want}: {failure}") }
+        if got != Str::from(expected) {
+          failures.push("{filepath::Base(path)}: got\n{got}want\n{Str::from(expected)}")
+        }
+      },
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+// Front matter past the reader's bounds shows as its source.
+test fn long_front_matter_shows_its_source() Void!Str {
+  let lines: &mut [Str] = &mut ["---"]
+  mut index = 0
+  while index <= 200 {
+    lines.push("key{index}: value")
+    index = index + 1
+  }
+  lines.push("---")
+  lines.push("Body.")
+  let matter = front_matter::read(strings::Join(lines.*, "\n"))
+  testing::assert(
+    matter.kind == front_matter::Kind::source and matter.end_line == 203,
+    "front matter through line {matter.end_line}",
+  )
+}
+
+test fn blanking_front_matter_keeps_the_line_count() Void!Str {
+  let byte_order_mark = Str::from([Byte::from(239), Byte::from(187), Byte::from(191)])
+  let cases: [(Str, Int, Str)] = [
+    ("---\na: b\n---\nBody.\n", 3, "\n\n\nBody.\n"),
+    ("---\na: b\n---", 3, "\n\n"),
+    (byte_order_mark + "---\r\na: b\r\n---\r\n", 3, "\n\n\n"),
+  ]
+  for case in cases {
+    let source, end, want = case
+    let got = front_matter::blank(source, end)
+    try testing::assert(got == want, "blank({source}, {end}) = {got.size()} bytes, want {want.size()}")
+  }
+  Result::ok(())
+}

@@ -1,0 +1,622 @@
+use ard/testing
+
+use kit/tui/markdown/parser
+use go:strings
+
+// Parsing Markdown into renderer-neutral semantic blocks.
+
+// U+202E, which reorders the text after it.
+let right_to_left_override = Str::from([Byte::from(226), Byte::from(128), Byte::from(174)])
+
+private fn joined_text(runs: [parser::Run]) Str {
+  let parts: &mut [Str] = &mut []
+  for shown in runs {
+    parts.push(shown.text)
+  }
+  strings::Join(parts.*, "")
+}
+
+// A run's text and every style it has.
+private fn describe_run(shown: parser::Run) Str {
+  let parts: &mut [Str] = &mut [shown.text]
+  if shown.bold {
+    parts.push("bold")
+  }
+  if shown.italic {
+    parts.push("italic")
+  }
+  if shown.code {
+    parts.push("code")
+  }
+  if shown.strikethrough {
+    parts.push("strikethrough")
+  }
+  if shown.link != "" {
+    parts.push("link " + shown.link)
+  }
+  if shown.image {
+    parts.push("image")
+  }
+  if shown.raw_html {
+    parts.push("raw html")
+  }
+  strings::Join(parts.*, " | ")
+}
+
+private fn describe_runs(runs: [parser::Run]) Str {
+  let parts: &mut [Str] = &mut []
+  for shown in runs {
+    parts.push("[" + describe_run(shown) + "]")
+  }
+  strings::Join(parts.*, " ")
+}
+
+private fn has_run(runs: [parser::Run], expected: parser::Run) Bool {
+  mut found = false
+  for shown in runs {
+    if describe_run(shown) == describe_run(expected) {
+      found = true
+    }
+  }
+  found
+}
+
+private fn styled(text: Str, change: fn(&mut parser::Run)) parser::Run {
+  mut shown = parser::run(text)
+  change(&mut shown)
+  shown
+}
+
+private fn has_linked_text(runs: [parser::Run], text: Str, link: Str) Bool {
+  mut found = false
+  for shown in runs {
+    if shown.text == text and shown.link == link {
+      found = true
+    }
+  }
+  found
+}
+
+private fn count_containers(shown: parser::Block, kind: parser::ContainerKind) Int {
+  mut count = 0
+  for layer in shown.containers {
+    if layer.kind == kind {
+      count = count + 1
+    }
+  }
+  count
+}
+
+private fn container_kinds(shown: parser::Block) Str {
+  let kinds: &mut [Str] = &mut []
+  for layer in shown.containers {
+    kinds.push(
+      match layer.kind {
+        parser::ContainerKind::quote => "quote",
+        parser::ContainerKind::list_item => "item",
+      },
+    )
+  }
+  strings::Join(kinds.*, " ")
+}
+
+private fn list_containers(shown: parser::Block) [parser::Container] {
+  let result: &mut [parser::Container] = &mut []
+  for layer in shown.containers {
+    if layer.kind == parser::ContainerKind::list_item {
+      result.push(layer)
+    }
+  }
+  result.*
+}
+
+private fn last_list_container(shown: parser::Block) parser::Container {
+  let layers = list_containers(shown)
+  layers.at(layers.size() - 1).or(parser::container(parser::ContainerKind::quote))
+}
+
+private fn block_at(document: parser::Document, index: Int) parser::Block {
+  document.blocks.at(index).or(parser::block(parser::BlockKind::paragraph))
+}
+
+private fn first_text(document: parser::Document) Str {
+  joined_text(block_at(document, 0).runs)
+}
+
+test fn visible_text_shows_what_a_run_shows() Void!Str {
+  let cases: [(parser::Run, Str)] = [
+    (
+      styled("docs", fn(shown: &mut parser::Run) {
+        shown.link = "https://example.com"
+      }),
+      "docs",
+    ),
+    (
+      styled("", fn(shown: &mut parser::Run) {
+        shown.link = "https://example.com"
+      }),
+      "https://example.com",
+    ),
+    (
+      styled("", fn(shown: &mut parser::Run) {
+        shown.image = true
+      }),
+      "image",
+    ),
+    (
+      styled("diagram", fn(shown: &mut parser::Run) {
+        shown.image = true
+      }),
+      "image: diagram",
+    ),
+    (
+      styled("", fn(shown: &mut parser::Run) {
+        shown.link = "https://example.com/\nunsafe"
+      }),
+      "https://example.com/�unsafe",
+    ),
+    (
+      styled("", fn(shown: &mut parser::Run) {
+        shown.link = "https://example.com/" + right_to_left_override + "unsafe"
+      }),
+      "https://example.com/�unsafe",
+    ),
+  ]
+  for case in cases {
+    let shown, want = case
+    let got = parser::visible_text(shown)
+    try testing::assert(got == want, "visible_text({shown.text}, {shown.link}) = {got}, want {want}")
+  }
+  Result::ok(())
+}
+
+test fn parse_reads_rich_commonmark_and_gfm_blocks() Void!Str {
+  let source = "# Heading\n\nParagraph with **bold**, *italic*, ~~gone~~, and `code`.\n\n> quoted [docs](https://example.com/docs)\n\n- first\n- [x] done\n  1. nested\n\n---\n\n```go title=sample\nfmt.Println(\"hello\")\n```\n\n| Name | Value |\n| :--- | ---: |\n| one | 1 |"
+  let document = parser::parse(source)
+  try testing::assert(document.blocks.size() == 9, "block count = {document.blocks.size()}, want 9")
+  let heading = block_at(document, 0)
+  try testing::assert(
+    heading.kind == parser::BlockKind::heading and heading.heading_level == 1 and joined_text(heading.runs) == "Heading",
+    "heading = {joined_text(heading.runs)} level {heading.heading_level}",
+  )
+  let paragraph = block_at(document, 1)
+  try testing::assert(
+    paragraph.kind == parser::BlockKind::paragraph and has_run(
+      paragraph.runs,
+      styled("bold", fn(shown: &mut parser::Run) {
+        shown.bold = true
+      }),
+    ) and has_run(
+      paragraph.runs,
+      styled("italic", fn(shown: &mut parser::Run) {
+        shown.italic = true
+      }),
+    ) and has_run(
+      paragraph.runs,
+      styled("gone", fn(shown: &mut parser::Run) {
+        shown.strikethrough = true
+      }),
+    ) and has_run(
+      paragraph.runs,
+      styled("code", fn(shown: &mut parser::Run) {
+        shown.code = true
+      }),
+    ),
+    "paragraph runs = {describe_runs(paragraph.runs)}",
+  )
+  let quote = block_at(document, 2)
+  try testing::assert(
+    quote.kind == parser::BlockKind::quote and count_containers(quote, parser::ContainerKind::quote) == 1 and has_linked_text(quote.runs, "docs", "https://example.com/docs"),
+    "quote = {describe_runs(quote.runs)}",
+  )
+  let first = block_at(document, 3)
+  let first_marker = last_list_container(first)
+  try testing::assert(
+    first.kind == parser::BlockKind::paragraph and first_marker.list_item_id != 0 and first_marker.marker == parser::MarkerKind::bullet,
+    "first list item = {describe_runs(first.runs)}",
+  )
+  let task = block_at(document, 4)
+  let task_marker = last_list_container(task)
+  try testing::assert(
+    task_marker.marker == parser::MarkerKind::bullet and task_marker.task and task_marker.checked and joined_text(task.runs) == "done",
+    "task item = {describe_runs(task.runs)}",
+  )
+  let nested = list_containers(block_at(document, 5))
+  let nested_marker = nested.at(1).or(parser::container(parser::ContainerKind::quote))
+  try testing::assert(
+    nested.size() == 2 and nested_marker.marker == parser::MarkerKind::ordered and nested_marker.number == 1,
+    "nested ordered item has {nested.size()} list layers",
+  )
+  try testing::assert(block_at(document, 6).kind == parser::BlockKind::rule, "rule")
+  let code = block_at(document, 7)
+  try testing::assert(
+    code.kind == parser::BlockKind::code and code.language == "go" and code.code == "fmt.Println(\"hello\")",
+    "code = {code.language}: {code.code}",
+  )
+  let table = block_at(document, 8)
+  let header = table.rows.at(0).or(parser::TableRow{header: false, cells: []})
+  let row = table.rows.at(1).or(parser::TableRow{header: true, cells: []})
+  let cell = row.cells.at(0).or(parser::TableCell{runs: []})
+  let aligned = table.alignments.size() == 2 and table.alignments.at(0).or(parser::Alignment::default) == parser::Alignment::left and table.alignments.at(1).or(parser::Alignment::default) == parser::Alignment::right
+  testing::assert(
+    table.kind == parser::BlockKind::table and table.rows.size() == 2 and header.header and (not row.header) and aligned and joined_text(cell.runs) == "one",
+    "table has {table.rows.size()} rows",
+  )
+}
+
+test fn parse_aligns_multi_digit_ordered_markers() Void!Str {
+  let document = parser::parse("9. nine\n10. ten\n11. eleven")
+  try testing::assert(document.blocks.size() == 3, "blocks = {document.blocks.size()}")
+  for shown, index in document.blocks {
+    let marker = last_list_container(shown)
+    try testing::assert(
+      marker.marker == parser::MarkerKind::ordered and marker.number == 9 + index and marker.marker_width == 3,
+      "item {index}: number {marker.number}, width {marker.marker_width}",
+    )
+  }
+  Result::ok(())
+}
+
+test fn parse_keeps_ordered_container_paths_and_independent_task_state() Void!Str {
+  let document = parser::parse("- > quoted\n- ```go\n  code\n  ```\n- - nested\n\n1. [x] separate")
+  try testing::assert(document.blocks.size() == 4, "blocks = {document.blocks.size()}")
+  let first = block_at(document, 0)
+  try testing::assert(
+    first.kind == parser::BlockKind::quote and container_kinds(first) == "item quote",
+    "list-then-quote path = {container_kinds(first)}",
+  )
+  let code = block_at(document, 1)
+  try testing::assert(
+    code.kind == parser::BlockKind::code and last_list_container(code).marker == parser::MarkerKind::bullet,
+    "code list item",
+  )
+  let nested = list_containers(block_at(document, 2))
+  let outer = nested.at(0).or(parser::container(parser::ContainerKind::quote))
+  let inner = nested.at(1).or(parser::container(parser::ContainerKind::quote))
+  try testing::assert(
+    nested.size() == 2 and outer.marker == parser::MarkerKind::bullet and inner.marker == parser::MarkerKind::bullet and outer.list_group_id == inner.list_group_id,
+    "nested list path",
+  )
+  let separate = last_list_container(block_at(document, 3))
+  testing::assert(
+    separate.marker == parser::MarkerKind::ordered and separate.task and separate.checked and separate.marker_width == 4 and separate.list_group_id != outer.list_group_id,
+    "ordered task: width {separate.marker_width}",
+  )
+}
+
+test fn parse_tells_quote_list_container_order_apart() Void!Str {
+  let list_quote = container_kinds(block_at(parser::parse("- > item"), 0))
+  let quote_list = container_kinds(block_at(parser::parse("> - item"), 0))
+  testing::assert(
+    list_quote == "item quote" and quote_list == "quote item",
+    "container paths = list/quote {list_quote}, quote/list {quote_list}",
+  )
+}
+
+test fn parse_keeps_loose_list_paragraph_boundaries() Void!Str {
+  let document = parser::parse("- first\n\n  second paragraph\n\n- third")
+  try testing::assert(document.blocks.size() == 3, "blocks = {document.blocks.size()}")
+  let first = last_list_container(block_at(document, 0))
+  let continuation = last_list_container(block_at(document, 1))
+  let third = last_list_container(block_at(document, 2))
+  testing::assert(
+    first.loose and continuation.loose and third.loose and first.marker == parser::MarkerKind::bullet and continuation.marker == parser::MarkerKind::none and third.marker == parser::MarkerKind::bullet and first.list_item_id == continuation.list_item_id and third.list_item_id != first.list_item_id,
+    "loose list containers",
+  )
+}
+
+test fn parse_keeps_fenced_code_trailing_lines_and_normalizes_line_endings() Void!Str {
+  let document = parser::parse("```go\r\nx\r\n\r\n\r\n```\r\n")
+  testing::assert(
+    document.blocks.size() == 1 and block_at(document, 0).code == "x\n\n",
+    "code block = {block_at(document, 0).code}",
+  )
+}
+
+test fn parse_keeps_soft_breaks_and_normalizes_code_span_breaks() Void!Str {
+  let document = parser::parse("line one\nline two with `a\nb`")
+  let got = first_text(document)
+  try testing::assert(got == "line one\nline two with a b", "paragraph text = {got}")
+  testing::assert(
+    has_run(
+      block_at(document, 0).runs,
+      styled("a b", fn(shown: &mut parser::Run) {
+        shown.code = true
+      }),
+    ),
+    "code span = {describe_runs(block_at(document, 0).runs)}",
+  )
+}
+
+test fn parse_copies_raw_html_and_image_text() Void!Str {
+  let document = parser::parse(
+    "before <kbd>Enter</kbd> ![diagram](https://example.com/a.png)\n\n<section>raw</section>",
+  )
+  try testing::assert(document.blocks.size() == 2, "blocks = {document.blocks.size()}")
+  let got = first_text(document)
+  try testing::assert(got == "before <kbd>Enter</kbd> diagram", "inline HTML and image text = {got}")
+  let image = styled("diagram", fn(shown: &mut parser::Run) {
+    shown.link = "https://example.com/a.png"
+    shown.image = true
+  })
+  try testing::assert(
+    has_run(block_at(document, 0).runs, image),
+    "image run = {describe_runs(block_at(document, 0).runs)}",
+  )
+  let html = joined_text(block_at(document, 1).runs)
+  testing::assert(html == "<section>raw</section>", "HTML block = {html}")
+}
+
+test fn parse_autolink_keeps_its_literal_destination() Void!Str {
+  let runs = block_at(parser::parse("See https://example.com and <hello@example.com>."), 0).runs
+  testing::assert(
+    has_linked_text(runs, "https://example.com", "https://example.com") and has_linked_text(runs, "hello@example.com", "mailto:hello@example.com"),
+    "autolink runs = {describe_runs(runs)}",
+  )
+}
+
+test fn parse_keeps_destination_only_links_and_images() Void!Str {
+  let document = parser::parse("[](https://example.com) ![](https://example.com/image.png)")
+  let runs = block_at(document, 0).runs
+  try testing::assert(
+    document.blocks.size() == 1 and runs.size() == 3,
+    "destination-only runs = {describe_runs(runs)}",
+  )
+  let link = runs.at(0).or(parser::run("missing"))
+  try testing::assert(
+    link.text == "" and link.link == "https://example.com" and (not link.image),
+    "empty link = {describe_run(link)}",
+  )
+  let image = runs.at(2).or(parser::run("missing"))
+  testing::assert(
+    image.text == "" and image.link == "https://example.com/image.png" and image.image,
+    "empty image = {describe_run(image)}",
+  )
+}
+
+private fn falls_back(document: parser::Document, source: Str) Bool {
+  document.plain_text_fallback and document.blocks.size() == 1 and first_text(document) == source
+}
+
+test fn parse_falls_back_before_pathological_container_nesting() Void!Str {
+  let sources = [
+    strings::Repeat(">", 65) + " deep",
+    strings::Repeat("- ", 65) + "deep",
+    strings::Repeat(strings::Repeat("> ", 64) + "deep\n", 4096 / 64 + 1),
+  ]
+  for source in sources {
+    try testing::assert(falls_back(parser::parse(source), source), "no fallback for {source.size()} bytes")
+  }
+  Result::ok(())
+}
+
+test fn parse_falls_back_before_pathological_table_structure() Void!Str {
+  let columns = 20001
+  let source = strings::Repeat("| ", columns) + "|\n" + strings::Repeat("| --- ", columns) + "|\n"
+  let document = parser::parse(source)
+  testing::assert(
+    falls_back(document, source),
+    "table structural fallback = {document.plain_text_fallback} with {document.blocks.size()} blocks",
+  )
+}
+
+test fn parse_falls_back_before_pathological_inline_complexity() Void!Str {
+  let many_nodes = strings::Repeat("[x](https://e.co) ", 10000 / 2 + 1)
+  let document = parser::parse(many_nodes)
+  testing::assert(
+    falls_back(document, many_nodes),
+    "inline node fallback = {document.plain_text_fallback} with {document.blocks.size()} blocks",
+  )
+}
+
+test fn parse_coalesces_many_text_fragments_once() Void!Str {
+  let source = strings::Repeat("line\n", 9999)
+  let document = parser::parse(source)
+  testing::assert(
+    (not document.plain_text_fallback) and document.blocks.size() == 1 and block_at(document, 0).runs.size() == 1 and first_text(document) == strings::TrimSuffix(source, "\n"),
+    "coalesced line document = fallback {document.plain_text_fallback}, blocks {document.blocks.size()}",
+  )
+}
+
+test fn parse_file_allows_a_whole_file_within_the_preview_bounds() Void!Str {
+  // 5,000 lines and about 1,000,000 bytes: the workspace file preview's
+  // bounds, well past a message's budget.
+  let item = "- [x] **Item** with `code`, a [link](https://e.co), and _emphasis_ to pad it out to two hundred bytes per line of the file.......\n"
+  let source = "# Changelog\n\n" + strings::Repeat(item + strings::Repeat(" ", 200 - item.size()) + "\n", 4998)
+  try testing::assert(
+    parser::parse(source).plain_text_fallback,
+    "a message the size of the file did not fall back",
+  )
+  let document = parser::parse_file(source)
+  try testing::assert(not document.plain_text_fallback, "the file fell back to plain text")
+  let last = block_at(document, 4998).runs.at(0).or(parser::run("missing"))
+  testing::assert(
+    document.blocks.size() == 4999 and block_at(document, 0).kind == parser::BlockKind::heading and last.text == "Item",
+    "file blocks = {document.blocks.size()}",
+  )
+}
+
+test fn parse_file_falls_back_past_its_budget() Void!Str {
+  let sources = [
+    strings::Repeat("x", 1048577),
+    strings::Repeat("line\n", 10001),
+    strings::Repeat(">", 65) + " deep",
+    strings::Repeat("*a* ", 250000 / 2 + 1),
+  ]
+  for source in sources {
+    let document = parser::parse_file(source)
+    try testing::assert(
+      falls_back(document, source),
+      "file fallback = {document.plain_text_fallback} with {document.blocks.size()} blocks",
+    )
+  }
+  Result::ok(())
+}
+
+test fn parse_of_nothing_has_no_blocks() Void!Str {
+  let document = parser::parse("")
+  testing::assert(document.blocks.size() == 0, "empty blocks = {document.blocks.size()}")
+}
+
+private fn lines_of(document: parser::Document) Str {
+  let parts: &mut [Str] = &mut []
+  for shown in document.blocks {
+    parts.push("{shown.start_line}-{shown.end_line}")
+  }
+  strings::Join(parts.*, " ")
+}
+
+test fn parse_file_records_each_blocks_source_lines() Void!Str {
+  let source = strings::Join(
+    [
+      "# Title",
+      "",
+      "Para one",
+      "line two",
+      "",
+      "- a",
+      "- b",
+      "",
+      "```go",
+      "x",
+      "```",
+      "",
+      "| A | B |",
+      "| - | - |",
+      "| 1 | 2 |",
+      "",
+      "> quote",
+      "> more",
+      "",
+      "---",
+      "",
+      "Setext",
+      "===",
+      "",
+      "- # In a list",
+      "---",
+      "",
+      "| Only | Header |",
+      "| --- | --- |",
+    ],
+    "\n",
+  ) + "\n"
+  let want = "1-1 3-4 6-6 7-7 9-11 13-15 17-18 20-20 22-23 25-25 26-26 28-29"
+  let got = lines_of(parser::parse_file(source))
+  testing::assert(got == want, "lines = {got}, want {want}")
+}
+
+test fn parse_file_records_the_source_lines_of_blocks_that_end_past_their_text() Void!Str {
+  let cases: [(Str, Str, Str)] = [
+    ("an HTML block's closing line", "<!--\nnote\n-->\n\nAfter\n", "1-3 5-5"),
+    ("a setext heading starting with #", "#foo\n===\n", "1-2"),
+    ("an empty fenced block", "```\n```\n\nAfter\n", "1-2 4-4"),
+    ("a table ending in empty cells", "| A | B |\n| - | - |\n| 1 | 2 |\n|   |   |\n", "1-4"),
+    ("a paragraph then a table", "Intro\n| A |\n| - |\n| 1 |\n", "1-1 2-4"),
+    ("an unclosed fence in a quote", "> ```\n> code\n\n```\nmore\n```\n", "1-2 4-6"),
+    ("a quote's trailing marker", "> one\n>\n> two\n>\n\nAfter\n", "1-1 3-3 6-6"),
+    ("an empty list item", "- a\n-\n- b\n", "1-1 0-0 3-3"),
+    ("CRLF lines", "# A\r\n\r\nB\r\nC\r\n", "1-1 3-4"),
+  ]
+  for case in cases {
+    let name, source, want = case
+    let got = lines_of(parser::parse_file(source))
+    try testing::assert(got == want, "{name}: lines = {got}, want {want}")
+  }
+  Result::ok(())
+}
+
+test fn parse_keeps_a_fenced_code_blocks_whole_info_string() Void!Str {
+  let document = parser::parse(
+    "```  bars title=\"Routes\"  max=\"100\"  \n- a: 1\n```\n\n~~~stat\n- 1 one\n~~~",
+  )
+  let parts: &mut [Str] = &mut []
+  for shown in document.blocks {
+    parts.push(shown.language + " | " + shown.info)
+  }
+  let got = strings::Join(parts.*, "; ")
+  let want = "bars | bars title=\"Routes\"  max=\"100\"; stat | stat"
+  testing::assert(got == want, "languages and info strings = {got}, want {want}")
+}
+
+test fn parse_decodes_a_fenced_code_blocks_info_string_as_commonmark_does() Void!Str {
+  let cases: [(Str, Str)] = [
+    ("```bars title=\"R&amp;D\"\n- a: 1\n```", "bars title=\"R&D\""),
+    ("```bars title=\"&quot;x&quot;\"\n- a: 1\n```", "bars title=\"\"x\"\""),
+    ("```bars title=\"&#35;1 &#x41;\"\n- a: 1\n```", "bars title=\"#1 A\""),
+    ("```bars title=\"&amp;#35;\"\n- a: 1\n```", "bars title=\"&#35;\""),
+    ("```bars title=\"a\\_b \\q\"\n- a: 1\n```", "bars title=\"a_b \\q\""),
+    ("```bars title=\"&nosuch; & x\"\n- a: 1\n```", "bars title=\"&nosuch; & x\""),
+  ]
+  for case in cases {
+    let source, want = case
+    let document = parser::parse(source)
+    try testing::assert(document.blocks.size() == 1, "{source} has {document.blocks.size()} blocks, want 1")
+    let got = block_at(document, 0).info
+    try testing::assert(got == want, "{source}: info = {got}, want {want}")
+  }
+  Result::ok(())
+}
+
+private fn alert_name(kind: parser::AlertKind) Str {
+  match kind {
+    parser::AlertKind::none => "none",
+    parser::AlertKind::note => "note",
+    parser::AlertKind::tip => "tip",
+    parser::AlertKind::important => "important",
+    parser::AlertKind::warning => "warning",
+    parser::AlertKind::caution => "caution",
+  }
+}
+
+// Each block as a quote shows it: whether it is a quote, its text, and its
+// first container's alert, title, and whether it shows the alert's header.
+private fn shown_alerts(source: Str) Str {
+  let parts: &mut [Str] = &mut []
+  for shown in parser::parse(source).blocks {
+    let layer = shown.containers.at(0).or(parser::container(parser::ContainerKind::list_item))
+    let kind = match shown.kind == parser::BlockKind::quote {
+      true => "quote",
+      false => "other",
+    }
+    parts.push(
+      "{kind} {joined_text(shown.runs)} | {alert_name(layer.alert)} {layer.alert_title} | {layer.alert_header}",
+    )
+  }
+  strings::Join(parts.*, "\n")
+}
+
+test fn parse_reads_github_alerts() Void!Str {
+  let cases: [(Str, Str)] = [
+    ("> [!WARNING]\n> Edit the **source**.", "quote Edit the source. | warning  | true"),
+    (
+      "> [!tip] Bold one row\n>\n> - first\n> - second",
+      "quote  | tip Bold one row | true\nquote first | tip Bold one row | false\nquote second | tip Bold one row | false",
+    ),
+    ("> [!NOTE]", "quote  | note  | true"),
+    ("> [!IMPORTANT]\n> one\n> two", "quote one\ntwo | important  | true"),
+    (
+      "> [!CAUTION]\n> Removing a kind breaks transcripts.",
+      "quote Removing a kind breaks transcripts. | caution  | true",
+    ),
+    ("> [!TODO]\n> not an alert", "quote [!TODO]\nnot an alert | none  | false"),
+    ("> [!NOTE]trailing\n> not an alert", "quote [!NOTE]trailing\nnot an alert | none  | false"),
+    ("> body\n> [!NOTE]", "quote body\n[!NOTE] | none  | false"),
+  ]
+  for case in cases {
+    let source, want = case
+    let got = shown_alerts(source)
+    try testing::assert(got == want, "{source}:\n got {got}\nwant {want}")
+  }
+  Result::ok(())
+}
+
+// A message is parsed as Markdown alone: a leading `---` block stays a rule
+// and a heading, as it always has.
+test fn parse_leaves_front_matter_to_files() Void!Str {
+  let document = parser::parse("---\ntitle: Plan\n---\n\nBody.")
+  testing::assert(
+    document.blocks.size() == 3 and block_at(document, 0).kind == parser::BlockKind::rule and block_at(document, 1).kind == parser::BlockKind::heading and joined_text(block_at(document, 1).runs) == "title: Plan" and block_at(document, 2).kind == parser::BlockKind::paragraph,
+    "blocks = {document.blocks.size()}",
+  )
+}

@@ -30,8 +30,9 @@ struct FigurePresentationTests {
         #expect(block.figure == .failure(KitFigures.NotDrawn("`bars` has no `sort` attribute")))
     }
 
-    /// The terminal client's server decodes the info string the same way
-    /// (`internal/markdown`), so both read the same attributes.
+    /// The terminal client decodes the info string the same way
+    /// (`apps/cli/tui/markdown/parser.ard`), so both read the same
+    /// attributes.
     @Test(arguments: [
         ("```bars title=\"R&amp;D\"\n- a: 1\n```", "bars title=\"R&D\""),
         ("```bars title=\"&quot;x&quot;\"\n- a: 1\n```", "bars title=\"\"x\"\""),

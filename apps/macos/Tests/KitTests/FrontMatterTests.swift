@@ -5,9 +5,10 @@ import Testing
 @testable import Kit
 
 /// The Apple clients read each shared front matter fixture exactly as the
-/// terminal client's reader in `internal/markdown` does. The fixtures'
-/// `.txt` records are written by that reader:
-/// `KIT_UPDATE_FRONT_MATTER_FIXTURES=1 go test ./internal/markdown`.
+/// terminal client's reader in `apps/cli/tui/markdown/front_matter.ard`
+/// does. The fixtures' `.txt` records are written by that reader: from
+/// `apps/cli`, `KIT_UPDATE_FRONT_MATTER_FIXTURES=1 ard test
+/// test/front_matter_test.ard`.
 struct FrontMatterFixtureTests {
     /// `testdata/markdown-front-matter` at the repository root, five levels
     /// above this file.

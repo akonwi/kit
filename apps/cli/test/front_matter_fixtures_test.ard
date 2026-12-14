@@ -16,9 +16,9 @@ use go:strings
 // The shared front matter fixtures in `testdata/markdown-front-matter`: each
 // `.md` file and, in the matching `.tui`, the File tab preview this client
 // draws of it in a narrow pane, with the cells drawn in the muted color
-// marked under each row. The Go reader's records of the same files are in
-// the `.txt` files. Set KIT_UPDATE_FRONT_MATTER_FIXTURES=1 to write what
-// this client draws.
+// marked under each row. The reader's records of the same files are in the
+// `.txt` files (front_matter_test.ard). Set
+// KIT_UPDATE_FRONT_MATTER_FIXTURES=1 to write what this client draws.
 
 let fixtures = "../../testdata/markdown-front-matter"
 
@@ -40,7 +40,7 @@ fn drawn(source: Str) Str {
   let fence_open = markdown::ends_inside_fence(source)
   let blocks = &mut List::new<cui::View>()
   mut index = 0
-  for block in document.Blocks {
+  for block in document.blocks {
     blocks.push(
       markdown::document_block(
         themes,

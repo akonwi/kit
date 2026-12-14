@@ -1,0 +1,699 @@
+use go:strings
+use go:unicode/utf8
+
+// The YAML front matter a Markdown file opens with, read as properties for
+// a File tab's preview. It is a bounded reader of the YAML front matter
+// takes in practice, not a YAML parser. The Apple clients' reader in
+// KitTranscript follows it, checked by testdata/markdown-front-matter.
+
+// The most lines and bytes front matter may hold and still be read as
+// properties. A longer block shows as its source.
+let max_lines = 200
+
+let max_bytes = 65536
+
+// How a front matter property's value shows.
+enum PropertyKind {
+  // A scalar, shown as its text, which may hold line breaks from a literal
+  // block scalar.
+  text,
+  // A list of scalars, shown joined with commas.
+  list,
+  // A nested map or a list of maps, shown as its YAML lines, dedented, in a
+  // monospaced font.
+  raw,
+}
+
+// One top-level key of a Markdown file's front matter and its value.
+struct Property {
+  key: Str,
+  kind: PropertyKind,
+  // The text of a text or raw value, or each item of a list.
+  values: [Str],
+}
+
+// What a file's front matter shows as.
+enum Kind {
+  // A file without front matter.
+  none,
+  // Front matter read as properties.
+  properties,
+  // Front matter with no keys, which shows nothing.
+  empty,
+  // Front matter that isn't a map of keys this reader understands; it
+  // shows as its source in a yaml code block.
+  source,
+}
+
+// The front matter a file opens with: a line of `---` (after an optional
+// byte order mark), up to the next line of `---` or `...`. An unclosed
+// block isn't front matter.
+struct FrontMatter {
+  kind: Kind,
+  // The 1-based line of the closing fence; the block spans lines 1
+  // through end_line.
+  end_line: Int,
+  properties: [Property],
+  // The whole block, fences included, without a byte order mark.
+  source: Str,
+}
+
+private fn none() FrontMatter {
+  FrontMatter{
+    kind: Kind::none,
+    end_line: 0,
+    properties: [],
+    source: "",
+  }
+}
+
+// A UTF-8 byte order mark.
+let byte_order_mark = Str::from([Byte::from(239), Byte::from(187), Byte::from(191)])
+
+// The byte of text at index as a one-byte string, or "" past its end.
+private fn at(text: Str, index: Int) Str {
+  text.slice(index, index + 1).or("")
+}
+
+// text from index on.
+private fn from(text: Str, index: Int) Str {
+  text.slice(index, text.size()).or("")
+}
+
+// lines first through before last.
+private fn lines_between(lines: [Str], first: Int, last: Int) [Str] {
+  let kept: &mut [Str] = &mut []
+  mut index = first
+  while index < last {
+    kept.push(lines.at(index).or(""))
+    index = index + 1
+  }
+  kept.*
+}
+
+// Reads the front matter source opens with: top-level `key: value` pairs
+// whose values are plain or quoted scalars, flow (`[a, b]`) or block
+// (`- a`) lists of scalars, literal (`|`) or folded (`>`) block scalars, or
+// nested maps and lists of maps, which keep their lines. Comments and blank
+// lines are skipped. Anything else makes the block show as its source.
+fn read(source: Str) FrontMatter {
+  let lines: &mut [Str] = &mut []
+  for line in strings::Split(strings::TrimPrefix(source, byte_order_mark), "\n") {
+    lines.push(strings::TrimSuffix(line, "\r"))
+  }
+  let opens = lines.size() >= 2 and fence(lines.at(0).or(""), false)
+  mut end = -1
+  if opens {
+    mut index = 1
+    while end < 0 and index < lines.size() {
+      if fence(lines.at(index).or(""), true) {
+        end = index
+      }
+      index = index + 1
+    }
+  }
+  match end < 0 {
+    true => none(),
+    false => {
+      let matter_source = strings::Join(lines_between(lines.*, 0, end + 1), "\n")
+      let body = lines_between(lines.*, 1, end)
+      mut matter = FrontMatter{
+        kind: Kind::source,
+        end_line: end + 1,
+        properties: [],
+        source: matter_source,
+      }
+      let bounded = body.size() <= max_lines and matter_source.size() <= max_bytes and utf8::ValidString(matter_source)
+      if bounded {
+        match read_properties(body) {
+          properties => {
+            match properties.size() == 0 {
+              true => { matter.kind = Kind::empty },
+              false => {
+                matter.kind = Kind::properties
+                matter.properties = properties
+              },
+            }
+          },
+          _ => (),
+        }
+      }
+      matter
+    },
+  }
+}
+
+// source with the lines of its front matter, which ends on 1-based line
+// end, left empty, so the document after it keeps its line numbers.
+fn blank(source: Str, end: Int) Str {
+  mut offset = 0
+  mut short = false
+  mut line = 0
+  while (not short) and line < end {
+    let next = strings::IndexByte(from(source, offset), Byte::from(10))
+    match next < 0 {
+      true => { short = true },
+      false => { offset = offset + next + 1 },
+    }
+    line = line + 1
+  }
+  match short {
+    true => strings::Repeat("\n", end - 1),
+    false => strings::Repeat("\n", end) + from(source, offset),
+  }
+}
+
+// Whether line opens front matter (`---`) or, with closing, ends it (`---`
+// or `...`), with trailing spaces allowed.
+private fn fence(line: Str, closing: Bool) Bool {
+  let text = strings::TrimRight(line, " \t")
+  text == "---" or closing and text == "..."
+}
+
+// Reads front matter's lines as top-level properties, or none when they
+// aren't a map this reader understands.
+private fn read_properties(lines: [Str]) [Property]? {
+  let properties: &mut [Property] = &mut []
+  mut understood = true
+  mut index = 0
+  while understood and index < lines.size() {
+    let line = lines.at(index).or("")
+    match {
+      skipped_line(line) => { index = index + 1 },
+      indentation(line) > 0 => { understood = false },
+      _ => {
+        match split_key(line) {
+          split => {
+            let key, rest = split
+            // The lines under the key: blank, comments, indented, or block
+            // list items, which may sit at the key's own indentation.
+            mut next = index + 1
+            mut under = true
+            while under and next < lines.size() {
+              let following = lines.at(next).or("")
+              match trim_space(following) != "" and indentation(following) == 0 and (not list_item(following)) {
+                true => { under = false },
+                false => { next = next + 1 },
+              }
+            }
+            match read_value(key, rest, lines_between(lines, index + 1, next)) {
+              property => properties.push(property),
+              _ => { understood = false },
+            }
+            index = next
+          },
+          _ => { understood = false },
+        }
+      },
+    }
+  }
+  match understood {
+    true => Maybe::new(properties.*),
+    false => Maybe::new<[Property]>(),
+  }
+}
+
+private fn property(key: Str, kind: PropertyKind, values: [Str]) Property? {
+  Maybe::new(
+    Property{
+      key: key,
+      kind: kind,
+      values: values,
+    },
+  )
+}
+
+// Reads key's value from the text after its colon and the lines under it.
+private fn read_value(key: Str, rest: Str, lines: [Str]) Property? {
+  let value = without_comment(rest)
+  let under = trim_blank_ends(lines)
+  // A comment line under a scalar isn't part of it; under a block scalar,
+  // it is.
+  let folded = without_comment_lines(under)
+  let first = at(value, 0)
+  match {
+    value == "" => read_nested(key, under),
+    first == "|" or first == ">" => {
+      match block_scalar_header(value) {
+        false => Maybe::new<Property>(),
+        true => property(key, PropertyKind::text, [block_scalar(first == "|", under)]),
+      }
+    },
+    first == "[" => {
+      let text = join_folded(value, folded)
+      match flow_list(text) {
+        items => property(key, PropertyKind::list, items),
+        // A flow list holding maps or lists keeps its YAML.
+        _ => {
+          match strings::HasSuffix(text, "]") {
+            true => property(key, PropertyKind::raw, [text]),
+            false => Maybe::new<Property>(),
+          }
+        },
+      }
+    },
+    first == "{{" => property(key, PropertyKind::raw, [join_folded(value, folded)]),
+    first == "\"" or first == "'" => {
+      match unquote(join_folded(value, folded)) {
+        text => property(key, PropertyKind::text, [text]),
+        _ => Maybe::new<Property>(),
+      }
+    },
+    _ => {
+      mut scalar = true
+      for line in folded {
+        if mapping_line(line) or list_item(line) {
+          scalar = false
+        }
+      }
+      match scalar {
+        true => property(key, PropertyKind::text, [join_folded(value, folded)]),
+        false => Maybe::new<Property>(),
+      }
+    },
+  }
+}
+
+// Reads the value of a key with nothing after its colon: empty, a list of
+// scalars, or a nested map or list of maps, kept as its lines.
+private fn read_nested(key: Str, under: [Str]) Property? {
+  let content: &mut [Str] = &mut []
+  for line in under {
+    if not skipped_line(line) {
+      content.push(line)
+    }
+  }
+  let first = content.at(0).or("")
+  let text = strings::TrimLeft(first, " \t")
+  match {
+    content.size() == 0 => property(key, PropertyKind::text, [""]),
+    list_item(first) => {
+      match scalar_items(content.*, indentation(first)) {
+        items => property(key, PropertyKind::list, items),
+        _ => property(key, PropertyKind::raw, [dedented(under)]),
+      }
+    },
+    indentation(first) == 0 => Maybe::new<Property>(),
+    // A nested map, or a flow map or list, keeps its YAML.
+    mapping_line(first) or at(text, 0) == "{{" or at(text, 0) == "[" => {
+      property(key, PropertyKind::raw, [dedented(under)])
+    },
+    _ => {
+      // A plain scalar on the lines under its key.
+      mut scalar = true
+      for line in content.* {
+        if mapping_line(line) or list_item(line) {
+          scalar = false
+        }
+      }
+      let joined = trim_space(join_folded("", content.*))
+      let quoted = at(joined, 0) == "\"" or at(joined, 0) == "'"
+      match {
+        not scalar => Maybe::new<Property>(),
+        not quoted => property(key, PropertyKind::text, [joined]),
+        _ => {
+          match unquote(joined) {
+            unquoted => property(key, PropertyKind::text, [unquoted]),
+            _ => Maybe::new<Property>(),
+          }
+        },
+      }
+    },
+  }
+}
+
+// Reads lines as a block list of scalars at indent, or none when some item
+// holds more than a scalar.
+private fn scalar_items(lines: [Str], indent: Int) [Str]? {
+  let items: &mut [Str] = &mut []
+  mut scalars = true
+  for line in lines {
+    match indentation(line) != indent or not list_item(line) {
+      true => { scalars = false },
+      false => {
+        let text = without_comment(from(trim_space(line), 1))
+        let first = at(text, 0)
+        let nested = text == "" or first == "[" or first == "{{" or first == "|" or first == ">" or first == "-" or mapping_line(text)
+        match {
+          nested => { scalars = false },
+          first == "\"" or first == "'" => {
+            match unquote(text) {
+              unquoted => items.push(unquoted),
+              _ => { scalars = false },
+            }
+          },
+          _ => items.push(text),
+        }
+      },
+    }
+  }
+  match scalars {
+    true => Maybe::new(items.*),
+    false => Maybe::new<[Str]>(),
+  }
+}
+
+// Splits a top-level line into its key, unquoted, and the text after the
+// colon that ends it.
+private fn split_key(line: Str) (Str, Str)? {
+  let none = Maybe::new<(Str, Str)>()
+  let first = at(line, 0)
+  match {
+    first == "\"" or first == "'" => {
+      let end = closing_quote(line, first)
+      match end < 0 or end + 1 >= line.size() or at(line, end + 1) != ":" {
+        true => none,
+        false => {
+          let rest = from(line, end + 2)
+          let separated = rest == "" or at(rest, 0) == " " or at(rest, 0) == "\t"
+          match unquote(line.slice(0, end + 1).or("")) {
+            key => {
+              match separated {
+                true => Maybe::new((key, rest)),
+                false => none,
+              }
+            },
+            _ => none,
+          }
+        },
+      }
+    },
+    first == "-" or first == "#" or first == "?" or first == "[" or first == "{{" => none,
+    _ => {
+      // The first colon that ends the line or comes before a space ends
+      // the key, which mustn't be empty.
+      mut colon = -1
+      mut index = 0
+      while colon < 0 and index < line.size() {
+        let after = at(line, index + 1)
+        if at(line, index) == ":" and (index + 1 == line.size() or after == " " or after == "\t") {
+          colon = index
+        }
+        index = index + 1
+      }
+      let key = strings::TrimRight(line.slice(0, colon).or(""), " \t")
+      match colon < 0 or key == "" {
+        true => none,
+        false => Maybe::new((key, from(line, colon + 1))),
+      }
+    },
+  }
+}
+
+// Whether line, once indented, is a `key:` entry.
+private fn mapping_line(line: Str) Bool {
+  let text = strings::TrimLeft(line, " \t")
+  text != "" and split_key(text).is_some()
+}
+
+// Whether line is a block list item, `-` alone or before a space.
+private fn list_item(line: Str) Bool {
+  let text = strings::TrimLeft(line, " \t")
+  text == "-" or strings::HasPrefix(text, "- ") or strings::HasPrefix(text, "-\t")
+}
+
+// Whether line is blank or a comment.
+private fn skipped_line(line: Str) Bool {
+  let text = strings::TrimLeft(line, " \t")
+  text == "" or at(text, 0) == "#"
+}
+
+// text without the whitespace YAML knows: spaces, tabs, and line breaks.
+private fn trim_space(text: Str) Str {
+  strings::Trim(text, " \t\r\n")
+}
+
+// lines without those that are only a comment.
+private fn without_comment_lines(lines: [Str]) [Str] {
+  let kept: &mut [Str] = &mut []
+  for line in lines {
+    let text = strings::TrimLeft(line, " \t")
+    if text == "" or at(text, 0) != "#" {
+      kept.push(line)
+    }
+  }
+  kept.*
+}
+
+// The spaces and tabs line opens with.
+private fn indentation(line: Str) Int {
+  line.size() - strings::TrimLeft(line, " \t").size()
+}
+
+// text trimmed, without a comment after it: a `#` that opens it or follows
+// a space, outside quotes.
+private fn without_comment(value: Str) Str {
+  let text = trim_space(value)
+  mut quote = ""
+  mut cut = -1
+  mut index = 0
+  while cut < 0 and index < text.size() {
+    let character = at(text, index)
+    let before = at(text, index - 1)
+    match {
+      quote != "" => {
+        let escape = character == "\\" and quote == "\"" or character == "'" and quote == "'" and at(text, index + 1) == "'"
+        match {
+          escape => { index = index + 1 },
+          character == quote => { quote = "" },
+          _ => (),
+        }
+      },
+      (character == "\"" or character == "'") and (index == 0 or strings::Contains(" \t[{{,", before)) => {
+        quote = character
+      },
+      character == "#" and (index == 0 or before == " " or before == "\t") => { cut = index },
+      _ => (),
+    }
+    index = index + 1
+  }
+  match cut < 0 {
+    true => text,
+    false => trim_space(text.slice(0, cut).or("")),
+  }
+}
+
+// value and the lines under it joined as YAML folds a multi-line scalar:
+// each line trimmed, joined by spaces, with a blank line kept as a line
+// break.
+private fn join_folded(value: Str, under: [Str]) Str {
+  let text = &mut strings::Builder{}
+  let _ = text.WriteString(value)
+  mut breaks = 0
+  for line in under {
+    let trimmed = trim_space(line)
+    match trimmed == "" {
+      true => { breaks = breaks + 1 },
+      false => {
+        let _ = match breaks > 0 {
+          true => text.WriteString(strings::Repeat("\n", breaks)),
+          false => text.WriteString(" "),
+        }
+        breaks = 0
+        let _ = text.WriteString(trimmed)
+      },
+    }
+  }
+  text.String()
+}
+
+// Whether value is a block scalar's header: `|` or `>`, with an optional
+// chomping indicator and indentation digit.
+private fn block_scalar_header(value: Str) Bool {
+  mut header = true
+  for character in strings::Split(from(value, 1), "") {
+    if not strings::Contains("+-123456789", character) {
+      header = false
+    }
+  }
+  header
+}
+
+// The lines under a literal (`|`) or folded (`>`) block scalar's header,
+// dedented: kept as they are, or folded, with blank lines as line breaks.
+private fn block_scalar(literal: Bool, under: [Str]) Str {
+  let lines = strings::Split(dedented(under), "\n")
+  match literal {
+    true => strings::Join(lines, "\n"),
+    false => join_folded(lines.at(0).or(""), lines_between(lines, 1, lines.size())),
+  }
+}
+
+// lines, without blank lines at either end, less the indentation they
+// share.
+private fn dedented(all: [Str]) Str {
+  let lines = trim_blank_ends(all)
+  mut shared = -1
+  for line in lines {
+    if trim_space(line) != "" {
+      let indent = indentation(line)
+      if shared < 0 or indent < shared {
+        shared = indent
+      }
+    }
+  }
+  let kept: &mut [Str] = &mut []
+  for line in lines {
+    let unindented = match line.size() >= shared and shared > 0 {
+      true => from(line, shared),
+      false => line,
+    }
+    kept.push(strings::TrimRight(unindented, " \t"))
+  }
+  strings::Join(kept.*, "\n")
+}
+
+// lines without the blank lines and comments at their end and the blank
+// lines at their start.
+private fn trim_blank_ends(lines: [Str]) [Str] {
+  mut last = lines.size()
+  while last > 0 and skipped_at(lines, last - 1) {
+    last = last - 1
+  }
+  mut first = 0
+  while first < last and blank_at(lines, first) {
+    first = first + 1
+  }
+  lines_between(lines, first, last)
+}
+
+// Whether line index of lines is blank or a comment.
+private fn skipped_at(lines: [Str], index: Int) Bool {
+  skipped_line(lines.at(index).or(""))
+}
+
+// Whether line index of lines is blank.
+private fn blank_at(lines: [Str], index: Int) Bool {
+  trim_space(lines.at(index).or("")) == ""
+}
+
+// Reads a flow list of scalars, `[a, "b", 'c']`.
+private fn flow_list(value: Str) [Str]? {
+  let none = Maybe::new<[Str]>()
+  let text = trim_space(value)
+  match text.size() < 2 or at(text, 0) != "[" or at(text, text.size() - 1) != "]" {
+    true => none,
+    false => {
+      let inner = trim_space(text.slice(1, text.size() - 1).or(""))
+      match inner == "" {
+        true => Maybe::new<[Str]>([]),
+        false => flow_items(inner),
+      }
+    },
+  }
+}
+
+private fn flow_items(inner: Str) [Str]? {
+  let items: &mut [Str] = &mut []
+  mut valid = true
+  mut done = false
+  mut start = 0
+  while valid and (not done) and start <= inner.size() {
+    mut end = start
+    let opening = at(inner, start)
+    if opening == "\"" or opening == "'" {
+      let close = closing_quote(from(inner, start), opening)
+      match close < 0 {
+        true => { valid = false },
+        false => { end = start + close + 1 },
+      }
+    }
+    if valid {
+      mut comma = strings::IndexByte(from(inner, end), Byte::from(44))
+      if comma < 0 {
+        comma = inner.size() - end
+      }
+      let item = trim_space(inner.slice(start, end + comma).or(""))
+      let first = at(item, 0)
+      let quoted = first == "\"" or first == "'"
+      let nested = item == "" or strings::ContainsAny(first, "[]{{}}") or strings::ContainsAny(item, "[]{{}}") and (not quoted)
+      match {
+        nested => { valid = false },
+        quoted => {
+          match unquote(item) {
+            unquoted => items.push(unquoted),
+            _ => { valid = false },
+          }
+        },
+        _ => items.push(item),
+      }
+      start = end + comma + 1
+      while start < inner.size() and (at(inner, start) == " " or at(inner, start) == "\t") {
+        start = start + 1
+      }
+      // A trailing comma ends the list.
+      if start == inner.size() {
+        done = true
+      }
+    }
+  }
+  match valid {
+    true => Maybe::new(items.*),
+    false => Maybe::new<[Str]>(),
+  }
+}
+
+// The index in text of the quote closing the one that opens it, or -1.
+private fn closing_quote(text: Str, quote: Str) Int {
+  mut found = -1
+  mut index = 1
+  while found < 0 and index < text.size() {
+    let character = at(text, index)
+    match {
+      quote == "\"" and character == "\\" => { index = index + 1 },
+      character == quote => {
+        match quote == "'" and at(text, index + 1) == "'" {
+          true => { index = index + 1 },
+          false => { found = index },
+        }
+      },
+      _ => (),
+    }
+    index = index + 1
+  }
+  found
+}
+
+// Reads a double- or single-quoted scalar that is the whole of text.
+// Double quotes take YAML's common escapes; a single-quoted one, a doubled
+// quote.
+private fn unquote(text: Str) Str? {
+  let quote = at(text, 0)
+  match text.size() < 2 or closing_quote(text, quote) != text.size() - 1 {
+    true => Maybe::new<Str>(),
+    false => {
+      let inner = text.slice(1, text.size() - 1).or("")
+      match quote == "'" {
+        true => Maybe::new(strings::ReplaceAll(inner, "''", "'")),
+        false => Maybe::new(unescape(inner)),
+      }
+    },
+  }
+}
+
+private fn unescape(inner: Str) Str {
+  let value = &mut strings::Builder{}
+  mut index = 0
+  while index < inner.size() {
+    let character = at(inner, index)
+    match character != "\\" or index + 1 == inner.size() {
+      true => {
+        let _ = value.WriteString(character)
+      },
+      false => {
+        index = index + 1
+        let escaped = at(inner, index)
+        let _ = match escaped {
+          "n" => value.WriteString("\n"),
+          "t" => value.WriteString("\t"),
+          "\"" => value.WriteString(escaped),
+          "\\" => value.WriteString(escaped),
+          "/" => value.WriteString(escaped),
+          _ => value.WriteString("\\" + escaped),
+        }
+      },
+    }
+    index = index + 1
+  }
+  value.String()
+}
