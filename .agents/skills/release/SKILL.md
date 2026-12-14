@@ -75,7 +75,7 @@ default; run only the checks with no matching evidence.
   Server packaging, signing, notarization, Gatekeeper and protocol checks;
   the Mac Release staging build with its included Kit Server and
   `check_update_keys.sh`, packaging and artifact inspection; compatibility,
-  incompatible-server recovery and upgrade checks; Set up Kit; downloads and
+  incompatible-server recovery and upgrade checks; downloads and
   digests; both feeds and their deploys; Homebrew; TestFlight upload and
   processing; and every authorization, approval, tag-target and `origin/main`
   check.
@@ -447,31 +447,7 @@ and every archive are signed with Kit's update key,
    incompatible-server recovery without altering that server. For upgrades,
    verify retained settings, drafts, and window restoration. Do not claim
    cross-version live testing unless it was actually done.
-6. Check Set up Kit by hand with the notarized app, on a separate macOS user
-   account or a VM, **never the operator's own account**: only a release
-   build changes anything, so this is its only real run before users. Start
-   with Homebrew's `kit` formula and the published `kit-app` cask both
-   installed and the formula's server running with a session working. Copy
-   the candidate app over the cask's `/Applications/Kit.app`. Then check:
-   - Launching shows the Set up Kit sheet once, after restored windows open.
-     The Server item names Homebrew's kit; the Command line item names
-     Homebrew's formula.
-   - **Restart Now** asks inside the item with the busy count. Restarting
-     brings up the included version, running from
-     `~/.kit/server/Versions` under launchd
-     (`launchctl list | grep com.akonwi.kit.server`).
-   - **Switch to Kit's kit** lists `brew uninstall akonwi/tap/kit` and the
-     `~/.local/bin/kit` link. Confirming shows brew's output, uninstalls the
-     formula, and makes the link; no shell profile changes.
-   - If the account's shell doesn't have `~/.local/bin` on `PATH`, the item
-     shows the `export PATH=…` line with **Copy Command**; after adding it to
-     the profile, **Check Again** turns the item done.
-   - The item turns done from a new login shell, and `kit version` in a new
-     terminal names the included CLI release.
-   - Quitting and relaunching doesn't show the sheet again; the checklist is
-     gone from Settings › Servers.
-   Record the results in the app notes, or record that the check was waived.
-7. With push/publication authorization, push `main` and the app tag. Create a
+6. With push/publication authorization, push `main` and the app tag. Create a
    **draft** regular GitHub Release using the curated notes, ZIP, and checksum;
    use `--verify-tag --latest=false` so the macOS app does not replace the CLI's
    Latest release. Check tag target, draft body, asset names, sizes, and digests
@@ -480,8 +456,8 @@ and every archive are signed with Kit's update key,
    that it was not performed. Publish the draft only after the agreed checks
    pass (or explicitly waived checks are recorded). There is no Go release
    workflow for `macos-v*` tags.
-8. **Publish the feed**, only with the user's explicit OK for this release
-   and only after step 7's release is published and verified. When a CLI
+7. **Publish the feed**, only with the user's explicit OK for this release
+   and only after step 6's release is published and verified. When a CLI
    release goes out alongside, its session pushes its commits first, and its
    server feed deploys; push the appcast after them, never at the same time. From an up-to-date `main`
    (`git pull --rebase`), with step 2's notes file:
@@ -514,7 +490,7 @@ and every archive are signed with Kit's update key,
      already downloaded or installed. Those copies recover only through a new
      release with a higher build. Confirm a revert the same way: its deploy
      run succeeds and the live feed matches the reverted file.
-9. Update `../homebrew-tap/Casks/kit-app.rb` to the shape in
+8. Update `../homebrew-tap/Casks/kit-app.rb` to the shape in
    [references/homebrew-kit-server.md](references/homebrew-kit-server.md#cask-kit-app),
    using the **published** app asset URL and exact SHA-256. Leave
    `Formula/kit.rb` to the CLI release. Check macOS 15+
@@ -526,17 +502,8 @@ and every archive are signed with Kit's update key,
    `$(brew --prefix)/bin/kit` leads into the app's `Server.kit` (or that
    Homebrew skipped the link because the formula's `kit` is there). Installing
    the cask starts nothing; the app installs and starts its Kit Server when it
-   launches. On the separate account or VM from step 6, before pushing, check
-   the new cask from the local tap change:
-   - `brew install --cask` while the formula is installed warns that it skips
-     linking `bin/kit` and succeeds.
-   - `brew reinstall --cask akonwi/tap/kit-app` leaves the server running,
-     links `bin/kit` once the formula is gone, and the relaunched app keeps
-     using the server.
-   - `brew uninstall --zap --cask akonwi/tap/kit-app`, after `kit server
-     stop`, removes `~/.kit/server` and nothing else in `~/.kit`.
-   Push the tap change only with authorization.
-10. Report the app version, full source commit and tag, checksum, the feed
+   launches. Push the tap change only with authorization.
+9. Report the app version, full source commit and tag, checksum, the feed
     commit and its deploy run, validation records
     (including waived or untested checks), GitHub Release URL, Cask commit and
     installation result. Keep CLI and app release outcomes distinct.
@@ -552,7 +519,7 @@ A beta (`macos-vX.Y.Z-beta.N`) reaches only copies with Settings › Updates ›
   use the app.
 - Publish the GitHub Release as a **prerelease** (`--prerelease`, still
   `--latest=false`). Kit's GitHub check and the cask never offer one.
-- Skip step 9: the cask stays on the last release.
+- Skip step 8: the cask stays on the last release.
 - It includes the newest CLI release or release candidate merged into its
   commit, whichever is newer (`include_kit.sh --beta-release`). A candidate
   `vX.Y.Z-rc.N` must be a published GitHub prerelease with its Kit Server

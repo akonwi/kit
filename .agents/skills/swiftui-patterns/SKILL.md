@@ -1,6 +1,7 @@
 ---
 name: swiftui-patterns
-description: Build SwiftUI scenes and components for Kit's apps: desktop patterns for the macOS app, and the iPhone app's gesture, paging, scrolling and UI-test lessons. Use when shaping windows, commands, toolbars, settings, split views, or inspectors, or when changing views, gestures, scrolling or XCUITests in apps/ios, including fixing jank or jittery gestures.
+description: >-
+  Build SwiftUI scenes and components for Kit's apps: desktop patterns for the macOS app, and the iPhone app's gesture, paging, scrolling and UI-test lessons. Use when shaping windows, commands, toolbars, settings, split views, or inspectors, or when changing views, gestures, scrolling or XCUITests in apps/ios, including fixing jank or jittery gestures.
 ---
 
 # SwiftUI Patterns
