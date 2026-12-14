@@ -13,9 +13,9 @@ use go:github.com/akonwi/kit/internal/server as kitserver
 use go:github.com/akonwi/kit/internal/serverbundle
 use go:github.com/akonwi/kit/internal/serverlisten
 use go:github.com/akonwi/kit/internal/serverstatus
-use go:github.com/akonwi/kit/internal/shellenv
 use go:github.com/akonwi/kit/internal/version
 use go:io
+use kit/command_line/shellenv
 use go:log/slog
 use go:os
 use go:runtime
@@ -529,7 +529,7 @@ private fn serve_daemon(
 fn use_login_shell_environment(ctx: context::Context, logger: &mut slog::Logger) Str {
   let inherited = os::Environ()
   mut warning = ""
-  let environment = match shellenv::Resolve(ctx, inherited) {
+  let environment = match shellenv::resolve(ctx, inherited) {
     ok(resolved) => {
       logger.Info("using the login-shell environment", "path", lookup_environment(resolved, "PATH"))
       resolved
@@ -541,10 +541,10 @@ fn use_login_shell_environment(ctx: context::Context, logger: &mut slog::Logger)
         failure,
       )
       warning = login_shell_warning
-      shellenv::Fallback(inherited)
+      shellenv::fallback(inherited)
     },
   }
-  match shellenv::Replace(environment) {
+  match shellenv::replace(environment) {
     ok(_) => (),
     err(failure) => {
       logger.Warn("couldn't apply the login-shell environment", "error", failure)

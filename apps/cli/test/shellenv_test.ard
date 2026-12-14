@@ -1,0 +1,313 @@
+use ard/testing
+
+use go:bytes
+use go:context
+use kit/command_line/shellenv
+use kit/test/support
+use go:os
+use go:os/exec
+use go:path/filepath
+use go:strings
+use go:time
+
+// Reading the user's login-shell environment for the daemon (ADR 0076).
+// These tests run fake login shells, and zsh when it is installed, as
+// subprocesses in temporary directories.
+
+// A directory removed when the test ends.
+private fn scratch() Str!Str {
+  support::temp_dir("kit-shellenv-test-")
+}
+
+// A shell in directory that runs prelude, then the script read passes with
+// -l -i -c, under /bin/sh.
+private fn fake_shell(directory: Str, prelude: Str) Str!Str {
+  let path = filepath::Join(directory, "shell")
+  let script = "#!/bin/sh\n[ \"$1 $2 $3\" = \"-l -i -c\" ] || {{ echo \"unexpected arguments: $*\" >&2; exit 64; }}\n{prelude}\nexec /bin/sh -c \"$4\"\n"
+  try os::WriteFile(path, script.bytes(), 448) -> failure { Result::err("{failure}") }
+  Result::ok(path)
+}
+
+private fn contains(environment: [Str], want: Str) Bool {
+  mut found = false
+  for entry in environment {
+    if entry == want {
+      found = true
+    }
+  }
+  found
+}
+
+private fn listed(environment: [Str]) Str {
+  strings::Join(environment, " ¦ ")
+}
+
+private fn read(shell: Str, directory: Str, environment: [Str], limit: time::Duration) [Str]!Str {
+  let reader = shellenv::Reader{
+    shell: shell,
+    dir: directory,
+    environment: environment,
+    timeout: limit,
+  }
+  reader.read(context::Background())
+}
+
+private fn no_limit() time::Duration {
+  time::Duration::from(0)
+}
+
+test fn read_returns_the_environment_the_shell_prints() Void!Str {
+  let directory = try scratch()
+  defer os::RemoveAll(directory)
+  let shell = try fake_shell(
+    directory,
+    "echo \"Welcome back\"; export GREETING='two\nlines'; export PATH=/opt/homebrew/bin:/usr/bin:/bin",
+  )
+  let environment = try read(shell, directory, ["PATH=/usr/bin:/bin", "HOME=/home/me"], no_limit())
+  for want in ["GREETING=two\nlines", "PATH=/opt/homebrew/bin:/usr/bin:/bin", "HOME=/home/me"] {
+    try testing::assert(contains(environment, want), "environment lacks {want}: {listed(environment)}")
+  }
+  Result::ok(())
+}
+
+test fn read_answers_a_prompting_rc_file_with_end_of_file() Void!Str {
+  let directory = try scratch()
+  defer os::RemoveAll(directory)
+  let shell = try fake_shell(directory, "printf 'Update now? [y/N] '; read answer; export ANSWER=\"[$answer]\"")
+  // A prompt that waited for an answer would outlive the timeout.
+  let environment = try read(shell, directory, ["PATH=/usr/bin:/bin"], time::Second * 5)
+  testing::assert(
+    contains(environment, "ANSWER=[]"),
+    "environment = {listed(environment)}, want ANSWER=[]",
+  )
+}
+
+test fn read_runs_the_shell_without_a_controlling_terminal() Void!Str {
+  let directory = try scratch()
+  defer os::RemoveAll(directory)
+  let shell = try fake_shell(
+    directory,
+    "if (exec </dev/tty) 2>/dev/null; then export TERMINAL=yes; else export TERMINAL=no; fi",
+  )
+  let environment = try read(shell, directory, ["PATH=/usr/bin:/bin"], no_limit())
+  testing::assert(
+    contains(environment, "TERMINAL=no"),
+    "environment = {listed(environment)}, want TERMINAL=no",
+  )
+}
+
+// Waits for the process whose pid is in pid_file to be gone.
+private fn wait_for_exit(pid_file: Str) Void!Str {
+  let written = try os::ReadFile(pid_file) -> failure { Result::err("{failure}") }
+  let pid = strings::TrimSpace(Str::from(written))
+  let deadline = time::Now().Add(time::Second * 3)
+  mut running = exec::Command("/bin/kill", "-0", pid).Run().is_ok()
+  while running and time::Now().Before(deadline) {
+    time::Sleep(time::Millisecond * 20)
+    running = exec::Command("/bin/kill", "-0", pid).Run().is_ok()
+  }
+  testing::assert(not running, "process {pid} is still running")
+}
+
+test fn read_kills_a_shell_that_hangs_at_its_timeout() Void!Str {
+  let directory = try scratch()
+  defer os::RemoveAll(directory)
+  let pid_file = filepath::Join(directory, "sleeper.pid")
+  let shell = try fake_shell(directory, "sleep 30 &\necho $! > {pid_file}\nwait")
+  let started = time::Now()
+  let failure = match read(shell, directory, ["PATH=/usr/bin:/bin"], time::Second * 2) {
+    ok(_) => "",
+    err(problem) => problem,
+  }
+  try testing::assert(
+    strings::Contains(failure, "didn't print its environment within 2s"),
+    "read error = {failure}, want a timeout",
+  )
+  let elapsed = time::Since(started)
+  try testing::assert(
+    elapsed <= time::Second * 6,
+    "a hanging shell took {elapsed.String()} to give up on",
+  )
+  // The process group is killed, so the shell's background child is gone.
+  wait_for_exit(pid_file)
+}
+
+test fn read_ends_what_the_shell_left_running() Void!Str {
+  let directory = try scratch()
+  defer os::RemoveAll(directory)
+  let pid_file = filepath::Join(directory, "background.pid")
+  let shell = try fake_shell(directory, "sleep 30 &\necho $! > {pid_file}")
+  let started = time::Now()
+  let environment = try read(shell, directory, ["PATH=/usr/bin:/bin", "A=1"], no_limit())
+  try testing::assert(contains(environment, "A=1"), "environment = {listed(environment)}, want A=1")
+  let elapsed = time::Since(started)
+  try testing::assert(
+    elapsed <= time::Second * 5,
+    "a background process held read for {elapsed.String()}",
+  )
+  wait_for_exit(pid_file)
+}
+
+test fn read_rejects_an_environment_from_a_shell_that_failed() Void!Str {
+  let directory = try scratch()
+  defer os::RemoveAll(directory)
+  // The environment is printed, then the shell fails.
+  let shell = try fake_shell(directory, "/bin/sh -c \"$4\"; exit 4")
+  match read(shell, directory, ["PATH=/usr/bin:/bin"], no_limit()) {
+    ok(_) => Result::err("read succeeded, want exit status 4"),
+    err(failure) => {
+      testing::assert(
+        failure == "{shell} exit status 4",
+        "read error = {failure}, want exit status 4",
+      )
+    },
+  }
+}
+
+test fn read_ignores_what_rc_files_print() Void!Str {
+  let directory = try scratch()
+  defer os::RemoveAll(directory)
+  let shell = try fake_shell(directory, "printf 'banner\\0NOT=ENV\\0'; echo \"warning\" >&2")
+  let environment = try read(shell, directory, ["PATH=/usr/bin:/bin", "A=1"], no_limit())
+  // What sh itself adds to the environment is left out.
+  let kept = &mut List::new<Str>()
+  for entry in environment {
+    let key, _, _ = strings::Cut(entry, "=")
+    if key != "PWD" and key != "SHLVL" and key != "OLDPWD" and key != "_" {
+      kept.push(entry)
+    }
+  }
+  kept.sort(fn(a: Str, b: Str) Bool {
+    strings::Compare(a, b) < 0
+  })
+  testing::assert(
+    listed(kept.*) == "A=1 ¦ PATH=/usr/bin:/bin",
+    "environment = {listed(environment)}",
+  )
+}
+
+test fn read_reports_a_shell_that_fails() Void!Str {
+  let directory = try scratch()
+  defer os::RemoveAll(directory)
+  let shell = try fake_shell(directory, "echo \"zshrc:12: command not found: nvm\" >&2; exit 3")
+  match read(shell, directory, ["PATH=/usr/bin:/bin"], no_limit()) {
+    ok(_) => Result::err("read succeeded, want exit status 3"),
+    err(failure) => {
+      testing::assert(
+        failure == "{shell} exit status 3: zshrc:12: command not found: nvm",
+        "read error = {failure}",
+      )
+    },
+  }
+}
+
+test fn read_uses_interactive_login_zsh_files() Void!Str {
+  match os::Stat("/bin/zsh") {
+    err(_) => Result::ok(()),
+    ok(_) => {
+      let directory = try scratch()
+      defer os::RemoveAll(directory)
+      try os::WriteFile(filepath::Join(directory, ".zprofile"), "export FROM_PROFILE=1\n".bytes(), 384) -> failure {
+        Result::err("{failure}")
+      }
+      try os::WriteFile(filepath::Join(directory, ".zshrc"), "export FROM_RC=1\n".bytes(), 384) -> failure {
+        Result::err("{failure}")
+      }
+      let environment = try read(
+        "/bin/zsh",
+        directory,
+        ["PATH=/usr/bin:/bin", "HOME={directory}", "ZDOTDIR={directory}"],
+        no_limit(),
+      )
+      for want in ["FROM_PROFILE=1", "FROM_RC=1"] {
+        try testing::assert(contains(environment, want), "environment lacks {want}")
+      }
+      Result::ok(())
+    },
+  }
+}
+
+// entries joined by NUL bytes, as `env -0` prints them.
+private fn nul_separated(entries: [Str]) [Byte] {
+  let parts = &mut List::new<[Byte]>()
+  for entry in entries {
+    parts.push(entry.bytes())
+  }
+  bytes::Join(parts.*, [Byte::from(0)])
+}
+
+test fn parse_splits_the_environment() Void!Str {
+  let environment = try shellenv::parse(nul_separated(["A=1", "B=x=y", "C=two\nlines", ""]))
+  try testing::assert(
+    listed(environment) == listed(["A=1", "B=x=y", "C=two\nlines"]),
+    "environment = {listed(environment)}",
+  )
+  let empty = match shellenv::parse([]) {
+    ok(_) => "",
+    err(failure) => failure,
+  }
+  try testing::assert(empty == "printed an empty environment", "parse of nothing = {empty}")
+  let unnamed = match shellenv::parse(nul_separated(["=1", ""])) {
+    ok(_) => "",
+    err(failure) => failure,
+  }
+  testing::assert(
+    unnamed == "printed an invalid environment entry \"=1\"",
+    "parse without a name = {unnamed}",
+  )
+}
+
+test fn merge_lays_the_shell_over_what_the_server_inherited() Void!Str {
+  let inherited = [
+    "PATH=/usr/bin:/bin",
+    "SSH_AUTH_SOCK=/launchd/Listeners",
+    "KIT_HOME=/Users/me/.kit",
+    "OPENAI_API_KEY=exported-in-a-terminal",
+  ]
+  let shell = ["PATH=/opt/homebrew/bin:/usr/bin:/bin", "KIT_HOME=/elsewhere", "EDITOR=vim"]
+  let want = [
+    "PATH=/opt/homebrew/bin:/usr/bin:/bin",
+    "SSH_AUTH_SOCK=/launchd/Listeners",
+    "KIT_HOME=/Users/me/.kit",
+    "OPENAI_API_KEY=exported-in-a-terminal",
+    "EDITOR=vim",
+  ]
+  let got = shellenv::merge(inherited, shell)
+  testing::assert(listed(got) == listed(want), "merge = {listed(got)}, want {listed(want)}")
+}
+
+test fn fallback_adds_homebrew_to_path() Void!Str {
+  let cases: [([Str], [Str])] = [
+    (
+      ["HOME=/h", "PATH=/usr/bin:/bin"],
+      ["HOME=/h", "PATH=/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin"],
+    ),
+    (
+      ["PATH=/usr/local/bin:/usr/bin"],
+      ["PATH=/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin"],
+    ),
+    (
+      ["HOME=/h"],
+      [
+        "HOME=/h",
+        "PATH=/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+      ],
+    ),
+  ]
+  for case in cases {
+    let inherited, want = case
+    let got = shellenv::fallback(inherited)
+    try testing::assert(
+      listed(got) == listed(want),
+      "fallback({listed(inherited)}) = {listed(got)}, want {listed(want)}",
+    )
+  }
+  Result::ok(())
+}
+
+test fn user_shell_falls_back_to_an_absolute_shell() Void!Str {
+  // The account's shell wins where Directory Services answers; either way
+  // the result is an absolute path.
+  let shell = shellenv::user_shell(context::Background(), "zsh")
+  testing::assert(filepath::IsAbs(shell), "user_shell = {shell}, want an absolute path")
+}

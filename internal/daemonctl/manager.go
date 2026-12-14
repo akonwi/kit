@@ -27,8 +27,8 @@ import (
 var ErrListenMismatch = errors.New("running daemon does not listen on the requested address")
 
 // StartTimeout is how long a launched daemon has to become ready. It covers
-// reading the login-shell environment on macOS (shellenv.Timeout) and opening
-// the database.
+// reading the login-shell environment on macOS (the 10s timeout in
+// apps/cli/command_line/shellenv.ard) and opening the database.
 const StartTimeout = 25 * time.Second
 
 // LaunchTimeout bounds handing a daemon to its launcher, such as launchd on

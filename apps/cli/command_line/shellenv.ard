@@ -1,0 +1,380 @@
+use ard/async
+
+use go:bytes
+use go:context
+use go:github.com/akonwi/kit/internal/childproc
+use go:io
+use go:os
+use go:os/exec
+use go:os/user
+use go:path/filepath
+use go:strconv
+use go:strings
+use go:time
+use go:unicode/utf8
+
+// Reading the user's login-shell environment, so a server that launchd or a
+// detached process started runs its tools with the same PATH, proxies, and
+// settings as the user's terminal (ADR 0076).
+
+// How long a login shell has to print its environment.
+let timeout = time::Second * 10
+
+// The most environment a shell may print.
+let output_limit = 4194304
+
+// Added to PATH when the login shell can't be read, so the commonest tools
+// are still found.
+let homebrew_paths = ["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"]
+
+// Runs a login shell and reads the environment it prints.
+struct Reader {
+  // The shell executable.
+  shell: Str,
+  // The directory the shell starts in, normally the user's home.
+  dir: Str,
+  // What the shell inherits.
+  environment: [Str],
+  // Bounds the shell, or timeout when zero.
+  timeout: time::Duration,
+}
+
+// A reader of shell, started in dir with environment, bounded by timeout.
+fn reader(shell: Str, dir: Str, environment: [Str]) Reader {
+  Reader{
+    shell: shell,
+    dir: dir,
+    environment: environment,
+    timeout: time::Duration::from(0),
+  }
+}
+
+impl Reader {
+  // Runs the shell as an interactive login shell and returns the
+  // environment it prints. The shell runs in a new session with no
+  // controlling terminal and its input closed, so an rc file that prompts
+  // reads end-of-file instead of waiting. Its whole process group is killed
+  // once it exits or outlives its timeout, so nothing its rc files started
+  // is left behind. A shell that exits unsuccessfully reports an error even
+  // when it printed an environment.
+  fn read(ctx: context::Context) [Str]!Str {
+    let limit = match self.timeout > time::Duration::from(0) {
+      true => self.timeout,
+      false => timeout,
+    }
+    // The shell writes its environment to a file of its own, so nothing its
+    // rc files print can be mistaken for it, and it is complete once the
+    // shell exits.
+    let directory = try os::MkdirTemp("", "kit-shellenv-") -> failure {
+      Result::err("create environment directory: {failure}")
+    }
+    let read = self.read_into(ctx, directory, limit)
+    let _ = os::RemoveAll(directory)
+    read
+  }
+
+  private fn read_into(ctx: context::Context, directory: Str, limit: time::Duration) [Str]!Str {
+    let target = filepath::Join(directory, "environment")
+    if strings::ContainsAny(target, "'\n") {
+      Result::err("temporary directory {strings_quote(directory)} can't be quoted for a shell")
+    } else {
+      let bounded, cancel = context::WithTimeout(ctx, limit)
+      let read = self.run(bounded, target, limit)
+      cancel()
+      read
+    }
+  }
+
+  private fn run(ctx: context::Context, target: Str, limit: time::Duration) [Str]!Str {
+    // Plain words and a redirection, so every common shell, fish included,
+    // runs it the same way. The file doesn't exist yet, so a shell set not
+    // to clobber files still writes it.
+    let script = "/usr/bin/env -0 > '{target}'"
+    let process = try childproc::Start(
+      ctx,
+      childproc::Spec{
+        Path: self.shell,
+        Args: ["-l", "-i", "-c", script],
+        Dir: self.dir,
+        Env: self.environment,
+        NewSession: true,
+      },
+    ) -> failure {
+      Result::err("start {self.shell}: {failure}")
+    }
+    let _ = process.Input().Close()
+    let drained = Chan::new<Void>(0)
+    let output = process.Output()
+    async::start(fn() {
+      // What rc files print is drained so they never block on a full pipe.
+      // The supervisor closes it once the group is gone.
+      let _ = io::Copy(io::Discard, output)
+      drained.close()
+    })
+    let _ = process.Done().recv()
+    let _ = drained.recv()
+    let waited = process.Wait(context::Background())
+    match ctx.Err() {
+      err(_) => Result::err("{self.shell} didn't print its environment within {limit.String()}"),
+      ok(_) => {
+        match waited {
+          err(failure) => {
+            Result::err("{self.shell} {first_line(failure.error())}{last_line(process.Stderr())}")
+          },
+          ok(_) => self.printed(target, process.Stderr()),
+        }
+      },
+    }
+  }
+
+  private fn printed(target: Str, stderr: Str) [Str]!Str {
+    let info = try os::Stat(target) -> _ { Result::err("{self.shell} printed no environment{last_line(stderr)}") }
+    if info.Size() > Int64::from(output_limit) {
+      Result::err("{self.shell} printed more than {output_limit} bytes")
+    } else {
+      let printed = try os::ReadFile(target) -> failure {
+        Result::err("read the environment {self.shell} printed: {failure}")
+      }
+      let parsed = try parse(printed) -> failure { Result::err("{self.shell}: {failure}") }
+      Result::ok(parsed)
+    }
+  }
+}
+
+// The first line of text. The supervisor joins the leader's own exit error
+// with any cleanup failures, one per line, so this is the leader's error.
+private fn first_line(text: Str) Str {
+  let first, _, _ = strings::Cut(text, "\n")
+  first
+}
+
+// Reads the login-shell environment of the user's shell and merges it with
+// inherited. When the shell can't be read it fails with the reason, which
+// the caller reports before using fallback(inherited).
+fn resolve(ctx: context::Context, inherited: [Str]) [Str]!Str {
+  let home = try os::UserHomeDir() -> failure { Result::err("find the home directory: {failure}") }
+  let shell = user_shell(ctx, lookup(inherited, "SHELL"))
+  let environment = try reader(shell, home, inherited).read(ctx)
+  Result::ok(merge(inherited, environment))
+}
+
+// The account's login shell, else fallback when it is an absolute path,
+// else /bin/zsh.
+fn user_shell(ctx: context::Context, fallback: Str) Str {
+  match account_shell(ctx) {
+    "" => {
+      match filepath::IsAbs(fallback) {
+        true => fallback,
+        false => "/bin/zsh",
+      }
+    },
+    shell => shell,
+  }
+}
+
+// The account's shell from Directory Services, or "" when it can't be read.
+private fn account_shell(ctx: context::Context) Str {
+  match user::Current() {
+    err(_) => "",
+    ok(account) => {
+      match os::Stat("/usr/bin/dscl") {
+        err(_) => "",
+        ok(_) => {
+          let asking, cancel = context::WithTimeout(ctx, time::Second * 2)
+          let answered = exec::CommandContext(
+            asking,
+            "/usr/bin/dscl",
+            ".",
+            "-read",
+            "/Users/{account.Username}",
+            "UserShell",
+          ).Output()
+          cancel()
+          match answered {
+            err(_) => "",
+            ok(output) => {
+              let _, after, found = strings::Cut(
+                strings::TrimSpace(Str::from(output)),
+                "UserShell:",
+              )
+              let shell = strings::TrimSpace(after)
+              match found and filepath::IsAbs(shell) {
+                true => shell,
+                false => "",
+              }
+            },
+          }
+        },
+      }
+    },
+  }
+}
+
+private fn key_of(entry: Str) Str {
+  let key, _, _ = strings::Cut(entry, "=")
+  key
+}
+
+// Lays shell, the environment a login shell printed, over inherited, the
+// environment the server was started with. The shell's values win, so every
+// server finds the same tools; variables only the starter set, such as an
+// API key exported in one terminal, still reach the server. Kit's own
+// variables keep their inherited values, because they describe this server.
+fn merge(inherited: [Str], shell: [Str]) [Str] {
+  let merged = &mut List::new<Str>()
+  mut index: [Str: Int] = [:]
+  let positions = &mut index
+  for entry in inherited {
+    set_entry(merged, positions, entry, true)
+  }
+  for entry in shell {
+    set_entry(merged, positions, entry, not strings::HasPrefix(key_of(entry), "KIT_"))
+  }
+  merged.*
+}
+
+private fn set_entry(merged: &mut [Str], index: &mut [Str: Int], entry: Str, overwrite: Bool) {
+  let key = key_of(entry)
+  match index.get(key) {
+    position => {
+      if overwrite {
+        merged.set(position, entry)
+      }
+    },
+    _ => {
+      index.set(key, merged.size())
+      merged.push(entry)
+    },
+  }
+}
+
+// inherited with Homebrew's directories added to the front of PATH where
+// they are missing.
+fn fallback(inherited: [Str]) [Str] {
+  let result = &mut List::new<Str>()
+  mut found = false
+  for entry in inherited {
+    let key, value, _ = strings::Cut(entry, "=")
+    match key == "PATH" {
+      true => {
+        found = true
+        result.push("PATH={with_paths(value)}")
+      },
+      false => result.push(entry),
+    }
+  }
+  if not found {
+    result.push("PATH={with_paths("/usr/bin:/bin:/usr/sbin:/sbin")}")
+  }
+  result.*
+}
+
+private fn with_paths(path: Str) Str {
+  mut present: [Str: Bool] = [:]
+  let seen = &mut present
+  for directory in filepath::SplitList(path) {
+    seen.set(directory, true)
+  }
+  let missing = &mut List::new<Str>()
+  for directory in homebrew_paths {
+    if not seen.has(directory) {
+      missing.push(directory)
+    }
+  }
+  // filepath.ListSeparator on darwin and linux, the platforms Kit ships.
+  let separator = ":"
+  if missing.*.size() == 0 {
+    path
+  } else if path == "" {
+    strings::Join(missing.*, separator)
+  } else {
+    "{strings::Join(missing.*, separator)}{separator}{path}"
+  }
+}
+
+// Makes environment the process environment.
+fn replace(environment: [Str]) Void!Str {
+  os::Clearenv()
+  mut failure = ""
+  for entry in environment {
+    let key, value, _ = strings::Cut(entry, "=")
+    if failure == "" {
+      match os::Setenv(key, value) {
+        err(problem) => { failure = "set {key}: {problem}" },
+        ok(_) => (),
+      }
+    }
+  }
+  match failure {
+    "" => Result::ok(()),
+    problem => Result::err(problem),
+  }
+}
+
+// Splits a NUL-separated environment.
+fn parse(printed: [Byte]) [Str]!Str {
+  let environment = &mut List::new<Str>()
+  mut invalid = ""
+  for entry in bytes::Split(printed, [Byte::from(0)]) {
+    if entry.size() > 0 and invalid == "" {
+      let text = Str::from(entry)
+      let key, _, found = strings::Cut(text, "=")
+      match found and key != "" {
+        true => environment.push(text),
+        false => { invalid = "printed an invalid environment entry {strings_quote(truncate(text, 80))}" },
+      }
+    }
+  }
+  if invalid != "" {
+    Result::err(invalid)
+  } else if environment.*.size() == 0 {
+    Result::err("printed an empty environment")
+  } else {
+    Result::ok(environment.*)
+  }
+}
+
+// The last value of name in environment.
+private fn lookup(environment: [Str], name: Str) Str {
+  mut value = ""
+  for entry in environment {
+    let key, found_value, found = strings::Cut(entry, "=")
+    if found and key == name {
+      value = found_value
+    }
+  }
+  value
+}
+
+// The last non-empty line of output as ": line", or "".
+private fn last_line(output: Str) Str {
+  let lines = strings::Split(strings::TrimSpace(output), "\n")
+  let line = strings::TrimSpace(lines.at(lines.size() - 1).or(""))
+  match line {
+    "" => "",
+    found => ": {truncate(found, 200)}",
+  }
+}
+
+private fn truncate(text: Str, limit: Int) Str {
+  match utf8::RuneCountInString(text) <= limit {
+    true => text,
+    false => {
+      let runes = text.runes()
+      let kept = &mut List::new<Rune>()
+      mut index = 0
+      for character in runes {
+        if index < limit {
+          kept.push(character)
+        }
+        index = index + 1
+      }
+      "{Str::from(kept.*)}…"
+    },
+  }
+}
+
+// text as Go's %q writes it.
+private fn strings_quote(text: Str) Str {
+  strconv::Quote(text)
+}
