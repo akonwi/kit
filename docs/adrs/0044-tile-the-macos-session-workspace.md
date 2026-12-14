@@ -23,8 +23,7 @@ Three approaches were prototyped against the same Paper design ("Kit App"):
   drawn by gpui rather than AppKit, and Kit has no Rust session client.
 - **Build it with SwiftUI and AppKit.** Stock SwiftUI reproduced the design
   closely. libghostty and `WKWebView` work as ordinary AppKit views inside
-  tiles, and SwiftUI overlays draw above them. The prototype is kept as a
-  reference in [`apps/native-spike`](../../apps/native-spike/README.md).
+  tiles, and SwiftUI overlays draw above them.
 
 ## Decision
 
