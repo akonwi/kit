@@ -31,6 +31,8 @@ type Server struct {
 	cancel    context.CancelFunc
 	result    chan error
 	approvals chan error
+	// received carries what each scripted login received.
+	received chan string
 }
 
 // Start runs home's server with provider login flows, the real ones when
@@ -64,6 +66,62 @@ func StartWithCodexLogins(home string) (*Server, error) {
 		},
 	}
 	return start(home, flows, approvals)
+}
+
+// ScriptedAuthorizationURL is the page a scripted browser login asks the
+// user to open.
+const ScriptedAuthorizationURL = "https://claude.ai/oauth/authorize?state=s3cret"
+
+// StartWithScriptedLogins runs home's server with scripted provider
+// logins. A browser login redirects to redirectURI and succeeds with an
+// authorization in accepted, failing with "Anthropic OAuth state mismatch"
+// with any other. A device login waits until it is stopped. Received
+// reports what each received.
+func StartWithScriptedLogins(home, redirectURI string, accepted []string) (*Server, error) {
+	received := make(chan string, 1)
+	flows := &providerlogin.Flows{
+		Browser: func(ctx context.Context, _ string, authorization <-chan string, notify func(providerlogin.BrowserInstructions)) error {
+			notify(providerlogin.BrowserInstructions{AuthorizationURL: ScriptedAuthorizationURL, RedirectURI: redirectURI})
+			select {
+			case input := <-authorization:
+				received <- input
+				for _, want := range accepted {
+					if input == want {
+						return nil
+					}
+				}
+				return errors.New("Anthropic OAuth state mismatch")
+			case <-ctx.Done():
+				received <- "stopped: " + ctx.Err().Error()
+				return ctx.Err()
+			}
+		},
+		Device: func(ctx context.Context, _ string, notify func(providerlogin.DeviceInstructions)) error {
+			notify(providerlogin.DeviceInstructions{VerificationURI: CodexInstructions.VerificationURI, UserCode: "CODE", ExpiresAt: time.Now().Add(time.Minute)})
+			<-ctx.Done()
+			received <- "stopped: " + ctx.Err().Error()
+			return ctx.Err()
+		},
+	}
+	server, err := start(home, flows, nil)
+	if server != nil {
+		server.received = received
+	}
+	return server, err
+}
+
+// Received waits up to ten seconds for what the next scripted login
+// received: its authorization, or "stopped: " and why it stopped.
+func (s *Server) Received() (string, bool) {
+	if s.received == nil {
+		panic("servertest: only a server started with StartWithScriptedLogins has scripted logins")
+	}
+	select {
+	case got := <-s.received:
+		return got, true
+	case <-time.After(10 * time.Second):
+		return "", false
+	}
 }
 
 func start(home string, flows *providerlogin.Flows, approvals chan error) (*Server, error) {

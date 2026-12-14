@@ -5,8 +5,8 @@ use go:context
 use go:io
 use kit/command_line/auth
 use kit/command_line/local_kit
-use go:kit/ffi/cli
 use go:kit/ffi/servertest
+use kit/tui/login
 use go:os
 use go:strings
 
@@ -51,11 +51,20 @@ fn setenv(name: Str, value: Str) fn() {
   }
 }
 
+// Where to enter code.
+fn instructions(page: Str, code: Str) login::DeviceInstructions {
+  login::DeviceInstructions{
+    verification_uri: page,
+    user_code: code,
+    expires_at_unix_ms: Int64::from(0),
+  }
+}
+
 // A device login that shows instructions, when they name a page, and then
 // ends with outcome.
-fn device(instructions: cli::DeviceLoginInstructions, outcome: Void!Error) auth::DeviceLogin {
-  fn(_: context::Context, notify: fn(cli::DeviceLoginInstructions) Void!Error) Void!Error {
-    if not instructions.VerificationURI.is_empty() {
+fn device(instructions: login::DeviceInstructions, outcome: Void!Error) login::DeviceLogin {
+  fn(_: context::Context, notify: fn(login::DeviceInstructions) Void!Error) Void!Error {
+    if not instructions.verification_uri.is_empty() {
       try notify(instructions)
     }
     outcome
@@ -65,10 +74,7 @@ fn device(instructions: cli::DeviceLoginInstructions, outcome: Void!Error) auth:
 test fn login_prints_where_to_enter_the_code_and_then_success() Void!Str {
   let stdout = &mut bytes::Buffer{}
   let stderr = &mut bytes::Buffer{}
-  let login = device(
-    cli::DeviceLoginInstructions{VerificationURI: "https://example.test/device", UserCode: "ABCD-EFGH"},
-    Result::ok(()),
-  )
+  let login = device(instructions("https://example.test/device", "ABCD-EFGH"), Result::ok(()))
   let code = auth::login(context::Background(), login, stdout, stderr)
   testing::assert(
     code == 0 and stdout.String() == "Open https://example.test/device\nEnter code: ABCD-EFGH\nWaiting for authorization…\nLogged in to OpenAI Codex.\n",
@@ -80,10 +86,7 @@ test fn login_stops_when_its_instructions_cannot_be_written() Void!Str {
   let reader, writer = io::Pipe()
   let _ = reader.CloseWithError(Error::new("write failed"))
   let stderr = &mut bytes::Buffer{}
-  let login = device(
-    cli::DeviceLoginInstructions{VerificationURI: "https://example.test/device", UserCode: "CODE"},
-    Result::ok(()),
-  )
+  let login = device(instructions("https://example.test/device", "CODE"), Result::ok(()))
   let code = auth::login(context::Background(), login, writer, stderr)
   testing::assert(
     code == 1 and stderr.String() == "kit: complete OpenAI Codex login: write failed\n",
@@ -96,7 +99,7 @@ test fn a_canceled_login_exits_130() Void!Str {
   cancel()
   let stdout = &mut bytes::Buffer{}
   let stderr = &mut bytes::Buffer{}
-  let login = device(cli::DeviceLoginInstructions{}, Result::err(context::Canceled))
+  let login = device(instructions("", ""), Result::err(context::Canceled))
   let code = auth::login(ctx, login, stdout, stderr)
   testing::assert(
     code == 130 and stdout.String() == "" and stderr.String() == "kit: complete OpenAI Codex login canceled\n",

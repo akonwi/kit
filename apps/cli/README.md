@@ -9,9 +9,9 @@ and runs the headless commands (`command_line::parse`), which are Ard under
 settings an interactive command runs with and prepares the terminal client's
 options (`tui/launch.ard`), while `main.ard` runs the terminal apps in
 between: `kit sessions` runs the inline session picker (`tui::pick_session`)
-and then the terminal client (`tui::run`). `ffi/cli` holds the provider
-login services the terminal client runs. `cancellation.ard` wraps Go
-contexts for cancellation and timeouts. Go calls that Ard interop doesn't
+and then the terminal client (`tui::run`). `tui/login.ard` runs the
+provider logins the terminal client and `kit auth` start on a server.
+`cancellation.ard` wraps Go contexts for cancellation and timeouts. Go calls that Ard interop doesn't
 express use small bridges under `ffi/`.
 
 Tests of commands that need a server run one in process for an isolated home

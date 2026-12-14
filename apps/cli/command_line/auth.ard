@@ -6,8 +6,8 @@ use go:errors
 use go:io
 use kit/command_line/local_kit
 use kit/command_line/servers
-use go:kit/ffi/cli
 use go:kit/ffi/sessionbridge
+use kit/tui/login as provider_login
 use go:strconv
 use go:text/tabwriter
 use go:time
@@ -41,15 +41,7 @@ fn run(
       match local_kit::connect(ctx, started) {
         err(failure) => write_failure(ctx, stderr, "connect to server", failure),
         ok(client) => {
-          let device = cli::NewDeviceLogin(client)
-          let code = login(
-            ctx,
-            fn(ctx: context::Context, notify: fn(cli::DeviceLoginInstructions) Void!Error) Void!Error {
-              device.Login(ctx, notify)
-            },
-            stdout,
-            stderr,
-          )
+          let code = login(ctx, provider_login::device_login(client), stdout, stderr)
           let _ = client.Close()
           code
         },
@@ -106,15 +98,16 @@ private fn list_providers(
   }
 }
 
-// A device login: it tells notify where to enter the code, then waits for
-// the user.
-type DeviceLogin = fn(context::Context, fn(cli::DeviceLoginInstructions) Void!Error) Void!Error
-
 // Logs in to OpenAI Codex with device, writing where to enter the code to
 // stdout.
-fn login(ctx: context::Context, device: DeviceLogin, stdout: io::Writer, stderr: io::Writer) Int {
-  let logged_in = device(ctx, fn(instructions: cli::DeviceLoginInstructions) Void!Error {
-    let text = "Open {instructions.VerificationURI}\nEnter code: {instructions.UserCode}\nWaiting for authorization…\n"
+fn login(
+  ctx: context::Context,
+  device: provider_login::DeviceLogin,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  let logged_in = device(ctx, fn(instructions: provider_login::DeviceInstructions) Void!Error {
+    let text = "Open {instructions.verification_uri}\nEnter code: {instructions.user_code}\nWaiting for authorization…\n"
     match io::WriteString(stdout, text) {
       err(failure) => Result::err(failure),
       ok(_) => Result::ok(()),

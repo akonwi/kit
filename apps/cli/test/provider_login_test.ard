@@ -1,0 +1,251 @@
+use ard/async
+use ard/testing
+
+use go:context
+use go:errors
+use go:github.com/akonwi/kit/api
+use go:io
+use kit/cancellation
+use go:kit/ffi/servertest
+use kit/test/support
+use kit/tui/login
+use go:net
+use go:net/http
+use go:os
+use go:strconv
+use go:strings
+use go:time
+
+// The provider logins a client runs against a Kit server whose logins are
+// scripted: what it relays to the server, and how a login it abandons or
+// can't complete ends there.
+
+// A free loopback port, found by listening on one and closing it.
+fn free_port() Int {
+  let probe = net::Listen("tcp4", "127.0.0.1:0").expect("a loopback listener")
+  let address = probe.Addr().String()
+  let _ = probe.Close()
+  let _, port = net::SplitHostPort(address).expect("the listener's port")
+  strconv::Atoi(port).expect("a port number")
+}
+
+// A server with scripted logins redirecting to redirect_uri, and a client
+// of it. The caller stops the server and closes the client.
+struct Scripted {
+  root: Str,
+  server: &mut servertest::Server,
+  client: &mut api::Client,
+}
+
+fn scripted(redirect_uri: Str, accepted: [Str]) Scripted!Str {
+  let root = try support::temp_dir("kit-provider-login-")
+  let home = try support::home_in(root, "kit")
+  let server = try servertest::StartWithScriptedLogins(home, redirect_uri, accepted) -> failure {
+    Result::err("start the server: {failure}")
+  }
+  match api::Connect(context::Background(), api::Home(home)) {
+    ok(client) => {
+      Result::ok(
+        Scripted{
+          root: root,
+          server: server,
+          client: client,
+        },
+      )
+    },
+    err(failure) => {
+      let _ = server.Stop()
+      Result::err("connect: {failure}")
+    },
+  }
+}
+
+fn finish(scripted: Scripted) {
+  let _ = scripted.client.Close()
+  let _ = scripted.server.Stop()
+  let _ = os::RemoveAll(scripted.root)
+}
+
+// What the server's scripted login received next.
+fn received(scripted: Scripted) Str {
+  match scripted.server.Received() {
+    got => got,
+    _ => "nothing within ten seconds",
+  }
+}
+
+// Binds nothing, as when the redirect's port is taken.
+fn unavailable(network: Str, address: Str) net::Listener!Error {
+  Result::err(Error::new("address already in use"))
+}
+
+test fn the_browser_redirect_is_relayed_to_the_server() Void!Str {
+  let port = free_port()
+  let redirect = "http://localhost:{port}/callback"
+  let relayed = redirect + "?code=abc&state=s3cret"
+  let s = try scripted(redirect, [relayed])
+  defer finish(s)
+  // The browser following a redirect to this machine, and the status it
+  // gets.
+  let browser = fn(query: Str) Int {
+    match http::Get("http://127.0.0.1:{port}/callback?{query}") {
+      ok(response) => {
+        let _ = io::Copy(io::Discard, response.Body)
+        let _ = response.Body.Close()
+        response.StatusCode
+      },
+      err(_) => 0,
+    }
+  }
+  let problems = &mut List::new<Str>()
+  let logged_in = (login::browser_login(s.client))(
+    context::Background(),
+    Chan::new<Str>(1),
+    fn(instructions: login::BrowserInstructions) Void!Error {
+      if instructions.redirect_uri != redirect or instructions.authorization_url != servertest::ScriptedAuthorizationURL or (not instructions.receives_redirect) {
+        problems.push(
+          "instructions {instructions.authorization_url} {instructions.redirect_uri} {instructions.receives_redirect}",
+        )
+      }
+      // Only a redirect carrying the login's state is relayed.
+      let forged = browser("code=abc&state=forged")
+      if forged != http::StatusBadRequest {
+        problems.push("forged redirect status {forged}")
+      }
+      let accepted = browser("code=abc&state=s3cret")
+      if accepted != http::StatusOK {
+        problems.push("redirect status {accepted}")
+      }
+      Result::ok(())
+    },
+  )
+  try logged_in -> failure { Result::err("login: {failure}") }
+  try testing::assert(problems.size() == 0, strings::Join(problems.*, "; "))
+  let got = received(s)
+  testing::assert(got == relayed, "the server received {got}, want {relayed}")
+}
+
+test fn a_pasted_code_completes_a_browser_login_without_the_redirect() Void!Str {
+  let s = try scripted("http://localhost:53692/callback", ["abc#s3cret"])
+  defer finish(s)
+  let manual = Chan::new<Str>(1)
+  let browser = login::browser_login_listening(s.client, unavailable)
+  mut claimed = false
+  let logged_in = browser(
+    context::Background(),
+    manual,
+    fn(instructions: login::BrowserInstructions) Void!Error {
+      claimed = instructions.receives_redirect
+      manual.send("abc#s3cret")
+      Result::ok(())
+    },
+  )
+  try logged_in -> failure { Result::err("login: {failure}") }
+  try testing::assert(not claimed, "the instructions claim the redirect is received without a listener")
+  let got = received(s)
+  try testing::assert(got == "abc#s3cret", "the server received {got}")
+
+  // A rejected code fails the login with the server's reason.
+  let rejected = browser(
+    context::Background(),
+    manual,
+    fn(instructions: login::BrowserInstructions) Void!Error {
+      manual.send("wrong")
+      Result::ok(())
+    },
+  )
+  let _ = received(s)
+  match rejected {
+    ok(_) => testing::fail("a wrong code logged in"),
+    err(failure) => {
+      testing::assert(
+        "{failure}" == "Anthropic OAuth state mismatch",
+        "login with a wrong code: {failure}",
+      )
+    },
+  }
+}
+
+// An authorization that cannot be delivered ends the login at once, rather
+// than leaving it pending on the server until it expires.
+test fn an_undeliverable_authorization_ends_the_login() Void!Str {
+  let s = try scripted("http://localhost:53692/callback", [])
+  defer finish(s)
+  let manual = Chan::new<Str>(1)
+  let done = Chan::new<Void!Error>(1)
+  let undeliverable = "nul" + Str::from([Byte::from(0)]) + "byte"
+  async::start(fn() {
+    done.send(
+      (login::browser_login_listening(s.client, unavailable))(
+        context::Background(),
+        manual,
+        fn(instructions: login::BrowserInstructions) Void!Error {
+          manual.send(undeliverable)
+          Result::ok(())
+        },
+      ),
+    )
+  })
+  let ended = select {
+    let result = done.recv() => {
+      match result {
+        logged_in => {
+          match logged_in {
+            ok(_) => "logged in",
+            err(failure) => "{failure}",
+          }
+        },
+        _ => "no result",
+      }
+    },
+    let _ = time::After(time::Second * 10).recv() => {
+      "still waiting after its authorization failed to send"
+    },
+  }
+  try testing::assert(
+    ended == "authorization must be non-empty text of at most 4096 bytes",
+    "login: {ended}",
+  )
+  let got = received(s)
+  testing::assert(got == "stopped: context canceled", "the server's login: {got}")
+}
+
+// A localhost redirect is received on both loopback addresses, since the
+// browser may resolve localhost to either.
+test fn the_redirect_is_received_on_both_loopback_addresses() Void!Str {
+  let port = free_port()
+  let addresses = &mut List::new<Str>()
+  let stop = try login::relay_redirect(
+    fn(network: Str, address: Str) net::Listener!Error {
+      addresses.push(address)
+      net::Listen(network, address)
+    },
+    "https://claude.ai/oauth/authorize?state=s3cret",
+    "http://localhost:{port}/callback",
+    Chan::new<Str>(1),
+  ) -> failure {
+    Result::err("{failure}")
+  }
+  defer stop()
+  let got = strings::Join(addresses.*, " ")
+  testing::assert(got == "127.0.0.1:{port} [::1]:{port}", "listened on {got}")
+}
+
+test fn abandoning_a_login_cancels_it_on_the_server() Void!Str {
+  let s = try scripted("http://localhost:53692/callback", [])
+  defer finish(s)
+  let abandoned = cancellation::with_cancel(context::Background())
+  let logged_in = (login::device_login(s.client))(
+    abandoned.context,
+    fn(instructions: login::DeviceInstructions) Void!Error {
+      abandoned.cancel()
+      Result::ok(())
+    },
+  )
+  match logged_in {
+    ok(_) => try testing::fail("an abandoned login logged in"),
+    err(failure) => try testing::assert(errors::Is(failure, context::Canceled), "login: {failure}"),
+  }
+  let got = received(s)
+  testing::assert(got == "stopped: context canceled", "the server's login: {got}")
+}

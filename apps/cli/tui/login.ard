@@ -1,11 +1,19 @@
 use ard/async
+use ard/unsafe
 
 use go:context
-use go:kit/ffi/cli
+use go:github.com/akonwi/kit/api
+use kit/cancellation
+use go:net
+use go:net/http
+use go:net/url
+use go:strconv
 use go:sync
+use go:time
 
-// Provider logins run through the command line's login services, with their
-// instructions projected for the terminal client.
+// Provider logins the terminal client and `kit auth` run against a Kit
+// server, which runs each login and stores the credential, with their
+// instructions projected for display.
 
 // The display-safe state of an OpenAI Codex device login.
 struct DeviceInstructions {
@@ -23,18 +31,255 @@ struct BrowserInstructions {
   receives_redirect: Bool,
 }
 
-// Runs a Codex device login, passing its instructions to notify.
-fn run_device(ctx: context::Context, service: cli::DeviceLogin?, notify: fn(DeviceInstructions)) Void!Error {
-  match service {
-    login => {
-      login.Login(ctx, fn(instructions: cli::DeviceLoginInstructions) Void!Error {
-        notify(
+// The providers the interactive logins are for.
+let device_login_provider = "openai-codex"
+let browser_login_provider = "anthropic"
+
+// Logs a server in to OpenAI Codex with a device code: it tells notify
+// where to enter the code, then waits for the user.
+type DeviceLogin = fn(context::Context, fn(DeviceInstructions) Void!Error) Void!Error
+
+// Logs a server in to a Claude subscription through the browser: it tells
+// notify which page authorizes the login, then completes it with the
+// browser's redirect or what the user pastes to manual.
+type BrowserLogin = fn(context::Context, Chan<Str>, fn(BrowserInstructions) Void!Error) Void!Error
+
+// Installs an API-key credential for a provider and activates it.
+type APIKeyLogin = fn(context::Context, Str, Str) Void!Error
+
+// Removes a server's stored credential for a provider.
+type Logout = fn(context::Context, Str) Void!Error
+
+// Logs client's server in to OpenAI Codex with a device code.
+fn device_login(client: &mut api::Client) DeviceLogin {
+  fn(ctx: context::Context, notify: fn(DeviceInstructions) Void!Error) Void!Error {
+    let login = try client.StartProviderLogin(ctx, device_login_provider, api::LoginMethodDevice) -> failure {
+      Result::err(login_error(failure))
+    }
+    match login.State != api::LoginStatePending or unsafe::is_nil(login.Device) {
+      true => outcome(login),
+      false => {
+        // An unreadable expiry reads as none, the zero time.
+        let expires = match time::Parse(time::RFC3339Nano, login.Device.ExpiresAt) {
+          ok(at) => at,
+          err(_) => time::Time{},
+        }
+        let notified = notify(
           DeviceInstructions{
-            verification_uri: instructions.VerificationURI,
-            user_code: instructions.UserCode,
-            expires_at_unix_ms: instructions.ExpiresAt.UnixMilli(),
+            verification_uri: login.Device.VerificationURI,
+            user_code: login.Device.UserCode,
+            expires_at_unix_ms: expires.UnixMilli(),
           },
         )
+        match notified {
+          err(failure) => {
+            cancel_login(client, login.ID)
+            Result::err(failure)
+          },
+          ok(_) => follow_login(ctx, client, login),
+        }
+      },
+    }
+  }
+}
+
+// Logs client's server in to a Claude subscription. The browser redirects
+// to this machine, which relays the redirect to the server; the server
+// exchanges it for a credential and stores it.
+fn browser_login(client: &mut api::Client) BrowserLogin {
+  browser_login_listening(client, fn(network: Str, address: Str) net::Listener!Error {
+    net::Listen(network, address)
+  })
+}
+
+// browser_login, binding the redirect's address with listen.
+fn browser_login_listening(client: &mut api::Client, listen: fn(Str, Str) net::Listener!Error) BrowserLogin {
+  fn(ctx: context::Context, manual: Chan<Str>, notify: fn(BrowserInstructions) Void!Error) Void!Error {
+    let login = try client.StartProviderLogin(ctx, browser_login_provider, api::LoginMethodBrowser) -> failure {
+      Result::err(login_error(failure))
+    }
+    match login.State != api::LoginStatePending or unsafe::is_nil(login.Browser) {
+      true => outcome(login),
+      false => {
+        let browser = login.Browser.*
+        let following = cancellation::with_cancel(ctx)
+        defer following.cancel()
+        // Without the redirect, the user pastes the redirect URL or the
+        // code the page shows.
+        let relayed = Chan::new<Str>(1)
+        let relay = relay_redirect(listen, browser.AuthorizationURL, browser.RedirectURI, relayed)
+        let stop_relaying = match relay {
+          ok(stop) => stop,
+          err(_) => fn() {},
+        }
+        defer stop_relaying()
+        let notified = notify(
+          BrowserInstructions{
+            authorization_url: browser.AuthorizationURL,
+            redirect_uri: browser.RedirectURI,
+            receives_redirect: relay.is_ok(),
+          },
+        )
+        match notified {
+          err(failure) => {
+            cancel_login(client, login.ID)
+            Result::err(failure)
+          },
+          ok(_) => {
+            let submit_failed = Chan::new<Error>(1)
+            async::start(fn() {
+              submit_authorization(client, login.ID, following, relayed, manual, submit_failed)
+            })
+            let followed = follow_login(following.context, client, login)
+            select {
+              let failure = submit_failed.recv() => {
+                match failure {
+                  submitted => Result::err(login_error(submitted)),
+                  _ => followed,
+                }
+              },
+              _ => followed,
+            }
+          },
+        }
+      },
+    }
+  }
+}
+
+// Delivers the first authorization relayed or pasted to manual for
+// login_id. The server rejecting it fails the login, which following
+// reports; failing to deliver it ends the login here, through
+// submit_failed, so it does not sit pending until it expires.
+private fn submit_authorization(
+  client: &mut api::Client,
+  login_id: Str,
+  following: cancellation::Cancellation,
+  relayed: Chan<Str>,
+  manual: Chan<Str>,
+  submit_failed: Chan<Error>,
+) {
+  let authorization = select {
+    let redirect = relayed.recv() => redirect,
+    let pasted = manual.recv() => pasted,
+    let _ = following.context.Done().recv() => Maybe::new<Str>(),
+  }
+  match authorization {
+    submitted => {
+      match client.SubmitProviderLoginAuthorization(following.context, login_id, submitted) {
+        err(failure) => {
+          if not cancellation::done(following.context) {
+            submit_failed.send(failure)
+            following.cancel()
+          }
+        },
+        ok(_) => {
+          // The login takes one authorization; discard later pastes so
+          // their sender never blocks.
+          mut listening = true
+          while listening {
+            select {
+              let _ = manual.recv() => (),
+              let _ = following.context.Done().recv() => { listening = false },
+            }
+          }
+        },
+      }
+    },
+    _ => (),
+  }
+}
+
+// Saves API keys on client's server.
+fn api_key_login(client: &mut api::Client) APIKeyLogin {
+  fn(ctx: context::Context, provider_id: Str, api_key: Str) Void!Error {
+    match client.SetProviderAPIKey(ctx, provider_id, api_key) {
+      ok(_) => Result::ok(()),
+      err(failure) => Result::err(login_error(failure)),
+    }
+  }
+}
+
+// Removes credentials stored on client's server.
+fn logout(client: &mut api::Client) Logout {
+  fn(ctx: context::Context, provider_id: Str) Void!Error {
+    match client.Logout(ctx, provider_id) {
+      ok(_) => Result::ok(()),
+      err(failure) => Result::err(login_error(failure)),
+    }
+  }
+}
+
+// Waits for a login to finish, cancelling it on the server when ctx ends
+// first.
+private fn follow_login(ctx: context::Context, client: &mut api::Client, login: api::ProviderLogin) Void!Error {
+  mut current = login
+  mut failure = Maybe::new<Error>()
+  while current.State == api::LoginStatePending and failure.is_none() {
+    match client.WaitProviderLogin(ctx, current.ID, api::MaxLoginWait) {
+      ok(next) => { current = next },
+      err(waited) => {
+        cancel_login(client, current.ID)
+        failure = match ctx.Err() {
+          err(ended) => Maybe::new(ended),
+          ok(_) => Maybe::new(login_error(waited)),
+        }
+      },
+    }
+  }
+  match failure {
+    ended => Result::err(ended),
+    _ => outcome(current),
+  }
+}
+
+// Cancels a login the client is abandoning.
+private fn cancel_login(client: &mut api::Client, login_id: Str) {
+  let ctx, cancel = context::WithTimeout(context::Background(), time::Second * 5)
+  let _ = client.CancelProviderLogin(ctx, login_id)
+  cancel()
+}
+
+// How a finished login ended; success is ok.
+private fn outcome(login: api::ProviderLogin) Void!Error {
+  match {
+    login.State == api::LoginStateSucceeded => Result::ok(()),
+    login.State == api::LoginStateFailed => Result::err(Error::new(login.Failure)),
+    login.State == api::LoginStateExpired => {
+      Result::err(Error::new("the login expired; start it again"))
+    },
+    login.State == api::LoginStateCancelled => Result::err(Error::new("the login was cancelled")),
+    login.State == api::LoginStateSuperseded => {
+      Result::err(Error::new("another login to this provider started and replaced this one"))
+    },
+    _ => {
+      Result::err(
+        Error::new("the login ended in an unknown state {strconv::Quote("{login.State}")}"),
+      )
+    },
+  }
+}
+
+// A server's refusal reported by its message alone. api.Client returns
+// its declared failures as an *api.ServerError itself, never wrapped.
+private fn login_error(failure: Error) Error {
+  match unsafe::cast<&mut api::ServerError>(failure) {
+    declared => {
+      match declared.Message != "" {
+        true => Error::new(declared.Message),
+        false => failure,
+      }
+    },
+    _ => failure,
+  }
+}
+
+// Runs a Codex device login, passing its instructions to notify.
+fn run_device(ctx: context::Context, service: DeviceLogin?, notify: fn(DeviceInstructions)) Void!Error {
+  match service {
+    login => {
+      login(ctx, fn(instructions: DeviceInstructions) Void!Error {
+        notify(instructions)
         Result::ok(())
       })
     },
@@ -46,43 +291,33 @@ fn run_device(ctx: context::Context, service: cli::DeviceLogin?, notify: fn(Devi
 // passing its instructions to notify.
 fn run_browser(
   ctx: context::Context,
-  service: cli::BrowserLogin?,
+  service: BrowserLogin?,
   manual: Chan<Str>,
   notify: fn(BrowserInstructions),
 ) Void!Error {
   match service {
     login => {
-      login.Login(
-        ctx,
-        manual.receiver(),
-        fn(instructions: cli::BrowserLoginInstructions) Void!Error {
-          notify(
-            BrowserInstructions{
-              authorization_url: instructions.AuthorizationURL,
-              redirect_uri: instructions.RedirectURI,
-              receives_redirect: instructions.ReceivesRedirect,
-            },
-          )
-          Result::ok(())
-        },
-      )
+      login(ctx, manual, fn(instructions: BrowserInstructions) Void!Error {
+        notify(instructions)
+        Result::ok(())
+      })
     },
     _ => Result::err(Error::new("Claude subscription login is unavailable")),
   }
 }
 
 // Installs an API-key credential for a provider.
-fn run_api_key(ctx: context::Context, service: cli::APIKeyLogin?, provider_id: Str, api_key: Str) Void!Error {
+fn run_api_key(ctx: context::Context, service: APIKeyLogin?, provider_id: Str, api_key: Str) Void!Error {
   match service {
-    login => login.Login(ctx, provider_id, api_key),
+    login => login(ctx, provider_id, api_key),
     _ => Result::err(Error::new("API-key login is unavailable")),
   }
 }
 
 // Removes a provider's credential.
-fn run_logout(ctx: context::Context, service: cli::ProviderLogout?, provider_id: Str) Void!Error {
+fn run_logout(ctx: context::Context, service: Logout?, provider_id: Str) Void!Error {
   match service {
-    logout => logout.Logout(ctx, provider_id),
+    remove => remove(ctx, provider_id),
     _ => Result::err(Error::new("logout is unavailable")),
   }
 }
@@ -97,7 +332,7 @@ struct RedirectReceiver {
 // runs on its own goroutine, so it must dispatch to the UI.
 fn receive_redirect(authorization_url: Str, redirect_uri: Str, receive: fn(Str)) RedirectReceiver!Error {
   let relayed = Chan::new<Str>(1)
-  let stop_listening = try cli::ReceiveRedirect(authorization_url, redirect_uri, relayed.sender())
+  let stop_listening = try receive_redirect_at(authorization_url, redirect_uri, relayed)
   let done = Chan::new<Bool>(1)
   async::start(fn() {
     select {
@@ -119,4 +354,106 @@ fn receive_redirect(authorization_url: Str, redirect_uri: Str, receive: fn(Str))
       })
     }},
   )
+}
+
+// Listens at redirect_uri, which must be on this machine's loopback
+// interface, for the browser's redirect after it opens authorization_url,
+// and sends the redirect's URL to relayed. It returns how to stop
+// listening.
+private fn receive_redirect_at(authorization_url: Str, redirect_uri: Str, relayed: Chan<Str>) (fn())!Error {
+  let redirect = try url::Parse(redirect_uri)
+  let host = redirect.Hostname()
+  match host != "localhost" and not net::ParseIP(host).IsLoopback() {
+    true => Result::err(Error::new("the redirect is not a loopback HTTP address")),
+    false => {
+      relay_redirect(
+        fn(network: Str, address: Str) net::Listener!Error {
+          net::Listen(network, address)
+        },
+        authorization_url,
+        redirect_uri,
+        relayed,
+      )
+    },
+  }
+}
+
+// Receives the browser's redirect at the address redirect_uri names, bound
+// with listen, and relays its URL. It accepts only a redirect carrying the
+// login's state, from authorization_url, so other local pages cannot
+// complete the login. A localhost redirect is received on both loopback
+// addresses, since browsers may resolve localhost to either; the IPv4 one
+// is required.
+fn relay_redirect(
+  listen: fn(Str, Str) net::Listener!Error,
+  authorization_url: Str,
+  redirect_uri: Str,
+  relayed: Chan<Str>,
+) (fn())!Error {
+  let not_loopback = Error::new("the redirect is not a loopback HTTP address")
+  let redirect = try url::Parse(redirect_uri) -> _ { Result::err(not_loopback) }
+  match redirect.Scheme != "http" or redirect.Port() == "" {
+    true => Result::err(not_loopback),
+    false => {
+      let authorization = try url::Parse(authorization_url)
+      let state = authorization.Query().Get("state")
+      match state == "" {
+        true => Result::err(Error::new("the authorization URL carries no state")),
+        false => serve_redirect(listen, redirect, state, relayed),
+      }
+    },
+  }
+}
+
+private fn serve_redirect(
+  listen: fn(Str, Str) net::Listener!Error,
+  redirect: &mut url::URL,
+  state: Str,
+  relayed: Chan<Str>,
+) (fn())!Error {
+  let localhost = redirect.Hostname() == "localhost"
+  let host = match localhost {
+    true => "127.0.0.1",
+    false => redirect.Hostname(),
+  }
+  let listener = try listen("tcp", net::JoinHostPort(host, redirect.Port()))
+  let listeners = &mut [listener]
+  if localhost {
+    // A host without IPv6 loopback cannot have the browser use it.
+    match listen("tcp", net::JoinHostPort("::1", redirect.Port())) {
+      ok(extra) => listeners.push(extra),
+      err(_) => (),
+    }
+  }
+  let routes = http::NewServeMux()
+  routes.HandleFunc("/", fn(writer: http::ResponseWriter, request: &mut http::Request) {
+    match request.URL.Path != redirect.Path or request.URL.Query().Get("state") != state {
+      true => http::Error(writer, "This is not the redirect Kit is waiting for.", http::StatusBadRequest),
+      false => {
+        // A copy of the redirect, with the query the browser brought.
+        mut copied = redirect.*
+        copied.RawQuery = request.URL.RawQuery
+        let received = &mut copied
+        select {
+          relayed.send(received.String()) => (),
+          _ => (),
+        }
+        writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+        let _ = writer.Write(
+          "<!doctype html><title>Kit</title><p>Kit received the authorization. You can close this window.</p>".bytes(),
+        )
+      },
+    }
+  })
+  let server = &mut http::Server{ReadHeaderTimeout: time::Second * 5, Handler: routes}
+  for serving in listeners.* {
+    async::start(fn() {
+      let _ = server.Serve(serving)
+    })
+  }
+  Result::ok(fn() {
+    let shutdown, cancel = context::WithTimeout(context::Background(), time::Second)
+    let _ = server.Shutdown(shutdown)
+    cancel()
+  })
 }

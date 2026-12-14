@@ -13,8 +13,8 @@ use kit/command_line/pair
 use kit/command_line/servers
 use kit/command_line/update
 use kit/command_line/workdir
-use go:kit/ffi/cli
 use kit/tui/launch
+use kit/tui/login
 use go:os
 use go:path
 use go:strconv
@@ -564,10 +564,10 @@ private fn client_options(
     new_session_id: options.new_session_id,
     new_session_name: options.name,
     temporary_session: options.temporary,
-    login: Maybe::new(cli::NewDeviceLogin(client)),
-    browser_login: Maybe::new(cli::NewBrowserLogin(client)),
-    api_key_login: Maybe::new(cli::NewAPIKeyLogin(client)),
-    logout: Maybe::new(cli::NewLogout(client)),
+    login: Maybe::new(login::device_login(client)),
+    browser_login: Maybe::new(login::browser_login(client)),
+    api_key_login: Maybe::new(login::api_key_login(client)),
+    logout: Maybe::new(login::logout(client)),
     theme_name: environment.theme_name,
     theme_definition: environment.theme_definition,
     themes: Maybe::new(

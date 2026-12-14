@@ -3,7 +3,7 @@ use go:api/contract as protocol
 use go:context
 use go:github.com/akonwi/kit/internal/identifier
 use go:github.com/akonwi/kit/internal/theme as kittheme
-use go:kit/ffi/cli
+use kit/tui/login
 
 // What one terminal client runs with: its server connection, the session it
 // attaches to, the user's terminal preferences and the services that save
@@ -134,10 +134,10 @@ struct Options {
   new_session_name: Str,
   temporary_session: Bool,
   // The logins and logout that run on the attached server.
-  login: cli::DeviceLogin?,
-  browser_login: cli::BrowserLogin?,
-  api_key_login: cli::APIKeyLogin?,
-  logout: cli::ProviderLogout?,
+  login: login::DeviceLogin?,
+  browser_login: login::BrowserLogin?,
+  api_key_login: login::APIKeyLogin?,
+  logout: login::Logout?,
   theme_name: Str,
   theme_definition: kittheme::Definition,
   themes: Themes?,
@@ -178,10 +178,10 @@ fn defaults() Options {
     new_session_id: "",
     new_session_name: "",
     temporary_session: false,
-    login: Maybe::new<cli::DeviceLogin>(),
-    browser_login: Maybe::new<cli::BrowserLogin>(),
-    api_key_login: Maybe::new<cli::APIKeyLogin>(),
-    logout: Maybe::new<cli::ProviderLogout>(),
+    login: Maybe::new<login::DeviceLogin>(),
+    browser_login: Maybe::new<login::BrowserLogin>(),
+    api_key_login: Maybe::new<login::APIKeyLogin>(),
+    logout: Maybe::new<login::Logout>(),
     theme_name: "",
     theme_definition: kittheme::Definition{},
     themes: Maybe::new<Themes>(),
