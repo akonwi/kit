@@ -1,0 +1,324 @@
+use ard/async
+use ard/testing
+
+use go:archive/tar
+use go:bytes
+use go:compress/gzip
+use go:context
+use go:crypto/sha256
+use go:encoding/hex
+use go:github.com/akonwi/kit/internal/selfupdate
+use go:github.com/akonwi/kit/internal/serverupdate
+use kit/test/support
+use kit/tui/kit_update
+use go:net/http
+use go:net/http/httptest
+use go:os
+use go:path/filepath
+use go:runtime
+use go:strings
+use go:time
+
+// Checking for and installing a newer Kit, and a Kit Server's update of its
+// home's server.
+
+// A gzipped tar holding executable as kit, as a release archive does.
+fn tarball(executable: Str) [Byte]!Str {
+  let buffer = &mut bytes::Buffer{}
+  let compressed = gzip::NewWriter(buffer)
+  let archive = tar::NewWriter(compressed)
+  try archive.WriteHeader(
+    &mut tar::Header{
+      Name: "kit",
+      Mode: Int64::from(493),
+      Size: Int64::from(executable.size()),
+      Typeflag: Byte::fit(tar::TypeReg),
+    },
+  ) -> failure {
+    Result::err("{failure}")
+  }
+  try archive.Write(executable.bytes()) -> failure { Result::err("{failure}") }
+  try archive.Close() -> failure { Result::err("{failure}") }
+  try compressed.Close() -> failure { Result::err("{failure}") }
+  Result::ok(buffer.Bytes())
+}
+
+// Fails a check that updates a Kit Server.
+fn no_server(
+  ctx: context::Context,
+  options: serverupdate::Options,
+  progress: fn(serverupdate::Progress),
+) serverupdate::Result {
+  serverupdate::Result{Outcome: serverupdate::Failed, Err: Error::new("a Kit Server update was checked")}
+}
+
+// Where a fake GitHub serves from, known once it starts.
+struct Site {
+  url: Str,
+}
+
+fn shown(update: kit_update::Update) Str {
+  "available {update.available}, current {update.current}, version {update.version}, summary {update.summary}, url {update.url}, install {update.install}, launcher {update.launcher}, server {update.server}"
+}
+
+test fn check_and_install_a_newer_release() Void!Str {
+  let directory = try support::temp_dir("kit-update-")
+  defer os::RemoveAll(directory)
+  let executable = filepath::Join(directory, "kit")
+  try os::WriteFile(executable, "#!/bin/sh\necho 'kit 0.48.0 (old)'\n".bytes(), 493) -> failure {
+    Result::err("{failure}")
+  }
+  let archive = try tarball("#!/bin/sh\necho 'kit 0.49.0 (new)'\n")
+  let name = selfupdate::ArchiveName("v0.49.0", runtime::GOOS, runtime::GOARCH)
+  let digest = sha256::New()
+  let _ = digest.Write(archive)
+  let sum = hex::EncodeToString(digest.Sum([]))
+  let site = &mut Site{url: ""}
+  let routes = http::NewServeMux()
+  routes.HandleFunc(
+    "/repos/akonwi/kit/releases",
+    fn(writer: http::ResponseWriter, request: &mut http::Request) {
+      let releases = "[{{\"tag_name\":\"v0.49.0\",\"body\":\"# Kit 0.49.0\\n\\nKit tells you when an update is out.\\n\",\"html_url\":\"https://github.com/akonwi/kit/releases/tag/v0.49.0\",\"assets\":[{{\"name\":\"{name}\",\"browser_download_url\":\"{site.url}/archive\",\"size\":{archive.size()},\"digest\":\"sha256:{sum}\"}}]}}]"
+      let _ = writer.Write(releases.bytes())
+    },
+  )
+  routes.HandleFunc("/archive", fn(writer: http::ResponseWriter, request: &mut http::Request) {
+    let _ = writer.Write(archive)
+  })
+  let server = httptest::NewServer(routes)
+  defer server.Close()
+  site.url = server.URL
+  let checker = selfupdate::Checker{APIURL: server.URL}
+  let locate = fn() Str!Error {
+    Result::ok(executable)
+  }
+
+  let update = try kit_update::check_with(context::Background(), checker, "0.48.0", locate, no_server) -> failure {
+    Result::err("check: {failure}")
+  }
+  let resolved = filepath::EvalSymlinks(executable).or(executable)
+  let want = "available true, current 0.48.0, version 0.49.0, summary Kit tells you when an update is out., url https://github.com/akonwi/kit/releases/tag/v0.49.0, install replace {resolved} with {name}, launcher {resolved}, server false"
+  try testing::assert(shown(update) == want, "check\n{shown(update)}\nwant\n{want}")
+
+  let reports = &mut List::new<Int>()
+  try kit_update::install_release(
+    context::Background(),
+    selfupdate::Installer{},
+    update,
+    fn(percent: Int) {
+      reports.push(percent)
+    },
+  ) -> failure {
+    Result::err("install: {failure}")
+  }
+  try testing::assert(
+    reports.size() >= 2 and reports.at(0).or(0) == -1 and reports.at(reports.size() - 1).or(0) == 100,
+    "progress: {reports.size()} reports, want -1 first and 100 last",
+  )
+  let installed = try selfupdate::ExecutableVersion(context::Background(), executable) -> failure {
+    Result::err("installed version: {failure}")
+  }
+  try testing::assert(installed.String() == "0.49.0", "installed {installed.String()}")
+
+  let current = try kit_update::check_with(context::Background(), checker, "0.49.0", locate, no_server) -> failure {
+    Result::err("check up to date: {failure}")
+  }
+  try testing::assert(not current.available, "up to date: {shown(current)}")
+  let development = try kit_update::check_with(context::Background(), checker, "dev", locate, no_server) -> failure {
+    Result::err("check dev: {failure}")
+  }
+  try testing::assert(not development.available, "dev: {shown(development)}")
+  testing::assert(
+    kit_update::install_release(
+      context::Background(),
+      selfupdate::Installer{},
+      kit_update::none(),
+      fn(percent: Int) {},
+    ).is_err(),
+    "installing no update succeeded",
+  )
+}
+
+test fn restarts_only_an_older_release_server() Void!Str {
+  let cases: [(Str, Bool)] = [
+    ("0.48.0", true),
+    ("0.49.0", false),
+    ("0.50.0", false),
+    ("dev", false),
+    ("", false),
+  ]
+  for tc in cases {
+    let server, want = tc
+    try testing::assert(
+      kit_update::restarts(server, "0.49.0") == want,
+      "restarts({server}, 0.49.0) is not {want}",
+    )
+  }
+  Result::ok(())
+}
+
+test fn settle_waits_for_an_install_to_stop() Void!Str {
+  let installs = kit_update::installs()
+  kit_update::begin_install(installs)
+  let stderr = &mut bytes::Buffer{}
+  let settled = Chan::new<Str>(1)
+  async::start(fn() {
+    let written = &mut bytes::Buffer{}
+    kit_update::settle(installs, written)
+    settled.send(written.String())
+  })
+  let early = select {
+    let _ = settled.recv() => true,
+    let _ = time::After(time::Millisecond * 50).recv() => false,
+  }
+  try testing::assert(not early, "settle returned while an install ran")
+  kit_update::end_install(installs)
+  let written = select {
+    let output = settled.recv() => output.or(""),
+    let _ = time::After(time::Second * 5).recv() => "still settling",
+  }
+  try testing::assert(written == "Stopping the update…\n", "stderr {written}")
+  kit_update::settle(installs, stderr)
+  testing::assert(stderr.String() == "", "settle without an install wrote {stderr.String()}")
+}
+
+test fn a_kit_server_offers_its_homes_server_update() Void!Str {
+  // GitHub's releases aren't read: a Kit Server updates from the server
+  // feed.
+  let github = httptest::NewServer(http::NotFoundHandler())
+  defer github.Close()
+  let root = try support::temp_dir("kit-update-")
+  defer os::RemoveAll(root)
+  let bundle = filepath::Join(root, "Kit.app", "Contents", "Helpers", "Server.kit")
+  try os::MkdirAll(filepath::Join(bundle, "Contents", "MacOS"), 493) -> failure {
+    Result::err("{failure}")
+  }
+  let info = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\n<key>CFBundleIdentifier</key><string>com.akonwi.kit.server</string>\n<key>CFBundleShortVersionString</key><string>0.48.0</string>\n<key>CFBundleVersion</key><string>1</string>\n</dict></plist>\n"
+  try os::WriteFile(filepath::Join(bundle, "Contents", "Info.plist"), info.bytes(), 420) -> failure {
+    Result::err("{failure}")
+  }
+  let executable = filepath::Join(bundle, "Contents", "MacOS", "kit")
+  let original = "#!/bin/sh\necho 'kit 0.48.0'\n"
+  try os::WriteFile(executable, original.bytes(), 493) -> failure { Result::err("{failure}") }
+  let asked = &mut List::new<Str>()
+  let results = &mut [
+    serverupdate::Result{
+      Outcome: serverupdate::Available,
+      Next: "0.48.0",
+      Protocol: 52,
+      Version: "0.48.1",
+      Tag: "v0.48.1",
+    },
+    serverupdate::Result{
+      Outcome: serverupdate::Installed,
+      Next: "0.48.0",
+      Protocol: 52,
+      Version: "0.48.1",
+      Tag: "v0.48.1",
+    },
+    serverupdate::Result{
+      Outcome: serverupdate::UpToDate,
+      Next: "0.48.1",
+      Protocol: 52,
+    },
+    serverupdate::Result{Outcome: serverupdate::FeedUnavailable, Err: Error::new("offline")},
+    serverupdate::Result{Outcome: serverupdate::Failed, Err: Error::new("bad signature")},
+  ]
+  mut next = 0
+  let fake = fn(ctx: context::Context, options: serverupdate::Options, progress: fn(serverupdate::Progress)) serverupdate::Result {
+    asked.push("check-only {options.CheckOnly}, version {options.Version}")
+    let result = results.at(next).expect("a scripted result")
+    next = next + 1
+    if result.Outcome == serverupdate::Installed {
+      for received in [0, 5, 5, 10] {
+        progress(
+          serverupdate::Progress{
+            Phase: serverupdate::Downloading,
+            Version: result.Version,
+            Received: Int64::from(received),
+            Total: Int64::from(10),
+          },
+        )
+      }
+      progress(serverupdate::Progress{Phase: serverupdate::Verifying, Version: result.Version})
+    }
+    result
+  }
+  let locate = fn() Str!Error {
+    Result::ok(executable)
+  }
+
+  let update = try kit_update::check_with(
+    context::Background(),
+    selfupdate::Checker{APIURL: github.URL},
+    "0.48.0",
+    locate,
+    fake,
+  ) -> failure {
+    Result::err("check: {failure}")
+  }
+  let launcher = match filepath::EvalSymlinks(executable) {
+    ok(resolved) => {
+      match update.launcher == resolved {
+        true => resolved,
+        false => executable,
+      }
+    },
+    err(_) => executable,
+  }
+  let want = "available true, current 0.48.0, version 0.48.1, summary , url https://github.com/akonwi/kit/releases/tag/v0.48.1, install kit server update, launcher {launcher}, server true"
+  try testing::assert(shown(update) == want, "check\n{shown(update)}\nwant\n{want}")
+  let reports = &mut List::new<Int>()
+  try kit_update::install_server(context::Background(), fake, "0.48.1", fn(percent: Int) {
+    reports.push(percent)
+  }) -> failure {
+    Result::err("install: {failure}")
+  }
+  let words = &mut List::new<Str>()
+  for percent in reports.* {
+    words.push("{percent}")
+  }
+  let progress = strings::Join(words.*, " ")
+  try testing::assert(progress == "-1 0 50 100", "progress {progress}")
+  let current = try kit_update::check_with(context::Background(), selfupdate::Checker{}, "0.48.0", locate, fake) -> failure {
+    Result::err("check up to date: {failure}")
+  }
+  try testing::assert(not current.available, "up to date: {shown(current)}")
+  try testing::assert(
+    kit_update::check_with(
+      context::Background(),
+      selfupdate::Checker{},
+      "0.48.0",
+      locate,
+      fake,
+    ).is_err(),
+    "a feed that can't be read wasn't reported",
+  )
+  match kit_update::install_server(context::Background(), fake, "0.48.1", fn(percent: Int) {}) {
+    ok(_) => try testing::fail("a failed install succeeded"),
+    err(failure) => try testing::assert("{failure}" == "bad signature", "failed install: {failure}"),
+  }
+  let calls = strings::Join(asked.*, "; ")
+  let want_calls = "check-only true, version ; check-only false, version 0.48.1; check-only true, version ; check-only true, version ; check-only false, version 0.48.1"
+  try testing::assert(calls == want_calls, "asked\n{calls}\nwant\n{want_calls}")
+  // Installing it as the kit itself would write inside Kit.app.
+  try testing::assert(
+    kit_update::install_release(
+      context::Background(),
+      selfupdate::Installer{},
+      update,
+      fn(percent: Int) {},
+    ).is_err(),
+    "install replaced the kit inside a Kit Server",
+  )
+  let after = match os::ReadFile(executable) {
+    ok(data) => Str::from(data),
+    err(failure) => "unreadable: {failure}",
+  }
+  try testing::assert(after == original, "the kit inside Kit.app changed: {after}")
+  // A development build checks nothing.
+  let development = try kit_update::check_with(context::Background(), selfupdate::Checker{}, "dev", locate, no_server) -> failure {
+    Result::err("check dev: {failure}")
+  }
+  testing::assert(not development.available, "dev: {shown(development)}")
+}

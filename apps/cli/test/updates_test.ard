@@ -9,8 +9,8 @@ use cooper/testing as headless
 use cooper/ui
 use go:errors
 use kit/cancellation
-use go:kit/ffi/updatebridge
 use kit/tui/chrome
+use kit/tui/kit_update
 use kit/tui/theme
 use kit/tui/updates
 use go:strings
@@ -71,15 +71,15 @@ fn themes() theme::Context {
   theme::context(theme::store(theme::system()))
 }
 
-fn release() updatebridge::Update {
-  updatebridge::Update{
-    Available: true,
-    Current: "0.48.0",
-    Version: "0.49.0",
-    Summary: "Kit tells you when an update is out.",
-    URL: "https://github.com/akonwi/kit/releases/tag/v0.49.0",
-    Install: "brew upgrade akonwi/tap/kit",
-  }
+fn release() kit_update::Update {
+  mut update = kit_update::none()
+  update.available = true
+  update.current = "0.48.0"
+  update.version = "0.49.0"
+  update.summary = "Kit tells you when an update is out."
+  update.url = "https://github.com/akonwi/kit/releases/tag/v0.49.0"
+  update.install = "brew upgrade akonwi/tap/kit"
+  update
 }
 
 struct Calls {
@@ -89,15 +89,18 @@ struct Calls {
 
 // subject builds an updater whose work runs synchronously: each check finds
 // update, and installing reports 40% then succeeds, or fails with failure.
-fn subject(update: updatebridge::Update, failure: Str, finish: updates::Finish, calls: &mut Calls) &mut updates::Updater {
+fn subject(update: kit_update::Update, failure: Str, finish: updates::Finish, calls: &mut Calls) &mut updates::Updater {
   updates::custom(
     updates::Effects{
       // One check runs; the schedule then ends.
-      check: fn(ctx: context::Context) updatebridge::Update!Error {
+      check: fn(ctx: context::Context) kit_update::Update!Error {
         calls.checks =+ 1
         Result::ok(update)
       },
-      install: fn(ctx: context::Context, chosen: updatebridge::Update, progress: fn(Int)) Void!Error {
+      track: fn() fn() {
+        fn() {}
+      },
+      install: fn(ctx: context::Context, chosen: kit_update::Update, progress: fn(Int)) Void!Error {
         calls.installs =+ 1
         progress(40)
         match failure == "" {
@@ -152,18 +155,66 @@ test fn a_newer_release_is_offered_and_installed() Void!Str {
   )
 }
 
+test fn an_install_is_counted_before_it_starts_until_it_returns() Void!Str {
+  // What happened, in order.
+  let steps = &mut List::new<Str>()
+  let pending = &mut List::new<fn()>()
+  let updater = updates::custom(
+    updates::Effects{
+      check: fn(ctx: context::Context) kit_update::Update!Error {
+        Result::ok(release())
+      },
+      track: fn() fn() {
+        steps.push("counted")
+        fn() {
+          let _ = steps.push("ended")
+        }
+      },
+      install: fn(ctx: context::Context, chosen: kit_update::Update, progress: fn(Int)) Void!Error {
+        steps.push("installed")
+        Result::ok(())
+      },
+      inspect: fn(ctx: context::Context, installed: Str) updates::Finish {
+        steps.push("inspected")
+        local_finish(0)
+      },
+      wait: fn(ctx: context::Context, milliseconds: Int) Bool {
+        false
+      },
+      spawn: fn(work: fn()) {
+        pending.push(work)
+      },
+    },
+    true,
+  )
+  updater.bind(immediate, lifetime())
+  // The check, which offers the update.
+  (pending.at(0).expect("the check is spawned"))()
+  updater.install()
+  try testing::assert(
+    strings::Join(steps.*, " ") == "counted",
+    "before the install ran: {strings::Join(steps.*, " ")}",
+  )
+  (pending.at(1).expect("the install is spawned"))()
+  let order = strings::Join(steps.*, " ")
+  testing::assert(order == "counted installed ended inspected", "order {order}")
+}
+
 test fn an_up_to_date_or_development_build_offers_nothing() Void!Str {
   let calls = &mut Calls{checks: 0, installs: 0}
-  let current = subject(updatebridge::Update{}, "", local_finish(0), calls)
+  let current = subject(kit_update::none(), "", local_finish(0), calls)
   current.bind(immediate, lifetime())
   try testing::assert(current.stage == updates::Stage::idle and not current.shown(), "up to date")
   let development = updates::custom(
     updates::Effects{
-      check: fn(ctx: context::Context) updatebridge::Update!Error {
+      check: fn(ctx: context::Context) kit_update::Update!Error {
         calls.checks =+ 1
         Result::ok(release())
       },
-      install: fn(ctx: context::Context, chosen: updatebridge::Update, progress: fn(Int)) Void!Error {
+      track: fn() fn() {
+        fn() {}
+      },
+      install: fn(ctx: context::Context, chosen: kit_update::Update, progress: fn(Int)) Void!Error {
         Result::ok(())
       },
       inspect: fn(ctx: context::Context, installed: Str) updates::Finish {
@@ -211,10 +262,13 @@ test fn opening_the_restart_dialog_counts_sessions_again() Void!Str {
   let pending = &mut List::new<fn()>()
   let updater = updates::custom(
     updates::Effects{
-      check: fn(ctx: context::Context) updatebridge::Update!Error {
+      check: fn(ctx: context::Context) kit_update::Update!Error {
         Result::ok(release())
       },
-      install: fn(ctx: context::Context, chosen: updatebridge::Update, progress: fn(Int)) Void!Error {
+      track: fn() fn() {
+        fn() {}
+      },
+      install: fn(ctx: context::Context, chosen: kit_update::Update, progress: fn(Int)) Void!Error {
         Result::ok(())
       },
       inspect: fn(ctx: context::Context, installed: Str) updates::Finish {
@@ -413,15 +467,14 @@ test fn the_dialog_asks_to_update_and_then_to_restart() Void!Str {
 
 test fn a_kit_server_offers_its_homes_server_update() Void!Str {
   let calls = &mut Calls{checks: 0, installs: 0}
-  let update = updatebridge::Update{
-    Available: true,
-    Current: "0.48.0",
-    Version: "0.48.1",
-    URL: "https://github.com/akonwi/kit/releases/tag/v0.48.1",
-    Install: "kit server update",
-    Launcher: "/Users/me/.kit/server/Current/Kit Server.app/Contents/MacOS/kit",
-    Server: true,
-  }
+  mut update = kit_update::none()
+  update.available = true
+  update.current = "0.48.0"
+  update.version = "0.48.1"
+  update.url = "https://github.com/akonwi/kit/releases/tag/v0.48.1"
+  update.install = "kit server update"
+  update.launcher = "/Users/me/.kit/server/Current/Kit Server.app/Contents/MacOS/kit"
+  update.server = true
   let updater = subject(update, "", local_finish(0), calls)
   updater.bind(immediate, lifetime())
   let actions = updates::Actions{
@@ -548,13 +601,16 @@ test fn a_failed_check_offers_nothing_and_keeps_an_offer() Void!Str {
   // the footer stays as it was and nothing installs.
   let updater = updates::custom(
     updates::Effects{
-      check: fn(ctx: context::Context) updatebridge::Update!Error {
+      check: fn(ctx: context::Context) kit_update::Update!Error {
         match errors::New("read the Kit Server feed: https://akonwi.io/kit/server.json responded 404 Not Found") {
           err(reason) => Result::err(reason),
-          ok => Result::ok(updatebridge::Update{}),
+          ok => Result::ok(kit_update::none()),
         }
       },
-      install: fn(ctx: context::Context, chosen: updatebridge::Update, progress: fn(Int)) Void!Error {
+      track: fn() fn() {
+        fn() {}
+      },
+      install: fn(ctx: context::Context, chosen: kit_update::Update, progress: fn(Int)) Void!Error {
         Result::ok(())
       },
       inspect: fn(ctx: context::Context, installed: Str) updates::Finish {
@@ -577,7 +633,7 @@ test fn a_failed_check_offers_nothing_and_keeps_an_offer() Void!Str {
     ok => (),
   }
   testing::assert(
-    updater.stage == updates::Stage::available and updater.update.Version == "0.49.0",
+    updater.stage == updates::Stage::available and updater.update.version == "0.49.0",
     "a failed check keeps the offer",
   )
 }

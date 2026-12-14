@@ -1,0 +1,342 @@
+use ard/unsafe
+
+use go:context
+use go:fmt
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/selfupdate
+use go:github.com/akonwi/kit/internal/serverbundle
+use go:github.com/akonwi/kit/internal/serverupdate
+use go:github.com/akonwi/kit/internal/version
+use go:io
+use go:os
+use go:path/filepath
+use go:sync
+
+// Checking for and installing a newer Kit from the terminal client (ADR
+// 0048), or, for the kit in a Kit Server bundle, its home's Kit Server
+// update, which installs as the version waiting for the server to restart
+// (ADR 0079).
+
+// A newer release that this executable can install.
+struct Update {
+  // Reports a newer release; the other fields are empty without one.
+  available: Bool,
+  // The running and newer versions, as "0.48.0".
+  current: Str,
+  version: Str,
+  // The release notes' overview paragraph.
+  summary: Str,
+  // The release's page on GitHub.
+  url: Str,
+  // How it installs, such as "brew upgrade akonwi/tap/kit".
+  install: Str,
+  // Runs the installed Kit once the update is installed.
+  launcher: Str,
+  // Reports an update of this home's Kit Server, which this kit runs from.
+  server: Bool,
+  release: selfupdate::Release,
+  installation: selfupdate::Installation,
+}
+
+// No newer release.
+fn none() Update {
+  Update{
+    available: false,
+    current: "",
+    version: "",
+    summary: "",
+    url: "",
+    install: "",
+    launcher: "",
+    server: false,
+    release: selfupdate::Release{},
+    installation: selfupdate::Installation{},
+  }
+}
+
+// How often a running client checks for a newer release, in milliseconds.
+fn check_interval_ms() Int {
+  Int::fit(selfupdate::CheckInterval.Milliseconds())
+}
+
+// Whether this build checks for updates at all: only a release build does.
+fn checks() Bool {
+  selfupdate::Current(version::Version, version::Channel).is_ok()
+}
+
+// Checks for or installs this home's Kit Server update, reporting progress.
+type ServerUpdate =
+  | fn(context::Context, serverupdate::Options, fn(serverupdate::Progress)) serverupdate::Result
+
+// Updates the Kit Server of this kit's home.
+fn home_server_update(
+  ctx: context::Context,
+  options: serverupdate::Options,
+  progress: fn(serverupdate::Progress),
+) serverupdate::Result {
+  match apphome::Resolve("") {
+    err(failure) => serverupdate::Result{Outcome: serverupdate::Failed, Err: failure},
+    ok(paths) => {
+      let updater = serverupdate::Updater{
+        Paths: paths,
+        Executable: os::Executable().or(""),
+        OwnProtocol: version::SessionProtocolVersion,
+      }
+      updater.Run(ctx, options, progress)
+    },
+  }
+}
+
+// The newest release when it is newer than this executable, or for a kit
+// in a Kit Server bundle, its home's Kit Server update. It is unavailable
+// for an up-to-date or development build.
+fn check(ctx: context::Context) Update!Error {
+  check_with(ctx, selfupdate::Checker{}, version::Version, os::Executable, home_server_update)
+}
+
+// check, reading releases with checker as the build current, from the
+// executable that executable resolves, and updating a Kit Server with
+// server.
+fn check_with(
+  ctx: context::Context,
+  checker: selfupdate::Checker,
+  current: Str,
+  executable: fn() Str!Error,
+  server: ServerUpdate,
+) Update!Error {
+  match selfupdate::Current(current, version::Channel) {
+    // Only a release build updates.
+    err(_) => Result::ok(none()),
+    ok(running) => {
+      let path = try executable() -> failure { Result::err(wrap("resolve Kit executable", failure)) }
+      match serverbundle::Enclosing(path) {
+        bundle => check_server(ctx, bundle, server),
+        _ => check_release(ctx, checker, running, path),
+      }
+    },
+  }
+}
+
+private fn check_release(
+  ctx: context::Context,
+  checker: selfupdate::Checker,
+  running: selfupdate::Version,
+  path: Str,
+) Update!Error {
+  let release, newer = try checker.Newer(ctx, selfupdate::ArtifactCLI, running)
+  match newer {
+    false => Result::ok(none()),
+    true => {
+      let installation = try selfupdate::Locate(path)
+      Result::ok(
+        Update{
+          available: true,
+          current: running.String(),
+          version: release.Version.String(),
+          summary: release.Summary(),
+          url: release.URL,
+          install: installation.Describe(release),
+          launcher: installation.Launcher,
+          server: false,
+          release: release,
+          installation: installation,
+        },
+      )
+    },
+  }
+}
+
+// Checks for a stable Kit Server update of the home whose Kit Server this
+// kit, in bundle, runs from.
+private fn check_server(ctx: context::Context, bundle: serverbundle::Bundle, server: ServerUpdate) Update!Error {
+  let result = server(
+    ctx,
+    serverupdate::Options{CheckOnly: true},
+    fn(step: serverupdate::Progress) {},
+  )
+  match {
+    result.Outcome == serverupdate::Available => {
+      // The home's current kit runs whichever version a restart made
+      // current.
+      let launcher = match apphome::Resolve("") {
+        ok(home) => {
+          match serverbundle::InHome(bundle, home) {
+            true => filepath::Join(home.ServerCurrent, serverbundle::InstalledName, "Contents", "MacOS", "kit"),
+            false => bundle.Executable(),
+          }
+        },
+        err(_) => bundle.Executable(),
+      }
+      mut update = none()
+      update.available = true
+      update.current = result.Next
+      update.version = result.Version
+      update.url = selfupdate::ReleaseURL(result.Tag)
+      update.install = "kit server update"
+      update.launcher = launcher
+      update.server = true
+      Result::ok(update)
+    },
+    result.Outcome == serverupdate::Failed or result.Outcome == serverupdate::FeedUnavailable => {
+      failed_with(result.Err)
+    },
+    _ => Result::ok(none()),
+  }
+}
+
+// err, or no update when there is none, as Go's (Update{}, err) is.
+private fn failed_with(failure: Error) Update!Error {
+  match unsafe::is_nil(failure) {
+    true => Result::ok(none()),
+    false => Result::err(failure),
+  }
+}
+
+// The installs in progress, which the process waits for before it exits:
+// exiting while Homebrew relinks Kit could leave none on PATH.
+struct Installs {
+  lock: &mut sync::Mutex,
+  running: Int,
+  stopped: &mut sync::WaitGroup,
+}
+
+// No installs yet.
+fn installs() &mut Installs {
+  &mut Installs{
+    lock: &mut sync::Mutex{},
+    running: 0,
+    stopped: &mut sync::WaitGroup{},
+  }
+}
+
+// Counts an install as running until end_install.
+fn begin_install(installs: &mut Installs) {
+  installs.lock.Lock()
+  installs.running = installs.running + 1
+  installs.stopped.Add(1)
+  installs.lock.Unlock()
+}
+
+// Ends an install begin_install counted.
+fn end_install(installs: &mut Installs) {
+  installs.lock.Lock()
+  installs.running = installs.running - 1
+  installs.stopped.Done()
+  installs.lock.Unlock()
+}
+
+// Waits for any install still stopping after the terminal client exits,
+// telling stderr why the exit waits.
+fn settle(installs: &mut Installs, stderr: io::Writer) {
+  installs.lock.Lock()
+  let running = installs.running
+  installs.lock.Unlock()
+  if running > 0 {
+    let _ = io::WriteString(stderr, "Stopping the update…\n")
+    installs.stopped.Wait()
+  }
+}
+
+// Installs update, reporting download progress as a
+// percentage, or -1 while the progress is unknown, as when Homebrew
+// installs it. Cancelling ctx stops the install, leaving the previous Kit
+// installed.
+fn install(ctx: context::Context, update: Update, progress: fn(Int)) Void!Error {
+  match update.server {
+    true => install_server(ctx, home_server_update, update.version, progress),
+    false => install_release(ctx, selfupdate::Installer{}, update, progress),
+  }
+}
+
+// Installs the home's stable Kit Server update, which must still be
+// version, as the waiting version.
+fn install_server(ctx: context::Context, server: ServerUpdate, version: Str, progress: fn(Int)) Void!Error {
+  progress(-1)
+  mut last = -1
+  let result = server(
+    ctx,
+    serverupdate::Options{Version: version},
+    fn(step: serverupdate::Progress) {
+      if step.Phase == serverupdate::Downloading and step.Total > Int64::from(0) {
+        let percent = Int::fit(step.Received * Int64::from(100) / step.Total)
+        if percent != last {
+          last = percent
+          progress(percent)
+        }
+      }
+    },
+  )
+  match {
+    result.Outcome == serverupdate::Installed or result.Outcome == serverupdate::UpToDate => {
+      Result::ok(())
+    },
+    result.Outcome == serverupdate::InProgress => {
+      Result::err(Error::new("another update of this Kit home's Kit Server is in progress"))
+    },
+    result.Outcome == serverupdate::NeedsNewerApp => {
+      Result::err(Error::new("Kit Server {result.NeedsApp} needs a newer Kit for Mac"))
+    },
+    not unsafe::is_nil(result.Err) => Result::err(result.Err),
+    _ => Result::err(Error::new("the Kit Server update ended {result.Outcome}")),
+  }
+}
+
+// Installs update as this executable with installer.
+fn install_release(
+  ctx: context::Context,
+  installer: selfupdate::Installer,
+  update: Update,
+  progress: fn(Int),
+) Void!Error {
+  match {
+    update.server => Result::err(Error::new("a Kit Server update installs in its home")),
+    "{update.installation.Method}" == "" => Result::err(Error::new("no update to install")),
+    _ => {
+      progress(-1)
+      mut last = -1
+      installer.Install(
+        ctx,
+        update.installation,
+        update.release,
+        fn(received: Int64, total: Int64) {
+          if total > Int64::from(0) {
+            let percent = Int::fit(received * Int64::from(100) / total)
+            if percent != last {
+              last = percent
+              progress(percent)
+            }
+          }
+        },
+      )
+    },
+  }
+}
+
+// Whether finishing an update to installed restarts a server running
+// server_version: only when that is an older release. An unknown or
+// development version is left running.
+fn restarts(server_version: Str, installed: Str) Bool {
+  match selfupdate::ParseVersion(server_version) {
+    server => {
+      match selfupdate::ParseVersion(installed) {
+        target => server.Compare(target) < 0,
+        _ => false,
+      }
+    },
+    _ => false,
+  }
+}
+
+// The GitHub page of this build's release, or the releases list for a
+// development build.
+fn release_notes_url() Str {
+  selfupdate::CurrentReleaseURL(selfupdate::ArtifactCLI, version::Version, version::Channel)
+}
+
+// failure, which errors.Is still sees, after context.
+private fn wrap(context: Str, failure: Error) Error {
+  match fmt::Errorf("%s: %w", context, failure) {
+    err(wrapped) => wrapped,
+    ok(_) => failure,
+  }
+}

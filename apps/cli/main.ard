@@ -7,8 +7,8 @@ use kit/cancellation
 use kit/command_line
 use kit/command_line/interactive
 use kit/command_line/servers
-use go:kit/ffi/updatebridge
 use kit/tui
+use kit/tui/kit_update
 use go:os
 use go:os/signal
 use go:syscall
@@ -147,7 +147,7 @@ fn run(
         err(failure) => failure.error(),
       }
       // An update stopping with the client finishes before Kit exits.
-      updatebridge::Settle(os::Stderr)
+      kit_update::settle(prepared.options.installs, os::Stderr)
       interactive::finish(ctx, prepared, failure, os::Stderr)
     },
   }

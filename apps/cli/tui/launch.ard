@@ -3,6 +3,7 @@ use go:api/contract as protocol
 use go:context
 use go:github.com/akonwi/kit/internal/identifier
 use go:github.com/akonwi/kit/internal/theme as kittheme
+use kit/tui/kit_update
 use kit/tui/login
 
 // What one terminal client runs with: its server connection, the session it
@@ -147,6 +148,8 @@ struct Options {
   preferences: Preferences?,
   // Receives the client's request to relaunch after an update.
   relaunch: &mut Relaunch,
+  // The updates installing, which Kit waits for before it exits.
+  installs: &mut kit_update::Installs,
   // The one workspace view this client shows in place of the whole session.
   view: View,
   // Where workspace views open: "rex" for Rex panes when the client runs in
@@ -189,6 +192,7 @@ fn defaults() Options {
     diff_layout: "",
     preferences: Maybe::new<Preferences>(),
     relaunch: no_relaunch(),
+    installs: kit_update::installs(),
     view: whole_session(),
     workspace_panes: "",
     views: Maybe::new<fn(Str, View) [Str]>(),

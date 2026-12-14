@@ -7,8 +7,8 @@ use cooper/event
 use cooper/keymap
 use cooper/ui
 use kit/cancellation
-use go:kit/ffi/updatebridge
 use kit/tui/controls
+use kit/tui/kit_update
 use kit/tui/modal
 use kit/tui/spinner
 use kit/tui/theme
@@ -43,8 +43,12 @@ struct Finish {
 
 // Effects are the updater's work, replaced in tests.
 struct Effects {
-  check: fn(context::Context) updatebridge::Update!Error,
-  install: fn(context::Context, updatebridge::Update, fn(Int)) Void!Error,
+  check: fn(context::Context) kit_update::Update!Error,
+  // track counts an install the process waits for before it exits, until
+  // the returned function ends it. The updater counts each install before
+  // starting it, so an exit can't miss one just started.
+  track: fn() fn(),
+  install: fn(context::Context, kit_update::Update, fn(Int)) Void!Error,
   // inspect learns, after an install, what finishing it restarts.
   inspect: fn(context::Context, Str) Finish,
   // wait blocks for milliseconds and reports whether they elapsed before the
@@ -59,7 +63,7 @@ struct Updater {
   dispatch: (fn(fn()) Void!event::DispatchError)?,
   lifetime: cancellation::Cancellation?,
   stage: Stage,
-  update: updatebridge::Update,
+  update: kit_update::Update,
   // Download progress, or -1 while unknown.
   percent: Int,
   failure: Str,
@@ -68,16 +72,23 @@ struct Updater {
   refreshing: Bool,
 }
 
-// updater checks and installs for a release build attached through client.
-// local reports that client is attached to this home's own server.
-fn updater(client: &mut api::Client, local: Bool) &mut Updater {
+// updater checks and installs for a release build attached through client,
+// tracking installs in installs. local reports that client is attached to
+// this home's own server.
+fn updater(client: &mut api::Client, local: Bool, installs: &mut kit_update::Installs) &mut Updater {
   custom(
     Effects{
-      check: fn(ctx: context::Context) updatebridge::Update!Error {
-        updatebridge::Check(ctx)
+      check: fn(ctx: context::Context) kit_update::Update!Error {
+        kit_update::check(ctx)
       },
-      install: fn(ctx: context::Context, update: updatebridge::Update, progress: fn(Int)) Void!Error {
-        updatebridge::Install(ctx, update, progress)
+      track: fn() fn() {
+        kit_update::begin_install(installs)
+        fn() {
+          kit_update::end_install(installs)
+        }
+      },
+      install: fn(ctx: context::Context, update: kit_update::Update, progress: fn(Int)) Void!Error {
+        kit_update::install(ctx, update, progress)
       },
       inspect: fn(ctx: context::Context, installed: Str) Finish {
         inspect(client, local, ctx, installed)
@@ -89,7 +100,7 @@ fn updater(client: &mut api::Client, local: Bool) &mut Updater {
         async::start(work)
       },
     },
-    updatebridge::Checks(),
+    kit_update::checks(),
   )
 }
 
@@ -101,7 +112,7 @@ fn custom(effects: Effects, enabled: Bool) &mut Updater {
     dispatch: Maybe::new<fn(fn()) Void!event::DispatchError>(),
     lifetime: Maybe::new<cancellation::Cancellation>(),
     stage: Stage::idle,
-    update: updatebridge::Update{},
+    update: kit_update::none(),
     percent: -1,
     failure: "",
     finish: Finish{
@@ -122,7 +133,7 @@ private fn inspect(client: &mut api::Client, local: Bool, ctx: context::Context,
     ok(info) => info.KitVersion,
     err => "",
   }
-  let restart = local and updatebridge::Restarts(server_version, installed)
+  let restart = local and kit_update::restarts(server_version, installed)
   let active = match restart {
     true => {
       match client.SessionActivity(attempt.context) {
@@ -148,7 +159,7 @@ impl Updater {
     self.lifetime = Maybe::new(lifetime)
     if self.enabled {
       let effects = self.effects
-      let interval = updatebridge::CheckIntervalMS()
+      let interval = kit_update::check_interval_ms()
       (effects.spawn)(
         fn() {
           mut checking = true
@@ -166,10 +177,10 @@ impl Updater {
 
   // checked records a check's result. A failed check changes nothing, and
   // nothing interrupts an update that has started.
-  fn mut checked(result: updatebridge::Update!Error) {
+  fn mut checked(result: kit_update::Update!Error) {
     match result {
       ok(update) => {
-        if update.Available and (self.stage == Stage::idle or self.stage == Stage::available) {
+        if update.available and (self.stage == Stage::idle or self.stage == Stage::available) {
           self.update = update
           self.stage = Stage::available
         }
@@ -192,7 +203,7 @@ impl Updater {
           match self.lifetime {
             lifetime => {
               let effects = self.effects
-              let installed = self.update.Version
+              let installed = self.update.version
               self.refreshing = true
               (effects.spawn)(
                 fn() {
@@ -223,7 +234,7 @@ impl Updater {
   // waits for a server this client doesn't restart, so finishing it only
   // closes the dialog.
   fn finishes_without_relaunch() Bool {
-    self.stage == Stage::installed and self.update.Server and (not self.finish.restart)
+    self.stage == Stage::installed and self.update.server and (not self.finish.restart)
   }
 
   // acknowledge clears an update that finishes without a relaunch.
@@ -245,6 +256,7 @@ impl Updater {
               self.stage = Stage::updating
               self.percent = -1
               self.failure = ""
+              let done = (effects.track)()
               (effects.spawn)(
                 fn() {
                   let result = (effects.install)(
@@ -256,9 +268,10 @@ impl Updater {
                       })
                     },
                   )
+                  done()
                   match result {
                     ok => {
-                      let finish = (effects.inspect)(lifetime.context, update.Version)
+                      let finish = (effects.inspect)(lifetime.context, update.version)
                       let _ = dispatch(fn() {
                         self.finish = finish
                         self.stage = Stage::installed
@@ -297,7 +310,7 @@ fn footer_item(themes: theme::Context, subject: Updater, open: keymap::SimpleCom
         [
           spinner::spinner(styles: ui::style(foreground: colors.accent_text)),
           cui::text(
-            " Updating {product(subject.update)} to {subject.update.Version}…{progress}",
+            " Updating {product(subject.update)} to {subject.update.version}…{progress}",
             text_style: ui::text_style(foreground: colors.muted),
             wrap: ui::TextWrap::none,
             overflow: ui::TextOverflow::ellipsis,
@@ -332,7 +345,7 @@ fn footer_item(themes: theme::Context, subject: Updater, open: keymap::SimpleCom
             false => "Relaunch to finish update",
           }
         },
-        _ => "Update available: v{subject.update.Version}",
+        _ => "Update available: v{subject.update.version}",
       }
       controls::button(
         // The footer's left third holds the label at 80 columns.
@@ -351,8 +364,8 @@ fn footer_item(themes: theme::Context, subject: Updater, open: keymap::SimpleCom
 }
 
 // product names what an update updates.
-fn product(update: updatebridge::Update) Str {
-  match update.Server {
+fn product(update: kit_update::Update) Str {
+  match update.server {
     true => "Kit Server",
     false => "Kit",
   }
@@ -433,16 +446,16 @@ fn dialog(themes: theme::Context, subject: Updater, actions: Actions) cui::View 
   let name = product(update)
   let body = &mut List::new<cui::View>()
   mut title = "Update {name}"
-  mut meta = "{update.Current} → {update.Version}"
+  mut meta = "{update.current} → {update.version}"
   mut confirm = "Update"
   mut hint = "o open on GitHub"
   let bindings = &mut List::new<keymap::Binding>()
   bindings.push(keymap::binding(keymap::key("return"), actions.confirm.with()))
   match subject.stage == Stage::installed {
     true => {
-      meta = "{update.Version} installed"
+      meta = "{update.version} installed"
       hint = ""
-      body.push(cui::text("{name} {update.Version} is installed."))
+      body.push(cui::text("{name} {update.version} is installed."))
       body.push(cui::text(" "))
       match subject.finish.restart {
         true => {
@@ -464,7 +477,7 @@ fn dialog(themes: theme::Context, subject: Updater, actions: Actions) cui::View 
           )
         },
         false => {
-          match update.Server {
+          match update.server {
             true => {
               confirm = "OK"
               body.push(
@@ -490,11 +503,11 @@ fn dialog(themes: theme::Context, subject: Updater, actions: Actions) cui::View 
     },
     false => {
       bindings.push(keymap::binding(keymap::key("o"), actions.open_release.with()))
-      if update.Summary != "" {
-        body.push(cui::text(update.Summary))
+      if update.summary != "" {
+        body.push(cui::text(update.summary))
         body.push(cui::text(" "))
       }
-      match update.Server {
+      match update.server {
         true => {
           body.push(
             cui::text(
@@ -507,7 +520,7 @@ fn dialog(themes: theme::Context, subject: Updater, actions: Actions) cui::View 
           body.push(
             cui::text("Kit updates with", text_style: ui::text_style(foreground: colors.muted)),
           )
-          body.push(cui::text("  {update.Install}"))
+          body.push(cui::text("  {update.install}"))
         },
       }
       if subject.failure != "" {

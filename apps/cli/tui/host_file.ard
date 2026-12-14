@@ -4,10 +4,10 @@ use go:api
 use go:api/contract as protocol
 use go:context
 use go:errors
-use go:kit/ffi/attachmentbridge
 use go:kit/ffi/sessionbridge
 use go:kit/ffi/toolpresentation
 use kit/tui/file_download
+use kit/tui/pixels
 use go:path/filepath
 use go:strings
 
@@ -30,7 +30,7 @@ struct File {
   media_type: Str,
   width: Int,
   height: Int,
-  pixels: attachmentbridge::Pixels,
+  pixels: pixels::Pixels,
   // The download's revision, to revalidate it with, or empty.
   revision: Str,
   // As for file_download::Read.
@@ -46,7 +46,7 @@ fn text_file(text: file_download::File) File {
     media_type: "",
     width: 0,
     height: 0,
-    pixels: attachmentbridge::Pixels{},
+    pixels: pixels::none(),
     revision: text.revision,
     unchanged: false,
     changed: false,
@@ -62,7 +62,7 @@ fn from_download(download: file_download::Read) File {
     media_type: "",
     width: 0,
     height: 0,
-    pixels: attachmentbridge::Pixels{},
+    pixels: pixels::none(),
     revision: download.file.revision,
     unchanged: download.unchanged,
     changed: download.changed,

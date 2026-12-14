@@ -1,0 +1,167 @@
+use ard/testing
+
+use go:bytes
+use go:github.com/akonwi/kit/api/contract as protocol
+use go:hash/crc32
+use go:image
+use go:image/color
+use go:image/gif
+use go:image/png
+use kit/tui/pixels
+use go:strings
+
+// Images decoded and scaled for previews.
+
+// A width by height PNG filled with fill.
+fn encode_png(width: Int, height: Int, fill: color::Color) [Byte]!Str {
+  let source = image::NewNRGBA(image::Rect(0, 0, width, height))
+  for y in 0..height - 1 {
+    for x in 0..width - 1 {
+      source.Set(x, y, fill)
+    }
+  }
+  let encoded = &mut bytes::Buffer{}
+  try png::Encode(encoded, source) -> failure { Result::err("{failure}") }
+  Result::ok(encoded.Bytes())
+}
+
+// The first pixel's bytes.
+fn first_pixel(decoded: pixels::Pixels) Str {
+  let rgba = decoded.rgba
+  "{rgba.at(0).or(Byte::from(0))} {rgba.at(1).or(Byte::from(0))} {rgba.at(2).or(Byte::from(0))} {rgba.at(3).or(Byte::from(0))}"
+}
+
+test fn decode_scales_down_keeping_proportions() Void!Str {
+  let red = color::NRGBA{R: Byte::from(255), A: Byte::from(255)}
+  let decoded = try pixels::decode(bytes::NewReader(try encode_png(400, 100, red)), 100, 100) -> failure {
+    Result::err("{failure}")
+  }
+  try testing::assert(
+    decoded.width == 100 and decoded.height == 25 and decoded.rgba.size() == 100 * 25 * 4,
+    "scaled to {decoded.width}x{decoded.height} with {decoded.rgba.size()} bytes",
+  )
+  try testing::assert(
+    decoded.source_width == 400 and decoded.source_height == 100,
+    "source {decoded.source_width}x{decoded.source_height}, want 400x100",
+  )
+  testing::assert(first_pixel(decoded) == "255 0 0 255", "first pixel {first_pixel(decoded)}")
+}
+
+test fn decode_keeps_small_images_and_straight_alpha() Void!Str {
+  let fill = color::NRGBA{
+    R: Byte::from(200),
+    G: Byte::from(100),
+    A: Byte::from(128),
+  }
+  let decoded = try pixels::decode(bytes::NewReader(try encode_png(2, 3, fill)), 100, 100) -> failure {
+    Result::err("{failure}")
+  }
+  try testing::assert(decoded.width == 2 and decoded.height == 3, "size {decoded.width}x{decoded.height}")
+  testing::assert(
+    first_pixel(decoded) == "200 100 0 128",
+    "first pixel {first_pixel(decoded)}, want straight alpha",
+  )
+}
+
+test fn decode_reads_gif() Void!Str {
+  let source = image::NewPaletted(image::Rect(0, 0, 4, 4), [color::Black, color::White])
+  let encoded = &mut bytes::Buffer{}
+  try gif::Encode(encoded, source, &mut gif::Options{}) -> failure { Result::err("{failure}") }
+  match pixels::decode(encoded, 10, 10) {
+    ok(decoded) => testing::assert(decoded.width == 4, "gif width {decoded.width}"),
+    err(failure) => testing::fail("gif: {failure}"),
+  }
+}
+
+// show_image stores images up to the stored-image limit, which is larger
+// than an uploaded one.
+test fn decode_previews_a_shown_image_larger_than_an_upload() Void!Str {
+  let source = image::NewNRGBA(image::Rect(0, 0, 1800, 1600))
+  // Noise from a fixed linear congruential sequence, which PNG can't
+  // compress below the upload limit.
+  let noise = &mut List::new<Byte>()
+  mut state = 1
+  for index in 1..1800 * 1600 * 4 {
+    state = (state * 1103515245 + 12345) % 2147483648
+    noise.push(Byte::fit(state / 65536))
+  }
+  source.Pix = noise.*
+  let encoded = &mut bytes::Buffer{}
+  try png::Encode(encoded, source) -> failure { Result::err("{failure}") }
+  let size = encoded.Len()
+  try testing::assert(
+    size > protocol::MaxImageAttachmentBytes and size <= protocol::MaxStoredImageBytes,
+    "encoded {size} bytes, want between the upload and stored-image limits",
+  )
+  match pixels::decode(encoded, 90, 80) {
+    ok(decoded) => {
+      testing::assert(
+        decoded.width == 90 and decoded.height == 80,
+        "preview {decoded.width}x{decoded.height}, want 90x80",
+      )
+    },
+    err(failure) => testing::fail("preview: {failure}"),
+  }
+}
+
+test fn decode_rejects_text_and_bad_bounds() Void!Str {
+  try testing::assert(
+    pixels::decode(bytes::NewReader("hello".bytes()), 10, 10).is_err(),
+    "text decoded as an image",
+  )
+  let black = try encode_png(1, 1, color::Black)
+  testing::assert(pixels::decode(bytes::NewReader(black), 0, 10).is_err(), "empty bounds accepted")
+}
+
+test fn fit_keeps_at_least_one_pixel() Void!Str {
+  let wide_width, wide_height = pixels::fit(1000, 1, 10, 10)
+  try testing::assert(wide_width == 10 and wide_height == 1, "wide {wide_width}x{wide_height}")
+  let tall_width, tall_height = pixels::fit(1, 1000, 10, 10)
+  testing::assert(tall_width == 1 and tall_height == 10, "tall {tall_width}x{tall_height}")
+}
+
+// value as four big-endian bytes.
+fn big_endian(value: Int) [Byte] {
+  [
+    Byte::fit(value / 16777216 % 256),
+    Byte::fit(value / 65536 % 256),
+    Byte::fit(value / 256 % 256),
+    Byte::fit(value % 256),
+  ]
+}
+
+// A PNG that declares its size but holds no pixels, so a decoder can read
+// its bounds without the allocation they imply.
+fn png_header(width: Int, height: Int) [Byte] {
+  let header = &mut bytes::Buffer{}
+  for value in [137, 80, 78, 71, 13, 10, 26, 10] {
+    let _ = header.WriteByte(Byte::fit(value))
+  }
+  let built = &mut bytes::Buffer{}
+  let _ = built.WriteString("IHDR")
+  let _ = built.Write(big_endian(width))
+  let _ = built.Write(big_endian(height))
+  let _ = built.Write([Byte::from(8), Byte::from(6), Byte::from(0), Byte::from(0), Byte::from(0)])
+  let chunk = built.Bytes()
+  let _ = header.Write(big_endian(13))
+  let _ = header.Write(chunk)
+  let _ = header.Write(big_endian(Int::fit(crc32::ChecksumIEEE(chunk))))
+  header.Bytes()
+}
+
+test fn decode_rejects_images_larger_than_stored_images_before_decoding() Void!Str {
+  let too_large = "image dimensions are too large to preview"
+  match pixels::decode_bytes(png_header(protocol::MaxStoredImagePixels / 4000 + 1, 4000), 10, 10) {
+    ok(_) => try testing::fail("one row over the limit decoded"),
+    err(failure) => try testing::assert("{failure}" == too_large, "one row over the limit: {failure}"),
+  }
+  match pixels::decode_bytes(png_header(protocol::MaxStoredImagePixels / 4000, 4000), 10, 10) {
+    ok(_) => testing::fail("a PNG without pixels decoded"),
+    err(failure) => {
+      testing::assert(
+        not strings::Contains("{failure}", too_large),
+        "at the limit: {failure}; want a decode error for the missing pixels",
+      )
+    },
+  }
+}

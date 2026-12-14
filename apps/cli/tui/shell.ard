@@ -15,7 +15,6 @@ use go:github.com/akonwi/kit/internal/theme as kittheme
 use kit/cancellation
 use go:kit/ffi/sessionbridge
 use go:kit/ffi/toolpresentation
-use go:kit/ffi/updatebridge
 use kit/tui/after_commit
 use kit/tui/attached_session
 use kit/tui/attachments
@@ -36,6 +35,7 @@ use kit/tui/host_file
 use kit/tui/image_gallery
 use kit/tui/image_preview
 use kit/tui/interaction_dock
+use kit/tui/kit_update
 use kit/tui/launch
 use kit/tui/layout
 use kit/tui/login
@@ -295,7 +295,11 @@ fn new(props: &mut Props) &mut Shell {
     surface: cui::box_ref(),
     comment_regions: comment_regions::new(),
     models: model_refresh::refresher(props.options.client, notifications),
-    updates: updates::updater(props.options.client, props.options.server == "" and props.options.view.kind == ""),
+    updates: updates::updater(
+      props.options.client,
+      props.options.server == "" and props.options.view.kind == "",
+      props.options.installs,
+    ),
     theme: theme::owner(props.themes, props.options.theme_name, props.options.theme_definition),
     workspace: workspace::tabs(),
     scratchpad_control: scratchpad::pane_ref(),
@@ -529,7 +533,7 @@ impl Shell {
                     launch::request_relaunch(
                       self.props.options.relaunch,
                       session,
-                      update.Launcher,
+                      update.launcher,
                       self.updates.finish.restart,
                     )
                     self.props.quit()
@@ -544,7 +548,7 @@ impl Shell {
           }
         }),
         open_release: keymap::simple_command("update.release", "Open release notes", fn() Bool {
-          self.open_link(update.URL)
+          self.open_link(update.url)
           true
         }),
       },
@@ -2669,7 +2673,7 @@ impl Shell {
       command_palette::ActionKind::pair => { self.active_modal = PairingModal{} },
       command_palette::ActionKind::release_notes => {
         self.finish_modal()
-        self.open_link(updatebridge::ReleaseNotesURL())
+        self.open_link(kit_update::release_notes_url())
       },
       command_palette::ActionKind::model => { self.active_modal = ModelPickerModal{} },
       command_palette::ActionKind::theme => { self.active_modal = ThemePickerModal{from_settings: false} },

@@ -977,9 +977,9 @@ impl Pane {
     self.failed = Maybe::new<Failure>()
     self.image = Maybe::new(
       ui::image_rgba(
-        file.pixels.Width,
-        file.pixels.Height,
-        file.pixels.RGBA,
+        file.pixels.width,
+        file.pixels.height,
+        file.pixels.rgba,
         Maybe::new(background),
       ),
     )

@@ -7,8 +7,9 @@ use cooper/cui
 use cooper/testing as headless
 use cooper/ui
 use go:io
-use go:kit/ffi/attachmentbridge
+use kit/tui/attachments
 use kit/tui/layout
+use kit/tui/pixels
 use kit/tui/theme
 use go:os
 use go:path/filepath
@@ -116,21 +117,21 @@ fn load(
   matte: ui::Color,
   size: Size,
 ) Preview {
-  match attachmentbridge::Open(session, ctx, attachment_id) {
+  match attachments::open(session, ctx, attachment_id) {
     ok(download) => {
-      let decoded = attachmentbridge::Decode(download.Content, max_width(size), max_height(size))
-      let _ = download.Content.Close()
+      let decoded = pixels::decode(download.content, max_width(size), max_height(size))
+      let _ = download.content.Close()
       match decoded {
-        ok(pixels) => {
+        ok(scaled) => {
           let background = match matte.index.is_none() and not matte.terminal_default {
             true => matte,
             false => ui::rgb(0, 0, 0),
           }
           ready(
-            ui::image_rgba(pixels.Width, pixels.Height, pixels.RGBA, Maybe::new(background)),
-            pixels.SourceWidth,
-            pixels.SourceHeight,
-            download.Bytes(),
+            ui::image_rgba(scaled.width, scaled.height, scaled.rgba, Maybe::new(background)),
+            scaled.source_width,
+            scaled.source_height,
+            Int::fit(download.info.Size),
           )
         },
         err(failure) => failed(failure.error()),
@@ -481,7 +482,7 @@ fn view(
 
 // Saves an attachment to a private temporary file for another application to
 // open. Copies older than a day are removed first.
-fn materialize(download: attachmentbridge::Download) Str!Error {
+fn materialize(download: attachments::Download) Str!Error {
   let directory = filepath::Join(os::TempDir(), "kit-attachments")
   try os::MkdirAll(directory, os::FileMode(Uint32::from(448)))
   try os::Chmod(directory, os::FileMode(Uint32::from(448)))
@@ -500,11 +501,11 @@ fn materialize(download: attachmentbridge::Download) Str!Error {
     },
     err(_) => (),
   }
-  let file = try os::CreateTemp(directory, "*-" + filepath::Base(download.Info.Filename))
+  let file = try os::CreateTemp(directory, "*-" + filepath::Base(download.info.Filename))
   let path = file.Name()
   let written = match file.Chmod(os::FileMode(Uint32::from(384))) {
     ok(_) => {
-      match io::Copy(file, download.Content) {
+      match io::Copy(file, download.content) {
         ok(_) => Result::ok(()),
         err(failure) => Result::err(failure),
       }

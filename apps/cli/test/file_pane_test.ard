@@ -6,12 +6,12 @@ use cooper/cui
 use cooper/event
 use cooper/testing as headless
 use cooper/ui
-use go:kit/ffi/attachmentbridge
 use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/file_download
 use kit/tui/file_pane
 use kit/tui/host_file
+use kit/tui/pixels
 use kit/tui/theme
 use kit/tui/workspace
 use go:strings
@@ -652,12 +652,12 @@ test fn a_host_image_fills_the_pane_keeping_its_proportions() Void!Str {
     8,
     "/Users/me/shot.png",
     fn(file_path: Str, width: Int, height: Int, held: Str) host_file::File!Error {
-      let pixels = &mut List::new<Byte>()
+      let rgba = &mut List::new<Byte>()
       for index in 1..32 {
-        pixels.push(Byte::from(255))
-        pixels.push(Byte::from(0))
-        pixels.push(Byte::from(0))
-        pixels.push(Byte::from(255))
+        rgba.push(Byte::from(255))
+        rgba.push(Byte::from(0))
+        rgba.push(Byte::from(0))
+        rgba.push(Byte::from(255))
       }
       Result::ok(
         host_file::File{
@@ -666,10 +666,12 @@ test fn a_host_image_fills_the_pane_keeping_its_proportions() Void!Str {
           media_type: "image/png",
           width: 800,
           height: 400,
-          pixels: attachmentbridge::Pixels{
-            Width: 8,
-            Height: 4,
-            RGBA: pixels.*,
+          pixels: pixels::Pixels{
+            width: 8,
+            height: 4,
+            rgba: rgba.*,
+            source_width: 0,
+            source_height: 0,
           },
           revision: "",
           unchanged: false,

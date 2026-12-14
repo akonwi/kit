@@ -1,0 +1,128 @@
+use go:bytes
+use go:fmt
+use go:github.com/akonwi/kit/api/contract as protocol
+use go:golang.org/x/image/draw
+use go:golang.org/x/image/webp
+use go:image
+use go:image/gif
+use go:image/jpeg
+use go:image/png
+use go:io
+
+// Images decoded and scaled to fit a preview, as RGBA pixels the terminal
+// client draws.
+
+// A scaled image as straight-alpha RGBA8 bytes in row-major order, with the
+// size of the image it was scaled from.
+struct Pixels {
+  width: Int,
+  height: Int,
+  rgba: [Byte],
+  source_width: Int,
+  source_height: Int,
+}
+
+// No image.
+fn none() Pixels {
+  Pixels{
+    width: 0,
+    height: 0,
+    rgba: [],
+    source_width: 0,
+    source_height: 0,
+  }
+}
+
+// The image formats Kit previews. Naming each decoder registers its format
+// with image::Decode, as a Go blank import does.
+let formats = [png::Decode, jpeg::Decode, gif::Decode, webp::Decode]
+
+// Reads a PNG, JPEG, GIF, or WebP image and scales it down, keeping its
+// proportions, to fit within max_width by max_height pixels. Smaller images
+// keep their size.
+fn decode(content: io::Reader, max_width: Int, max_height: Int) Pixels!Error {
+  match max_width <= 0 or max_height <= 0 {
+    true => Result::err(Error::new("preview bounds must be positive")),
+    false => {
+      let encoded = try io::ReadAll(io::LimitReader(content, Int64::from(protocol::MaxStoredImageBytes + 1)))
+      match encoded.size() > protocol::MaxStoredImageBytes {
+        true => Result::err(Error::new("image is too large to preview")),
+        false => decode_bytes(encoded, max_width, max_height),
+      }
+    },
+  }
+}
+
+// Scales an encoded image as decode does. The caller bounds the encoded
+// size; the decoded size is bounded here, by the most pixels a stored image
+// has, so a small file cannot expand into an unbounded allocation.
+fn decode_bytes(encoded: [Byte], max_width: Int, max_height: Int) Pixels!Error {
+  let _ = formats
+  match max_width <= 0 or max_height <= 0 {
+    true => Result::err(Error::new("preview bounds must be positive")),
+    false => {
+      let config, _ = try image::DecodeConfig(bytes::NewReader(encoded)) -> failure { Result::err(unsupported(failure)) }
+      match config.Width <= 0 or config.Height <= 0 or config.Width > protocol::MaxStoredImagePixels / config.Height {
+        true => Result::err(Error::new("image dimensions are too large to preview")),
+        false => {
+          let source, _ = try image::Decode(bytes::NewReader(encoded)) -> failure { Result::err(unsupported(failure)) }
+          Result::ok(scaled(source, max_width, max_height))
+        },
+      }
+    },
+  }
+}
+
+// source, scaled down to fit within max_width by max_height.
+private fn scaled(source: image::Image, max_width: Int, max_height: Int) Pixels {
+  let bounds = source.Bounds()
+  let width, height = fit(bounds.Dx(), bounds.Dy(), max_width, max_height)
+  let target = image::NewNRGBA(image::Rect(0, 0, width, height))
+  match width == bounds.Dx() and height == bounds.Dy() {
+    true => draw::Copy(target, image::Point{}, source, bounds, draw::Src, &mut draw::Options{}),
+    // CatmullRom averages the source region behind each output pixel, so
+    // shrunken screenshots stay legible.
+    false => {
+      draw::CatmullRom.Scale(
+        target,
+        target.Bounds(),
+        source,
+        bounds,
+        draw::Src,
+        &mut draw::Options{},
+      )
+    },
+  }
+  Pixels{
+    width: width,
+    height: height,
+    rgba: target.Pix,
+    source_width: bounds.Dx(),
+    source_height: bounds.Dy(),
+  }
+}
+
+// width by height scaled down to fit within the bounds, keeping the
+// proportions and at least one pixel on each side.
+fn fit(width: Int, height: Int, max_width: Int, max_height: Int) (Int, Int) {
+  match {
+    width <= max_width and height <= max_height => (width, height),
+    width * max_height > height * max_width => (max_width, max(1, height * max_width / width)),
+    _ => (max(1, width * max_height / height), max_height),
+  }
+}
+
+private fn max(left: Int, right: Int) Int {
+  match left > right {
+    true => left,
+    false => right,
+  }
+}
+
+// failure, which errors.Is still sees, as an unsupported image.
+private fn unsupported(failure: Error) Error {
+  match fmt::Errorf("unsupported image: %w", failure) {
+    err(wrapped) => wrapped,
+    ok(_) => failure,
+  }
+}

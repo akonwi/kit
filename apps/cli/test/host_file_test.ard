@@ -213,8 +213,8 @@ test fn read_decodes_an_image_to_fit_its_bounds() Void!Str {
   try testing::assert(file.image and file.media_type == "image/png", "an image: {file.media_type}")
   try testing::assert(file.width == 400 and file.height == 100, "stored size {file.width}x{file.height}")
   try testing::assert(
-    file.pixels.Width == 100 and file.pixels.Height == 25,
-    "shown {file.pixels.Width}x{file.pixels.Height}",
+    file.pixels.width == 100 and file.pixels.height == 25,
+    "shown {file.pixels.width}x{file.pixels.height}",
   )
   try testing::assert(
     file.text.path == "/home/me/notes.txt" and file.text.size == Int64::from(encoded.size()),

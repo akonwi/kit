@@ -1,6 +1,8 @@
 use ard/testing
 
+use go:api
 use go:api/contract as protocol
+use go:context
 use go:io
 use go:net/http
 use go:net/url
@@ -20,6 +22,51 @@ let upload_timeout = 45000
 
 // Marks an attached file, in staged chips and in the transcript.
 let glyph = "📎"
+
+// An attachment's metadata and content. The caller closes content.
+struct Download {
+  info: protocol::AttachmentInfo,
+  content: io::ReadCloser,
+}
+
+// Starts downloading an attachment of the session.
+fn open(session: &mut api::Session, ctx: context::Context, attachment_id: Str) Download!Error {
+  let info, content = try session.OpenAttachment(ctx, attachment_id)
+  Result::ok(Download{info: info, content: content})
+}
+
+// Starts a verified download of a video from the session's separate video
+// store.
+fn open_video(session: &mut api::Session, ctx: context::Context, attachment_id: Str) Download!Error {
+  let info, content = try session.OpenVideo(ctx, attachment_id)
+  Result::ok(Download{info: video_info(info), content: content})
+}
+
+// Stores a display-only MP4, described as any staged file is.
+fn upload_video(
+  session: &mut api::Session,
+  ctx: context::Context,
+  filename: Str,
+  content: io::Reader,
+) protocol::AttachmentInfo!Error {
+  let info = try session.UploadVideo(ctx, filename, content)
+  Result::ok(video_info(info))
+}
+
+// A video's metadata, which has an attachment's fields.
+private fn video_info(info: protocol::VideoInfo) protocol::AttachmentInfo {
+  protocol::AttachmentInfo{
+    ID: info.ID,
+    SessionID: info.SessionID,
+    Filename: info.Filename,
+    MediaType: info.MediaType,
+    Size: info.Size,
+    SHA256: info.SHA256,
+    CreatedAt: info.CreatedAt,
+    Width: info.Width,
+    Height: info.Height,
+  }
+}
 
 // One attachment staged for the next prompt.
 struct Staged {

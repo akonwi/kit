@@ -13,6 +13,7 @@ use kit/command_line/pair
 use kit/command_line/servers
 use kit/command_line/update
 use kit/command_line/workdir
+use kit/tui/kit_update
 use kit/tui/launch
 use kit/tui/login
 use go:os
@@ -605,6 +606,7 @@ private fn client_options(
       },
     ),
     relaunch: launch::no_relaunch(),
+    installs: kit_update::installs(),
     view: options.view,
     workspace_panes: environment.workspace_panes,
     views: views,

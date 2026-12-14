@@ -11,7 +11,6 @@ use go:errors
 use go:fmt
 use go:github.com/akonwi/kit/internal/identifier
 use kit/cancellation
-use go:kit/ffi/attachmentbridge
 use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/attachments
@@ -4182,13 +4181,13 @@ impl Controller {
             let dispatch = self.host.dispatch
             async::start(fn() {
               let download = match video {
-                true => attachmentbridge::OpenVideo(session, ctx, attachment_id),
-                false => attachmentbridge::Open(session, ctx, attachment_id),
+                true => attachments::open_video(session, ctx, attachment_id),
+                false => attachments::open(session, ctx, attachment_id),
               }
               let saved = match download {
                 ok(download) => {
                   let path = image_preview::materialize(download)
-                  let _ = download.Content.Close()
+                  let _ = download.content.Close()
                   path
                 },
                 err(failure) => Result::err(failure),
@@ -4279,7 +4278,7 @@ private fn upload(session: &mut api::Session, ctx: context::Context, path: Str) 
       let timeout = cancellation::with_timeout(ctx, attachments::upload_timeout)
       let filename = filepath::Base(path)
       let result = match strings::ToLower(filepath::Ext(filename)) == ".mp4" {
-        true => attachmentbridge::UploadVideo(session, timeout.context, filename, file),
+        true => attachments::upload_video(session, timeout.context, filename, file),
         false => session.UploadAttachment(timeout.context, filename, file),
       }
       timeout.cancel()

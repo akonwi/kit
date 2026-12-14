@@ -9,8 +9,8 @@ use go:errors
 use go:github.com/akonwi/kit/internal/delimited
 use go:image
 use go:io
-use go:kit/ffi/attachmentbridge
 use go:kit/ffi/sessionbridge
+use kit/tui/pixels
 use go:os
 use go:path/filepath
 use go:unicode/utf8
@@ -103,7 +103,7 @@ struct Read {
   media_type: Str,
   width: Int,
   height: Int,
-  pixels: attachmentbridge::Pixels,
+  pixels: pixels::Pixels,
   // The file still has the revision the caller holds; file is empty.
   unchanged: Bool,
   // The file changed while it downloaded, so file may not match any one
@@ -119,7 +119,7 @@ fn read_of(file: File) Read {
     media_type: "",
     width: 0,
     height: 0,
-    pixels: attachmentbridge::Pixels{},
+    pixels: pixels::none(),
     unchanged: false,
     changed: false,
   }
@@ -324,7 +324,7 @@ private fn fetched_image(
   match config.Width <= 0 or config.Height <= 0 or config.Width > max_image_pixels / config.Height {
     true => Result::err(too_large("image_pixels")),
     false => {
-      let pixels = try attachmentbridge::DecodeBytes(data, bounds.width, bounds.height) -> _ { Result::err(binary()) }
+      let scaled = try pixels::decode_bytes(data, bounds.width, bounds.height) -> _ { Result::err(binary()) }
       mut shown = file
       if info.Size < Int64::from(0) {
         shown.size = Int64::from(data.size())
@@ -334,7 +334,7 @@ private fn fetched_image(
       read.media_type = media_type
       read.width = config.Width
       read.height = config.Height
-      read.pixels = pixels
+      read.pixels = scaled
       Result::ok((read, info.KnownLength()))
     },
   }
