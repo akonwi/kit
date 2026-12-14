@@ -77,9 +77,9 @@ struct SessionComposerRegion: View {
                 let workspace = state.ui.workspace
                 // One dock for consecutive requests: the next one swaps in
                 // place instead of remounting.
-                InteractionDock(flow: flow, pendingCount: max(1, state.interactions.count),
-                                takesFocus: workspace.tile(containing: .conversation) == workspace.focusedTile,
-                                maxHeight: dockHeight) { state.finishInteraction(cancelled: $0) }
+                SessionInteractionDock(flow: flow, pendingCount: max(1, state.interactions.count),
+                                       takesFocus: workspace.tile(containing: .conversation) == workspace.focusedTile,
+                                       maxHeight: dockHeight) { state.finishInteraction(cancelled: $0) }
                     // The authorization page's redirect answers the request,
                     .environment(\.openURL, .workspace(workspace, beside: .conversation) { [state] url in
                         url == flow.authorizationURL && state.openAuthorization(flow)

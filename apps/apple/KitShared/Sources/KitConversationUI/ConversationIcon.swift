@@ -10,7 +10,9 @@ public enum ConversationIcon: String, CaseIterable, Sendable {
     case arrowUpRight = "arrow-up-right"
     case arrowsLeftRight = "arrows-left-right"
     case caretDown = "caret-down"
+    case caretLeft = "caret-left"
     case caretRight = "caret-right"
+    case caretUp = "caret-up"
     case chatCircleDots = "chat-circle-dots"
     case check
     case file
@@ -26,6 +28,7 @@ public enum ConversationIcon: String, CaseIterable, Sendable {
     case plugsConnected = "plugs-connected"
     case plusSquare = "plus-square"
     case prohibit
+    case question
     case robot
     case sparkle
     case terminalWindow = "terminal-window"

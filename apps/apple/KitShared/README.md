@@ -75,7 +75,7 @@ iOS app. It holds no AppKit or UIKit code.
   It never imports `KitClient`: its views take view models, and they draw
   with the `ConversationTheme` in the environment, which each app fills from
   its own colors and fonts. `ConversationChrome` is what else an app
-  supplies: the images for the icons and how content scrolls sideways.
+  supplies: the images for the icons and how content scrolls.
   `ConversationIcon` is the Phosphor icons those
   views draw, in the module's asset catalog. An icon moves here when a shared
   view first uses it, and an app that also draws it elsewhere loads it from
@@ -92,7 +92,11 @@ iOS app. It holds no AppKit or UIKit code.
   from its own request with plain fields and reads the answers back.
   `InteractionHold` keeps an answered request docked while a next one
   arrives, and `AuthorizationRedirect` recognizes the loopback address an
-  authorization page sends the browser back to.
+  authorization page sends the browser back to. `InteractionDock` asks a
+  flow's questions in the composer's place: on the Mac the TUI's dock, keys
+  included, and on iOS a card that folds into `CollapsedInteractionDock`.
+  The app supplies a detail's Markdown and the field a typed answer goes in,
+  with its dictation, and is told when to send or cancel.
 
 The macOS app's tests cover these modules (client, Mermaid, figure, Markdown, tool presentation, and highlighting tests);
 run them as the macOS README describes. The iOS app's tests cover `KitDictation`. Check that the package still builds

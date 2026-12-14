@@ -64,14 +64,16 @@ extension MicaTheme {
     var conversation: ConversationTheme {
         ConversationTheme(surface: surface, raised: raised, hover: hover, border: border,
                           strongBorder: strongBorder, text: text, muted: muted, accent: accent,
-                          success: success, warning: warning, danger: danger, dark: dark,
-                          font: { size, weight, design in .kit(size: size, weight: weight, design: design) })
+                          success: success, warning: warning, danger: danger, panel: frame, dark: dark,
+                          font: { size, weight, design in .kit(size: size, weight: weight, design: design) },
+                          capHeight: { size, weight in Typography.shared.font(size: size, weight: NSFont.Weight(kit: weight)).capHeight })
     }
 
     /// The Mac's icons and scroll bars in shared conversation views.
     static let chrome = ConversationChrome(
         icon: { icon in Icon(rawValue: icon.rawValue).map { Image($0) } ?? icon.image },
-        horizontalScroll: { content in AnyView(KitScrollView(.horizontal) { content }) })
+        horizontalScroll: { content in AnyView(KitScrollView(.horizontal) { content }) },
+        verticalScroll: { content in AnyView(KitScrollView(.vertical) { content }) })
 }
 
 struct MicaButtonStyle: ButtonStyle {

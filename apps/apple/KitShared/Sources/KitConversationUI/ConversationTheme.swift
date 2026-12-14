@@ -15,15 +15,20 @@ public struct ConversationTheme: Sendable {
     public var success: Color
     public var warning: Color
     public var danger: Color
+    /// The fill of a panel over the conversation, such as the interaction
+    /// dock.
+    public var panel: Color
     /// Whether the theme is dark, for an app whose theme can differ from the
     /// system's appearance, or nil to follow the color scheme.
     public var dark: Bool?
     private let makeFont: @MainActor @Sendable (CGFloat, Font.Weight, Font.Design) -> Font
+    private let makeCapHeight: @MainActor @Sendable (CGFloat, Font.Weight) -> CGFloat
 
     public init(surface: Color, raised: Color, hover: Color, border: Color, strongBorder: Color,
                 text: Color, muted: Color, accent: Color, success: Color, warning: Color, danger: Color,
-                dark: Bool? = nil,
-                font: @escaping @MainActor @Sendable (CGFloat, Font.Weight, Font.Design) -> Font) {
+                panel: Color? = nil, dark: Bool? = nil,
+                font: @escaping @MainActor @Sendable (CGFloat, Font.Weight, Font.Design) -> Font,
+                capHeight: (@MainActor @Sendable (CGFloat, Font.Weight) -> CGFloat)? = nil) {
         self.surface = surface
         self.raised = raised
         self.hover = hover
@@ -35,14 +40,23 @@ public struct ConversationTheme: Sendable {
         self.success = success
         self.warning = warning
         self.danger = danger
+        self.panel = panel ?? surface
         self.dark = dark
         self.makeFont = font
+        // The system font's capitals are about 0.7 of its size.
+        self.makeCapHeight = capHeight ?? { size, _ in (size * 0.7).rounded() }
     }
 
     /// The app's interface font at `size`, or its monospaced font for the
     /// monospaced design.
     @MainActor public func font(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
         makeFont(size, weight, design)
+    }
+
+    /// The height of the capitals of the app's interface font at `size`, for
+    /// centering a mark on a line's capitals.
+    @MainActor public func capHeight(size: CGFloat, weight: Font.Weight = .regular) -> CGFloat {
+        makeCapHeight(size, weight)
     }
 
     /// The system's colors and fonts, for a view no app has themed.

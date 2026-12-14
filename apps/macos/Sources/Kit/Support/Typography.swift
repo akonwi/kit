@@ -47,13 +47,19 @@ final class Typography {
 
 extension Font {
     @MainActor static func kit(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
-        let nativeWeight: NSFont.Weight = switch weight {
+        Font(Typography.shared.font(size: size, weight: NSFont.Weight(kit: weight), mono: design == .monospaced))
+    }
+}
+
+extension NSFont.Weight {
+    /// The weight Kit's fonts draw a SwiftUI weight with.
+    init(kit weight: Font.Weight) {
+        self = switch weight {
         case .bold, .heavy, .black: .bold
         case .semibold: .semibold
         case .medium: .medium
         case .light, .thin, .ultraLight: .light
         default: .regular
         }
-        return Font(Typography.shared.font(size: size, weight: nativeWeight, mono: design == .monospaced))
     }
 }

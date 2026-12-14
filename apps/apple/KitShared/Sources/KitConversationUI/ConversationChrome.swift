@@ -1,26 +1,34 @@
 import SwiftUI
 
 /// What an app supplies for conversation views besides its theme: the images
-/// it draws for their icons and how it scrolls content sideways. Each app
-/// sets it once where it sets its theme.
+/// it draws for their icons and how it scrolls content. Each app sets it once
+/// where it sets its theme.
 public struct ConversationChrome: Sendable {
     private let icon: @MainActor @Sendable (ConversationIcon) -> Image
     private let scroll: @MainActor @Sendable (AnyView) -> AnyView
+    private let verticalScroll: @MainActor @Sendable (AnyView) -> AnyView
 
     /// - Parameters:
     ///   - icon: The image for an icon, drawn as a template.
     ///   - horizontalScroll: The content in a view that scrolls sideways.
+    ///   - verticalScroll: The content in a view that scrolls up and down.
     public init(icon: @escaping @MainActor @Sendable (ConversationIcon) -> Image,
-                horizontalScroll: @escaping @MainActor @Sendable (AnyView) -> AnyView) {
+                horizontalScroll: @escaping @MainActor @Sendable (AnyView) -> AnyView,
+                verticalScroll: @escaping @MainActor @Sendable (AnyView) -> AnyView = { content in
+                    AnyView(ScrollView(.vertical) { content })
+                }) {
         self.icon = icon
         self.scroll = horizontalScroll
+        self.verticalScroll = verticalScroll
     }
 
     @MainActor func image(_ icon: ConversationIcon) -> Image { self.icon(icon) }
 
     @MainActor func scrollHorizontally(_ content: some View) -> AnyView { scroll(AnyView(content)) }
 
-    /// The asset catalog's icons and SwiftUI's scroll view.
+    @MainActor func scrollVertically(_ content: some View) -> AnyView { verticalScroll(AnyView(content)) }
+
+    /// The asset catalog's icons and SwiftUI's scroll views.
     public static let system = ConversationChrome(
         icon: { $0.image },
         horizontalScroll: { content in AnyView(ScrollView(.horizontal) { content }) })

@@ -1,17 +1,15 @@
-import KitClient
-import KitConversationUI
-import KitDictation
+#if os(iOS)
 import SwiftUI
 
-/// A request the session is waiting on, in the composer's place: a
-/// confirmation, a typed answer, a choice, guided questions, or an
-/// authorization. The transcript stays readable above it.
-struct InteractionDock: View {
-    @Bindable var flow: InteractionFlow
-    let interactions: SessionInteractions
+/// The iPhone's dock, in the composer's place: a confirmation, a typed
+/// answer, a choice, guided questions, or an authorization. The transcript
+/// stays readable above it.
+struct PhoneInteractionDock<Detail: View, Field: View>: View {
+    @Environment(\.conversationTheme) private var theme
     @Environment(\.openURL) private var openURL
-    @FocusState private var typing: Bool
-    @State private var dictation = Dictation(engine: DictationSupport.engine)
+    let dock: InteractionDock<Detail, Field>
+
+    private var flow: InteractionFlow { dock.flow }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -21,36 +19,36 @@ struct InteractionDock: View {
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 16).onEnded { drag in
                     if drag.translation.height > 40, abs(drag.translation.width) < drag.translation.height {
-                        interactions.collapsed = true
+                        dock.collapse?()
                     }
                 })
             content
             if let error = flow.error {
                 Text(error)
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.danger)
+                    .font(theme.font(size: 14))
+                    .foregroundStyle(theme.danger)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
             actions
             if flow.guided {
-                Button("Skip questions", role: .cancel) { interactions.cancel(flow) }
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.muted)
+                Button("Skip questions", role: .cancel) { dock.cancel() }
+                    .font(theme.font(size: 13))
+                    .foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity)
                     .disabled(!enabled)
             }
         }
         .padding(16)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Theme.border, lineWidth: 0.5))
+        .background(theme.panel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(theme.border, lineWidth: 0.5))
         .shadow(color: .black.opacity(0.12), radius: 20, y: -4)
         .animation(.snappy(duration: 0.2), value: flow.step)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("interaction-dock")
     }
 
-    private var enabled: Bool { interactions.live && !flow.submitting }
+    private var enabled: Bool { dock.enabled && !flow.submitting }
 
     // MARK: Header
 
@@ -60,50 +58,54 @@ struct InteractionDock: View {
             // The set's title, then under it what it says and each question.
             HStack(alignment: .top, spacing: 10) {
                 DockTitle(text: flow.title)
-                StepTrail(flow: flow)
+                PhoneStepTrail(flow: flow)
                     .padding(.top, 9)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Question \(flow.step + 1) of \(flow.questions.count)")
-                CollapseButton { interactions.collapsed = true }
-                    .padding(.top, -3)
+                if let collapse = dock.collapse {
+                    CollapseButton(action: collapse)
+                        .padding(.top, -3)
+                }
             }
         } else {
             HStack(alignment: .top, spacing: 10) {
                 Text("?")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Theme.surface)
+                    .font(theme.font(size: 12, weight: .bold))
+                    .foregroundStyle(theme.surface)
                     .frame(width: 20, height: 20)
-                    .background(Theme.warning, in: Circle())
+                    .background(theme.warning, in: Circle())
                     .padding(.top, 1)
                     .accessibilityHidden(true)
                 // The title wraps at the full width it can have, with what
                 // asks below it.
                 VStack(alignment: .leading, spacing: 3) {
                     DockTitle(text: flow.title)
-                    if flow.source != nil || interactions.flows.count > 1 {
+                    if flow.source != nil || dock.pendingCount > 1 {
                         HStack(spacing: 8) {
                             if let plugin = flow.source {
                                 Text(plugin)
-                                    .font(.system(size: 12, design: .monospaced))
+                                    .font(theme.font(size: 12, design: .monospaced))
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                             }
-                            if interactions.flows.count > 1 {
-                                Text("1 of \(interactions.flows.count)")
-                                    .font(.system(size: 12))
+                            if dock.pendingCount > 1 {
+                                Text("1 of \(dock.pendingCount)")
+                                    .font(theme.font(size: 12))
                             }
                         }
-                        .foregroundStyle(Theme.muted)
+                        .foregroundStyle(theme.muted)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                CollapseButton { interactions.collapsed = true }
-                    .padding(.top, -3)
+                if let collapse = dock.collapse {
+                    CollapseButton(action: collapse)
+                        .padding(.top, -3)
+                }
                 if flow.mode != .unsupported {
-                    Button { interactions.cancel(flow) } label: {
+                    Button { dock.cancel() } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Theme.muted)
+                            .font(theme.font(size: 12, weight: .semibold))
+                            .foregroundStyle(theme.muted)
                             .frame(width: 28, height: 28)
                             .contentShape(Rectangle())
                     }
@@ -122,44 +124,44 @@ struct InteractionDock: View {
     private var content: some View {
         if let unsupported = flow.unsupported {
             Label(unsupported, systemImage: "exclamationmark.circle")
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.danger)
+                .font(theme.font(size: 14))
+                .foregroundStyle(theme.danger)
         } else {
             if !flow.detail.isEmpty {
                 // Wide code and tables scroll sideways inside it.
                 CappedScroll(maxHeight: flow.guided ? 160 : detailHeight) {
-                    MarkdownBlocks(source: flow.detail)
+                    dock.detail(flow.detail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             if flow.guided {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("QUESTION \(flow.step + 1) OF \(flow.questions.count)")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(theme.font(size: 12, weight: .medium))
                         .tracking(0.6)
-                        .foregroundStyle(Theme.muted)
+                        .foregroundStyle(theme.muted)
                         .accessibilityHidden(true)
                     Text(flow.question.prompt)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Theme.text)
+                        .font(theme.font(size: 16, weight: .semibold))
+                        .foregroundStyle(theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if !flow.question.detail.isEmpty {
                     CappedScroll(maxHeight: detailHeight) {
-                        MarkdownBlocks(source: flow.question.detail)
+                        dock.detail(flow.question.detail)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
             if let url = flow.authorizationURL {
                 Link(url.absoluteString, destination: url)
-                    .font(.system(size: 13))
+                    .font(theme.font(size: 13))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text("Approve access in your browser, then paste the address it ends up at.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.muted)
+                Text(dock.authorizationHint)
+                    .font(theme.font(size: 13))
+                    .foregroundStyle(theme.muted)
             }
             answer
         }
@@ -178,35 +180,11 @@ struct InteractionDock: View {
     private var answer: some View {
         switch flow.mode {
         case .text:
-            if flow.authorizationURL == nil {
-                // A typed answer can be dictated; a pasted address can't.
-                VStack(alignment: .leading, spacing: 6) {
-                    FieldDictation(dictation: dictation, enabled: enabled, fill: fillAnswer) {
-                        answerField
-                    }
-                    .padding(.leading, 14)
-                    .padding(.trailing, 6)
-                    .frame(minHeight: 44)
-                    .background(Theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    if let problem = dictation.problem {
-                        DictationProblemLine(problem: problem, dismiss: dictation.dismissProblem)
-                    }
-                }
-                .dictationLifecycle(dictation)
-                .onChange(of: dictation.isActive) { _, active in
-                    if active { typing = false }
-                }
-                .onChange(of: flow.answers[flow.step].text) { dictation.dismissProblem() }
-                .onChange(of: flow.step) { dictation.cancel() }
-            } else {
-                answerField
-                    .padding(.horizontal, 14)
-                    .background(Theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
+            dock.answerField(submit: { dock.forward { flow.submitText() } }, back: { flow.back() })
         case .choice, .multiple:
             OptionList(flow: flow, enabled: enabled) { index in
                 if flow.mode == .multiple {
-                    interactions.forward(flow) { $0.choose(index) }
+                    dock.forward { flow.choose(index) }
                 } else {
                     flow.cursor = index
                 }
@@ -216,31 +194,6 @@ struct InteractionDock: View {
         }
     }
 
-    private var answerField: some View {
-        TextField(placeholder, text: $flow.answers[flow.step].text, axis: .vertical)
-            .font(.system(size: 17))
-            .lineLimit(1...5)
-            .focused($typing)
-            .textInputAutocapitalization(flow.authorizationURL == nil ? .sentences : .never)
-            .autocorrectionDisabled(flow.authorizationURL != nil)
-            .padding(.vertical, 11)
-            .disabled(!enabled)
-            .accessibilityIdentifier("interaction-text")
-    }
-
-    /// Puts dictated words in the answer, after what's typed.
-    private func fillAnswer(_ text: String) {
-        let current = flow.answers[flow.step].text
-        flow.answers[flow.step].text = DictationText.join(
-            current.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "" : current, text)
-    }
-
-    private var placeholder: String {
-        if flow.guided { return "Type an answer" }
-        if flow.authorizationURL != nil { return "Paste the address" }
-        return flow.placeholder ?? "Type a response"
-    }
-
     // MARK: Actions
 
     @ViewBuilder
@@ -248,7 +201,7 @@ struct InteractionDock: View {
         HStack(spacing: 10) {
             switch flow.mode {
             case .unsupported:
-                DockButton(title: "Cancel request", primary: true, busy: flow.submitting) { interactions.cancel(flow) }
+                DockButton(title: "Cancel request", primary: true, busy: flow.submitting) { dock.cancel() }
                     .disabled(!enabled)
             case .confirm:
                 // Without a default choice the affirmative answer leads.
@@ -262,7 +215,7 @@ struct InteractionDock: View {
                         .disabled(flow.submitting)
                 }
                 if flow.guided && !flow.question.required {
-                    DockButton(title: "Skip", primary: false) { interactions.forward(flow) { $0.skip() } }
+                    DockButton(title: "Skip", primary: false) { dock.forward { flow.skip() } }
                         .frame(maxWidth: 110)
                         .disabled(!enabled)
                 }
@@ -271,10 +224,10 @@ struct InteractionDock: View {
                         .disabled(flow.submitting)
                 }
                 DockButton(title: flow.guided && !flow.isLastStep ? "Next" : "Submit", primary: true, busy: flow.submitting) {
-                    interactions.forward(flow) { $0.next() }
+                    dock.forward { flow.next() }
                 }
                 // Waits for dictated words to arrive.
-                .disabled(!enabled || dictation.isActive)
+                .disabled(!enabled || dock.answerBusy)
             }
         }
     }
@@ -282,7 +235,7 @@ struct InteractionDock: View {
     private func confirmButton(_ value: Bool, primary: Bool) -> some View {
         let label = flow.question.optionLabels[value ? "true" : "false"] ?? (value ? "Yes" : "No")
         return DockButton(title: label, primary: primary, busy: primary && flow.submitting) {
-            interactions.forward(flow) { $0.confirm(value) }
+            dock.forward { flow.confirm(value) }
         }
         .disabled(!enabled)
     }
@@ -291,13 +244,14 @@ struct InteractionDock: View {
 /// A request's title or question, wrapped in full. A very long one scrolls
 /// after six lines rather than pushing the answer off the screen.
 private struct DockTitle: View {
+    @Environment(\.conversationTheme) private var theme
     let text: String
 
     var body: some View {
         CappedScroll(maxHeight: 132) {
             Text(text)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.text)
+                .font(theme.font(size: 17, weight: .semibold))
+                .foregroundStyle(theme.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -329,13 +283,14 @@ private struct CappedScroll<Content: View>: View {
 
 /// Folds the dock into its pill.
 private struct CollapseButton: View {
+    @Environment(\.conversationTheme) private var theme
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "chevron.down")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.muted)
+                .font(theme.font(size: 13, weight: .semibold))
+                .foregroundStyle(theme.muted)
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
         }
@@ -347,35 +302,53 @@ private struct CollapseButton: View {
 
 /// A folded request in the composer's place: what it waits on, and Answer to
 /// open it again.
-struct CollapsedDock: View {
+public struct CollapsedInteractionDock: View {
+    @Environment(\.conversationTheme) private var theme
     let flow: InteractionFlow
     let expand: () -> Void
 
-    var body: some View {
+    /// `flow` folded away; `expand` opens it again.
+    public init(flow: InteractionFlow, expand: @escaping () -> Void) {
+        self.flow = flow
+        self.expand = expand
+    }
+
+    public var body: some View {
+        glass(row)
+            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .onTapGesture(perform: expand)
+            .gesture(DragGesture(minimumDistance: 24).onEnded { drag in
+                if drag.translation.height < -40 { expand() }
+            })
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("interaction-dock-collapsed")
+    }
+
+    private var row: some View {
         HStack(spacing: 10) {
             Text("?")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Theme.surface)
+                .font(theme.font(size: 12, weight: .bold))
+                .foregroundStyle(theme.surface)
                 .frame(width: 20, height: 20)
-                .background(Theme.warning, in: Circle())
+                .background(theme.warning, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Waiting for you")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.text)
+                    .font(theme.font(size: 15, weight: .semibold))
+                    .foregroundStyle(theme.text)
                 Text(flow.title)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.muted)
+                    .font(theme.font(size: 13))
+                    .foregroundStyle(theme.muted)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: expand) {
                 Text("Answer")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.surface)
+                    .font(theme.font(size: 15, weight: .semibold))
+                    .foregroundStyle(theme.surface)
                     .padding(.horizontal, 16)
                     .frame(height: 36)
-                    .background(Theme.text, in: Capsule())
+                    .background(theme.text, in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("expand-dock")
@@ -383,19 +356,20 @@ struct CollapsedDock: View {
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .frame(minHeight: 56)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .onTapGesture(perform: expand)
-        .gesture(DragGesture(minimumDistance: 24).onEnded { drag in
-            if drag.translation.height < -40 { expand() }
-        })
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("interaction-dock-collapsed")
+    }
+
+    @ViewBuilder private func glass(_ content: some View) -> some View {
+        if #available(iOS 26, *) {
+            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        } else {
+            content.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
     }
 }
 
 /// A full-width capsule button: black for the answer that leads, grey for the other.
 private struct DockButton: View {
+    @Environment(\.conversationTheme) private var theme
     let title: String
     let primary: Bool
     var busy = false
@@ -406,13 +380,13 @@ private struct DockButton: View {
         Button(action: action) {
             ZStack {
                 Text(title).opacity(busy ? 0 : 1)
-                if busy { ProgressView().controlSize(.small).tint(primary ? Theme.surface : Theme.text) }
+                if busy { ProgressView().controlSize(.small).tint(primary ? theme.surface : theme.text) }
             }
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(primary ? Theme.surface : Theme.text)
+            .font(theme.font(size: 17, weight: .semibold))
+            .foregroundStyle(primary ? theme.surface : theme.text)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(primary ? Theme.text : Theme.raised, in: Capsule())
-            .overlay(Capsule().strokeBorder(primary ? .clear : Theme.border, lineWidth: 0.5))
+            .background(primary ? theme.text : theme.raised, in: Capsule())
+            .overlay(Capsule().strokeBorder(primary ? .clear : theme.border, lineWidth: 0.5))
             .opacity(isEnabled || busy ? 1 : 0.4)
             .contentShape(Capsule())
         }
@@ -423,6 +397,7 @@ private struct DockButton: View {
 
 /// The options of a choice: radio buttons for one, checkboxes for several.
 private struct OptionList: View {
+    @Environment(\.conversationTheme) private var theme
     let flow: InteractionFlow
     let enabled: Bool
     let tap: (Int) -> Void
@@ -437,12 +412,12 @@ private struct OptionList: View {
                         mark(selected(index, option))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(question.optionLabels[option] ?? option)
-                                .font(.system(size: 17))
-                                .foregroundStyle(Theme.text)
+                                .font(theme.font(size: 17))
+                                .foregroundStyle(theme.text)
                             if let detail = question.optionDetails[option], !detail.isEmpty {
                                 Text(detail)
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(Theme.muted)
+                                    .font(theme.font(size: 13))
+                                    .foregroundStyle(theme.muted)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -456,7 +431,7 @@ private struct OptionList: View {
                 .accessibilityAddTraits(selected(index, option) ? .isSelected : [])
             }
         }
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         // Long lists scroll inside the dock.
         if question.options.count > 5 {
             ScrollView { rows }.frame(maxHeight: 300)
@@ -473,12 +448,12 @@ private struct OptionList: View {
     private func mark(_ on: Bool) -> some View {
         if flow.mode == .multiple {
             Image(systemName: on ? "checkmark.square.fill" : "square")
-                .font(.system(size: 20))
-                .foregroundStyle(on ? Theme.text : Theme.strongBorder)
+                .font(theme.font(size: 20))
+                .foregroundStyle(on ? theme.text : theme.strongBorder)
                 .frame(width: 22)
         } else {
             ZStack {
-                Circle().strokeBorder(on ? Theme.text : Theme.strongBorder, lineWidth: on ? 6 : 1.5)
+                Circle().strokeBorder(on ? theme.text : theme.strongBorder, lineWidth: on ? 6 : 1.5)
             }
             .frame(width: 22, height: 22)
             .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
@@ -487,16 +462,18 @@ private struct OptionList: View {
 }
 
 /// One dash per guided question: done and current ones dark, the rest light.
-private struct StepTrail: View {
+private struct PhoneStepTrail: View {
+    @Environment(\.conversationTheme) private var theme
     let flow: InteractionFlow
 
     var body: some View {
         HStack(spacing: 4) {
             ForEach(flow.questions.indices, id: \.self) { index in
                 Capsule()
-                    .fill(index <= flow.step ? Theme.text : Theme.border)
+                    .fill(index <= flow.step ? theme.text : theme.border)
                     .frame(width: 18, height: 4)
             }
         }
     }
 }
+#endif

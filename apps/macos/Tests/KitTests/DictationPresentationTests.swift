@@ -107,7 +107,7 @@ import Testing
             ])
             flow.answers[0].text = "Kit"
             var finished: [Bool] = []
-            let dock = try await Rendered(InteractionDock(flow: flow, pendingCount: 1, finish: { finished.append($0) }),
+            let dock = try await Rendered(SessionInteractionDock(flow: flow, pendingCount: 1, finish: { finished.append($0) }),
                                           slot: slot, dark: false, width: 440)
             defer { dock.close() }
             let field = try #require(dock.answerField)
@@ -131,7 +131,7 @@ import Testing
             .init(prompt: "Title?", kind: .text, required: false),
             .init(prompt: "Summary?", kind: .text, required: false),
         ])
-        let dock = try await Rendered(InteractionDock(flow: flow, pendingCount: 1, finish: { _ in }),
+        let dock = try await Rendered(SessionInteractionDock(flow: flow, pendingCount: 1, finish: { _ in }),
                                       slot: slot, dark: false, width: 440)
         defer { dock.close() }
         #expect(await !slot.dictation.start())
@@ -149,7 +149,7 @@ import Testing
                 .init(prompt: "What should the release note say?", kind: .text),
             ])
             flow.answers[0].text = "Kit:"
-            let dock = try await Rendered(InteractionDock(flow: flow, pendingCount: 1, finish: { _ in }),
+            let dock = try await Rendered(SessionInteractionDock(flow: flow, pendingCount: 1, finish: { _ in }),
                                           slot: slot, dark: dark, width: 440)
             defer { dock.close() }
             try dock.snapshot("dock-idle")

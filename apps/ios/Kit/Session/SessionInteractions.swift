@@ -57,6 +57,12 @@ final class SessionInteractions {
         if step(flow) { respond(flow, cancelled: false) }
     }
 
+    /// Sends a request's answers.
+    func send(_ flow: InteractionFlow) {
+        guard live else { return }
+        respond(flow, cancelled: false)
+    }
+
     /// Cancels the request, which tells the agent it was declined.
     func cancel(_ flow: InteractionFlow) {
         guard live else { return }

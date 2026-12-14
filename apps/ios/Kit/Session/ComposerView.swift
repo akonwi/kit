@@ -49,10 +49,10 @@ struct ComposerBar: View {
         VStack(spacing: 8) {
             statusLine
             if let flow = interactions.docked, interactions.collapsed {
-                CollapsedDock(flow: flow) { interactions.collapsed = false }
+                CollapsedInteractionDock(flow: flow) { interactions.collapsed = false }
                     .transition(.opacity)
             } else if let flow = interactions.docked {
-                InteractionDock(flow: flow, interactions: interactions)
+                SessionInteractionDock(flow: flow, interactions: interactions)
                     .id(flow.id)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else {
