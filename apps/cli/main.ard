@@ -5,7 +5,8 @@ use go:context
 use go:github.com/akonwi/kit/internal/version
 use kit/cancellation
 use kit/command_line
-use go:kit/ffi/cli
+use kit/command_line/interactive
+use kit/command_line/servers
 use go:kit/ffi/updatebridge
 use kit/tui
 use go:os
@@ -60,8 +61,8 @@ fn main() {
 
   let args = os::Args.slice(start: 1).expect("process arguments").to_list()
   let invocation = command_line::parse(lifetime.context, args, os::Stdout, os::Stderr)
-  mut exit_code = match invocation.Kind == cli::InvocationExit {
-    true => invocation.ExitCode,
+  mut exit_code = match invocation.kind == interactive::kind_exit {
+    true => invocation.exit_code,
     false => interactive(lifetime.context, invocation),
   }
   // 130 means "interrupted"; replace it with 128 + the actual signal number.
@@ -81,18 +82,17 @@ fn main() {
 
 // Runs an interactive command: `kit attach` without a server first picks one,
 // and `kit sessions` first picks a session, each in an inline picker; then the
-// terminal client attaches to the choice. Go prepares the session and reports
-// failures; the terminal apps run here.
-fn interactive(ctx: context::Context, invocation: cli::Invocation) Int {
-  match invocation.Kind == cli::InvocationServers {
+// terminal client attaches to the choice.
+fn interactive(ctx: context::Context, invocation: interactive::Invocation) Int {
+  match invocation.kind == interactive::kind_servers {
     true => {
-      match tui::pick_server(invocation.Servers(), cli::PickerTheme()) {
+      match tui::pick_server(invocation.servers, servers::picker_theme()) {
         ok(name) => {
           match {
             name != "" => {
-              let attached = cli::Attach(ctx, invocation, name, os::Stderr)
-              match attached.Kind == cli::InvocationExit {
-                true => attached.ExitCode,
+              let attached = interactive::attach(ctx, invocation, name, os::Stderr)
+              match attached.kind == interactive::kind_exit {
+                true => attached.exit_code,
                 false => interactive(ctx, attached),
               }
             },
@@ -100,7 +100,7 @@ fn interactive(ctx: context::Context, invocation: cli::Invocation) Int {
             _ => 0,
           }
         },
-        err(failure) => cli::PickerFailure(ctx, failure.error(), os::Stderr),
+        err(failure) => interactive::picker_failure(ctx, failure.error(), os::Stderr),
       }
     },
     false => attach(ctx, invocation),
@@ -108,40 +108,47 @@ fn interactive(ctx: context::Context, invocation: cli::Invocation) Int {
 }
 
 // Runs an interactive command for its server.
-fn attach(ctx: context::Context, invocation: cli::Invocation) Int {
-  let environment = cli::OpenEnvironment(ctx, invocation, os::Stderr)
-  defer environment.Close()
-  match {
-    environment.ExitCode != 0 => environment.ExitCode,
-    invocation.Kind == cli::InvocationSessions => {
-      match tui::pick_session(ctx, environment.Client, environment.ServerHome, environment.ThemeDefinition) {
-        ok(id) => {
-          match {
-            id != "" => run(ctx, environment, cli::Open(invocation, id)),
-            cancellation::done(ctx) => 130,
-            _ => 0,
+fn attach(ctx: context::Context, invocation: interactive::Invocation) Int {
+  match interactive::open_environment(ctx, invocation, os::Stderr) {
+    err(code) => code,
+    ok(environment) => {
+      let code = match invocation.kind == interactive::kind_sessions {
+        true => {
+          match tui::pick_session(ctx, environment.client, environment.server_home, environment.theme_definition) {
+            ok(id) => {
+              match {
+                id != "" => run(ctx, environment, interactive::open(invocation, id)),
+                cancellation::done(ctx) => 130,
+                _ => 0,
+              }
+            },
+            err(failure) => interactive::picker_failure(ctx, failure.error(), os::Stderr),
           }
         },
-        err(failure) => cli::PickerFailure(ctx, failure.error(), os::Stderr),
+        false => run(ctx, environment, invocation),
       }
+      interactive::close(environment)
+      code
     },
-    _ => run(ctx, environment, invocation),
   }
 }
 
 // Runs the terminal client for a prepared invocation.
-fn run(ctx: context::Context, environment: cli::Environment, invocation: cli::Invocation) Int {
-  let prepared = environment.Prepare(ctx, invocation, os::Stderr)
-  match prepared.ExitCode != 0 {
-    true => prepared.ExitCode,
-    false => {
-      let failure = match tui::run(prepared.Options) {
+fn run(
+  ctx: context::Context,
+  environment: interactive::Environment,
+  invocation: interactive::Invocation,
+) Int {
+  match interactive::prepare(ctx, environment, invocation, os::Stderr) {
+    err(code) => code,
+    ok(prepared) => {
+      let failure = match tui::run(prepared.options) {
         ok(_) => "",
         err(failure) => failure.error(),
       }
       // An update stopping with the client finishes before Kit exits.
       updatebridge::Settle(os::Stderr)
-      prepared.Finish(ctx, failure, os::Stderr)
+      interactive::finish(ctx, prepared, failure, os::Stderr)
     },
   }
 }

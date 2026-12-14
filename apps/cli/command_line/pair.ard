@@ -1,0 +1,400 @@
+use ard/unsafe
+
+use go:api
+use go:context
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/identifier
+use go:github.com/akonwi/kit/internal/localdiscovery
+use go:github.com/akonwi/kit/internal/pairing
+use go:github.com/akonwi/kit/internal/settings
+use go:github.com/mattn/go-isatty as isatty
+use go:io
+use kit/command_line/servers
+use go:net/url
+use go:os
+use go:rsc.io/qr
+use go:strconv
+use go:strings
+use go:text/tabwriter
+use go:time
+
+// Pairing another device with a server: `kit pair`, `kit server pair`, and
+// `kit server devices`, which lists and revokes paired devices.
+
+private fn write(writer: io::Writer, text: Str) {
+  let _ = io::WriteString(writer, text)
+}
+
+// The HTTP(S) origin value names, for --url.
+fn served_origin(value: Str) Str!Str {
+  let invalid = "--url {strconv::Quote(value)} must be an HTTP(S) origin such as https://kit.example.com"
+  match url::Parse(strings::TrimSpace(value)) {
+    err(_) => Result::err(invalid),
+    ok(parsed) => {
+      let origin = (parsed.Scheme == "http" or parsed.Scheme == "https") and parsed.Host != "" and unsafe::is_nil(parsed.User) and (parsed.Path == "" or parsed.Path == "/") and parsed.RawQuery == "" and parsed.Fragment == ""
+      match origin {
+        true => Result::ok(parsed.Scheme + "://" + parsed.Host),
+        false => Result::err(invalid),
+      }
+    },
+  }
+}
+
+// Prints pairing links for server, "" for this home's, and for each of urls,
+// as `kit pair` and `kit server pair` do.
+fn run(ctx: context::Context, server: Str, urls: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+  run_with(ctx, server, urls, stdout, stderr, isatty::IsTerminal(os::Stdout.Fd()))
+}
+
+// Prints pairing links as run does, drawing a QR code of the first when
+// terminal is set.
+fn run_with(
+  ctx: context::Context,
+  server: Str,
+  urls: [Str],
+  stdout: io::Writer,
+  stderr: io::Writer,
+  terminal: Bool,
+) Int {
+  let printed = links(ctx, server, urls, stderr)
+  match printed {
+    err(refused) => {
+      write(stderr, "kit: {refused.message}\n")
+      refused.code
+    },
+    ok(issued) => {
+      let code, served = issued
+      print(stdout, code, served, terminal)
+      0
+    },
+  }
+}
+
+private fn links(ctx: context::Context, server: Str, extra: [Str], stderr: io::Writer) (api::Pairing, [Str])!servers::Failure {
+  let served = &mut List::new<Str>()
+  for value in extra {
+    let origin = try served_origin(value) -> invalid { Result::err(servers::usage_failure(invalid)) }
+    served.push(origin)
+  }
+  match servers::is_pairing_link(server) {
+    true => {
+      Result::err(
+        servers::usage_failure(
+          "kit pair takes a server, not a pairing link; attach with `kit attach LINK`",
+        ),
+      )
+    },
+    false => {
+      let target = match server == "" {
+        true => servers::own_target(),
+        false => try servers::resolve(ctx, server, stderr),
+      }
+      match target.ssh != "" and served.size() == 0 {
+        true => {
+          Result::err(
+            servers::failure(
+              "server {strconv::Quote(target.name)} is reached over SSH, so Kit does not know a URL that reaches it; pass --url, or run `kit server pair` on the host",
+            ),
+          )
+        },
+        false => issue(ctx, target, served.*),
+      }
+    },
+  }
+}
+
+// Issues a pairing code on target's server and lists the URLs its links
+// use.
+private fn issue(ctx: context::Context, target: servers::Target, served: [Str]) (api::Pairing, [Str])!servers::Failure {
+  let connected = match {
+    servers::is_own(target) => {
+      match servers::connect_own(ctx) {
+        ok(own) => {
+          let client, paths = own
+          Result::ok((client, Maybe::new(paths)))
+        },
+        err(refused) => Result::err(refused),
+      }
+    },
+    target.home != "" => {
+      match servers::connect_attached(ctx, target) {
+        ok(client) => Result::ok((client, Maybe::new(apphome::FromHome(target.home)))),
+        err(refused) => Result::err(refused),
+      }
+    },
+    _ => {
+      match servers::connect_attached(ctx, target) {
+        ok(client) => Result::ok((client, Maybe::new<apphome::Paths>())),
+        err(refused) => Result::err(refused),
+      }
+    },
+  }
+  let opened = try connected -> refused { Result::err(servers::failure(refused)) }
+  let client, home = opened
+  let created = client.CreatePairing(ctx)
+  let _ = client.Close()
+  let code = try created -> refused { Result::err(servers::failure("create pairing code: {refused}")) }
+  let urls = match {
+    target.ssh != "" => pairing::ServedURLs([], [], "", served...),
+    target.url != "" => {
+      let both = &mut [target.url]
+      for value in served {
+        both.push(value)
+      }
+      pairing::ServedURLs([], [], "", both.*...)
+    },
+    _ => {
+      match home {
+        paths => home_urls(paths, served),
+        _ => pairing::ServedURLs([], [], "", served...),
+      }
+    },
+  }
+  Result::ok((code, urls))
+}
+
+// The URLs that reach the server of a Kit home on this machine, from its
+// settings and discovery registry, with extra.
+fn home_urls(paths: apphome::Paths, extra: [Str]) [Str] {
+  let access = match settings::NewStore(paths.Settings) {
+    err(_) => (List::new<Str>(), List::new<Str>()),
+    ok(store) => {
+      match store.Load() {
+        err(_) => (List::new<Str>(), List::new<Str>()),
+        ok(read) => {
+          let loaded, _ = read
+          (loaded.ServerAllowedHosts, loaded.ServerAllowedOrigins)
+        },
+      }
+    },
+  }
+  let hosts, origins = access
+  let loopback = match localdiscovery::Load(paths) {
+    ok(registry) => registry.URL,
+    err(_) => "",
+  }
+  pairing::ServedURLs(hosts, origins, loopback, extra...)
+}
+
+// The local time a pairing code expires, such as "14:05".
+fn expiry(code: api::Pairing) Str {
+  code.ExpiresAt.Local().Format("15:04")
+}
+
+// Prints a link per URL, with notes and a QR code of the first.
+fn print(stdout: io::Writer, code: api::Pairing, urls: [Str], terminal: Bool) {
+  write(
+    stdout,
+    "Pair a device with one of these links. They share one code, which works once, until {expiry(code)}.\n\n",
+  )
+  for served in urls {
+    write(stdout, "  {code.Link(served)}\n")
+  }
+  if urls.size() == 1 and servers::is_loopback_url(urls.at(0).or("")) {
+    write(
+      stdout,
+      "\nOnly this machine can reach the server. Add server.allowedHosts or pass --url URL\nfor links that other devices can reach.\n",
+    )
+  }
+  for served in urls {
+    if not servers::secure_url(served) {
+      write(
+        stdout,
+        "\nWarning: {served} is plain HTTP. Its pairing code and device token cross the network\nunencrypted unless the network itself is private, such as a tailnet.\n",
+      )
+    }
+  }
+  if terminal and urls.size() > 0 {
+    match render_qr(code.Link(urls.at(0).or(""))) {
+      ok(rendered) => write(stdout, "\n{rendered}"),
+      err(_) => (),
+    }
+  }
+}
+
+// The modules around a QR code that scanners need clear.
+let quiet_zone = 4
+
+// Draws text as a QR code for a terminal, two modules per character row,
+// light modules in bright white on black so dark and light terminal themes
+// both scan, with the standard four-module quiet zone.
+fn render_qr(text: Str) Str!Error {
+  let code = try qr::Encode(text, qr::M)
+  let size = code.Size + 2 * quiet_zone
+  let light = fn(x: Int, y: Int) Bool {
+    let mx = x - quiet_zone
+    let my = y - quiet_zone
+    mx < 0 or my < 0 or mx >= code.Size or my >= code.Size or (not code.Black(mx, my))
+  }
+  let escape = Str::from([Byte::from(27)])
+  let builder = &mut strings::Builder{}
+  mut y = 0
+  while y < size {
+    let _ = builder.WriteString(escape + "[97;40m")
+    for x in 0..size - 1 {
+      let top = light(x, y)
+      let bottom = y + 1 < size and light(x, y + 1)
+      let cell = match {
+        top and bottom => "█",
+        top => "▀",
+        bottom => "▄",
+        _ => " ",
+      }
+      let _ = builder.WriteString(cell)
+    }
+    let _ = builder.WriteString(escape + "[0m\n")
+    y = y + 2
+  }
+  Result::ok(builder.String())
+}
+
+// Runs `kit server devices` with args after `devices`: list, or revoke and
+// a device.
+fn devices(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
+  match servers::connect_own(ctx) {
+    err(refused) => {
+      write(stderr, "kit: {refused}\n")
+      1
+    },
+    ok(own) => {
+      let client, _ = own
+      let code = manage_devices(ctx, client, args, stdout, stderr)
+      let _ = client.Close()
+      code
+    },
+  }
+}
+
+private fn manage_devices(
+  ctx: context::Context,
+  client: &mut api::Client,
+  args: [Str],
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  let action = args.at(0).or("")
+  let device = args.at(1).or("")
+  match args.size() == 2 and action == "revoke" and identifier::Valid(device, "device_") {
+    // A device ID is revoked directly, so revoking never depends on listing.
+    true => revoke(ctx, client, device, "revoked device {device}\n", stdout, stderr),
+    false => {
+      match client.Devices(ctx) {
+        err(unlisted) => {
+          write(stderr, "kit: list devices: {unlisted}\n")
+          1
+        },
+        ok(listed) => {
+          match {
+            args.size() == 0 or args.size() == 1 and action == "list" => list_devices(listed, stdout, stderr),
+            args.size() == 2 and action == "revoke" => {
+              let matches = &mut List::new<api::DeviceInfo>()
+              for paired in listed {
+                if paired.Name == device {
+                  matches.push(paired)
+                }
+              }
+              let quoted = strconv::Quote(device)
+              match matches.size() {
+                0 => {
+                  write(
+                    stderr,
+                    "kit: no device is named {quoted}; list them with `kit server devices`\n",
+                  )
+                  1
+                },
+                1 => {
+                  let only = matches.at(0).expect("one device")
+                  revoke(
+                    ctx,
+                    client,
+                    only.ID,
+                    "revoked device {strconv::Quote(only.Name)} ({only.ID})\n",
+                    stdout,
+                    stderr,
+                  )
+                },
+                _ => {
+                  write(
+                    stderr,
+                    "kit: {matches.size()} devices are named {quoted}; revoke one by ID\n",
+                  )
+                  1
+                },
+              }
+            },
+            _ => {
+              write(stderr, "usage: kit server devices [list|revoke ID-OR-NAME]\n")
+              2
+            },
+          }
+        },
+      }
+    },
+  }
+}
+
+private fn revoke(
+  ctx: context::Context,
+  client: &mut api::Client,
+  id: Str,
+  done: Str,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  match client.RevokeDevice(ctx, id) {
+    err(refused) => {
+      write(stderr, "kit: revoke device: {refused}\n")
+      1
+    },
+    ok(_) => {
+      write(stdout, done)
+      0
+    },
+  }
+}
+
+private fn list_devices(listed: [api::DeviceInfo], stdout: io::Writer, stderr: io::Writer) Int {
+  match listed.size() == 0 {
+    true => {
+      write(stdout, "No paired devices. Pair one with `kit server pair`.\n")
+      0
+    },
+    false => {
+      let table = tabwriter::NewWriter(stdout, 0, 0, 2, 32, 0)
+      write(table, "NAME\tID\tLAST USED\tLAST ADDRESS\tEXPIRES\n")
+      let now = time::Now()
+      for paired in listed {
+        let expired = match time::Parse(time::RFC3339Nano, paired.ExpiresAt) {
+          ok(expires) => not now.Before(expires),
+          err(_) => false,
+        }
+        let expires = match expired {
+          true => "expired",
+          false => device_time(paired.ExpiresAt),
+        }
+        let address = match paired.LastAddress == "" {
+          true => "-",
+          false => paired.LastAddress,
+        }
+        write(
+          table,
+          "{paired.Name}\t{paired.ID}\t{device_time(paired.LastUsedAt)}\t{address}\t{expires}\n",
+        )
+      }
+      match table.Flush() {
+        err(unwritten) => {
+          write(stderr, "kit: {unwritten}\n")
+          1
+        },
+        ok(_) => 0,
+      }
+    },
+  }
+}
+
+private fn device_time(value: Str) Str {
+  match time::Parse(time::RFC3339Nano, value) {
+    ok(parsed) => parsed.Local().Format("2006-01-02 15:04"),
+    err(_) => value,
+  }
+}

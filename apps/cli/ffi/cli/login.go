@@ -28,6 +28,29 @@ type BrowserLoginInstructions struct {
 	ReceivesRedirect bool
 }
 
+// DeviceLogin performs OpenAI Codex device-code login on the attached server.
+type DeviceLogin interface {
+	Login(context.Context, func(DeviceLoginInstructions) error) error
+}
+
+// BrowserLogin performs Claude subscription browser OAuth on the attached
+// server. The channel carries a code the user pasted from the authorization
+// page.
+type BrowserLogin interface {
+	Login(context.Context, <-chan string, func(BrowserLoginInstructions) error) error
+}
+
+// APIKeyLogin installs an API-key credential and activates its provider.
+type APIKeyLogin interface {
+	Login(context.Context, string, string) error
+}
+
+// ProviderLogout removes the attached server's stored credential for a
+// provider.
+type ProviderLogout interface {
+	Logout(context.Context, string) error
+}
+
 // The providers the terminal client's interactive logins are for.
 const (
 	deviceLoginProvider  = "openai-codex"
@@ -53,6 +76,17 @@ type serverAPIKeyLogin struct{ client *kit.Client }
 // NewDeviceLogin logs the server client is connected to in to OpenAI Codex
 // with a device code.
 func NewDeviceLogin(client *kit.Client) DeviceLogin { return serverDeviceLogin{client: client} }
+
+// NewBrowserLogin logs the server client is connected to in to a Claude
+// subscription through the browser.
+func NewBrowserLogin(client *kit.Client) BrowserLogin { return serverBrowserLogin{client: client} }
+
+// NewAPIKeyLogin saves API keys on the server client is connected to.
+func NewAPIKeyLogin(client *kit.Client) APIKeyLogin { return serverAPIKeyLogin{client: client} }
+
+// NewLogout removes credentials stored on the server client is connected
+// to.
+func NewLogout(client *kit.Client) ProviderLogout { return serverLogout{client: client} }
 
 func (l serverDeviceLogin) Login(ctx context.Context, notify func(DeviceLoginInstructions) error) error {
 	login, err := l.client.StartProviderLogin(ctx, deviceLoginProvider, kit.LoginMethodDevice)

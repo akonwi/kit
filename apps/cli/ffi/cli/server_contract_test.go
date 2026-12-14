@@ -7,20 +7,13 @@ package cli
 // here and comes with a protocol change.
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
-	"errors"
-	"reflect"
 	"slices"
 	"sort"
 	"strings"
 	"testing"
 
-	"github.com/akonwi/kit/internal/apphome"
-	"github.com/akonwi/kit/internal/serverbundle"
 	"github.com/akonwi/kit/internal/serverstatus"
-	"github.com/akonwi/kit/internal/serverupdate"
 )
 
 // jsonKeys returns the keys of a JSON object.
@@ -63,115 +56,4 @@ func isSuperset(got, want []string) bool {
 		}
 	}
 	return true
-}
-
-func TestServerUpdateJSONAndExitCodesAreAContract(t *testing.T) {
-	type outcome struct {
-		result serverupdate.Result
-		lines  []string
-		exit   int
-	}
-	progress := []serverupdate.Progress{
-		{Phase: serverupdate.Checking},
-		{Phase: serverupdate.Downloading, Version: "0.71.1", Total: 200},
-		{Phase: serverupdate.Downloading, Version: "0.71.1", Received: 1, Total: 200},
-		{Phase: serverupdate.Downloading, Version: "0.71.1", Received: 2, Total: 200},
-		{Phase: serverupdate.Downloading, Version: "0.71.1", Received: 200, Total: 200},
-		{Phase: serverupdate.Verifying, Version: "0.71.1"},
-		{Phase: serverupdate.Installing, Version: "0.71.1"},
-	}
-	for name, c := range map[string]outcome{
-		"installed": {
-			serverupdate.Result{Outcome: serverupdate.Installed, Next: "0.71.0", Protocol: 53, Version: "0.71.1", Tag: "v0.71.1", NeedsApp: "0.72.0"},
-			[]string{
-				`{"type":"progress","phase":"checking"}`,
-				`{"type":"progress","phase":"downloading","total":200,"version":"0.71.1"}`,
-				`{"type":"progress","phase":"downloading","received":2,"total":200,"version":"0.71.1"}`,
-				`{"type":"progress","phase":"downloading","received":200,"total":200,"version":"0.71.1"}`,
-				`{"type":"progress","phase":"verifying","version":"0.71.1"}`,
-				`{"type":"progress","phase":"installing","version":"0.71.1"}`,
-				`{"type":"result","outcome":"installed","next":"0.71.0","protocol":53,"version":"0.71.1","needsApp":"0.72.0"}`,
-			},
-			0,
-		},
-		"available":       {serverupdate.Result{Outcome: serverupdate.Available, Next: "0.71.0", Protocol: 53, Version: "0.71.1"}, []string{`{"type":"result","outcome":"available","next":"0.71.0","protocol":53,"version":"0.71.1"}`}, 0},
-		"up to date":      {serverupdate.Result{Outcome: serverupdate.UpToDate, Next: "0.71.1", Protocol: 53}, []string{`{"type":"result","outcome":"up-to-date","next":"0.71.1","protocol":53}`}, 0},
-		"needs a new app": {serverupdate.Result{Outcome: serverupdate.NeedsNewerApp, Next: "0.71.1", Protocol: 53, NeedsApp: "0.72.0"}, []string{`{"type":"result","outcome":"needs-newer-app","next":"0.71.1","protocol":53,"needsApp":"0.72.0"}`}, 0},
-		"other protocol":  {serverupdate.Result{Outcome: serverupdate.OtherProtocol, Next: "0.71.1", Protocol: 53}, []string{`{"type":"result","outcome":"other-protocol","next":"0.71.1","protocol":53}`}, 0},
-		"in progress":     {serverupdate.Result{Outcome: serverupdate.InProgress}, []string{`{"type":"result","outcome":"in-progress"}`}, 3},
-		"feed":            {serverupdate.Result{Outcome: serverupdate.FeedUnavailable, Next: "0.71.1", Protocol: 53, Err: errors.New("offline")}, []string{`{"type":"result","outcome":"feed-unavailable","next":"0.71.1","protocol":53,"error":"offline"}`}, 1},
-		"failed":          {serverupdate.Result{Outcome: serverupdate.Failed, Next: "0.71.1", Protocol: 53, Version: "0.71.2", Err: errors.New("bad signature"), Reason: serverupdate.ReasonSignature}, []string{`{"type":"result","outcome":"failed","next":"0.71.1","protocol":53,"version":"0.71.2","error":"bad signature","reason":"signature"}`}, 1},
-		"not installed":   {serverupdate.Result{Outcome: serverupdate.Failed, Err: serverbundle.ErrNotInstalled}, []string{`{"type":"result","outcome":"not-installed","error":"no Kit Server is installed in this Kit home"}`}, 1},
-	} {
-		t.Run(name, func(t *testing.T) {
-			var asked []serverupdate.Options
-			command := serverUpdateCommand{
-				paths: apphome.FromHome("/tmp/kit-home"), release: true,
-				update: func(_ context.Context, options serverupdate.Options, report func(serverupdate.Progress)) serverupdate.Result {
-					asked = append(asked, options)
-					if c.result.Outcome == serverupdate.Installed {
-						for _, step := range progress {
-							report(step)
-						}
-					}
-					return c.result
-				},
-			}
-			var stdout, stderr bytes.Buffer
-			code := command.run(context.Background(), ServerUpdateOptions{JSON: true, Beta: true, Protocol: 53}, &stdout, &stderr)
-			lines := strings.Split(strings.TrimSuffix(stdout.String(), "\n"), "\n")
-			if code != c.exit || stderr.Len() != 0 || !slices.Equal(lines, c.lines) {
-				t.Fatalf("exit %d, stderr %q, stdout:\n%s\nwant exit %d, stdout:\n%s", code, stderr.String(), stdout.String(), c.exit, strings.Join(c.lines, "\n"))
-			}
-			if want := []serverupdate.Options{{Beta: true, Protocol: 53}}; !reflect.DeepEqual(asked, want) {
-				t.Fatalf("asked %+v", asked)
-			}
-		})
-	}
-	// A development build never checks.
-	var stdout, stderr bytes.Buffer
-	command := serverUpdateCommand{release: false, update: func(context.Context, serverupdate.Options, func(serverupdate.Progress)) serverupdate.Result {
-		t.Fatal("a development build checked")
-		return serverupdate.Result{}
-	}}
-	if code := command.run(context.Background(), ServerUpdateOptions{JSON: true}, &stdout, &stderr); code != 0 || stdout.String() != `{"type":"result","outcome":"development-build"}`+"\n" {
-		t.Fatalf("development build: exit %d, stdout %q", code, stdout.String())
-	}
-}
-
-func TestServerUpdateSaysWhatHappened(t *testing.T) {
-	paths := apphome.FromHome("/tmp/kit-home")
-	for _, c := range []struct {
-		name           string
-		options        ServerUpdateOptions
-		result         serverupdate.Result
-		stdout, stderr string
-	}{
-		{"installed", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.Installed, Next: "0.71.0", Version: "0.71.1"},
-			"Downloading Kit Server 0.71.1…\nKit Server 0.71.1 is installed. It runs when the server restarts: `kit server restart`.\n", ""},
-		{"available", ServerUpdateOptions{Check: true}, serverupdate.Result{Outcome: serverupdate.Available, Next: "0.71.0", Version: "0.71.1", NeedsApp: "0.72.0"},
-			"Kit Server 0.71.0 → 0.71.1\nInstall it with `kit server update`.\nKit Server 0.72.0 needs a newer Kit for Mac.\n", ""},
-		{"up to date", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.UpToDate, Next: "0.71.1"}, "Kit Server 0.71.1 is up to date.\n", ""},
-		{"other protocol", ServerUpdateOptions{Protocol: 54}, serverupdate.Result{Outcome: serverupdate.OtherProtocol, Next: "0.71.1", Protocol: 53},
-			"Kit Server 0.71.1 speaks session protocol 53, not 54, so it isn't updated.\n", ""},
-		{"in progress", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.InProgress}, "", "kit: another update of /tmp/kit-home's Kit Server is in progress\n"},
-		{"not installed", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.Failed, Err: serverbundle.ErrNotInstalled}, "", "kit: no Kit Server is installed in /tmp/kit-home; Kit for Mac installs it\n"},
-		{"feed", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.FeedUnavailable, Err: errors.New("offline")}, "", "kit: check for a Kit Server update: offline\n"},
-		{"failed", ServerUpdateOptions{}, serverupdate.Result{Outcome: serverupdate.Failed, Err: errors.New("bad signature")}, "", "kit: Kit Server update failed: bad signature\n"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			command := serverUpdateCommand{paths: paths, release: true, update: func(_ context.Context, _ serverupdate.Options, report func(serverupdate.Progress)) serverupdate.Result {
-				if c.result.Outcome == serverupdate.Installed {
-					report(serverupdate.Progress{Phase: serverupdate.Downloading, Version: c.result.Version, Total: 2})
-					report(serverupdate.Progress{Phase: serverupdate.Downloading, Version: c.result.Version, Received: 2, Total: 2})
-				}
-				return c.result
-			}}
-			var stdout, stderr bytes.Buffer
-			command.run(context.Background(), c.options, &stdout, &stderr)
-			if stdout.String() != c.stdout || stderr.String() != c.stderr {
-				t.Fatalf("stdout %q, stderr %q; want %q, %q", stdout.String(), stderr.String(), c.stdout, c.stderr)
-			}
-		})
-	}
 }

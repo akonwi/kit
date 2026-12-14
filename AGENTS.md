@@ -114,9 +114,10 @@ run `go test -race ./...` for changes to daemon, session, subagent, plugin, or
 other concurrency-sensitive code when the platform supports it.
 
 `apps/cli` is a separate Go module and Ard project that builds the released
-`kit` executable. `command_line.ard` builds its command tree, and its
-interactive flow runs in `main.ard`; the commands run Go implementations in
-`ffi/cli` until they move to Ard
+`kit` executable. `command_line.ard` builds its command tree, its commands
+are Ard under `command_line/`, and its interactive flow runs in `main.ard`;
+`kit server`, the daemon role, `kit acp`, and handing a command to an
+installed Kit Server still run Go in `ffi/cli` until they move to Ard
 ([ADR 0088](docs/adrs/0088-move-the-command-line-into-ard.md)). For changes
 there, run the checks listed in `apps/cli/README.md`.
 

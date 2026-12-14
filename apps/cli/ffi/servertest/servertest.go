@@ -39,6 +39,9 @@ func Start(home string, flows *providerlogin.Flows) (*Server, error) {
 	return start(home, flows, nil)
 }
 
+// StartHome runs home's server with the real provider login flows.
+func StartHome(home string) (*Server, error) { return start(home, nil, nil) }
+
 // StartWithCodexLogins runs home's server with OpenAI Codex device logins
 // that show CodexInstructions and then wait for Approve or Deny.
 func StartWithCodexLogins(home string) (*Server, error) {

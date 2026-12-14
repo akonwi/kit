@@ -1,0 +1,303 @@
+use ard/testing
+
+use go:api/contract as protocol
+use go:bytes
+use go:context
+use kit/command_line/print
+use go:strings
+
+// `kit print` against fake session operations: which session it runs the
+// prompt on, what it creates and disposes, and what it reports.
+
+// A server's sessions, and what `kit print` asked of them.
+struct Fake {
+  sessions: [protocol::SessionInfo],
+  created: protocol::SessionInfo,
+  outcome: protocol::PromptOutcome,
+  create_input: protocol::CreateSessionInput,
+  create_failure: Str,
+  run_session_id: Str,
+  run_prompt: Str,
+  // Runs as the turn waits, as a user's interruption would.
+  on_run: fn(),
+  aborted: Bool,
+  deleted: Str,
+}
+
+fn fake(sessions: [protocol::SessionInfo], outcome: protocol::PromptOutcome) &mut Fake {
+  &mut Fake{
+    sessions: sessions,
+    created: protocol::SessionInfo{},
+    outcome: outcome,
+    create_input: protocol::CreateSessionInput{},
+    create_failure: "",
+    run_session_id: "",
+    run_prompt: "",
+    on_run: fn() {},
+    aborted: false,
+    deleted: "",
+  }
+}
+
+fn completed(session_id: Str, text: Str) protocol::PromptOutcome {
+  protocol::PromptOutcome{
+    SessionID: session_id,
+    Status: protocol::TurnStatusCompleted,
+    Text: text,
+  }
+}
+
+fn session(id: Str, model: Str) protocol::SessionInfo {
+  protocol::SessionInfo{ID: id, Model: model}
+}
+
+fn operations(f: &mut Fake) print::Operations {
+  print::Operations{
+    list: fn(ctx: context::Context, cwd: Str) [protocol::SessionInfo]!Error {
+      Result::ok(f.sessions)
+    },
+    resolve: fn(ctx: context::Context, selector: Str) protocol::SessionInfo!Error {
+      let prefix = match strings::HasPrefix(selector, "session_") {
+        true => selector,
+        false => "session_" + selector,
+      }
+      mut found = Maybe::new<protocol::SessionInfo>()
+      for candidate in f.sessions {
+        if found.is_none() and (candidate.ID == selector or strings::HasPrefix(candidate.ID, prefix)) {
+          found = Maybe::new(candidate)
+        }
+      }
+      match found {
+        chosen => Result::ok(chosen),
+        _ => Result::err(Error::new("session not found")),
+      }
+    },
+    models: fn(ctx: context::Context) protocol::ModelCatalog!Error {
+      Result::ok(
+        protocol::ModelCatalog{
+          Models: [
+            protocol::ModelCapability{
+              ID: "test/echo",
+              Provider: "test",
+              Available: true,
+            },
+          ],
+        },
+      )
+    },
+    create: fn(ctx: context::Context, input: protocol::CreateSessionInput) protocol::SessionInfo!Error {
+      f.create_input = input
+      match f.create_failure == "" {
+        true => Result::ok(f.created),
+        false => Result::err(Error::new(f.create_failure)),
+      }
+    },
+    dispose: fn(ctx: context::Context, session_id: Str) Void!Error {
+      f.deleted = session_id
+      Result::ok(())
+    },
+    attach: fn(ctx: context::Context, session_id: Str) print::Prompt!Error {
+      f.run_session_id = session_id
+      Result::ok(fn(ctx: context::Context, prompt: Str) print::Turn!Error {
+        f.run_prompt = prompt
+        Result::ok(
+          print::Turn{
+            wait: fn(ctx: context::Context) protocol::PromptOutcome!Error {
+              (f.on_run)()
+              match ctx.Err() {
+                err(ended) => Result::err(ended),
+                ok(_) => Result::ok(f.outcome),
+              }
+            },
+            abort: fn(ctx: context::Context) Void!Error {
+              f.aborted = true
+              Result::ok(())
+            },
+          },
+        )
+      })
+    },
+  }
+}
+
+// `kit print` in /workspace with prompt.
+fn options(prompt: Str) print::Options {
+  print::Options{
+    cwd: "/workspace",
+    name: "",
+    model: "",
+    thinking_level: "",
+    session_id: "",
+    new_session: false,
+    temporary: false,
+    available_providers: Maybe::new<[Str: Bool]>(),
+    prompt: prompt,
+  }
+}
+
+fn only_test_provider() [Str: Bool]? {
+  let providers = &mut Map::new<Bool>()
+  providers.set("test", true)
+  Maybe::new(providers.*)
+}
+
+fn run(ctx: context::Context, f: &mut Fake, asked: print::Options) (Int, Str, Str) {
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = print::run_with(ctx, operations(f), asked, stdout, stderr)
+  (code, stdout.String(), stderr.String())
+}
+
+test fn print_resumes_the_latest_session_in_the_directory() Void!Str {
+  let f = fake([session("session-1", "test/echo")], completed("session-1", "hello"))
+  let code, stdout, stderr = run(context::Background(), f, options("say hello"))
+  testing::assert(
+    code == 0 and f.run_session_id == "session-1" and f.run_prompt == "say hello" and stdout == "hello",
+    "exit {code}, run {f.run_session_id}/{f.run_prompt}, stdout {stdout}, stderr {stderr}",
+  )
+}
+
+test fn print_skips_sessions_without_an_available_provider() Void!Str {
+  let f = fake(
+    [session("session-unavailable", "missing/model"), session("session-available", "test/echo")],
+    completed("session-available", ""),
+  )
+  mut asked = options("go")
+  asked.available_providers = only_test_provider()
+  let code, _, stderr = run(context::Background(), f, asked)
+  testing::assert(
+    code == 0 and f.run_session_id == "session-available",
+    "exit {code}, session {f.run_session_id}, stderr {stderr}",
+  )
+}
+
+test fn print_rejects_an_unavailable_provider_before_creating() Void!Str {
+  let f = fake([], protocol::PromptOutcome{})
+  mut asked = options("go")
+  asked.model = "missing/model"
+  asked.new_session = true
+  asked.available_providers = only_test_provider()
+  let code, _, stderr = run(context::Background(), f, asked)
+  testing::assert(
+    code == 1 and f.create_input.ID == "" and f.create_input.CWD == "" and stderr == "kit: model provider for \"missing/model\" is not authenticated\n",
+    "exit {code}, created in {f.create_input.CWD}, stderr {stderr}",
+  )
+}
+
+// Without --model, the server chooses the new session's model and thinking
+// level, so the request names neither.
+test fn print_leaves_the_model_to_the_server() Void!Str {
+  let f = fake([], completed("session-new", ""))
+  f.created = protocol::SessionInfo{
+    ID: "session-new",
+    Model: "test/echo",
+    ThinkingLevel: "off",
+  }
+  mut asked = options("go")
+  asked.new_session = true
+  asked.available_providers = only_test_provider()
+  let code, _, stderr = run(context::Background(), f, asked)
+  testing::assert(
+    code == 0 and f.create_input.Model == "" and f.create_input.ThinkingLevel == "" and f.run_session_id == "session-new",
+    "exit {code}, model {f.create_input.Model}, thinking {f.create_input.ThinkingLevel}, stderr {stderr}",
+  )
+}
+
+test fn print_creates_a_session_for_a_model() Void!Str {
+  let f = fake([], completed("session-new", "created"))
+  f.created = session("session-new", "test/echo")
+  mut asked = options("go")
+  asked.model = "test/echo"
+  let code, stdout, stderr = run(context::Background(), f, asked)
+  testing::assert(
+    code == 0 and f.create_input.Model == "test/echo" and f.create_input.CWD == "/workspace" and f.run_session_id == "session-new" and stdout == "created",
+    "exit {code}, create {f.create_input.Model} in {f.create_input.CWD}, run {f.run_session_id}, stderr {stderr}",
+  )
+}
+
+test fn print_resolves_a_short_session_id() Void!Str {
+  let session_id = "session_0123456789abcdef0123456789abcdef"
+  let f = fake([session(session_id, "test/echo")], completed(session_id, "continued"))
+  mut asked = options("continue")
+  asked.session_id = "01234567"
+  let code, _, stderr = run(context::Background(), f, asked)
+  testing::assert(
+    code == 0 and f.run_session_id == session_id,
+    "exit {code}, session {f.run_session_id}, stderr {stderr}",
+  )
+}
+
+test fn print_disposes_a_temporary_session() Void!Str {
+  let f = fake([], completed("session_temporary", "temporary"))
+  f.created = session("session_temporary", "test/echo")
+  mut asked = options("go")
+  asked.model = "test/echo"
+  asked.temporary = true
+  let code, _, stderr = run(context::Background(), f, asked)
+  try testing::assert(code == 0 and stderr == "", "exit {code}, stderr {stderr}")
+  testing::assert(
+    f.create_input.Temporary and f.create_input.ID != "" and f.deleted == f.create_input.ID,
+    "temporary {f.create_input.Temporary}, id {f.create_input.ID}, deleted {f.deleted}",
+  )
+}
+
+test fn print_keeps_failures_off_stdout() Void!Str {
+  let f = fake(
+    [session("session-1", "test/echo")],
+    protocol::PromptOutcome{
+      SessionID: "session-1",
+      Status: protocol::TurnStatusFailed,
+      ErrorMessage: "Provider rejected the request: Upstream request failed: Model is unavailable. (HTTP 400)",
+    },
+  )
+  let code, stdout, stderr = run(context::Background(), f, options("go"))
+  let want = "kit: Provider rejected the request: Upstream request failed: Model is unavailable. (HTTP 400)\n"
+  testing::assert(
+    code == 1 and stdout == "" and stderr == want,
+    "exit {code}, stdout {stdout}, stderr {stderr}, want {want}",
+  )
+}
+
+test fn print_explains_a_compaction_failure() Void!Str {
+  let f = fake(
+    [session("session-1", "test/echo")],
+    protocol::PromptOutcome{
+      SessionID: "session-1",
+      Status: protocol::TurnStatusFailed,
+      ErrorMessage: "Context compaction failed",
+      CompactionFailureReason: protocol::CompactionFailureSummaryTruncated,
+    },
+  )
+  let code, stdout, stderr = run(context::Background(), f, options("go"))
+  let want = "kit: Context compaction failed. The summary was longer than the compaction model's output limit.\n"
+  testing::assert(
+    code == 1 and stdout == "" and stderr == want,
+    "exit {code}, stdout {stdout}, stderr {stderr}, want {want}",
+  )
+}
+
+test fn print_disposes_an_ambiguous_temporary_create() Void!Str {
+  let f = fake([], protocol::PromptOutcome{})
+  f.create_failure = "response lost"
+  mut asked = options("go")
+  asked.model = "test/echo"
+  asked.temporary = true
+  let code, _, stderr = run(context::Background(), f, asked)
+  testing::assert(
+    code == 1 and f.create_input.ID != "" and f.deleted == f.create_input.ID,
+    "exit {code}, id {f.create_input.ID}, disposed {f.deleted}, stderr {stderr}",
+  )
+}
+
+test fn print_aborts_a_canceled_turn() Void!Str {
+  let ctx, cancel = context::WithCancel(context::Background())
+  let f = fake([session("session-1", "test/echo")], protocol::PromptOutcome{})
+  f.on_run = fn() {
+    cancel()
+  }
+  let code, _, stderr = run(ctx, f, options("wait"))
+  testing::assert(
+    code == 130 and f.aborted and stderr == "kit: interrupted\n",
+    "exit {code}, aborted {f.aborted}, stderr {stderr}",
+  )
+}

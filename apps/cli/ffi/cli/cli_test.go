@@ -131,14 +131,6 @@ func TestServerCommandRejectsUnreachableListenAddress(t *testing.T) {
 	}
 }
 
-func TestInteractiveLocationLeavesGitPresentationToSessionStatus(t *testing.T) {
-	directory := t.TempDir()
-	location := interactiveLocation(context.Background(), directory)
-	if location != directory {
-		t.Fatalf("location = %q, want %q", location, directory)
-	}
-}
-
 func TestServerStatusWhenUnavailable(t *testing.T) {
 	t.Setenv(apphome.EnvHome, filepath.Join(t.TempDir(), "kit"))
 
@@ -150,29 +142,5 @@ func TestServerStatusWhenUnavailable(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "server unavailable") {
 		t.Fatalf("stderr = %q, want unavailable message", stderr.String())
-	}
-}
-
-func TestAPickedSessionOpensInteractively(t *testing.T) {
-	t.Parallel()
-	picked := Open(PickSession(InteractiveOptions{}), "session_1")
-	if picked.Kind != InvocationInteractive || picked.options.SessionID != "session_1" {
-		t.Fatalf("picked = %+v", picked)
-	}
-}
-
-func TestFinishReportsTheTerminalClientResult(t *testing.T) {
-	t.Parallel()
-	var stderr bytes.Buffer
-	if code := (Prepared{}).Finish(context.Background(), "", &stderr); code != 0 || stderr.Len() != 0 {
-		t.Fatalf("clean exit = %d, stderr = %q", code, stderr.String())
-	}
-	if code := (Prepared{}).Finish(context.Background(), "terminal lost", &stderr); code != 1 || stderr.String() != "kit: terminal UI: terminal lost\n" {
-		t.Fatalf("failure exit = %d, stderr = %q", code, stderr.String())
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if code := (Prepared{}).Finish(ctx, "", &stderr); code != 130 {
-		t.Fatalf("interrupted exit = %d", code)
 	}
 }

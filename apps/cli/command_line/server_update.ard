@@ -1,0 +1,423 @@
+use ard/unsafe
+
+use go:context
+use go:encoding/json
+use go:errors
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/selfupdate
+use go:github.com/akonwi/kit/internal/serverbundle
+use go:github.com/akonwi/kit/internal/serverupdate
+use go:github.com/akonwi/kit/internal/version
+use go:github.com/mattn/go-isatty as isatty
+use go:io
+use go:os
+use go:strconv
+use go:strings
+
+// `kit server update` (ADR 0079): installing the newest Kit Server on this
+// home's session protocol as the version waiting for the server to restart.
+
+// `kit server update`'s flags.
+struct Options {
+  // Reports an update without installing it.
+  check: Bool,
+  // Also takes release candidates.
+  beta: Bool,
+  // When not zero, offers nothing unless the home's next version speaks
+  // it.
+  protocol: Int,
+  // Prints one JSON object per line: progress, then the outcome.
+  json: Bool,
+}
+
+// No flags.
+fn defaults() Options {
+  Options{
+    check: false,
+    beta: false,
+    protocol: 0,
+    json: false,
+  }
+}
+
+// Reports a development or channel build, which never checks. Kit for Mac
+// reads the outcomes `kit server update --json` prints; within a session
+// protocol they are only added to.
+let not_release = "development-build"
+
+// Reports a home with no Kit Server installed.
+let not_installed = "not-installed"
+
+// How `kit server update` and `restart` exit when another update of the
+// home is in progress, or the server keeps running, so programs such as
+// Kit for Mac can tell it from a failure.
+let refused_exit = 3
+
+// Checks for or installs this home's Kit Server update, reporting progress.
+type Update =
+  | fn(context::Context, serverupdate::Options, fn(serverupdate::Progress)) serverupdate::Result
+
+// `kit server update` with its effects, which tests replace.
+struct Command {
+  paths: apphome::Paths,
+  // Whether this kit is a release build, which alone checks for updates
+  // (ADR 0048).
+  release: Bool,
+  // Whether stdout can redraw a progress line.
+  progress_line: Bool,
+  update: Update,
+}
+
+private fn write(writer: io::Writer, text: Str) {
+  let _ = io::WriteString(writer, text)
+}
+
+// code, or 130 when it reports a failure of a command that was canceled.
+fn interrupted(ctx: context::Context, code: Int) Int {
+  let canceled = match ctx.Err() {
+    err(ended) => errors::Is(ended, context::Canceled),
+    ok(_) => false,
+  }
+  match code == 1 and canceled {
+    true => 130,
+    false => code,
+  }
+}
+
+// Whether this kit is a release build, which alone checks for updates
+// (ADR 0048).
+fn is_release_build() Bool {
+  selfupdate::Current(version::Version, version::Channel).is_ok()
+}
+
+// Names a build's version and channel.
+fn describe_build(current: Str, channel: Str) Str {
+  match channel == "" {
+    true => current,
+    false => current + ", channel " + channel,
+  }
+}
+
+// Updates paths's Kit Server as this kit.
+fn home_updater(paths: apphome::Paths) serverupdate::Updater {
+  let executable = os::Executable().or("")
+  serverupdate::Updater{
+    Paths: paths,
+    Executable: executable,
+    OwnProtocol: version::SessionProtocolVersion,
+  }
+}
+
+// Updates this home's Kit Server, as `kit server update`.
+fn run(ctx: context::Context, options: Options, stdout: io::Writer, stderr: io::Writer) Int {
+  match apphome::Resolve("") {
+    err(failure) => {
+      write(stderr, "kit: {failure}\n")
+      1
+    },
+    ok(paths) => {
+      let updater = home_updater(paths)
+      let command = Command{
+        paths: paths,
+        release: is_release_build(),
+        progress_line: isatty::IsTerminal(os::Stdout.Fd()),
+        update: fn(ctx: context::Context, asked: serverupdate::Options, progress: fn(serverupdate::Progress)) serverupdate::Result {
+          updater.Run(ctx, asked, progress)
+        },
+      }
+      run_command(ctx, command, options, stdout, stderr)
+    },
+  }
+}
+
+// The exit code of outcome: 0 when the update ran to an answer, 1 when it
+// failed, and refused_exit when another update of the home is in progress.
+fn exit_code(outcome: Str) Int {
+  match {
+    outcome == "{serverupdate::Failed}" or outcome == "{serverupdate::FeedUnavailable}" or outcome == not_installed => {
+      1
+    },
+    outcome == "{serverupdate::InProgress}" => refused_exit,
+    _ => 0,
+  }
+}
+
+// What an update ended with: its outcome, including this command's own,
+// and serverupdate's result.
+struct Ended {
+  outcome: Str,
+  result: serverupdate::Result,
+}
+
+// Runs `kit server update` as command does.
+fn run_command(
+  ctx: context::Context,
+  command: Command,
+  options: Options,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  let ended = match command.release {
+    false => Ended{outcome: not_release, result: serverupdate::Result{}},
+    true => {
+      let progress = match options.json {
+        true => json_progress(stdout),
+        false => human_progress(command.progress_line, stdout),
+      }
+      let asked = serverupdate::Options{
+        CheckOnly: options.check,
+        Beta: options.beta,
+        Protocol: options.protocol,
+      }
+      let result = (command.update)(ctx, asked, progress.report)
+      let outcome = match result.Outcome == serverupdate::Failed and errors::Is(result.Err, serverbundle::ErrNotInstalled) {
+        true => not_installed,
+        false => "{result.Outcome}",
+      }
+      if progress.redrawn() {
+        // End the download's progress line.
+        write(stdout, "\n")
+      }
+      Ended{outcome: outcome, result: result}
+    },
+  }
+  match options.json {
+    true => write(stdout, result_line(ended)),
+    false => describe(command, stdout, stderr, options, ended),
+  }
+  interrupted(ctx, exit_code(ended.outcome))
+}
+
+// Reports progress, and whether it drew a progress line that a newline
+// must end.
+struct Progress {
+  report: fn(serverupdate::Progress),
+  redrawn: fn() Bool,
+}
+
+// A JSON object written a field at a time, leaving out empty fields as
+// encoding/json's omitempty does.
+struct Line {
+  fields: [Str],
+}
+
+private fn add_text(line: &mut Line, key: Str, value: Str) {
+  if value != "" {
+    let encoded = match json::Marshal(value) {
+      ok(data) => Str::from(data),
+      err(_) => strconv::Quote(value),
+    }
+    line.fields.push("\"{key}\":{encoded}")
+  }
+}
+
+private fn add_number(line: &mut Line, key: Str, value: Int64) {
+  if value != Int64::from(0) {
+    line.fields.push("\"{key}\":{value}")
+  }
+}
+
+private fn encoded(line: &mut Line) Str {
+  "{{" + strings::Join(line.fields, ",") + "}}\n"
+}
+
+// A line `kit server update --json` prints. Kit for Mac reads its fields
+// in this order; within a session protocol they are only added to.
+private fn json_line(
+  kind: Str,
+  phase: Str,
+  received: Int64,
+  total: Int64,
+  outcome: Str,
+  next: Str,
+  protocol: Int,
+  update_version: Str,
+  needs_app: Str,
+  failure: Str,
+  reason: Str,
+) Str {
+  let line = &mut Line{fields: []}
+  add_text(line, "type", kind)
+  add_text(line, "phase", phase)
+  add_number(line, "received", received)
+  add_number(line, "total", total)
+  add_text(line, "outcome", outcome)
+  add_text(line, "next", next)
+  add_number(line, "protocol", Int64::from(protocol))
+  add_text(line, "version", update_version)
+  add_text(line, "needsApp", needs_app)
+  add_text(line, "error", failure)
+  add_text(line, "reason", reason)
+  encoded(line)
+}
+
+// Why result's update failed, or "".
+fn failure_text(result: serverupdate::Result) Str {
+  match unsafe::is_nil(result.Err) {
+    true => "",
+    false => result.Err.error(),
+  }
+}
+
+private fn result_line(ended: Ended) Str {
+  let result = ended.result
+  json_line(
+    "result",
+    "",
+    Int64::from(0),
+    Int64::from(0),
+    ended.outcome,
+    result.Next,
+    result.Protocol,
+    result.Version,
+    result.NeedsApp,
+    failure_text(result),
+    "{result.Reason}",
+  )
+}
+
+// The percentage of a download received, or -1 when its size is unknown.
+private fn percent(progress: serverupdate::Progress) Int64 {
+  match progress.Total > Int64::from(0) {
+    true => progress.Received * Int64::from(100) / progress.Total,
+    false => Int64::from(-1),
+  }
+}
+
+// The state progress reports compare against.
+struct Last {
+  phase: Str,
+  percent: Int64,
+  redrawn: Bool,
+}
+
+private fn json_progress(stdout: io::Writer) Progress {
+  let last = &mut Last{
+    phase: "",
+    percent: Int64::from(-1),
+    redrawn: false,
+  }
+  Progress{
+    report: fn(progress: serverupdate::Progress) {
+      let phase = "{progress.Phase}"
+      let current = percent(progress)
+      if phase != last.phase or current != last.percent {
+        last.phase = phase
+        last.percent = current
+        write(
+          stdout,
+          json_line(
+            "progress",
+            phase,
+            progress.Received,
+            progress.Total,
+            "",
+            "",
+            0,
+            progress.Version,
+            "",
+            "",
+            "",
+          ),
+        )
+      }
+    },
+    redrawn: fn() Bool {
+      false
+    },
+  }
+}
+
+// Reports a download: as a progress line redrawn in place when
+// progress_line is set, otherwise once when it begins.
+fn human_progress(progress_line: Bool, stdout: io::Writer) Progress {
+  let last = &mut Last{
+    phase: "",
+    percent: Int64::from(-1),
+    redrawn: false,
+  }
+  let downloading = "{serverupdate::Downloading}"
+  Progress{
+    report: fn(progress: serverupdate::Progress) {
+      let phase = "{progress.Phase}"
+      match {
+        phase != downloading => { last.phase = phase },
+        not progress_line => {
+          if last.phase != downloading {
+            write(stdout, "Downloading Kit Server {progress.Version}…\n")
+          }
+          last.phase = phase
+        },
+        _ => {
+          last.phase = phase
+          let current = percent(progress)
+          if progress.Total > Int64::from(0) and current != last.percent {
+            last.percent = current
+            last.redrawn = true
+            write(stdout, "\rDownloading Kit Server {progress.Version}… {current}%")
+          }
+        },
+      }
+    },
+    redrawn: fn() Bool {
+      last.redrawn
+    },
+  }
+}
+
+private fn describe(
+  command: Command,
+  stdout: io::Writer,
+  stderr: io::Writer,
+  options: Options,
+  ended: Ended,
+) {
+  let result = ended.result
+  let outcome = ended.outcome
+  let needs_app = match result.NeedsApp == "" {
+    true => "",
+    false => "Kit Server {result.NeedsApp} needs a newer Kit for Mac.\n",
+  }
+  match {
+    outcome == "{serverupdate::Installed}" => {
+      write(
+        stdout,
+        "Kit Server {result.Version} is installed. It runs when the server restarts: `kit server restart`.\n{needs_app}",
+      )
+    },
+    outcome == "{serverupdate::Available}" => {
+      write(
+        stdout,
+        "Kit Server {result.Next} → {result.Version}\nInstall it with `kit server update`.\n{needs_app}",
+      )
+    },
+    outcome == "{serverupdate::UpToDate}" or outcome == "{serverupdate::NeedsNewerApp}" => {
+      write(stdout, "Kit Server {result.Next} is up to date.\n{needs_app}")
+    },
+    outcome == "{serverupdate::OtherProtocol}" => {
+      write(
+        stdout,
+        "Kit Server {result.Next} speaks session protocol {result.Protocol}, not {options.protocol}, so it isn't updated.\n",
+      )
+    },
+    outcome == "{serverupdate::InProgress}" => {
+      write(stderr, "kit: another update of {command.paths.Home}'s Kit Server is in progress\n")
+    },
+    outcome == not_release => {
+      write(
+        stdout,
+        "This is a development build ({describe_build(version::Version, version::Channel)}), which doesn't update Kit Server.\n",
+      )
+    },
+    outcome == not_installed => {
+      write(
+        stderr,
+        "kit: no Kit Server is installed in {command.paths.Home}; Kit for Mac installs it\n",
+      )
+    },
+    outcome == "{serverupdate::FeedUnavailable}" => {
+      write(stderr, "kit: check for a Kit Server update: {failure_text(result)}\n")
+    },
+    _ => write(stderr, "kit: Kit Server update failed: {failure_text(result)}\n"),
+  }
+}

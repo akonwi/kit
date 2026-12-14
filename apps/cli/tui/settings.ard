@@ -1,5 +1,4 @@
 use ard/async
-use ard/unsafe
 
 use go:api/contract as protocol
 use go:context
@@ -9,8 +8,8 @@ use cooper/keymap
 use cooper/ui
 use go:errors
 use kit/cancellation
-use go:kit/ffi/cli
 use kit/tui/controls
+use kit/tui/launch
 use kit/tui/modal
 use kit/tui/palette
 use kit/tui/spinner
@@ -45,10 +44,9 @@ struct Services {
 }
 
 // services adapts the attached server's client and this terminal's settings.
-fn services(options: cli::TUIOptions) Services {
-  let client = options.Client
-  let preferences = options.DiffPreferenceService
-  let panes = options.WorkspacePaneService
+fn services(options: launch::Options) Services {
+  let client = options.client
+  let preferences = options.preferences
   let unsaved = fn() Void!Error {
     errors::New("this terminal's preferences can't be saved")
   }
@@ -75,21 +73,21 @@ fn services(options: cli::TUIOptions) Services {
       client.UpdateServerSettings(ctx, claude_configs_update(enabled))
     },
     save_diff_layout: fn(layout: Str) Void!Error {
-      match unsafe::is_nil(preferences) {
-        true => unsaved(),
-        false => preferences.SetLayout(layout),
+      match preferences {
+        saved => (saved.set_diff_layout)(layout),
+        _ => unsaved(),
       }
     },
     save_diff_wrap: fn(wrap: Bool) Void!Error {
-      match unsafe::is_nil(preferences) {
-        true => unsaved(),
-        false => preferences.SetWrapLines(wrap),
+      match preferences {
+        saved => (saved.set_diff_wrap_lines)(wrap),
+        _ => unsaved(),
       }
     },
     save_workspace_panes: fn(value: Str) Void!Error {
-      match unsafe::is_nil(panes) {
-        true => unsaved(),
-        false => panes.SetWorkspacePanes(value),
+      match preferences {
+        saved => (saved.set_workspace_panes)(value),
+        _ => unsaved(),
       }
     },
   }

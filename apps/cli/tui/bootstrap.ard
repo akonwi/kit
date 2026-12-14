@@ -3,7 +3,7 @@ use ard/testing
 use go:api
 use go:api/contract as protocol
 use go:context
-use go:kit/ffi/cli
+use kit/tui/launch
 use go:strings
 
 // Session bootstrap for the terminal client: resolve, resume, or create the
@@ -27,15 +27,15 @@ struct FailedFirstMessage {
 
 // Selects the session named by `options`, resuming the most recent eligible
 // session in the working directory or creating one when none qualifies.
-fn attach(ctx: context::Context, options: cli::TUIOptions) Attached!Str {
-  let client = options.Client
-  let new_session = options.NewSessionID != ""
+fn attach(ctx: context::Context, options: launch::Options) Attached!Str {
+  let client = options.client
+  let new_session = options.new_session_id != ""
   mut selected = protocol::SessionInfo{}
-  if options.SessionID != "" {
-    selected = try client.ResolveSession(ctx, options.SessionID) -> err { failure("resolve session", err) }
+  if options.session_id != "" {
+    selected = try client.ResolveSession(ctx, options.session_id) -> err { failure("resolve session", err) }
   }
   if selected.ID == "" and not new_session {
-    let sessions = try client.ListSessions(ctx, api::ListSessionsOptions{CWD: options.CWD}) -> err {
+    let sessions = try client.ListSessions(ctx, api::ListSessionsOptions{CWD: options.cwd}) -> err {
       failure("list sessions", err)
     }
     for candidate in sessions {
@@ -47,25 +47,25 @@ fn attach(ctx: context::Context, options: cli::TUIOptions) Attached!Str {
   if selected.ID == "" {
     // Without a requested model, the server chooses the model and thinking
     // level from its settings.
-    if options.Model != "" {
+    if options.model != "" {
       let catalog = try client.Models(ctx) -> err { failure("list models", err) }
-      try available_model(catalog, options.Model) -> err { Result::err(err) }
+      try available_model(catalog, options.model) -> err { Result::err(err) }
     }
     selected = try client.CreateSession(
       ctx,
       protocol::CreateSessionInput{
-        ID: options.NewSessionID,
-        CWD: options.CWD,
-        Name: options.NewSessionName,
-        Model: options.Model,
-        ThinkingLevel: options.Thinking,
-        Temporary: options.TemporarySession,
+        ID: options.new_session_id,
+        CWD: options.cwd,
+        Name: options.new_session_name,
+        Model: options.model,
+        ThinkingLevel: options.thinking,
+        Temporary: options.temporary_session,
       },
     ) -> err {
       failure("create session", err)
     }
     try expect(
-      created_requested(options.NewSessionID, selected.ID),
+      created_requested(options.new_session_id, selected.ID),
       "create session returned a different session id",
     )
   }
@@ -83,10 +83,10 @@ fn attach(ctx: context::Context, options: cli::TUIOptions) Attached!Str {
 
 // Reports whether a saved session can be resumed with the available
 // providers and the requested model and thinking filters.
-fn resumable(options: cli::TUIOptions, candidate: protocol::SessionInfo) Bool {
-  let providers = options.AvailableProviders
+fn resumable(options: launch::Options, candidate: protocol::SessionInfo) Bool {
+  let providers = options.available_providers
   let available = providers.size() == 0 or providers.get(provider_of(candidate.Model)).or(false)
-  available and (options.Model == "" or candidate.Model == options.Model) and (options.Thinking == "" or candidate.ThinkingLevel == options.Thinking)
+  available and (options.model == "" or candidate.Model == options.model) and (options.thinking == "" or candidate.ThinkingLevel == options.thinking)
 }
 
 // Returns the provider segment of a `provider/model` selector, or an empty

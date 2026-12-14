@@ -1,0 +1,451 @@
+use ard/testing
+
+use go:api
+use go:bytes
+use go:context
+use go:github.com/akonwi/kit/internal/savedservers
+use kit/command_line/pair
+use kit/command_line/servers
+use go:kit/ffi/servertest
+use kit/test/support
+use go:os
+use go:path/filepath
+use go:strings
+
+// `kit servers` and the server arguments `kit attach` and `kit pair` take,
+// against isolated Kit homes.
+
+// Runs `kit servers` with args, returning its exit code, stdout, and stderr.
+fn run(args: [Str]) (Int, Str, Str) {
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = servers::run(context::Background(), args, stdout, stderr)
+  (code, stdout.String(), stderr.String())
+}
+
+// Resolves a server argument, returning the target or the failure's exit
+// code and stderr.
+fn resolved(argument: Str) (servers::Target, Int, Str) {
+  let stderr = &mut bytes::Buffer{}
+  match servers::resolve(context::Background(), argument, stderr) {
+    ok(target) => (target, 0, stderr.String()),
+    err(refused) => (servers::own_target(), refused.code, stderr.String() + "kit: {refused.message}\n"),
+  }
+}
+
+fn target(name: Str, home: Str, url: Str, ssh: Str) servers::Target {
+  servers::Target{
+    name: name,
+    home: home,
+    url: url,
+    ssh: ssh,
+  }
+}
+
+fn describe(target: servers::Target) Str {
+  "name {target.name}, home {target.home}, url {target.url}, ssh {target.ssh}"
+}
+
+fn same(left: servers::Target, right: servers::Target) Bool {
+  left.name == right.name and left.home == right.home and left.url == right.url and left.ssh == right.ssh
+}
+
+// The words of a table row.
+fn fields(line: Str) Str {
+  strings::Join(strings::Fields(line), " ")
+}
+
+test fn servers_add_list_and_remove() Void!Str {
+  let root = try support::temp_dir("kit-servers-")
+  defer os::RemoveAll(root)
+  let client = try support::home_in(root, "client")
+  let server_home = try support::home_in(root, "server")
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+
+  let empty, empty_stdout, _ = run(["list"])
+  try testing::assert(
+    empty == 0 and empty_stdout == "No saved servers. Add one with `kit servers add NAME LOCATION`.\n",
+    "empty list: exit {empty}, stdout {empty_stdout}",
+  )
+  let added, added_stdout, added_stderr = run(["add", "dev", server_home])
+  try testing::assert(
+    added == 0 and added_stdout == "saved server \"dev\": {server_home}\n",
+    "add: exit {added}, stdout {added_stdout}, stderr {added_stderr}",
+  )
+  let listed, listed_stdout, listed_stderr = run(["list"])
+  let lines = strings::Split(strings::TrimSuffix(listed_stdout, "\n"), "\n")
+  let dev_row = strings::Fields(lines.at(2).or(""))
+  try testing::assert(
+    listed == 0 and lines.size() == 3 and fields(lines.at(0).or("")) == "NAME LOCATION STATUS" and fields(lines.at(1).or("")) == "local {servers::local_location(client)} not running" and dev_row.at(0).or("") == "dev" and strings::HasSuffix(fields(lines.at(2).or("")), " not running"),
+    "list: exit {listed}, stdout\n{listed_stdout}stderr {listed_stderr}",
+  )
+  let removed, removed_stdout, _ = run(["remove", "dev"])
+  testing::assert(
+    removed == 0 and removed_stdout == "removed server \"dev\"\n",
+    "remove: exit {removed}, stdout {removed_stdout}",
+  )
+}
+
+test fn servers_add_rejects_invalid_input() Void!Str {
+  let root = try support::temp_dir("kit-servers-")
+  defer os::RemoveAll(root)
+  let client = try support::home_in(root, "client")
+  let server_home = try support::home_in(root, "server")
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+
+  let cases: [([Str], Int, Str)] = [
+    (["add", "local", server_home], 2, "server name \"local\" is reserved"),
+    (["add", "My Server", server_home], 2, "must be lowercase letters"),
+    (["add", "dev", filepath::Join(server_home, "missing")], 1, "no such file or directory"),
+    (["remove", "dev"], 1, "server name is not saved"),
+  ]
+  for case in cases {
+    let args, want_code, want_stderr = case
+    let code, _, stderr = run(args)
+    try testing::assert(
+      code == want_code and strings::Contains(stderr, want_stderr),
+      "servers {strings::Join(args, " ")}: exit {code}, stderr {stderr}; want {want_code} containing {want_stderr}",
+    )
+  }
+  let first, _, first_stderr = run(["add", "dev", server_home])
+  try testing::assert(first == 0, "add: {first_stderr}")
+  let again, _, again_stderr = run(["add", "dev", server_home])
+  testing::assert(
+    again == 1 and strings::Contains(again_stderr, "already saved"),
+    "duplicate add: exit {again}, stderr {again_stderr}",
+  )
+}
+
+test fn attach_resolves_servers() Void!Str {
+  let root = try support::temp_dir("kit-servers-")
+  defer os::RemoveAll(root)
+  let client = try support::home_in(root, "client")
+  let server_home = try support::home_in(root, "kit-dev")
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+  let store = try savedservers::NewStore(filepath::Join(client, "servers.json")) -> failure {
+    Result::err("{failure}")
+  }
+  try store.Add(
+    savedservers::Server{
+      Name: "dev",
+      Kind: savedservers::KindHome,
+      Home: server_home,
+    },
+  ) -> failure {
+    Result::err("{failure}")
+  }
+
+  let cases: [(Str, servers::Target)] = [
+    ("dev", target("dev", server_home, "", "")),
+    (server_home, target("kit-dev", server_home, "", "")),
+    ("local", servers::own_target()),
+    // An unsaved user@host or ssh:// URL is an SSH destination.
+    ("me@devbox", target("me@devbox", "", "", "me@devbox")),
+    ("ssh://me@devbox:2222", target("ssh://me@devbox:2222", "", "", "ssh://me@devbox:2222")),
+  ]
+  for case in cases {
+    let argument, want = case
+    let got, code, stderr = resolved(argument)
+    try testing::assert(
+      code == 0 and same(got, want),
+      "resolve {argument}: exit {code}, {describe(got)}; want {describe(want)}; stderr {stderr}",
+    )
+  }
+
+  // A bare name must be saved, so a typo never connects anywhere.
+  let _, unknown, unknown_stderr = resolved("nope")
+  testing::assert(
+    unknown == 2 and unknown_stderr == "kit: unknown server \"nope\"; list saved servers with `kit servers`, or attach over SSH with USER@HOST or ssh://HOST\n",
+    "resolve nope: exit {unknown}, stderr {unknown_stderr}",
+  )
+}
+
+test fn the_picker_lists_this_homes_server_and_the_saved_ones() Void!Str {
+  let root = try support::temp_dir("kit-servers-")
+  defer os::RemoveAll(root)
+  let client = try support::home_in(root, "client")
+  let server_home = try support::home_in(root, "kit-dev")
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+
+  let none = try servers::choices(context::Background()) -> failure { Result::err("{failure}") }
+  try testing::assert(none.size() == 0, "choices without saved servers: {none.size()}")
+  let added, _, added_stderr = run(["add", "dev", server_home])
+  try testing::assert(added == 0, "add: {added_stderr}")
+  let listed = try servers::choices(context::Background()) -> failure { Result::err("{failure}") }
+  let local = listed.at(0).expect("this home's server")
+  let dev = listed.at(1).expect("the saved server")
+  testing::assert(
+    listed.size() == 2 and local.name == "local" and local.status == "not running" and local.starts and dev.name == "dev" and dev.status == "not running" and dev.location == servers::local_location(server_home) and (not dev.starts),
+    "choices: {listed.size()}; {local.name} {local.status} {local.starts}; {dev.name} {dev.location} {dev.status} {dev.starts}",
+  )
+}
+
+test fn servers_add_saves_an_ssh_destination() Void!Str {
+  let root = try support::temp_dir("kit-servers-")
+  defer os::RemoveAll(root)
+  let client = try support::home_in(root, "client")
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+
+  let cases: [(Str, Str)] = [
+    ("devbox", "me@devbox"),
+    ("alias", "devbox"),
+    ("port", "ssh://me@devbox:2222"),
+  ]
+  for case in cases {
+    let name, location = case
+    let code, stdout, stderr = run(["add", name, location])
+    try testing::assert(
+      code == 0 and stdout == "saved server \"{name}\": {location} over SSH\n",
+      "add {location}: exit {code}, stdout {stdout}, stderr {stderr}",
+    )
+  }
+  let store = try savedservers::NewStore(filepath::Join(client, "servers.json")) -> failure {
+    Result::err("{failure}")
+  }
+  let saved = try store.Find("port") -> failure { Result::err("{failure}") }
+  try testing::assert(
+    saved.Name == "port" and saved.Kind == savedservers::KindSSH and saved.Destination == "ssh://me@devbox:2222" and saved.Home == "" and saved.URL == "",
+    "saved {saved.Name} {saved.Kind} {saved.Destination}",
+  )
+  let option, _, option_stderr = run(["add", "bad", "-oProxyCommand=x"])
+  testing::assert(option != 0, "saved an option as a destination; stderr {option_stderr}")
+}
+
+test fn pairing_through_an_ssh_server_needs_a_url() Void!Str {
+  let root = try support::temp_dir("kit-servers-")
+  defer os::RemoveAll(root)
+  let client = try support::home_in(root, "client")
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = pair::run_with(context::Background(), "me@devbox", [], stdout, stderr, false)
+  testing::assert(
+    code == 1 and stderr.String() == "kit: server \"me@devbox\" is reached over SSH, so Kit does not know a URL that reaches it; pass --url, or run `kit server pair` on the host\n",
+    "pair: exit {code}, stderr {stderr.String()}",
+  )
+}
+
+test fn url_servers_pair_attach_and_recover_from_revocation() Void!Str {
+  let root = try support::temp_dir("kit-servers-")
+  defer os::RemoveAll(root)
+  let server_home = try support::home_in(root, "server")
+  let client = try support::home_in(root, "client")
+  let server = try servertest::StartHome(server_home) -> failure { Result::err("start server: {failure}") }
+  defer server.Stop()
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+  let link = try support::pairing_link(server_home)
+  let server_url = link.slice(0, strings::Index(link, "/pair#")).or("")
+
+  // Saving needs a pairing link; a plain URL explains how to get one.
+  let plain, _, plain_stderr = run(["add", "vps", server_url])
+  try testing::assert(
+    plain == 2 and strings::Contains(plain_stderr, "needs pairing"),
+    "add URL: exit {plain}, stderr {plain_stderr}",
+  )
+  let added, added_stdout, added_stderr = run(["add", "vps", link])
+  try testing::assert(
+    added == 0 and added_stdout == "paired and saved server \"vps\": {server_url}\n",
+    "add link: exit {added}, stdout {added_stdout}, stderr {added_stderr}",
+  )
+  let info = try os::Stat(filepath::Join(client, "server-tokens.json")) -> failure { Result::err("{failure}") }
+  try testing::assert(info.Mode().Perm() == 384, "token file mode {info.Mode()}")
+  let saved = try os::ReadFile(filepath::Join(client, "servers.json")) -> failure { Result::err("{failure}") }
+  try testing::assert(
+    not strings::Contains(Str::from(saved), "kit_device_"),
+    "servers.json holds a device token",
+  )
+  let second_link = try support::pairing_link(server_home)
+  let again, _, again_stderr = run(["add", "again", second_link])
+  try testing::assert(
+    again == 1 and strings::Contains(again_stderr, "already saved as \"vps\""),
+    "add a saved URL again: exit {again}, stderr {again_stderr}",
+  )
+
+  let _, listed, _ = run(["list"])
+  try testing::assert(
+    strings::Contains(listed, "vps    {server_url}") and strings::HasSuffix(strings::Split(listed, "\n").at(2).or(""), "running"),
+    "servers list:\n{listed}",
+  )
+
+  // Attach by name and by URL.
+  let want = target("vps", "", server_url, "")
+  for argument in ["vps", server_url + "/"] {
+    let got, code, stderr = resolved(argument)
+    try testing::assert(
+      code == 0 and same(got, want),
+      "resolve {argument}: exit {code}, {describe(got)}, stderr {stderr}",
+    )
+  }
+  let attached = try servers::connect_attached(context::Background(), want)
+  let _ = attached.Close()
+
+  // kit pair from this device prints a link at the saved URL.
+  let pair_stdout = &mut bytes::Buffer{}
+  let pair_stderr = &mut bytes::Buffer{}
+  let paired = pair::run_with(context::Background(), "vps", [], pair_stdout, pair_stderr, false)
+  try testing::assert(
+    paired == 0 and strings::Contains(pair_stdout.String(), "  {server_url}/pair#"),
+    "pair vps: exit {paired}\n{pair_stdout.String()}{pair_stderr.String()}",
+  )
+
+  // Once revoked, the server needs pairing; attaching through a new link
+  // pairs again and works.
+  let serving = support::setenv("KIT_HOME", server_home)
+  let revoke_stdout = &mut bytes::Buffer{}
+  let revoke_stderr = &mut bytes::Buffer{}
+  let revoked = pair::devices(
+    context::Background(),
+    ["revoke", servers::device_name()],
+    revoke_stdout,
+    revoke_stderr,
+  )
+  serving()
+  try testing::assert(revoked == 0, "revoke: {revoke_stderr.String()}")
+  let _, after_revoke, _ = run(["list"])
+  try testing::assert(
+    strings::Contains(after_revoke, "needs pairing"),
+    "servers list after revoke:\n{after_revoke}",
+  )
+  match servers::connect_attached(context::Background(), want) {
+    ok(stale) => {
+      let _ = stale.Close()
+      try Result::err("attached with a revoked token")
+    },
+    err(refused) => {
+      try testing::assert(
+        strings::Contains(
+          refused,
+          "no longer accepts this device's token; get a new link with `kit server pair`",
+        ),
+        "attach revoked: {refused}",
+      )
+    },
+  }
+  let repair_link = try support::pairing_link(server_home)
+  let repaired, repaired_code, repaired_stderr = resolved(repair_link)
+  try testing::assert(
+    repaired_code == 0 and repaired.name == "vps",
+    "resolve link: exit {repaired_code}, {describe(repaired)}, stderr {repaired_stderr}",
+  )
+  let reattached = try servers::connect_attached(context::Background(), repaired)
+  let _ = reattached.Close()
+
+  let removed, removed_stdout, _ = run(["remove", "vps"])
+  try testing::assert(
+    removed == 0 and removed_stdout == "removed server \"vps\"\n",
+    "remove: exit {removed}, {removed_stdout}",
+  )
+  let tokens = try savedservers::NewTokens(filepath::Join(client, "server-tokens.json")) -> failure {
+    Result::err("{failure}")
+  }
+  testing::assert(tokens.Get("vps", server_url).is_err(), "the removed server's token was kept")
+}
+
+test fn a_failed_pairing_warns_about_plain_http_and_saves_nothing() Void!Str {
+  let root = try support::temp_dir("kit-servers-")
+  defer os::RemoveAll(root)
+  let server_home = try support::home_in(root, "server")
+  let client = try support::home_in(root, "client")
+  let server = try servertest::StartHome(server_home) -> failure { Result::err("start server: {failure}") }
+  defer server.Stop()
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+  let link = try support::pairing_link(server_home)
+  // The same code at a plain-HTTP address on another machine, which does
+  // not resolve.
+  let remote = "http://kit.example.invalid" + link.slice(strings::Index(link, "/pair#"), link.size()).or("")
+  let code, _, stderr = run(["add", "vps", remote])
+  let warning = "kit: warning: http://kit.example.invalid is plain HTTP; the pairing code and device token cross the network\nunencrypted unless the network itself is private, such as a tailnet\n"
+  try testing::assert(
+    code == 1 and strings::HasPrefix(stderr, warning + "kit: pair with vps: "),
+    "add: exit {code}, stderr {stderr}",
+  )
+  let saved = match os::ReadFile(filepath::Join(client, "servers.json")) {
+    ok(content) => Str::from(content),
+    err(_) => "",
+  }
+  testing::assert(
+    not strings::Contains(saved, "vps"),
+    "servers.json after a failed pairing:\n{saved}",
+  )
+}
+
+test fn attaching_an_unsaved_url_or_link_explains_how_to_save_it() Void!Str {
+  let root = try support::temp_dir("kit-servers-")
+  defer os::RemoveAll(root)
+  let client = try support::home_in(root, "client")
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+  let cases: [(Str, Str)] = [
+    (
+      "https://kit.example.ts.net",
+      "kit: no saved server is at https://kit.example.ts.net; pair with a link from `kit server pair` on that server and save it with `kit servers add NAME LINK`\n",
+    ),
+    (
+      "https://kit.example.ts.net/pair#" + strings::Repeat("a", 26),
+      "kit: no saved server is at https://kit.example.ts.net; save it under a name with `kit servers add NAME LINK`\n",
+    ),
+  ]
+  for case in cases {
+    let argument, want = case
+    let _, code, stderr = resolved(argument)
+    try testing::assert(code == 2 and stderr == want, "resolve {argument}: exit {code}, stderr {stderr}")
+  }
+  Result::ok(())
+}
+
+test fn server_paths_are_abbreviated_relative_to_the_server_home() Void!Str {
+  let cases: [(Str, Str, Str)] = [
+    ("/home/me", "/home/me", "~"),
+    ("/home/me", "/home/me/src/app", "~/src/app"),
+    ("/home/me/", "/home/me/src/", "~/src"),
+    ("/home/me", "/home/meow/src", "/home/meow/src"),
+    ("/home/me", "/srv/app", "/srv/app"),
+    ("/", "/srv/app", "/srv/app"),
+    ("", "/Users/me/src", "/Users/me/src"),
+  ]
+  for case in cases {
+    let home, path, want = case
+    let got = servers::home_relative(home, path)
+    try testing::assert(got == want, "home_relative({home}, {path}) = {got}, want {want}")
+  }
+  Result::ok(())
+}
+
+test fn repairing_revokes_the_replaced_device() Void!Str {
+  let root = try support::temp_dir("kit-servers-")
+  defer os::RemoveAll(root)
+  let server_home = try support::home_in(root, "server")
+  let client = try support::home_in(root, "client")
+  let server = try servertest::StartHome(server_home) -> failure { Result::err("start server: {failure}") }
+  defer server.Stop()
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+  let first_link = try support::pairing_link(server_home)
+  let added, _, added_stderr = run(["add", "vps", first_link])
+  try testing::assert(added == 0, "add: {added_stderr}")
+  let second_link = try support::pairing_link(server_home)
+  let repaired, code, stderr = resolved(second_link)
+  try testing::assert(code == 0, "resolve link: exit {code}, stderr {stderr}")
+
+  let ctx = context::Background()
+  let owner = try api::Connect(ctx, api::Home(server_home)) -> failure { Result::err("{failure}") }
+  let listed = owner.Devices(ctx)
+  let _ = owner.Close()
+  let remaining = try listed -> failure { Result::err("{failure}") }
+  try testing::assert(
+    remaining.size() == 1,
+    "devices after re-pairing: {remaining.size()}, want only the new one",
+  )
+  // The remaining device is the one whose token is saved.
+  let attached = try servers::connect_attached(ctx, repaired)
+  let _ = attached.Close()
+  Result::ok(())
+}

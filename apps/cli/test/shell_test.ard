@@ -7,9 +7,9 @@ use cooper/event
 use cooper/program_status
 use cooper/terminal_progress
 use cooper/testing as headless
-use go:kit/ffi/cli
 use kit/tui/bootstrap
 use kit/tui/chrome
+use kit/tui/launch
 use kit/tui/rex_panes
 use kit/tui/shell
 use kit/tui/terminal_status
@@ -63,21 +63,25 @@ fn mount_signed_out(terminal: headless::TestApp, quits: &mut Quits) cui::Rendere
   mount(terminal, quits, false, Chan::new<Int>(8))
 }
 
+// Options for a client in cwd, signed in or not.
+fn options_in(cwd: Str, authenticated: Bool) launch::Options {
+  mut options = launch::defaults()
+  options.cwd = cwd
+  options.location = cwd
+  options.authenticated = authenticated
+  options
+}
+
 // Mounts the shell. Each start attempt reports on `attempts` and fails the
 // way an unreachable server does.
 fn mount(terminal: headless::TestApp, quits: &mut Quits, authenticated: Bool, attempts: Chan<Int>) cui::Renderer {
   let props = shell::Props{
-    options: cli::TUIOptions{
-      Context: context::Background(),
-      CWD: "/private/tmp",
-      Location: "/private/tmp",
-      Authenticated: authenticated,
-    },
+    options: options_in("/private/tmp", authenticated),
     themes: theme::context(theme::store(theme::system())),
     quit: fn() {
       quits.count =+ 1
     },
-    attach: fn(ctx: context::Context, options: cli::TUIOptions) bootstrap::Attached!Str {
+    attach: fn(ctx: context::Context, options: launch::Options) bootstrap::Attached!Str {
       attempts.send(1)
       Result::err("list sessions: connection refused")
     },

@@ -4,6 +4,7 @@ use go:api
 use go:context
 use go:errors
 use go:io
+use kit/command_line/servers
 use go:kit/ffi/cli
 use go:kit/ffi/sessionbridge
 use go:strconv
@@ -52,7 +53,7 @@ fn run(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Write
 }
 
 private fn status(ctx: context::Context, stdout: io::Writer, stderr: io::Writer) Int {
-  match cli::ConnectOwnServer(ctx) {
+  match servers::connect_own(ctx) {
     err(failure) => {
       write(stderr, "kit: {failure}\n")
       1

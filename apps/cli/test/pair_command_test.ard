@@ -1,0 +1,200 @@
+use ard/testing
+use ard/unsafe
+
+use go:api
+use go:bytes
+use go:context
+use go:github.com/akonwi/kit/internal/pairing
+use kit/command_line/pair
+use kit/command_line/servers
+use go:kit/ffi/servertest
+use go:kit/ffi/sessionbridge
+use kit/test/support
+use go:os
+use go:path/filepath
+use go:rsc.io/qr
+use go:strings
+
+// `kit pair`, `kit server pair`, and `kit server devices` against a server
+// running in the test for an isolated home.
+
+// Runs `kit server pair` with urls, as output that isn't a terminal.
+fn server_pair(urls: [Str]) (Int, Str, Str) {
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = pair::run_with(context::Background(), "", urls, stdout, stderr, false)
+  (code, stdout.String(), stderr.String())
+}
+
+// Runs `kit server devices` with args.
+fn devices(args: [Str]) (Int, Str, Str) {
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = pair::devices(context::Background(), args, stdout, stderr)
+  (code, stdout.String(), stderr.String())
+}
+
+test fn pairing_and_devices_end_to_end() Void!Str {
+  let root = try support::temp_dir("kit-pair-")
+  defer os::RemoveAll(root)
+  let home = try support::home_in(root, "kit")
+  try os::WriteFile(
+    filepath::Join(home, "settings.json"),
+    "{{\"server\":{{\"allowedHosts\":[\"kit.example.ts.net\"]}}}}".bytes(),
+    384,
+  ) -> failure {
+    Result::err("{failure}")
+  }
+  let restore = support::setenv("KIT_HOME", home)
+  defer restore()
+  let server = try servertest::StartHome(home) -> failure { Result::err("start server: {failure}") }
+  defer server.Stop()
+
+  let code, stdout, stderr = server_pair(["https://proxy.example/"])
+  try testing::assert(code == 0, "server pair: exit {code}, stderr {stderr}")
+  let links = &mut List::new<Str>()
+  for line in strings::Split(stdout, "\n") {
+    if strings::HasPrefix(line, "  ") {
+      links.push(strings::TrimSpace(line))
+    }
+  }
+  try testing::assert(
+    links.size() == 3 and strings::HasPrefix(links.at(0).or(""), "https://kit.example.ts.net/pair#") and strings::HasPrefix(links.at(1).or(""), "https://proxy.example/pair#") and strings::HasPrefix(links.at(2).or(""), "http://127.0.0.1:"),
+    "links {strings::Join(links.*, ", ")}\n{stdout}",
+  )
+  try testing::assert(
+    not strings::Contains(stdout, Str::from([Byte::from(27)]) + "["),
+    "a QR code was drawn for output that is not a terminal",
+  )
+
+  // Another device redeems the loopback link, as an SSH-forwarded or
+  // same-machine client would, and connects with its device token.
+  let ctx = context::Background()
+  let paired = try api::Pair(ctx, links.at(2).or(""), "laptop") -> failure { Result::err("Pair: {failure}") }
+  let remote = try api::Connect(ctx, api::Endpoint(paired.ServerURL, api::AccessToken(paired.Token))) -> failure {
+    Result::err("connect with the device token: {failure}")
+  }
+  defer remote.Close()
+  try testing::assert(
+    api::Pair(ctx, links.at(0).or(""), "again").is_err(),
+    "a pairing code was redeemed twice",
+  )
+  let listed = try remote.Devices(ctx) -> failure { Result::err("Devices: {failure}") }
+  try testing::assert(
+    listed.size() == 1 and listed.at(0).expect("the device").Current,
+    "devices: {listed.size()}",
+  )
+
+  let listing, listing_stdout, listing_stderr = devices(["list"])
+  try testing::assert(
+    listing == 0 and strings::HasPrefix(listing_stdout, "NAME") and strings::Contains(listing_stdout, "laptop  " + paired.Device.ID) and strings::Contains(listing_stdout, "127.0.0.1"),
+    "devices: exit {listing}\n{listing_stdout}{listing_stderr}",
+  )
+  let revoked, revoked_stdout, revoked_stderr = devices(["revoke", "laptop"])
+  try testing::assert(
+    revoked == 0 and revoked_stdout == "revoked device \"laptop\" ({paired.Device.ID})\n",
+    "revoke: exit {revoked}, stdout {revoked_stdout}, stderr {revoked_stderr}",
+  )
+  let again, _, again_stderr = devices(["revoke", paired.Device.ID])
+  try testing::assert(
+    again == 1 and strings::Contains(again_stderr, "device not found"),
+    "revoke by ID again: exit {again}, stderr {again_stderr}",
+  )
+  match remote.Devices(ctx) {
+    ok(_) => try Result::err("a revoked device still lists devices"),
+    err(refused) => {
+      let failure = sessionbridge::ServerFailure(refused)
+      try testing::assert(
+        (not unsafe::is_nil(failure)) and failure.Code == api::ErrorUnauthorized,
+        "revoked device error {refused}, want unauthorized",
+      )
+    },
+  }
+  let none, none_stdout, _ = devices([])
+  testing::assert(
+    none == 0 and none_stdout == "No paired devices. Pair one with `kit server pair`.\n",
+    "devices after revoke: exit {none}, {none_stdout}",
+  )
+}
+
+test fn pairing_needs_a_running_server() Void!Str {
+  let root = try support::temp_dir("kit-pair-")
+  defer os::RemoveAll(root)
+  let restore = support::setenv("KIT_HOME", filepath::Join(root, "kit"))
+  defer restore()
+  let code, _, stderr = server_pair([])
+  try testing::assert(
+    code == 1 and stderr == "kit: server is not running; start it with `kit server start`\n",
+    "server pair: exit {code}, stderr {stderr}",
+  )
+  let invalid, _, invalid_stderr = server_pair(["kit.example.com"])
+  testing::assert(
+    invalid == 2 and strings::Contains(invalid_stderr, "must be an HTTP(S) origin"),
+    "invalid --url: exit {invalid}, stderr {invalid_stderr}",
+  )
+}
+
+test fn qr_codes_encode_the_link() Void!Str {
+  let link = pairing::Link("https://kit.example.ts.net", strings::Repeat("a", 26))
+  let rendered = try pair::render_qr(link) -> failure { Result::err("{failure}") }
+  let code = try qr::Encode(link, qr::M) -> failure { Result::err("{failure}") }
+  // Each line draws two module rows light on dark, inside a four-module
+  // quiet zone; reading the rows back must give the encoder's modules.
+  let size = code.Size + 8
+  let escape = Str::from([Byte::from(27)])
+  let lines = strings::Split(strings::TrimSuffix(rendered, "\n"), "\n")
+  try testing::assert(lines.size() == (size + 1) / 2, "QR lines {lines.size()}, want {(size + 1) / 2}")
+  for line, row in lines {
+    let prefix = escape + "[97;40m"
+    let suffix = escape + "[0m"
+    try testing::assert(
+      strings::HasPrefix(line, prefix) and strings::HasSuffix(line, suffix),
+      "line {row} is not light on dark",
+    )
+    let body = strings::TrimSuffix(strings::TrimPrefix(line, prefix), suffix)
+    let cells = strings::Split(body, "")
+    try testing::assert(cells.size() == size, "line {row} has {cells.size()} cells, want {size}")
+    for cell, x in cells {
+      for half in [0, 1] {
+        let y = 2 * row + half
+        if y < size {
+          let lit = match half == 0 {
+            true => cell == "█" or cell == "▀",
+            false => cell == "█" or cell == "▄",
+          }
+          let mx = x - 4
+          let my = y - 4
+          let want = mx < 0 or my < 0 or mx >= code.Size or my >= code.Size or (not code.Black(mx, my))
+          try testing::assert(lit == want, "module ({x}, {y}) light {lit}, want {want}")
+        }
+      }
+    }
+  }
+  Result::ok(())
+}
+
+test fn plain_http_links_to_other_machines_are_flagged() Void!Str {
+  let cases: [(Str, Bool)] = [
+    ("https://kit.example.ts.net", true),
+    ("http://127.0.0.1:7777", true),
+    ("http://[::1]:7777", true),
+    ("http://localhost:7777", true),
+    ("http://box.local:8080", false),
+    ("http://192.168.1.10:7777", false),
+  ]
+  for case in cases {
+    let served, secure = case
+    try testing::assert(servers::secure_url(served) == secure, "secure_url({served}), want {secure}")
+  }
+  Result::ok(())
+}
+
+test fn a_terminal_shows_a_qr_code_of_the_first_link() Void!Str {
+  let link = pairing::Link("https://kit.example.ts.net", strings::Repeat("a", 26))
+  let rendered = try pair::render_qr(link) -> failure { Result::err("{failure}") }
+  let code = api::Pairing{Code: strings::Repeat("a", 26)}
+  let stdout = &mut bytes::Buffer{}
+  pair::print(stdout, code, ["https://kit.example.ts.net"], true)
+  let expected = "Pair a device with one of these links. They share one code, which works once, until {pair::expiry(code)}.\n\n  {link}\n\n{rendered}"
+  testing::assert(stdout.String() == expected, "printed\n{stdout.String()}")
+}

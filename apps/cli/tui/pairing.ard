@@ -1,11 +1,11 @@
 use ard/async
 
 use go:api
+use go:context
 use cooper/cui
 use cooper/keymap
 use cooper/ui
 use kit/cancellation
-use go:kit/ffi/cli
 use kit/tui/copyable
 use kit/tui/layout
 use kit/tui/modal
@@ -47,6 +47,30 @@ fn new(props: &mut Props) &mut Dialog {
   }
 }
 
+// A new pairing code as the dialog presents it.
+struct Links {
+  // One pairing link per URL that reaches the server.
+  links: [Str],
+  // The code's local expiry time, such as "14:05".
+  expires: Str,
+}
+
+// Issues a pairing code on the attached server and links it at each of
+// urls.
+fn create_links(ctx: context::Context, client: &mut api::Client, urls: [Str]) Links!Error {
+  match urls.size() == 0 {
+    true => Result::err(Error::new("no URL reaches this server")),
+    false => {
+      let code = try client.CreatePairing(ctx)
+      let links = &mut List::new<Str>()
+      for served in urls {
+        links.push(code.Link(served))
+      }
+      Result::ok(Links{links: links.*, expires: code.ExpiresAt.Local().Format("15:04")})
+    },
+  }
+}
+
 impl cui::Lifecycle for Dialog {
   fn mut mounted(ctx: cui::Context) {
     self.generation =+ 1
@@ -56,14 +80,14 @@ impl cui::Lifecycle for Dialog {
     let urls = self.props.urls
     let dispatch = ctx.dispatch
     async::start(fn() {
-      let result = cli::CreatePairingLinks(lifetime.context, client, urls)
+      let result = create_links(lifetime.context, client, urls)
       let _ = dispatch(fn() {
         if self.generation == generation {
           self.loading = false
           match result {
             ok(pairing) => {
-              self.links = pairing.Links
-              self.expires = pairing.Expires
+              self.links = pairing.links
+              self.expires = pairing.expires
             },
             err(failure) => { self.error = "Could not create a pairing code: {failure.error()}" },
           }

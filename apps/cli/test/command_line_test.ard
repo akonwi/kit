@@ -8,6 +8,10 @@ use go:github.com/spf13/cobra
 use go:github.com/spf13/pflag
 use go:io
 use kit/command_line
+use kit/command_line/interactive
+use kit/command_line/print
+use kit/command_line/server_update
+use kit/command_line/update
 use go:kit/ffi/cli
 use go:os
 use go:path/filepath
@@ -89,29 +93,29 @@ fn texts(name: Str, values: [Str]) [Str] {
   }
 }
 
-fn interactive_fields(options: cli::InteractiveOptions) [[Str]] {
-  let generated = match options.NewSessionID == "" {
+fn interactive_fields(options: interactive::Options) [[Str]] {
+  let generated = match options.new_session_id == "" {
     true => "",
     false => "<generated>",
   }
-  let annotation: [Str] = match options.View.Annotation == Uint64::from(0) {
+  let annotation: [Str] = match options.view.annotation == Uint64::from(0) {
     true => [],
-    false => ["View.Annotation={options.View.Annotation}"],
+    false => ["View.Annotation={options.view.annotation}"],
   }
   [
-    text("SessionID", options.SessionID),
+    text("SessionID", options.session_id),
     text("NewSessionID", generated),
-    flag("Temporary", options.Temporary),
-    text("CWD", options.CWD),
-    text("Name", options.Name),
-    text("Model", options.Model),
-    text("Thinking", options.Thinking),
-    text("View.Kind", options.View.Kind),
-    text("View.Path", options.View.Path),
-    number("View.Line", options.View.Line),
-    text("View.Conversation", options.View.Conversation),
+    flag("Temporary", options.temporary),
+    text("CWD", options.cwd),
+    text("Name", options.name),
+    text("Model", options.model),
+    text("Thinking", options.thinking),
+    text("View.Kind", options.view.kind),
+    text("View.Path", options.view.path),
+    number("View.Line", options.view.line),
+    text("View.Conversation", options.view.conversation),
     annotation,
-    text("View.ID", options.View.ID),
+    text("View.ID", options.view.id),
   ]
 }
 
@@ -127,27 +131,27 @@ fn recording_with(stdin: Str, ran: &mut [Str], code: Int) command_line::Runners 
     stdin_is_terminal: fn() Bool {
       stdin == ""
     },
-    interactive: fn(ctx: context::Context, options: cli::InteractiveOptions, stdout: io::Writer, stderr: io::Writer) Int {
+    interactive: fn(ctx: context::Context, options: interactive::Options, stdout: io::Writer, stderr: io::Writer) Int {
       record(describe("interactive", interactive_fields(options)))
     },
-    print: fn(ctx: context::Context, options: cli::PrintOptions, stdout: io::Writer, stderr: io::Writer) Int {
+    print: fn(ctx: context::Context, options: print::Options, stdout: io::Writer, stderr: io::Writer) Int {
       record(
         describe(
           "print",
           [
-            text("CWD", options.CWD),
-            text("Name", options.Name),
-            text("Model", options.Model),
-            text("ThinkingLevel", options.ThinkingLevel),
-            text("SessionID", options.SessionID),
-            flag("NewSession", options.NewSession),
-            flag("Temporary", options.Temporary),
-            text("Prompt", options.Prompt),
+            text("CWD", options.cwd),
+            text("Name", options.name),
+            text("Model", options.model),
+            text("ThinkingLevel", options.thinking_level),
+            text("SessionID", options.session_id),
+            flag("NewSession", options.new_session),
+            flag("Temporary", options.temporary),
+            text("Prompt", options.prompt),
           ],
         ),
       )
     },
-    sessions: fn(ctx: context::Context, options: cli::InteractiveOptions, stdout: io::Writer, stderr: io::Writer) Int {
+    sessions: fn(ctx: context::Context, options: interactive::Options, stdout: io::Writer, stderr: io::Writer) Int {
       record(describe("sessions", interactive_fields(options)))
     },
     internal_server: fn(ctx: context::Context, args: [Str], stderr: io::Writer) Int {
@@ -184,7 +188,7 @@ fn recording_with(stdin: Str, ran: &mut [Str], code: Int) command_line::Runners 
     },
     attach: fn(
       ctx: context::Context,
-      options: cli::InteractiveOptions,
+      options: interactive::Options,
       server: Str,
       stdout: io::Writer,
       stderr: io::Writer,
@@ -196,18 +200,18 @@ fn recording_with(stdin: Str, ran: &mut [Str], code: Int) command_line::Runners 
       fields.push(text("Server", server))
       record(describe("attach", fields.*))
     },
-    update: fn(ctx: context::Context, options: cli::UpdateOptions, stdout: io::Writer, stderr: io::Writer) Int {
-      record(describe("update", [flag("Yes", options.Yes)]))
+    update: fn(ctx: context::Context, options: update::Options, stdout: io::Writer, stderr: io::Writer) Int {
+      record(describe("update", [flag("Yes", options.yes)]))
     },
-    server_update: fn(ctx: context::Context, options: cli::ServerUpdateOptions, stdout: io::Writer, stderr: io::Writer) Int {
+    server_update: fn(ctx: context::Context, options: server_update::Options, stdout: io::Writer, stderr: io::Writer) Int {
       record(
         describe(
           "server-update",
           [
-            flag("Check", options.Check),
-            flag("Beta", options.Beta),
-            number("Protocol", options.Protocol),
-            flag("JSON", options.JSON),
+            flag("Check", options.check),
+            flag("Beta", options.beta),
+            number("Protocol", options.protocol),
+            flag("JSON", options.json),
           ],
         ),
       )
@@ -557,7 +561,7 @@ test fn kit_and_attach_refuse_invalid_views() Void!Str {
 }
 
 // Runs `kit` with args as the entry point does.
-fn parsed(args: [Str]) (cli::Invocation, Str, Str) {
+fn parsed(args: [Str]) (interactive::Invocation, Str, Str) {
   let stdout = &mut bytes::Buffer{}
   let stderr = &mut bytes::Buffer{}
   let invocation = command_line::parse(context::Background(), args, stdout, stderr)
@@ -566,34 +570,34 @@ fn parsed(args: [Str]) (cli::Invocation, Str, Str) {
 
 test fn parse_leaves_interactive_commands_to_the_entry_point() Void!Str {
   let kinds: [([Str], Str)] = [
-    ([], cli::InvocationInteractive),
-    (["--session", "01234567"], cli::InvocationInteractive),
-    (["new", "--name", "Focused work"], cli::InvocationInteractive),
-    (["sessions"], cli::InvocationSessions),
-    (["threads"], cli::InvocationSessions),
-    (["version"], cli::InvocationExit),
+    ([], interactive::kind_interactive),
+    (["--session", "01234567"], interactive::kind_interactive),
+    (["new", "--name", "Focused work"], interactive::kind_interactive),
+    (["sessions"], interactive::kind_sessions),
+    (["threads"], interactive::kind_sessions),
+    (["version"], interactive::kind_exit),
   ]
   for kind in kinds {
     let args, want = kind
     let invocation, _, stderr = parsed(args)
     try testing::assert(
-      invocation.Kind == want and invocation.ExitCode == 0,
-      "{strings::Join(args, " ")}: {invocation.Kind} exit {invocation.ExitCode}, want {want}; stderr {stderr}",
+      invocation.kind == want and invocation.exit_code == 0,
+      "{strings::Join(args, " ")}: {invocation.kind} exit {invocation.exit_code}, want {want}; stderr {stderr}",
     )
   }
   let created, _, _ = parsed(["new", "--name", "Focused work"])
-  let options = created.Options()
+  let options = created.options
   try testing::assert(
-    options.Name == "Focused work" and strings::HasPrefix(options.NewSessionID, "session_"),
-    "kit new: name {options.Name}, session {options.NewSessionID}",
+    options.name == "Focused work" and strings::HasPrefix(options.new_session_id, "session_"),
+    "kit new: name {options.name}, session {options.new_session_id}",
   )
   let sessions, _, _ = parsed(["sessions"])
-  let picked = cli::Open(sessions, "session_1")
-  try testing::assert(picked.Kind == cli::InvocationInteractive, "a picked session: {picked.Kind}")
+  let picked = interactive::open(sessions, "session_1")
+  try testing::assert(picked.kind == interactive::kind_interactive, "a picked session: {picked.kind}")
   let usage, _, stderr = parsed(["sessions", "extra"])
   testing::assert(
-    usage.Kind == cli::InvocationExit and usage.ExitCode == 2 and stderr == "kit: unknown command \"extra\" for \"kit sessions\"\n",
-    "kit sessions extra: {usage.Kind} exit {usage.ExitCode}, stderr {stderr}",
+    usage.kind == interactive::kind_exit and usage.exit_code == 2 and stderr == "kit: unknown command \"extra\" for \"kit sessions\"\n",
+    "kit sessions extra: {usage.kind} exit {usage.exit_code}, stderr {stderr}",
   )
 }
 
@@ -606,13 +610,13 @@ test fn parse_reports_a_server_attach_cant_resolve() Void!Str {
   defer restore()
   let none, _, none_stderr = parsed(["attach"])
   try testing::assert(
-    none.Kind == cli::InvocationExit and none.ExitCode == 2 and none_stderr == "kit: no saved servers; add one with `kit servers add NAME LOCATION`\n",
-    "kit attach: {none.Kind} exit {none.ExitCode}, stderr {none_stderr}",
+    none.kind == interactive::kind_exit and none.exit_code == 2 and none_stderr == "kit: no saved servers; add one with `kit servers add NAME LOCATION`\n",
+    "kit attach: {none.kind} exit {none.exit_code}, stderr {none_stderr}",
   )
   let unknown, _, unknown_stderr = parsed(["attach", "nope"])
   testing::assert(
-    unknown.Kind == cli::InvocationExit and unknown.ExitCode == 2 and unknown_stderr == "kit: unknown server \"nope\"; list saved servers with `kit servers`, or attach over SSH with USER@HOST or ssh://HOST\n",
-    "kit attach nope: {unknown.Kind} exit {unknown.ExitCode}, stderr {unknown_stderr}",
+    unknown.kind == interactive::kind_exit and unknown.exit_code == 2 and unknown_stderr == "kit: unknown server \"nope\"; list saved servers with `kit servers`, or attach over SSH with USER@HOST or ssh://HOST\n",
+    "kit attach nope: {unknown.kind} exit {unknown.exit_code}, stderr {unknown_stderr}",
   )
 }
 
@@ -640,7 +644,7 @@ test fn version_names_a_home_other_than_the_shared_one() Void!Str {
   defer restore()
   let invocation, stdout, _ = parsed(["version"])
   testing::assert(
-    invocation.ExitCode == 0 and stdout == version_line() + "home: {isolated}\n",
+    invocation.exit_code == 0 and stdout == version_line() + "home: {isolated}\n",
     "stdout {stdout}",
   )
 }
@@ -653,7 +657,7 @@ test fn version_leaves_the_shared_home_unnamed() Void!Str {
   let restore_kit_home = setenv("KIT_HOME", filepath::Join(user_home, ".kit"))
   defer restore_kit_home()
   let invocation, stdout, _ = parsed(["version"])
-  testing::assert(invocation.ExitCode == 0 and stdout == version_line(), "stdout {stdout}")
+  testing::assert(invocation.exit_code == 0 and stdout == version_line(), "stdout {stdout}")
 }
 
 // A build bound to a channel reads KIT_DEV_HOME, so a scratch KIT_HOME meant
@@ -689,7 +693,7 @@ test fn a_channel_build_names_the_kit_home_it_ignores() Void!Str {
     // The notice goes to stderr alone, so output a program reads stays
     // exactly what it was.
     try testing::assert(
-      invocation.ExitCode == 0 and stdout == version_line() + "home: {channel_home}\n" and stderr == want,
+      invocation.exit_code == 0 and stdout == version_line() + "home: {channel_home}\n" and stderr == want,
       "KIT_HOME={kit_home}: stdout {stdout}, stderr {stderr}",
     )
   }

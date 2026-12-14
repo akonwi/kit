@@ -1,0 +1,19 @@
+use go:os
+use go:path/filepath
+
+// The working directory a command runs in on this machine.
+
+// The absolute, cleaned directory requested, or the current one when
+// requested is empty. It must be an existing directory.
+fn resolve_cwd(requested: Str) Str!Str {
+  let cwd = match requested == "" {
+    true => try os::Getwd() -> failure { Result::err("determine current directory: {failure}") },
+    false => requested,
+  }
+  let absolute = try filepath::Abs(cwd) -> failure { Result::err("resolve working directory: {failure}") }
+  let info = try os::Stat(absolute) -> failure { Result::err("inspect working directory: {failure}") }
+  match info.IsDir() {
+    true => Result::ok(filepath::Clean(absolute)),
+    false => Result::err("working directory is not a directory: {absolute}"),
+  }
+}

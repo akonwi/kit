@@ -1,0 +1,530 @@
+use ard/testing
+
+use go:bytes
+use go:context
+use go:github.com/akonwi/kit/internal/selfupdate
+use go:github.com/akonwi/kit/internal/serverupdate
+use go:io
+use kit/command_line/update
+use go:os
+use go:strings
+
+// `kit update` with its effects replaced: what it says, asks, installs, and
+// restarts.
+
+// The kit of a Kit Server installed in a home.
+let bundled_kit = "/Users/me/.kit/server/Versions/0.48.0/Kit Server.app/Contents/MacOS/kit"
+
+// What `kit update` did with replaced effects.
+struct Fake {
+  latest: selfupdate::Release,
+  check_failure: Str,
+  installed: Bool,
+  install_failure: Str,
+  server: update::LocalServer,
+  running: Bool,
+  restarted: Bool,
+  // Whether the kit runs from a Kit Server bundle.
+  managed: Bool,
+  // What successive Kit Server updates report, and what each was asked.
+  server_results: [serverupdate::Result],
+  server_options: [serverupdate::Options],
+}
+
+fn release_049() selfupdate::Release {
+  selfupdate::Release{
+    Tag: "v0.49.0",
+    Version: selfupdate::Version{Minor: 49},
+    Notes: "# Kit 0.49.0\n\nKit tells you when an update is out.\n\n## What's changed\n",
+    URL: "https://github.com/akonwi/kit/releases/tag/v0.49.0",
+  }
+}
+
+fn fake(latest: selfupdate::Release, running: Bool, version: Str, active: Int) &mut Fake {
+  &mut Fake{
+    latest: latest,
+    check_failure: "",
+    installed: false,
+    install_failure: "",
+    server: update::LocalServer{version: version, active: active},
+    running: running,
+    restarted: false,
+    managed: false,
+    server_results: [],
+    server_options: [],
+  }
+}
+
+fn bundled(results: [serverupdate::Result], running: Bool, version: Str, active: Int) &mut Fake {
+  let made = fake(selfupdate::Release{}, running, version, active)
+  made.managed = true
+  made.server_results = results
+  made
+}
+
+fn updater(f: &mut Fake, current: Str, stdin: Str, interactive: Bool) update::Updater {
+  update::Updater{
+    current: current,
+    channel: "",
+    stdin: strings::NewReader(stdin),
+    interactive: interactive,
+    progress_line: false,
+    locate: fn() selfupdate::Installation!Str {
+      Result::ok(
+        selfupdate::Installation{
+          Method: selfupdate::MethodHomebrew,
+          Executable: "/brew/Cellar/kit/0.48.0/bin/kit",
+          Launcher: "/brew/bin/kit",
+          Brew: "/brew/bin/brew",
+        },
+      )
+    },
+    newer: fn(ctx: context::Context, current: selfupdate::Version) (selfupdate::Release, Bool)!Str {
+      match f.check_failure == "" {
+        false => Result::err(f.check_failure),
+        true => Result::ok((f.latest, f.latest.Version.Compare(current) > 0)),
+      }
+    },
+    install: fn(
+      ctx: context::Context,
+      installation: selfupdate::Installation,
+      release: selfupdate::Release,
+      output: io::Writer,
+      progress: fn(Int64, Int64),
+    ) Void!Str {
+      match {
+        installation.Launcher != "/brew/bin/kit" or release.Tag != f.latest.Tag => {
+          Result::err("unexpected installation")
+        },
+        f.install_failure != "" => Result::err(f.install_failure),
+        _ => {
+          f.installed = true
+          Result::ok(())
+        },
+      }
+    },
+    server: fn(ctx: context::Context) update::LocalServer? {
+      match f.running {
+        true => Maybe::new(f.server),
+        false => Maybe::new<update::LocalServer>(),
+      }
+    },
+    restart: fn(ctx: context::Context, launcher: Str, stdout: io::Writer, stderr: io::Writer) Void!Str {
+      f.restarted = launcher == "/brew/bin/kit" or f.managed and launcher == bundled_kit
+      let _ = io::WriteString(stdout, "server restarted\n")
+      Result::ok(())
+    },
+    managed: fn() Bool {
+      f.managed
+    },
+    server_update: fn(ctx: context::Context, options: serverupdate::Options, progress: fn(serverupdate::Progress)) serverupdate::Result {
+      f.server_options.push(options)
+      match f.server_results.at(0) {
+        result => {
+          let rest = &mut List::new<serverupdate::Result>()
+          for later, index in f.server_results {
+            if index > 0 {
+              rest.push(later)
+            }
+          }
+          f.server_results = rest.*
+          if result.Outcome == serverupdate::Installed {
+            progress(
+              serverupdate::Progress{
+                Phase: serverupdate::Downloading,
+                Version: result.Version,
+                Total: Int64::from(10),
+              },
+            )
+            progress(
+              serverupdate::Progress{
+                Phase: serverupdate::Downloading,
+                Version: result.Version,
+                Received: Int64::from(10),
+                Total: Int64::from(10),
+              },
+            )
+          }
+          result
+        },
+        _ => {
+          serverupdate::Result{Outcome: serverupdate::Failed, Err: Error::new("unexpected server update")}
+        },
+      }
+    },
+    executable: fn() Str!Str {
+      Result::ok(bundled_kit)
+    },
+  }
+}
+
+fn run(made: update::Updater, yes: Bool) (Int, Str, Str) {
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = update::run_with(
+    context::Background(),
+    made,
+    update::Options{yes: yes},
+    stdout,
+    stderr,
+  )
+  (code, stdout.String(), stderr.String())
+}
+
+// What the Kit Server updates were asked, in order.
+fn asked(f: &mut Fake) Str {
+  let described = &mut List::new<Str>()
+  for options in f.server_options {
+    described.push(
+      "check {options.CheckOnly}, version {options.Version}, beta {options.Beta}, protocol {options.Protocol}",
+    )
+  }
+  strings::Join(described.*, "; ")
+}
+
+test fn update_installs_and_offers_to_restart_an_older_local_server() Void!Str {
+  let f = fake(release_049(), true, "0.48.0", 2)
+  let code, stdout, stderr = run(updater(f, "0.48.0", "\ny\n", true), false)
+  try testing::assert(code == 0 and stderr == "", "exit {code}, stderr {stderr}")
+  let want = "Kit 0.48.0 → 0.49.0\n\n" + "Kit tells you when an update is out.\n\n" + "Release notes: https://github.com/akonwi/kit/releases/tag/v0.49.0\n" + "Update with `brew upgrade akonwi/tap/kit`? [Y/n] " + "Kit 0.49.0 is installed.\n\n" + "The local server still runs 0.48.0. Restarting it interrupts 2 sessions that are working or waiting on you.\n" + "Restart it now? [y/N] server restarted\n"
+  try testing::assert(stdout == want, "stdout\n{stdout}\nwant\n{want}")
+  testing::assert(f.installed and f.restarted, "installed {f.installed}, restarted {f.restarted}")
+}
+
+test fn update_of_a_kit_server_installs_its_homes_server_update_and_offers_a_restart() Void!Str {
+  let f = bundled(
+    [
+      serverupdate::Result{
+        Outcome: serverupdate::Available,
+        Next: "0.48.0",
+        Protocol: 52,
+        Version: "0.48.1",
+        Tag: "v0.48.1",
+      },
+      serverupdate::Result{
+        Outcome: serverupdate::Installed,
+        Next: "0.48.0",
+        Protocol: 52,
+        Version: "0.48.1",
+        Tag: "v0.48.1",
+      },
+    ],
+    true,
+    "0.48.0",
+    0,
+  )
+  f.latest = release_049()
+  let code, stdout, stderr = run(updater(f, "0.48.0", "\n\n", true), false)
+  try testing::assert(code == 0 and stderr == "", "exit {code}, stderr {stderr}")
+  let want = "Kit Server 0.48.0 → 0.48.1\n\n" + "Release notes: https://github.com/akonwi/kit/releases/tag/v0.48.1\n" + "Install it as the server's next version? [Y/n] " + "Downloading Kit Server 0.48.1…\n" + "Kit Server 0.48.1 is installed.\n\n" + "The local server still runs 0.48.0. No sessions are working, so restarting it interrupts nothing.\n" + "Restart it now? [Y/n] server restarted\n"
+  try testing::assert(stdout == want, "stdout\n{stdout}\nwant\n{want}")
+  try testing::assert(
+    (not f.installed) and f.restarted,
+    "installed the kit {f.installed}, restarted {f.restarted}; want only the server restarted",
+  )
+  // Stable releases only, on whatever protocol the home speaks.
+  let want_asked = "check true, version , beta false, protocol 0; check false, version 0.48.1, beta false, protocol 0"
+  testing::assert(asked(f) == want_asked, "server updates asked {asked(f)}, want {want_asked}")
+}
+
+test fn update_of_an_up_to_date_kit_server_still_offers_to_restart_onto_a_waiting_version() Void!Str {
+  let f = bundled(
+    [
+      serverupdate::Result{
+        Outcome: serverupdate::NeedsNewerApp,
+        Next: "0.48.1",
+        Protocol: 52,
+        NeedsApp: "0.50.0",
+      },
+    ],
+    true,
+    "0.48.0",
+    1,
+  )
+  let code, stdout, stderr = run(updater(f, "0.48.0", "", false), true)
+  try testing::assert(code == 0 and stderr == "", "exit {code}, stderr {stderr}")
+  let want = "Kit Server 0.48.1 is up to date.\n" + "Kit Server 0.50.0 needs a newer Kit for Mac.\n\n" + "The local server still runs 0.48.0. Restarting it interrupts 1 session that is working or waiting on you.\n" + "Restart it later with `kit server restart`.\n"
+  try testing::assert(stdout == want, "stdout\n{stdout}\nwant\n{want}")
+  testing::assert(
+    (not f.restarted) and f.server_options.size() == 1,
+    "restarted {f.restarted}, server updates {asked(f)}",
+  )
+}
+
+test fn update_of_a_kit_server_without_its_feed_says_so_and_changes_nothing() Void!Str {
+  // As before the feed is published, or offline: the check fails plainly,
+  // nothing installs, and a version Kit for Mac left waiting can still run.
+  let f = bundled(
+    [
+      serverupdate::Result{
+        Outcome: serverupdate::FeedUnavailable,
+        Next: "0.48.1",
+        Protocol: 52,
+        Err: Error::new("read the Kit Server feed: https://akonwi.io/kit/server.json responded 404 Not Found"),
+      },
+    ],
+    true,
+    "0.48.0",
+    0,
+  )
+  let code, stdout, stderr = run(updater(f, "0.48.0", "", false), true)
+  try testing::assert(code == 1, "exit {code}")
+  let want_stderr = "kit: couldn't check for a Kit Server update: read the Kit Server feed: https://akonwi.io/kit/server.json responded 404 Not Found\n"
+  try testing::assert(stderr == want_stderr, "stderr {stderr}, want {want_stderr}")
+  let want = "\nThe local server still runs 0.48.0. No sessions are working, so restarting it interrupts nothing.\n" + "server restarted\n"
+  try testing::assert(stdout == want, "stdout\n{stdout}\nwant\n{want}")
+  try testing::assert(
+    asked(f) == "check true, version , beta false, protocol 0" and not f.installed,
+    "server updates {asked(f)}, kit installed {f.installed}; want one check and nothing installed",
+  )
+  // Up to date with its server, it only reports the failed check.
+  let current = bundled(
+    [
+      serverupdate::Result{
+        Outcome: serverupdate::FeedUnavailable,
+        Next: "0.48.1",
+        Err: Error::new("offline"),
+      },
+    ],
+    true,
+    "0.48.1",
+    0,
+  )
+  let again, again_stdout, again_stderr = run(updater(current, "0.48.0", "", false), false)
+  testing::assert(
+    again == 1 and again_stdout == "" and again_stderr == "kit: couldn't check for a Kit Server update: offline\n" and (not current.restarted),
+    "exit {again}, stdout {again_stdout}, stderr {again_stderr}, restarted {current.restarted}",
+  )
+}
+
+test fn update_of_a_kit_server_asks_or_fails() Void!Str {
+  let available = serverupdate::Result{
+    Outcome: serverupdate::Available,
+    Next: "0.48.0",
+    Version: "0.48.1",
+    Tag: "v0.48.1",
+  }
+  let cases: [(Str, [serverupdate::Result], Str, Int, Str, Int)] = [
+    (
+      "unattended",
+      [available],
+      "",
+      2,
+      "kit: kit update asks before installing; run it in a terminal or pass --yes\n",
+      1,
+    ),
+    ("declined", [available], "n\n", 0, "", 1),
+    (
+      "in progress",
+      [serverupdate::Result{Outcome: serverupdate::InProgress}],
+      "",
+      1,
+      "kit: another update of this Kit home's Kit Server is in progress\n",
+      1,
+    ),
+    (
+      "install fails",
+      [available, serverupdate::Result{Outcome: serverupdate::Failed, Err: Error::new("bad signature")}],
+      "y\n",
+      1,
+      "kit: update failed: bad signature\n",
+      2,
+    ),
+  ]
+  for case in cases {
+    let name, results, stdin, want_code, want_stderr, want_asked = case
+    let f = bundled(results, false, "", 0)
+    let code, _, stderr = run(updater(f, "0.48.0", stdin, stdin != ""), false)
+    try testing::assert(
+      code == want_code and stderr == want_stderr and f.server_options.size() == want_asked,
+      "{name}: exit {code}, stderr {stderr}, asked {f.server_options.size()}; want {want_code}, {want_stderr}, {want_asked}",
+    )
+  }
+  Result::ok(())
+}
+
+test fn update_keeps_a_busy_server_running_unless_the_user_agrees() Void!Str {
+  let f = fake(release_049(), true, "0.48.0", 1)
+  let code, stdout, _ = run(updater(f, "0.48.0", "y\n\n", true), false)
+  try testing::assert(code == 0 and not f.restarted, "exit {code}, restarted {f.restarted}")
+  let tail = "The local server still runs 0.48.0. Restarting it interrupts 1 session that is working or waiting on you.\n" + "Restart it now? [y/N] Restart it later with `kit server restart`.\n"
+  testing::assert(strings::HasSuffix(stdout, tail), "stdout {stdout}")
+}
+
+test fn update_yes_restarts_only_an_idle_server() Void!Str {
+  let cases: [(Int, Bool, Str)] = [
+    (
+      0,
+      true,
+      "The local server still runs 0.48.0. No sessions are working, so restarting it interrupts nothing.\nserver restarted\n",
+    ),
+    (
+      3,
+      false,
+      "The local server still runs 0.48.0. Restarting it interrupts 3 sessions that are working or waiting on you.\nRestart it later with `kit server restart`.\n",
+    ),
+    (
+      -1,
+      false,
+      "The local server still runs 0.48.0. Restarting it interrupts any session that is working.\nRestart it later with `kit server restart`.\n",
+    ),
+  ]
+  for case in cases {
+    let active, restart, tail = case
+    let f = fake(release_049(), true, "0.48.0", active)
+    let code, stdout, stderr = run(updater(f, "0.48.0", "", false), true)
+    try testing::assert(
+      code == 0 and f.installed and f.restarted == restart,
+      "active {active}: exit {code}, installed {f.installed}, restarted {f.restarted}, stderr {stderr}",
+    )
+    try testing::assert(strings::HasSuffix(stdout, tail), "active {active}: stdout {stdout}")
+  }
+  Result::ok(())
+}
+
+test fn update_when_up_to_date_still_offers_to_restart_an_older_server() Void!Str {
+  let f = fake(release_049(), true, "0.48.0", 0)
+  let code, stdout, _ = run(updater(f, "0.49.0", "\n", true), false)
+  let want = "Kit 0.49.0 is up to date.\n\n" + "The local server still runs 0.48.0. No sessions are working, so restarting it interrupts nothing.\n" + "Restart it now? [Y/n] server restarted\n"
+  try testing::assert(
+    code == 0 and stdout == want and (not f.installed),
+    "exit {code}, installed {f.installed}, stdout {stdout}",
+  )
+  let current = fake(release_049(), true, "0.49.0", 0)
+  let again, again_stdout, _ = run(updater(current, "0.49.0", "", true), false)
+  testing::assert(
+    again == 0 and again_stdout == "Kit 0.49.0 is up to date.\n" and (not current.restarted),
+    "exit {again}, restarted {current.restarted}, stdout {again_stdout}",
+  )
+}
+
+test fn update_with_redirected_stdin() Void!Str {
+  for source in ["null device", "pipe"] {
+    let opened = match source == "null device" {
+      true => os::Open(os::DevNull),
+      false => {
+        match os::Pipe() {
+          ok(pipe) => {
+            let reader, writer = pipe
+            // Deliver EOF without writing any input.
+            let _ = writer.Close()
+            Result::ok(reader)
+          },
+          err(failure) => Result::err(failure),
+        }
+      },
+    }
+    let stdin = try opened -> failure { Result::err("{source}: {failure}") }
+    // Use the real standard-input wiring with a fixture release and fake
+    // installation and server effects.
+    let original = os::Stdin
+    os::Stdin = stdin
+    let streams = update::default_updater()
+    os::Stdin = original
+    let _ = stdin.Close()
+    for yes in [false, true] {
+      let want_code = match yes {
+        true => 0,
+        false => 2,
+      }
+      let want_stderr = match yes {
+        true => "",
+        false => "kit: kit update asks before installing; run it in a terminal or pass --yes\n",
+      }
+      let f = fake(release_049(), false, "", 0)
+      let made = updater(f, "0.48.0", "", false)
+      let wired = update::Updater{
+        current: made.current,
+        channel: made.channel,
+        stdin: streams.stdin,
+        interactive: streams.interactive,
+        progress_line: made.progress_line,
+        locate: made.locate,
+        newer: made.newer,
+        install: made.install,
+        server: made.server,
+        restart: made.restart,
+        managed: made.managed,
+        server_update: made.server_update,
+        executable: made.executable,
+      }
+      let code, stdout, stderr = run(wired, yes)
+      try testing::assert(
+        code == want_code and stderr == want_stderr and f.installed == yes,
+        "{source}, yes {yes}: exit {code}, installed {f.installed}, stderr {stderr}, stdout {stdout}",
+      )
+      try testing::assert(
+        not strings::Contains(stdout, "[Y/n]"),
+        "{source}, yes {yes}: unexpected interactive prompt in {stdout}",
+      )
+    }
+  }
+  Result::ok(())
+}
+
+test fn update_with_redirected_stdout_does_not_redraw_progress() Void!Str {
+  let stdout = try os::OpenFile(os::DevNull, os::O_WRONLY, 0) -> failure { Result::err("{failure}") }
+  let original = os::Stdout
+  os::Stdout = stdout
+  let redraws = update::default_updater().progress_line
+  os::Stdout = original
+  let _ = stdout.Close()
+  testing::assert(not redraws, "the null device cannot redraw progress")
+}
+
+test fn update_declined_does_not_install() Void!Str {
+  let f = fake(release_049(), false, "", 0)
+  let code, _, _ = run(updater(f, "0.48.0", "n\n", true), false)
+  testing::assert(code == 0 and not f.installed, "declined: exit {code}, installed {f.installed}")
+}
+
+test fn update_refuses_development_builds_and_reports_failures() Void!Str {
+  let f = fake(release_049(), false, "", 0)
+  let dev, _, dev_stderr = run(updater(f, "dev", "", true), false)
+  try testing::assert(
+    dev == 1 and dev_stderr == "kit: this is a development build (dev); kit update updates release builds\n",
+    "dev build: exit {dev}, stderr {dev_stderr}",
+  )
+  let made = updater(f, "0.48.0", "", true)
+  let channel = update::Updater{
+    current: made.current,
+    channel: "dev",
+    stdin: made.stdin,
+    interactive: made.interactive,
+    progress_line: made.progress_line,
+    locate: made.locate,
+    newer: made.newer,
+    install: made.install,
+    server: made.server,
+    restart: made.restart,
+    managed: made.managed,
+    server_update: made.server_update,
+    executable: made.executable,
+  }
+  let bound, _, bound_stderr = run(channel, false)
+  try testing::assert(
+    bound == 1 and bound_stderr == "kit: this is a development build (0.48.0, channel dev); kit update updates release builds\n",
+    "channel build: exit {bound}, stderr {bound_stderr}",
+  )
+
+  let failing = fake(release_049(), false, "", 0)
+  failing.check_failure = "list releases: GitHub responded 403 Forbidden"
+  let checked, _, checked_stderr = run(updater(failing, "0.48.0", "", true), false)
+  try testing::assert(
+    checked == 1 and checked_stderr == "kit: check for updates: list releases: GitHub responded 403 Forbidden\n",
+    "check failure: exit {checked}, stderr {checked_stderr}",
+  )
+
+  let broken = fake(release_049(), false, "", 0)
+  broken.install_failure = "brew upgrade failed: Error: no space left on device"
+  let installed, _, installed_stderr = run(updater(broken, "0.48.0", "", true), true)
+  testing::assert(
+    installed == 1 and installed_stderr == "kit: update failed: brew upgrade failed: Error: no space left on device\n",
+    "install failure: exit {installed}, stderr {installed_stderr}",
+  )
+}
+
+test fn words_wrap_at_spaces() Void!Str {
+  let wrapped = update::wrap_words("one two three four", 9)
+  testing::assert(wrapped == "one two\nthree\nfour", "wrap_words: {wrapped}")
+}

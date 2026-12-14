@@ -1,0 +1,196 @@
+use go:api
+use go:api/contract as protocol
+use go:context
+use go:github.com/akonwi/kit/internal/identifier
+use go:github.com/akonwi/kit/internal/theme as kittheme
+use go:kit/ffi/cli
+
+// What one terminal client runs with: its server connection, the session it
+// attaches to, the user's terminal preferences and the services that save
+// them, and the one workspace view it shows, if any. The command line
+// prepares it; the terminal client reads it.
+
+// The kinds of View.
+let view_diff = "diff"
+let view_file = "file"
+let view_host_file = "host-file"
+let view_subagent = "subagent"
+let view_scratchpad = "scratchpad"
+
+// A new view identifier for a view the client opens, or empty if the
+// system has no randomness to give, in which case the view can't be
+// revealed in place (ADR 0068).
+fn new_view_id() Str {
+  identifier::New(protocol::ViewIDPrefix).or("")
+}
+
+// One workspace view of a session: a terminal client started with
+// `kit --view` shows only it (ADR 0067).
+struct View {
+  // One of the view kinds, or empty for the whole session.
+  kind: Str,
+  // A File view's workspace-relative path, or a host File view's absolute
+  // or ~/ path on the session's server.
+  path: Str,
+  // The line a File view opens at, or 0.
+  line: Int,
+  // A Subagent view's conversation.
+  conversation: Str,
+  // The annotation a Diff or File view reveals, or 0.
+  annotation: Uint64,
+  // The view identifier the view watches for reveals, so the client that
+  // opened it can show it another line or annotation without restarting
+  // it, or empty (ADR 0068).
+  id: Str,
+}
+
+// The whole session rather than one view.
+fn whole_session() View {
+  View{
+    kind: "",
+    path: "",
+    line: 0,
+    conversation: "",
+    annotation: Uint64::from(0),
+    id: "",
+  }
+}
+
+// A user theme and what loading it found wrong.
+struct Theme {
+  definition: kittheme::Definition,
+  diagnostics: [kittheme::Diagnostic],
+}
+
+// Discovers, loads, and saves terminal themes.
+struct Themes {
+  discover: fn() [Str]!Error,
+  load: fn(Str) Theme!Error,
+  save: fn(Str) Void!Error,
+}
+
+// Saves this terminal's presentation preferences.
+struct Preferences {
+  set_diff_wrap_lines: fn(Bool) Void!Error,
+  // Saves the diff layout, "unified" or "split".
+  set_diff_layout: fn(Str) Void!Error,
+  // Saves where workspace views open, "rex" or "tabs".
+  set_workspace_panes: fn(Str) Void!Error,
+}
+
+// The client's request to finish an update once it exits: optionally
+// restart this home's server with the newly installed Kit, then run that
+// Kit on the same session (ADR 0048).
+struct Relaunch {
+  requested: Bool,
+  session_id: Str,
+  // The newly installed Kit, or empty to locate it.
+  launcher: Str,
+  restart_server: Bool,
+}
+
+// No relaunch requested yet.
+fn no_relaunch() &mut Relaunch {
+  &mut Relaunch{
+    requested: false,
+    session_id: "",
+    launcher: "",
+    restart_server: false,
+  }
+}
+
+// Asks to relaunch on session_id with launcher after the client exits,
+// restarting this home's server first when restart_server is set.
+fn request_relaunch(relaunch: &mut Relaunch, session_id: Str, launcher: Str, restart_server: Bool) {
+  relaunch.requested = true
+  relaunch.session_id = session_id
+  relaunch.launcher = launcher
+  relaunch.restart_server = restart_server
+}
+
+// Configures one terminal client attached to one session.
+struct Options {
+  context: context::Context,
+  client: &mut api::Client,
+  // Labels the attached server, or is empty for this home's own.
+  server: Str,
+  // The URLs that reach the attached server, for pairing links: the saved
+  // URL of a URL server, or a home's served URLs.
+  pairing_urls: [Str],
+  // The server user's home directory, for abbreviating server paths, or
+  // empty when unknown.
+  server_home: Str,
+  cwd: Str,
+  location: Str,
+  resolve_location: fn(context::Context, Str) Str,
+  // What the command line named: they select which session resumes and
+  // start a new one. Empty lets the server choose.
+  model: Str,
+  thinking: Str,
+  available_providers: [Str: Bool],
+  authenticated: Bool,
+  session_id: Str,
+  new_session_id: Str,
+  new_session_name: Str,
+  temporary_session: Bool,
+  // The logins and logout that run on the attached server.
+  login: cli::DeviceLogin?,
+  browser_login: cli::BrowserLogin?,
+  api_key_login: cli::APIKeyLogin?,
+  logout: cli::ProviderLogout?,
+  theme_name: Str,
+  theme_definition: kittheme::Definition,
+  themes: Themes?,
+  diff_wrap_lines: Bool,
+  // The saved diff layout, "unified" or "split".
+  diff_layout: Str,
+  preferences: Preferences?,
+  // Receives the client's request to relaunch after an update.
+  relaunch: &mut Relaunch,
+  // The one workspace view this client shows in place of the whole session.
+  view: View,
+  // Where workspace views open: "rex" for Rex panes when the client runs in
+  // Rex, or "tabs" for the client's own tabs.
+  workspace_panes: Str,
+  // The command line that shows a view of a session in a pane, when views
+  // can open in panes.
+  views: (fn(Str, View) [Str])?,
+}
+
+// Options with nothing configured, for a client a test drives.
+fn defaults() Options {
+  Options{
+    context: context::Background(),
+    client: &mut api::Client{},
+    server: "",
+    pairing_urls: [],
+    server_home: "",
+    cwd: "",
+    location: "",
+    resolve_location: fn(ctx: context::Context, cwd: Str) Str {
+      cwd
+    },
+    model: "",
+    thinking: "",
+    available_providers: Map::new<Bool>(),
+    authenticated: false,
+    session_id: "",
+    new_session_id: "",
+    new_session_name: "",
+    temporary_session: false,
+    login: Maybe::new<cli::DeviceLogin>(),
+    browser_login: Maybe::new<cli::BrowserLogin>(),
+    api_key_login: Maybe::new<cli::APIKeyLogin>(),
+    logout: Maybe::new<cli::ProviderLogout>(),
+    theme_name: "",
+    theme_definition: kittheme::Definition{},
+    themes: Maybe::new<Themes>(),
+    diff_wrap_lines: false,
+    diff_layout: "",
+    preferences: Maybe::new<Preferences>(),
+    relaunch: no_relaunch(),
+    view: whole_session(),
+    workspace_panes: "",
+    views: Maybe::new<fn(Str, View) [Str]>(),
+  }
+}

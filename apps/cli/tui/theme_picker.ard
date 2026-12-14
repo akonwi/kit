@@ -3,7 +3,7 @@ use ard/async
 use cooper/cui
 use cooper/keymap
 use go:github.com/akonwi/kit/internal/theme as kittheme
-use go:kit/ffi/cli
+use kit/tui/launch
 use kit/tui/modal
 use kit/tui/palette
 use kit/tui/spinner
@@ -13,7 +13,7 @@ use kit/tui/theme
 // owns the active resolved theme and receives preview/commit callbacks.
 struct Props {
   themes: theme::Context,
-  service: cli::ThemeService,
+  service: launch::Themes?,
   committed_name: Str,
   committed_definition: kittheme::Definition,
   dismiss: fn(),
@@ -121,7 +121,10 @@ impl Picker {
     let service = self.props.service
     let dispatch = ctx.dispatch
     async::start(fn() {
-      let result = service.Discover()
+      let result = match service {
+        themes => (themes.discover)(),
+        _ => Result::err(Error::new("themes are unavailable")),
+      }
       let _ = dispatch(fn() {
         if self.generation == generation {
           self.loading = false
@@ -214,16 +217,19 @@ impl Picker {
           context => {
             let dispatch = context.dispatch
             async::start(fn() {
-              let result = cli::LoadTheme(service, name)
+              let result = match service {
+                themes => (themes.load)(name),
+                _ => Result::err(Error::new("themes are unavailable")),
+              }
               let _ = dispatch(fn() {
                 if self.generation == generation and self.selected == name {
                   self.preview_loading = false
                   match result {
                     ok(loaded) => {
                       self.preview_name = name
-                      self.preview_definition = loaded.Definition
-                      self.diagnostics = loaded.Diagnostics.size()
-                      (self.props.preview)(loaded.Definition)
+                      self.preview_definition = loaded.definition
+                      self.diagnostics = loaded.diagnostics.size()
+                      (self.props.preview)(loaded.definition)
                       if self.commit_on_preview == name {
                         self.commit_on_preview = ""
                         self.commit()
@@ -280,7 +286,10 @@ impl Picker {
         context => {
           let dispatch = context.dispatch
           async::start(fn() {
-            let result = service.Save(name)
+            let result = match service {
+              themes => (themes.save)(name),
+              _ => Result::err(Error::new("themes are unavailable")),
+            }
             let _ = dispatch(fn() {
               if self.generation == generation {
                 self.pending = false

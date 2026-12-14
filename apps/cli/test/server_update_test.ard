@@ -1,0 +1,557 @@
+use ard/testing
+
+use go:bytes
+use go:context
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/selfupdate
+use go:github.com/akonwi/kit/internal/serverbundle
+use go:github.com/akonwi/kit/internal/serverfeed
+use go:github.com/akonwi/kit/internal/serverupdate
+use go:io
+use kit/command_line/server_update
+use kit/command_line/update
+use kit/test/support
+use go:net
+use go:net/http
+use go:net/http/httptest
+use go:os
+use go:path/filepath
+use go:runtime
+use go:strings
+
+// `kit server update`, whose `--json` lines and exit codes Kit for Mac
+// reads (ADR 0079). Within a session protocol they change only by adding
+// outcomes and fields; these tests pin what the app relies on, so a change
+// that breaks it fails here and comes with a protocol change.
+
+fn options(check: Bool, beta: Bool, protocol: Int, json: Bool) server_update::Options {
+  server_update::Options{
+    check: check,
+    beta: beta,
+    protocol: protocol,
+    json: json,
+  }
+}
+
+// Runs `kit server update` for home with update, returning its exit code,
+// stdout, and stderr.
+fn run(home: Str, release: Bool, update: server_update::Update, asked: server_update::Options) (Int, Str, Str) {
+  let command = server_update::Command{
+    paths: apphome::FromHome(home),
+    release: release,
+    progress_line: false,
+    update: update,
+  }
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = server_update::run_command(context::Background(), command, asked, stdout, stderr)
+  (code, stdout.String(), stderr.String())
+}
+
+// What one update asked for.
+struct Asked {
+  options: [serverupdate::Options],
+}
+
+// An update that reports steps when result installs one, then ends with
+// result, recording what it was asked.
+fn reporting(result: serverupdate::Result, steps: [serverupdate::Progress], asked: &mut Asked) server_update::Update {
+  fn(ctx: context::Context, options: serverupdate::Options, report: fn(serverupdate::Progress)) serverupdate::Result {
+    asked.options.push(options)
+    if result.Outcome == serverupdate::Installed {
+      for step in steps {
+        report(step)
+      }
+    }
+    result
+  }
+}
+
+fn progress(phase: serverupdate::Phase, update_version: Str, received: Int, total: Int) serverupdate::Progress {
+  serverupdate::Progress{
+    Phase: phase,
+    Version: update_version,
+    Received: Int64::from(received),
+    Total: Int64::from(total),
+  }
+}
+
+test fn server_update_json_and_exit_codes_are_a_contract() Void!Str {
+  let steps = [
+    progress(serverupdate::Checking, "", 0, 0),
+    progress(serverupdate::Downloading, "0.71.1", 0, 200),
+    progress(serverupdate::Downloading, "0.71.1", 1, 200),
+    progress(serverupdate::Downloading, "0.71.1", 2, 200),
+    progress(serverupdate::Downloading, "0.71.1", 200, 200),
+    progress(serverupdate::Verifying, "0.71.1", 0, 0),
+    progress(serverupdate::Installing, "0.71.1", 0, 0),
+  ]
+  let cases: [(Str, serverupdate::Result, [Str], Int)] = [
+    (
+      "installed",
+      serverupdate::Result{
+        Outcome: serverupdate::Installed,
+        Next: "0.71.0",
+        Protocol: 53,
+        Version: "0.71.1",
+        Tag: "v0.71.1",
+        NeedsApp: "0.72.0",
+      },
+      [
+        "{{\"type\":\"progress\",\"phase\":\"checking\"}}",
+        "{{\"type\":\"progress\",\"phase\":\"downloading\",\"total\":200,\"version\":\"0.71.1\"}}",
+        "{{\"type\":\"progress\",\"phase\":\"downloading\",\"received\":2,\"total\":200,\"version\":\"0.71.1\"}}",
+        "{{\"type\":\"progress\",\"phase\":\"downloading\",\"received\":200,\"total\":200,\"version\":\"0.71.1\"}}",
+        "{{\"type\":\"progress\",\"phase\":\"verifying\",\"version\":\"0.71.1\"}}",
+        "{{\"type\":\"progress\",\"phase\":\"installing\",\"version\":\"0.71.1\"}}",
+        "{{\"type\":\"result\",\"outcome\":\"installed\",\"next\":\"0.71.0\",\"protocol\":53,\"version\":\"0.71.1\",\"needsApp\":\"0.72.0\"}}",
+      ],
+      0,
+    ),
+    (
+      "available",
+      serverupdate::Result{
+        Outcome: serverupdate::Available,
+        Next: "0.71.0",
+        Protocol: 53,
+        Version: "0.71.1",
+      },
+      [
+        "{{\"type\":\"result\",\"outcome\":\"available\",\"next\":\"0.71.0\",\"protocol\":53,\"version\":\"0.71.1\"}}",
+      ],
+      0,
+    ),
+    (
+      "up to date",
+      serverupdate::Result{
+        Outcome: serverupdate::UpToDate,
+        Next: "0.71.1",
+        Protocol: 53,
+      },
+      ["{{\"type\":\"result\",\"outcome\":\"up-to-date\",\"next\":\"0.71.1\",\"protocol\":53}}"],
+      0,
+    ),
+    (
+      "needs a new app",
+      serverupdate::Result{
+        Outcome: serverupdate::NeedsNewerApp,
+        Next: "0.71.1",
+        Protocol: 53,
+        NeedsApp: "0.72.0",
+      },
+      [
+        "{{\"type\":\"result\",\"outcome\":\"needs-newer-app\",\"next\":\"0.71.1\",\"protocol\":53,\"needsApp\":\"0.72.0\"}}",
+      ],
+      0,
+    ),
+    (
+      "other protocol",
+      serverupdate::Result{
+        Outcome: serverupdate::OtherProtocol,
+        Next: "0.71.1",
+        Protocol: 53,
+      },
+      ["{{\"type\":\"result\",\"outcome\":\"other-protocol\",\"next\":\"0.71.1\",\"protocol\":53}}"],
+      0,
+    ),
+    (
+      "in progress",
+      serverupdate::Result{Outcome: serverupdate::InProgress},
+      ["{{\"type\":\"result\",\"outcome\":\"in-progress\"}}"],
+      3,
+    ),
+    (
+      "feed",
+      serverupdate::Result{
+        Outcome: serverupdate::FeedUnavailable,
+        Next: "0.71.1",
+        Protocol: 53,
+        Err: Error::new("offline"),
+      },
+      [
+        "{{\"type\":\"result\",\"outcome\":\"feed-unavailable\",\"next\":\"0.71.1\",\"protocol\":53,\"error\":\"offline\"}}",
+      ],
+      1,
+    ),
+    (
+      "failed",
+      serverupdate::Result{
+        Outcome: serverupdate::Failed,
+        Next: "0.71.1",
+        Protocol: 53,
+        Version: "0.71.2",
+        Err: Error::new("bad signature"),
+        Reason: serverupdate::ReasonSignature,
+      },
+      [
+        "{{\"type\":\"result\",\"outcome\":\"failed\",\"next\":\"0.71.1\",\"protocol\":53,\"version\":\"0.71.2\",\"error\":\"bad signature\",\"reason\":\"signature\"}}",
+      ],
+      1,
+    ),
+    (
+      "not installed",
+      serverupdate::Result{Outcome: serverupdate::Failed, Err: serverbundle::ErrNotInstalled},
+      [
+        "{{\"type\":\"result\",\"outcome\":\"not-installed\",\"error\":\"no Kit Server is installed in this Kit home\"}}",
+      ],
+      1,
+    ),
+  ]
+  for case in cases {
+    let name, result, lines, want_code = case
+    let asked = &mut Asked{options: []}
+    let code, stdout, stderr = run(
+      "/tmp/kit-home",
+      true,
+      reporting(result, steps, asked),
+      options(false, true, 53, true),
+    )
+    let want = strings::Join(lines, "\n") + "\n"
+    try testing::assert(
+      code == want_code and stderr == "" and stdout == want,
+      "{name}: exit {code}, stderr {stderr}, stdout\n{stdout}want exit {want_code}, stdout\n{want}",
+    )
+    let only = asked.options.at(0).or(serverupdate::Options{})
+    try testing::assert(
+      asked.options.size() == 1 and only.Beta and only.Protocol == 53 and (not only.CheckOnly) and only.Version == "",
+      "{name}: asked {asked.options.size()} updates",
+    )
+  }
+  // A development build never checks.
+  let checked = &mut Asked{options: []}
+  let code, stdout, _ = run(
+    "/tmp/kit-home",
+    false,
+    reporting(serverupdate::Result{}, [], checked),
+    options(false, false, 0, true),
+  )
+  testing::assert(
+    code == 0 and stdout == "{{\"type\":\"result\",\"outcome\":\"development-build\"}}\n" and checked.options.size() == 0,
+    "development build: exit {code}, stdout {stdout}, checked {checked.options.size()}",
+  )
+}
+
+test fn server_update_says_what_happened() Void!Str {
+  let cases: [(Str, server_update::Options, serverupdate::Result, Str, Str)] = [
+    (
+      "installed",
+      options(false, false, 0, false),
+      serverupdate::Result{
+        Outcome: serverupdate::Installed,
+        Next: "0.71.0",
+        Version: "0.71.1",
+      },
+      "Downloading Kit Server 0.71.1…\nKit Server 0.71.1 is installed. It runs when the server restarts: `kit server restart`.\n",
+      "",
+    ),
+    (
+      "available",
+      options(true, false, 0, false),
+      serverupdate::Result{
+        Outcome: serverupdate::Available,
+        Next: "0.71.0",
+        Version: "0.71.1",
+        NeedsApp: "0.72.0",
+      },
+      "Kit Server 0.71.0 → 0.71.1\nInstall it with `kit server update`.\nKit Server 0.72.0 needs a newer Kit for Mac.\n",
+      "",
+    ),
+    (
+      "up to date",
+      options(false, false, 0, false),
+      serverupdate::Result{Outcome: serverupdate::UpToDate, Next: "0.71.1"},
+      "Kit Server 0.71.1 is up to date.\n",
+      "",
+    ),
+    (
+      "other protocol",
+      options(false, false, 54, false),
+      serverupdate::Result{
+        Outcome: serverupdate::OtherProtocol,
+        Next: "0.71.1",
+        Protocol: 53,
+      },
+      "Kit Server 0.71.1 speaks session protocol 53, not 54, so it isn't updated.\n",
+      "",
+    ),
+    (
+      "in progress",
+      options(false, false, 0, false),
+      serverupdate::Result{Outcome: serverupdate::InProgress},
+      "",
+      "kit: another update of /tmp/kit-home's Kit Server is in progress\n",
+    ),
+    (
+      "not installed",
+      options(false, false, 0, false),
+      serverupdate::Result{Outcome: serverupdate::Failed, Err: serverbundle::ErrNotInstalled},
+      "",
+      "kit: no Kit Server is installed in /tmp/kit-home; Kit for Mac installs it\n",
+    ),
+    (
+      "feed",
+      options(false, false, 0, false),
+      serverupdate::Result{Outcome: serverupdate::FeedUnavailable, Err: Error::new("offline")},
+      "",
+      "kit: check for a Kit Server update: offline\n",
+    ),
+    (
+      "failed",
+      options(false, false, 0, false),
+      serverupdate::Result{Outcome: serverupdate::Failed, Err: Error::new("bad signature")},
+      "",
+      "kit: Kit Server update failed: bad signature\n",
+    ),
+  ]
+  for case in cases {
+    let name, asked, result, want_stdout, want_stderr = case
+    let steps = [
+      progress(serverupdate::Downloading, result.Version, 0, 2),
+      progress(serverupdate::Downloading, result.Version, 2, 2),
+    ]
+    let _, stdout, stderr = run(
+      "/tmp/kit-home",
+      true,
+      reporting(result, steps, &mut Asked{options: []}),
+      asked,
+    )
+    try testing::assert(
+      stdout == want_stdout and stderr == want_stderr,
+      "{name}: stdout {stdout}, stderr {stderr}; want {want_stdout}, {want_stderr}",
+    )
+  }
+  Result::ok(())
+}
+
+// A Kit Server bundle of version, as Kit.app includes one, inside root.
+fn included_server(root: Str, server_version: Str) serverbundle::Bundle!Str {
+  let path = filepath::Join(root, server_version, "Kit.app", "Contents", "Helpers", "Server.kit")
+  try os::MkdirAll(filepath::Join(path, "Contents", "MacOS"), 493) -> failure {
+    Result::err("{failure}")
+  }
+  let info = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict>" + "<key>CFBundleIdentifier</key><string>com.akonwi.kit.server</string>" + "<key>CFBundleShortVersionString</key><string>{server_version}</string>" + "<key>CFBundleVersion</key><string>1</string>" + "<key>KitSessionProtocol</key><string>53</string></dict></plist>"
+  try os::WriteFile(filepath::Join(path, "Contents", "Info.plist"), info.bytes(), 420) -> failure {
+    Result::err("{failure}")
+  }
+  try os::WriteFile(filepath::Join(path, "Contents", "MacOS", "kit"), "#!/bin/sh\n".bytes(), 493) -> failure {
+    Result::err("{failure}")
+  }
+  match serverbundle::Read(path) {
+    ok(bundle) => Result::ok(bundle),
+    err(failure) => Result::err("{failure}"),
+  }
+}
+
+// An isolated Kit home inside root whose current Kit Server is 0.71.0 on
+// protocol 53, with 0.71.1 waiting.
+fn home_with_server(root: Str) apphome::Paths!Str {
+  let ctx = context::Background()
+  let paths = apphome::FromHome(filepath::Join(root, "home"))
+  // Test bundles carry no Developer ID signature.
+  let installer = serverbundle::Installer{Verify: fn(ctx: context::Context, path: Str) Void!Error {
+    Result::ok(())
+  }}
+  for server_version, index in ["0.71.0", "0.71.1"] {
+    let bundle = try included_server(filepath::Join(root, "bundles"), server_version)
+    try installer.Install(ctx, paths, bundle) -> failure {
+      Result::err("install {server_version}: {failure}")
+    }
+    if index == 0 {
+      try serverbundle::Activate(ctx, paths) -> failure { Result::err("activate: {failure}") }
+    }
+  }
+  Result::ok(paths)
+}
+
+fn versions_of(paths: apphome::Paths) Str {
+  match os::ReadDir(paths.ServerVersions) {
+    err(failure) => "unreadable: {failure}",
+    ok(entries) => {
+      let names = &mut List::new<Str>()
+      for entry in entries {
+        names.push(entry.Name())
+      }
+      strings::Join(names.*, ",")
+    },
+  }
+}
+
+// Whether paths's home still runs 0.71.0 with 0.71.1 waiting.
+fn unchanged(paths: apphome::Paths) Bool {
+  match serverbundle::Inspect(paths) {
+    err(_) => false,
+    ok(installed) => {
+      versions_of(paths) == "0.71.0,0.71.1" and installed.Current.Version == "0.71.0" and installed.Waiting.Version == "0.71.1"
+    },
+  }
+}
+
+fn feed_update(paths: apphome::Paths, feed: Str) server_update::Update {
+  let updater = serverupdate::Updater{Paths: paths, Feed: serverfeed::Fetcher{URL: feed}}
+  fn(ctx: context::Context, asked: serverupdate::Options, report: fn(serverupdate::Progress)) serverupdate::Result {
+    updater.Run(ctx, asked, report)
+  }
+}
+
+// Until website/server.json is published, and whenever akonwi.io can't be
+// reached, `kit server update` reports a failed check with a defined exit
+// code and leaves the home as it was.
+test fn server_update_without_its_feed_exits_one_and_changes_nothing() Void!Str {
+  match runtime::GOOS == "darwin" {
+    true => without_feeds(),
+    false => Result::ok(()),
+  }
+}
+
+fn without_feeds() Void!Str {
+  let missing = httptest::NewServer(http::NotFoundHandler())
+  defer missing.Close()
+  let listener = try net::Listen("tcp", "127.0.0.1:0") -> failure { Result::err("{failure}") }
+  let unreachable = "http://" + listener.Addr().String() + "/kit/server.json"
+  let _ = listener.Close()
+  let feeds: [(Str, Str)] = [
+    ("missing", missing.URL + "/kit/server.json"),
+    ("unreachable", unreachable),
+  ]
+  for case in feeds {
+    let name, feed = case
+    let root = try support::temp_dir("kit-server-update-")
+    let outcome = without_feed(root, feed)
+    let _ = os::RemoveAll(root)
+    try outcome -> failure { Result::err("{name}: {failure}") }
+  }
+  Result::ok(())
+}
+
+fn without_feed(root: Str, feed: Str) Void!Str {
+  let paths = try home_with_server(root)
+  let checked, checked_stdout, checked_stderr = run(
+    paths.Home,
+    true,
+    feed_update(paths, feed),
+    options(true, false, 53, true),
+  )
+  try testing::assert(
+    checked == 1 and checked_stderr == "" and strings::HasPrefix(
+      checked_stdout,
+      "{{\"type\":\"progress\",\"phase\":\"checking\"}}\n{{\"type\":\"result\",\"outcome\":\"feed-unavailable\",\"next\":\"0.71.1\",\"protocol\":53,\"error\":\"read the Kit Server feed: ",
+    ),
+    "--check --json: exit {checked}, stdout {checked_stdout}, stderr {checked_stderr}",
+  )
+  let code, stdout, stderr = run(
+    paths.Home,
+    true,
+    feed_update(paths, feed),
+    options(false, false, 0, false),
+  )
+  try testing::assert(
+    code == 1 and stdout == "" and strings::HasPrefix(stderr, "kit: check for a Kit Server update: read the Kit Server feed: "),
+    "update: exit {code}, stdout {stdout}, stderr {stderr}",
+  )
+  testing::assert(unchanged(paths), "the home changed: versions {versions_of(paths)}")
+}
+
+// With an empty feed, as website/server.json is until a release offers a
+// Kit Server, a Kit Server is up to date: `kit server update` and `kit
+// update` say so and exit 0.
+test fn an_empty_feed_leaves_a_kit_server_up_to_date() Void!Str {
+  match runtime::GOOS == "darwin" {
+    true => empty_feed(),
+    false => Result::ok(()),
+  }
+}
+
+fn empty_feed() Void!Str {
+  let root = try support::temp_dir("kit-server-update-")
+  defer os::RemoveAll(root)
+  let site = filepath::Join(root, "site")
+  try os::MkdirAll(filepath::Join(site, "kit"), 448) -> failure { Result::err("{failure}") }
+  try os::WriteFile(
+    filepath::Join(site, "kit", "server.json"),
+    "{{\n  \"servers\": []\n}}\n".bytes(),
+    384,
+  ) -> failure {
+    Result::err("{failure}")
+  }
+  let published = httptest::NewServer(http::FileServer(http::Dir(site)))
+  defer published.Close()
+  let paths = try home_with_server(root)
+  let from_feed = feed_update(paths, published.URL + "/kit/server.json")
+  let cases: [(server_update::Options, Str)] = [
+    (
+      options(true, false, 53, true),
+      "{{\"type\":\"progress\",\"phase\":\"checking\"}}\n{{\"type\":\"result\",\"outcome\":\"up-to-date\",\"next\":\"0.71.1\",\"protocol\":53}}\n",
+    ),
+    (options(true, false, 0, false), "Kit Server 0.71.1 is up to date.\n"),
+    (options(false, false, 0, false), "Kit Server 0.71.1 is up to date.\n"),
+  ]
+  for case in cases {
+    let asked, want = case
+    let code, stdout, stderr = run(paths.Home, true, from_feed, asked)
+    try testing::assert(
+      code == 0 and stdout == want and stderr == "",
+      "kit server update: exit {code}, stdout {stdout}, stderr {stderr}",
+    )
+  }
+
+  // `kit update` from the bundled kit, with the server already running the
+  // waiting version.
+  let bundle = try serverbundle::Read(filepath::Join(paths.ServerVersions, "0.71.1", serverbundle::InstalledName)) -> failure {
+    Result::err("{failure}")
+  }
+  let restarted = &mut Restarted{done: false}
+  let updater = update::Updater{
+    current: "0.71.1",
+    channel: "",
+    stdin: strings::NewReader(""),
+    interactive: false,
+    progress_line: false,
+    locate: fn() selfupdate::Installation!Str {
+      Result::err("a bundled kit doesn't update itself")
+    },
+    newer: fn(ctx: context::Context, current: selfupdate::Version) (selfupdate::Release, Bool)!Str {
+      Result::err("a bundled kit doesn't check for Kit releases")
+    },
+    install: fn(
+      ctx: context::Context,
+      installation: selfupdate::Installation,
+      release: selfupdate::Release,
+      output: io::Writer,
+      progress: fn(Int64, Int64),
+    ) Void!Str {
+      Result::err("a bundled kit doesn't install Kit releases")
+    },
+    server: fn(ctx: context::Context) update::LocalServer? {
+      Maybe::new(update::LocalServer{version: "0.71.1", active: 0})
+    },
+    restart: fn(ctx: context::Context, launcher: Str, stdout: io::Writer, stderr: io::Writer) Void!Str {
+      restarted.done = true
+      Result::ok(())
+    },
+    managed: fn() Bool {
+      true
+    },
+    server_update: from_feed,
+    executable: fn() Str!Str {
+      Result::ok(bundle.Executable())
+    },
+  }
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = update::run_with(
+    context::Background(),
+    updater,
+    update::Options{yes: true},
+    stdout,
+    stderr,
+  )
+  try testing::assert(
+    code == 0 and stdout.String() == "Kit Server 0.71.1 is up to date.\n" and stderr.String() == "" and (not restarted.done),
+    "kit update: exit {code}, stdout {stdout.String()}, stderr {stderr.String()}, restarted {restarted.done}",
+  )
+  testing::assert(unchanged(paths), "the home changed: versions {versions_of(paths)}")
+}
+
+struct Restarted {
+  done: Bool,
+}

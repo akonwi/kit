@@ -5,8 +5,8 @@ use cooper/cui
 use cooper/keymap
 use cooper/ui
 use kit/cancellation
-use go:kit/ffi/cli
 use kit/tui/copyable
+use kit/tui/launch
 use kit/tui/layout
 use kit/tui/login
 use kit/tui/modal
@@ -32,19 +32,19 @@ struct Services {
 }
 
 // services adapts the CLI's configured login services.
-fn services(options: cli::TUIOptions) Services {
+fn services(options: launch::Options) Services {
   Services{
     device: fn(ctx: context::Context, notify: fn(login::DeviceInstructions)) Void!Error {
-      login::run_device(ctx, options.Login, notify)
+      login::run_device(ctx, options.login, notify)
     },
     browser: fn(ctx: context::Context, manual: Chan<Str>, notify: fn(login::BrowserInstructions)) Void!Error {
-      login::run_browser(ctx, options.BrowserLogin, manual, notify)
+      login::run_browser(ctx, options.browser_login, manual, notify)
     },
     api_key: fn(ctx: context::Context, provider: Str, key: Str) Void!Error {
-      login::run_api_key(ctx, options.APIKeyLogin, provider, key)
+      login::run_api_key(ctx, options.api_key_login, provider, key)
     },
     logout: fn(ctx: context::Context, provider: Str) Void!Error {
-      login::run_logout(ctx, options.Logout, provider)
+      login::run_logout(ctx, options.logout, provider)
     },
   }
 }

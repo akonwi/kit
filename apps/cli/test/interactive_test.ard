@@ -1,0 +1,490 @@
+use ard/testing
+
+use go:api
+use go:api/contract as protocol
+use go:bytes
+use go:context
+use go:github.com/akonwi/kit/internal/savedservers
+use go:github.com/akonwi/kit/internal/version
+use kit/command_line/interactive
+use kit/command_line/servers
+use go:kit/ffi/servertest
+use kit/test/support
+use kit/tui/launch
+use go:os
+use go:path/filepath
+use go:strings
+
+// The commands that run the terminal client: the server they attach to,
+// the environment they open, the options they prepare, and how they finish.
+
+fn target(name: Str, home: Str, url: Str, ssh: Str) servers::Target {
+  servers::Target{
+    name: name,
+    home: home,
+    url: url,
+    ssh: ssh,
+  }
+}
+
+fn same(left: servers::Target, right: servers::Target) Bool {
+  left.name == right.name and left.home == right.home and left.url == right.url and left.ssh == right.ssh
+}
+
+fn describe(target: servers::Target) Str {
+  "name {target.name}, home {target.home}, url {target.url}, ssh {target.ssh}"
+}
+
+fn attach_server(options: interactive::Options, server: Str) (interactive::Invocation, Str) {
+  let stderr = &mut bytes::Buffer{}
+  let invocation = interactive::attach_server(context::Background(), options, server, stderr)
+  (invocation, stderr.String())
+}
+
+// Opens the environment of invocation, closing it again, and returns its
+// exit code and stderr.
+fn opening(invocation: interactive::Invocation) (Int, Str) {
+  let stderr = &mut bytes::Buffer{}
+  match interactive::open_environment(context::Background(), invocation, stderr) {
+    ok(environment) => {
+      interactive::close(environment)
+      (0, stderr.String())
+    },
+    err(code) => (code, stderr.String()),
+  }
+}
+
+fn in_cwd(cwd: Str) interactive::Options {
+  mut options = interactive::defaults()
+  options.cwd = cwd
+  options
+}
+
+test fn attach_resolves_servers_and_picks_saved_ones() Void!Str {
+  let root = try support::temp_dir("kit-attach-")
+  defer os::RemoveAll(root)
+  let client = try support::home_in(root, "client")
+  let server_home = try support::home_in(root, "kit-dev")
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+  let store = try savedservers::NewStore(filepath::Join(client, "servers.json")) -> failure {
+    Result::err("{failure}")
+  }
+  try store.Add(
+    savedservers::Server{
+      Name: "dev",
+      Kind: savedservers::KindHome,
+      Home: server_home,
+    },
+  ) -> failure {
+    Result::err("{failure}")
+  }
+
+  let cases: [(Str, interactive::Options, servers::Target)] = [
+    ("dev", interactive::defaults(), target("dev", server_home, "", "")),
+    (server_home, interactive::defaults(), target("kit-dev", server_home, "", "")),
+    ("local", interactive::defaults(), servers::own_target()),
+    ("dev", in_cwd("/tmp"), target("dev", server_home, "", "")),
+    ("me@devbox", interactive::defaults(), target("me@devbox", "", "", "me@devbox")),
+    (
+      "ssh://me@devbox:2222",
+      interactive::defaults(),
+      target("ssh://me@devbox:2222", "", "", "ssh://me@devbox:2222"),
+    ),
+  ]
+  for case in cases {
+    let server, options, want = case
+    let invocation, stderr = attach_server(options, server)
+    try testing::assert(
+      invocation.kind == interactive::kind_interactive and same(invocation.options.server, want) and invocation.options.cwd == options.cwd,
+      "attach {server}: {invocation.kind}, {describe(invocation.options.server)}, cwd {invocation.options.cwd}; want {describe(want)}; stderr {stderr}",
+    )
+  }
+
+  mut temporary = interactive::defaults()
+  temporary.temporary = true
+  let picking, _ = attach_server(temporary, "")
+  let local = picking.servers.at(0).expect("this home's server")
+  let dev = picking.servers.at(1).expect("the saved server")
+  try testing::assert(
+    picking.kind == interactive::kind_servers and picking.servers.size() == 2 and local.name == "local" and local.status == "not running" and dev.name == "dev" and dev.status == "not running",
+    "attach without a server: {picking.kind}, {picking.servers.size()} servers",
+  )
+  let stderr = &mut bytes::Buffer{}
+  let picked = interactive::attach(context::Background(), picking, "dev", stderr)
+  try testing::assert(
+    picked.kind == interactive::kind_interactive and picked.options.temporary and same(picked.options.server, target("dev", server_home, "", "")) and picked.servers.size() == 0,
+    "picked: {picked.kind}, temporary {picked.options.temporary}, {describe(picked.options.server)}",
+  )
+
+  // A bare name must be saved, so a typo never connects anywhere.
+  let unknown, unknown_stderr = attach_server(interactive::defaults(), "nope")
+  testing::assert(
+    unknown.kind == interactive::kind_exit and unknown.exit_code == 2 and unknown_stderr == "kit: unknown server \"nope\"; list saved servers with `kit servers`, or attach over SSH with USER@HOST or ssh://HOST\n",
+    "attach nope: {unknown.kind} exit {unknown.exit_code}, stderr {unknown_stderr}",
+  )
+}
+
+test fn attach_without_saved_servers_explains_how_to_add_one() Void!Str {
+  let root = try support::temp_dir("kit-attach-")
+  defer os::RemoveAll(root)
+  let client = try support::home_in(root, "client")
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+  let invocation, stderr = attach_server(interactive::defaults(), "")
+  testing::assert(
+    invocation.kind == interactive::kind_exit and invocation.exit_code == 2 and stderr == "kit: no saved servers; add one with `kit servers add NAME LOCATION`\n",
+    "attach: {invocation.kind} exit {invocation.exit_code}, stderr {stderr}",
+  )
+}
+
+test fn attaching_to_a_stopped_server_never_starts_it() Void!Str {
+  let root = try support::temp_dir("kit-attach-")
+  defer os::RemoveAll(root)
+  let client = try support::home_in(root, "client")
+  let server_home = try support::home_in(root, "stopped")
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+  let invocation, _ = attach_server(interactive::defaults(), server_home)
+  let code, stderr = opening(invocation)
+  let want = "kit: server \"stopped\" is not running; start it with `KIT_HOME={server_home} kit server start`\n"
+  try testing::assert(code == 1 and stderr == want, "exit {code}, stderr {stderr}, want {want}")
+  let entries = try os::ReadDir(server_home) -> failure { Result::err("{failure}") }
+  testing::assert(
+    entries.size() == 0,
+    "the server home has {entries.size()} entries; want it untouched",
+  )
+}
+
+test fn a_view_of_this_homes_server_never_starts_it() Void!Str {
+  let root = try support::temp_dir("kit-attach-")
+  defer os::RemoveAll(root)
+  let home = try support::home_in(root, "client")
+  let restore = support::setenv("KIT_HOME", home)
+  defer restore()
+  mut options = interactive::defaults()
+  options.session_id = "session_1"
+  options.view.kind = launch::view_diff
+  for server in ["", "local"] {
+    // `kit --session session_1 --view diff`, then the same view through
+    // `kit attach local`.
+    let invocation = match server == "" {
+      true => interactive::interactive(options),
+      false => {
+        let attached, _ = attach_server(options, server)
+        attached
+      },
+    }
+    let code, stderr = opening(invocation)
+    let want = "kit: server \"local\" is not running; start it with `KIT_HOME={home} kit server start`\n"
+    try testing::assert(
+      code == 1 and stderr == want,
+      "server {server}: exit {code}, stderr {stderr}, want {want}",
+    )
+    try testing::assert(
+      os::Stat(filepath::Join(home, "run")).is_err(),
+      "server {server}: the home's run directory exists; a view started its server",
+    )
+  }
+  Result::ok(())
+}
+
+test fn url_servers_open_prepare_and_recover_from_revocation() Void!Str {
+  let root = try support::temp_dir("kit-attach-")
+  defer os::RemoveAll(root)
+  let server_home = try support::home_in(root, "server")
+  let client = try support::home_in(root, "client")
+  let server = try servertest::StartHome(server_home) -> failure { Result::err("start server: {failure}") }
+  defer server.Stop()
+  let restore = support::setenv("KIT_HOME", client)
+  defer restore()
+  let link = try support::pairing_link(server_home)
+  let server_url = link.slice(0, strings::Index(link, "/pair#")).or("")
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let added = servers::run(context::Background(), ["add", "vps", link], stdout, stderr)
+  try testing::assert(added == 0, "add: {stderr.String()}")
+
+  // The server shares this machine, so the shell directory applies, and it
+  // has no providers, so the client starts by logging it in; the logins run
+  // on the server.
+  let cwd = try support::home_in(root, "work")
+  let invocation, _ = attach_server(in_cwd(cwd), "vps")
+  let errs = &mut bytes::Buffer{}
+  let environment = match interactive::open_environment(context::Background(), invocation, errs) {
+    ok(opened) => opened,
+    err(code) => try Result::err("open environment: exit {code}, {errs.String()}"),
+  }
+  let prepared = interactive::prepare(context::Background(), environment, invocation, errs)
+  interactive::close(environment)
+  match prepared {
+    err(code) => try Result::err("prepare: exit {code}, {errs.String()}"),
+    ok(ready) => {
+      try testing::assert(
+        (not ready.options.authenticated) and ready.options.cwd == cwd and ready.options.server == "vps" and ready.options.login.is_some() and ready.options.browser_login.is_some() and ready.options.api_key_login.is_some() and ready.options.logout.is_some() and ready.options.pairing_urls.size() == 1 and ready.options.pairing_urls.at(0).or("") == server_url,
+        "prepared: authenticated {ready.options.authenticated}, cwd {ready.options.cwd}, server {ready.options.server}, pairing URLs {strings::Join(ready.options.pairing_urls, ", ")}",
+      )
+    },
+  }
+
+  // Once revoked, the server needs pairing; attaching through a new link
+  // pairs again and works.
+  let serving = support::setenv("KIT_HOME", server_home)
+  let ctx = context::Background()
+  let owner = try api::Connect(ctx, api::Home(server_home)) -> failure { Result::err("{failure}") }
+  let listed = try owner.Devices(ctx) -> failure { Result::err("{failure}") }
+  for device in listed {
+    let _ = owner.RevokeDevice(ctx, device.ID)
+  }
+  let _ = owner.Close()
+  serving()
+  let revoked, revoked_stderr = opening(invocation)
+  try testing::assert(
+    revoked == 1 and strings::Contains(
+      revoked_stderr,
+      "no longer accepts this device's token; get a new link with `kit server pair`",
+    ),
+    "attach revoked: exit {revoked}, stderr {revoked_stderr}",
+  )
+  let second_link = try support::pairing_link(server_home)
+  let repaired, repaired_stderr = attach_server(in_cwd(cwd), second_link)
+  try testing::assert(
+    repaired.kind == interactive::kind_interactive and repaired.options.server.name == "vps",
+    "attach link: {repaired.kind}, {describe(repaired.options.server)}, stderr {repaired_stderr}",
+  )
+  let reopened, reopened_stderr = opening(repaired)
+  testing::assert(reopened == 0, "attach after re-pairing: {reopened_stderr}")
+}
+
+test fn sessions_on_another_machine_start_in_server_paths() Void!Str {
+  let remote = api::ServerInfo{Home: "/home/me"}
+  let placed: [(Str, Str)] = [
+    ("", "/home/me"),
+    ("/srv/app", "/srv/app"),
+    ("~", "/home/me"),
+    ("~/src/app/.", "/home/me/src/app"),
+  ]
+  for case in placed {
+    let requested, want = case
+    match interactive::server_cwd(remote, "vps", requested) {
+      ok(got) => try testing::assert(got == want, "server_cwd({requested}) = {got}, want {want}"),
+      err(failure) => try Result::err("server_cwd({requested}): {failure.message}"),
+    }
+  }
+  let refused: [(Str, Str)] = [
+    ("src/app", "--cwd \"src/app\" must be an absolute path on server \"vps\", or start with ~/"),
+    ("~other/x", "--cwd \"~other/x\" must be an absolute path on server \"vps\", or start with ~/"),
+  ]
+  for case in refused {
+    let requested, want = case
+    match interactive::server_cwd(remote, "vps", requested) {
+      ok(got) => try Result::err("server_cwd({requested}) = {got}, want an error"),
+      err(failure) => {
+        try testing::assert(
+          failure.message == want and failure.code == 2,
+          "server_cwd({requested}) error {failure.message}, exit {failure.code}; want {want}",
+        )
+      },
+    }
+  }
+  match interactive::server_cwd(api::ServerInfo{}, "vps", "") {
+    ok(got) => try Result::err("unknown home: {got}"),
+    err(failure) => {
+      try testing::assert(
+        failure.message == "server \"vps\" did not report its home directory; pass --cwd with an absolute path on that machine",
+        "unknown home: {failure.message}",
+      )
+    },
+  }
+  let directory = try support::temp_dir("kit-cwd-")
+  defer os::RemoveAll(directory)
+  let same_machine = try interactive::server_cwd(api::ServerInfo{SameMachine: true}, "vps", directory) -> failure {
+    Result::err(failure.message)
+  }
+  testing::assert(same_machine == directory, "same machine: {same_machine}")
+}
+
+test fn local_locations_leave_git_presentation_to_session_status() Void!Str {
+  let directory = try support::temp_dir("kit-location-")
+  defer os::RemoveAll(directory)
+  let location = servers::local_location(directory)
+  testing::assert(location == directory, "location {location}, want {directory}")
+}
+
+test fn a_picked_session_opens_interactively() Void!Str {
+  let picked = interactive::open(interactive::pick_session(interactive::defaults()), "session_1")
+  testing::assert(
+    picked.kind == interactive::kind_interactive and picked.options.session_id == "session_1",
+    "picked: {picked.kind}, session {picked.options.session_id}",
+  )
+}
+
+fn prepared() interactive::Prepared {
+  interactive::Prepared{
+    options: launch::defaults(),
+    client: &mut api::Client{},
+    temporary_id: "",
+    target: servers::own_target(),
+  }
+}
+
+test fn finish_reports_the_terminal_clients_result() Void!Str {
+  let clean = &mut bytes::Buffer{}
+  let code = interactive::finish(context::Background(), prepared(), "", clean)
+  try testing::assert(code == 0 and clean.String() == "", "clean exit {code}, stderr {clean.String()}")
+  let failed = &mut bytes::Buffer{}
+  let failure = interactive::finish(context::Background(), prepared(), "terminal lost", failed)
+  try testing::assert(
+    failure == 1 and failed.String() == "kit: terminal UI: terminal lost\n",
+    "failure exit {failure}, stderr {failed.String()}",
+  )
+  let ctx, cancel = context::WithCancel(context::Background())
+  cancel()
+  let interrupted = interactive::finish(ctx, prepared(), "", &mut bytes::Buffer{})
+  testing::assert(interrupted == 130, "interrupted exit {interrupted}")
+}
+
+fn view_id() Str {
+  "view_" + strings::Repeat("0a", 16)
+}
+
+fn file_view() launch::View {
+  launch::View{
+    kind: launch::view_file,
+    path: "internal/x.go",
+    line: 40,
+    conversation: "",
+    annotation: Uint64::from(3),
+    id: view_id(),
+  }
+}
+
+test fn view_commands_attach_without_starting_a_server() Void!Str {
+  let home = "/tmp/kit-view-home"
+  let own = strings::Join(
+    interactive::view_command(
+      "/opt/kit/bin/kit",
+      home,
+      servers::own_target(),
+      "session_1",
+      file_view(),
+    ),
+    " ",
+  )
+  let tail = "--session session_1 --view file --path internal/x.go --line 40 --annotation 3 --view-id {view_id()}"
+  try testing::assert(
+    own == "/usr/bin/env KIT_HOME={home} /opt/kit/bin/kit {tail}",
+    "this home's server: {own}",
+  )
+  let cases: [(Str, servers::Target, Str)] = [
+    ("another home", target("dev", "/srv/dev", "", ""), "/srv/dev"),
+    ("a URL server", target("box", "", "https://box.example", ""), "https://box.example"),
+    ("a saved SSH server", target("devbox", "", "", "me@devbox"), "devbox"),
+    ("an SSH destination", target("me@devbox", "", "", "me@devbox"), "me@devbox"),
+  ]
+  for case in cases {
+    let name, server, argument = case
+    let got = strings::Join(
+      interactive::view_command("/opt/kit/bin/kit", home, server, "session_1", file_view()),
+      " ",
+    )
+    try testing::assert(
+      got == "/usr/bin/env KIT_HOME={home} /opt/kit/bin/kit attach {argument} {tail}",
+      "{name}: {got}",
+    )
+  }
+  mut subagent = launch::whole_session()
+  subagent.kind = launch::view_subagent
+  subagent.conversation = "conversation_1"
+  let shown = strings::Join(
+    interactive::view_command("/kit", home, servers::own_target(), "session_1", subagent),
+    " ",
+  )
+  testing::assert(
+    shown == "/usr/bin/env KIT_HOME={home} /kit --session session_1 --view subagent --conversation conversation_1",
+    "subagent: {shown}",
+  )
+}
+
+// A build bound to a channel ignores KIT_HOME (ADR 0047), so the view it
+// starts names the home in the variable it reads. Resolving a home reads
+// version.Channel, so this test owns it.
+test fn a_channel_builds_view_names_its_home_in_kit_dev_home() Void!Str {
+  let previous = version::Channel
+  version::Channel = "dev"
+  mut diff = launch::whole_session()
+  diff.kind = launch::view_diff
+  let got = strings::Join(
+    interactive::view_command("/kit", "/srv/dev", servers::own_target(), "session_1", diff),
+    " ",
+  )
+  version::Channel = previous
+  testing::assert(
+    got == "/usr/bin/env KIT_DEV_HOME=/srv/dev /kit --session session_1 --view diff",
+    "view command {got}",
+  )
+}
+
+test fn new_view_ids_are_distinct_and_valid() Void!Str {
+  let first = launch::new_view_id()
+  let second = launch::new_view_id()
+  testing::assert(
+    protocol::ValidViewID(first) and protocol::ValidViewID(second) and first != second,
+    "new view IDs {first}, {second}",
+  )
+}
+
+test fn relaunch_arguments_reopen_the_session_on_the_same_server() Void!Str {
+  let cases: [(Str, servers::Target, Str, Bool, Str)] = [
+    ("this home's server", servers::own_target(), "session_1", false, "--session session_1"),
+    (
+      "saved URL server",
+      target("devbox", "", "https://devbox.example", ""),
+      "session_1",
+      false,
+      "attach https://devbox.example --session session_1",
+    ),
+    (
+      "SSH server",
+      target("me@devbox", "", "", "me@devbox"),
+      "session_1",
+      false,
+      "attach me@devbox --session session_1",
+    ),
+    (
+      "saved SSH server",
+      target("work", "", "", "devbox"),
+      "session_1",
+      false,
+      "attach work --session session_1",
+    ),
+    (
+      "another home",
+      target("home", "/tmp/kit-home", "", ""),
+      "session_1",
+      false,
+      "attach /tmp/kit-home --session session_1",
+    ),
+    ("temporary session", servers::own_target(), "session_1", true, "--temp --cwd /src/kit"),
+    ("no session", servers::own_target(), "", false, ""),
+  ]
+  for case in cases {
+    let name, server, session, temporary, want = case
+    let got = strings::Join(
+      interactive::relaunch_arguments(server, session, temporary, "/src/kit"),
+      " ",
+    )
+    try testing::assert(got == want, "{name}: arguments {got}; want {want}")
+  }
+  Result::ok(())
+}
+
+test fn a_relaunch_records_the_request() Void!Str {
+  let relaunch = launch::no_relaunch()
+  try testing::assert(not relaunch.requested, "an unrequested relaunch was requested")
+  launch::request_relaunch(relaunch, "session_1", "/opt/homebrew/opt/kit/bin/kit", true)
+  testing::assert(
+    relaunch.requested and relaunch.session_id == "session_1" and relaunch.launcher == "/opt/homebrew/opt/kit/bin/kit" and relaunch.restart_server,
+    "request: {relaunch.requested} {relaunch.session_id} {relaunch.launcher} {relaunch.restart_server}",
+  )
+}

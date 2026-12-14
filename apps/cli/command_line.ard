@@ -10,17 +10,25 @@ use go:github.com/mattn/go-isatty as isatty
 use go:github.com/spf13/cobra
 use go:io
 use kit/command_line/auth
+use kit/command_line/expose
+use kit/command_line/interactive
+use kit/command_line/pair
+use kit/command_line/print
+use kit/command_line/server_update
+use kit/command_line/servers
+use kit/command_line/update
 use go:kit/ffi/cli
+use kit/tui/launch
 use go:os
 use go:path/filepath
 use go:strconv
 use go:strings
 
 // Kit's command line (ADR 0088): the Cobra command tree, built here, whose
-// commands run in Ard under command_line/ once ported and otherwise run Go
-// implementations in kit/ffi/cli. Cobra parses arguments and
-// flags and prints help and usage errors; `execute` maps the result to an
-// exit code.
+// commands run in Ard under command_line/, except `kit server`, the daemon
+// role, and `kit acp`, which still run Go in kit/ffi/cli. Cobra parses
+// arguments and flags and prints help and usage errors; `execute` maps the
+// result to an exit code.
 
 // The most bytes `kit print` reads as its prompt.
 let max_print_prompt_bytes = 131072
@@ -37,9 +45,9 @@ struct Expose {
 struct Runners {
   stdin: io::Reader,
   stdin_is_terminal: fn() Bool,
-  interactive: fn(context::Context, cli::InteractiveOptions, io::Writer, io::Writer) Int,
-  print: fn(context::Context, cli::PrintOptions, io::Writer, io::Writer) Int,
-  sessions: fn(context::Context, cli::InteractiveOptions, io::Writer, io::Writer) Int,
+  interactive: fn(context::Context, interactive::Options, io::Writer, io::Writer) Int,
+  print: fn(context::Context, print::Options, io::Writer, io::Writer) Int,
+  sessions: fn(context::Context, interactive::Options, io::Writer, io::Writer) Int,
   internal_server: fn(context::Context, [Str], io::Writer) Int,
   auth: fn(context::Context, [Str], io::Writer, io::Writer) Int,
   server: fn(context::Context, [Str], io::Writer, io::Writer) Int,
@@ -51,9 +59,9 @@ struct Runners {
   expose: fn(context::Context, Expose, io::Writer, io::Writer) Int,
   // Runs the terminal client for the named server, or picks one when the
   // name is empty.
-  attach: fn(context::Context, cli::InteractiveOptions, Str, io::Writer, io::Writer) Int,
-  update: fn(context::Context, cli::UpdateOptions, io::Writer, io::Writer) Int,
-  server_update: fn(context::Context, cli::ServerUpdateOptions, io::Writer, io::Writer) Int,
+  attach: fn(context::Context, interactive::Options, Str, io::Writer, io::Writer) Int,
+  update: fn(context::Context, update::Options, io::Writer, io::Writer) Int,
+  server_update: fn(context::Context, server_update::Options, io::Writer, io::Writer) Int,
   acp: fn(context::Context, cli::ACPOptions, io::Reader, io::Writer, io::Writer) Int,
 }
 
@@ -162,7 +170,7 @@ fn tree(runners: Runners) &mut cobra::Command {
 }
 
 private fn root_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
-  let options = &mut cli::InteractiveOptions{}
+  let options = &mut interactive::defaults()
   let root = &mut cobra::Command{
     Use: "kit",
     Short: "A native terminal coding agent",
@@ -173,7 +181,7 @@ private fn root_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
   }
   root.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
     try usage_of(validate_interactive(options.*, false))
-    try usage_of(validate_view(options.View, options.*))
+    try usage_of(validate_view(options.view, options.*))
     finish(
       exit,
       (runners.interactive)(
@@ -187,11 +195,11 @@ private fn root_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
   root.PersistentPreRunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
     let name = match {
       unsafe::is_nil(command.Parent()) => "",
-      options.SessionID != "" => "session",
-      options.Temporary => "temp",
-      options.Model != "" => "model",
-      options.Thinking != "" => "thinking",
-      options.CWD != "" => "cwd",
+      options.session_id != "" => "session",
+      options.temporary => "temp",
+      options.model != "" => "model",
+      options.thinking != "" => "thinking",
+      options.cwd != "" => "cwd",
       _ => "",
     }
     match name == "" {
@@ -231,23 +239,20 @@ private fn usage_of(message: Str) Void!Error {
   }
 }
 
-private fn bind_interactive_flags(
-  command: &mut cobra::Command,
-  options: &mut cli::InteractiveOptions,
-) {
+private fn bind_interactive_flags(command: &mut cobra::Command, options: &mut interactive::Options) {
   let flags = command.Flags()
   flags.StringVarP(
-    &mut options.SessionID,
+    &mut options.session_id,
     "session",
     "s",
     "",
     "open a long or unambiguous short session ID",
   )
-  flags.BoolVar(&mut options.Temporary, "temp", false, "use a temporary session discarded on exit")
-  flags.StringVar(&mut options.Model, "model", "", "override the startup provider/model")
-  flags.StringVar(&mut options.Thinking, "thinking", "", "override the startup reasoning level")
+  flags.BoolVar(&mut options.temporary, "temp", false, "use a temporary session discarded on exit")
+  flags.StringVar(&mut options.model, "model", "", "override the startup provider/model")
+  flags.StringVar(&mut options.thinking, "thinking", "", "override the startup reasoning level")
   flags.StringVar(
-    &mut options.CWD,
+    &mut options.cwd,
     "cwd",
     "",
     "working directory used for session lookup or creation",
@@ -255,36 +260,36 @@ private fn bind_interactive_flags(
 }
 
 // Adds the flags that select one workspace view.
-private fn bind_view_flags(command: &mut cobra::Command, options: &mut cli::InteractiveOptions) {
+private fn bind_view_flags(command: &mut cobra::Command, options: &mut interactive::Options) {
   let flags = command.Flags()
   flags.StringVar(
-    &mut options.View.Kind,
+    &mut options.view.kind,
     "view",
     "",
     "show only one view of the session: diff, file, host-file, subagent, or scratchpad",
   )
   flags.StringVar(
-    &mut options.View.Path,
+    &mut options.view.path,
     "path",
     "",
     "with --view file or host-file, the file to show",
   )
-  flags.IntVar(&mut options.View.Line, "line", 0, "with --view file or host-file, the line to show")
+  flags.IntVar(&mut options.view.line, "line", 0, "with --view file or host-file, the line to show")
   flags.StringVar(
-    &mut options.View.Conversation,
+    &mut options.view.conversation,
     "conversation",
     "",
     "with --view subagent, the conversation to show",
   )
   flags.Uint64Var(
-    &mut options.View.Annotation,
+    &mut options.view.annotation,
     "annotation",
     Uint64::from(0),
     "with --view diff, file, or host-file, the annotation to reveal",
   )
   // The client that opens a view passes its identifier; people don't.
   flags.StringVar(
-    &mut options.View.ID,
+    &mut options.view.id,
     "view-id",
     "",
     "with --view, the identifier to watch for reveals from the client that opened it",
@@ -294,59 +299,59 @@ private fn bind_view_flags(command: &mut cobra::Command, options: &mut cli::Inte
 
 // What's wrong with the flags of a command that runs the terminal client,
 // or "". creating is `kit new`.
-fn validate_interactive(options: cli::InteractiveOptions, creating: Bool) Str {
+fn validate_interactive(options: interactive::Options, creating: Bool) Str {
   match {
-    options.SessionID != "" and options.Temporary => "--session and --temp are mutually exclusive",
-    options.SessionID != "" and options.CWD != "" => "--cwd cannot be combined with --session",
-    options.SessionID != "" and (options.Model != "" or options.Thinking != "") => {
+    options.session_id != "" and options.temporary => "--session and --temp are mutually exclusive",
+    options.session_id != "" and options.cwd != "" => "--cwd cannot be combined with --session",
+    options.session_id != "" and (options.model != "" or options.thinking != "") => {
       "--model and --thinking cannot be combined with --session"
     },
-    options.Model != "" and not valid_model_selector(options.Model) => "--model expects PROVIDER/MODEL",
-    creating and options.SessionID != "" => "kit new cannot be combined with --session",
-    creating and options.Temporary => "kit new cannot be combined with --temp",
+    options.model != "" and not valid_model_selector(options.model) => "--model expects PROVIDER/MODEL",
+    creating and options.session_id != "" => "kit new cannot be combined with --session",
+    creating and options.temporary => "kit new cannot be combined with --temp",
     _ => "",
   }
 }
 
 // What's wrong with the flags of a single-view client, or "".
-fn validate_view(view: cli::View, options: cli::InteractiveOptions) Str {
-  let files = view.Kind == cli::ViewFile or view.Kind == cli::ViewHostFile
+fn validate_view(view: launch::View, options: interactive::Options) Str {
+  let files = view.kind == launch::view_file or view.kind == launch::view_host_file
   let kinds = [
-    cli::ViewDiff,
-    cli::ViewFile,
-    cli::ViewHostFile,
-    cli::ViewSubagent,
-    cli::ViewScratchpad,
+    launch::view_diff,
+    launch::view_file,
+    launch::view_host_file,
+    launch::view_subagent,
+    launch::view_scratchpad,
   ]
   mut known = false
   for kind in kinds {
-    if kind == view.Kind {
+    if kind == view.kind {
       known = true
     }
   }
   match {
-    view.Kind == "" and view.Path != "" => "--path requires --view",
-    view.Kind == "" and view.Line != 0 => "--line requires --view",
-    view.Kind == "" and view.Conversation != "" => "--conversation requires --view",
-    view.Kind == "" and view.Annotation != Uint64::from(0) => "--annotation requires --view",
-    view.Kind == "" and view.ID != "" => "--view-id requires --view",
-    view.Kind == "" => "",
+    view.kind == "" and view.path != "" => "--path requires --view",
+    view.kind == "" and view.line != 0 => "--line requires --view",
+    view.kind == "" and view.conversation != "" => "--conversation requires --view",
+    view.kind == "" and view.annotation != Uint64::from(0) => "--annotation requires --view",
+    view.kind == "" and view.id != "" => "--view-id requires --view",
+    view.kind == "" => "",
     not known => "--view must be diff, file, host-file, subagent, or scratchpad",
-    options.SessionID == "" => "--view requires --session",
-    files and view.Path == "" => "--view {view.Kind} requires --path",
-    view.Path != "" and not files => "--path is only valid with --view file or host-file",
-    view.Line != 0 and not files => "--line is only valid with --view file or host-file",
-    view.Line < 0 => "--line must not be negative",
-    view.Kind == cli::ViewSubagent and view.Conversation == "" => {
+    options.session_id == "" => "--view requires --session",
+    files and view.path == "" => "--view {view.kind} requires --path",
+    view.path != "" and not files => "--path is only valid with --view file or host-file",
+    view.line != 0 and not files => "--line is only valid with --view file or host-file",
+    view.line < 0 => "--line must not be negative",
+    view.kind == launch::view_subagent and view.conversation == "" => {
       "--view subagent requires --conversation"
     },
-    view.Kind != cli::ViewSubagent and view.Conversation != "" => {
+    view.kind != launch::view_subagent and view.conversation != "" => {
       "--conversation is only valid with --view subagent"
     },
-    view.Annotation != Uint64::from(0) and view.Kind != cli::ViewDiff and (not files) => {
+    view.annotation != Uint64::from(0) and view.kind != launch::view_diff and (not files) => {
       "--annotation is only valid with --view diff, file, or host-file"
     },
-    view.ID != "" and not protocol::ValidViewID(view.ID) => {
+    view.id != "" and not protocol::ValidViewID(view.id) => {
       "--view-id must be view_ and 32 lowercase hex digits"
     },
     _ => "",
@@ -360,7 +365,7 @@ private fn valid_model_selector(selector: Str) Bool {
 }
 
 private fn new_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
-  let options = &mut cli::InteractiveOptions{}
+  let options = &mut interactive::defaults()
   let command = &mut cobra::Command{
     Use: "new",
     Short: "Create a persisted session and launch the TUI",
@@ -374,7 +379,7 @@ private fn new_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
         finish(exit, 1)
       },
       ok(session_id) => {
-        options.NewSessionID = session_id
+        options.new_session_id = session_id
         finish(
           exit,
           (runners.interactive)(
@@ -388,10 +393,10 @@ private fn new_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
     }
   }
   let flags = command.Flags()
-  flags.StringVar(&mut options.Name, "name", "", "initial session name")
-  flags.StringVar(&mut options.Model, "model", "", "startup provider/model")
-  flags.StringVar(&mut options.Thinking, "thinking", "", "startup reasoning level")
-  flags.StringVar(&mut options.CWD, "cwd", "", "working directory for the new session")
+  flags.StringVar(&mut options.name, "name", "", "initial session name")
+  flags.StringVar(&mut options.model, "model", "", "startup provider/model")
+  flags.StringVar(&mut options.thinking, "thinking", "", "startup reasoning level")
+  flags.StringVar(&mut options.cwd, "cwd", "", "working directory for the new session")
   command
 }
 
@@ -407,7 +412,7 @@ private fn sessions_command(runners: Runners, exit: &mut Exit) &mut cobra::Comma
       exit,
       (runners.sessions)(
         command.Context(),
-        cli::InteractiveOptions{},
+        interactive::defaults(),
         command.OutOrStdout(),
         command.ErrOrStderr(),
       ),
@@ -417,7 +422,7 @@ private fn sessions_command(runners: Runners, exit: &mut Exit) &mut cobra::Comma
 }
 
 private fn print_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
-  let options = &mut cli::PrintOptions{}
+  let options = &mut print::defaults()
   let command = &mut cobra::Command{
     Use: "print [--] PROMPT...",
     Short: "Run one headless turn",
@@ -444,15 +449,15 @@ private fn print_command(runners: Runners, exit: &mut Exit) &mut cobra::Command 
       true => "\n",
       false => "",
     }
-    options.Prompt = stdin.text + separator + positional
+    options.prompt = stdin.text + separator + positional
     try usage_of(
       match {
-        options.Prompt.size() > max_print_prompt_bytes => "print input exceeds 128 KiB",
-        strings::TrimSpace(options.Prompt) == "" => "print requires a prompt from arguments or stdin",
+        options.prompt.size() > max_print_prompt_bytes => "print input exceeds 128 KiB",
+        strings::TrimSpace(options.prompt) == "" => "print requires a prompt from arguments or stdin",
         _ => "",
       },
     )
-    let prompt = protocol::PromptInput{Text: options.Prompt}
+    let prompt = protocol::PromptInput{Text: options.prompt}
     try prompt.Validate() -> failure { usage("invalid print prompt: {failure}") }
     finish(
       exit,
@@ -461,28 +466,28 @@ private fn print_command(runners: Runners, exit: &mut Exit) &mut cobra::Command 
   }
   let flags = command.Flags()
   flags.StringVarP(
-    &mut options.SessionID,
+    &mut options.session_id,
     "session",
     "s",
     "",
     "continue a long or unambiguous short session ID",
   )
   flags.BoolVar(
-    &mut options.NewSession,
+    &mut options.new_session,
     "new",
     false,
     "create a persisted session instead of resuming",
   )
-  flags.BoolVar(&mut options.Temporary, "temp", false, "use a temporary session discarded on exit")
-  flags.StringVar(&mut options.Model, "model", "", "provider/model to use")
-  flags.StringVar(&mut options.ThinkingLevel, "thinking", "", "reasoning level to use")
+  flags.BoolVar(&mut options.temporary, "temp", false, "use a temporary session discarded on exit")
+  flags.StringVar(&mut options.model, "model", "", "provider/model to use")
+  flags.StringVar(&mut options.thinking_level, "thinking", "", "reasoning level to use")
   flags.StringVar(
-    &mut options.CWD,
+    &mut options.cwd,
     "cwd",
     "",
     "working directory used for session lookup or creation",
   )
-  flags.StringVar(&mut options.Name, "name", "", "initial name when --new creates a session")
+  flags.StringVar(&mut options.name, "name", "", "initial name when --new creates a session")
   command
 }
 
@@ -503,21 +508,21 @@ private fn read_piped(stdin: io::Reader) Piped!Error {
 }
 
 // What's wrong with `kit print`'s flags, or "".
-fn validate_print(options: cli::PrintOptions) Str {
+fn validate_print(options: print::Options) Str {
   mut selections = 0
-  for selected in [options.SessionID != "", options.NewSession, options.Temporary] {
+  for selected in [options.session_id != "", options.new_session, options.temporary] {
     if selected {
       selections = selections + 1
     }
   }
   match {
     selections > 1 => "--session, --new, and --temp are mutually exclusive",
-    options.SessionID != "" and options.CWD != "" => "--cwd cannot be combined with --session",
-    options.Name != "" and not options.NewSession => "--name requires --new",
-    options.SessionID != "" and (options.Model != "" or options.ThinkingLevel != "") => {
+    options.session_id != "" and options.cwd != "" => "--cwd cannot be combined with --session",
+    options.name != "" and not options.new_session => "--name requires --new",
+    options.session_id != "" and (options.model != "" or options.thinking_level != "") => {
       "--model and --thinking cannot be combined with --session"
     },
-    options.Model != "" and not valid_model_selector(options.Model) => "--model expects PROVIDER/MODEL",
+    options.model != "" and not valid_model_selector(options.model) => "--model expects PROVIDER/MODEL",
     _ => "",
   }
 }
@@ -837,7 +842,12 @@ private fn server_command(runners: Runners, exit: &mut Exit) &mut cobra::Command
 }
 
 private fn server_update_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
-  let options = &mut cli::ServerUpdateOptions{}
+  let options = &mut server_update::Options{
+    check: false,
+    beta: false,
+    protocol: 0,
+    json: false,
+  }
   let command = &mut cobra::Command{
     Use: "update",
     Short: "Install a Kit Server update in this Kit home",
@@ -851,7 +861,7 @@ private fn server_update_command(runners: Runners, exit: &mut Exit) &mut cobra::
   }
   command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
     try usage_of(
-      match command.Flags().Changed("protocol") and options.Protocol < 1 {
+      match command.Flags().Changed("protocol") and options.protocol < 1 {
         true => "--protocol takes a session protocol",
         false => "",
       },
@@ -867,16 +877,16 @@ private fn server_update_command(runners: Runners, exit: &mut Exit) &mut cobra::
     )
   }
   let flags = command.Flags()
-  flags.BoolVar(&mut options.Check, "check", false, "report an update without installing it")
-  flags.BoolVar(&mut options.Beta, "beta", false, "also take release candidates")
+  flags.BoolVar(&mut options.check, "check", false, "report an update without installing it")
+  flags.BoolVar(&mut options.beta, "beta", false, "also take release candidates")
   flags.IntVar(
-    &mut options.Protocol,
+    &mut options.protocol,
     "protocol",
     0,
     "offer nothing unless this home's next Kit Server speaks this session protocol",
   )
   flags.BoolVar(
-    &mut options.JSON,
+    &mut options.json,
     "json",
     false,
     "print one JSON object per line for programs: progress, then the outcome",
@@ -1023,7 +1033,7 @@ private fn pair_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
 }
 
 private fn attach_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
-  let options = &mut cli::InteractiveOptions{}
+  let options = &mut interactive::defaults()
   let command = &mut cobra::Command{
     Use: "attach [SERVER]",
     Short: "Launch the TUI for another Kit server",
@@ -1038,7 +1048,7 @@ private fn attach_command(runners: Runners, exit: &mut Exit) &mut cobra::Command
   }
   command.RunE = fn(command: &mut cobra::Command, arguments: [Str]) Void!Error {
     try usage_of(validate_interactive(options.*, false))
-    try usage_of(validate_view(options.View, options.*))
+    try usage_of(validate_view(options.view, options.*))
     let server = arguments.at(0).or("")
     finish(
       exit,
@@ -1090,7 +1100,7 @@ private fn help_command(root: &mut cobra::Command) &mut cobra::Command {
 }
 
 private fn update_command(runners: Runners, exit: &mut Exit) &mut cobra::Command {
-  let options = &mut cli::UpdateOptions{}
+  let options = &mut update::Options{yes: false}
   let command = &mut cobra::Command{
     Use: "update",
     Short: "Update Kit to the newest release",
@@ -1111,7 +1121,7 @@ private fn update_command(runners: Runners, exit: &mut Exit) &mut cobra::Command
     )
   }
   command.Flags().BoolVarP(
-    &mut options.Yes,
+    &mut options.yes,
     "yes",
     "y",
     false,
@@ -1164,13 +1174,12 @@ private fn internal_server_command(runners: Runners, exit: &mut Exit) &mut cobra
   command
 }
 
-// The commands as `kit` runs them: each runs its Go implementation, reading
-// this process's stdin. Interactive commands are left to `interactive`,
+// The commands as `kit` runs them, reading this process's stdin. Interactive commands are left to `interactive`,
 // `sessions`, and `attach`.
 fn default_runners(
-  interactive: fn(context::Context, cli::InteractiveOptions, io::Writer, io::Writer) Int,
-  sessions: fn(context::Context, cli::InteractiveOptions, io::Writer, io::Writer) Int,
-  attach: fn(context::Context, cli::InteractiveOptions, Str, io::Writer, io::Writer) Int,
+  interactive: fn(context::Context, interactive::Options, io::Writer, io::Writer) Int,
+  sessions: fn(context::Context, interactive::Options, io::Writer, io::Writer) Int,
+  attach: fn(context::Context, interactive::Options, Str, io::Writer, io::Writer) Int,
 ) Runners {
   Runners{
     stdin: os::Stdin,
@@ -1178,9 +1187,7 @@ fn default_runners(
       isatty::IsTerminal(os::Stdin.Fd())
     },
     interactive: interactive,
-    print: fn(ctx: context::Context, options: cli::PrintOptions, stdout: io::Writer, stderr: io::Writer) Int {
-      cli::RunPrint(ctx, options, stdout, stderr)
-    },
+    print: print::run,
     sessions: sessions,
     internal_server: fn(ctx: context::Context, args: [Str], stderr: io::Writer) Int {
       cli::RunInternalServer(ctx, args, stderr)
@@ -1189,25 +1196,15 @@ fn default_runners(
     server: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
       cli::RunServer(ctx, args, stdout, stderr)
     },
-    servers: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
-      cli::RunServers(ctx, args, stdout, stderr)
-    },
-    pair: fn(ctx: context::Context, server: Str, urls: [Str], stdout: io::Writer, stderr: io::Writer) Int {
-      cli::RunPair(ctx, server, urls, stdout, stderr)
-    },
-    devices: fn(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) Int {
-      cli::RunDevices(ctx, args, stdout, stderr)
-    },
-    expose: fn(ctx: context::Context, expose: Expose, stdout: io::Writer, stderr: io::Writer) Int {
-      cli::RunExpose(ctx, expose.https_port, expose.force, expose.off, stdout, stderr)
+    servers: servers::run,
+    pair: pair::run,
+    devices: pair::devices,
+    expose: fn(ctx: context::Context, asked: Expose, stdout: io::Writer, stderr: io::Writer) Int {
+      expose::run(ctx, asked.https_port, asked.force, asked.off, stdout, stderr)
     },
     attach: attach,
-    update: fn(ctx: context::Context, options: cli::UpdateOptions, stdout: io::Writer, stderr: io::Writer) Int {
-      cli::RunUpdate(ctx, options, stdout, stderr)
-    },
-    server_update: fn(ctx: context::Context, options: cli::ServerUpdateOptions, stdout: io::Writer, stderr: io::Writer) Int {
-      cli::RunServerUpdate(ctx, options, stdout, stderr)
-    },
+    update: update::run,
+    server_update: server_update::run,
     acp: fn(
       ctx: context::Context,
       options: cli::ACPOptions,
@@ -1222,41 +1219,41 @@ fn default_runners(
 
 // The invocation a command line asks for.
 struct Parsed {
-  invocation: cli::Invocation,
+  invocation: interactive::Invocation,
 }
 
 // Runs Kit's command line. Help, usage errors, and headless commands (print,
 // auth, server, version, and the rest) run here and report their exit code;
 // the interactive commands are returned for the entry point to run.
-fn parse(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) cli::Invocation {
+fn parse(ctx: context::Context, args: [Str], stdout: io::Writer, stderr: io::Writer) interactive::Invocation {
   match cli::ForwardToInstalledKit(ctx, stderr) {
-    false => cli::Exited(1),
+    false => interactive::exited(1),
     true => {
       cli::ReportIgnoredHome(args, stderr)
-      let parsed = &mut Parsed{invocation: cli::Exited(0)}
+      let parsed = &mut Parsed{invocation: interactive::exited(0)}
       let runners = default_runners(
-        fn(ctx: context::Context, options: cli::InteractiveOptions, stdout: io::Writer, stderr: io::Writer) Int {
-          parsed.invocation = cli::Interactive(options)
+        fn(ctx: context::Context, options: interactive::Options, stdout: io::Writer, stderr: io::Writer) Int {
+          parsed.invocation = interactive::interactive(options)
           0
         },
-        fn(ctx: context::Context, options: cli::InteractiveOptions, stdout: io::Writer, stderr: io::Writer) Int {
-          parsed.invocation = cli::PickSession(options)
+        fn(ctx: context::Context, options: interactive::Options, stdout: io::Writer, stderr: io::Writer) Int {
+          parsed.invocation = interactive::pick_session(options)
           0
         },
         fn(
           ctx: context::Context,
-          options: cli::InteractiveOptions,
+          options: interactive::Options,
           server: Str,
           stdout: io::Writer,
           stderr: io::Writer,
         ) Int {
-          parsed.invocation = cli::AttachServer(ctx, options, server, stderr)
-          parsed.invocation.ExitCode
+          parsed.invocation = interactive::attach_server(ctx, options, server, stderr)
+          parsed.invocation.exit_code
         },
       )
       let code = execute(ctx, args, stdout, stderr, runners)
-      match code != 0 or parsed.invocation.Kind == cli::InvocationExit {
-        true => cli::Exited(code),
+      match code != 0 or parsed.invocation.kind == interactive::kind_exit {
+        true => interactive::exited(code),
         false => parsed.invocation,
       }
     },

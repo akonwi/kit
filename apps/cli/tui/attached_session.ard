@@ -12,7 +12,6 @@ use go:fmt
 use go:github.com/akonwi/kit/internal/identifier
 use kit/cancellation
 use go:kit/ffi/attachmentbridge
-use go:kit/ffi/cli
 use go:kit/ffi/sessionbridge
 use kit/tui/annotations
 use kit/tui/attachments
@@ -25,6 +24,7 @@ use kit/tui/footer_layout
 use kit/tui/format
 use kit/tui/host_file
 use kit/tui/image_preview
+use kit/tui/launch
 use kit/tui/mermaid/canvas
 use kit/tui/prompt_command
 use kit/tui/session_mentions
@@ -77,7 +77,7 @@ struct Host {
 }
 
 struct Controller {
-  options: cli::TUIOptions,
+  options: launch::Options,
   host: Host,
   // Identifies this attachment for keyed retained presentation.
   scope_id: Int,
@@ -300,7 +300,7 @@ private fn empty_usage() protocol::SessionUsage {
   }
 }
 
-private fn controller(options: cli::TUIOptions, host: Host, scope_id: Int, location: Str) &mut Controller {
+private fn controller(options: launch::Options, host: Host, scope_id: Int, location: Str) &mut Controller {
   &mut Controller{
     options: options,
     host: host,
@@ -384,7 +384,7 @@ private fn controller(options: cli::TUIOptions, host: Host, scope_id: Int, locat
     incompatible: "",
     files: file_index::source(),
     workspace_id: "",
-    mentionable: session_mentions::source(options.ServerHome),
+    mentionable: session_mentions::source(options.server_home),
     mentionable_load: Maybe::new<cancellation::Cancellation>(),
     subagents: subagents::roster(),
     subagents_loading: false,
@@ -398,14 +398,14 @@ private fn controller(options: cli::TUIOptions, host: Host, scope_id: Int, locat
 
 // detached is the inert attachment shown before bootstrap completes. It owns
 // no session and ignores every operation.
-fn detached(options: cli::TUIOptions, host: Host) &mut Controller {
-  controller(options, host, 0, options.Location)
+fn detached(options: launch::Options, host: Host) &mut Controller {
+  controller(options, host, 0, options.location)
 }
 
 // attach adopts an attached session under a new cancellation scope derived
 // from `parent`. Call `start` once the Controller is installed.
 fn attach(
-  options: cli::TUIOptions,
+  options: launch::Options,
   host: Host,
   scope_id: Int,
   parent: cancellation::Cancellation,
@@ -982,7 +982,7 @@ impl Controller {
       },
       false => footer_layout::vcs_location(self.location, self.no_vcs().Status),
     }
-    footer_layout::with_server(location, self.options.Server)
+    footer_layout::with_server(location, self.options.server)
   }
 
   private fn no_vcs() protocol::SessionVCSStatus {
@@ -1630,7 +1630,7 @@ impl Controller {
     match self.lifetime {
       lifetime => {
         let ctx = lifetime.context
-        let resolve = self.options.ResolveLocation
+        let resolve = self.options.resolve_location
         let dispatch = self.host.dispatch
         async::start(fn() {
           let location = resolve(ctx, cwd)
@@ -2865,8 +2865,8 @@ impl Controller {
           match self.lifetime {
             lifetime => {
               let attempt = cancellation::with_timeout(lifetime.context, 8000)
-              let client = self.options.Client
-              let resolve_location = self.options.ResolveLocation
+              let client = self.options.client
+              let resolve_location = self.options.resolve_location
               let dispatch = self.host.dispatch
               let input = protocol::CreateSessionInput{
                 CWD: info.CWD,
@@ -2943,8 +2943,8 @@ impl Controller {
           }
           let input = request.*
           let attempt = cancellation::with_timeout(lifetime.context, 30000)
-          let client = self.options.Client
-          let resolve_location = self.options.ResolveLocation
+          let client = self.options.client
+          let resolve_location = self.options.resolve_location
           let dispatch = self.host.dispatch
           self.new_session_pending = true
           async::start(fn() {
@@ -3000,7 +3000,7 @@ impl Controller {
                 session => {
                   let previous = info.CWD
                   let ctx = lifetime.context
-                  let resolve_location = self.options.ResolveLocation
+                  let resolve_location = self.options.resolve_location
                   let dispatch = self.host.dispatch
                   async::start(fn() {
                     let result = session.ChangeCWD(ctx, path)
@@ -3190,7 +3190,7 @@ impl Controller {
           self.mentionable = session_mentions::begin(self.mentionable)
           let generation = self.mentionable.generation
           let attached = self.session_id()
-          let client = self.options.Client
+          let client = self.options.client
           let dispatch = self.host.dispatch
           async::start(fn() {
             let result = client.ListSessions(load.context, api::ListSessionsOptions{CWD: ""})
@@ -4324,7 +4324,7 @@ private fn test_host(effects: &mut Effects) Host {
 }
 
 private fn active_controller(effects: &mut Effects) &mut Controller {
-  let result = controller(cli::TUIOptions{}, test_host(effects), 1, "")
+  let result = controller(launch::defaults(), test_host(effects), 1, "")
   result.active = true
   result
 }
@@ -4335,7 +4335,7 @@ test fn a_detached_controller_ignores_session_operations() Void!Str {
     drafts: [],
     alerts: [],
   }
-  let subject = detached(cli::TUIOptions{}, test_host(effects))
+  let subject = detached(launch::defaults(), test_host(effects))
   subject.submit("hello")
   subject.reload()
   subject.create_sibling()
@@ -4674,7 +4674,7 @@ private fn run_queue(queue: &mut Queue) {
 
 test fn dialog_records_apply_through_the_host_and_only_while_attached() Void!Str {
   let queue = &mut Queue{actions: []}
-  let subject = controller(cli::TUIOptions{}, queued_host(queue), 1, "")
+  let subject = controller(launch::defaults(), queued_host(queue), 1, "")
   subject.active = true
   subject.apply_snapshot(
     protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1", Name: "Before"}},
@@ -4727,7 +4727,7 @@ test fn scratchpad_editor_reports_apply_through_the_host_and_only_while_attached
     },
     alert: fn(title: Str, message: Str) {},
   }
-  let subject = controller(cli::TUIOptions{}, host, 1, "")
+  let subject = controller(launch::defaults(), host, 1, "")
   subject.active = true
   subject.scratchpad_failure = "load failed"
 
@@ -5707,7 +5707,7 @@ test fn a_failed_first_message_is_presented_like_a_failed_prompt() Void!Str {
     },
     alert: fn(title: Str, message: Str) {},
   }
-  let subject = controller(cli::TUIOptions{}, host, 1, "")
+  let subject = controller(launch::defaults(), host, 1, "")
   subject.active = true
   subject.present_failed_first_message(
     bootstrap::FailedFirstMessage{text: "explore the other approach", reason: "session is unavailable"},
@@ -6754,7 +6754,9 @@ test fn the_footer_location_names_an_attached_server() Void!Str {
     drafts: [],
     alerts: [],
   }
-  let subject = controller(cli::TUIOptions{Server: "vps"}, test_host(effects), 1, "~/repo")
+  mut served = launch::defaults()
+  served.server = "vps"
+  let subject = controller(served, test_host(effects), 1, "~/repo")
   subject.active = true
   subject.apply_snapshot(
     protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1", CWD: "/repo"}},

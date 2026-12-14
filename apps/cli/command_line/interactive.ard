@@ -1,0 +1,813 @@
+use go:api
+use go:context
+use go:errors
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/identifier
+use go:github.com/akonwi/kit/internal/savedservers
+use go:github.com/akonwi/kit/internal/selfupdate
+use go:github.com/akonwi/kit/internal/settings
+use go:github.com/akonwi/kit/internal/theme as kittheme
+use go:io
+use kit/command_line/pair
+use kit/command_line/servers
+use kit/command_line/update
+use kit/command_line/workdir
+use go:kit/ffi/cli
+use kit/tui/launch
+use go:os
+use go:path
+use go:strconv
+use go:strings
+use go:syscall
+use go:time
+
+// The commands that run the terminal client: what they ask for, the server
+// and settings they open, the client options they prepare, and how a
+// client's end is finished, including a relaunch after an update.
+
+// The flags of the commands that run the terminal client, and the server
+// and view they attach to.
+struct Options {
+  session_id: Str,
+  new_session_id: Str,
+  temporary: Bool,
+  cwd: Str,
+  name: Str,
+  model: Str,
+  thinking: Str,
+  // The server to attach to; this home's own by default.
+  server: servers::Target,
+  // The one workspace view to show, or the whole session.
+  view: launch::View,
+}
+
+// No flags: the whole session on this home's server.
+fn defaults() Options {
+  Options{
+    session_id: "",
+    new_session_id: "",
+    temporary: false,
+    cwd: "",
+    name: "",
+    model: "",
+    thinking: "",
+    server: servers::own_target(),
+    view: launch::whole_session(),
+  }
+}
+
+// A command that already ran, or failed to parse; the process exits with
+// the invocation's exit code.
+let kind_exit = "exit"
+
+// Runs the terminal client.
+let kind_interactive = "interactive"
+
+// Picks a saved session, then runs the terminal client attached to it.
+let kind_sessions = "sessions"
+
+// Picks a saved server, then runs the terminal client attached to it.
+let kind_servers = "servers"
+
+// A parsed command line. Headless commands run while the command line
+// parses it; interactive ones are left to the entry point.
+struct Invocation {
+  kind: Str,
+  exit_code: Int,
+  options: Options,
+  // The servers a servers invocation picks from.
+  servers: [servers::Choice],
+}
+
+// Runs the terminal client with options.
+fn interactive(options: Options) Invocation {
+  Invocation{
+    kind: kind_interactive,
+    exit_code: 0,
+    options: options,
+    servers: [],
+  }
+}
+
+// Picks a saved session, then runs the terminal client attached to it with
+// options.
+fn pick_session(options: Options) Invocation {
+  Invocation{
+    kind: kind_sessions,
+    exit_code: 0,
+    options: options,
+    servers: [],
+  }
+}
+
+// Already ran, or failed to, with code.
+fn exited(code: Int) Invocation {
+  Invocation{
+    kind: kind_exit,
+    exit_code: code,
+    options: defaults(),
+    servers: [],
+  }
+}
+
+private fn write(writer: io::Writer, text: Str) {
+  let _ = io::WriteString(writer, text)
+}
+
+// Reports failure and exits with its code.
+private fn refused(stderr: io::Writer, failure: servers::Failure) Invocation {
+  write(stderr, "kit: {failure.message}\n")
+  exited(failure.code)
+}
+
+// `kit attach SERVER` with options: the terminal client for the server
+// named server, or, when server is empty, a pick of the saved servers. A
+// server that can't be resolved, or no saved servers to pick from, is
+// reported to stderr and exits with its code.
+fn attach_server(ctx: context::Context, options: Options, server: Str, stderr: io::Writer) Invocation {
+  match server == "" {
+    true => {
+      match servers::choices(ctx) {
+        err(failure) => refused(stderr, servers::failure("{failure}")),
+        ok(choices) => {
+          match choices.size() == 0 {
+            true => {
+              refused(
+                stderr,
+                servers::usage_failure(
+                  "no saved servers; add one with `kit servers add NAME LOCATION`",
+                ),
+              )
+            },
+            false => {
+              Invocation{
+                kind: kind_servers,
+                exit_code: 0,
+                options: options,
+                servers: choices,
+              }
+            },
+          }
+        },
+      }
+    },
+    false => {
+      match servers::resolve(ctx, server, stderr) {
+        err(failure) => refused(stderr, failure),
+        ok(target) => {
+          mut attached = options
+          attached.server = target
+          interactive(attached)
+        },
+      }
+    },
+  }
+}
+
+// The invocation as an interactive one attached to session_id, as chosen
+// from the session picker.
+fn open(invocation: Invocation, session_id: Str) Invocation {
+  mut options = invocation.options
+  options.session_id = session_id
+  Invocation{
+    kind: kind_interactive,
+    exit_code: 0,
+    options: options,
+    servers: invocation.servers,
+  }
+}
+
+// The invocation as an interactive one attached to the server named server,
+// as chosen from the server picker. A server that cannot be resolved is
+// reported to stderr and exits.
+fn attach(ctx: context::Context, invocation: Invocation, server: Str, stderr: io::Writer) Invocation {
+  match servers::resolve(ctx, server, stderr) {
+    err(failure) => refused(stderr, failure),
+    ok(target) => {
+      mut options = invocation.options
+      options.server = target
+      interactive(options)
+    },
+  }
+}
+
+// code, or 130 when it reports a failure of a command that was canceled.
+fn interrupted(ctx: context::Context, code: Int) Int {
+  let canceled = match ctx.Err() {
+    err(ended) => errors::Is(ended, context::Canceled),
+    ok(_) => false,
+  }
+  match code == 1 and canceled {
+    true => 130,
+    false => code,
+  }
+}
+
+// Reports a session or server picker that could not run and returns the
+// exit code.
+fn picker_failure(ctx: context::Context, failure: Str, stderr: io::Writer) Int {
+  match ctx.Err().is_err() {
+    true => 130,
+    false => {
+      write(stderr, "kit: picker: {failure}\n")
+      1
+    },
+  }
+}
+
+// The server connection and the user's settings that an interactive
+// invocation runs with.
+struct Environment {
+  client: &mut api::Client,
+  theme_definition: kittheme::Definition,
+  // The server user's home directory, for abbreviating server paths.
+  server_home: Str,
+  // This client's home, for settings and themes.
+  paths: apphome::Paths,
+  // The Kit home of an attached server on this machine, for its served
+  // URLs; none for a URL or SSH server.
+  server_paths: apphome::Paths?,
+  // The attached server.
+  target: servers::Target,
+  cwd: Str,
+  settings: &mut settings::Store,
+  theme_name: Str,
+  diff_wrap: Bool,
+  diff_layout: Str,
+  // Where the client opens workspace views.
+  workspace_panes: Str,
+}
+
+// Releases the server connection.
+fn close(environment: Environment) {
+  let _ = environment.client.Close()
+}
+
+// Validates the working directory, connects to the server, and loads the
+// user's settings and theme. This home's own server is started when needed;
+// another server is only attached to. A failure is reported to stderr and
+// returns the exit code.
+fn open_environment(ctx: context::Context, invocation: Invocation, stderr: io::Writer) Environment!Int {
+  match opened(ctx, invocation, stderr) {
+    ok(environment) => Result::ok(environment),
+    err(failure) => {
+      write(stderr, "kit: {failure}\n")
+      Result::err(interrupted(ctx, 1))
+    },
+  }
+}
+
+// Whether the client must choose a working directory for a new session.
+private fn needs_cwd(invocation: Invocation) Bool {
+  invocation.kind == kind_interactive and invocation.options.session_id == ""
+}
+
+// Opens the environment, or says why it can't.
+private fn opened(ctx: context::Context, invocation: Invocation, stderr: io::Writer) Environment!Str {
+  let paths = try apphome::Resolve("") -> failure { Result::err("{failure}") }
+  let target = invocation.options.server
+  // A server attached by Kit home runs on this machine, so the shell's
+  // working directory is meaningful to it. A URL or SSH server may not be,
+  // so its directory is chosen once it reports where it runs.
+  let local_cwd = match needs_cwd(invocation) and not servers::is_remote(target) {
+    true => try workdir::resolve_cwd(invocation.options.cwd),
+    false => "",
+  }
+  let connected = match {
+    // A single view, from `kit --view` or `kit attach local --view`,
+    // attaches to this home's server as it runs; it never starts or
+    // replaces it.
+    servers::is_own(target) and invocation.options.view.kind != "" => {
+      let own = servers::Target{
+        name: savedservers::LocalName,
+        home: paths.Home,
+        url: "",
+        ssh: "",
+      }
+      match servers::connect_attached(ctx, own) {
+        ok(client) => Result::ok((client, Maybe::new(paths))),
+        err(failure) => Result::err(failure),
+      }
+    },
+    servers::is_own(target) => {
+      match cli::ConnectLocalServer(ctx) {
+        ok(client) => Result::ok((client, Maybe::new(paths))),
+        err(failure) => Result::err("{failure}"),
+      }
+    },
+    target.home != "" => {
+      match servers::connect_attached(ctx, target) {
+        ok(client) => Result::ok((client, Maybe::new(apphome::FromHome(target.home)))),
+        err(failure) => Result::err(failure),
+      }
+    },
+    _ => {
+      match servers::connect_attached(ctx, target) {
+        ok(client) => Result::ok((client, Maybe::new<apphome::Paths>())),
+        err(failure) => Result::err(failure),
+      }
+    },
+  }
+  let attached = try connected
+  let client, server_paths = attached
+  // A server attached by Kit home shares this machine and user. A URL or
+  // SSH server reports its home, which places new sessions on another
+  // machine.
+  let placed = match servers::is_remote(target) {
+    false => Result::ok((local_cwd, os::UserHomeDir().or(""))),
+    true => remote_place(ctx, client, target, invocation),
+  }
+  let place = try placed -> failure {
+    let _ = client.Close()
+    Result::err(failure)
+  }
+  let cwd, server_home = place
+  let store = try settings::NewStore(paths.Settings) -> failure {
+    let _ = client.Close()
+    Result::err("configure settings: {failure}")
+  }
+  let loaded = match store.Load() {
+    ok(read) => {
+      let saved, warnings = read
+      for warning in warnings {
+        write(stderr, "kit: {warning.Error()}\n")
+      }
+      saved
+    },
+    err(failure) => {
+      write(stderr, "kit: load settings: {failure}; using system theme\n")
+      settings::Settings{Theme: kittheme::SystemName}
+    },
+  }
+  let theme_name, definition = load_theme(paths, loaded.Theme, stderr)
+  Result::ok(
+    Environment{
+      client: client,
+      theme_definition: definition,
+      server_home: server_home,
+      paths: paths,
+      server_paths: server_paths,
+      target: target,
+      cwd: cwd,
+      settings: store,
+      theme_name: theme_name,
+      diff_wrap: loaded.DiffWrapLines,
+      diff_layout: loaded.DiffLayout,
+      workspace_panes: loaded.WorkspacePanes,
+    },
+  )
+}
+
+// The theme named name and its definition, or the system theme when it
+// can't be loaded.
+private fn load_theme(paths: apphome::Paths, name: Str, stderr: io::Writer) (Str, kittheme::Definition) {
+  match name == kittheme::SystemName {
+    true => (name, kittheme::Definition{}),
+    false => {
+      match kittheme::Load(paths.Themes, name) {
+        err(failure) => {
+          write(stderr, "kit: load theme {strconv::Quote(name)}: {failure}; using system theme\n")
+          (kittheme::SystemName, kittheme::Definition{})
+        },
+        ok(theme) => {
+          let definition, diagnostics = theme
+          for diagnostic in diagnostics {
+            write(stderr, "kit: theme {strconv::Quote(name)}: {diagnostic.Error()}\n")
+          }
+          (name, definition)
+        },
+      }
+    },
+  }
+}
+
+// Where a new session on a URL or SSH server starts, and the server user's
+// home directory.
+private fn remote_place(
+  ctx: context::Context,
+  client: &mut api::Client,
+  target: servers::Target,
+  invocation: Invocation,
+) (Str, Str)!Str {
+  let info_context, cancel = context::WithTimeout(ctx, time::Second * 3)
+  let inspected = client.Server(info_context)
+  cancel()
+  let info = try inspected -> failure { Result::err("inspect server {strconv::Quote(target.name)}: {failure}") }
+  let cwd = match needs_cwd(invocation) {
+    true => {
+      match server_cwd(info, target.name, invocation.options.cwd) {
+        ok(chosen) => chosen,
+        err(failure) => try Result::err(failure.message),
+      }
+    },
+    false => "",
+  }
+  Result::ok((cwd, info.Home))
+}
+
+// The working directory of a new session on a URL server: the requested
+// or shell directory when the server shares this machine, otherwise the
+// requested directory on the server, or its home by default.
+fn server_cwd(info: api::ServerInfo, server: Str, requested: Str) Str!servers::Failure {
+  match info.SameMachine {
+    true => {
+      match workdir::resolve_cwd(requested) {
+        ok(cwd) => Result::ok(cwd),
+        err(failure) => Result::err(servers::failure(failure)),
+      }
+    },
+    false => {
+      let home_relative = requested == "" or requested == "~" or strings::HasPrefix(requested, "~/")
+      let resolved = match home_relative {
+        true => info.Home + strings::TrimPrefix(requested, "~"),
+        false => requested,
+      }
+      match {
+        home_relative and info.Home == "" => {
+          Result::err(
+            servers::failure(
+              "server {strconv::Quote(server)} did not report its home directory; pass --cwd with an absolute path on that machine",
+            ),
+          )
+        },
+        not path::IsAbs(resolved) => {
+          Result::err(
+            servers::usage_failure(
+              "--cwd {strconv::Quote(resolved)} must be an absolute path on server {strconv::Quote(server)}, or start with ~/",
+            ),
+          )
+        },
+        _ => Result::ok(path::Clean(resolved)),
+      }
+    },
+  }
+}
+
+// An interactive invocation ready to run as options.
+struct Prepared {
+  options: launch::Options,
+  client: &mut api::Client,
+  // The temporary session this launch created, or empty.
+  temporary_id: Str,
+  target: servers::Target,
+}
+
+// The URLs that reach the attached server.
+fn pairing_urls(environment: Environment) [Str] {
+  match {
+    environment.target.url != "" => [environment.target.url],
+    _ => {
+      match environment.server_paths {
+        paths => pair::home_urls(paths, []),
+        _ => [],
+      }
+    },
+  }
+}
+
+// Resolves the session to attach, reads the server's providers, and
+// configures login, producing the terminal client's options. A failure is
+// reported to stderr and returns the exit code.
+fn prepare(
+  ctx: context::Context,
+  environment: Environment,
+  invocation: Invocation,
+  stderr: io::Writer,
+) Prepared!Int {
+  match prepared(ctx, environment, invocation) {
+    ok(ready) => Result::ok(ready),
+    err(failure) => {
+      write(stderr, "kit: {failure}\n")
+      Result::err(interrupted(ctx, 1))
+    },
+  }
+}
+
+private fn prepared(ctx: context::Context, environment: Environment, invocation: Invocation) Prepared!Str {
+  mut options = invocation.options
+  if options.temporary and options.new_session_id == "" {
+    options.new_session_id = try identifier::New("session_") -> failure { Result::err("prepare temporary session: {failure}") }
+  }
+  mut cwd = environment.cwd
+  if options.session_id != "" {
+    let resolve_context, cancel = context::WithTimeout(ctx, time::Second * 3)
+    let resolved = environment.client.ResolveSession(resolve_context, options.session_id)
+    cancel()
+    let selected = try resolved -> failure { Result::err("resolve session: {failure}") }
+    options.session_id = selected.ID
+    cwd = selected.CWD
+  }
+  let probe_context, cancel = context::WithTimeout(ctx, time::Second * 3)
+  let probed = environment.client.Server(probe_context)
+  cancel()
+  let info = try probed -> failure { Result::err("inspect server providers: {failure}") }
+  let providers = &mut Map::new<Bool>()
+  for provider in info.Providers {
+    providers.set(provider, true)
+  }
+  let provider, _, _ = strings::Cut(options.model, "/")
+  let authenticated = providers.size() > 0 and (options.model == "" or providers.get(provider).or(false))
+  Result::ok(client_options(ctx, environment, options, cwd, providers.*, authenticated))
+}
+
+// The terminal client's options. Logins run on the server, which stores
+// their credentials.
+private fn client_options(
+  ctx: context::Context,
+  environment: Environment,
+  options: Options,
+  cwd: Str,
+  providers: [Str: Bool],
+  authenticated: Bool,
+) Prepared {
+  let client = environment.client
+  let server_home = environment.server_home
+  let themes_directory = environment.paths.Themes
+  let store = environment.settings
+  let views = match os::Executable() {
+    ok(executable) => {
+      let home = environment.paths.Home
+      let target = environment.target
+      Maybe::new(fn(session_id: Str, view: launch::View) [Str] {
+        view_command(executable, home, target, session_id, view)
+      })
+    },
+    err(_) => Maybe::new<fn(Str, launch::View) [Str]>(),
+  }
+  let client_options = launch::Options{
+    context: ctx,
+    client: client,
+    server: environment.target.name,
+    pairing_urls: pairing_urls(environment),
+    server_home: server_home,
+    cwd: cwd,
+    location: servers::home_relative(server_home, cwd),
+    resolve_location: fn(ctx: context::Context, cwd: Str) Str {
+      servers::home_relative(server_home, cwd)
+    },
+    model: options.model,
+    thinking: options.thinking,
+    available_providers: providers,
+    authenticated: authenticated,
+    session_id: options.session_id,
+    new_session_id: options.new_session_id,
+    new_session_name: options.name,
+    temporary_session: options.temporary,
+    login: Maybe::new(cli::NewDeviceLogin(client)),
+    browser_login: Maybe::new(cli::NewBrowserLogin(client)),
+    api_key_login: Maybe::new(cli::NewAPIKeyLogin(client)),
+    logout: Maybe::new(cli::NewLogout(client)),
+    theme_name: environment.theme_name,
+    theme_definition: environment.theme_definition,
+    themes: Maybe::new(
+      launch::Themes{
+        discover: fn() [Str]!Error {
+          kittheme::Discover(themes_directory)
+        },
+        load: fn(name: Str) launch::Theme!Error {
+          let loaded = try kittheme::Load(themes_directory, name)
+          let definition, diagnostics = loaded
+          Result::ok(launch::Theme{definition: definition, diagnostics: diagnostics})
+        },
+        save: fn(name: Str) Void!Error {
+          try store.UpdateTheme(name)
+          Result::ok(())
+        },
+      },
+    ),
+    diff_wrap_lines: environment.diff_wrap,
+    diff_layout: environment.diff_layout,
+    preferences: Maybe::new(
+      launch::Preferences{
+        set_diff_wrap_lines: fn(enabled: Bool) Void!Error {
+          try store.UpdateDiffWrapLines(enabled)
+          Result::ok(())
+        },
+        set_diff_layout: fn(layout: Str) Void!Error {
+          try store.UpdateDiffLayout(layout)
+          Result::ok(())
+        },
+        set_workspace_panes: fn(panes: Str) Void!Error {
+          try store.UpdateWorkspacePanes(panes)
+          Result::ok(())
+        },
+      },
+    ),
+    relaunch: launch::no_relaunch(),
+    view: options.view,
+    workspace_panes: environment.workspace_panes,
+    views: views,
+  }
+  let temporary_id = match options.temporary {
+    true => options.new_session_id,
+    false => "",
+  }
+  Prepared{
+    options: client_options,
+    client: client,
+    temporary_id: temporary_id,
+    target: environment.target,
+  }
+}
+
+// Disposes a temporary session and returns the process exit code for a
+// terminal client that ended with failure, or with no failure when empty. A
+// client that asked to relaunch after an update is replaced by the newly
+// installed Kit instead of returning.
+fn finish(ctx: context::Context, prepared: Prepared, failure: Str, stderr: io::Writer) Int {
+  let disposed = match prepared.temporary_id == "" {
+    true => Result::ok(()),
+    false => {
+      let cleanup_context, cancel = context::WithTimeout(context::Background(), time::Second * 10)
+      let outcome = prepared.client.DisposeTemporarySession(cleanup_context, prepared.temporary_id)
+      cancel()
+      match outcome {
+        ok(_) => Result::ok(()),
+        err(refused) => {
+          match is_missing_session(refused) {
+            true => Result::ok(()),
+            false => Result::err(refused),
+          }
+        },
+      }
+    },
+  }
+  let cleanup_failed = match disposed {
+    ok(_) => false,
+    err(refused) => {
+      write(stderr, "kit: dispose temporary session: {refused}\n")
+      true
+    },
+  }
+  match {
+    cleanup_failed and failure == "" => interrupted(ctx, 1),
+    failure != "" => {
+      write(stderr, "kit: terminal UI: {failure}\n")
+      interrupted(ctx, 1)
+    },
+    ctx.Err().is_err() => 130,
+    prepared.options.relaunch.requested => relaunch(ctx, prepared, stderr),
+    _ => 0,
+  }
+}
+
+private fn is_missing_session(failure: Error) Bool {
+  servers::is_server_error(failure, api::ErrorNotFound)
+}
+
+// The command line that reopens session_id on the server target names. A
+// temporary session was disposed with the client, so a new temporary
+// session opens in its working directory instead; without a session the
+// client opens as it would by default.
+fn relaunch_arguments(target: servers::Target, session_id: Str, temporary: Bool, cwd: Str) [Str] {
+  let arguments = &mut List::new<Str>()
+  if not servers::is_own(target) {
+    arguments.push("attach")
+    arguments.push(attach_argument(target))
+  }
+  match {
+    temporary => {
+      arguments.push("--temp")
+      if cwd != "" {
+        arguments.push("--cwd")
+        arguments.push(cwd)
+      }
+    },
+    session_id == "" => (),
+    _ => {
+      arguments.push("--session")
+      arguments.push(session_id)
+    },
+  }
+  arguments.*
+}
+
+// Restarts the local server when asked, then replaces this process with the
+// newly installed Kit. It returns only when that fails.
+private fn relaunch(ctx: context::Context, prepared: Prepared, stderr: io::Writer) Int {
+  let request = prepared.options.relaunch
+  let located = match request.launcher == "" {
+    false => Result::ok(request.launcher),
+    true => {
+      match os::Executable() {
+        err(failure) => Result::err("relaunch: resolve Kit executable: {failure}"),
+        ok(executable) => {
+          match selfupdate::Locate(executable) {
+            ok(installation) => Result::ok(installation.Launcher),
+            err(failure) => Result::err("relaunch: {failure}"),
+          }
+        },
+      }
+    },
+  }
+  match located {
+    err(failure) => {
+      write(stderr, "kit: {failure}\n")
+      1
+    },
+    ok(launcher) => {
+      let restarted = match request.restart_server {
+        false => 0,
+        true => {
+          write(stderr, "Restarting the local server…\n")
+          match update::restart_local_server(ctx, launcher, stderr, stderr) {
+            ok(_) => 0,
+            err(failure) => {
+              // The old server keeps running, so the client still reopens.
+              write(stderr, "kit: restart server: {failure}\n")
+              match ctx.Err().is_err() {
+                true => 130,
+                false => 0,
+              }
+            },
+          }
+        },
+      }
+      match restarted == 0 {
+        false => restarted,
+        true => {
+          // The session is temporary only when it is the one this launch
+          // created; one opened since, as with /new, persists and reopens.
+          let temporary = prepared.temporary_id != "" and request.session_id == prepared.temporary_id
+          let arguments = relaunch_arguments(
+            prepared.target,
+            request.session_id,
+            temporary,
+            prepared.options.cwd,
+          )
+          let argv = &mut [launcher]
+          for argument in arguments {
+            argv.push(argument)
+          }
+          match syscall::Exec(launcher, argv.*, os::Environ()) {
+            ok(_) => 0,
+            err(failure) => {
+              write(stderr, "kit: relaunch {launcher}: {failure}\n")
+              1
+            },
+          }
+        },
+      }
+    },
+  }
+}
+
+// Starts a view with an explicit Kit home, since Rex starts commands with
+// the login shell's environment rather than the caller's.
+let env_executable = "/usr/bin/env"
+
+// The command line that shows view of session_id on target's server, run by
+// executable with the Kit home home: plain `kit` for that home's own
+// server, and `kit attach` for another. A view never starts a server.
+// executable is this kit, so it names home in the variable this build
+// reads.
+fn view_command(
+  executable: Str,
+  home: Str,
+  target: servers::Target,
+  session_id: Str,
+  view: launch::View,
+) [Str] {
+  let command = &mut [env_executable, apphome::HomeVariable() + "=" + home, executable]
+  if not servers::is_own(target) {
+    command.push("attach")
+    command.push(attach_argument(target))
+  }
+  command.push("--session")
+  command.push(session_id)
+  command.push("--view")
+  command.push(view.kind)
+  if view.path != "" {
+    command.push("--path")
+    command.push(view.path)
+  }
+  if view.line > 0 {
+    command.push("--line")
+    command.push(strconv::Itoa(view.line))
+  }
+  if view.conversation != "" {
+    command.push("--conversation")
+    command.push(view.conversation)
+  }
+  if view.annotation != Uint64::from(0) {
+    command.push("--annotation")
+    command.push("{view.annotation}")
+  }
+  if view.id != "" {
+    command.push("--view-id")
+    command.push(view.id)
+  }
+  command.*
+}
+
+// Names another server for `kit attach`: its home, URL, saved SSH server
+// name, or SSH destination. A saved SSH server is found by its name; its
+// destination may be an ssh_config alias that names nothing saved.
+fn attach_argument(target: servers::Target) Str {
+  match {
+    target.url != "" => target.url,
+    target.ssh != "" and target.name != target.ssh => target.name,
+    target.ssh != "" => target.ssh,
+    _ => target.home,
+  }
+}

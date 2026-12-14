@@ -1,0 +1,644 @@
+use go:api
+use go:bytes
+use go:context
+use go:encoding/json
+use go:errors
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/daemonctl
+use go:github.com/akonwi/kit/internal/localdiscovery
+use go:github.com/akonwi/kit/internal/serverlisten
+use go:github.com/akonwi/kit/internal/settings
+use go:github.com/mattn/go-isatty as isatty
+use go:io
+use kit/command_line/pair
+use go:net
+use go:net/netip
+use go:os
+use go:os/exec
+use go:path/filepath
+use go:runtime
+use go:strconv
+use go:strings
+use go:time
+
+// `kit server expose --tailscale`: serving this home's server on the
+// tailnet with Tailscale Serve, and undoing it with --off.
+
+// What Tailscale reports about this machine.
+struct Status {
+  running: Bool,
+  // This machine's tailnet DNS name, without a trailing dot.
+  dns_name: Str,
+  // Whether the tailnet issues HTTPS certificates for dns_name.
+  https_certs: Bool,
+}
+
+// Tailscale Serve's configuration for one host:port.
+struct Handler {
+  // The proxy target of the root handler, or "" when none is set.
+  proxy: Str,
+  // Whether Tailscale Funnel exposes host:port publicly.
+  funnel: Bool,
+}
+
+// The part of the Tailscale CLI that exposing a server uses.
+struct Tailnet {
+  status: fn(context::Context) Status!Str,
+  // Describes the HTTPS handler at host:port.
+  served: fn(context::Context, Str, Int) Handler!Str,
+  // Proxies HTTPS on port to target in the background.
+  serve: fn(context::Context, Int, Str) Void!Str,
+  // Removes the HTTPS handler on port.
+  unserve: fn(context::Context, Int) Void!Str,
+}
+
+// What `kit server expose --tailscale` added, so `--off` removes exactly
+// that. Its fields are the keys of tailscale-serve.json in the Kit home.
+struct Exposure {
+  // The tailnet DNS name served and added to server.allowedHosts.
+  host: Str,
+  // The tailnet HTTPS port Tailscale Serve listens on.
+  httpsPort: Int,
+  // The daemon URL Tailscale Serve proxies to.
+  target: Str,
+  // The server.listen value expose set, or "" when the listener was already
+  // fixed.
+  addedListen: Str,
+  // The server.listen value addedListen replaced, or "" when it was unset.
+  previousListen: Str,
+  // Whether expose added host to server.allowedHosts.
+  addedHost: Bool,
+}
+
+// The effects and flags of one expose command.
+struct Options {
+  tailnet: fn() Tailnet!Str,
+  // Starts the server on an address, restarting it when its settings
+  // changed.
+  ensure: fn(context::Context, apphome::Paths, serverlisten::Address, Bool) Void!Str,
+  // Restarts the server when one is running.
+  restart: fn(context::Context, apphome::Paths) Void!Str,
+  // Whether the running server was started with `kit server run`, so its
+  // supervisor, not Kit, must restart it.
+  foreground: fn(context::Context, apphome::Paths) Bool,
+  https_port: Int,
+  // Lets --off undo settings when the Serve handler cannot be confirmed
+  // removed.
+  force: Bool,
+  // Whether stdout is a terminal, which shows a QR code.
+  terminal: Bool,
+}
+
+private fn write(writer: io::Writer, text: Str) {
+  let _ = io::WriteString(writer, text)
+}
+
+// Serves this home's server on the tailnet over https_port, or stops with
+// off, as `kit server expose --tailscale` does. force undoes the settings
+// with off even if the Serve handler can't be confirmed removed.
+fn run(
+  ctx: context::Context,
+  https_port: Int,
+  force: Bool,
+  off: Bool,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  let options = Options{
+    tailnet: find_tailscale,
+    ensure: ensure_server,
+    restart: restart_if_running,
+    foreground: running_in_foreground,
+    https_port: https_port,
+    force: force,
+    terminal: isatty::IsTerminal(os::Stdout.Fd()),
+  }
+  run_with(ctx, options, off, stdout, stderr)
+}
+
+// Exposes or unexposes as run does, with options' effects.
+fn run_with(
+  ctx: context::Context,
+  options: Options,
+  off: Bool,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  let outcome = match off {
+    true => unexpose(ctx, options, stdout, stderr),
+    false => expose(ctx, options, stdout),
+  }
+  match outcome {
+    ok(_) => 0,
+    err(message) => {
+      write(stderr, "kit: {message}\n")
+      1
+    },
+  }
+}
+
+// The tailnet URL of host on an HTTPS port.
+fn served_url(host: Str, port: Int) Str {
+  match port == 443 {
+    true => "https://" + host,
+    false => "https://" + net::JoinHostPort(host, strconv::Itoa(port)),
+  }
+}
+
+private fn exposure_path(paths: apphome::Paths) Str {
+  filepath::Join(paths.Home, "tailscale-serve.json")
+}
+
+private fn no_exposure() Exposure {
+  Exposure{
+    host: "",
+    httpsPort: 0,
+    target: "",
+    addedListen: "",
+    previousListen: "",
+    addedHost: false,
+  }
+}
+
+// What expose recorded in paths's home, if it exposed the server.
+fn load_exposure(paths: apphome::Paths) (Exposure?)!Str {
+  let path = exposure_path(paths)
+  match os::ReadFile(path) {
+    err(failure) => {
+      match errors::Is(failure, os::ErrNotExist) {
+        true => Result::ok(Maybe::new<Exposure>()),
+        false => Result::err("{failure}"),
+      }
+    },
+    ok(data) => {
+      let record = &mut no_exposure()
+      match json::Unmarshal(data, record) {
+        err(failure) => Result::err("decode {path}: {failure}"),
+        ok(_) => Result::ok(Maybe::new(record.*)),
+      }
+    },
+  }
+}
+
+// record as tailscale-serve.json holds it: indented, without the added
+// fields expose left empty.
+fn encode_exposure(record: Exposure) Str {
+  let fields = &mut List::new<Str>()
+  fields.push("\"host\": {json_text(record.host)}")
+  fields.push("\"httpsPort\": {record.httpsPort}")
+  fields.push("\"target\": {json_text(record.target)}")
+  if record.addedListen != "" {
+    fields.push("\"addedListen\": {json_text(record.addedListen)}")
+  }
+  if record.previousListen != "" {
+    fields.push("\"previousListen\": {json_text(record.previousListen)}")
+  }
+  if record.addedHost {
+    fields.push("\"addedHost\": true")
+  }
+  "{{\n  " + strings::Join(fields.*, ",\n  ") + "\n}}\n"
+}
+
+private fn json_text(value: Str) Str {
+  match json::Marshal(value) {
+    ok(data) => Str::from(data),
+    err(_) => strconv::Quote(value),
+  }
+}
+
+private fn save_exposure(paths: apphome::Paths, record: Exposure) Void!Str {
+  try os::MkdirAll(paths.Home, 448) -> failure { Result::err("{failure}") }
+  match os::WriteFile(exposure_path(paths), encode_exposure(record).bytes(), 384) {
+    ok(_) => Result::ok(()),
+    err(failure) => Result::err("{failure}"),
+  }
+}
+
+private fn contains(values: [Str], wanted: Str) Bool {
+  mut found = false
+  for value in values {
+    if value == wanted {
+      found = true
+    }
+  }
+  found
+}
+
+private fn expose(ctx: context::Context, options: Options, stdout: io::Writer) Void!Str {
+  let paths = try apphome::Resolve("") -> failure { Result::err("{failure}") }
+  let store = try settings::NewStore(paths.Settings) -> failure { Result::err("{failure}") }
+  let tailscale = try (options.tailnet)()
+  let status = try (tailscale.status)(ctx)
+  try check_tailnet(status)
+  let url = served_url(status.dns_name, options.https_port)
+  let previous = try load_exposure(paths)
+  let prior = previous.or(no_exposure())
+  if previous.is_some() and (prior.host != status.dns_name or prior.httpsPort != options.https_port) {
+    try Result::err(
+      "this server is already exposed at {served_url(prior.host, prior.httpsPort)}; run `kit server expose --tailscale --off` first",
+    )
+  }
+  let loaded = try store.Load() -> failure { Result::err("load settings: {failure}") }
+  let current, _ = loaded
+
+  // Tailscale Serve proxies to a fixed port. An unset or ephemeral listener
+  // is fixed on its host, keeping the server's current port when it runs.
+  let record = &mut Exposure{
+    host: status.dns_name,
+    httpsPort: options.https_port,
+    target: "",
+    addedListen: prior.addedListen,
+    previousListen: prior.previousListen,
+    addedHost: prior.addedHost,
+  }
+  let listen = match current.ServerListen == "" {
+    true => serverlisten::Default,
+    false => current.ServerListen,
+  }
+  mut address = try serverlisten::Parse(listen) -> failure { Result::err("{failure}") }
+  let change = &mut settings::ServerAccessChange{}
+  if address.Port() == 0 {
+    let running = match localdiscovery::Load(paths) {
+      ok(registry) => registry_port(registry.URL),
+      err(_) => 0,
+    }
+    let port = match running == 0 {
+      true => try free_loopback_port() -> failure { Result::err("choose a port: {failure}") },
+      false => running,
+    }
+    let fixed = strings::TrimSuffix(address.String(), ":0") + ":" + strconv::Itoa(port)
+    address = try serverlisten::Parse(fixed) -> failure { Result::err("{failure}") }
+    change.SetListen = true
+    change.Listen = address.String()
+    record.addedListen = address.String()
+    record.previousListen = current.ServerListen
+  }
+  record.target = "http://" + net::JoinHostPort(address.Loopback().String(), strconv::Itoa(address.Port()))
+  if not contains(current.ServerAllowedHosts, status.dns_name) {
+    change.AddHosts = [status.dns_name]
+    record.addedHost = true
+  }
+  let changed = change.SetListen or change.AddHosts.size() > 0
+
+  let served = try (tailscale.served)(ctx, status.dns_name, options.https_port)
+  if served.funnel {
+    try Result::err(
+      "Tailscale Funnel is on for {url}, which would put this server on the public internet; turn it off with `tailscale funnel --https={options.https_port} off`, or choose another port with --https-port",
+    )
+  }
+  if served.proxy != "" and served.proxy != record.target and served.proxy != prior.target {
+    try Result::err("{url} already serves {served.proxy}; choose another port with --https-port")
+  }
+
+  try save_exposure(paths, record.*) -> failure { Result::err("record exposure: {failure}") }
+  if changed {
+    try store.UpdateServerAccess(change.*) -> failure { Result::err("{failure}") }
+  }
+  // A foreground server belongs to whatever started it, which must apply
+  // the new settings by restarting it.
+  let supervised = (options.foreground)(ctx, paths)
+  if not supervised {
+    try (options.ensure)(ctx, paths, address, changed)
+  }
+  try (tailscale.serve)(ctx, options.https_port, record.target)
+  let confirmed = match (tailscale.served)(ctx, status.dns_name, options.https_port) {
+    ok(handler) => not handler.funnel,
+    err(_) => false,
+  }
+  if not confirmed {
+    try Result::err(
+      "could not confirm that Tailscale Funnel is off for {url}; check `tailscale serve status`",
+    )
+  }
+
+  write(stdout, "Serving on your tailnet at {url}\n")
+  match address.Exposed() {
+    true => {
+      write(
+        stdout,
+        "The server also listens on every interface (server.listen {address.String()}), so devices that\ncan reach this machine directly can connect too, with Kit's credentials as the\nonly barrier.",
+      )
+    },
+    false => write(stdout, "Only devices on your tailnet can reach it."),
+  }
+  write(stdout, " Stop with `kit server expose --tailscale --off`.\n\n")
+  match supervised and changed {
+    true => {
+      write(
+        stdout,
+        "The server runs in the foreground with `kit server run`. Restart it with whatever\nstarted it, such as its service manager, to apply the new settings, then pair a\ndevice with `kit server pair`.\n",
+      )
+      Result::ok(())
+    },
+    false => {
+      let client = try api::Connect(ctx, api::Local()) -> failure { Result::err("connect to server: {failure}") }
+      let created = client.CreatePairing(ctx)
+      let _ = client.Close()
+      let code = try created -> failure { Result::err("create pairing code: {failure}") }
+      pair::print(stdout, code, [url], options.terminal)
+      Result::ok(())
+    },
+  }
+}
+
+// Refuses a tailnet Serve can't use.
+private fn check_tailnet(status: Status) Void!Str {
+  match {
+    (not status.running) or status.dns_name == "" => {
+      Result::err("Tailscale is not running on this machine; start it and log in, then try again")
+    },
+    not status.https_certs => {
+      Result::err(
+        "your tailnet does not issue HTTPS certificates for {status.dns_name}; enable HTTPS in the Tailscale admin console's DNS settings, then try again",
+      )
+    },
+    _ => Result::ok(()),
+  }
+}
+
+// Removes the Serve handler and settings that expose added. Unless forced,
+// it keeps them and fails while the handler may still proxy to the server's
+// port: a process that later binds that port would be served on the
+// tailnet.
+private fn unexpose(ctx: context::Context, options: Options, stdout: io::Writer, stderr: io::Writer) Void!Str {
+  let paths = try apphome::Resolve("") -> failure { Result::err("{failure}") }
+  let store = try settings::NewStore(paths.Settings) -> failure { Result::err("{failure}") }
+  let found = try load_exposure(paths)
+  match found {
+    record => {
+      let url = served_url(record.host, record.httpsPort)
+      let removed = match (options.tailnet)() {
+        err(failure) => Result::err(failure),
+        ok(tailscale) => {
+          match (tailscale.served)(ctx, record.host, record.httpsPort) {
+            err(failure) => Result::err(failure),
+            ok(served) => {
+              match served.proxy == record.target {
+                true => (tailscale.unserve)(ctx, record.httpsPort),
+                false => Result::ok(()),
+              }
+            },
+          }
+        },
+      }
+      match removed {
+        ok(_) => (),
+        err(failure) => {
+          if not options.force {
+            try Result::err(
+              "{failure}\nCould not confirm that {url} no longer proxies to {record.target}. Fix Tailscale and try again,\nor remove the handler with `tailscale serve --https={record.httpsPort} off` and run\n`kit server expose --tailscale --off --force`.",
+            )
+          }
+          write(
+            stderr,
+            "kit: warning: {failure}; remove the handler with `tailscale serve --https={record.httpsPort} off`\n",
+          )
+        },
+      }
+      let loaded = try store.Load() -> failure { Result::err("load settings: {failure}") }
+      let current, _ = loaded
+      let change = &mut settings::ServerAccessChange{}
+      if record.addedListen != "" and current.ServerListen == record.addedListen {
+        change.SetListen = true
+        change.Listen = record.previousListen
+      }
+      if record.addedHost and contains(current.ServerAllowedHosts, record.host) {
+        change.RemoveHosts = [record.host]
+      }
+      let changed = change.SetListen or change.RemoveHosts.size() > 0
+      if changed {
+        try store.UpdateServerAccess(change.*) -> failure { Result::err("{failure}") }
+      }
+      match os::Remove(exposure_path(paths)) {
+        ok(_) => (),
+        err(failure) => {
+          if not errors::Is(failure, os::ErrNotExist) {
+            try Result::err("{failure}")
+          }
+        },
+      }
+      write(stdout, "Stopped serving {url} on your tailnet.\n")
+      if changed {
+        match (options.foreground)(ctx, paths) {
+          true => {
+            write(
+              stdout,
+              "The server runs in the foreground with `kit server run`. Restart it with whatever\nstarted it to apply the restored settings.\n",
+            )
+          },
+          false => try (options.restart)(ctx, paths),
+        }
+      }
+      Result::ok(())
+    },
+    _ => {
+      write(stdout, "This server is not exposed with --tailscale.\n")
+      Result::ok(())
+    },
+  }
+}
+
+// The port of a running server's published URL, or 0.
+private fn registry_port(published: Str) Int {
+  match netip::ParseAddrPort(strings::TrimPrefix(published, "http://")) {
+    ok(address) => Int::from(address.Port()),
+    err(_) => 0,
+  }
+}
+
+// A currently unused loopback port.
+private fn free_loopback_port() Int!Error {
+  let listener = try net::Listen("tcp4", "127.0.0.1:0")
+  let bound = netip::ParseAddrPort(listener.Addr().String())
+  let _ = listener.Close()
+  let address = try bound
+  Result::ok(Int::from(address.Port()))
+}
+
+// Bounds a restart, which stops the server and waits for a new one.
+private fn restart_timeout() time::Duration {
+  daemonctl::RestartTimeout + time::Second * 2
+}
+
+// Starts this home's server on address, restarting it when its settings
+// changed or it listens elsewhere.
+fn ensure_server(
+  ctx: context::Context,
+  paths: apphome::Paths,
+  address: serverlisten::Address,
+  changed: Bool,
+) Void!Str {
+  let manager = daemonctl::NewManager(paths, daemonctl::WithListen(address))
+  let operation, cancel = context::WithTimeout(ctx, restart_timeout())
+  let ensured = ensure_with(operation, manager, changed)
+  cancel()
+  ensured
+}
+
+private fn ensure_with(operation: context::Context, manager: &mut daemonctl::Manager, changed: Bool) Void!Str {
+  if changed {
+    try restart_stop(operation, manager)
+  }
+  let started = match manager.Ensure(operation) {
+    ok(_) => Result::ok(()),
+    err(failure) => {
+      match errors::Is(failure, daemonctl::ErrListenMismatch) {
+        true => {
+          try restart_stop(operation, manager)
+          match manager.Ensure(operation) {
+            ok(_) => Result::ok(()),
+            err(again) => Result::err(again),
+          }
+        },
+        false => Result::err(failure),
+      }
+    },
+  }
+  match started {
+    ok(_) => Result::ok(()),
+    err(failure) => Result::err("start server: {failure}"),
+  }
+}
+
+// Stops the server so a start applies new settings, when one may start.
+private fn restart_stop(operation: context::Context, manager: &mut daemonctl::Manager) Void!Str {
+  try manager.CheckStart() -> failure { Result::err("restart server: {failure}") }
+  try manager.Stop(operation) -> failure { Result::err("stop server: {failure}") }
+  Result::ok(())
+}
+
+// Restarts this home's server when one is running.
+fn restart_if_running(ctx: context::Context, paths: apphome::Paths) Void!Str {
+  let manager = daemonctl::NewManager(paths)
+  let operation, cancel = context::WithTimeout(ctx, restart_timeout())
+  let restarted = match manager.Status(operation) {
+    err(_) => Result::ok(()),
+    ok(_) => {
+      match manager.Restart(operation) {
+        ok(_) => Result::ok(()),
+        err(failure) => Result::err("restart server: {failure}"),
+      }
+    },
+  }
+  cancel()
+  restarted
+}
+
+// Whether this home's running server was started with `kit server run`.
+fn running_in_foreground(ctx: context::Context, paths: apphome::Paths) Bool {
+  match daemonctl::NewManager(paths).Status(ctx) {
+    ok(status) => {
+      let registry, _ = status
+      registry.Foreground
+    },
+    err(_) => false,
+  }
+}
+
+// Locates the tailscale CLI on PATH, or inside the macOS app.
+fn find_tailscale() Tailnet!Str {
+  let app = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+  match exec::LookPath("tailscale") {
+    ok(path) => Result::ok(tailscale_cli(path)),
+    err(_) => {
+      match runtime::GOOS == "darwin" and os::Stat(app).is_ok() {
+        true => Result::ok(tailscale_cli(app)),
+        false => Result::err("the tailscale command was not found; install Tailscale and its CLI"),
+      }
+    },
+  }
+}
+
+// The tailnet the tailscale executable at path manages.
+fn tailscale_cli(path: Str) Tailnet {
+  Tailnet{
+    status: fn(ctx: context::Context) Status!Str {
+      let output = try tailscale(ctx, path, ["status", "--json"])
+      let decoded = &mut TailscaleStatus{
+        BackendState: "",
+        Self: TailscaleSelf{DNSName: ""},
+        CertDomains: [],
+      }
+      try json::Unmarshal(output, decoded) -> failure {
+        Result::err("decode tailscale status: {failure}")
+      }
+      let name = strings::TrimSuffix(decoded.Self.DNSName, ".")
+      Result::ok(
+        Status{
+          running: decoded.BackendState == "Running",
+          dns_name: name,
+          https_certs: name != "" and contains(decoded.CertDomains, name),
+        },
+      )
+    },
+    served: fn(ctx: context::Context, host: Str, port: Int) Handler!Str {
+      let output = try tailscale(ctx, path, ["serve", "status", "--json"])
+      let decoded = &mut ServeConfig{Web: Map::new<ServeWeb>(), AllowFunnel: Map::new<Bool>()}
+      try json::Unmarshal(output, decoded) -> failure {
+        Result::err("decode tailscale serve status: {failure}")
+      }
+      let host_port = net::JoinHostPort(host, strconv::Itoa(port))
+      let proxy = match decoded.Web.get(host_port) {
+        web => web.Handlers.get("/").or(ServeHandler{Proxy: ""}).Proxy,
+        _ => "",
+      }
+      Result::ok(Handler{proxy: proxy, funnel: decoded.AllowFunnel.get(host_port).or(false)})
+    },
+    serve: fn(ctx: context::Context, port: Int, target: Str) Void!Str {
+      try tailscale(ctx, path, ["serve", "--bg", "--https={port}", target])
+      Result::ok(())
+    },
+    unserve: fn(ctx: context::Context, port: Int) Void!Str {
+      try tailscale(ctx, path, ["serve", "--https={port}", "off"])
+      Result::ok(())
+    },
+  }
+}
+
+// The parts of `tailscale status --json` expose reads.
+struct TailscaleStatus {
+  BackendState: Str,
+  Self: TailscaleSelf,
+  CertDomains: [Str],
+}
+
+struct TailscaleSelf {
+  DNSName: Str,
+}
+
+// The parts of `tailscale serve status --json` expose reads.
+struct ServeConfig {
+  Web: [Str: ServeWeb],
+  AllowFunnel: [Str: Bool],
+}
+
+struct ServeWeb {
+  Handlers: [Str: ServeHandler],
+}
+
+struct ServeHandler {
+  Proxy: Str,
+}
+
+// Runs the tailscale executable at path with args, returning its stdout.
+private fn tailscale(ctx: context::Context, path: Str, args: [Str]) [Byte]!Str {
+  let run_context, cancel = context::WithTimeout(ctx, time::Second * 30)
+  let command = exec::CommandContext(run_context, path, args...)
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  command.Stdout = stdout
+  command.Stderr = stderr
+  let ran = command.Run()
+  cancel()
+  match ran {
+    ok(_) => Result::ok(stdout.Bytes()),
+    err(failure) => {
+      let said = strings::TrimSpace(stderr.String())
+      let message = match said == "" {
+        true => strings::TrimSpace(stdout.String()),
+        false => said,
+      }
+      Result::err("tailscale {strings::Join(args, " ")}: {failure}: {message}")
+    },
+  }
+}

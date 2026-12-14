@@ -1,0 +1,446 @@
+use ard/testing
+
+use go:bytes
+use go:context
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/serverlisten
+use kit/command_line/expose
+use go:kit/ffi/servertest
+use kit/test/support
+use go:os
+use go:path/filepath
+use go:regexp
+use go:strings
+
+// `kit server expose --tailscale` against a fake tailnet and an isolated
+// home, whose server starts in the test when expose ensures it.
+
+let tailnet_name = "studio.tail3f2a.ts.net"
+
+// A tailnet that records Serve calls against an in-memory serve config,
+// keyed by port.
+struct Fake {
+  status: expose::Status,
+  served: [Str: Str],
+  funnel: [Str: Bool],
+  calls: [Str],
+}
+
+fn fake_tailnet(fake: &mut Fake) expose::Tailnet {
+  expose::Tailnet{
+    status: fn(ctx: context::Context) expose::Status!Str {
+      Result::ok(fake.status)
+    },
+    served: fn(ctx: context::Context, host: Str, port: Int) expose::Handler!Str {
+      match host == fake.status.dns_name {
+        false => Result::ok(expose::Handler{proxy: "", funnel: false}),
+        true => {
+          Result::ok(
+            expose::Handler{proxy: fake.served.get("{port}").or(""), funnel: fake.funnel.get("{port}").or(false)},
+          )
+        },
+      }
+    },
+    serve: fn(ctx: context::Context, port: Int, target: Str) Void!Str {
+      fake.calls.push("serve " + target)
+      fake.served.set("{port}", target)
+      Result::ok(())
+    },
+    unserve: fn(ctx: context::Context, port: Int) Void!Str {
+      fake.calls.push("off")
+      fake.served.delete("{port}")
+      Result::ok(())
+    },
+  }
+}
+
+// One home's expose commands and what they did.
+struct Harness {
+  home: Str,
+  tailnet: &mut Fake,
+  // Makes the Tailscale CLI unavailable.
+  missing: Bool,
+  // Makes the running server one started with `kit server run`.
+  foreground: Bool,
+  https_port: Int,
+  ensured: [Str],
+  restarts: Int,
+  server: (&mut servertest::Server)?,
+}
+
+fn usable_status() expose::Status {
+  expose::Status{
+    running: true,
+    dns_name: tailnet_name,
+    https_certs: true,
+  }
+}
+
+// A harness for a new home inside root with settings, "" for none.
+fn harness(root: Str, settings: Str) (&mut Harness)!Str {
+  let home = try support::home_in(root, "kit")
+  if settings != "" {
+    try os::WriteFile(filepath::Join(home, "settings.json"), settings.bytes(), 384) -> failure {
+      Result::err("{failure}")
+    }
+  }
+  Result::ok(
+    &mut Harness{
+      home: home,
+      tailnet: &mut Fake{
+        status: usable_status(),
+        served: Map::new<Str>(),
+        funnel: Map::new<Bool>(),
+        calls: [],
+      },
+      missing: false,
+      foreground: false,
+      https_port: 443,
+      ensured: [],
+      restarts: 0,
+      server: Maybe::new<&mut servertest::Server>(),
+    },
+  )
+}
+
+fn stop(h: &mut Harness) {
+  match h.server {
+    running => {
+      let _ = running.Stop()
+    },
+    _ => (),
+  }
+}
+
+fn run(h: &mut Harness, off: Bool, force: Bool) (Int, Str, Str) {
+  let options = expose::Options{
+    tailnet: fn() expose::Tailnet!Str {
+      match h.missing {
+        true => Result::err("the tailscale command was not found"),
+        false => Result::ok(fake_tailnet(h.tailnet)),
+      }
+    },
+    ensure: fn(ctx: context::Context, paths: apphome::Paths, address: serverlisten::Address, changed: Bool) Void!Str {
+      let suffix = match changed {
+        true => " restart",
+        false => "",
+      }
+      h.ensured.push(address.String() + suffix)
+      if h.server.is_none() {
+        match servertest::StartHome(h.home) {
+          ok(started) => { h.server = Maybe::new(started) },
+          err(failure) => try Result::err("start server: {failure}"),
+        }
+      }
+      Result::ok(())
+    },
+    restart: fn(ctx: context::Context, paths: apphome::Paths) Void!Str {
+      h.restarts = h.restarts + 1
+      Result::ok(())
+    },
+    foreground: fn(ctx: context::Context, paths: apphome::Paths) Bool {
+      h.foreground
+    },
+    https_port: h.https_port,
+    force: force,
+    terminal: false,
+  }
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = expose::run_with(context::Background(), options, off, stdout, stderr)
+  (code, stdout.String(), stderr.String())
+}
+
+fn settings_of(h: &mut Harness) Str {
+  match os::ReadFile(filepath::Join(h.home, "settings.json")) {
+    ok(data) => Str::from(data),
+    err(failure) => "unreadable: {failure}",
+  }
+}
+
+fn record_of(h: &mut Harness) expose::Exposure!Str {
+  let found = try expose::load_exposure(apphome::FromHome(h.home))
+  match found {
+    record => Result::ok(record),
+    _ => Result::err("no exposure was recorded"),
+  }
+}
+
+// stdout with its pairing code and expiry time replaced.
+fn normalized(stdout: Str) Str {
+  let coded = regexp::MustCompile("#[A-Za-z0-9_-]+").ReplaceAllString(stdout, "#CODE")
+  regexp::MustCompile("until \\d\\d:\\d\\d").ReplaceAllString(coded, "until HH:MM")
+}
+
+fn calls(h: &mut Harness) Str {
+  strings::Join(h.tailnet.calls, ",")
+}
+
+fn ensured(h: &mut Harness) Str {
+  strings::Join(h.ensured, ",")
+}
+
+test fn expose_serves_a_fixed_port_and_undoes_its_settings() Void!Str {
+  let root = try support::temp_dir("kit-expose-")
+  defer os::RemoveAll(root)
+  let h = try harness(root, "{{\"theme\":\"dusk\",\"server\":{{\"listen\":\"127.0.0.1:7777\"}}}}")
+  let restore = support::setenv("KIT_HOME", h.home)
+  defer restore()
+  defer stop(h)
+
+  let code, stdout, stderr = run(h, false, false)
+  try testing::assert(code == 0, "expose: exit {code}, stderr {stderr}")
+  let want = "Serving on your tailnet at https://studio.tail3f2a.ts.net\n" + "Only devices on your tailnet can reach it. Stop with `kit server expose --tailscale --off`.\n\n" + "Pair a device with one of these links. They share one code, which works once, until HH:MM.\n\n" + "  https://studio.tail3f2a.ts.net/pair#CODE\n"
+  try testing::assert(normalized(stdout) == want, "stdout\n{normalized(stdout)}\nwant\n{want}")
+  try testing::assert(calls(h) == "serve http://127.0.0.1:7777", "tailnet calls {calls(h)}")
+  try testing::assert(ensured(h) == "127.0.0.1:7777 restart", "ensured {ensured(h)}")
+  let recorded = match os::ReadFile(filepath::Join(h.home, "tailscale-serve.json")) {
+    ok(data) => Str::from(data),
+    err(failure) => "unreadable: {failure}",
+  }
+  let want_record = "{{\n  \"host\": \"studio.tail3f2a.ts.net\",\n  \"httpsPort\": 443,\n  \"target\": \"http://127.0.0.1:7777\",\n  \"addedHost\": true\n}}\n"
+  try testing::assert(recorded == want_record, "tailscale-serve.json\n{recorded}\nwant\n{want_record}")
+  let exposed = "{{\n  \"server\": {{\n    \"allowedHosts\": [\n      \"studio.tail3f2a.ts.net\"\n    ],\n    \"listen\": \"127.0.0.1:7777\"\n  }},\n  \"theme\": \"dusk\"\n}}\n"
+  try testing::assert(settings_of(h) == exposed, "settings\n{settings_of(h)}\nwant\n{exposed}")
+
+  // Exposing again changes nothing and keeps the server running.
+  let again, _, again_stderr = run(h, false, false)
+  try testing::assert(again == 0, "second expose: exit {again}, stderr {again_stderr}")
+  try testing::assert(ensured(h) == "127.0.0.1:7777 restart,127.0.0.1:7777", "ensured {ensured(h)}")
+
+  let off, off_stdout, off_stderr = run(h, true, false)
+  try testing::assert(
+    off == 0 and off_stdout == "Stopped serving https://studio.tail3f2a.ts.net on your tailnet.\n",
+    "off: exit {off}, stdout {off_stdout}, stderr {off_stderr}",
+  )
+  try testing::assert(
+    h.tailnet.served.size() == 0 and h.restarts == 1,
+    "served {h.tailnet.served.size()}, restarts {h.restarts}",
+  )
+  // The listener was the user's, so only the host is removed.
+  let restored = "{{\n  \"server\": {{\n    \"listen\": \"127.0.0.1:7777\"\n  }},\n  \"theme\": \"dusk\"\n}}\n"
+  try testing::assert(
+    settings_of(h) == restored,
+    "settings after off\n{settings_of(h)}\nwant\n{restored}",
+  )
+  let second_off, second_stdout, _ = run(h, true, false)
+  testing::assert(
+    second_off == 0 and second_stdout == "This server is not exposed with --tailscale.\n",
+    "second off: exit {second_off}, stdout {second_stdout}",
+  )
+}
+
+test fn expose_fixes_an_ephemeral_listener_and_restores_it() Void!Str {
+  let cases: [(Str, Str, Str)] = [
+    ("", "127.0.0.1", "{{}}\n"),
+    (
+      "{{\"server\":{{\"listen\":\"[::1]:0\"}}}}",
+      "[::1]",
+      "{{\n  \"server\": {{\n    \"listen\": \"[::1]:0\"\n  }}\n}}\n",
+    ),
+  ]
+  for case in cases {
+    let settings, host, restored = case
+    let root = try support::temp_dir("kit-expose-")
+    let h = try harness(root, settings)
+    let restore = support::setenv("KIT_HOME", h.home)
+    let outcome = ephemeral(h, host, restored)
+    stop(h)
+    restore()
+    let _ = os::RemoveAll(root)
+    try outcome
+  }
+  Result::ok(())
+}
+
+fn ephemeral(h: &mut Harness, host: Str, restored: Str) Void!Str {
+  let code, _, stderr = run(h, false, false)
+  try testing::assert(code == 0, "expose: exit {code}, stderr {stderr}")
+  let record = try record_of(h)
+  try testing::assert(
+    strings::HasPrefix(record.addedListen, host + ":") and record.target == "http://" + record.addedListen and record.addedHost,
+    "record: added listen {record.addedListen}, target {record.target}, added host {record.addedHost}",
+  )
+  let recorded = match os::ReadFile(filepath::Join(h.home, "tailscale-serve.json")) {
+    ok(data) => Str::from(data),
+    err(failure) => "unreadable: {failure}",
+  }
+  let previous = match record.previousListen == "" {
+    true => "",
+    false => ",\n  \"previousListen\": \"{record.previousListen}\"",
+  }
+  let want_record = "{{\n  \"host\": \"studio.tail3f2a.ts.net\",\n  \"httpsPort\": 443,\n  \"target\": \"{record.target}\",\n  \"addedListen\": \"{record.addedListen}\"{previous},\n  \"addedHost\": true\n}}\n"
+  try testing::assert(recorded == want_record, "tailscale-serve.json\n{recorded}\nwant\n{want_record}")
+  try testing::assert(
+    strings::Contains(settings_of(h), "\"listen\": \"{record.addedListen}\""),
+    "settings\n{settings_of(h)}",
+  )
+  let off, _, off_stderr = run(h, true, false)
+  try testing::assert(off == 0, "off: exit {off}, stderr {off_stderr}")
+  testing::assert(
+    settings_of(h) == restored,
+    "settings after off {settings_of(h)}, want {restored}",
+  )
+}
+
+test fn expose_warns_when_the_server_listens_on_every_interface() Void!Str {
+  let root = try support::temp_dir("kit-expose-")
+  defer os::RemoveAll(root)
+  let h = try harness(root, "{{\"server\":{{\"listen\":\"0.0.0.0:7777\"}}}}")
+  let restore = support::setenv("KIT_HOME", h.home)
+  defer restore()
+  defer stop(h)
+  let code, stdout, stderr = run(h, false, false)
+  try testing::assert(code == 0, "expose: exit {code}, stderr {stderr}")
+  let want = "Serving on your tailnet at https://studio.tail3f2a.ts.net\n" + "The server also listens on every interface (server.listen 0.0.0.0:7777), so devices that\n" + "can reach this machine directly can connect too, with Kit's credentials as the\n" + "only barrier. Stop with `kit server expose --tailscale --off`.\n\n"
+  try testing::assert(
+    strings::HasPrefix(normalized(stdout), want),
+    "stdout\n{normalized(stdout)}\nwant prefix\n{want}",
+  )
+  testing::assert(calls(h) == "serve http://127.0.0.1:7777", "tailnet calls {calls(h)}")
+}
+
+test fn expose_leaves_a_foreground_server_to_its_supervisor() Void!Str {
+  let root = try support::temp_dir("kit-expose-")
+  defer os::RemoveAll(root)
+  let h = try harness(root, "{{\"server\":{{\"listen\":\"127.0.0.1:7777\"}}}}")
+  h.foreground = true
+  let restore = support::setenv("KIT_HOME", h.home)
+  defer restore()
+  defer stop(h)
+  let code, stdout, stderr = run(h, false, false)
+  let want = "Serving on your tailnet at https://studio.tail3f2a.ts.net\n" + "Only devices on your tailnet can reach it. Stop with `kit server expose --tailscale --off`.\n\n" + "The server runs in the foreground with `kit server run`. Restart it with whatever\n" + "started it, such as its service manager, to apply the new settings, then pair a\n" + "device with `kit server pair`.\n"
+  try testing::assert(
+    code == 0 and stdout == want,
+    "expose: exit {code}, stdout\n{stdout}\nstderr {stderr}",
+  )
+  try testing::assert(
+    h.ensured.size() == 0 and calls(h) == "serve http://127.0.0.1:7777",
+    "ensured {ensured(h)}, calls {calls(h)}",
+  )
+  let off, off_stdout, _ = run(h, true, false)
+  let off_want = "Stopped serving https://studio.tail3f2a.ts.net on your tailnet.\n" + "The server runs in the foreground with `kit server run`. Restart it with whatever\n" + "started it to apply the restored settings.\n"
+  testing::assert(
+    off == 0 and off_stdout == off_want and h.restarts == 0,
+    "off: exit {off}, stdout {off_stdout}, restarts {h.restarts}",
+  )
+}
+
+test fn expose_off_keeps_settings_until_the_handler_is_gone() Void!Str {
+  let root = try support::temp_dir("kit-expose-")
+  defer os::RemoveAll(root)
+  let h = try harness(root, "{{\"server\":{{\"listen\":\"127.0.0.1:7777\"}}}}")
+  let restore = support::setenv("KIT_HOME", h.home)
+  defer restore()
+  defer stop(h)
+  let code, _, stderr = run(h, false, false)
+  try testing::assert(code == 0, "expose: exit {code}, stderr {stderr}")
+  let exposed = settings_of(h)
+  h.missing = true
+  let off, off_stdout, off_stderr = run(h, true, false)
+  let want = "kit: the tailscale command was not found\n" + "Could not confirm that https://studio.tail3f2a.ts.net no longer proxies to http://127.0.0.1:7777. Fix Tailscale and try again,\n" + "or remove the handler with `tailscale serve --https=443 off` and run\n" + "`kit server expose --tailscale --off --force`.\n"
+  try testing::assert(
+    off == 1 and off_stdout == "" and off_stderr == want,
+    "off: exit {off}, stdout {off_stdout}, stderr {off_stderr}",
+  )
+  try testing::assert(settings_of(h) == exposed, "settings changed: {settings_of(h)}")
+  try record_of(h)
+
+  let forced, forced_stdout, forced_stderr = run(h, true, true)
+  try testing::assert(
+    forced == 0 and forced_stdout == "Stopped serving https://studio.tail3f2a.ts.net on your tailnet.\n" and forced_stderr == "kit: warning: the tailscale command was not found; remove the handler with `tailscale serve --https=443 off`\n",
+    "forced off: exit {forced}, stdout {forced_stdout}, stderr {forced_stderr}",
+  )
+  let restored = "{{\n  \"server\": {{\n    \"listen\": \"127.0.0.1:7777\"\n  }}\n}}\n"
+  testing::assert(settings_of(h) == restored, "settings after forced off {settings_of(h)}")
+}
+
+test fn expose_refuses_without_a_usable_tailnet() Void!Str {
+  let stopped = expose::Status{
+    running: false,
+    dns_name: "",
+    https_certs: false,
+  }
+  let uncertified = expose::Status{
+    running: true,
+    dns_name: tailnet_name,
+    https_certs: false,
+  }
+  let cases: [(expose::Status, Str, Str, Str)] = [
+    (
+      stopped,
+      "",
+      "",
+      "kit: Tailscale is not running on this machine; start it and log in, then try again\n",
+    ),
+    (
+      uncertified,
+      "",
+      "",
+      "kit: your tailnet does not issue HTTPS certificates for studio.tail3f2a.ts.net; enable HTTPS in the Tailscale admin console's DNS settings, then try again\n",
+    ),
+    (
+      usable_status(),
+      "http://127.0.0.1:3000",
+      "",
+      "kit: https://studio.tail3f2a.ts.net already serves http://127.0.0.1:3000; choose another port with --https-port\n",
+    ),
+    (
+      usable_status(),
+      "",
+      "funnel",
+      "kit: Tailscale Funnel is on for https://studio.tail3f2a.ts.net, which would put this server on the public internet; turn it off with `tailscale funnel --https=443 off`, or choose another port with --https-port\n",
+    ),
+  ]
+  let settings = "{{\"server\":{{\"listen\":\"127.0.0.1:7777\"}}}}"
+  for case in cases {
+    let status, served, funnel, want = case
+    let root = try support::temp_dir("kit-expose-")
+    let h = try harness(root, settings)
+    h.tailnet.status = status
+    if served != "" {
+      h.tailnet.served.set("443", served)
+    }
+    if funnel != "" {
+      h.tailnet.funnel.set("443", true)
+    }
+    let restore = support::setenv("KIT_HOME", h.home)
+    let code, _, stderr = run(h, false, false)
+    let after = settings_of(h)
+    stop(h)
+    restore()
+    let _ = os::RemoveAll(root)
+    try testing::assert(code == 1 and stderr == want, "expose: exit {code}, stderr {stderr}, want {want}")
+    try testing::assert(after == settings, "settings changed: {after}")
+  }
+  Result::ok(())
+}
+
+test fn expose_refuses_a_second_exposure() Void!Str {
+  let root = try support::temp_dir("kit-expose-")
+  defer os::RemoveAll(root)
+  let h = try harness(root, "{{\"server\":{{\"listen\":\"127.0.0.1:7777\"}}}}")
+  let restore = support::setenv("KIT_HOME", h.home)
+  defer restore()
+  defer stop(h)
+  let code, _, stderr = run(h, false, false)
+  try testing::assert(code == 0, "expose: exit {code}, stderr {stderr}")
+  h.https_port = 8443
+  let again, _, again_stderr = run(h, false, false)
+  try testing::assert(
+    again == 1 and again_stderr == "kit: this server is already exposed at https://studio.tail3f2a.ts.net; run `kit server expose --tailscale --off` first\n",
+    "second expose: exit {again}, stderr {again_stderr}",
+  )
+  testing::assert(calls(h) == "serve http://127.0.0.1:7777", "tailnet calls {calls(h)}")
+}
+
+test fn served_urls_omit_the_default_https_port() Void!Str {
+  try testing::assert(
+    expose::served_url(tailnet_name, 443) == "https://studio.tail3f2a.ts.net",
+    "port 443: {expose::served_url(tailnet_name, 443)}",
+  )
+  testing::assert(
+    expose::served_url(tailnet_name, 8443) == "https://studio.tail3f2a.ts.net:8443",
+    "port 8443: {expose::served_url(tailnet_name, 8443)}",
+  )
+}

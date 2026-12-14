@@ -1,6 +1,5 @@
 use ard/async
 use ard/testing
-use ard/unsafe
 
 use go:api
 use go:api/contract as protocol
@@ -14,7 +13,6 @@ use cooper/testing as headless
 use cooper/ui
 use go:github.com/akonwi/kit/internal/theme as kittheme
 use kit/cancellation
-use go:kit/ffi/cli
 use go:kit/ffi/sessionbridge
 use go:kit/ffi/toolpresentation
 use go:kit/ffi/updatebridge
@@ -38,6 +36,7 @@ use kit/tui/host_file
 use kit/tui/image_gallery
 use kit/tui/image_preview
 use kit/tui/interaction_dock
+use kit/tui/launch
 use kit/tui/layout
 use kit/tui/login
 use kit/tui/mcp
@@ -186,12 +185,12 @@ private fn inert_attachment_host() attached_session::Host {
 }
 
 struct Props {
-  options: cli::TUIOptions,
+  options: launch::Options,
   themes: theme::Context,
   quit: fn(),
   // Resolves, resumes, or creates the session and attaches to it; normally
   // `bootstrap::attach`. It runs off the UI thread.
-  attach: fn(context::Context, cli::TUIOptions) bootstrap::Attached!Str,
+  attach: fn(context::Context, launch::Options) bootstrap::Attached!Str,
   // Publishes the session's status to the hosting terminal.
   terminal: terminal_status::Terminal,
   // Opens a file or URL with the system's default application.
@@ -269,7 +268,7 @@ struct Shell {
 fn new(props: &mut Props) &mut Shell {
   // A single view shows what the session already has, so it never asks to
   // connect a provider.
-  let phase = match props.options.Authenticated or props.options.View.Kind != "" {
+  let phase = match props.options.authenticated or props.options.view.kind != "" {
     true => Phase::loading,
     false => Phase::auth,
   }
@@ -295,13 +294,13 @@ fn new(props: &mut Props) &mut Shell {
     selection_menu: Maybe::new<SelectionMenu>(),
     surface: cui::box_ref(),
     comment_regions: comment_regions::new(),
-    models: model_refresh::refresher(props.options.Client, notifications),
-    updates: updates::updater(props.options.Client, props.options.Server == "" and props.options.View.Kind == ""),
-    theme: theme::owner(props.themes, props.options.ThemeName, props.options.ThemeDefinition),
+    models: model_refresh::refresher(props.options.client, notifications),
+    updates: updates::updater(props.options.client, props.options.server == "" and props.options.view.kind == ""),
+    theme: theme::owner(props.themes, props.options.theme_name, props.options.theme_definition),
     workspace: workspace::tabs(),
     scratchpad_control: scratchpad::pane_ref(),
-    diff_wrap: props.options.DiffWrapLines,
-    diff_split: props.options.DiffLayout == "split",
+    diff_wrap: props.options.diff_wrap_lines,
+    diff_split: props.options.diff_layout == "split",
     diff_reveal: diff_pane::no_reveal(),
     find_tab: "",
     find_count: 0,
@@ -312,14 +311,14 @@ fn new(props: &mut Props) &mut Shell {
     view_id: "",
     view_opening: false,
     panes_failed: false,
-    panes_enabled: props.options.WorkspacePanes != "tabs",
+    panes_enabled: props.options.workspace_panes != "tabs",
     pane_views: Map::new<Str>(),
   }
 }
 
 impl cui::Lifecycle for Shell {
   fn mut mounted(ctx: cui::Context) {
-    let lifetime = cancellation::with_cancel(self.props.options.Context)
+    let lifetime = cancellation::with_cancel(self.props.options.context)
     self.lifetime = Maybe::new(lifetime)
     self.context = Maybe::new(ctx)
     self.theme.bind(ctx.dispatch, (ctx.theme)())
@@ -352,8 +351,8 @@ impl Shell {
     async::start(fn() {
       let result = attach(lifetime.context, options)
       let location = match result {
-        ok => options.ResolveLocation(lifetime.context, ok.snapshot.Session.CWD),
-        err => options.Location,
+        ok => (options.resolve_location)(lifetime.context, ok.snapshot.Session.CWD),
+        err => options.location,
       }
       let _ = dispatch(fn() {
         match result {
@@ -527,7 +526,8 @@ impl Shell {
                   },
                   false => {
                     let session = self.attached.info.or(protocol::SessionInfo{}).ID
-                    self.props.options.Relaunch.Request(
+                    launch::request_relaunch(
+                      self.props.options.relaunch,
                       session,
                       update.Launcher,
                       self.updates.finish.restart,
@@ -1093,7 +1093,7 @@ impl Shell {
       model::new,
       model::Props{
         themes: self.props.themes,
-        client: self.props.options.Client,
+        client: self.props.options.client,
         lifetime: self.lifetime.expect("mounted model picker"),
         bound: self.attached.session.expect("attached model picker"),
         session: self.attached.info.or(protocol::SessionInfo{}),
@@ -1129,7 +1129,7 @@ impl Shell {
       thinking::new,
       thinking::Props{
         themes: self.props.themes,
-        client: self.props.options.Client,
+        client: self.props.options.client,
         lifetime: self.lifetime.expect("mounted thinking picker"),
         session_client: self.attached.session.expect("attached thinking picker"),
         session: self.attached.info.or(protocol::SessionInfo{}),
@@ -1198,46 +1198,52 @@ impl Shell {
   // saves the choice.
   private fn mut set_diff_split(split: Bool) {
     self.diff_split = split
-    let service = self.props.options.DiffPreferenceService
-    if not unsafe::is_nil(service) {
-      async::start(fn() {
-        match service.SetLayout(settings::layout_name(split)) {
-          ok(_) => (),
-          err(error) => {
-            self.dispatch(fn() {
-              self.notify(
-                "Could not save the diff layout",
-                error.error(),
-                toast::Variant::warning,
-                false,
-              )
-            })
-          },
-        }
-      })
+    let service = self.props.options.preferences
+    match service {
+      saved => {
+        async::start(fn() {
+          match (saved.set_diff_layout)(settings::layout_name(split)) {
+            ok(_) => (),
+            err(error) => {
+              self.dispatch(fn() {
+                self.notify(
+                  "Could not save the diff layout",
+                  error.error(),
+                  toast::Variant::warning,
+                  false,
+                )
+              })
+            },
+          }
+        })
+      },
+      _ => (),
     }
   }
 
   // Wraps Diff lines or stops, and saves the choice.
   private fn mut set_diff_wrap(wrap: Bool) {
     self.diff_wrap = wrap
-    let service = self.props.options.DiffPreferenceService
-    if not unsafe::is_nil(service) {
-      async::start(fn() {
-        match service.SetWrapLines(wrap) {
-          ok(_) => (),
-          err(error) => {
-            self.dispatch(fn() {
-              self.notify(
-                "Could not save the wrap setting",
-                error.error(),
-                toast::Variant::warning,
-                false,
-              )
-            })
-          },
-        }
-      })
+    let service = self.props.options.preferences
+    match service {
+      saved => {
+        async::start(fn() {
+          match (saved.set_diff_wrap_lines)(wrap) {
+            ok(_) => (),
+            err(error) => {
+              self.dispatch(fn() {
+                self.notify(
+                  "Could not save the wrap setting",
+                  error.error(),
+                  toast::Variant::warning,
+                  false,
+                )
+              })
+            },
+          }
+        })
+      },
+      _ => (),
     }
   }
 
@@ -2003,7 +2009,7 @@ impl Shell {
   fn terminal_status() cui::View {
     let info = self.attached.info.or(protocol::SessionInfo{})
     let cwd = match info.CWD == "" {
-      true => self.props.options.CWD,
+      true => self.props.options.cwd,
       false => info.CWD,
     }
     terminal_status::reporter(
@@ -2416,7 +2422,7 @@ impl Shell {
       rename::new,
       rename::Props{
         themes: self.props.themes,
-        client: self.props.options.Client,
+        client: self.props.options.client,
         lifetime: self.lifetime.expect("mounted rename dialog"),
         session: self.attached.info.or(protocol::SessionInfo{}),
         request: request,
@@ -2438,7 +2444,7 @@ impl Shell {
       model::new,
       model::Props{
         themes: self.props.themes,
-        client: self.props.options.Client,
+        client: self.props.options.client,
         lifetime: self.lifetime.expect("mounted model picker"),
         bound: self.attached.session.expect("attached model picker"),
         session: self.attached.info.or(protocol::SessionInfo{}),
@@ -2460,7 +2466,7 @@ impl Shell {
       thinking::new,
       thinking::Props{
         themes: self.props.themes,
-        client: self.props.options.Client,
+        client: self.props.options.client,
         lifetime: self.lifetime.expect("mounted thinking picker"),
         session_client: self.attached.session.expect("attached thinking picker"),
         session: self.attached.info.or(protocol::SessionInfo{}),
@@ -2495,7 +2501,7 @@ impl Shell {
       theme_picker::new,
       theme_picker::Props{
         themes: self.props.themes,
-        service: self.props.options.ThemeService,
+        service: self.props.options.themes,
         committed_name: owner.committed_name,
         committed_definition: owner.committed,
         dismiss: fn() {
@@ -2520,7 +2526,7 @@ impl Shell {
         themes: self.props.themes,
         lifetime: self.lifetime.expect("mounted settings"),
         services: settings::services(self.props.options),
-        server: self.props.options.Server,
+        server: self.props.options.server,
         selection: selection,
         diff_split: self.diff_split,
         diff_wrap: self.diff_wrap,
@@ -2563,10 +2569,10 @@ impl Shell {
       sessions::new,
       sessions::Props{
         themes: self.props.themes,
-        client: self.props.options.Client,
+        client: self.props.options.client,
         lifetime: self.lifetime.expect("mounted session picker"),
         current_session_id: self.attached.info.or(protocol::SessionInfo{}).ID,
-        home: self.props.options.ServerHome,
+        home: self.props.options.server_home,
         dismiss: dismiss,
         renamed: fn(session: protocol::SessionInfo) {
           attached.request_info(session)
@@ -2583,7 +2589,7 @@ impl Shell {
                     snapshot: snapshot,
                     failed_first_message: Maybe::new<bootstrap::FailedFirstMessage>(),
                   },
-                  self.props.options.ResolveLocation(
+                  (self.props.options.resolve_location)(
                     self.lifetime.expect("session lifetime").context,
                     snapshot.Session.CWD,
                   ),
@@ -2743,9 +2749,9 @@ impl Shell {
       pairing::new,
       pairing::Props{
         themes: self.props.themes,
-        client: self.props.options.Client,
+        client: self.props.options.client,
         lifetime: self.lifetime.expect("mounted shell"),
-        urls: self.props.options.PairingURLs,
+        urls: self.props.options.pairing_urls,
         dismiss: keymap::simple_command("pair.dismiss", "Close", fn() Bool {
           self.dismiss_modal()
         }),
@@ -3027,7 +3033,7 @@ impl Shell {
   // Whether `tab` opens in a pane: this client opens views in panes, none
   // has failed to open, and the tab is neither this view's own nor open here.
   private fn places(tab: workspace::Tab) Bool {
-    self.props.panes.is_some() and self.panes_enabled and (not unsafe::is_nil(self.props.options.Views)) and (not self.panes_failed) and tab.id != self.view_id and (not self.workspace.has(tab.id)) and self.attached.info.is_some()
+    self.props.panes.is_some() and self.panes_enabled and self.props.options.views.is_some() and (not self.panes_failed) and tab.id != self.view_id and (not self.workspace.has(tab.id)) and self.attached.info.is_some()
   }
 
   // Opens `tab` in a pane, in the background. If that fails, it opens here,
@@ -3038,19 +3044,23 @@ impl Shell {
     let scope = self.session_scope_id
     let pane = "{info.ID}:{tab.id}"
     let view_id = self.pane_view_id(pane)
-    let view = cli::View{
-      Kind: workspace::view_kind(tab.kind),
-      Path: tab.path,
-      Line: tab.line,
-      Conversation: tab.conversation_id.or(""),
-      Annotation: annotation.or(Uint64::from(0)),
-      ID: view_id,
+    let view = launch::View{
+      kind: workspace::view_kind(tab.kind),
+      path: tab.path,
+      line: tab.line,
+      conversation: tab.conversation_id.or(""),
+      annotation: annotation.or(Uint64::from(0)),
+      id: view_id,
+    }
+    let command = match self.props.options.views {
+      views => views(info.ID, view),
+      _ => List::new<Str>(),
     }
     let request = rex_panes::View{
       id: pane,
       label: tab.label,
       cwd: info.CWD,
-      command: self.props.options.Views.Command(info.ID, view),
+      command: command,
       retarget: tab.line > 0 or annotation.is_some(),
       reveal: self.view_revealer(view_id, tab.line, annotation),
     }
@@ -3091,7 +3101,7 @@ impl Shell {
     match self.pane_views.get(pane) {
       id => id,
       _ => {
-        let id = cli::NewViewID()
+        let id = launch::new_view_id()
         if id != "" {
           self.pane_views.set(pane, id)
         }
@@ -3136,7 +3146,7 @@ impl Shell {
   // or a failed watch, leaves the view as it is: the opening client then
   // restarts it at each new target.
   private fn mut watch_view_reveals() {
-    let view_id = self.props.options.View.ID
+    let view_id = self.props.options.view.id
     let scope = self.session_scope_id
     match self.attached.session {
       session => {
@@ -3170,17 +3180,17 @@ impl Shell {
   // view's file. The view's tab takes the new opening in place and keeps its
   // other state.
   fn mut reveal_here(reveal: protocol::ViewReveal) {
-    let view = self.props.options.View
+    let view = self.props.options.view
     if reveal.Annotation != Uint64::from(0) {
       for annotation in self.attached.annotations {
         if annotation.ID == reveal.Annotation {
           self.open_annotation(annotation)
         }
       }
-    } else if reveal.Line > 0 and view.Kind == "host-file" {
-      self.open_host_file(view.Path, reveal.Line)
-    } else if reveal.Line > 0 and view.Kind == "file" {
-      self.open_server_path(view.Path, reveal.Line)
+    } else if reveal.Line > 0 and view.kind == "host-file" {
+      self.open_host_file(view.path, reveal.Line)
+    } else if reveal.Line > 0 and view.kind == "file" {
+      self.open_server_path(view.path, reveal.Line)
     }
   }
 
@@ -3243,23 +3253,23 @@ impl Shell {
 
   // Whether this client shows a single view rather than the whole session.
   fn viewing() Bool {
-    self.props.options.View.Kind != ""
+    self.props.options.view.kind != ""
   }
 
   // Opens the tab of the view this client shows. A Diff or File view
   // revealing an annotation opens it as the annotation's chip does; one the
   // session no longer has opens the view without it.
   private fn mut open_view() {
-    let view = self.props.options.View
+    let view = self.props.options.view
     mut revealed = Maybe::new<sessionbridge::Annotation>()
     for annotation in self.attached.annotations {
-      if view.Annotation != Uint64::from(0) and annotation.ID == view.Annotation {
+      if view.annotation != Uint64::from(0) and annotation.ID == view.annotation {
         revealed = Maybe::new(annotation)
       }
     }
     self.view_opening = true
-    if view.Kind == "subagent" {
-      let id = view.Conversation
+    if view.kind == "subagent" {
+      let id = view.conversation
       self.attached.reload_subagents_then(fn() {
         self.dispatch(fn() {
           self.view_opening = true
@@ -3271,14 +3281,14 @@ impl Shell {
       match revealed {
         annotation => self.open_annotation(annotation),
         _ => {
-          if view.Kind == "diff" {
+          if view.kind == "diff" {
             self.open_tab(workspace::diff())
-          } else if view.Kind == "scratchpad" {
+          } else if view.kind == "scratchpad" {
             self.open_tab(workspace::scratchpad())
-          } else if view.Kind == "host-file" {
-            self.open_host_file(view.Path, view.Line)
+          } else if view.kind == "host-file" {
+            self.open_host_file(view.path, view.line)
           } else {
-            self.open_server_path(view.Path, view.Line)
+            self.open_server_path(view.path, view.line)
           }
         },
       }
@@ -3335,7 +3345,7 @@ impl Shell {
 test fn a_new_session_scope_disposes_the_attachment_and_resets_root_presentation() Void!Str {
   let subject = new(
     &mut Props{
-      options: cli::TUIOptions{},
+      options: launch::defaults(),
       themes: theme::context(theme::store(theme::system())),
       quit: fn() {},
       attach: bootstrap::attach,
@@ -3450,7 +3460,7 @@ private fn opened_rename(subject: &mut Shell, failure: Str) rename::Request!Str 
 test fn rename_requests_carry_their_opening_settings_with_the_dialog() Void!Str {
   let subject = new(
     &mut Props{
-      options: cli::TUIOptions{},
+      options: launch::defaults(),
       themes: theme::context(theme::store(theme::system())),
       quit: fn() {},
       attach: bootstrap::attach,
@@ -3508,7 +3518,7 @@ test fn ctrl_c_clears_staged_files_before_quitting() Void!Str {
   let quits = &mut List::new<Int>()
   let subject = new(
     &mut Props{
-      options: cli::TUIOptions{Context: context::Background(), Authenticated: true},
+      options: test_options(true),
       themes: theme::context(theme::store(theme::system())),
       quit: fn() {
         quits.push(1)
@@ -3522,7 +3532,7 @@ test fn ctrl_c_clears_staged_files_before_quitting() Void!Str {
     },
   )
   subject.phase = Phase::ready
-  subject.attached = attached_session::detached(cli::TUIOptions{}, inert_attachment_host())
+  subject.attached = attached_session::detached(launch::defaults(), inert_attachment_host())
   subject.attached.active = true
   subject.attached.apply_snapshot(
     protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1"}},
@@ -3578,7 +3588,7 @@ test fn a_pending_request_replaces_the_composer_until_it_settles() Void!Str {
   defer terminal.destroy()
   let subject = new(
     &mut Props{
-      options: cli::TUIOptions{Context: context::Background(), Authenticated: true},
+      options: test_options(true),
       themes: theme::context(theme::store(theme::system())),
       quit: fn() {},
       attach: bootstrap::attach,
@@ -3591,7 +3601,7 @@ test fn a_pending_request_replaces_the_composer_until_it_settles() Void!Str {
   )
   // An attached session without a server handle; mounting skips bootstrap.
   subject.phase = Phase::ready
-  subject.attached = attached_session::detached(cli::TUIOptions{}, inert_attachment_host())
+  subject.attached = attached_session::detached(launch::defaults(), inert_attachment_host())
   subject.attached.active = true
   subject.attached.apply_snapshot(
     protocol::SessionSnapshot{
@@ -3675,7 +3685,7 @@ test fn a_pending_request_replaces_the_composer_until_it_settles() Void!Str {
 private fn ready_shell() &mut Shell {
   let subject = new(
     &mut Props{
-      options: cli::TUIOptions{Context: context::Background(), Authenticated: true},
+      options: test_options(true),
       themes: theme::context(theme::store(theme::system())),
       quit: fn() {},
       attach: bootstrap::attach,
@@ -3687,7 +3697,7 @@ private fn ready_shell() &mut Shell {
     },
   )
   subject.phase = Phase::ready
-  subject.attached = attached_session::detached(cli::TUIOptions{}, inert_attachment_host())
+  subject.attached = attached_session::detached(launch::defaults(), inert_attachment_host())
   subject.attached.active = true
   subject.attached.apply_snapshot(
     protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1"}},
@@ -3965,7 +3975,7 @@ test fn logout_outcomes_raise_toasts_from_their_worker() Void!Str {
   defer terminal.destroy()
   let subject = new(
     &mut Props{
-      options: cli::TUIOptions{Context: context::Background(), Authenticated: false},
+      options: test_options(false),
       themes: theme::context(theme::store(theme::system())),
       quit: fn() {},
       attach: bootstrap::attach,
@@ -4012,13 +4022,35 @@ test fn logout_outcomes_raise_toasts_from_their_worker() Void!Str {
 // A single view of a session, attached without a server handle; mounting
 // skips bootstrap.
 private fn viewing_subject(quits: &mut [Int]) &mut Shell {
-  viewing_subject_of(quits, cli::View{Kind: "diff"})
+  viewing_subject_of(quits, test_view("diff", ""))
 }
 
-private fn viewing_subject_of(quits: &mut [Int], view: cli::View) &mut Shell {
+// Options for a client a test drives, signed in or not.
+private fn test_options(authenticated: Bool) launch::Options {
+  mut options = launch::defaults()
+  options.authenticated = authenticated
+  options
+}
+
+// Options for a client a test drives that shows only view.
+private fn viewing_options(view: launch::View) launch::Options {
+  mut options = launch::defaults()
+  options.view = view
+  options
+}
+
+// A view of kind, of the file at path when it names one.
+private fn test_view(kind: Str, path: Str) launch::View {
+  mut view = launch::whole_session()
+  view.kind = kind
+  view.path = path
+  view
+}
+
+private fn viewing_subject_of(quits: &mut [Int], view: launch::View) &mut Shell {
   let subject = new(
     &mut Props{
-      options: cli::TUIOptions{Context: context::Background(), View: view},
+      options: viewing_options(view),
       themes: theme::context(theme::store(theme::system())),
       quit: fn() {
         quits.push(1)
@@ -4032,7 +4064,7 @@ private fn viewing_subject_of(quits: &mut [Int], view: cli::View) &mut Shell {
     },
   )
   subject.phase = Phase::ready
-  subject.attached = attached_session::detached(cli::TUIOptions{}, inert_attachment_host())
+  subject.attached = attached_session::detached(launch::defaults(), inert_attachment_host())
   subject.attached.active = true
   subject.attached.apply_snapshot(
     protocol::SessionSnapshot{Session: protocol::SessionInfo{ID: "session-1", Name: "Fix pager"}},
@@ -4230,7 +4262,7 @@ test fn ctrl_f_and_the_palette_ask_the_file_tab_shown_to_find() Void!Str {
 
 test fn a_reveal_shows_its_line_in_the_views_own_tab() Void!Str {
   let quits = &mut List::new<Int>()
-  let subject = viewing_subject_of(quits, cli::View{Kind: "host-file", Path: "/srv/notes.md"})
+  let subject = viewing_subject_of(quits, test_view("host-file", "/srv/notes.md"))
   subject.view_opening = true
   subject.open_tab(workspace::host_file("/srv/notes.md", 0))
   let before = subject.workspace.current().expect("the view's tab").opening
@@ -4285,7 +4317,9 @@ test fn each_pane_keeps_one_view_identifier() Void!Str {
 test fn views_open_in_rex_panes_only_while_the_setting_allows() Void!Str {
   let quits = &mut List::new<Int>()
   let subject = viewing_subject(quits)
-  subject.props.options.Views = &mut cli::ViewLauncher{}
+  subject.props.options.views = Maybe::new(fn(session_id: Str, view: launch::View) [Str] {
+    []
+  })
   subject.props.panes = Maybe::new(
     rex_panes::new("session:s", "block:kit", fn(ctx: context::Context, args: [Str]) Str!Str {
       Result::err("rex {args.at(0).or("")}: not running")

@@ -1,0 +1,53 @@
+use go:api
+use go:context
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/localdiscovery
+use go:os
+use go:path/filepath
+
+// What the command-line tests share: isolated Kit homes and the
+// environment that names them.
+
+// Sets the environment variable name to value until the returned function
+// restores it.
+fn setenv(name: Str, value: Str) fn() {
+  let previous = os::LookupEnv(name)
+  let _ = os::Setenv(name, value)
+  fn() {
+    let _ = match previous {
+      set => os::Setenv(name, set),
+      _ => os::Unsetenv(name),
+    }
+  }
+}
+
+// A new empty directory, which the test removes when it ends.
+fn temp_dir(pattern: Str) Str!Str {
+  match os::MkdirTemp("", pattern) {
+    ok(directory) => Result::ok(directory),
+    err(failure) => Result::err("{failure}"),
+  }
+}
+
+// A new Kit home named name inside parent, for a test to point KIT_HOME at.
+fn home_in(parent: Str, name: Str) Str!Str {
+  let home = filepath::Join(parent, name)
+  match os::MkdirAll(home, 448) {
+    ok(_) => Result::ok(home),
+    err(failure) => Result::err("{failure}"),
+  }
+}
+
+// A single-use pairing link from home's running server, at its loopback
+// URL.
+fn pairing_link(home: Str) Str!Str {
+  let ctx = context::Background()
+  let client = try api::Connect(ctx, api::Home(home)) -> failure { Result::err("connect: {failure}") }
+  let created = client.CreatePairing(ctx)
+  let _ = client.Close()
+  let code = try created -> failure { Result::err("create pairing: {failure}") }
+  let registry = try localdiscovery::Load(apphome::FromHome(home)) -> failure {
+    Result::err("load registry: {failure}")
+  }
+  Result::ok(code.Link(registry.URL))
+}

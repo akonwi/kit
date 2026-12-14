@@ -1,5 +1,4 @@
 use ard/async
-use ard/unsafe
 
 use go:context
 use go:kit/ffi/cli
@@ -25,10 +24,9 @@ struct BrowserInstructions {
 }
 
 // Runs a Codex device login, passing its instructions to notify.
-fn run_device(ctx: context::Context, login: cli::DeviceLogin, notify: fn(DeviceInstructions)) Void!Error {
-  match unsafe::is_nil(login) {
-    true => Result::err(Error::new("OpenAI Codex login is unavailable")),
-    false => {
+fn run_device(ctx: context::Context, service: cli::DeviceLogin?, notify: fn(DeviceInstructions)) Void!Error {
+  match service {
+    login => {
       login.Login(ctx, fn(instructions: cli::DeviceLoginInstructions) Void!Error {
         notify(
           DeviceInstructions{
@@ -40,6 +38,7 @@ fn run_device(ctx: context::Context, login: cli::DeviceLogin, notify: fn(DeviceI
         Result::ok(())
       })
     },
+    _ => Result::err(Error::new("OpenAI Codex login is unavailable")),
   }
 }
 
@@ -47,13 +46,12 @@ fn run_device(ctx: context::Context, login: cli::DeviceLogin, notify: fn(DeviceI
 // passing its instructions to notify.
 fn run_browser(
   ctx: context::Context,
-  login: cli::BrowserLogin,
+  service: cli::BrowserLogin?,
   manual: Chan<Str>,
   notify: fn(BrowserInstructions),
 ) Void!Error {
-  match unsafe::is_nil(login) {
-    true => Result::err(Error::new("Claude subscription login is unavailable")),
-    false => {
+  match service {
+    login => {
       login.Login(
         ctx,
         manual.receiver(),
@@ -69,22 +67,23 @@ fn run_browser(
         },
       )
     },
+    _ => Result::err(Error::new("Claude subscription login is unavailable")),
   }
 }
 
 // Installs an API-key credential for a provider.
-fn run_api_key(ctx: context::Context, login: cli::APIKeyLogin, provider_id: Str, api_key: Str) Void!Error {
-  match unsafe::is_nil(login) {
-    true => Result::err(Error::new("API-key login is unavailable")),
-    false => login.Login(ctx, provider_id, api_key),
+fn run_api_key(ctx: context::Context, service: cli::APIKeyLogin?, provider_id: Str, api_key: Str) Void!Error {
+  match service {
+    login => login.Login(ctx, provider_id, api_key),
+    _ => Result::err(Error::new("API-key login is unavailable")),
   }
 }
 
 // Removes a provider's credential.
-fn run_logout(ctx: context::Context, logout: cli::ProviderLogout, provider_id: Str) Void!Error {
-  match unsafe::is_nil(logout) {
-    true => Result::err(Error::new("logout is unavailable")),
-    false => logout.Logout(ctx, provider_id),
+fn run_logout(ctx: context::Context, service: cli::ProviderLogout?, provider_id: Str) Void!Error {
+  match service {
+    logout => logout.Logout(ctx, provider_id),
+    _ => Result::err(Error::new("logout is unavailable")),
   }
 }
 

@@ -1,0 +1,434 @@
+use ard/unsafe
+
+use go:api
+use go:api/contract as protocol
+use go:context
+use go:errors
+use go:github.com/akonwi/kit/internal/apphome
+use go:github.com/akonwi/kit/internal/daemonctl
+use go:github.com/akonwi/kit/internal/identifier
+use go:io
+use kit/command_line/workdir
+use go:kit/ffi/cli
+use go:kit/ffi/sessionbridge
+use go:strconv
+use go:strings
+use go:time
+
+// `kit print`: one headless turn on this home's server, resuming the
+// working directory's latest session or creating one.
+
+// `kit print`'s flags and the prompt it sends.
+struct Options {
+  cwd: Str,
+  name: Str,
+  model: Str,
+  thinking_level: Str,
+  session_id: Str,
+  new_session: Bool,
+  temporary: Bool,
+  // The providers the server has credentials for, or none to take every
+  // model as available.
+  available_providers: [Str: Bool]?,
+  prompt: Str,
+}
+
+// No flags and no prompt.
+fn defaults() Options {
+  Options{
+    cwd: "",
+    name: "",
+    model: "",
+    thinking_level: "",
+    session_id: "",
+    new_session: false,
+    temporary: false,
+    available_providers: Maybe::new<[Str: Bool]>(),
+    prompt: "",
+  }
+}
+
+// A prompt's turn on a session.
+struct Turn {
+  wait: fn(context::Context) protocol::PromptOutcome!Error,
+  abort: fn(context::Context) Void!Error,
+}
+
+// Starts a prompt's turn on an attached session.
+type Prompt = fn(context::Context, Str) Turn!Error
+
+// The session operations `kit print` uses, which tests replace.
+struct Operations {
+  list: fn(context::Context, Str) [protocol::SessionInfo]!Error,
+  resolve: fn(context::Context, Str) protocol::SessionInfo!Error,
+  models: fn(context::Context) protocol::ModelCatalog!Error,
+  create: fn(context::Context, protocol::CreateSessionInput) protocol::SessionInfo!Error,
+  dispose: fn(context::Context, Str) Void!Error,
+  attach: fn(context::Context, Str) Prompt!Error,
+}
+
+private fn write(writer: io::Writer, text: Str) {
+  let _ = io::WriteString(writer, text)
+}
+
+// The operations of client's server.
+fn client_operations(client: &mut api::Client) Operations {
+  Operations{
+    list: fn(ctx: context::Context, cwd: Str) [protocol::SessionInfo]!Error {
+      client.ListSessions(ctx, api::ListSessionsOptions{CWD: cwd})
+    },
+    resolve: fn(ctx: context::Context, selector: Str) protocol::SessionInfo!Error {
+      client.ResolveSession(ctx, selector)
+    },
+    models: fn(ctx: context::Context) protocol::ModelCatalog!Error {
+      client.Models(ctx)
+    },
+    create: fn(ctx: context::Context, input: protocol::CreateSessionInput) protocol::SessionInfo!Error {
+      client.CreateSession(ctx, input)
+    },
+    dispose: fn(ctx: context::Context, session_id: Str) Void!Error {
+      client.DisposeTemporarySession(ctx, session_id)
+    },
+    attach: fn(ctx: context::Context, session_id: Str) Prompt!Error {
+      let session = try client.Attach(ctx, session_id)
+      Result::ok(fn(ctx: context::Context, prompt: Str) Turn!Error {
+        let turn = try session.StartPrompt(ctx, prompt)
+        Result::ok(
+          Turn{
+            wait: fn(ctx: context::Context) protocol::PromptOutcome!Error {
+              turn.Wait(ctx)
+            },
+            abort: fn(ctx: context::Context) Void!Error {
+              turn.Abort(ctx)
+            },
+          },
+        )
+      })
+    },
+  }
+}
+
+// Runs one headless turn of `kit print`.
+fn run(ctx: context::Context, options: Options, stdout: io::Writer, stderr: io::Writer) Int {
+  let prepared = match options.session_id == "" {
+    false => Result::ok(options.cwd),
+    true => workdir::resolve_cwd(options.cwd),
+  }
+  match prepared {
+    err(failure) => {
+      write(stderr, "kit: {failure}\n")
+      1
+    },
+    ok(cwd) => {
+      match connect(ctx) {
+        err(failure) => {
+          write(stderr, "kit: {failure}\n")
+          1
+        },
+        ok(connected) => {
+          let client, providers = connected
+          let resolved = Options{
+            cwd: cwd,
+            name: options.name,
+            model: options.model,
+            thinking_level: options.thinking_level,
+            session_id: options.session_id,
+            new_session: options.new_session,
+            temporary: options.temporary,
+            available_providers: Maybe::new(providers),
+            prompt: options.prompt,
+          }
+          let code = run_with(ctx, client_operations(client), resolved, stdout, stderr)
+          let _ = client.Close()
+          code
+        },
+      }
+    },
+  }
+}
+
+// Connects to this home's server, starting it when needed, and reads the
+// providers it has credentials for.
+private fn connect(ctx: context::Context) (&mut api::Client, [Str: Bool])!Str {
+  let paths = try apphome::Resolve("") -> failure { Result::err("{failure}") }
+  let client = try cli::ConnectLocalServer(ctx) -> failure { Result::err("{failure}") }
+  let probe_context, cancel = context::WithTimeout(ctx, time::Second * 3)
+  let probed = daemonctl::NewClient(paths).Probe(probe_context)
+  cancel()
+  match probed {
+    err(failure) => {
+      let _ = client.Close()
+      Result::err("inspect daemon providers: {failure}")
+    },
+    ok(found) => {
+      let _, health = found
+      let providers = &mut Map::new<Bool>()
+      for provider in health.Providers {
+        providers.set(provider, true)
+      }
+      Result::ok((client, providers.*))
+    },
+  }
+}
+
+// Whether the catalog offers selector and can use it.
+private fn model_available(catalog: protocol::ModelCatalog, selector: Str) Bool {
+  mut found = false
+  for model in catalog.Models {
+    if model.ID == selector and model.Available {
+      found = true
+    }
+  }
+  found
+}
+
+// Whether a provider of selector's has credentials.
+private fn provider_available(providers: [Str: Bool]?, selector: Str) Bool {
+  match providers {
+    known => {
+      let provider, _, found = strings::Cut(selector, "/")
+      found and known.get(provider).or(false)
+    },
+    _ => true,
+  }
+}
+
+// Whether failure means the session was already gone.
+private fn missing_session(failure: Error) Bool {
+  let server = sessionbridge::ServerFailure(failure)
+  (not unsafe::is_nil(server)) and server.Code == api::ErrorNotFound
+}
+
+// Runs one headless turn with operations.
+fn run_with(
+  ctx: context::Context,
+  operations: Operations,
+  options: Options,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  match options.session_id != "" {
+    true => {
+      match (operations.resolve)(ctx, options.session_id) {
+        err(failure) => {
+          write(stderr, "kit: resolve session: {failure}\n")
+          1
+        },
+        ok(selected) => prompt(ctx, operations, options, selected.ID, stdout, stderr),
+      }
+    },
+    false => {
+      let resumed = match options.new_session or options.temporary {
+        true => Result::ok(""),
+        false => resumable(ctx, operations, options),
+      }
+      match resumed {
+        err(failure) => {
+          write(stderr, "kit: list sessions: {failure}\n")
+          1
+        },
+        ok(session_id) => {
+          match session_id != "" {
+            true => prompt(ctx, operations, options, session_id, stdout, stderr),
+            false => create(ctx, operations, options, stdout, stderr),
+          }
+        },
+      }
+    },
+  }
+}
+
+// The working directory's newest session that matches the flags and whose
+// provider has credentials, or "".
+private fn resumable(ctx: context::Context, operations: Operations, options: Options) Str!Error {
+  let sessions = try (operations.list)(ctx, options.cwd)
+  mut chosen = ""
+  for candidate in sessions {
+    let matches = provider_available(options.available_providers, candidate.Model) and (options.model == "" or candidate.Model == options.model) and (options.thinking_level == "" or candidate.ThinkingLevel == options.thinking_level)
+    if chosen == "" and matches {
+      chosen = candidate.ID
+    }
+  }
+  Result::ok(chosen)
+}
+
+// Creates a session and runs the prompt on it, disposing a temporary one
+// afterward.
+private fn create(
+  ctx: context::Context,
+  operations: Operations,
+  options: Options,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  // Without --model, the server chooses the model and thinking level from
+  // its settings.
+  let model = options.model
+  let checked = match model == "" {
+    true => Result::ok(()),
+    false => {
+      match provider_available(options.available_providers, model) {
+        false => Result::err("model provider for {strconv::Quote(model)} is not authenticated"),
+        true => {
+          match (operations.models)(ctx) {
+            err(failure) => Result::err("list models: {failure}"),
+            ok(catalog) => {
+              match model_available(catalog, model) {
+                true => Result::ok(()),
+                false => Result::err("model {strconv::Quote(model)} is not available"),
+              }
+            },
+          }
+        },
+      }
+    },
+  }
+  let requested = match checked {
+    err(failure) => Result::err(failure),
+    ok(_) => {
+      match options.temporary {
+        false => Result::ok(""),
+        true => {
+          match identifier::New("session_") {
+            ok(id) => Result::ok(id),
+            err(failure) => Result::err("prepare temporary session: {failure}"),
+          }
+        },
+      }
+    },
+  }
+  match requested {
+    err(failure) => {
+      write(stderr, "kit: {failure}\n")
+      1
+    },
+    ok(temporary_id) => {
+      let input = protocol::CreateSessionInput{
+        ID: temporary_id,
+        CWD: options.cwd,
+        Name: options.name,
+        Model: model,
+        ThinkingLevel: options.thinking_level,
+        Temporary: options.temporary,
+      }
+      let code = match (operations.create)(ctx, input) {
+        err(failure) => {
+          write(stderr, "kit: create session: {failure}\n")
+          1
+        },
+        ok(created) => prompt(ctx, operations, options, created.ID, stdout, stderr),
+      }
+      match temporary_id == "" {
+        true => code,
+        false => dispose(operations, temporary_id, code, stderr),
+      }
+    },
+  }
+}
+
+// Disposes a temporary session whatever the turn did, turning a success
+// into a failure when the session survives.
+private fn dispose(operations: Operations, session_id: Str, code: Int, stderr: io::Writer) Int {
+  let cleanup_context, cancel = context::WithTimeout(context::Background(), time::Second * 10)
+  let disposed = (operations.dispose)(cleanup_context, session_id)
+  cancel()
+  match disposed {
+    ok(_) => code,
+    err(failure) => {
+      match missing_session(failure) {
+        true => code,
+        false => {
+          write(stderr, "kit: dispose temporary session: {failure}\n")
+          match code == 0 {
+            true => 1,
+            false => code,
+          }
+        },
+      }
+    },
+  }
+}
+
+// Runs the prompt on session_id, writing the turn's text to stdout.
+private fn prompt(
+  ctx: context::Context,
+  operations: Operations,
+  options: Options,
+  session_id: Str,
+  stdout: io::Writer,
+  stderr: io::Writer,
+) Int {
+  match (operations.attach)(ctx, session_id) {
+    err(failure) => {
+      write(stderr, "kit: attach session: {failure}\n")
+      1
+    },
+    ok(start) => {
+      match start(ctx, options.prompt) {
+        err(failure) => {
+          write(stderr, "kit: start prompt: {failure}\n")
+          1
+        },
+        ok(turn) => {
+          match (turn.wait)(ctx) {
+            err(failure) => interrupted(ctx, turn, failure, stderr),
+            ok(outcome) => {
+              match outcome.Status == protocol::TurnStatusCompleted {
+                true => {
+                  write(stdout, outcome.Text)
+                  0
+                },
+                false => {
+                  let message = match {
+                    "{outcome.CompactionFailureReason}" != "" => {
+                      sessionbridge::CompactionFailedTurnText("{outcome.CompactionFailureReason}")
+                    },
+                    outcome.ErrorMessage == "" => "agent turn {outcome.Status}",
+                    _ => outcome.ErrorMessage,
+                  }
+                  write(stderr, "kit: {message}\n")
+                  1
+                },
+              }
+            },
+          }
+        },
+      }
+    },
+  }
+}
+
+// Reports a turn that failed while it ran: aborted when the command was
+// interrupted or timed out.
+private fn interrupted(ctx: context::Context, turn: Turn, failure: Error, stderr: io::Writer) Int {
+  match ctx.Err() {
+    ok(_) => {
+      write(stderr, "kit: turn prompt: {failure}\n")
+      1
+    },
+    err(ended) => {
+      let abort_context, cancel = context::WithTimeout(context::Background(), time::Second * 3)
+      let aborted = (turn.abort)(abort_context)
+      cancel()
+      match aborted {
+        ok(_) => (),
+        err(refused) => {
+          let server = sessionbridge::ServerFailure(refused)
+          if unsafe::is_nil(server) or server.Code != api::ErrorConflict {
+            write(stderr, "kit: abort session after interruption: {refused}\n")
+          }
+        },
+      }
+      match errors::Is(ended, context::Canceled) {
+        true => {
+          write(stderr, "kit: interrupted\n")
+          130
+        },
+        false => {
+          write(stderr, "kit: prompt timed out\n")
+          1
+        },
+      }
+    },
+  }
+}
