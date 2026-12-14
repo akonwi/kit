@@ -6,9 +6,9 @@ use go:bufio
 use go:bytes
 use go:context
 use go:errors
-use go:github.com/akonwi/kit/internal/delimited
 use go:image
 use go:io
+use kit/tui/delimited
 use kit/tui/pixels
 use kit/tui/session_errors
 use go:os
@@ -26,8 +26,8 @@ let max_bytes = 2097152
 // The most lines a pane shows.
 let max_lines = 65536
 // The most of a CSV or TSV file a pane reads, as much as
-// delimited.DefaultLimits lets its table hold. A table's frame time grows
-// with its rows, not its bytes, and at the 100,000 rows a parse keeps it
+// delimited::default_limits() lets its table hold. A table's frame time
+// grows with its rows, not its bytes, and at the 100,000 rows a parse keeps it
 // scrolls at about 16 ms. A file that doesn't read as a table shows as text
 // within max_bytes and max_lines (as_text).
 let table_max_bytes = 8388608
@@ -400,7 +400,7 @@ private fn text_keep() Keep {
 // How much of the file at file_path a read keeps: a table's bytes for a CSV
 // or TSV file, whose parse bounds its rows, else a text pane's.
 private fn keep_of(file_path: Str) Keep {
-  match delimited::IsTable(file_path) {
+  match delimited::is_table(file_path) {
     true => Keep{bytes: table_max_bytes, lines: 0},
     false => text_keep(),
   }

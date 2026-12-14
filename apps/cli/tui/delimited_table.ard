@@ -1,12 +1,12 @@
 use ard/testing
 
 use cooper/ui
-use go:github.com/akonwi/kit/internal/delimited
+use kit/tui/delimited
 use go:strings
 
 // How a CSV or TSV file's table lays out in a File tab, in terminal cells.
-// The tab draws the table (file_pane.ard); internal/delimited reads, sorts
-// and copies it, as the Apple clients' DelimitedTable does.
+// The tab draws the table (file_pane.ard); delimited.ard reads, sorts and
+// copies it, as the Apple clients' DelimitedTable does.
 //
 // A row is the gutter, holding the row number, then each column's cell
 // followed by a gap. Frozen columns follow the gutter and stay put; the
@@ -41,7 +41,7 @@ fn gutter_width(rows: Int) Int {
 // A column's width from its hint and its title: the wider, with room for
 // the sort arrow, within the narrowest and widest.
 fn fitted_width(hint: delimited::Hint, title: Str) Int {
-  mut width = hint.Characters
+  mut width = hint.characters
   let titled = ui::text_width(title) + arrow_room
   if titled > width {
     width = titled
@@ -228,15 +228,15 @@ test fn the_gutter_holds_at_least_three_digits() Void!Str {
 
 test fn a_column_fits_its_values_and_title_within_bounds() Void!Str {
   try testing::assert(
-    fitted_width(delimited::Hint{Characters: 10, Numeric: false}, "Units") == 10,
+    fitted_width(delimited::Hint{characters: 10, numeric: false}, "Units") == 10,
     "values",
   )
   try testing::assert(
-    fitted_width(delimited::Hint{Characters: 2, Numeric: true}, "Units") == 7,
+    fitted_width(delimited::Hint{characters: 2, numeric: true}, "Units") == 7,
     "title and arrow",
   )
   try testing::assert(
-    fitted_width(delimited::Hint{Characters: 0, Numeric: false}, "") == narrowest,
+    fitted_width(delimited::Hint{characters: 0, numeric: false}, "") == narrowest,
     "narrowest",
   )
   testing::assert(clamp(500) == widest, "widest")

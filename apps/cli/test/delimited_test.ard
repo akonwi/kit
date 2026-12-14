@@ -1,0 +1,359 @@
+use ard/testing
+
+use go:encoding/json
+use kit/tui/delimited
+use go:os
+use go:path/filepath
+use go:strings
+
+// Reading CSV and TSV files as tables for file previews. The shared
+// fixtures in `testdata/delimited-tables` hold this parser and the Apple
+// clients' DelimitedTable to the same tables: each `.csv` or `.tsv` file
+// and, in the matching `.json`, the parse's input options and the table it
+// reads as, or its error. Set KIT_UPDATE_DELIMITED_FIXTURES=1 to write what
+// this parser reads.
+
+let fixtures = "../../testdata/delimited-tables"
+
+// A fixture's options.
+private struct Options {
+  truncated: Bool,
+}
+
+// A JSON string, escaped as Go's encoding/json writes it.
+private fn quoted(value: Str) Str {
+  match json::Marshal(value) {
+    ok(data) => Str::from(data),
+    err(_) => "\"\"",
+  }
+}
+
+// items as an indented JSON array whose items are at indent, as Go's
+// json.MarshalIndent with two-space indents writes it.
+private fn array(items: [Str], indent: Str) Str {
+  match items.size() == 0 {
+    true => "[]",
+    false => "[\n{indent}  " + strings::Join(items, ",\n{indent}  ") + "\n{indent}]",
+  }
+}
+
+// What a fixture's .json holds for parsed, in the order and layout Go's
+// json.MarshalIndent wrote the fixtures in.
+private fn recorded(parsed: delimited::Table!delimited::Problem, truncated: Bool) Str {
+  let lines: &mut [Str] = &mut []
+  lines.push("  \"truncated\": {truncated}")
+  match parsed {
+    err(problem) => {
+      lines.push(
+        "  \"error\": {{\n    \"kind\": {quoted(problem.kind)},\n    \"line\": {problem.line}\n  }}",
+      )
+      lines.push("  \"columns\": 0")
+      lines.push("  \"partial\": \"\"")
+      lines.push("  \"records\": []")
+    },
+    ok(table) => {
+      let records: &mut [Str] = &mut []
+      mut row = -1
+      while row + 1 < table.records.size() {
+        let span = table.lines(row)
+        let fields: &mut [Str] = &mut []
+        let count = match table.records.at(row + 1) {
+          record => record.count,
+          _ => 0,
+        }
+        mut column = 0
+        while column < count {
+          fields.push(quoted(table.cell(row, column)))
+          column = column + 1
+        }
+        records.push(
+          "{{\n      \"lines\": {array(["{span.start}", "{span.end}"], "      ")},\n      \"fields\": {array(fields.*, "      ")}\n    }}",
+        )
+        row = row + 1
+      }
+      lines.push("  \"columns\": {table.columns}")
+      lines.push("  \"partial\": {quoted(table.partial)}")
+      lines.push("  \"records\": {array(records.*, "  ")}")
+    },
+  }
+  "{{\n" + strings::Join(lines.*, ",\n") + "\n}}\n"
+}
+
+test fn fixtures_read_as_their_tables() Void!Str {
+  let sources = try filepath::Glob(filepath::Join(fixtures, "*.[ct]sv")) -> failure { Result::err("{failure}") }
+  try testing::assert(sources.size() > 0, "no fixtures in {fixtures}")
+  let update = os::Getenv("KIT_UPDATE_DELIMITED_FIXTURES") == "1"
+  let failures: &mut [Str] = &mut []
+  for source in sources {
+    let name = strings::TrimSuffix(filepath::Base(source), filepath::Ext(source))
+    let content = try os::ReadFile(source) -> failure { Result::err("{name}: {failure}") }
+    let json_path = strings::TrimSuffix(source, filepath::Ext(source)) + ".json"
+    let expected = match os::ReadFile(json_path) {
+      ok(data) => Str::from(data),
+      err(failure) => {
+        match update {
+          true => "{{}}",
+          false => try Result::err("{name}: {failure}"),
+        }
+      },
+    }
+    let options = &mut Options{truncated: false}
+    try json::Unmarshal(expected.bytes(), options) -> failure { Result::err("{name}: {failure}") }
+    let parsed = delimited::parse(
+      Str::from(content),
+      delimited::format_of(source),
+      options.truncated,
+    )
+    let got = recorded(parsed, options.truncated)
+    match update {
+      true => {
+        try os::WriteFile(json_path, got.bytes(), 420) -> failure { Result::err("{name}: {failure}") }
+      },
+      false => {
+        if got != expected {
+          failures.push("{name}: got\n{got}")
+        }
+      },
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+private fn limits(bytes: Int, rows: Int, columns: Int, cells: Int, field_bytes: Int) delimited::Limits {
+  delimited::Limits{
+    bytes: bytes,
+    rows: rows,
+    columns: columns,
+    cells: cells,
+    field_bytes: field_bytes,
+  }
+}
+
+private fn parsed(source: Str, format: delimited::Format, truncated: Bool) delimited::Table!Str {
+  match delimited::parse(source, format, truncated) {
+    ok(table) => Result::ok(table),
+    err(problem) => Result::err(problem.describe()),
+  }
+}
+
+private fn parsed_within(source: Str, truncated: Bool, within: delimited::Limits) delimited::Table!Str {
+  match delimited::parse_within(source, delimited::Format::csv, truncated, within) {
+    ok(table) => Result::ok(table),
+    err(problem) => Result::err(problem.describe()),
+  }
+}
+
+private fn listed(numbers: [Int]) Str {
+  let names: &mut [Str] = &mut []
+  for number in numbers {
+    names.push("{number}")
+  }
+  strings::Join(names.*, " ")
+}
+
+test fn limits_stop_at_the_last_whole_record() Void!Str {
+  let source = "a,b\n1,2\n3,4\n5,6\n"
+  let cases: [(Str, delimited::Limits, Int, Str)] = [
+    ("rows", limits(100, 2, 10, 100, 100), 2, delimited::partial_rows),
+    ("columns", limits(100, 10, 1, 100, 100), 0, delimited::partial_columns),
+    ("cells", limits(100, 10, 10, 5, 100), 1, delimited::partial_cells),
+    ("field bytes", limits(100, 10, 10, 100, 0), 0, delimited::partial_field_bytes),
+    ("bytes", limits(13, 10, 10, 100, 100), 2, delimited::partial_bytes),
+  ]
+  for case in cases {
+    let name, within, rows, partial = case
+    let table = try parsed_within(source, false, within) -> failure { Result::err("{name}: {failure}") }
+    try testing::assert(
+      table.rows() == rows and table.partial == partial,
+      "{name}: got {table.rows()} rows, partial {table.partial}; want {rows}, {partial}",
+    )
+  }
+  Result::ok(())
+}
+
+test fn sorted_orders_numbers_as_numbers_and_blanks_last() Void!Str {
+  let table = try parsed(
+    "Name,Units,Price,Note\na,10,1.5,pear\nb,,2,\nc,2,-0.5,apple\nd,10,1e1,Apple\n",
+    delimited::Format::csv,
+    false,
+  )
+  let cases: [(Int, Bool, Str)] = [
+    (1, false, "2 0 3 1"),
+    (1, true, "0 3 2 1"),
+    (2, false, "2 0 1 3"),
+    (3, false, "3 2 0 1"),
+    (3, true, "0 2 3 1"),
+    (9, false, "0 1 2 3"),
+  ]
+  for case in cases {
+    let column, descending, want = case
+    let got = listed(table.sorted(column, descending))
+    try testing::assert(got == want, "column {column} descending {descending}: got {got}, want {want}")
+  }
+  Result::ok(())
+}
+
+test fn rows_in_maps_lines_to_their_records() Void!Str {
+  let table = try parsed("a,b\n1,\"x\ny\"\n2,z\n", delimited::Format::csv, false)
+  let cases: [(Int, Int, Int, Int)] = [(1, 1, -1, -1), (3, 3, 0, 0), (2, 4, 0, 1), (5, 9, 2, 1)]
+  for case in cases {
+    let start, end, first, last = case
+    let span = table.rows_in(start, end)
+    try testing::assert(
+      span.first == first and span.last == last,
+      "lines {start}–{end}: got {span.first}–{span.last}, want {first}–{last}",
+    )
+  }
+  Result::ok(())
+}
+
+test fn hints_read_the_header_and_first_rows() Void!Str {
+  let table = try parsed("Name,Units,Blank\nalpha,10,\nbeta-gamma,2.5,\n", delimited::Format::csv, false)
+  let described: &mut [Str] = &mut []
+  for hint in table.hints() {
+    described.push("{hint.characters} {hint.numeric}")
+  }
+  let got = strings::Join(described.*, ", ")
+  testing::assert(got == "10 false, 5 true, 5 false", "got {got}")
+}
+
+test fn tsv_quotes_values_that_need_it() Void!Str {
+  let table = try parsed("a,b,c\n1,\"x\ty\",\"say \"\"hi\"\"\"\n2,\"two\nlines\",3\n", delimited::Format::csv, false)
+  let want = "2\t\"two\nlines\"\t3\n1\t\"x\ty\"\t\"say \"\"hi\"\"\""
+  let got = table.tsv([1, 0, 7], 0, 9)
+  try testing::assert(got == want, "got {got}, want {want}")
+  let one = table.tsv([0], 1, 1)
+  testing::assert(one == "\"x\ty\"", "one cell: got {one}")
+}
+
+test fn one_line_keeps_each_character_in_place() Void!Str {
+  let got = delimited::one_line("a\r\nb\nc\td\re")
+  testing::assert(got == "a ↵b↵c d↵e", "got {got}")
+}
+
+test fn message_names_the_format_and_line() Void!Str {
+  match delimited::parse("a\n\"b\n", delimited::Format::tsv, false) {
+    ok(_) => Result::err("an unclosed quote parsed"),
+    err(problem) => {
+      let got = delimited::message(problem, delimited::Format::tsv)
+      testing::assert(got == "Can’t preview TSV: unclosed quote at line 2.", "got {got}")
+    },
+  }
+}
+
+test fn is_table_reads_the_extension() Void!Str {
+  let cases: [(Str, Bool)] = [
+    ("a.csv", true),
+    ("dir/B.TSV", true),
+    ("a.txt", false),
+    (".csv", false),
+    ("csv", false),
+  ]
+  for case in cases {
+    let file_path, want = case
+    try testing::assert(delimited::is_table(file_path) == want, "{file_path}: got {not want}")
+  }
+  testing::assert(
+    delimited::format_of("x.TSV") == delimited::Format::tsv and delimited::format_of("x.csv") == delimited::Format::csv,
+    "format from extension",
+  )
+}
+
+// The Apple clients' DelimitedTableTests, read the same way.
+test fn integral_sort_keeps_precision_beyond_float() Void!Str {
+  let table = try parsed("ID\n9007199254740993\n9007199254740992\n-4", delimited::Format::csv, false)
+  let got = listed(table.sorted(0, false))
+  testing::assert(got == "2 1 0", "got {got}")
+}
+
+private fn problem_of(parsed: delimited::Table!delimited::Problem) Str {
+  match parsed {
+    ok(_) => "parsed",
+    err(problem) => "{problem.kind} {problem.line}",
+  }
+}
+
+test fn malformed_input_is_not_a_download_cut() Void!Str {
+  let broken = "Key,Value\n1,OK\n2,\"not done\n"
+  let uncut = problem_of(delimited::parse(broken, delimited::Format::csv, false))
+  try testing::assert(uncut == "unclosed_quote 3", "uncut: {uncut}")
+  let after = problem_of(delimited::parse("a,b\n1,\"x\"!", delimited::Format::csv, true))
+  try testing::assert(after == "after_quote 2", "text after a quote, cut: {after}")
+  let cut = try parsed(broken, delimited::Format::csv, true)
+  try testing::assert(
+    cut.rows() == 1 and cut.partial == delimited::partial_bytes,
+    "cut: {cut.rows()} rows, partial {cut.partial}",
+  )
+  let span = cut.rows_in(3, 4)
+  try testing::assert(span.last < span.first, "the cut record has no row: {span.first}–{span.last}")
+  mut within = delimited::default_limits()
+  within.bytes = 8
+  let byte_cut = try parsed_within("Key\n1\n😀\n", false, within)
+  testing::assert(
+    byte_cut.partial == delimited::partial_bytes and byte_cut.tsv([0], 0, 0) == "1" and byte_cut.rows() == 1,
+    "byte cut: {byte_cut.rows()} rows, partial {byte_cut.partial}",
+  )
+}
+
+test fn carriage_returns() Void!Str {
+  let bare = problem_of(delimited::parse("Name\rfirst", delimited::Format::csv, false))
+  try testing::assert(bare == "bare_carriage_return 1", "bare CR: {bare}")
+  mut within = delimited::default_limits()
+  within.bytes = 11
+  let cut = try parsed_within("Name\nfirst\r\n", false, within)
+  testing::assert(
+    cut.partial == delimited::partial_bytes and cut.rows() == 0,
+    "a CR at the cut may start a CRLF: {cut.rows()} rows, partial {cut.partial}",
+  )
+}
+
+test fn shape_budgets_never_keep_a_half_record() Void!Str {
+  let input = "h1,h2\na,b\nx,y,z\np,q\n"
+  let defaults = delimited::default_limits()
+  mut rows = defaults
+  rows.rows = 1
+  mut columns = defaults
+  columns.columns = 2
+  mut cells = defaults
+  cells.cells = 5
+  let cases: [(delimited::Limits, Str)] = [
+    (rows, delimited::partial_rows),
+    (columns, delimited::partial_columns),
+    (cells, delimited::partial_cells),
+  ]
+  for case in cases {
+    let within, partial = case
+    let table = try parsed_within(input, false, within) -> failure { Result::err("{partial}: {failure}") }
+    try testing::assert(
+      table.partial == partial and table.rows() == 1 and table.tsv([0], 0, 9) == "a\tb",
+      "{partial}: got partial {table.partial}, {table.rows()} rows",
+    )
+  }
+  mut field = defaults
+  field.field_bytes = 4
+  let table = try parsed_within("h\nok\n\"far too long\"\nlast\n", false, field)
+  testing::assert(
+    table.partial == delimited::partial_field_bytes and table.rows() == 1 and table.tsv([0], 0, 0) == "ok",
+    "field bytes: got partial {table.partial}, {table.rows()} rows",
+  )
+}
+
+test fn a_hundred_thousand_row_export_shows_whole() Void!Str {
+  let source = "Order,Customer,Units,Price,Region,Notes\n" + strings::Repeat("A-000001,Customer 1,12,3.50,NE,Ready\n", 100000)
+  let table = try parsed(source, delimited::Format::csv, false)
+  testing::assert(
+    table.rows() == 100000 and table.partial == delimited::partial_none,
+    "got {table.rows()} rows, partial {table.partial}",
+  )
+}
+
+test fn pieces_pad_each_record_to_the_columns() Void!Str {
+  let table = try parsed("a,b\n1\n\"x\ny\",2\n", delimited::Format::csv, false)
+  let got = strings::Join(table.pieces([1, 0]), "|")
+  testing::assert(got == "a|b|x↵y|2|1|", "got {got}")
+}
+
+test fn positions_invert_an_order() Void!Str {
+  let got = listed(delimited::positions([2, 0, 1]))
+  testing::assert(got == "1 2 0", "got {got}")
+}

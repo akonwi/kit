@@ -353,9 +353,9 @@ struct DelimitedTableSelectionTests {
 }
 
 /// The Apple clients read each shared delimited table fixture exactly as the
-/// terminal client's parser in `internal/delimited` does. The fixtures'
-/// `.json` records are written by that parser:
-/// `go test ./internal/delimited -run TestFixtures -update`.
+/// terminal client's parser in `apps/cli/tui/delimited.ard` does. The
+/// fixtures' `.json` records are written by that parser: from `apps/cli`,
+/// `KIT_UPDATE_DELIMITED_FIXTURES=1 ard test test/delimited_test.ard`.
 struct DelimitedTableFixtureTests {
     /// `testdata/delimited-tables` at the repository root, five levels above
     /// this file.

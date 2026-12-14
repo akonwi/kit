@@ -1,0 +1,879 @@
+use go:math
+use go:path
+use go:strconv
+use go:strings
+use go:unicode/utf8
+
+// Reads CSV and TSV files as tables for Kit's file previews. Records keep
+// the source lines they came from, so a comment on a row still anchors to
+// the file. Parsing is bounded: a file past a limit shows the whole records
+// before it and says why it stopped.
+//
+// The Apple clients' DelimitedTable in KitClient reads files the same way;
+// the fixtures in testdata/delimited-tables hold both to it.
+
+// The bytes the parser looks for.
+let comma = Byte::from(44)
+
+let tab = Byte::from(9)
+
+let line_feed = Byte::from(10)
+
+let carriage_return = Byte::from(13)
+
+let quote = Byte::from(34)
+
+// A delimited file's kind, which sets its separator.
+enum Format {
+  // Separates fields with commas.
+  csv,
+  // Separates fields with tabs.
+  tsv,
+}
+
+// The format as a person reads it: "CSV" or "TSV".
+fn format_name(format: Format) Str {
+  match format {
+    Format::tsv => "TSV",
+    _ => "CSV",
+  }
+}
+
+private fn separator_of(format: Format) Byte {
+  match format {
+    Format::tsv => tab,
+    _ => comma,
+  }
+}
+
+// Whether a file at file_path previews as a table: its name ends in .csv
+// or .tsv, in any case, after at least one character.
+fn is_table(file_path: Str) Bool {
+  let extension = path::Ext(file_path)
+  let lowered = strings::ToLower(extension)
+  (lowered == ".csv" or lowered == ".tsv") and path::Base(file_path).size() > extension.size()
+}
+
+// The format of a file at file_path: tsv for a .tsv extension, csv
+// otherwise.
+fn format_of(file_path: Str) Format {
+  match strings::ToLower(path::Ext(file_path)) == ".tsv" {
+    true => Format::tsv,
+    false => Format::csv,
+  }
+}
+
+// Bound what a parse keeps.
+struct Limits {
+  // Bytes of source read; the rest is cut.
+  bytes: Int,
+  // Data records, not counting the header.
+  rows: Int,
+  // Fields in one record.
+  columns: Int,
+  // Fields stored, the header's included.
+  cells: Int,
+  // Bytes in one field.
+  field_bytes: Int,
+}
+
+// The Apple clients' limits. With the byte and row caps, a full table
+// measures about 50 MB at most.
+fn default_limits() Limits {
+  Limits{
+    bytes: 8388608,
+    rows: 100000,
+    columns: 512,
+    cells: 1000000,
+    field_bytes: 65536,
+  }
+}
+
+// Why a table stops before its file's end, or "" when it doesn't.
+
+let partial_none = ""
+
+let partial_bytes = "bytes"
+
+let partial_rows = "rows"
+
+let partial_columns = "columns"
+
+let partial_cells = "cells"
+
+let partial_field_bytes = "field_bytes"
+
+// Kinds of Problem.
+
+let unclosed_quote = "unclosed_quote"
+
+let unexpected_quote = "unexpected_quote"
+
+let after_quote = "after_quote"
+
+let bare_carriage_return = "bare_carriage_return"
+
+// Why a file doesn't read as a table, and the line, counted from 1, where
+// it stops.
+struct Problem {
+  kind: Str,
+  line: Int,
+}
+
+impl Problem {
+  // Describes the problem, as "unclosed quote at line 3".
+  fn describe() Str {
+    let reason = match self.kind {
+      "unclosed_quote" => "unclosed quote",
+      "unexpected_quote" => "unexpected quote",
+      "after_quote" => "text after a closing quote",
+      _ => "carriage return without a line feed",
+    }
+    "{reason} at line {self.line}"
+  }
+}
+
+// What a preview shows in place of a file that doesn't parse, as "Can’t
+// preview CSV: unclosed quote at line 3."
+fn message(problem: Problem, format: Format) Str {
+  "Can’t preview {format_name(format)}: {problem.describe()}."
+}
+
+// The source lines a record spans, counted from 1.
+struct Lines {
+  start: Int,
+  end: Int,
+}
+
+// Where a record's fields are, and the source lines it spans.
+struct Record {
+  first: Int,
+  count: Int,
+  lines: Lines,
+}
+
+// A file's records in file order: the first is the header. Sorting makes an
+// order of rows; it changes neither the records nor their lines.
+struct Table {
+  // Every field's value, one after another; field_ends is where each ends
+  // in it. Holding no pointer per field keeps a large table cheap for the
+  // garbage collector to scan.
+  text: Str,
+  field_ends: [Int],
+  records: [Record],
+  // The most fields any record has.
+  columns: Int,
+  // Why the table stops before the file's end, or "".
+  partial: Str,
+}
+
+// A table with no records.
+fn empty() Table {
+  Table{
+    text: "",
+    field_ends: [],
+    records: [],
+    columns: 0,
+    partial: partial_none,
+  }
+}
+
+// A run of rows, from first through last, in file order; row -1 is the
+// header. It is empty when last < first.
+struct Span {
+  first: Int,
+  last: Int,
+}
+
+// What a column's first values say about showing it: the widest in
+// characters, at most 48, and whether all of them read as numbers.
+struct Hint {
+  characters: Int,
+  numeric: Bool,
+}
+
+// How many rows column hints read past the header.
+let sample_rows = 200
+
+// Caps a column's hinted width, in characters.
+let widest_hint = 48
+
+private fn larger(a: Int, b: Int) Int {
+  match a > b {
+    true => a,
+    false => b,
+  }
+}
+
+private fn smaller(a: Int, b: Int) Int {
+  match a < b {
+    true => a,
+    false => b,
+  }
+}
+
+impl Table {
+  // The number of data records, not counting the header.
+  fn rows() Int {
+    larger(0, self.records.size() - 1)
+  }
+
+  // The value at column of row, counted from 0 in file order; row -1 is the
+  // header. A record with fewer fields is blank past its last.
+  fn cell(row: Int, column: Int) Str {
+    match self.records.at(row + 1) {
+      record => {
+        match column < 0 or column >= record.count {
+          true => "",
+          false => self.field(record.first + column),
+        }
+      },
+      _ => "",
+    }
+  }
+
+  // The value of field index, counted across records.
+  private fn field(index: Int) Str {
+    let start = match index > 0 {
+      true => self.field_ends.at(index - 1).or(0),
+      false => 0,
+    }
+    self.text.slice(start, self.field_ends.at(index).or(start)).or("")
+  }
+
+  // The source lines of row, counted from 0 in file order; row -1 is the
+  // header.
+  fn lines(row: Int) Lines {
+    match self.records.at(row + 1) {
+      record => record.lines,
+      _ => Lines{start: 0, end: 0},
+    }
+  }
+
+  // The rows whose records overlap source lines start through end.
+  fn rows_in(start: Int, end: Int) Span {
+    let low = self.first_record(fn(lines: Lines) Bool {
+      lines.end >= start
+    })
+    let high = self.first_record(fn(lines: Lines) Bool {
+      lines.start > end
+    })
+    Span{first: low - 1, last: high - 2}
+  }
+
+  // The first record whose lines are past, as sort.Search finds it: records
+  // are in line order, so past is false and then true.
+  private fn first_record(past: fn(Lines) Bool) Int {
+    mut low = 0
+    mut high = self.records.size()
+    while low < high {
+      let middle = low + (high - low) / 2
+      let beyond = match self.records.at(middle) {
+        record => past(record.lines),
+        _ => true,
+      }
+      match beyond {
+        true => { high = middle },
+        false => { low = middle + 1 },
+      }
+    }
+    low
+  }
+
+  // The rows in order of column's values, ascending or descending. The
+  // values sort as numbers when every nonblank one is a number, else as
+  // text. Blank values sort last either way, and equal ones keep file
+  // order. A column the table doesn't have leaves file order.
+  fn sorted(column: Int, descending: Bool) [Int] {
+    let count = self.rows()
+    let order: &mut [Int] = &mut []
+    mut row = 0
+    while row < count {
+      order.push(row)
+      row = row + 1
+    }
+    match column < 0 or column >= self.columns {
+      true => order.*,
+      false => self.sorted_by(column, descending, order),
+    }
+  }
+
+  private fn sorted_by(column: Int, descending: Bool, order: &mut [Int]) [Int] {
+    // The rows are sorted as their keys, which the comparisons read
+    // directly rather than look up by row.
+    let keys: &mut [Key] = &mut []
+    mut integral = true
+    mut numeric = true
+    for row in order.* {
+      let key = key_of(row, self.cell(row, column))
+      if not key.blank {
+        integral = integral and key.is_int
+        numeric = numeric and key.is_num
+      }
+      keys.push(key)
+    }
+    // Every nonblank value is a number of the kind compared when the column
+    // sorts as numbers, so only blanks need telling apart.
+    match {
+      integral => {
+        keys.sort(fn(a: Key, b: Key) Bool {
+          match {
+            a.blank or b.blank => b.blank and not a.blank,
+            a.integer != b.integer => (a.integer < b.integer) != descending,
+            _ => false,
+          }
+        })
+      },
+      numeric => {
+        keys.sort(fn(a: Key, b: Key) Bool {
+          match {
+            a.blank or b.blank => b.blank and not a.blank,
+            a.number != b.number => (a.number < b.number) != descending,
+            _ => false,
+          }
+        })
+      },
+      _ => {
+        keys.sort(fn(a: Key, b: Key) Bool {
+          match {
+            a.blank or b.blank => b.blank and not a.blank,
+            a.text != b.text => (strings::Compare(a.text, b.text) < 0) != descending,
+            _ => false,
+          }
+        })
+      },
+    }
+    let sorted: &mut [Int] = &mut []
+    for key in keys.* {
+      sorted.push(key.row)
+    }
+    sorted.*
+  }
+
+  // Each column's display hints, from the header and the first
+  // sample_rows rows. A column with no values isn't numeric.
+  fn hints() [Hint] {
+    let hints: &mut [Hint] = &mut []
+    let seen: &mut [Bool] = &mut []
+    mut column = 0
+    while column < self.columns {
+      hints.push(
+        Hint{
+          characters: smaller(utf8::RuneCountInString(self.cell(-1, column)), widest_hint),
+          numeric: true,
+        },
+      )
+      seen.push(false)
+      column = column + 1
+    }
+    let sampled = smaller(self.rows(), sample_rows)
+    mut row = 0
+    while row < sampled {
+      column = 0
+      while column < self.columns {
+        let text = self.cell(row, column)
+        if text != "" {
+          let hint = hints.at(column).or(Hint{characters: 0, numeric: false})
+          hints.set(
+            column,
+            Hint{
+              characters: larger(hint.characters, smaller(utf8::RuneCountInString(text), widest_hint)),
+              numeric: hint.numeric and strconv::ParseFloat(text, 64).is_ok(),
+            },
+          )
+          seen.set(column, true)
+        }
+        column = column + 1
+      }
+      row = row + 1
+    }
+    column = 0
+    while column < self.columns {
+      if not seen.at(column).or(false) {
+        let hint = hints.at(column).or(Hint{characters: 0, numeric: false})
+        hints.set(column, Hint{characters: hint.characters, numeric: false})
+      }
+      column = column + 1
+    }
+    hints.*
+  }
+
+  // rows, in the order given, by columns first through last, as
+  // tab-separated text: a line per row, and a value with a tab, line break
+  // or quote in quotes. Rows the table doesn't have are skipped.
+  fn tsv(rows: [Int], first: Int, last: Int) Str {
+    match self.columns == 0 {
+      true => "",
+      false => {
+        let from = larger(0, first)
+        let through = smaller(self.columns - 1, last)
+        let out = &mut strings::Builder{}
+        mut wrote = false
+        for row in rows {
+          if row >= 0 and row < self.rows() {
+            if wrote {
+              let _ = out.WriteString("\n")
+            }
+            wrote = true
+            mut column = from
+            while column <= through {
+              if column > from {
+                let _ = out.WriteString("\t")
+              }
+              mut value = self.cell(row, column)
+              if strings::ContainsAny(value, "\t\n\r\"") {
+                value = "\"" + strings::ReplaceAll(value, "\"", "\"\"") + "\""
+              }
+              let _ = out.WriteString(value)
+              column = column + 1
+            }
+          }
+        }
+        out.String()
+      },
+    }
+  }
+
+  // The texts find searches, as cells show them (see one_line): the
+  // header's cells, then each row's, in order. Every record takes columns
+  // pieces, blank past its last field, so piece (p+1)*columns+c is column c
+  // of order[p], and the header's are the first columns.
+  fn pieces(order: [Int]) [Str] {
+    let pieces: &mut [Str] = &mut []
+    self.add_pieces(pieces, -1)
+    for row in order {
+      self.add_pieces(pieces, row)
+    }
+    pieces.*
+  }
+
+  private fn add_pieces(pieces: &mut [Str], row: Int) {
+    let record = self.records.at(
+      row + 1,
+    ).or(
+      Record{
+        first: 0,
+        count: 0,
+        lines: Lines{start: 0, end: 0},
+      },
+    )
+    // Each field starts where the one before it ends.
+    mut start = match record.first > 0 {
+      true => self.field_ends.at(record.first - 1).or(0),
+      false => 0,
+    }
+    mut column = 0
+    while column < self.columns {
+      match column < record.count {
+        true => {
+          let end = self.field_ends.at(record.first + column).or(start)
+          pieces.push(one_line(self.text.slice(start, end).or("")))
+          start = end
+        },
+        false => pieces.push(""),
+      }
+      column = column + 1
+    }
+  }
+}
+
+// A row's value as the sort compares it.
+private struct Key {
+  row: Int,
+  text: Str,
+  blank: Bool,
+  integer: Int64,
+  number: Float64,
+  is_int: Bool,
+  is_num: Bool,
+}
+
+private fn key_of(row: Int, text: Str) Key {
+  let integer = strconv::ParseInt(text, 10, 64)
+  let number = strconv::ParseFloat(text, 64)
+  let finite = match number {
+    ok(value) => (not math::IsInf(value, 0)) and not math::IsNaN(value),
+    err(_) => false,
+  }
+  Key{
+    row: row,
+    text: text,
+    blank: text == "",
+    integer: integer.or(Int64::from(0)),
+    number: number.or(0.0),
+    is_int: integer.is_ok(),
+    is_num: finite,
+  }
+}
+
+// Each row's place in order, by row: the inverse of an order of all the
+// table's rows.
+fn positions(order: [Int]) [Int] {
+  let positions: &mut [Int] = &mut []
+  for _ in order {
+    positions.push(0)
+  }
+  mut position = 0
+  for row in order {
+    if row >= 0 and row < positions.size() {
+      positions.set(row, position)
+    }
+    position = position + 1
+  }
+  positions.*
+}
+
+// value as a cell shows it, on one line: a line break becomes ↵ and a tab a
+// space, one character each, so find ranges still line up. A CRLF becomes a
+// space and then ↵.
+fn one_line(value: Str) Str {
+  match strings::ContainsAny(value, "\t\n\r") {
+    false => value,
+    true => {
+      let out = &mut strings::Builder{}
+      let size = value.size()
+      mut index = 0
+      while index < size {
+        let character = value.slice(index, index + 1).or("")
+        match character {
+          "\r" => {
+            let crlf = value.slice(index + 1, index + 2).or("") == "\n"
+            let _ = match crlf {
+              true => out.WriteString(" "),
+              false => out.WriteString("↵"),
+            }
+          },
+          "\n" => {
+            let _ = out.WriteString("↵")
+          },
+          "\t" => {
+            let _ = out.WriteString(" ")
+          },
+          _ => {
+            let _ = out.WriteString(character)
+          },
+        }
+        index = index + 1
+      }
+      out.String()
+    },
+  }
+}
+
+// Reads source in format within default_limits(). A truncated source is a
+// download cut short, which may end inside a record: only whole records are
+// kept.
+fn parse(source: Str, format: Format, truncated: Bool) Table!Problem {
+  parse_within(source, format, truncated, default_limits())
+}
+
+// Where a parse is in a field.
+private enum State {
+  at_start,
+  in_plain,
+  in_quotes,
+  closed,
+}
+
+// What a parse does after a byte.
+private enum Step {
+  // Reads the next byte.
+  next,
+  // Keeps the records so far and stops.
+  stop,
+  // Finishes the table at the end of what it read.
+  finish,
+  // Fails with the parser's problem.
+  fail,
+}
+
+private struct Parser {
+  source: Str,
+  data: [Byte],
+  end: Int,
+  separator: Byte,
+  cut: Bool,
+  limits: Limits,
+  index: Int,
+  field_start: Int,
+  record_byte: Int,
+  line: Int,
+  record_line: Int,
+  quote_line: Int,
+  state: State,
+  escaped: Bool,
+  text: &mut strings::Builder,
+  field_ends: [Int],
+  records: [Record],
+  record_start: Int,
+  columns: Int,
+  partial: Str,
+  problem: Problem,
+}
+
+// Reads source in format within limits.
+fn parse_within(source: Str, format: Format, truncated: Bool, limits: Limits) Table!Problem {
+  let end = smaller(source.size(), limits.bytes)
+  let text = &mut strings::Builder{}
+  // Values are at most the source's bytes, but for replaced invalid UTF-8.
+  text.Grow(end)
+  let parser = &mut Parser{
+    source: source,
+    data: source.bytes(),
+    end: end,
+    separator: separator_of(format),
+    cut: truncated or source.size() > limits.bytes,
+    limits: limits,
+    index: 0,
+    field_start: 0,
+    record_byte: 0,
+    line: 1,
+    record_line: 1,
+    quote_line: 1,
+    state: State::at_start,
+    escaped: false,
+    text: text,
+    field_ends: [],
+    records: [],
+    record_start: 0,
+    columns: 0,
+    partial: partial_none,
+    problem: Problem{kind: "", line: 0},
+  }
+  parser.parse()
+}
+
+impl Parser {
+  private fn byte_at(index: Int) Byte {
+    self.data.at(index).or(Byte::from(0))
+  }
+
+  fn mut parse() Table!Problem {
+    // A byte order mark, EF BB BF, isn't part of the header.
+    if self.end >= 3 and self.byte_at(0) == Byte::from(239) and self.byte_at(1) == Byte::from(187) and self.byte_at(2) == Byte::from(191) {
+      self.index = 3
+    }
+    self.field_start = self.index
+    self.record_byte = self.index
+    mut step = Step::next
+    while step == Step::next and self.index < self.end {
+      step = self.step()
+    }
+    match step {
+      Step::fail => Result::err(self.problem),
+      Step::stop => Result::ok(self.table()),
+      _ => self.finish(),
+    }
+  }
+
+  private fn mut fail(kind: Str) Step {
+    self.problem = Problem{kind: kind, line: self.line}
+    Step::fail
+  }
+
+  // Reads the byte at index, and steps past it unless it stops.
+  private fn mut step() Step {
+    match {
+      self.records.size() > self.limits.rows => {
+        self.partial = partial_rows
+        Step::finish
+      },
+      // A field that runs past the budget stops the table at the last whole
+      // record.
+      self.index - self.field_start > self.limits.field_bytes => {
+        self.partial = partial_field_bytes
+        Step::finish
+      },
+      _ => {
+        let b = self.byte_at(self.index)
+        // Most bytes are a field's text, which only moves the parse on.
+        let quoted = self.state == State::in_quotes
+        let text = b != quote and b != line_feed and b != carriage_return and (quoted or b != self.separator and self.state != State::closed)
+        match text {
+          true => {
+            if not quoted {
+              self.state = State::in_plain
+            }
+            self.index = self.index + 1
+            Step::next
+          },
+          false => {
+            let step = self.read(b)
+            if step == Step::next {
+              self.index = self.index + 1
+            }
+            step
+          },
+        }
+      },
+    }
+  }
+
+  private fn mut read(b: Byte) Step {
+    let crlf = b == carriage_return and self.index + 1 < self.end and self.byte_at(self.index + 1) == line_feed
+    let newline = b == line_feed or crlf
+    match {
+      self.state == State::in_quotes => {
+        if b == quote {
+          match self.index + 1 < self.end and self.byte_at(self.index + 1) == quote {
+            true => {
+              // An escaped quote: step over both.
+              self.index = self.index + 1
+              self.escaped = true
+            },
+            false => { self.state = State::closed },
+          }
+        } else if newline {
+          self.line = self.line + 1
+          if crlf {
+            self.index = self.index + 1
+          }
+        }
+        Step::next
+      },
+      b == self.separator or newline => self.separate(newline, crlf),
+      b == carriage_return => {
+        // A CR at a clipped boundary may be the start of CRLF.
+        match self.cut and self.index + 1 == self.end {
+          true => Step::finish,
+          false => self.fail(bare_carriage_return),
+        }
+      },
+      self.state == State::closed => self.fail(after_quote),
+      b == quote => {
+        match self.state == State::at_start {
+          false => self.fail(unexpected_quote),
+          true => {
+            self.quote_line = self.line
+            self.state = State::in_quotes
+            Step::next
+          },
+        }
+      },
+      _ => {
+        self.state = State::in_plain
+        Step::next
+      },
+    }
+  }
+
+  // Ends a field at a separator or line break.
+  private fn mut separate(newline: Bool, crlf: Bool) Step {
+    match self.finish_field() {
+      false => Step::stop,
+      true => {
+        let fields = self.field_ends.size() - self.record_start
+        match {
+          newline => {
+            self.finish_record()
+            self.line = self.line + 1
+            self.record_line = self.line
+            if crlf {
+              self.index = self.index + 1
+            }
+            self.record_byte = self.index + 1
+            self.field_start = self.index + 1
+            self.state = State::at_start
+            Step::next
+          },
+          fields >= self.limits.columns => {
+            self.partial = partial_columns
+            Step::stop
+          },
+          _ => {
+            self.field_start = self.index + 1
+            self.state = State::at_start
+            Step::next
+          },
+        }
+      },
+    }
+  }
+
+  private fn mut finish() Table!Problem {
+    if self.partial == partial_none {
+      if self.cut {
+        self.partial = partial_bytes
+      } else if self.record_byte < self.end {
+        if self.state == State::in_quotes {
+          self.problem = Problem{kind: unclosed_quote, line: self.quote_line}
+          try Result::err(self.problem)
+        }
+        if self.finish_field() {
+          self.finish_record()
+        }
+      }
+    }
+    Result::ok(self.table())
+  }
+
+  private fn table() Table {
+    // Fields past the last whole record are dropped.
+    let ends: &mut [Int] = &mut []
+    if self.record_start < self.field_ends.size() {
+      mut index = 0
+      while index < self.record_start {
+        ends.push(self.field_ends.at(index).or(0))
+        index = index + 1
+      }
+    }
+    let kept = self.text.String()
+    let text = match self.record_start > 0 {
+      true => kept.slice(0, self.field_ends.at(self.record_start - 1).or(0)).or(""),
+      false => "",
+    }
+    Table{
+      text: text,
+      field_ends: match self.record_start < self.field_ends.size() {
+        true => ends.*,
+        false => self.field_ends,
+      },
+      records: self.records,
+      columns: self.columns,
+      partial: self.partial,
+    }
+  }
+
+  private fn mut finish_field() Bool {
+    match {
+      self.index - self.field_start > self.limits.field_bytes => {
+        self.partial = partial_field_bytes
+        false
+      },
+      self.field_ends.size() >= self.limits.cells => {
+        self.partial = partial_cells
+        false
+      },
+      self.field_ends.size() - self.record_start >= self.limits.columns => {
+        self.partial = partial_columns
+        false
+      },
+      _ => {
+        mut text = match self.state == State::closed {
+          true => self.source.slice(self.field_start + 1, self.index - 1).or(""),
+          false => self.source.slice(self.field_start, self.index).or(""),
+        }
+        if self.escaped {
+          text = strings::ReplaceAll(text, "\"\"", "\"")
+        }
+        let _ = self.text.WriteString(strings::ToValidUTF8(text, "�"))
+        self.field_ends.push(self.text.Len())
+        self.escaped = false
+        true
+      },
+    }
+  }
+
+  private fn mut finish_record() {
+    let count = self.field_ends.size() - self.record_start
+    self.records.push(
+      Record{
+        first: self.record_start,
+        count: count,
+        lines: Lines{start: self.record_line, end: self.line},
+      },
+    )
+    self.columns = larger(self.columns, count)
+    self.record_start = self.field_ends.size()
+  }
+}

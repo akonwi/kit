@@ -9,7 +9,6 @@ use cooper/event
 use cooper/keymap
 use cooper/ui
 use go:fmt
-use go:github.com/akonwi/kit/internal/delimited
 use go:github.com/akonwi/kit/internal/highlight
 use go:github.com/akonwi/kit/internal/markdown as parser
 use kit/cancellation
@@ -17,6 +16,7 @@ use kit/tui/after_commit
 use kit/tui/annotations
 use kit/tui/code
 use kit/tui/controls
+use kit/tui/delimited
 use kit/tui/delimited_table as tables
 use kit/tui/file_download
 use kit/tui/file_find
@@ -135,17 +135,17 @@ private fn read_table_if(
   column: Int,
   descending: Bool,
 ) TableRead? {
-  let format = delimited::FormatOf(file_path)
+  let format = delimited::format_of(file_path)
   match wanted {
     true => {
-      match delimited::Parse(content, format, truncated) {
+      match delimited::parse(content, format, truncated) {
         ok(table) => {
           Maybe::new(
             TableRead{
               table: Maybe::new(table),
               error: "",
-              hints: table.Hints(),
-              order: table.Sorted(column, descending),
+              hints: table.hints(),
+              order: table.sorted(column, descending),
             },
           )
         },
@@ -153,7 +153,7 @@ private fn read_table_if(
           Maybe::new(
             TableRead{
               table: Maybe::new<delimited::Table>(),
-              error: delimited::Message(problem, format),
+              error: delimited::message(problem, format),
               hints: [],
               order: [],
             },
@@ -829,7 +829,7 @@ impl Pane {
     let tab = self.props.tab
     if tab.opening != self.opening {
       self.opening = tab.opening
-      if tab.line > 0 and delimited::IsTable(tab.path) {
+      if tab.line > 0 and delimited::is_table(tab.path) {
         // A line is in a row, or the source of a file that isn't a table.
         self.cursor = tab.line
         self.reveal_line = tab.line
@@ -887,7 +887,7 @@ impl Pane {
             let dispatch = context.dispatch
             let matte = self.props.themes.current().background
             let wanted = is_markdown(file_path)
-            let tabular = delimited::IsTable(file_path)
+            let tabular = delimited::is_table(file_path)
             let column = self.sort_column
             let descending = self.sort_descending
             let held = self.revision
@@ -1002,7 +1002,7 @@ impl Pane {
               }
               let dispatch = context.dispatch
               let wanted = is_markdown(self.props.tab.path)
-              let tabular = delimited::IsTable(self.props.tab.path)
+              let tabular = delimited::is_table(self.props.tab.path)
               let file_path = self.props.tab.path
               let column = self.sort_column
               let descending = self.sort_descending
@@ -1147,7 +1147,7 @@ impl Pane {
   // file past the parser's budget, in the source. Before the file loads,
   // `loaded` does.
   private fn mut reveal_note() {
-    if delimited::IsTable(self.props.tab.path) {
+    if delimited::is_table(self.props.tab.path) {
       self.reveal_table_line()
     }
     match self.document {
@@ -1606,7 +1606,7 @@ impl Pane {
       let texts = &mut List::new<Str>()
       match {
         self.showing_table() => {
-          for piece in self.table.or(delimited::Table{}).Pieces(self.order) {
+          for piece in self.table.or(delimited::empty()).pieces(self.order) {
             texts.push(piece)
           }
         },
@@ -1858,8 +1858,8 @@ impl Pane {
         match {
           // A table cut short searches through its last row's lines.
           self.showing_table() and self.table_partial() => {
-            let table = self.table.or(delimited::Table{})
-            table.Lines(table.Rows() - 1).End
+            let table = self.table.or(delimited::empty())
+            table.lines(table.rows() - 1).end
           },
           self.showing_table() => 0,
           file.truncated => self.rows.size(),
@@ -2660,11 +2660,11 @@ impl Pane {
       file => file.truncated,
       _ => false,
     }
-    cut or self.table.or(delimited::Table{}).Partial != ""
+    cut or self.table.or(delimited::empty()).partial != ""
   }
 
   private fn table_columns() Int {
-    let count = self.table.or(delimited::Table{}).Columns
+    let count = self.table.or(delimited::empty()).columns
     match count < 1 {
       true => 1,
       false => count,
@@ -2704,16 +2704,16 @@ impl Pane {
             let fitted = &mut List::new<Int>()
             let numeric = &mut List::new<Bool>()
             for hint, column in done.hints {
-              fitted.push(tables::fitted_width(hint, table.Cell(-1, column)))
-              numeric.push(hint.Numeric)
+              fitted.push(tables::fitted_width(hint, table.cell(-1, column)))
+              numeric.push(hint.numeric)
             }
             self.fitted = fitted.*
             self.numeric = numeric.*
-            if table.Columns != self.widths.size() {
+            if table.columns != self.widths.size() {
               self.widths = fitted.*
               self.freeze = 0
               self.column = 0
-              if self.sort_column >= table.Columns {
+              if self.sort_column >= table.columns {
                 self.sort_column = -1
               }
             }
@@ -2734,7 +2734,7 @@ impl Pane {
   // Shows the rows in `order`.
   private fn mut arrange(order: [Int]) {
     self.order = order
-    self.positions = delimited::Positions(order)
+    self.positions = delimited::positions(order)
     let keys = &mut List::new<Str>()
     for _, at in order {
       keys.push("row:{at}")
@@ -2763,7 +2763,7 @@ impl Pane {
             let sorts = self.sorts
             let dispatch = context.dispatch
             async::start(fn() {
-              let order = table.Sorted(column, descending)
+              let order = table.sorted(column, descending)
               let _ = dispatch(fn() {
                 if self.sorts == sorts {
                   self.arrange(order)
@@ -2783,8 +2783,8 @@ impl Pane {
   private fn commented_row(row: Int) Bool {
     match self.editing.current {
       draft => {
-        let span = self.table.or(delimited::Table{}).RowsIn(draft.start, draft.end)
-        row >= span.First and row <= span.Last
+        let span = self.table.or(delimited::empty()).rows_in(draft.start, draft.end)
+        row >= span.first and row <= span.last
       },
       _ => false,
     }
@@ -2824,12 +2824,12 @@ impl Pane {
   // The source lines of the rows shown from position `first` to `last`,
   // which run on in the file.
   private fn lines_of(first: Int, last: Int) Lines {
-    let table = self.table.or(delimited::Table{})
-    let top = table.Lines(self.order.at(first).or(0))
-    let bottom = table.Lines(self.order.at(last).or(0))
-    match top.Start <= bottom.Start {
-      true => Lines{start: top.Start, end: bottom.End},
-      false => Lines{start: bottom.Start, end: top.End},
+    let table = self.table.or(delimited::empty())
+    let top = table.lines(self.order.at(first).or(0))
+    let bottom = table.lines(self.order.at(last).or(0))
+    match top.start <= bottom.start {
+      true => Lines{start: top.start, end: bottom.end},
+      false => Lines{start: bottom.start, end: top.end},
     }
   }
 
@@ -2857,11 +2857,11 @@ impl Pane {
   // A line past the table's last record, as a cut file has, puts its
   // note after the rows.
   private fn note_position(end: Int) Int {
-    let span = self.table.or(delimited::Table{}).RowsIn(end, end)
+    let span = self.table.or(delimited::empty()).rows_in(end, end)
     match {
-      span.Last < span.First => self.order.size(),
-      span.Last < 0 => -1,
-      _ => self.positions.at(span.Last).or(-1),
+      span.last < span.first => self.order.size(),
+      span.last < 0 => -1,
+      _ => self.positions.at(span.last).or(-1),
     }
   }
 
@@ -3020,7 +3020,7 @@ impl Pane {
   // The runs of row `row` (-1 for the titles) shown at display position
   // `position`, by columns `first` up to `end`, with a gap after each.
   private fn columns_segments(row: Int, position: Int, first: Int, end: Int) [Segment] {
-    let table = self.table.or(delimited::Table{})
+    let table = self.table.or(delimited::empty())
     let made = &mut List::new<Segment>()
     mut column = first
     while column < end {
@@ -3039,7 +3039,7 @@ impl Pane {
             },
             false => "",
           }
-          let title = table.Cell(-1, column)
+          let title = table.cell(-1, column)
           let shown = tables::fit(title, width - ui::text_width(arrow), right and arrow == "")
           let role = match column == self.sort_column {
             true => "sorted",
@@ -3060,7 +3060,7 @@ impl Pane {
         },
         false => {
           let piece = (position + 1) * self.table_columns() + column
-          for segment in self.cell_segments(delimited::OneLine(table.Cell(row, column)), width, right, piece, pulsed) {
+          for segment in self.cell_segments(delimited::one_line(table.cell(row, column)), width, right, piece, pulsed) {
             made.push(segment)
           }
         },
@@ -3302,12 +3302,12 @@ impl Pane {
   // pointer, or every other row.
   private fn mut table_row(position: Int) cui::View {
     let colors = self.props.themes.current()
-    let table = self.table.or(delimited::Table{})
+    let table = self.table.or(delimited::empty())
     let row = self.order.at(position).or(0)
-    let lines = table.Lines(row)
+    let lines = table.lines(row)
     mut annotated = false
     for note in self.notes() {
-      annotated = annotated or note.start_line <= lines.End and note.end_line >= lines.Start
+      annotated = annotated or note.start_line <= lines.end and note.end_line >= lines.start
     }
     let current = position == self.hovered_row
     let selected = self.is_selected(position)
@@ -3346,8 +3346,8 @@ impl Pane {
   // menu floats over it.
   private fn mut table_view() cui::View {
     let colors = self.props.themes.current()
-    let table = self.table.or(delimited::Table{})
-    match table.Columns == 0 {
+    let table = self.table.or(delimited::empty())
+    match table.columns == 0 {
       true => self.message("Empty table", "The file has no rows to show."),
       false => {
         self.shown_items = self.table_items()
@@ -3445,10 +3445,10 @@ impl Pane {
         items.push(selection_menu::Item{key: "fit", label: "Fit Width"})
         // The last column can't be frozen: one always scrolls.
         if menu.column < self.widths.size() - 1 {
-          let title = self.table.or(delimited::Table{}).Cell(-1, menu.column)
+          let title = self.table.or(delimited::empty()).cell(-1, menu.column)
           let name = match title == "" {
             true => "Column {menu.column + 1}",
-            false => delimited::OneLine(title),
+            false => delimited::one_line(title),
           }
           items.push(selection_menu::Item{key: "freeze", label: "Freeze Through {name}"})
         }
@@ -3514,7 +3514,7 @@ impl Pane {
 
   private fn mut table_action(context: cui::Context, action: Str, menu: TableMenu) {
     let column = menu.column
-    let table = self.table.or(delimited::Table{})
+    let table = self.table.or(delimited::empty())
     match action {
       "ascending" => self.sort_by(column, false),
       "descending" => self.sort_by(column, true),
@@ -3531,7 +3531,7 @@ impl Pane {
         let row = self.order.at(menu.position).or(-1)
         self.copy_table(
           context,
-          table.TSV([row], column, column),
+          table.tsv([row], column, column),
           menu.position,
           menu.position,
           column,
@@ -3541,7 +3541,7 @@ impl Pane {
         let row = self.order.at(menu.position).or(-1)
         self.copy_table(
           context,
-          table.TSV([row], 0, table.Columns - 1),
+          table.tsv([row], 0, table.columns - 1),
           menu.position,
           menu.position,
           -1,
@@ -3557,7 +3557,7 @@ impl Pane {
           rows.push(self.order.at(position).or(-1))
           position =+ 1
         }
-        self.copy_table(context, table.TSV(rows.*, 0, table.Columns - 1), pick.first, pick.last, -1)
+        self.copy_table(context, table.tsv(rows.*, 0, table.columns - 1), pick.first, pick.last, -1)
       },
       "comment-rows" => {
         let pick = self.selected()

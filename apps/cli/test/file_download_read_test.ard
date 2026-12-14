@@ -7,11 +7,11 @@ use go:bytes
 use go:context
 use go:errors
 use go:fmt
-use go:github.com/akonwi/kit/internal/delimited
 use go:hash/crc32
 use go:image
 use go:image/png
 use go:io
+use kit/tui/delimited
 use kit/tui/file_download
 use go:net/http
 use go:os
@@ -726,8 +726,8 @@ test fn a_retry_with_an_image_that_cant_show_keeps_the_changed_copy() Void!Str {
 
 test fn a_table_reads_as_much_as_its_parse_holds() Void!Str {
   testing::assert(
-    file_download::table_max_bytes == delimited::DefaultLimits.Bytes,
-    "table_max_bytes = {file_download::table_max_bytes}, a parse holds {delimited::DefaultLimits.Bytes}",
+    file_download::table_max_bytes == delimited::default_limits().bytes,
+    "table_max_bytes = {file_download::table_max_bytes}, a parse holds {delimited::default_limits().bytes}",
   )
 }
 
