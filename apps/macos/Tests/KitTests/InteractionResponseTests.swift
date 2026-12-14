@@ -62,7 +62,7 @@ private actor RespondingClient: ComposerClient {
         store.attach()
         try await eventually { await client.ready() }
         await client.emit(session(asking: requests))
-        try await eventually { store.dockedInteraction?.request?.id == requests.first }
+        try await eventually { store.dockedInteraction?.requestID == requests.first }
         return (store, client)
     }
 
@@ -102,7 +102,7 @@ private actor RespondingClient: ComposerClient {
         try answer(store, with: "Ada")
         try await eventually { await client.responses == ["Ada"] }
         await client.emit(session(asking: ["interaction_follow_up"]))
-        try await eventually { store.dockedInteraction?.request?.id == "interaction_follow_up" }
+        try await eventually { store.dockedInteraction?.requestID == "interaction_follow_up" }
         let next = try #require(store.dockedInteraction)
         #expect(!next.submitting)
 
@@ -139,7 +139,7 @@ private actor RespondingClient: ComposerClient {
         await client.breakNextWatch(after: session(asking: ["interaction_name"]))
         store.attach()
         try await eventually { store.watchStopped }
-        #expect(store.dockedInteraction?.request?.id == "interaction_name")
+        #expect(store.dockedInteraction?.requestID == "interaction_name")
 
         // Its resolution can only arrive on a stream, so answering reopens one.
         try answer(store, with: "Ada")

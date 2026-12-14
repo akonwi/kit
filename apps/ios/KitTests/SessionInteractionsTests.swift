@@ -30,7 +30,7 @@ struct SessionInteractionsTests {
     @Test func theOldestRequestIsDockedAndKeepsItsAnswersAcrossSnapshots() {
         let input = Self.request("b", kind: .value1, title: "Branch name?", at: 1)
         let interactions = Self.interactions(FakeActionsClient(), requests: [input, Self.request("a")])
-        #expect(interactions.docked?.request?.id == "interaction_a")
+        #expect(interactions.docked?.requestID == "interaction_a")
         let typed = interactions.flows[1]
         typed.answers[0].text = "fix/sse-resume"
         interactions.reconcile(Self.snapshot([input]))
