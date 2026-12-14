@@ -311,11 +311,7 @@ impl Updater {
           ok(locked) => {
             match locked {
               false => report(in_progress),
-              true => {
-                let result = self.locked_run(ctx, options, progress)
-                let _ = update_lock.Unlock()
-                result
-              },
+              true => self.locked_run(update_lock, ctx, options, progress),
             }
           },
         }
@@ -323,7 +319,15 @@ impl Updater {
     }
   }
 
-  private fn locked_run(ctx: context::Context, options: Options, progress: fn(Progress)) Report {
+  // Runs the update while it holds update_lock, which it releases however
+  // the update ends.
+  private fn locked_run(
+    update_lock: &mut flock::Flock,
+    ctx: context::Context,
+    options: Options,
+    progress: fn(Progress),
+  ) Report {
+    defer update_lock.Unlock()
     match self.decide(ctx, options, progress) {
       ok(ended) => ended,
       err(ended) => ended,

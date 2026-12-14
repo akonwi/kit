@@ -87,7 +87,7 @@ test fn parse_refuses_what_isnt_a_server_feed() Void!Str {
     "null",
     "{{}}",
     "{{\"servers\":null}}",
-    "{{\"servers\":{{}}",
+    "{{\"servers\":{{}}}}",
     "{{\"servers\":[]}} {{\"servers\":[]}}",
     "{{\"servers\":[" + item("0.71.0", 53),
     "{{\"servers\":[]}}" + strings::Repeat(" ", feed::max_bytes),
