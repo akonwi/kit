@@ -72,7 +72,7 @@ struct TranscriptList<Header: View>: View {
             }
             .onScrollGeometryChange(for: EndGeometry.self) { geometry in
                 EndGeometry(height: geometry.contentSize.height, inset: geometry.contentInsets.bottom,
-                            atEnd: Self.atEnd(geometry))
+                            hidden: Self.hidden(geometry) > 1, atEnd: Self.atEnd(geometry))
             } action: { old, new in
                 atEnd = new.atEnd
                 if scrolling {
@@ -85,10 +85,13 @@ struct TranscriptList<Header: View>: View {
                     if new.height != old.height || new.inset != old.inset {
                         proxy.scrollTo(reading, anchor: .top)
                     }
-                } else if following, !new.atEnd, new.height > old.height || new.inset > old.inset {
+                } else if following, new.hidden, new.height > old.height || new.inset > old.inset {
                     // A row that grows as it loads, such as an image, or a
                     // taller bar, such as the dock or a status line, hides
                     // the end without the reader scrolling; keep it in view.
+                    // Any of it: a status line is shorter than what counts as
+                    // the end for following, and would cover the message
+                    // just sent.
                     scrollToEnd(proxy)
                 }
             }
@@ -130,18 +133,25 @@ struct TranscriptList<Header: View>: View {
         proxy.scrollTo(Self.endRow, anchor: .bottom)
     }
 
-    /// How tall the transcript is, how much the bar covers, and whether its
-    /// end is in view.
+    /// How tall the transcript is, how much the bar covers, whether any of
+    /// its end is hidden, and whether it's near enough to the end to follow.
     private struct EndGeometry: Equatable {
         let height: CGFloat
         let inset: CGFloat
+        let hidden: Bool
         let atEnd: Bool
     }
 
-    /// Whether the end is in view. The visible rect runs under the bar and
-    /// the keyboard, so their inset counts as part of the content.
+    /// Whether the end is near enough in view to follow new output.
     private static func atEnd(_ geometry: ScrollGeometry) -> Bool {
-        geometry.contentSize.height + geometry.contentInsets.bottom - geometry.visibleRect.maxY < 48
+        hidden(geometry) < 48
+    }
+
+    /// How far the end is below the bottom of the view. The visible rect
+    /// runs under the bar and the keyboard, so their inset counts as part of
+    /// the content.
+    private static func hidden(_ geometry: ScrollGeometry) -> CGFloat {
+        geometry.contentSize.height + geometry.contentInsets.bottom - geometry.visibleRect.maxY
     }
 }
 
