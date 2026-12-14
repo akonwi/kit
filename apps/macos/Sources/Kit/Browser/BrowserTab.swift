@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import KitConversationUI
 import Observation
 
 /// Something a browser tab asks of the workspace holding it.

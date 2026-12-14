@@ -1,5 +1,7 @@
 import Foundation
 import KitClient
+import KitConversationUI
+import KitPresentation
 import Observation
 
 /// The requests a session is waiting on, as the interaction dock shows them:
@@ -44,7 +46,7 @@ final class SessionInteractions {
     func reconcile(_ snapshot: SessionExcerpt) {
         let previous = flows
         flows = (snapshot.pendingInteractions ?? []).sorted { $0.createdAt < $1.createdAt }.compactMap { request in
-            previous.first { $0.request?.id == request.id } ?? (try? InteractionFlow(request: request))
+            previous.first { $0.requestID == request.id } ?? (try? InteractionFlow(request: request))
         }
         if !flows.isEmpty { hold.clear() }
     }

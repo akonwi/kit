@@ -1,5 +1,7 @@
 import AppKit
 import Foundation
+import KitConversationUI
+import KitPresentation
 import KitTranscript
 import Observation
 
@@ -573,7 +575,7 @@ final class SessionStore {
     private func reconcileInteractions(_ session: SessionExcerpt) {
         let previous = liveInteractions[session.id] ?? []
         liveInteractions[session.id] = (session.pendingInteractions ?? []).sorted { $0.createdAt < $1.createdAt }.compactMap { request in
-            previous.first { $0.request?.id == request.id } ?? (try? InteractionFlow(request: request))
+            previous.first { $0.requestID == request.id } ?? (try? InteractionFlow(request: request))
         }
         guard session.id == selectedID else { return }
         if liveInteractions[session.id]?.isEmpty == false { interactionHold.clear(); return }
@@ -830,7 +832,7 @@ final class SessionStore {
     /// Opens a docked authorization's page the first time it's shown, so
     /// the user needn't click Open. Closing the page doesn't reopen it.
     func openAuthorizationOnce(_ flow: InteractionFlow) {
-        guard !isDemo, !flow.submitting, let id = flow.request?.id, flow.authorizationRedirect != nil,
+        guard !isDemo, !flow.submitting, let id = flow.requestID, flow.authorizationRedirect != nil,
               interactions.first === flow, !openedAuthorizations.contains(id), openAuthorization(flow) else { return }
         openedAuthorizations.insert(id)
     }

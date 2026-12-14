@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import KitDictation
 import SwiftUI
 import Testing

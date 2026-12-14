@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import Observation
 @preconcurrency import CodeEditSourceEditor
 import KitMermaidScene

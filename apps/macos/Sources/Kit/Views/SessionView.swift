@@ -85,7 +85,7 @@ struct SessionComposerRegion: View {
                         url == flow.authorizationURL && state.openAuthorization(flow)
                     })
                     // and opens without a click when the request arrives.
-                    .task(id: flow.request?.id) { state.openAuthorizationOnce(flow) }
+                    .task(id: flow.requestID) { state.openAuthorizationOnce(flow) }
                     .frame(maxWidth: .infinity)
                     .transition(reduceMotion ? .opacity
                                 : .asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))

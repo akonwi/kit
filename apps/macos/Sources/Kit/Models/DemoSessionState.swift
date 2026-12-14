@@ -1,4 +1,5 @@
 import Foundation
+import KitConversationUI
 import Observation
 
 /// Synthetic behavior for the offline demo; never writes the server replica.

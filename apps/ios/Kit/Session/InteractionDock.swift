@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import KitDictation
 import SwiftUI
 
@@ -79,9 +80,9 @@ struct InteractionDock: View {
                 // asks below it.
                 VStack(alignment: .leading, spacing: 3) {
                     DockTitle(text: flow.title)
-                    if flow.plugin != nil || interactions.flows.count > 1 {
+                    if flow.source != nil || interactions.flows.count > 1 {
                         HStack(spacing: 8) {
-                            if let plugin = flow.plugin {
+                            if let plugin = flow.source {
                                 Text(plugin)
                                     .font(.system(size: 12, design: .monospaced))
                                     .lineLimit(1)
@@ -237,7 +238,7 @@ struct InteractionDock: View {
     private var placeholder: String {
         if flow.guided { return "Type an answer" }
         if flow.authorizationURL != nil { return "Paste the address" }
-        return flow.request?.placeholder.flatMap { $0.isEmpty ? nil : $0 } ?? "Type a response"
+        return flow.placeholder ?? "Type a response"
     }
 
     // MARK: Actions

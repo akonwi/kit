@@ -111,7 +111,7 @@ struct InteractionDock: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
-                if let plugin = flow.plugin {
+                if let plugin = flow.source {
                     Text(plugin).font(.kit(size: 11, design: .monospaced)).foregroundStyle(theme.muted)
                 }
                 if flow.guided { StepTrail(flow: flow) }
@@ -203,7 +203,7 @@ struct InteractionDock: View {
     private var placeholder: String {
         if flow.guided { return "Type an answer" }
         if flow.authorizationURL != nil { return "Paste the address your browser ended up at" }
-        return flow.request?.placeholder.flatMap { $0.isEmpty ? nil : $0 } ?? "Type a response"
+        return flow.placeholder ?? "Type a response"
     }
 
     // MARK: Footer

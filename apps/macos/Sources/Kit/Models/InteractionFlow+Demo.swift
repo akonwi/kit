@@ -1,4 +1,5 @@
 import Foundation
+import KitConversationUI
 
 /// Sample requests for the demo session and tests.
 extension InteractionFlow {

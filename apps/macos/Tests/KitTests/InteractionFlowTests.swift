@@ -1,4 +1,6 @@
 import Foundation
+import KitConversationUI
+import KitPresentation
 import Testing
 @testable import Kit
 
@@ -125,6 +127,27 @@ struct InteractionFlowTests {
         #expect(flow.response(cancelled: true)?.cancelled == true)
     }
 
+    @Test func aFlowBuiltFromItsOwnFieldsOpensOnlyAnHTTPSAuthorization() {
+        let question = InteractionFlow.Question(prompt: "Paste the address")
+        let insecure = InteractionFlow(title: "Authorize", authorizationURL: URL(string: "http://auth.example.com/authorize?state=s"),
+                                       redirectURI: "http://127.0.0.1:53173/mcp/callback", questions: [question])
+        #expect(insecure.authorizationURL == nil)
+        #expect(insecure.authorizationRedirect == nil)
+
+        let elsewhere = InteractionFlow(title: "Authorize", authorizationURL: URL(string: "https://auth.example.com/authorize?state=s"),
+                                        redirectURI: "http://example.com/callback", questions: [question])
+        #expect(elsewhere.authorizationURL == URL(string: "https://auth.example.com/authorize?state=s"))
+        #expect(elsewhere.authorizationRedirect == nil)
+
+        let flow = InteractionFlow(title: "Authorize", authorizationURL: URL(string: "https://auth.example.com/authorize?state=s"),
+                                   redirectURI: "http://127.0.0.1:53173/mcp/callback", questions: [question])
+        #expect(flow.authorizationRedirect?.callback == URL(string: "http://127.0.0.1:53173/mcp/callback"))
+        #expect(flow.receiveRedirect(URL(string: "http://127.0.0.1:53173/mcp/callback?code=c&state=s")!))
+        #expect(flow.answers[0].text == "http://127.0.0.1:53173/mcp/callback?code=c&state=s")
+        // Built without a Kit request, it has no response to send.
+        #expect(flow.response(cancelled: false) == nil)
+    }
+
     @Test func optionListLettersAndOverflowFollowTheTUI() {
         #expect(DockOptionList.marker(0) == "A")
         #expect(DockOptionList.marker(25) == "Z")
@@ -172,5 +195,76 @@ struct InteractionFlowTests {
         #expect(released == 0)
         hold.release()
         #expect(released == 10)
+    }
+
+    // MARK: Kit's wire responses
+
+    /// The response a flow sends, as the JSON the server receives.
+    private func payload(_ flow: InteractionFlow, cancelled: Bool = false) throws -> String {
+        let response = try #require(flow.response(cancelled: cancelled))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return String(decoding: try encoder.encode(response), as: UTF8.self)
+    }
+
+    private func flow(_ json: String) throws -> InteractionFlow {
+        let request = try JSONDecoder().decode(WireInteractionRequest.self, from: Data(json.utf8))
+        return try InteractionFlow(request: request)
+    }
+
+    @Test func eachKindOfRequestAnswersWithItsWireResponse() throws {
+        let base = #""sessionId":"s","createdAt":"2026-10-12T00:00:00Z""#
+        let confirm = try flow(#"{"id":"interaction_c","kind":"confirm","title":"Run it?",\#(base)}"#)
+        #expect(confirm.confirm(false))
+        #expect(try payload(confirm) == #"{"confirmed":false,"requestId":"interaction_c"}"#)
+
+        let plugin = try flow(#"{"id":"interaction_p","kind":"confirm","title":"Deploy?","plugin":{"pluginId":"demo","instance":"host:1"},"defaultValue":true,\#(base)}"#)
+        #expect(plugin.confirm(plugin.confirming))
+        #expect(try payload(plugin) == #"{"confirmed":true,"requestId":"interaction_p"}"#)
+
+        let input = try flow(#"{"id":"interaction_i","kind":"input","title":"Branch?","initialValue":"main",\#(base)}"#)
+        #expect(input.submitText())
+        #expect(try payload(input) == #"{"requestId":"interaction_i","value":"main"}"#)
+
+        let select = try flow(#"{"id":"interaction_s","kind":"select","title":"Where?","options":[{"id":"a","label":"Here"},{"id":"b","label":"There"}],\#(base)}"#)
+        #expect(select.choose(1))
+        #expect(try payload(select) == #"{"requestId":"interaction_s","selectedOptionId":"b"}"#)
+
+        let authorize = try flow(#"{"id":"interaction_a","kind":"authorize","title":"Authorize","url":"https://auth.example.com/authorize?state=s","redirectUri":"http://127.0.0.1:53173/mcp/callback",\#(base)}"#)
+        #expect(authorize.receiveRedirect(URL(string: "http://127.0.0.1:53173/mcp/callback?code=c&state=s")!))
+        #expect(try payload(authorize) == #"{"requestId":"interaction_a","value":"http://127.0.0.1:53173/mcp/callback?code=c&state=s"}"#)
+
+        for answered in [confirm, plugin, input, select, authorize] {
+            #expect(try payload(answered, cancelled: true) == #"{"cancelled":true,"requestId":""# + (answered.requestID ?? "") + #""}"#)
+        }
+    }
+
+    @Test func guidedQuestionsAnswerByTheirIdentifiers() throws {
+        let guided = try flow(#"""
+            {"id":"interaction_g","kind":"guided","title":"Plan","sessionId":"s","createdAt":"2026-10-12T00:00:00Z","questions":[
+              {"id":"q_text","prompt":"Name?","kind":"text","required":true},
+              {"id":"q_bool","prompt":"Isolated?","kind":"boolean","required":true},
+              {"id":"q_multi","prompt":"Checks?","kind":"multiselect","required":true,"options":[{"id":"unit","label":"Unit"},{"id":"ui","label":"UI"},{"id":"lint","label":"Lint"}]},
+              {"id":"q_select","prompt":"Where?","kind":"select","required":false,"options":[{"id":"a","label":"Here"}]}]}
+            """#)
+        guided.answers[0].text = "  tidy  "
+        #expect(guided.submitText() == false)
+        #expect(guided.confirm(true) == false)
+        #expect(guided.choose(2) == false)
+        #expect(guided.choose(0) == false)
+        #expect(guided.continueMultiple() == false)
+        #expect(guided.skip())
+        #expect(try payload(guided) == #"{"answers":{"q_bool":{"boolean":true},"q_multi":{"optionIds":["unit","lint"]},"q_select":{"skipped":true},"q_text":{"text":"tidy"}},"requestId":"interaction_g"}"#)
+        #expect(try payload(guided, cancelled: true) == #"{"cancelled":true,"requestId":"interaction_g"}"#)
+    }
+
+    @Test func aRequestThisClientCantPresentSendsOnlyItsCancellation() throws {
+        let unsupported = try flow(#"{"id":"interaction_u","kind":"authorize","title":"Authorize","url":"http://auth.example.com/authorize","sessionId":"s","plugin":{"pluginId":"demo","instance":"host:1"},"createdAt":"2026-10-12T00:00:00Z"}"#)
+        #expect(unsupported.mode == .unsupported)
+        #expect(unsupported.requestID == "interaction_u")
+        #expect(unsupported.source == "demo")
+        #expect(unsupported.authorizationURL == nil)
+        #expect(unsupported.response(cancelled: false) == nil)
+        #expect(try payload(unsupported, cancelled: true) == #"{"cancelled":true,"requestId":"interaction_u"}"#)
     }
 }

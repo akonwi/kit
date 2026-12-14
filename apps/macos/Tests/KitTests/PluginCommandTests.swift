@@ -1,4 +1,6 @@
 import AppKit
+import KitConversationUI
+import KitPresentation
 import SwiftUI
 import Testing
 @testable import Kit
@@ -147,7 +149,7 @@ private actor PluginCommandMock: PluginCommandClient {
         // The plugin's default is highlighted, for Return to choose.
         #expect(confirmation.offersChoice)
         #expect(confirmation.confirming)
-        #expect(confirmation.plugin == "demo")
+        #expect(confirmation.source == "demo")
         #expect(confirmation.confirm(confirmation.confirming))
         #expect(confirmation.response(cancelled: false)?.confirmed == true)
     }

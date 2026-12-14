@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import SwiftUI
 import Testing
 @testable import Kit

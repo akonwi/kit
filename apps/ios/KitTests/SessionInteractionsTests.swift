@@ -1,5 +1,6 @@
 import Foundation
 import KitClient
+import KitConversationUI
 import Testing
 @testable import Kit
 

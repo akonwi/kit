@@ -9,9 +9,7 @@ iOS app. It holds no AppKit or UIKit code.
   follow-up queue changes, and aborts, so both apps settle uncertain sends
   and queue edits the same way. `ComposerConfiguration` loads the model
   catalog and changes a session's model and thinking level.
-  `InteractionFlow` turns a pending interaction request into questions and
-  their answers into a response; `InteractionHold` keeps an answered request
-  docked while a plugin's next one arrives. `TranscriptAttachmentStore`
+  `TranscriptAttachmentStore`
   downloads a transcript's attachments, previews images and text, and caches
   them for one session. `ComposerAttachments` validates, converts, and
   uploads the files a draft attaches. `SessionCreation` resolves a new
@@ -55,8 +53,10 @@ iOS app. It holds no AppKit or UIKit code.
 - `KitPresentation` is how Kit presents its own transcripts, on `KitClient`'s
   models: tool call presentation (`ToolPresentation`) and the row models
   `KitConversationUI` draws from it, with each tool's icon, tool group activity,
-  session mention links (`SessionMentions`), and Kit's Markdown links to files
-  and sessions (`MarkdownLinks.kit`, `MarkdownContentCache.kit`).
+  session mention links (`SessionMentions`), Kit's Markdown links to files
+  and sessions (`MarkdownLinks.kit`, `MarkdownContentCache.kit`), and the
+  `InteractionFlow` for a pending interaction request, with its answers as
+  the request's response.
 - `KitHighlighting` highlights code with tree-sitter: fence language aliases,
   capture-to-role mapping, and a bounded span cache. Each app supplies the
   grammars it bundles through `SyntaxGrammars`; the macOS app uses the ones in
@@ -87,7 +87,12 @@ iOS app. It holds no AppKit or UIKit code.
   is Kit's Braille spinner, which both apps use everywhere. Where the Mac
   and iOS designs differ, in type sizes, tooltips, the compare figure's
   layout, and a tool row's chips, hover, and title column, the view keeps
-  each platform's.
+  each platform's. `InteractionFlow` is a pending request's questions,
+  answers and highlight, as an interaction dock asks them; an app builds one
+  from its own request with plain fields and reads the answers back.
+  `InteractionHold` keeps an answered request docked while a next one
+  arrives, and `AuthorizationRedirect` recognizes the loopback address an
+  authorization page sends the browser back to.
 
 The macOS app's tests cover these modules (client, Mermaid, figure, Markdown, tool presentation, and highlighting tests);
 run them as the macOS README describes. The iOS app's tests cover `KitDictation`. Check that the package still builds
