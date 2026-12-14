@@ -113,14 +113,14 @@ Then update the Swift port in the same change until the macOS client's
 
 ## Diff fixtures
 
-`FencedDiff` in `ffi/toolpresentation` decides how each line of a ```` ```diff ````
+`fenced_diff` in `tui/tool_blocks.ard` decides how each line of a ```` ```diff ````
 or ```` ```patch ```` fence reads, and the macOS app's `UnifiedDiff` follows it.
 The shared fixtures in `testdata/diffs` pair each `.diff` source with the kind
 and text of its lines in the matching `.txt`. After changing how lines are read,
 or adding a source, review the records it makes and write them:
 
 ```sh
-KIT_UPDATE_DIFF_FIXTURES=1 go test ./ffi/toolpresentation
+KIT_UPDATE_DIFF_FIXTURES=1 ard test test/tool_blocks_test.ard
 ```
 
 Then update `UnifiedDiff` in the same change until the macOS client's

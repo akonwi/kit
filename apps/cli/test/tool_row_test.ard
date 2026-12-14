@@ -4,8 +4,8 @@ use cooper
 use cooper/cui
 use cooper/testing as headless
 use cooper/ui
-use go:kit/ffi/toolpresentation
 use kit/tui/theme
+use kit/tui/tool_presentation
 use kit/tui/tool_row
 use kit/tui/transcript
 use go:strings
@@ -241,7 +241,7 @@ test fn an_mcp_call_is_titled_after_its_server() Void!Str {
 }
 
 struct Opened {
-  targets: [toolpresentation::FileTarget],
+  targets: [tool_presentation::FileTarget],
   selections: Int,
 }
 
@@ -262,8 +262,8 @@ test fn a_read_summary_opens_its_file_at_the_first_line_read() Void!Str {
         },
         servers: [],
         title_width: tool_row::min_title_width,
-        open_file: Maybe::new(fn(target: toolpresentation::FileTarget) {
-          let next = &mut List::new<toolpresentation::FileTarget>()
+        open_file: Maybe::new(fn(target: tool_presentation::FileTarget) {
+          let next = &mut List::new<tool_presentation::FileTarget>()
           for earlier in opened.targets {
             next.push(earlier)
           }
@@ -290,7 +290,7 @@ test fn a_read_summary_opens_its_file_at_the_first_line_read() Void!Str {
   try testing::assert(opened.targets.size() == 1, "clicking the summary opens its file")
   let target = opened.targets.at(0).expect("the opened file")
   try testing::assert(
-    target.Path == "internal/parser/tokenize.go" and target.Line == 40,
+    target.path == "internal/parser/tokenize.go" and target.line == 40,
     "at the first line read",
   )
   try testing::assert(opened.selections == 0, "the summary's click doesn't select the row")
@@ -320,7 +320,7 @@ test fn a_subagent_summary_opens_the_agents_conversation() Void!Str {
         },
         servers: [],
         title_width: tool_row::min_title_width,
-        open_file: Maybe::new(fn(target: toolpresentation::FileTarget) {}),
+        open_file: Maybe::new(fn(target: tool_presentation::FileTarget) {}),
         open_agent: Maybe::new(fn(agent: Str) {
           agents.push(agent)
         }),

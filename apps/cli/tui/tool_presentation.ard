@@ -1,0 +1,1228 @@
+use go:api/contract as protocol
+use go:bytes
+use go:encoding/json
+use go:math
+use go:path/filepath
+use go:regexp
+use go:strings
+use go:unicode
+use go:unicode/utf8
+
+// A tool call's title and summary for the transcript's tool rows, and the
+// file, image, or subagent its row opens.
+
+let middle_dot = "·"
+
+let ellipsis = "…"
+
+let max_argument_summary_length = 80
+
+let max_bash_command_summary_length = 72
+
+// A plugin tool's model-facing name, `<plugin>__<tool>`.
+let plugin_tool = regexp::MustCompile("^([a-z][a-z0-9-]{{0,31}})__(.+)$")
+
+let bash_words = regexp::MustCompile("([^\\s\"'\\\\]+|\\\\.|\"[^\"]*\"|'[^']*')+")
+
+let bash_assignment = regexp::MustCompile("^[A-Za-z_][A-Za-z0-9_]*=")
+
+// One tool call as the model made it.
+struct Call {
+  name: Str,
+  // The call's JSON arguments, which may be malformed.
+  arguments: Str,
+  // The server omitted the arguments.
+  arguments_truncated: Bool,
+  // The arguments have not arrived yet, as for a subagent's live call, so
+  // no summary stands in for them.
+  arguments_unknown: Bool,
+}
+
+// What a call's result contributes to its row.
+struct Result {
+  // A finished call that did not fail.
+  succeeded: Bool,
+  text: Str,
+  // The result's raw JSON details, if any.
+  details: Str,
+}
+
+// A tool row's title and summary.
+struct Presentation {
+  title: Str,
+  summary: Str,
+  // The call's path argument. A narrow row shortens a summary that starts
+  // with it from the start of the path.
+  path: Str,
+  // The summary leads with a path, which a narrow row keeps the end of.
+  path_first: Bool,
+}
+
+// A call to name with arguments, as a test or a client without arguments
+// makes it.
+fn call(name: Str, arguments: Str) Call {
+  Call{
+    name: name,
+    arguments: arguments,
+    arguments_truncated: false,
+    arguments_unknown: false,
+  }
+}
+
+// No result yet.
+fn unfinished() Result {
+  Result{
+    succeeded: false,
+    text: "",
+    details: "",
+  }
+}
+
+private fn titled(title: Str, summary: Str) Presentation {
+  Presentation{
+    title: title,
+    summary: summary,
+    path: "",
+    path_first: false,
+  }
+}
+
+// A call's JSON arguments, read by key as Go reads a decoded map: a value of
+// another type, or null, is absent.
+struct Arguments {
+  fields: [Str: json::RawMessage],
+  // The arguments are a JSON object.
+  parsed: Bool,
+}
+
+// Reads raw as a JSON object's fields; malformed or null arguments have
+// none. As decoding them into Go values would, a number past the range of
+// Float64 anywhere in them makes them malformed.
+fn arguments_of(raw: Str) Arguments {
+  mut fields: [Str: json::RawMessage] = [:]
+  let decoded = json::Unmarshal(raw.bytes(), &mut fields).is_ok()
+  mut representable = true
+  if decoded {
+    for _, value in fields {
+      representable = representable and numbers_fit(value)
+    }
+  }
+  match decoded and representable and strings::TrimSpace(raw) != "null" {
+    true => Arguments{fields: fields, parsed: true},
+    false => Arguments{fields: [:], parsed: false},
+  }
+}
+
+// Whether every number in value, a valid JSON value, fits a Float64.
+private fn numbers_fit(value: json::RawMessage) Bool {
+  let first = Str::from(bytes::TrimSpace(value)).slice(0, 1).or("")
+  match {
+    first == "{{" => {
+      mut fields: [Str: json::RawMessage] = [:]
+      let _ = json::Unmarshal(value, &mut fields)
+      mut fit = true
+      for _, field in fields {
+        fit = fit and numbers_fit(field)
+      }
+      fit
+    },
+    first == "[" => {
+      mut items: [json::RawMessage] = []
+      let _ = json::Unmarshal(value, &mut items)
+      mut fit = true
+      for item in items {
+        fit = fit and numbers_fit(item)
+      }
+      fit
+    },
+    first != "" and strings::Contains("-0123456789", first) => {
+      mut number = 0.0
+      json::Unmarshal(value, &mut number).is_ok()
+    },
+    _ => true,
+  }
+}
+
+private fn null(raw: json::RawMessage) Bool {
+  bytes::Equal(raw, "null".bytes())
+}
+
+// The string at key, if fields has one.
+fn text_field(fields: [Str: json::RawMessage], key: Str) Str? {
+  match fields.get(key) {
+    raw => {
+      mut value = ""
+      match null(raw) {
+        true => Maybe::new<Str>(),
+        false => {
+          match json::Unmarshal(raw, &mut value) {
+            ok => Maybe::new(value),
+            err => Maybe::new<Str>(),
+          }
+        },
+      }
+    },
+    _ => Maybe::new<Str>(),
+  }
+}
+
+private fn text(arguments: Arguments, key: Str) Str {
+  text_field(arguments.fields, key).or("")
+}
+
+private fn flag(arguments: Arguments, key: Str) Bool {
+  match arguments.fields.get(key) {
+    raw => {
+      mut value = false
+      match null(raw) {
+        true => false,
+        false => json::Unmarshal(raw, &mut value).is_ok() and value,
+      }
+    },
+    _ => false,
+  }
+}
+
+private fn number(arguments: Arguments, key: Str) Float64? {
+  match arguments.fields.get(key) {
+    raw => {
+      mut value = 0.0
+      match null(raw) {
+        true => Maybe::new<Float64>(),
+        false => {
+          match json::Unmarshal(raw, &mut value) {
+            ok => Maybe::new(value),
+            err => Maybe::new<Float64>(),
+          }
+        },
+      }
+    },
+    _ => Maybe::new<Float64>(),
+  }
+}
+
+// The list at key, if fields has one.
+fn list_field(fields: [Str: json::RawMessage], key: Str) [json::RawMessage]? {
+  match fields.get(key) {
+    raw => {
+      mut items: [json::RawMessage] = []
+      match null(raw) {
+        true => Maybe::new<[json::RawMessage]>(),
+        false => {
+          match json::Unmarshal(raw, &mut items) {
+            ok => Maybe::new(items),
+            err => Maybe::new<[json::RawMessage]>(),
+          }
+        },
+      }
+    },
+    _ => Maybe::new<[json::RawMessage]>(),
+  }
+}
+
+// The fields of raw, if it is an object.
+fn object(raw: json::RawMessage) [Str: json::RawMessage]? {
+  mut fields: [Str: json::RawMessage] = [:]
+  match null(raw) {
+    true => Maybe::new<[Str: json::RawMessage]>(),
+    false => {
+      match json::Unmarshal(raw, &mut fields) {
+        ok => Maybe::new(fields),
+        err => Maybe::new<[Str: json::RawMessage]>(),
+      }
+    },
+  }
+}
+
+// The title and summary of call. servers names the session's MCP servers,
+// each of which the model calls as one tool. A summary may be empty when
+// the call has nothing to add to its title.
+fn present(call: Call, result: Result, servers: [Str]) Presentation {
+  let arguments = arguments_of(call.arguments)
+  let path = text(arguments, "path")
+  let server = mcp_server(call.name, servers)
+  match server == "" {
+    false => present_mcp(call, arguments, server),
+    true => {
+      mut presentation = present_tool(call, arguments, path, result)
+      presentation.path = path
+      presentation.path_first = path_first(call.name)
+      presentation
+    },
+  }
+}
+
+private fn present_tool(call: Call, arguments: Arguments, path: Str, result: Result) Presentation {
+  let name = strings::ToLower(call.name)
+  match name {
+    "bash" => titled("Run command", or_fallback(call, bash_command(text(arguments, "command")).text)),
+    "shell" => titled("Run command", or_fallback(call, bash_command(text(arguments, "command")).text)),
+    "exec" => titled("Run command", or_fallback(call, bash_command(text(arguments, "command")).text)),
+    "exec_command" => {
+      titled("Run command", or_fallback(call, bash_command(text(arguments, "command")).text))
+    },
+    "change_cwd" => titled("Change directory", or_fallback(call, path)),
+    "read" => titled("Read file", or_fallback(call, read_summary(arguments, path, result))),
+    "write" => {
+      match text_field(arguments.fields, "content") {
+        content => titled("Write {line_count(recorded_line_count(content))}", or_fallback(call, path)),
+        _ => titled("Write file", or_fallback(call, path)),
+      }
+    },
+    "edit" => {
+      let edits = edit_count(arguments)
+      let title = match {
+        edits == 1 => "Edit 1 section",
+        edits > 1 => "Edit {edits} sections",
+        _ => "Edit file",
+      }
+      titled(title, or_fallback(call, path))
+    },
+    "edit_scratchpad" => titled("Update scratchpad", edit_label(edit_count(arguments))),
+    "grep" => {
+      match arguments.parsed {
+        true => titled("Search", pattern_scope(arguments)),
+        false => titled("Search", fallback_arguments(call)),
+      }
+    },
+    "find" => find_files(call, arguments),
+    "glob" => find_files(call, arguments),
+    "ls" => titled("List directory", or_fallback(call, path)),
+    "activate_skill" => titled("Load skill", or_fallback(call, text(arguments, "name"))),
+    "peer_session" => present_peer_session(call, arguments, result),
+    "create_session" => {
+      let name = strings::TrimSpace(text(arguments, "name"))
+      let cwd = strings::TrimSpace(text(arguments, "cwd"))
+      let summary = match name != "" and cwd != "" {
+        true => "{name} {middle_dot} {cwd}",
+        false => name,
+      }
+      titled("Create session", or_fallback(call, summary))
+    },
+    "delete_session" => present_delete_session(call, arguments, result),
+    "subagent" => {
+      let action = text(arguments, "action")
+      let title = match action {
+        "start" => "Start agent",
+        "run" => "Start agent",
+        "spawn" => "Start agent",
+        "message" => "Message agent",
+        "send" => "Message agent",
+        "post" => "Message agent",
+        "wait" => "Wait for agent",
+        "cancel" => "Cancel agent",
+        "dismiss" => "Dismiss agent",
+        "inspect" => "Inspect agent",
+        _ => "Inspect agents",
+      }
+      let agent = strings::TrimSpace(text(arguments, "agent"))
+      match action == "post" {
+        true => present_subagent_post(call, result, title, agent),
+        false => titled(title, or_fallback(call, agent)),
+      }
+    },
+    "read_scratchpad" => titled("Read scratchpad", ""),
+    "confirm_from_user" => {
+      titled("Confirm", or_fallback(call, strings::TrimSpace(text(arguments, "title"))))
+    },
+    "input_from_user" => titled("Ask", or_fallback(call, strings::TrimSpace(text(arguments, "title")))),
+    "select_from_user" => titled("Ask", or_fallback(call, strings::TrimSpace(text(arguments, "title")))),
+    "guided_questions" => {
+      titled("Ask questions", or_fallback(call, strings::TrimSpace(text(arguments, "title"))))
+    },
+    "show_image" => {
+      let shown = match strings::TrimSpace(path) == "" {
+        true => strings::TrimSpace(text(arguments, "caption")),
+        false => strings::TrimSpace(path),
+      }
+      titled("Show image", or_fallback(call, shown))
+    },
+    "inspect_image" => titled("Inspect image", or_fallback(call, strings::TrimSpace(path))),
+    "subagent_inbox" => titled("Check inbox", ""),
+    "subagent_send" => {
+      titled("Message sibling", or_fallback(call, strings::TrimSpace(text(arguments, "agent"))))
+    },
+    "subagent_post" => {
+      let target = match strings::TrimSpace(text(arguments, "agent")) {
+        "" => "Main",
+        agent => agent,
+      }
+      present_subagent_post(call, result, "Message agent", target)
+    },
+    "subagent_reply" => {
+      titled("Reply", or_fallback(call, strings::TrimSpace(text(arguments, "receipt"))))
+    },
+    "subagent_inspect" => {
+      titled("Inspect request", or_fallback(call, strings::TrimSpace(text(arguments, "receipt"))))
+    },
+    _ => {
+      let tool = plugin_tool.FindStringSubmatch(call.name)
+      match tool.size() == 3 {
+        true => titled(humanize(tool.at(2).or("")), tool.at(1).or("")),
+        false => titled(humanize(call.name), fallback_arguments(call)),
+      }
+    },
+  }
+}
+
+private fn read_summary(arguments: Arguments, path: Str, result: Result) Str {
+  match result.succeeded {
+    false => path,
+    true => {
+      let lines = read_lines(result)
+      let start = integer_argument(arguments, "offset", 1)
+      let counted = match {
+        result.text == "" => "{path} {middle_dot} empty",
+        lines.count > 0 => "{path}:{start}–{start + lines.count - 1}",
+        _ => path,
+      }
+      match lines.truncated {
+        true => "{counted} {middle_dot} truncated",
+        false => counted,
+      }
+    },
+  }
+}
+
+private fn find_files(call: Call, arguments: Arguments) Presentation {
+  match arguments.parsed {
+    true => titled("Find files", pattern_scope(arguments)),
+    false => titled("Find files", fallback_arguments(call)),
+  }
+}
+
+private fn present_peer_session(call: Call, arguments: Arguments, result: Result) Presentation {
+  let action = text(arguments, "action")
+  let sent = match action == "send" {
+    true => present_peer_message(call, arguments, result),
+    false => Maybe::new<Presentation>(),
+  }
+  match sent {
+    presentation => presentation,
+    _ => {
+      let title = match action {
+        "discover" => "Discover sessions",
+        "send" => "Ask session",
+        "inspect" => "Inspect peer query",
+        "wait" => "Wait for peer query",
+        _ => "Peer session",
+      }
+      let formatted = format_arguments(call, arguments)
+      let summary = match action == "discover" and formatted == "" {
+        true => {
+          match flag(arguments, "children") {
+            true => "child sessions",
+            false => "available sessions",
+          }
+        },
+        false => formatted,
+      }
+      titled(title, or_fallback(call, summary))
+    },
+  }
+}
+
+// present_mcp presents a call to the tool of an MCP server, which lists,
+// searches, describes, or calls the server's tools, lists, reads, or
+// subscribes to its resources, or logs out of it. Titles stay short to fit
+// the title column.
+private fn present_mcp(call: Call, arguments: Arguments, server: Str) Presentation {
+  let query = strings::TrimSpace(text(arguments, "query"))
+  let tool = strings::TrimSpace(text(arguments, "tool"))
+  let uri = strings::TrimSpace(text(arguments, "uri"))
+  match text(arguments, "action") {
+    "list" => titled("List {server}", ""),
+    "search" => titled("Search {server}", or_fallback(call, query)),
+    "describe" => titled("Describe {server}", or_fallback(call, tool)),
+    "call" => titled("Call {server}", or_fallback(call, tool)),
+    "resources" => titled("List {server} resources", query),
+    "read" => titled("Read {server}", or_fallback(call, uri)),
+    "subscribe" => titled("Subscribe to {server}", or_fallback(call, uri)),
+    "unsubscribe" => titled("Unsubscribe from {server}", or_fallback(call, uri)),
+    "logout" => titled("Log out of {server}", ""),
+    _ => titled(server, fallback_arguments(call)),
+  }
+}
+
+// The MCP server among servers whose tool is name, or empty.
+private fn mcp_server(name: Str, servers: [Str]) Str {
+  mut found = ""
+  for server in servers {
+    let tool = mcp_tool_name(server)
+    if found == "" and tool != "" and tool == name {
+      found = server
+    }
+  }
+  found
+}
+
+// The name the model calls server's tool by, as Kit's MCP manager derives
+// it: lowercase ASCII letters, digits, `_`, and `-`, with each run of other
+// characters as one `_`, trimmed of `_` and `-`. Empty when none is left.
+private fn mcp_tool_name(server: Str) Str {
+  let name = &mut strings::Builder{}
+  mut underscore = false
+  for character in strings::ToLower(server) {
+    let kept = character >= 'a' and character <= 'z' or character >= '0' and character <= '9' or character == '_' or character == '-'
+    if kept {
+      let _ = name.WriteRune(Int32::from(character))
+      underscore = false
+    } else {
+      if not underscore {
+        let _ = name.WriteString("_")
+        underscore = true
+      }
+    }
+  }
+  strings::Trim(name.String(), "_-")
+}
+
+// Tools whose summary leads with a path.
+private fn path_first(name: Str) Bool {
+  match strings::ToLower(name) {
+    "change_cwd" => true,
+    "read" => true,
+    "write" => true,
+    "edit" => true,
+    "ls" => true,
+    "show_image" => true,
+    "inspect_image" => true,
+    _ => false,
+  }
+}
+
+private struct ReadLines {
+  count: Int,
+  truncated: Bool,
+}
+
+private struct ReadDetails {
+  lines: Int,
+  truncated: Bool,
+}
+
+// The number of lines a read returned and whether its content was
+// truncated, preferring the counts in its details.
+private fn read_lines(result: Result) ReadLines {
+  let lines = split_lines(result.text).size()
+  let details = &mut ReadDetails{lines: 0, truncated: false}
+  match result.details == "" or json::Unmarshal(result.details.bytes(), details).is_err() {
+    true => ReadLines{count: lines, truncated: false},
+    false => {
+      ReadLines{
+        count: match details.lines > 0 {
+          true => details.lines,
+          false => lines,
+        },
+        truncated: details.truncated and strings::HasSuffix(result.text, "\n[truncated]"),
+      }
+    },
+  }
+}
+
+private fn split_lines(value: Str) [Str] {
+  mut lines = strings::Split(strings::ReplaceAll(value, "\r\n", "\n"), "\n")
+  if lines.size() > 0 and lines.at(lines.size() - 1).or("") == "" {
+    lines = lines.slice(
+      start: 0,
+      end: lines.size() - 1,
+    ).expect("the lines before the last").to_list()
+  }
+  match lines.size() == 0 {
+    true => [""],
+    false => lines,
+  }
+}
+
+private fn recorded_line_count(value: Str) Int {
+  match value == "" {
+    true => 0,
+    false => {
+      let lines = strings::Count(value, "\n")
+      match strings::HasSuffix(value, "\n") {
+        true => lines,
+        false => lines + 1,
+      }
+    },
+  }
+}
+
+private fn line_count(lines: Int) Str {
+  match lines == 1 {
+    true => "1 line",
+    false => "{lines} lines",
+  }
+}
+
+private fn edit_label(edits: Int) Str {
+  match edits == 1 {
+    true => "1 edit",
+    false => "{edits} edits",
+  }
+}
+
+// The edits an edit call makes, from its edits list or its single oldText
+// and newText.
+private fn edit_count(arguments: Arguments) Int {
+  match list_field(arguments.fields, "edits") {
+    listed => {
+      mut count = 0
+      for item in listed {
+        match object(item) {
+          fields => {
+            if text_field(fields, "oldText").is_some() and text_field(fields, "newText").is_some() {
+              count =+ 1
+            }
+          },
+          _ => (),
+        }
+      }
+      count
+    },
+    _ => {
+      match text_field(arguments.fields, "oldText").is_some() and text_field(arguments.fields, "newText").is_some() {
+        true => 1,
+        false => 0,
+      }
+    },
+  }
+}
+
+// The whole number at key, at least 1, or fallback.
+private fn integer_argument(arguments: Arguments, key: Str, fallback: Int) Int {
+  match number(arguments, key) {
+    value => {
+      // A value past the range of Int isn't a line.
+      match value < 1.0 or value >= 9200000000000000000.0 or math::Trunc(value) != value {
+        true => fallback,
+        false => Int::fit(value),
+      }
+    },
+    _ => fallback,
+  }
+}
+
+private fn pattern_scope(arguments: Arguments) Str {
+  let pattern = text(arguments, "pattern")
+  let path = match text(arguments, "path") {
+    "" => ".",
+    path => path,
+  }
+  match pattern == "" {
+    true => path,
+    false => "{pattern} in {path}",
+  }
+}
+
+private fn humanize(name: Str) Str {
+  let words = strings::Fields(strings::ReplaceAll(strings::ReplaceAll(name, "_", " "), "-", " "))
+  let titled_words = &mut List::new<Str>()
+  for word in words {
+    let capitalized = &mut strings::Builder{}
+    mut first = true
+    for character in strings::ToLower(word) {
+      let _ = match first {
+        true => capitalized.WriteRune(unicode::ToUpper(Int32::from(character))),
+        false => capitalized.WriteRune(Int32::from(character)),
+      }
+      first = false
+    }
+    titled_words.push(capitalized.String())
+  }
+  match titled_words.size() == 0 {
+    true => "Tool call",
+    false => strings::Join(titled_words.*, " "),
+  }
+}
+
+private fn or_fallback(call: Call, summary: Str) Str {
+  match strings::TrimSpace(summary) != "" {
+    true => summary,
+    false => fallback_arguments(call),
+  }
+}
+
+// Summarizes arguments without a typed presentation: a known string
+// argument, else the compacted JSON.
+private fn fallback_arguments(call: Call) Str {
+  let summary = format_arguments(call, arguments_of(call.arguments))
+  let raw = strings::Join(strings::Fields(call.arguments), " ")
+  match {
+    summary != "" => summary,
+    raw == "" and call.arguments_unknown => "",
+    raw == "" and call.arguments_truncated => "arguments truncated",
+    raw == "" => "no arguments",
+    _ => {
+      let shortened = match utf8::RuneCountInString(raw) > max_argument_summary_length {
+        true => truncate_runes(raw, max_argument_summary_length - 1) + ellipsis,
+        false => raw,
+      }
+      match call.arguments_truncated {
+        true => "{shortened} {middle_dot} truncated",
+        false => shortened,
+      }
+    },
+  }
+}
+
+private fn argument_keys(name: Str) [Str] {
+  match name {
+    "subagent" => ["message", "action"],
+    "peer_session" => ["message", "requestId", "sessionId"],
+    "activate_skill" => ["name"],
+    "create_session" => ["name", "cwd", "prompt"],
+    _ => ["command", "path", "agent"],
+  }
+}
+
+// The first of the tool's known string arguments, on one line and
+// shortened.
+private fn format_arguments(call: Call, arguments: Arguments) Str {
+  mut summary = Maybe::new<Str>()
+  if not call.arguments_truncated {
+    for key in argument_keys(call.name) {
+      if summary.is_none() {
+        match text_field(arguments.fields, key) {
+          value => {
+            let joined = strings::Join(strings::Fields(value), " ")
+            summary = Maybe::new(
+              match utf8::RuneCountInString(joined) > max_argument_summary_length {
+                true => truncate_runes(joined, max_argument_summary_length - 3) + "...",
+                false => joined,
+              },
+            )
+          },
+          _ => (),
+        }
+      }
+    }
+  }
+  summary.or("")
+}
+
+// value's first length runes.
+fn truncate_runes(value: Str, length: Int) Str {
+  match {
+    length <= 0 => "",
+    utf8::RuneCountInString(value) <= length => value,
+    _ => {
+      let kept = &mut strings::Builder{}
+      mut count = 0
+      for character in value {
+        if count < length {
+          let _ = kept.WriteRune(Int32::from(character))
+        }
+        count =+ 1
+      }
+      kept.String()
+    },
+  }
+}
+
+// A shell command summarized for one row.
+struct BashPresentation {
+  text: Str,
+  summarized: Bool,
+  command_count: Int,
+}
+
+private struct BashPart {
+  command: Str,
+  // "|" after a pipe, ";" after a list separator, or empty at the end.
+  separator: Str,
+}
+
+private struct BashSplit {
+  parts: [BashPart],
+  complex: Bool,
+}
+
+// Summarizes a shell command: short single commands as written, pipelines
+// and lists as their executables, and scripts by their size.
+fn bash_command(command: Str) BashPresentation {
+  let trimmed = strings::TrimSpace(command)
+  let split = split_bash_command(command)
+  let parts = split.parts
+  let count = parts.size()
+  mut line_total = 0
+  for line in strings::Split(command, "\n") {
+    if strings::TrimSpace(line) != "" {
+      line_total =+ 1
+    }
+  }
+  mut complex = split.complex
+  for part in parts {
+    match bash_executable(part.command) {
+      "for" => { complex = true },
+      "while" => { complex = true },
+      "until" => { complex = true },
+      "if" => { complex = true },
+      "case" => { complex = true },
+      "select" => { complex = true },
+      "function" => { complex = true },
+      _ => (),
+    }
+  }
+  let summarized = fn(text: Str) BashPresentation {
+    BashPresentation{
+      text: text,
+      summarized: true,
+      command_count: count,
+    }
+  }
+  match {
+    complex and line_total > 1 => summarized("shell script · {line_total} lines"),
+    complex => {
+      let steps = match count > 1 {
+        true => count,
+        false => 1,
+      }
+      summarized("shell command · {steps} steps")
+    },
+    strings::Contains(command, "\n") and count > 1 => summarized("shell script · {count} commands"),
+    strings::Contains(command, "\n") => summarized("shell script · {line_total} lines"),
+    count <= 1 and utf8::RuneCountInString(trimmed) <= max_bash_command_summary_length => {
+      BashPresentation{
+        text: trimmed,
+        summarized: false,
+        command_count: count,
+      }
+    },
+    count <= 1 => {
+      let normalized = strings::Join(strings::Fields(trimmed), " ")
+      summarized(truncate_runes(normalized, max_bash_command_summary_length - 1) + ellipsis)
+    },
+    _ => {
+      let summary = &mut strings::Builder{}
+      let _ = summary.WriteString(bash_executable(parts.at(0).expect("a first command").command))
+      mut index = 1
+      while index < count {
+        let joiner = match parts.at(index - 1).expect("an earlier command").separator == "|" {
+          true => " → ",
+          false => " · ",
+        }
+        let _ = summary.WriteString(joiner)
+        let _ = summary.WriteString(bash_executable(parts.at(index).expect("a command").command))
+        index =+ 1
+      }
+      let text = summary.String()
+      summarized(
+        match utf8::RuneCountInString(text) > max_bash_command_summary_length {
+          true => {
+            strings::TrimRight(truncate_runes(text, max_bash_command_summary_length - 1), " ") + ellipsis
+          },
+          false => text,
+        },
+      )
+    },
+  }
+}
+
+// command's characters, each as a one-character string.
+private fn characters(command: Str) [Str] {
+  let split = &mut List::new<Str>()
+  for character in command {
+    split.push(Str::from([character]))
+  }
+  split.*
+}
+
+private fn joined(characters: [Str], start: Int, end: Int) Str {
+  let text = &mut strings::Builder{}
+  mut index = start
+  while index < end {
+    let _ = text.WriteString(characters.at(index).or(""))
+    index =+ 1
+  }
+  text.String()
+}
+
+// Splits command into the commands of its pipelines and lists, and reports
+// syntax a summary can't follow: here-documents.
+private fn split_bash_command(command: Str) BashSplit {
+  let chars = characters(command)
+  let size = chars.size()
+  let parts = &mut List::new<BashPart>()
+  mut complex = false
+  mut start = 0
+  mut quote = ""
+  mut escaped = false
+  mut nesting = 0
+  mut index = 0
+  mut done = false
+  let push = fn(start: Int, end: Int, separator: Str) {
+    let value = strings::TrimSpace(joined(chars, start, end))
+    if value != "" {
+      parts.push(BashPart{command: value, separator: separator})
+    }
+  }
+  while (not done) and index < size {
+    let character = chars.at(index).or("")
+    let previous = match index > 0 {
+      true => chars.at(index - 1).or(""),
+      false => "",
+    }
+    let next = chars.at(index + 1).or("")
+    if escaped {
+      escaped = false
+    } else if character == "\\" and quote != "'" {
+      escaped = true
+    } else if quote != "" {
+      if character == quote {
+        quote = ""
+      }
+    } else if character == "'" or character == "\"" or character == "`" {
+      quote = character
+    } else if character == "#" and (index == 0 or strings::Contains(" \t\r\n;&|()", previous)) {
+      mut newline = index
+      while newline < size {
+        if chars.at(newline).or("") == "\n" {
+          break
+        }
+        newline =+ 1
+      }
+      if newline >= size {
+        push(start, index, "")
+        start = size
+        done = true
+      } else {
+        push(start, index, ";")
+        index = newline
+        start = index + 1
+      }
+    } else {
+      if character == "<" and previous != "<" and next == "<" and chars.at(index + 2).or("") != "<" {
+        complex = true
+      }
+      if character == "(" or character == "{{" or character == "[" {
+        nesting =+ 1
+      } else if character == ")" or character == "}}" or character == "]" {
+        if nesting > 0 {
+          nesting = nesting - 1
+        }
+      } else if nesting == 0 {
+        if character == "|" and next != "|" {
+          push(start, index, "|")
+          if next == "&" {
+            index =+ 1
+          }
+          start = index + 1
+        } else {
+          let background = character == "&" and next != ">" and previous != ">" and previous != "<"
+          let separator = character == ";" or character == "\n" or character == "&" and next == "&" or background or character == "|" and next == "|"
+          if separator {
+            push(start, index, ";")
+            if next == character {
+              index =+ 1
+            }
+            start = index + 1
+          }
+        }
+      }
+    }
+    index =+ 1
+  }
+  push(start, size, "")
+  BashSplit{parts: parts.*, complex: complex}
+}
+
+// The program command runs, past any variable assignments.
+private fn bash_executable(command: Str) Str {
+  let words = bash_words.FindAllString(command, -1)
+  mut index = 0
+  while index < words.size() {
+    if not bash_assignment.MatchString(words.at(index).or("")) {
+      break
+    }
+    index =+ 1
+  }
+  match index >= words.size() {
+    true => "shell",
+    false => {
+      let base = filepath::Base(strings::Trim(words.at(index).or(""), "'\""))
+      match base == "." or base == "" {
+        true => "shell",
+        false => base,
+      }
+    },
+  }
+}
+
+private struct Delivered {
+  delivery: Str,
+}
+
+private struct PostResponse {
+  delivery: Str,
+  message: Delivered?,
+}
+
+// Names the recipient and the server-reported delivery fact. Child delivery
+// is queued; delivery to Main starts immediately or waits behind its active
+// turn.
+private fn present_subagent_post(call: Call, result: Result, title: Str, target: Str) Presentation {
+  let response = &mut PostResponse{delivery: "", message: Maybe::new<Delivered>()}
+  mut summary = target
+  if result.succeeded and json::Unmarshal(result.text.bytes(), response).is_ok() {
+    let delivery = match response.delivery == "" {
+      true => {
+        match response.message {
+          message => message.delivery,
+          _ => "",
+        }
+      },
+      false => response.delivery,
+    }
+    let fact = match delivery {
+      "queued" => "Queued",
+      "started" => "Delivered",
+      "pending" => "Delivered {middle_dot} busy",
+      _ => "",
+    }
+    if fact != "" {
+      summary = match summary == "" {
+        true => fact,
+        false => "{summary} {middle_dot} {fact}",
+      }
+    }
+  }
+  titled(title, or_fallback(call, summary))
+}
+
+private struct PeerMessage {
+  recipientSessionId: Str,
+  delivery: Str,
+}
+
+private struct PeerResponse {
+  message: PeerMessage?,
+  request: json::RawMessage,
+}
+
+// Presents a peer_session send as the message it delivered (ADR 0080): its
+// recipient and how the recipient received it. Nothing for an earlier
+// server's question, which keeps its own row.
+private fn present_peer_message(call: Call, arguments: Arguments, result: Result) Presentation? {
+  let response = &mut PeerResponse{message: Maybe::new<PeerMessage>(), request: []}
+  let _ = json::Unmarshal(result.text.bytes(), response)
+  match response.request.size() > 0 {
+    true => Maybe::new<Presentation>(),
+    false => {
+      mut summary = strings::TrimSpace(text(arguments, "sessionId"))
+      // Only a delivery this client knows says the message arrived.
+      match response.message {
+        sent => {
+          if result.succeeded and (sent.delivery == "started" or sent.delivery == "pending") {
+            if sent.recipientSessionId != "" {
+              summary = sent.recipientSessionId
+            }
+            summary = "{summary} {middle_dot} Delivered"
+            if sent.delivery == "pending" {
+              summary = "{summary} {middle_dot} busy"
+            }
+          }
+        },
+        _ => (),
+      }
+      Maybe::new(titled("Message session", or_fallback(call, summary)))
+    },
+  }
+}
+
+private struct DeletedSession {
+  id: Str,
+  name: Str,
+}
+
+private struct DeleteResponse {
+  deleted: [DeletedSession],
+  declined: Bool,
+}
+
+// Names the deleted sessions once the result reports them, and otherwise
+// counts the sessions the call names.
+private fn present_delete_session(call: Call, arguments: Arguments, result: Result) Presentation {
+  let ids = list_field(arguments.fields, "sessionIds").or([]).size()
+  let title = match ids == 1 {
+    true => "Delete session",
+    false => "Delete sessions",
+  }
+  let response = &mut DeleteResponse{deleted: [], declined: false}
+  let reported = result.succeeded and json::Unmarshal(result.text.bytes(), response).is_ok()
+  match {
+    reported and response.declined => titled(title, "declined"),
+    reported and response.deleted.size() > 0 => {
+      let names = &mut List::new<Str>()
+      for session in response.deleted {
+        names.push(
+          match strings::Join(strings::Fields(session.name), " ") {
+            "" => "Untitled session",
+            name => name,
+          },
+        )
+      }
+      let summary = strings::Join(names.*, ", ")
+      titled(
+        title,
+        match utf8::RuneCountInString(summary) > max_argument_summary_length {
+          true => truncate_runes(summary, max_argument_summary_length - 1) + ellipsis,
+          false => summary,
+        },
+      )
+    },
+    ids == 0 => titled(title, or_fallback(call, "")),
+    ids == 1 => titled(title, "1 session"),
+    _ => titled(title, "{ids} sessions"),
+  }
+}
+
+// The file a tool row's summary opens.
+struct FileTarget {
+  // The call's path, absolute or relative to the session's working
+  // directory; empty when the call opens no file.
+  path: Str,
+  // The first line a read call asked for, or 0.
+  line: Int,
+}
+
+// No file.
+fn no_file() FileTarget {
+  FileTarget{path: "", line: 0}
+}
+
+private struct FileArguments {
+  path: Str,
+  offset: Int?,
+}
+
+private struct PathDetails {
+  path: Str,
+}
+
+// The file a read, write, or edit call names, from its original arguments.
+// A finished call's absolute path in its details is preferred, so a later
+// change of directory doesn't move the target. Only reads carry a line: an
+// edit or write doesn't anchor one in the current file.
+fn opens_file(call: Call, result: Result) FileTarget {
+  let kind = strings::ToLower(call.name)
+  let arguments = &mut FileArguments{path: "", offset: Maybe::new<Int>()}
+  let named = (not call.arguments_truncated) and (kind == "read" or kind == "write" or kind == "edit") and json::Unmarshal(call.arguments.bytes(), arguments).is_ok() and strings::TrimSpace(arguments.path) != "" and (not strings::Contains(arguments.path, "\x00"))
+  let line = match kind == "read" {
+    true => arguments.offset.or(1),
+    false => 0,
+  }
+  match {
+    not named => no_file(),
+    kind == "read" and line < 1 => no_file(),
+    _ => {
+      let details = &mut PathDetails{path: ""}
+      let resolved = result.details != "" and json::Unmarshal(result.details.bytes(), details).is_ok() and filepath::IsAbs(details.path) and (not strings::Contains(details.path, "\x00"))
+      FileTarget{path: match resolved {
+        true => details.path,
+        false => arguments.path,
+      }, line: line}
+    },
+  }
+}
+
+// path relative to the working directory cwd, as workspace files are named,
+// or empty when it lies outside cwd.
+fn workspace_path(cwd: Str, path: Str) Str {
+  match cwd == "" or not filepath::IsAbs(cwd) or strings::TrimSpace(path) == "" {
+    true => "",
+    false => {
+      let absolute = match filepath::IsAbs(path) {
+        true => path,
+        false => filepath::Join(cwd, path),
+      }
+      match filepath::Rel(filepath::Clean(cwd), filepath::Clean(absolute)) {
+        ok(relative) => {
+          let canonical = filepath::ToSlash(relative)
+          match {
+            relative == "." or relative == ".." or strings::HasPrefix(relative, filepath::FromSlash("../")) => {
+              ""
+            },
+            protocol::ValidateWorkspacePath(canonical, false).is_err() => "",
+            _ => canonical,
+          }
+        },
+        err => "",
+      }
+    },
+  }
+}
+
+// An image a show_image call presented to the user.
+struct ShownImage {
+  // The stored image; empty when the call shows none.
+  attachment_id: Str,
+  filename: Str,
+  caption: Str,
+  // The image's size in pixels, or zero when the result doesn't record it.
+  width: Int,
+  height: Int,
+}
+
+private struct ImageDetails {
+  presentation: Str,
+  attachmentId: Str,
+  filename: Str,
+  caption: Str,
+  width: Int,
+  height: Int,
+}
+
+// The image a finished call presented, if it is a successful show_image call
+// whose details mark one.
+fn shows_image(call: Call, result: Result) ShownImage {
+  let details = &mut ImageDetails{
+    presentation: "",
+    attachmentId: "",
+    filename: "",
+    caption: "",
+    width: 0,
+    height: 0,
+  }
+  let shown = strings::EqualFold(call.name, "show_image") and result.succeeded and json::Unmarshal(result.details.bytes(), details).is_ok() and details.presentation == "transcript-image" and details.attachmentId != ""
+  match shown {
+    false => {
+      ShownImage{
+        attachment_id: "",
+        filename: "",
+        caption: "",
+        width: 0,
+        height: 0,
+      }
+    },
+    true => {
+      ShownImage{
+        attachment_id: details.attachmentId,
+        filename: details.filename,
+        caption: strings::TrimSpace(details.caption),
+        width: at_least_zero(details.width),
+        height: at_least_zero(details.height),
+      }
+    },
+  }
+}
+
+private fn at_least_zero(value: Int) Int {
+  match value < 0 {
+    true => 0,
+    false => value,
+  }
+}
+
+private struct AgentArguments {
+  agent: Str,
+}
+
+// The subagent a subagent call addresses, whose conversation its row's
+// summary opens, or empty when it addresses none.
+fn opens_agent(call: Call) Str {
+  let arguments = &mut AgentArguments{agent: ""}
+  match strings::ToLower(call.name) == "subagent" and (not call.arguments_truncated) and json::Unmarshal(call.arguments.bytes(), arguments).is_ok() {
+    true => strings::TrimSpace(arguments.agent),
+    false => "",
+  }
+}

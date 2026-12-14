@@ -14,7 +14,6 @@ use cooper/ui
 use go:github.com/akonwi/kit/internal/theme as kittheme
 use kit/cancellation
 use go:kit/ffi/sessionbridge
-use go:kit/ffi/toolpresentation
 use kit/tui/after_commit
 use kit/tui/attached_session
 use kit/tui/attachments
@@ -67,6 +66,7 @@ use kit/tui/theme
 use kit/tui/theme_picker
 use kit/tui/thinking
 use kit/tui/toast
+use kit/tui/tool_presentation
 use kit/tui/transcript
 use kit/tui/transcript_pane
 use kit/tui/updates
@@ -976,7 +976,7 @@ impl Shell {
                     shown: shown,
                     service: service,
                     servers: self.attached.mcp_server_names(),
-                    open_file: Maybe::new(fn(target: toolpresentation::FileTarget) {
+                    open_file: Maybe::new(fn(target: tool_presentation::FileTarget) {
                       self.dispatch(fn() {
                         self.open_tool_file(target)
                       })
@@ -1399,7 +1399,7 @@ impl Shell {
           },
           outputs: self.attached.open_output,
           servers: self.attached.mcp_server_names(),
-          open_file: Maybe::new(fn(target: toolpresentation::FileTarget) {
+          open_file: Maybe::new(fn(target: tool_presentation::FileTarget) {
             self.dispatch(fn() {
               self.open_tool_file(target)
             })
@@ -2953,8 +2953,8 @@ impl Shell {
   // Opens the file a tool row names on the session's server: its workspace
   // file when it lies in the working directory, otherwise a host File tab
   // (ADR 0050).
-  fn mut open_tool_file(target: toolpresentation::FileTarget) {
-    self.open_server_path(target.Path, target.Line)
+  fn mut open_tool_file(target: tool_presentation::FileTarget) {
+    self.open_server_path(target.path, target.line)
   }
 
   // Opens a path on the session's server, absolute, ~/, or relative to the

@@ -5,9 +5,9 @@ use cooper
 use cooper/cui
 use cooper/testing as headless
 use go:kit/ffi/sessionbridge
-use go:kit/ffi/toolpresentation
 use kit/tui/subagent_pane
 use kit/tui/theme
+use kit/tui/tool_presentation
 use go:strings
 use go:time
 
@@ -107,7 +107,7 @@ fn show(
           },
         },
         servers: [],
-        open_file: Maybe::new<fn(toolpresentation::FileTarget)>(),
+        open_file: Maybe::new<fn(tool_presentation::FileTarget)>(),
         choose_model: fn() {},
         choose_thinking: fn() {},
         cancel: fn() {},

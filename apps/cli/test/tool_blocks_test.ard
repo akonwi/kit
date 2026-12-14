@@ -1,0 +1,332 @@
+use ard/testing
+
+use kit/tui/tool_blocks
+use kit/tui/tool_presentation
+use go:os
+use go:path/filepath
+use go:sort
+use go:strings
+
+// How a tool call's result reads in its output well, and the diff fences
+// that read as the same runs.
+
+// The shared diff fence fixtures: each `.diff` source and, in its `.txt`,
+// the kind and text of each line as fenced_diff reads it. The macOS client
+// checks its reading against the same records. Set
+// KIT_UPDATE_DIFF_FIXTURES=1 to write what this client reads.
+let fixtures = "../../testdata/diffs"
+
+fn kind_name(kind: tool_blocks::BlockKind) Str {
+  match kind {
+    tool_blocks::BlockKind::code => "code",
+    tool_blocks::BlockKind::command => "command",
+    tool_blocks::BlockKind::gap => "gap",
+    tool_blocks::BlockKind::removed => "removed",
+    tool_blocks::BlockKind::added => "added",
+    tool_blocks::BlockKind::separator => "separator",
+    tool_blocks::BlockKind::hunk => "hunk",
+    tool_blocks::BlockKind::header => "header",
+  }
+}
+
+// One line per block: its kind, path, marker, and text.
+fn listed(output: tool_blocks::Output) Str {
+  let lines = &mut List::new<Str>()
+  for block in output.blocks {
+    lines.push(
+      "{kind_name(block.kind)} [{block.path}] [{block.marker}] {strings::ReplaceAll(block.text, "\n", "⏎")}",
+    )
+  }
+  lines.push("note: {output.note}")
+  strings::Join(lines.*, "\n")
+}
+
+fn read(name: Str, arguments: Str) tool_presentation::Call {
+  tool_presentation::call(name, arguments)
+}
+
+fn finished(text: Str, details: Str) tool_presentation::Result {
+  tool_presentation::Result{
+    succeeded: true,
+    text: text,
+    details: details,
+  }
+}
+
+fn failed(text: Str) tool_presentation::Result {
+  tool_presentation::Result{
+    succeeded: false,
+    text: text,
+    details: "",
+  }
+}
+
+fn b(kind: tool_blocks::BlockKind, path: Str, text: Str, marker: Str) tool_blocks::Block {
+  tool_blocks::block(kind, path, text, marker)
+}
+
+struct Case {
+  name: Str,
+  call: tool_presentation::Call,
+  result: tool_presentation::Result,
+  running: Bool,
+  want: tool_blocks::Output,
+}
+
+fn blocks(list: [tool_blocks::Block]) tool_blocks::Output {
+  tool_blocks::Output{blocks: list, note: ""}
+}
+
+test fn show_output() Void!Str {
+  let code = tool_blocks::BlockKind::code
+  let truncated_write = tool_presentation::Call{
+    name: "write",
+    arguments: "",
+    arguments_truncated: true,
+    arguments_unknown: false,
+  }
+  let cases: [Case] = [
+    Case{
+      name: "read uses the path it reports",
+      call: read("read", "{{\"path\":\"main.go\"}}"),
+      result: finished("package main", "{{\"path\":\"/repo/main.go\",\"lines\":1}}"),
+      running: false,
+      want: blocks([b(code, "/repo/main.go", "package main", "")]),
+    },
+    Case{
+      name: "a failed read shows its error plainly",
+      call: read("read", "{{\"path\":\"main.go\"}}"),
+      result: failed("no such file"),
+      running: false,
+      want: blocks([b(code, "", "no such file", "")]),
+    },
+    Case{
+      name: "write shows the written content",
+      call: read("write", "{{\"path\":\"kit.toml\",\"content\":\"[server]\\nport = 1\"}}"),
+      result: finished("Wrote 2 lines to kit.toml", ""),
+      running: false,
+      want: blocks([b(code, "kit.toml", "[server]\nport = 1", "")]),
+    },
+    Case{
+      name: "write with cut arguments shows its result",
+      call: truncated_write,
+      result: finished("Wrote 4210 lines to huge.md", ""),
+      running: false,
+      want: tool_blocks::Output{blocks: [b(code, "", "Wrote 4210 lines to huge.md", "")], note: tool_blocks::unavailable},
+    },
+    Case{
+      name: "edit shows each edit as removed then added text",
+      call: read(
+        "edit",
+        "{{\"path\":\"a.go\",\"edits\":[{{\"oldText\":\"x := 1\",\"newText\":\"x := 2\"}},{{\"oldText\":\"\",\"newText\":\"// new\"}}]}}",
+      ),
+      result: finished("Edited a.go", ""),
+      running: false,
+      want: blocks(
+        [
+          b(tool_blocks::BlockKind::removed, "a.go", "x := 1", "-"),
+          b(tool_blocks::BlockKind::added, "a.go", "x := 2", "+"),
+          b(tool_blocks::BlockKind::separator, "", "⋯", ""),
+          b(tool_blocks::BlockKind::added, "a.go", "// new", "+"),
+        ],
+      ),
+    },
+    Case{
+      name: "edit accepts the single form",
+      call: read("edit", "{{\"path\":\"a.go\",\"oldText\":\"a\",\"newText\":\"b\"}}"),
+      result: finished("Edited a.go", ""),
+      running: false,
+      want: blocks(
+        [
+          b(tool_blocks::BlockKind::removed, "a.go", "a", "-"),
+          b(tool_blocks::BlockKind::added, "a.go", "b", "+"),
+        ],
+      ),
+    },
+    Case{
+      name: "a failed edit shows its error",
+      call: read("edit", "{{\"path\":\"a.go\",\"oldText\":\"a\",\"newText\":\"b\"}}"),
+      result: failed("Error:\nno match"),
+      running: false,
+      want: blocks([b(code, "", "Error:\nno match", "")]),
+    },
+    Case{
+      name: "bash shows its command, then plain output",
+      call: read("bash", "{{\"command\":\"go test ./...\"}}"),
+      result: finished("ok  kit 0.1s", ""),
+      running: false,
+      want: blocks(
+        [
+          b(tool_blocks::BlockKind::command, "", "go test ./...", ""),
+          b(tool_blocks::BlockKind::gap, "", "", ""),
+          b(code, "", "ok  kit 0.1s", ""),
+        ],
+      ),
+    },
+    Case{
+      name: "a file dump reads as the file",
+      call: read("bash", "{{\"command\":\"sed -n '1,4p' ard.toml\"}}"),
+      result: finished("[package]", ""),
+      running: false,
+      want: blocks(
+        [
+          b(tool_blocks::BlockKind::command, "", "sed -n '1,4p' ard.toml", ""),
+          b(tool_blocks::BlockKind::gap, "", "", ""),
+          b(code, "ard.toml", "[package]", ""),
+        ],
+      ),
+    },
+    Case{
+      name: "a running dump stays plain",
+      call: read("bash", "{{\"command\":\"cat main.go\"}}"),
+      result: failed("package"),
+      running: true,
+      want: blocks(
+        [
+          b(tool_blocks::BlockKind::command, "", "cat main.go", ""),
+          b(tool_blocks::BlockKind::gap, "", "", ""),
+          b(code, "", "package", ""),
+        ],
+      ),
+    },
+    Case{
+      name: "a unified diff splits into runs",
+      call: read("bash", "{{\"command\":\"git diff\"}}"),
+      result: finished(
+        "diff --git a/x.go b/x.go\n--- a/x.go\n+++ b/x.go\n@@ -1,3 +1,3 @@\n keep\n-old\n+new\n+more\n tail\n",
+        "",
+      ),
+      running: false,
+      want: blocks(
+        [
+          b(tool_blocks::BlockKind::command, "", "git diff", ""),
+          b(tool_blocks::BlockKind::gap, "", "", ""),
+          b(tool_blocks::BlockKind::header, "", "diff --git a/x.go b/x.go\n--- a/x.go\n+++ b/x.go", ""),
+          b(tool_blocks::BlockKind::hunk, "", "@@ -1,3 +1,3 @@", ""),
+          b(code, "", "keep", " "),
+          b(tool_blocks::BlockKind::removed, "", "old", "-"),
+          b(tool_blocks::BlockKind::added, "", "new\nmore", "+"),
+          b(code, "", "tail", " "),
+        ],
+      ),
+    },
+    Case{
+      name: "other tools show their result",
+      call: read("grep", "{{\"pattern\":\"x\"}}"),
+      result: finished("a.go:1: x", ""),
+      running: false,
+      want: blocks([b(code, "", "a.go:1: x", "")]),
+    },
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in cases {
+    let got = listed(tool_blocks::show_output(tc.call, tc.result, tc.running))
+    let want = listed(tc.want)
+    if got != want {
+      failures.push("{tc.name}:\n{got}\nwant\n{want}")
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n\n"))
+}
+
+// The file a successful bash call's output is highlighted as.
+fn dumped(command: Str) Str {
+  let call = tool_presentation::call(
+    "bash",
+    "{{\"command\":\"{strings::ReplaceAll(strings::ReplaceAll(command, "\\", "\\\\"), "\"", "\\\"")}\"}}",
+  )
+  let output = tool_blocks::show_output(call, finished("", ""), false)
+  output.blocks.at(output.blocks.size() - 1).expect("the output").path
+}
+
+test fn a_command_that_only_prints_a_file_reads_as_it() Void!Str {
+  let cases: [(Str, Str)] = [
+    ("cat main.go", "main.go"),
+    ("cat 'my file.go'", "my file.go"),
+    ("head -n 20 main.go", "main.go"),
+    ("head -n20 main.go", "main.go"),
+    ("tail -50 main.go", "main.go"),
+    ("sed -n '1,40p' main.go", "main.go"),
+    ("sed -n '/func/,/^}}/p' main.go", "main.go"),
+    ("cat a.go b.go", ""),
+    ("cat -n main.go", ""),
+    ("cat main.go | head", ""),
+    ("cat main.go > copy.go", ""),
+    ("cd x && cat main.go", ""),
+    ("cat main.go; echo done", ""),
+    ("cat $(ls *.go)", ""),
+    ("cat \"unterminated", ""),
+    ("sed 's/a/b/' main.go", ""),
+    ("sed -n '1,4p' a.go b.go", ""),
+    ("grep -n x main.go", ""),
+    ("head -n 5", ""),
+    ("cat", ""),
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in cases {
+    let command, want = tc
+    let got = dumped(command)
+    if got != want {
+      failures.push("{command}: {got}, want {want}")
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+// One line per source line: its kind, a space, and the text shown after any
+// marker.
+fn record(blocks: [tool_blocks::Block]) Str {
+  let written = &mut strings::Builder{}
+  for block in blocks {
+    let kind = match block.kind {
+      tool_blocks::BlockKind::code => "context",
+      kind => kind_name(kind),
+    }
+    for line in strings::Split(block.text, "\n") {
+      let _ = written.WriteString("{kind} {line}\n")
+    }
+  }
+  written.String()
+}
+
+test fn diff_fences_read_each_shared_fixture() Void!Str {
+  let update = os::Getenv("KIT_UPDATE_DIFF_FIXTURES") == "1"
+  mut found = filepath::Glob(filepath::Join(fixtures, "*.diff")).or([])
+  let sources = &mut found
+  sort::Strings(sources)
+  try testing::assert(sources.size() > 0, "no fixtures in {fixtures}")
+  let failures = &mut List::new<Str>()
+  for path in sources {
+    let source = try os::ReadFile(path) -> failure { Result::err("{path}: {failure}") }
+    let got = record(tool_blocks::fenced_diff(Str::from(source)))
+    let want_path = strings::TrimSuffix(path, ".diff") + ".txt"
+    match update {
+      true => {
+        try os::WriteFile(want_path, got.bytes(), 420) -> failure { Result::err("{want_path}: {failure}") }
+      },
+      false => {
+        let want = match os::ReadFile(want_path) {
+          ok(data) => Str::from(data),
+          err(_) => "(missing)\n",
+        }
+        if got != want {
+          failures.push("{filepath::Base(path)}:\ngot:\n{got}want:\n{want}")
+        }
+      },
+    }
+  }
+  try testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+  testing::assert(tool_blocks::fenced_diff("\n").size() == 0, "a blank fence has blocks")
+}
+
+test fn arguments_with_a_number_past_float_range_show_the_result() Void!Str {
+  let call = read("write", "{{\"path\":\"a.md\",\"content\":\"secret\",\"unused\":1e400}}")
+  let got = listed(tool_blocks::show_output(call, finished("Wrote 1 line to a.md", ""), false))
+  let want = listed(
+    tool_blocks::Output{
+      blocks: [b(tool_blocks::BlockKind::code, "", "Wrote 1 line to a.md", "")],
+      note: tool_blocks::unavailable,
+    },
+  )
+  testing::assert(got == want, "got\n{got}\nwant\n{want}")
+}

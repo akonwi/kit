@@ -1,8 +1,9 @@
 use cooper/cui
 use cooper/ui
-use go:kit/ffi/toolpresentation
 use kit/tui/code
 use kit/tui/theme
+use kit/tui/tool_blocks
+use kit/tui/tool_presentation
 use kit/tui/transcript
 use go:strings
 
@@ -36,17 +37,18 @@ fn running(result: transcript::Message) Bool {
 }
 
 // What the well shows for the call.
-fn output(call: transcript::ToolCall, result: transcript::Message) toolpresentation::Output {
-  toolpresentation::ShowOutput(
-    toolpresentation::Call{
-      Name: call.name,
-      Arguments: call.arguments,
-      ArgumentsTruncated: call.arguments_truncated,
+fn output(call: transcript::ToolCall, result: transcript::Message) tool_blocks::Output {
+  tool_blocks::show_output(
+    tool_presentation::Call{
+      name: call.name,
+      arguments: call.arguments,
+      arguments_truncated: call.arguments_truncated,
+      arguments_unknown: false,
     },
-    toolpresentation::Result{
-      Succeeded: result.tool_state == transcript::ToolState::completed,
-      Text: result.text,
-      Details: result.details,
+    tool_presentation::Result{
+      succeeded: result.tool_state == transcript::ToolState::completed,
+      text: result.text,
+      details: result.details,
     },
     running(result),
   )
@@ -63,12 +65,12 @@ fn line_count(text: Str) Int {
 }
 
 // How many rows the output's blocks take.
-fn row_count(blocks: [toolpresentation::Block]) Int {
+fn row_count(blocks: [tool_blocks::Block]) Int {
   mut rows = 0
   for block in blocks {
-    rows =+ match block.Kind == toolpresentation::BlockGap {
+    rows =+ match block.kind == tool_blocks::BlockKind::gap {
       true => 1,
-      false => line_count(block.Text),
+      false => line_count(block.text),
     }
   }
   rows
@@ -88,18 +90,18 @@ fn text_width(text: Str) Int {
 
 // How many cells wide the output's blocks are, with their insets and
 // markers: lines keep their shape, so wider output scrolls sideways.
-fn content_width(blocks: [toolpresentation::Block]) Int {
+fn content_width(blocks: [tool_blocks::Block]) Int {
   mut widest = 0
   for block in blocks {
-    let marker = match block.Marker == "" {
+    let marker = match block.marker == "" {
       true => 0,
       false => 2,
     }
-    let lead = match block.Kind == "command" {
+    let lead = match block.kind == tool_blocks::BlockKind::command {
       true => 2,
       false => 0,
     }
-    let width = text_width(block.Text) + marker + lead + 2
+    let width = text_width(block.text) + marker + lead + 2
     if width > widest {
       widest = width
     }
@@ -149,7 +151,7 @@ private fn new(props: &mut Props) &mut Well {
   &mut Well{
     props: props,
     scroll: cui::scroll_box_ref(),
-    rows: row_count(output(props.call, props.result).Blocks),
+    rows: row_count(output(props.call, props.result).blocks),
     bottom: 0,
     wide: false,
   }
@@ -204,7 +206,7 @@ impl Well {
     }
   }
 
-  private fn block(colors: theme::Theme, block: toolpresentation::Block, index: Int) cui::View {
+  private fn block(colors: theme::Theme, block: tool_blocks::Block, index: Int) cui::View {
     let key = "{self.props.key}:{index}"
     let base = ui::text_style(foreground: colors.foreground)
     let source = fn(
@@ -248,51 +250,50 @@ impl Well {
         ),
       )
     }
-    // Kinds are toolpresentation's Block* constants.
-    match block.Kind {
-      "gap" => line(" ", base),
-      "separator" => line(block.Text, ui::text_style(foreground: colors.muted)),
-      "header" => {
+    match block.kind {
+      tool_blocks::BlockKind::gap => line(" ", base),
+      tool_blocks::BlockKind::separator => line(block.text, ui::text_style(foreground: colors.muted)),
+      tool_blocks::BlockKind::header => {
         source(
           "",
-          block.Text,
+          block.text,
           ui::text_style(foreground: colors.foreground, bold: true),
           colors.surface,
           "",
           Maybe::new<ui::Color>(),
         )
       },
-      "hunk" => {
+      tool_blocks::BlockKind::hunk => {
         source(
           "",
-          block.Text,
+          block.text,
           ui::text_style(foreground: colors.muted),
           colors.surface,
           "",
           Maybe::new<ui::Color>(),
         )
       },
-      "removed" => {
+      tool_blocks::BlockKind::removed => {
         source(
-          block.Path,
-          block.Text,
+          block.path,
+          block.text,
           base,
           colors.diff_removed,
-          block.Marker,
+          block.marker,
           Maybe::new(colors.danger_text),
         )
       },
-      "added" => {
+      tool_blocks::BlockKind::added => {
         source(
-          block.Path,
-          block.Text,
+          block.path,
+          block.text,
           base,
           colors.diff_added,
-          block.Marker,
+          block.marker,
           Maybe::new(colors.success_text),
         )
       },
-      "command" => {
+      tool_blocks::BlockKind::command => {
         cui::box(
           [
             cui::text("$", text_style: ui::text_style(foreground: colors.muted), wrap: ui::TextWrap::none),
@@ -302,7 +303,7 @@ impl Well {
                 themes: self.props.themes,
                 language: "bash",
                 path: "",
-                source: block.Text,
+                source: block.text,
                 base: base,
                 semantic: true,
                 wrap: false,
@@ -327,7 +328,7 @@ impl Well {
         )
       },
       _ => {
-        match strings::TrimSpace(block.Text) == "" {
+        match strings::TrimSpace(block.text) == "" {
           true => {
             let message = match running(self.props.result) {
               true => "Waiting for output…",
@@ -335,7 +336,7 @@ impl Well {
             }
             line(message, ui::text_style(foreground: colors.muted))
           },
-          false => source(block.Path, block.Text, base, colors.surface, block.Marker, Maybe::new<ui::Color>()),
+          false => source(block.path, block.text, base, colors.surface, block.marker, Maybe::new<ui::Color>()),
         }
       },
     }
@@ -347,7 +348,7 @@ impl cui::Component for Well {
     let colors = self.props.themes.current()
     let shown = output(self.props.call, self.props.result)
     let blocks = &mut List::new<cui::View>()
-    for block, index in shown.Blocks {
+    for block, index in shown.blocks {
       blocks.push(self.block(colors, block, index))
     }
     let bar = match self.wide {
@@ -369,7 +370,7 @@ impl cui::Component for Well {
             styles: ui::style(
               flex_direction: ui::FlexDirection::column,
               flex_shrink: 0.0,
-              min_width: ui::cells(content_width(shown.Blocks)),
+              min_width: ui::cells(content_width(shown.blocks)),
             ),
           ),
         ],
@@ -383,7 +384,7 @@ impl cui::Component for Well {
       self.rows,
       self.props.result.output_truncated,
       self.props.result.details_omitted,
-      shown.Note,
+      shown.note,
     )
     if note != "" {
       children.push(

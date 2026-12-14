@@ -1,0 +1,1783 @@
+use ard/testing
+
+use kit/tui/tool_presentation
+use go:strings
+use go:unicode/utf8
+
+// A tool row's title and summary, and the file, image, or subagent it
+// opens.
+
+struct Case {
+  name: Str,
+  call: tool_presentation::Call,
+  result: tool_presentation::Result,
+  want: tool_presentation::Presentation,
+}
+
+fn shown(presentation: tool_presentation::Presentation) Str {
+  "{presentation.title} | {presentation.summary} | {presentation.path} | {presentation.path_first}"
+}
+
+test fn typed_titles_and_summaries() Void!Str {
+  let cases: [Case] = [
+    Case{
+      name: "read range",
+      call: tool_presentation::Call{
+        name: "read",
+        arguments: "{{\"path\":\"README.md\",\"offset\":4}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "four\nfive",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Read file",
+        summary: "README.md:4–5",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "read empty",
+      call: tool_presentation::Call{
+        name: "read",
+        arguments: "{{\"path\":\"empty.txt\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Read file",
+        summary: "empty.txt · empty",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "read truncated",
+      call: tool_presentation::Call{
+        name: "read",
+        arguments: "{{\"path\":\"big.go\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "a\nb\n[truncated]",
+        details: "{{\"lines\":2000,\"truncated\":true}}",
+      },
+      want: tool_presentation::Presentation{
+        title: "Read file",
+        summary: "big.go:1–2000 · truncated",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "write lines",
+      call: tool_presentation::Call{
+        name: "write",
+        arguments: "{{\"path\":\"notes.md\",\"content\":\"one\\ntwo\\n\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Write 2 lines",
+        summary: "notes.md",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "edits",
+      call: tool_presentation::Call{
+        name: "edit",
+        arguments: "{{\"path\":\"main.go\",\"edits\":[{{\"oldText\":\"a\",\"newText\":\"b\"}},{{\"oldText\":\"c\",\"newText\":\"d\"}}]}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Edit 2 sections",
+        summary: "main.go",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "one edit",
+      call: tool_presentation::Call{
+        name: "edit",
+        arguments: "{{\"path\":\"main.go\",\"oldText\":\"a\",\"newText\":\"b\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Edit 1 section",
+        summary: "main.go",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "scratchpad",
+      call: tool_presentation::Call{
+        name: "edit_scratchpad",
+        arguments: "{{\"edits\":[{{\"oldText\":\"a\",\"newText\":\"b\"}}]}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Update scratchpad",
+        summary: "1 edit",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "search",
+      call: tool_presentation::Call{
+        name: "grep",
+        arguments: "{{\"pattern\":\"TODO\",\"path\":\"docs\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Search",
+        summary: "TODO in docs",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "find",
+      call: tool_presentation::Call{
+        name: "find",
+        arguments: "{{\"pattern\":\"*_test.go\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Find files",
+        summary: "*_test.go in .",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "list",
+      call: tool_presentation::Call{
+        name: "ls",
+        arguments: "{{\"path\":\"internal\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "List directory",
+        summary: "internal",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "change directory",
+      call: tool_presentation::Call{
+        name: "change_cwd",
+        arguments: "{{\"path\":\"../app\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Change directory",
+        summary: "../app",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "command",
+      call: tool_presentation::Call{
+        name: "bash",
+        arguments: "{{\"command\":\"go test ./... | tail\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Run command",
+        summary: "go → tail",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "skill",
+      call: tool_presentation::Call{
+        name: "activate_skill",
+        arguments: "{{\"name\":\"vaxis-ui\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Load skill",
+        summary: "vaxis-ui",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "agent",
+      call: tool_presentation::Call{
+        name: "subagent",
+        arguments: "{{\"action\":\"message\",\"agent\":\"reviewer\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message agent",
+        summary: "reviewer",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "discover sessions",
+      call: tool_presentation::Call{
+        name: "peer_session",
+        arguments: "{{\"action\":\"discover\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Discover sessions",
+        summary: "available sessions",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "message session",
+      call: tool_presentation::Call{
+        name: "peer_session",
+        arguments: "{{\"action\":\"send\",\"sessionId\":\"session_peer\",\"message\":\"Review the scheduler\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message session",
+        summary: "session_peer",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "message delivered",
+      call: tool_presentation::Call{
+        name: "peer_session",
+        arguments: "{{\"action\":\"send\",\"sessionId\":\"session_peer\",\"message\":\"Review the scheduler\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "{{\"action\":\"send\",\"message\":{{\"id\":\"peermsg_1\",\"recipientSessionId\":\"session_peer\",\"delivery\":\"started\"}}}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message session",
+        summary: "session_peer · Delivered",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "message delivered busy",
+      call: tool_presentation::Call{
+        name: "peer_session",
+        arguments: "{{\"action\":\"send\",\"sessionId\":\"session_peer\",\"message\":\"Review the scheduler\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "{{\"action\":\"send\",\"message\":{{\"id\":\"peermsg_1\",\"recipientSessionId\":\"session_peer\",\"delivery\":\"pending\"}}}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message session",
+        summary: "session_peer · Delivered · busy",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "message with unknown delivery",
+      call: tool_presentation::Call{
+        name: "peer_session",
+        arguments: "{{\"action\":\"send\",\"sessionId\":\"session_peer\",\"message\":\"Review the scheduler\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "{{\"action\":\"send\",\"message\":{{\"id\":\"peermsg_1\",\"recipientSessionId\":\"session_peer\",\"delivery\":\"failed\"}}}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message session",
+        summary: "session_peer",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "message refused",
+      call: tool_presentation::Call{
+        name: "peer_session",
+        arguments: "{{\"action\":\"send\",\"sessionId\":\"session_peer\",\"message\":\"Review the scheduler\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "{{\"action\":\"send\",\"error\":\"peer session is archived\"}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message session",
+        summary: "session_peer",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "message without recipient",
+      call: tool_presentation::Call{
+        name: "peer_session",
+        arguments: "{{\"action\":\"send\",\"message\":\"Review the scheduler\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "{{\"action\":\"send\",\"error\":\"invalid peer message\"}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message session",
+        summary: "Review the scheduler",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "earlier server's question",
+      call: tool_presentation::Call{
+        name: "peer_session",
+        arguments: "{{\"action\":\"send\",\"sessionId\":\"session_peer\",\"message\":\"Review the scheduler\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "{{\"action\":\"send\",\"request\":{{\"id\":\"peer_1\",\"recipientSessionId\":\"session_peer\",\"state\":\"completed\",\"result\":\"Done.\"}}}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Ask session",
+        summary: "Review the scheduler",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "inspect peer query",
+      call: tool_presentation::Call{
+        name: "peer_session",
+        arguments: "{{\"action\":\"inspect\",\"requestId\":\"peer_request\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Inspect peer query",
+        summary: "peer_request",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "wait for peer query",
+      call: tool_presentation::Call{
+        name: "peer_session",
+        arguments: "{{\"action\":\"wait\",\"requestId\":\"peer_request\",\"timeoutSeconds\":30}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Wait for peer query",
+        summary: "peer_request",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "create session",
+      call: tool_presentation::Call{
+        name: "create_session",
+        arguments: "{{\"cwd\":\"/tmp/project\",\"name\":\"Investigate API\",\"prompt\":\"Inspect it\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Create session",
+        summary: "Investigate API · /tmp/project",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "create session missing name",
+      call: tool_presentation::Call{
+        name: "create_session",
+        arguments: "{{\"cwd\":\"/tmp/project\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Create session",
+        summary: "/tmp/project",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "create session malformed",
+      call: tool_presentation::Call{
+        name: "create_session",
+        arguments: "{{",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Create session",
+        summary: "{{",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "discover child sessions",
+      call: tool_presentation::Call{
+        name: "peer_session",
+        arguments: "{{\"action\":\"discover\",\"children\":true}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Discover sessions",
+        summary: "child sessions",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "delete one session",
+      call: tool_presentation::Call{
+        name: "delete_session",
+        arguments: "{{\"sessionIds\":[\"session_docs\"]}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Delete session",
+        summary: "1 session",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "delete sessions",
+      call: tool_presentation::Call{
+        name: "delete_session",
+        arguments: "{{\"sessionIds\":[\"session_docs\",\"session_api\"]}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Delete sessions",
+        summary: "2 sessions",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "deleted sessions",
+      call: tool_presentation::Call{
+        name: "delete_session",
+        arguments: "{{\"sessionIds\":[\"session_docs\",\"session_api\"]}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "{{\"deleted\":[{{\"id\":\"session_fork\"}},{{\"id\":\"session_docs\",\"name\":\"Docs\"}},{{\"id\":\"session_api\",\"name\":\"API\"}}],\"message\":\"Deleted 3 sessions.\"}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Delete sessions",
+        summary: "Untitled session, Docs, API",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "declined deletion",
+      call: tool_presentation::Call{
+        name: "delete_session",
+        arguments: "{{\"sessionIds\":[\"session_docs\"]}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "{{\"declined\":true,\"resolution\":\"negative_confirmation\",\"message\":\"The user declined. Nothing was deleted.\"}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Delete session",
+        summary: "declined",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "failed deletion",
+      call: tool_presentation::Call{
+        name: "delete_session",
+        arguments: "{{\"sessionIds\":[\"session_docs\"]}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "{{\"error\":\"nothing was deleted: session_docs is not a child of this session\"}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Delete session",
+        summary: "1 session",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "unfinished read",
+      call: tool_presentation::Call{
+        name: "read",
+        arguments: "{{\"path\":\"README.md\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Read file",
+        summary: "README.md",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "fallback",
+      call: tool_presentation::Call{
+        name: "custom_tool",
+        arguments: "{{\"path\":\"tmp\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Custom Tool",
+        summary: "tmp",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "fallback non-string arguments",
+      call: tool_presentation::Call{
+        name: "custom_tool",
+        arguments: "{{\"limit\":20}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Custom Tool",
+        summary: "{{\"limit\":20}}",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "fallback without arguments",
+      call: tool_presentation::Call{
+        name: "custom-tool",
+        arguments: "",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Custom Tool",
+        summary: "no arguments",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "arguments yet to arrive",
+      call: tool_presentation::Call{
+        name: "read",
+        arguments: "",
+        arguments_truncated: false,
+        arguments_unknown: true,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Read file",
+        summary: "",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "fallback truncated arguments",
+      call: tool_presentation::Call{
+        name: "custom_tool",
+        arguments: "",
+        arguments_truncated: true,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Custom Tool",
+        summary: "arguments truncated",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "known malformed arguments",
+      call: tool_presentation::Call{
+        name: "read",
+        arguments: "{{",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Read file",
+        summary: "{{",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "malformed search arguments",
+      call: tool_presentation::Call{
+        name: "grep",
+        arguments: "{{",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Search",
+        summary: "{{",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "malformed find arguments",
+      call: tool_presentation::Call{
+        name: "find",
+        arguments: "{{",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Find files",
+        summary: "{{",
+        path: "",
+        path_first: false,
+      },
+    },
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in cases {
+    let got = tool_presentation::present(tc.call, tc.result, [])
+    if got.title != tc.want.title or got.summary != tc.want.summary {
+      failures.push(
+        "{tc.name}: {got.title} · {got.summary}, want {tc.want.title} · {tc.want.summary}",
+      )
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+test fn path_led_summaries_report_their_path() Void!Str {
+  let read = tool_presentation::present(
+    tool_presentation::call("read", "{{\"path\":\"docs/a.md\"}}"),
+    tool_presentation::unfinished(),
+    [],
+  )
+  try testing::assert(read.path_first and read.path == "docs/a.md", "read: {shown(read)}")
+  let search = tool_presentation::present(
+    tool_presentation::call("grep", "{{\"pattern\":\"x\",\"path\":\"docs\"}}"),
+    tool_presentation::unfinished(),
+    [],
+  )
+  testing::assert(not search.path_first, "search: {shown(search)}")
+}
+
+test fn interaction_scratchpad_and_integration_tools() Void!Str {
+  let servers = ["Cloudflare API", "everything"]
+  let cases: [Case] = [
+    Case{
+      name: "read scratchpad",
+      call: tool_presentation::Call{
+        name: "read_scratchpad",
+        arguments: "{{}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Read scratchpad",
+        summary: "",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "confirm",
+      call: tool_presentation::Call{
+        name: "confirm_from_user",
+        arguments: "{{\"title\":\"Push the branch?\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Confirm",
+        summary: "Push the branch?",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "input",
+      call: tool_presentation::Call{
+        name: "input_from_user",
+        arguments: "{{\"title\":\"Release version\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Ask",
+        summary: "Release version",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "select",
+      call: tool_presentation::Call{
+        name: "select_from_user",
+        arguments: "{{\"title\":\"Pick a theme\",\"options\":[]}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Ask",
+        summary: "Pick a theme",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "guided",
+      call: tool_presentation::Call{
+        name: "guided_questions",
+        arguments: "{{\"title\":\"Release\",\"questions\":[]}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Ask questions",
+        summary: "Release",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "show image",
+      call: tool_presentation::Call{
+        name: "show_image",
+        arguments: "{{\"path\":\"shots/home.png\",\"caption\":\"Home\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Show image",
+        summary: "shots/home.png",
+        path: "shots/home.png",
+        path_first: true,
+      },
+    },
+    Case{
+      name: "inspect image",
+      call: tool_presentation::Call{
+        name: "inspect_image",
+        arguments: "{{\"path\":\"shots/home.png\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Inspect image",
+        summary: "shots/home.png",
+        path: "shots/home.png",
+        path_first: true,
+      },
+    },
+    Case{
+      name: "inbox",
+      call: tool_presentation::Call{
+        name: "subagent_inbox",
+        arguments: "{{}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Check inbox",
+        summary: "",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "message sibling",
+      call: tool_presentation::Call{
+        name: "subagent_send",
+        arguments: "{{\"agent\":\"reviewer\",\"message\":\"Look\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message sibling",
+        summary: "reviewer",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "post child queued",
+      call: tool_presentation::Call{
+        name: "subagent",
+        arguments: "{{\"action\":\"post\",\"agent\":\"reviewer\",\"message\":\"Look\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "{{\"delivery\":\"queued\"}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message agent",
+        summary: "reviewer · Queued",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "post sibling queued",
+      call: tool_presentation::Call{
+        name: "subagent_post",
+        arguments: "{{\"agent\":\"reviewer\",\"message\":\"Look\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "{{\"delivery\":\"queued\"}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message agent",
+        summary: "reviewer · Queued",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "post main started",
+      call: tool_presentation::Call{
+        name: "subagent_post",
+        arguments: "{{\"message\":\"Done\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "{{\"delivery\":\"started\"}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message agent",
+        summary: "Main · Delivered",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "post main pending",
+      call: tool_presentation::Call{
+        name: "subagent_post",
+        arguments: "{{\"message\":\"Done\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "{{\"delivery\":\"pending\"}}",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Message agent",
+        summary: "Main · Delivered · busy",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "reply",
+      call: tool_presentation::Call{
+        name: "subagent_reply",
+        arguments: "{{\"receipt\":\"req_1\",\"message\":\"Done\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Reply",
+        summary: "req_1",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "inspect request",
+      call: tool_presentation::Call{
+        name: "subagent_inspect",
+        arguments: "{{\"receipt\":\"req_1\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Inspect request",
+        summary: "req_1",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "mcp list",
+      call: tool_presentation::Call{
+        name: "cloudflare_api",
+        arguments: "{{\"action\":\"list\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "List Cloudflare API",
+        summary: "",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "mcp search",
+      call: tool_presentation::Call{
+        name: "cloudflare_api",
+        arguments: "{{\"action\":\"search\",\"query\":\"dns\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Search Cloudflare API",
+        summary: "dns",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "mcp describe",
+      call: tool_presentation::Call{
+        name: "everything",
+        arguments: "{{\"action\":\"describe\",\"tool\":\"echo\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Describe everything",
+        summary: "echo",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "mcp call",
+      call: tool_presentation::Call{
+        name: "everything",
+        arguments: "{{\"action\":\"call\",\"tool\":\"echo\",\"arguments\":{{}}}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Call everything",
+        summary: "echo",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "mcp resources",
+      call: tool_presentation::Call{
+        name: "everything",
+        arguments: "{{\"action\":\"resources\",\"query\":\"notes\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "List everything resources",
+        summary: "notes",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "mcp all resources",
+      call: tool_presentation::Call{
+        name: "everything",
+        arguments: "{{\"action\":\"resources\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "List everything resources",
+        summary: "",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "mcp read",
+      call: tool_presentation::Call{
+        name: "everything",
+        arguments: "{{\"action\":\"read\",\"uri\":\"notes://today\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Read everything",
+        summary: "notes://today",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "mcp subscribe",
+      call: tool_presentation::Call{
+        name: "everything",
+        arguments: "{{\"action\":\"subscribe\",\"uri\":\"notes://today\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Subscribe to everything",
+        summary: "notes://today",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "mcp unsubscribe",
+      call: tool_presentation::Call{
+        name: "everything",
+        arguments: "{{\"action\":\"unsubscribe\",\"uri\":\"notes://today\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Unsubscribe from everything",
+        summary: "notes://today",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "mcp logout",
+      call: tool_presentation::Call{
+        name: "cloudflare_api",
+        arguments: "{{\"action\":\"logout\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Log out of Cloudflare API",
+        summary: "",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "plugin tool",
+      call: tool_presentation::Call{
+        name: "tool-demo__echo",
+        arguments: "{{\"text\":\"hi\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Echo",
+        summary: "tool-demo",
+        path: "",
+        path_first: false,
+      },
+    },
+    Case{
+      name: "unconfigured server",
+      call: tool_presentation::Call{
+        name: "github",
+        arguments: "{{\"action\":\"list\"}}",
+        arguments_truncated: false,
+        arguments_unknown: false,
+      },
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: "",
+      },
+      want: tool_presentation::Presentation{
+        title: "Github",
+        summary: "{{\"action\":\"list\"}}",
+        path: "",
+        path_first: false,
+      },
+    },
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in cases {
+    let got = shown(tool_presentation::present(tc.call, tc.result, servers))
+    let want = shown(tc.want)
+    if got != want {
+      failures.push("{tc.name}: {got}, want {want}")
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+struct BashCase {
+  command: Str,
+  text: Str,
+  summarized: Bool,
+  count: Int,
+}
+
+test fn bash_commands_summarize_pipelines_lists_and_scripts() Void!Str {
+  let cases: [BashCase] = [
+    BashCase{
+      command: "printf '%s' 'a  b'",
+      text: "printf '%s' 'a  b'",
+      summarized: false,
+      count: 1,
+    },
+    BashCase{
+      command: "grep -R 'TerminalColors' app | head -10; grep DEFAULT app | head",
+      text: "grep → head · grep → head",
+      summarized: true,
+      count: 4,
+    },
+    BashCase{
+      command: "printf '%s' 'a|b;c'",
+      text: "printf '%s' 'a|b;c'",
+      summarized: false,
+      count: 1,
+    },
+    BashCase{
+      command: "echo $(printf 'a|b') | sed 's/a/b/'",
+      text: "echo → sed",
+      summarized: true,
+      count: 2,
+    },
+    BashCase{
+      command: "pwd\nbun test",
+      text: "shell script · 2 commands",
+      summarized: true,
+      count: 2,
+    },
+    BashCase{
+      command: "sleep 1 & echo done",
+      text: "sleep · echo",
+      summarized: true,
+      count: 2,
+    },
+    BashCase{
+      command: "echo ok # note | sed x",
+      text: "echo ok # note | sed x",
+      summarized: false,
+      count: 1,
+    },
+    BashCase{
+      command: "  for x in a b; do echo $x; done",
+      text: "shell command · 3 steps",
+      summarized: true,
+      count: 3,
+    },
+    BashCase{
+      command: "cat <<EOF\na | b\nEOF",
+      text: "shell script · 3 lines",
+      summarized: true,
+      count: 4,
+    },
+    BashCase{
+      command: "echo foo \\\n  bar",
+      text: "shell script · 2 lines",
+      summarized: true,
+      count: 1,
+    },
+    BashCase{
+      command: "sudo -u root grep x | head",
+      text: "sudo → head",
+      summarized: true,
+      count: 2,
+    },
+    BashCase{
+      command: "FOO=\"a b\" grep x | head",
+      text: "grep → head",
+      summarized: true,
+      count: 2,
+    },
+    BashCase{
+      command: "my\\ command | head",
+      text: "my\\ command → head",
+      summarized: true,
+      count: 2,
+    },
+    BashCase{
+      command: "cat <&0 | wc",
+      text: "cat → wc",
+      summarized: true,
+      count: 2,
+    },
+    BashCase{
+      command: "echo hi;# note | sed x",
+      text: "echo hi;# note | sed x",
+      summarized: false,
+      count: 1,
+    },
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in cases {
+    let got = tool_presentation::bash_command(tc.command)
+    if got.text != tc.text or got.summarized != tc.summarized or got.command_count != tc.count {
+      failures.push(
+        "{tc.command}: {got.text} {got.summarized} {got.command_count}, want {tc.text} {tc.summarized} {tc.count}",
+      )
+    }
+  }
+  try testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+  let long = tool_presentation::bash_command("grep " + strings::Repeat("x", 100))
+  testing::assert(
+    long.summarized and utf8::RuneCountInString(long.text) <= 72 and strings::HasSuffix(long.text, "…"),
+    "long command: {long.text}",
+  )
+}
+
+struct FileCase {
+  name: Str,
+  call: tool_presentation::Call,
+  result: tool_presentation::Result,
+  path: Str,
+  line: Int,
+}
+
+test fn read_write_and_edit_open_their_file() Void!Str {
+  let truncated = tool_presentation::Call{
+    name: "read",
+    arguments: "{{\"path\":\"main.go\"}}",
+    arguments_truncated: true,
+    arguments_unknown: false,
+  }
+  let cases: [FileCase] = [
+    FileCase{
+      name: "read starts at its offset",
+      call: tool_presentation::call("read", "{{\"path\":\"main.go\",\"offset\":40,\"limit\":10}}"),
+      result: tool_presentation::unfinished(),
+      path: "main.go",
+      line: 40,
+    },
+    FileCase{
+      name: "read without an offset starts at the top",
+      call: tool_presentation::call("read", "{{\"path\":\"main.go\"}}"),
+      result: tool_presentation::unfinished(),
+      path: "main.go",
+      line: 1,
+    },
+    FileCase{
+      name: "edit carries no line",
+      call: tool_presentation::call("edit", "{{\"path\":\"main.go\",\"edits\":[]}}"),
+      result: tool_presentation::unfinished(),
+      path: "main.go",
+      line: 0,
+    },
+    FileCase{
+      name: "details keep the resolved path",
+      call: tool_presentation::call("write", "{{\"path\":\"main.go\"}}"),
+      result: tool_presentation::Result{
+        succeeded: true,
+        text: "",
+        details: "{{\"path\":\"/repo/main.go\"}}",
+      },
+      path: "/repo/main.go",
+      line: 0,
+    },
+    FileCase{
+      name: "other tools open nothing",
+      call: tool_presentation::call("bash", "{{\"command\":\"ls\"}}"),
+      result: tool_presentation::unfinished(),
+      path: "",
+      line: 0,
+    },
+    FileCase{
+      name: "truncated arguments open nothing",
+      call: truncated,
+      result: tool_presentation::unfinished(),
+      path: "",
+      line: 0,
+    },
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in cases {
+    let got = tool_presentation::opens_file(tc.call, tc.result)
+    if got.path != tc.path or got.line != tc.line {
+      failures.push("{tc.name}: {got.path}:{got.line}, want {tc.path}:{tc.line}")
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+test fn a_workspace_path_stays_inside_the_working_directory() Void!Str {
+  let cases: [(Str, Str)] = [
+    ("main.go", "main.go"),
+    ("./internal/../main.go", "main.go"),
+    ("/repo/apps/cli/main.go", "apps/cli/main.go"),
+    ("/elsewhere/main.go", ""),
+    ("../main.go", ""),
+    ("/repo", ""),
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in cases {
+    let path, want = tc
+    let got = tool_presentation::workspace_path("/repo", path)
+    if got != want {
+      failures.push("{path}: {got}, want {want}")
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+test fn show_image_presents_the_image_its_details_mark() Void!Str {
+  let details = "{{\"presentation\":\"transcript-image\",\"attachmentId\":\"attachment_1\",\"filename\":\"home.png\",\"mediaType\":\"image/png\",\"width\":800,\"height\":600,\"caption\":\" Home \"}}"
+  let call = tool_presentation::call("show_image", "{{\"path\":\"home.png\"}}")
+  let image = tool_presentation::shows_image(
+    call,
+    tool_presentation::Result{
+      succeeded: true,
+      text: "",
+      details: details,
+    },
+  )
+  let got = "{image.attachment_id} {image.filename} [{image.caption}] {image.width}x{image.height}"
+  try testing::assert(got == "attachment_1 home.png [Home] 800x600", got)
+  let none: [(Str, tool_presentation::Call, tool_presentation::Result)] = [
+    (
+      "a failed call",
+      call,
+      tool_presentation::Result{
+        succeeded: false,
+        text: "",
+        details: details,
+      },
+    ),
+    (
+      "another tool",
+      tool_presentation::call("inspect_image", ""),
+      tool_presentation::Result{
+        succeeded: true,
+        text: "",
+        details: details,
+      },
+    ),
+    (
+      "unmarked details",
+      call,
+      tool_presentation::Result{
+        succeeded: true,
+        text: "",
+        details: "{{\"attachmentId\":\"attachment_1\"}}",
+      },
+    ),
+    (
+      "no details",
+      call,
+      tool_presentation::Result{
+        succeeded: true,
+        text: "",
+        details: "",
+      },
+    ),
+    (
+      "malformed details",
+      call,
+      tool_presentation::Result{
+        succeeded: true,
+        text: "",
+        details: "{{",
+      },
+    ),
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in none {
+    let name, shown_call, result = tc
+    let shown = tool_presentation::shows_image(shown_call, result)
+    if shown.attachment_id != "" {
+      failures.push("{name}: shows {shown.attachment_id}")
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+test fn a_subagent_call_opens_the_agent_it_addresses() Void!Str {
+  let truncated = tool_presentation::Call{
+    name: "subagent",
+    arguments: "",
+    arguments_truncated: true,
+    arguments_unknown: false,
+  }
+  let cases: [(Str, tool_presentation::Call, Str)] = [
+    (
+      "started",
+      tool_presentation::call("subagent", "{{\"action\":\"start\",\"agent\":\" code-reviewer \"}}"),
+      "code-reviewer",
+    ),
+    ("listing", tool_presentation::call("subagent", "{{\"action\":\"list_agents\"}}"), ""),
+    ("other tool", tool_presentation::call("read", "{{\"agent\":\"code-reviewer\"}}"), ""),
+    ("truncated", truncated, ""),
+    ("malformed", tool_presentation::call("subagent", "{{"), ""),
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in cases {
+    let name, agent_call, want = tc
+    let got = tool_presentation::opens_agent(agent_call)
+    if got != want {
+      failures.push("{name}: {got}, want {want}")
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
+test fn a_number_past_float_range_makes_arguments_malformed() Void!Str {
+  // As decoding them into Go values does, so the row shows them raw.
+  let unrelated = tool_presentation::present(
+    tool_presentation::call("read", "{{\"path\":\"x\",\"unused\":[{{\"n\":1e400}}]}}"),
+    tool_presentation::unfinished(),
+    [],
+  )
+  try testing::assert(
+    unrelated.summary == "{{\"path\":\"x\",\"unused\":[{{\"n\":1e400}}]}}" and unrelated.path == "",
+    "unrelated: {shown(unrelated)}",
+  )
+  let used = tool_presentation::present(
+    tool_presentation::call("read", "{{\"path\":\"x\",\"offset\":1e400}}"),
+    tool_presentation::Result{
+      succeeded: true,
+      text: "a",
+      details: "",
+    },
+    [],
+  )
+  try testing::assert(used.path == "", "used: {shown(used)}")
+  let fine = tool_presentation::present(
+    tool_presentation::call("read", "{{\"path\":\"x\",\"offset\":-2.5e3,\"n\":[1, \"2\", null]}}"),
+    tool_presentation::unfinished(),
+    [],
+  )
+  testing::assert(fine.summary == "x" and fine.path == "x", "in range: {shown(fine)}")
+}

@@ -9,7 +9,6 @@ use cooper/keymap
 use cooper/ui
 use kit/cancellation
 use go:kit/ffi/sessionbridge
-use go:kit/ffi/toolpresentation
 use kit/tui/chrome
 use kit/tui/controls
 use kit/tui/format
@@ -18,6 +17,7 @@ use kit/tui/layout
 use kit/tui/status
 use kit/tui/subagents
 use kit/tui/theme
+use kit/tui/tool_presentation
 use kit/tui/transcript
 use kit/tui/transcript_pane
 use go:strings
@@ -51,7 +51,7 @@ struct Props {
   service: Service,
   // The session's MCP servers, whose tools are titled after them.
   servers: [Str],
-  open_file: fn(toolpresentation::FileTarget)?,
+  open_file: fn(tool_presentation::FileTarget)?,
   // The header's actions.
   choose_model: fn(),
   choose_thinking: fn(),

@@ -1,7 +1,7 @@
 use cooper/cui
 use cooper/ui
-use go:kit/ffi/toolpresentation
 use kit/tui/theme
+use kit/tui/tool_blocks
 use go:strings
 
 // Diff fences in Markdown (```diff and ```patch), drawn with the rows tool
@@ -19,8 +19,8 @@ fn is_diff(language: Str) Bool {
 fn view(themes: theme::Context, id: Str, source: Str, base: ui::TextStyle) cui::View {
   let colors = themes.current()
   let rows = &mut List::new<cui::View>()
-  for block in toolpresentation::FencedDiff(source) {
-    for line in strings::Split(block.Text, "\n") {
+  for block in tool_blocks::fenced_diff(source) {
+    for line in strings::Split(block.text, "\n") {
       rows.push(
         row(colors, "diff:{id}:{rows.size()}", block, strings::ReplaceAll(line, "\t", "  "), base),
       )
@@ -34,43 +34,42 @@ fn view(themes: theme::Context, id: Str, source: Str, base: ui::TextStyle) cui::
 private fn row(
   colors: theme::Theme,
   key: Str,
-  block: toolpresentation::Block,
+  block: tool_blocks::Block,
   text: Str,
   base: ui::TextStyle,
 ) cui::View {
   mut base = base
-  // Kinds are toolpresentation's Block* constants.
-  let fill = match block.Kind {
-    "removed" => colors.diff_removed,
-    "added" => colors.diff_added,
+  let fill = match block.kind {
+    tool_blocks::BlockKind::removed => colors.diff_removed,
+    tool_blocks::BlockKind::added => colors.diff_added,
     _ => colors.surface,
   }
   let style = &mut base
   style.background = fill
-  match block.Kind {
-    "header" => {
+  match block.kind {
+    tool_blocks::BlockKind::header => {
       style.bold = true
       ()
     },
-    "hunk" => {
+    tool_blocks::BlockKind::hunk => {
       style.foreground = Maybe::new(colors.muted)
       ()
     },
     _ => (),
   }
-  let marker_color = match block.Kind {
-    "removed" => Maybe::new(colors.danger_text),
-    "added" => Maybe::new(colors.success_text),
+  let marker_color = match block.kind {
+    tool_blocks::BlockKind::removed => Maybe::new(colors.danger_text),
+    tool_blocks::BlockKind::added => Maybe::new(colors.success_text),
     _ => Maybe::new<ui::Color>(),
   }
   let children = &mut List::new<cui::View>()
-  if block.Marker != "" {
+  if block.marker != "" {
     let marker = &mut base
     marker.background = fill
     marker.foreground = marker_color
     children.push(
       cui::text(
-        "{block.Marker} ",
+        "{block.marker} ",
         text_style: marker.*,
         wrap: ui::TextWrap::none,
         styles: ui::style(flex_shrink: 0.0),

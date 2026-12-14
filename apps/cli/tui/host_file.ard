@@ -5,9 +5,9 @@ use go:api/contract as protocol
 use go:context
 use go:errors
 use go:kit/ffi/sessionbridge
-use go:kit/ffi/toolpresentation
 use kit/tui/file_download
 use kit/tui/pixels
+use kit/tui/tool_presentation
 use go:path/filepath
 use go:strings
 
@@ -151,7 +151,7 @@ fn resolve(cwd: Str, path: Str) Target {
         true => filepath::Clean(path),
         false => filepath::Clean(filepath::Join(cwd, path)),
       }
-      let relative = toolpresentation::WorkspacePath(cwd, absolute)
+      let relative = tool_presentation::workspace_path(cwd, absolute)
       match {
         relative != "" => Target{workspace: relative, host: ""},
         protocol::ValidateHostFilePath(absolute, false).is_err() => nowhere(),

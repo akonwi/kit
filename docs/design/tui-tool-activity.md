@@ -112,7 +112,7 @@ The well sits on the surface fill, indented under the row, and is bounded:
 - While the call is running, output streams in plain and the well follows its
   end unless the reader has scrolled away from it.
 
-Output is presented per tool by `toolpresentation.ShowOutput`, so the renderer
+Output is presented per tool by `tool_blocks::show_output`, so the renderer
 never interprets raw arguments itself:
 
 | Tool kind | Well content |

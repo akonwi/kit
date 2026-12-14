@@ -3,10 +3,10 @@ use ard/testing
 use cooper
 use cooper/cui
 use cooper/ui
-use go:kit/ffi/toolpresentation
 use kit/tui/layout
 use kit/tui/spinner
 use kit/tui/theme
+use kit/tui/tool_presentation
 use kit/tui/transcript
 use go:strings
 
@@ -43,26 +43,24 @@ fn mark(result: transcript::Message) Mark {
 }
 
 // The call's title and summary. servers names the session's MCP servers.
-fn presentation(call: transcript::ToolCall, result: transcript::Message, servers: [Str]) toolpresentation::Presentation {
-  mut servers = servers
-  let names = &mut servers
-  toolpresentation::Present(call_input(call), result_input(result), names)
+fn presentation(call: transcript::ToolCall, result: transcript::Message, servers: [Str]) tool_presentation::Presentation {
+  tool_presentation::present(call_input(call), result_input(result), servers)
 }
 
-private fn call_input(call: transcript::ToolCall) toolpresentation::Call {
-  toolpresentation::Call{
-    Name: call.name,
-    Arguments: call.arguments,
-    ArgumentsTruncated: call.arguments_truncated,
-    ArgumentsUnknown: call.arguments_unknown.or(false),
+private fn call_input(call: transcript::ToolCall) tool_presentation::Call {
+  tool_presentation::Call{
+    name: call.name,
+    arguments: call.arguments,
+    arguments_truncated: call.arguments_truncated,
+    arguments_unknown: call.arguments_unknown.or(false),
   }
 }
 
-private fn result_input(result: transcript::Message) toolpresentation::Result {
-  toolpresentation::Result{
-    Succeeded: result.tool_state == transcript::ToolState::completed,
-    Text: result.text,
-    Details: result.details,
+private fn result_input(result: transcript::Message) tool_presentation::Result {
+  tool_presentation::Result{
+    succeeded: result.tool_state == transcript::ToolState::completed,
+    text: result.text,
+    details: result.details,
   }
 }
 
@@ -140,11 +138,11 @@ struct Props {
   servers: [Str],
   // The width of the title column of a wide row (see `title_column`).
   title_width: Int,
-  // Opens a file the call names, at a line or 0; see `toolpresentation::OpensFile`.
+  // Opens a file the call names, at a line or 0; see `tool_presentation::opens_file`.
   // Without it, the summary is not a link.
-  open_file: fn(toolpresentation::FileTarget)?,
+  open_file: fn(tool_presentation::FileTarget)?,
   // Opens the conversation of a subagent the call addresses; see
-  // `toolpresentation::OpensAgent`.
+  // `tool_presentation::opens_agent`.
   open_agent: fn(Str)?,
 }
 
@@ -207,15 +205,15 @@ impl Row {
   private fn opens() fn()? {
     let call = call_input(self.props.call)
     let file = match self.props.open_file {
-      open => toolpresentation::OpensFile(call, result_input(self.props.result)),
-      _ => toolpresentation::FileTarget{},
+      open => tool_presentation::opens_file(call, result_input(self.props.result)),
+      _ => tool_presentation::no_file(),
     }
     let agent = match self.props.open_agent {
-      open => toolpresentation::OpensAgent(call),
+      open => tool_presentation::opens_agent(call),
       _ => "",
     }
     match {
-      file.Path != "" => {
+      file.path != "" => {
         let open = self.props.open_file.expect("a file opener")
         Maybe::new(fn() {
           open(file)
@@ -281,17 +279,17 @@ impl cui::Component for Row {
     let shown = mark(self.props.result)
     let presented = presentation(self.props.call, self.props.result, self.props.servers)
     // A call with nothing to add to its title shows no chip.
-    let summarized = presented.Summary != ""
+    let summarized = presented.summary != ""
     let narrow = self.narrow()
-    let summary = match narrow and presented.PathFirst {
+    let summary = match narrow and presented.path_first {
       true => {
         let limit = match self.width - 6 < 2 {
           true => 2,
           false => self.width - 6,
         }
-        shorten(presented.Summary, presented.Path, limit)
+        shorten(presented.summary, presented.path, limit)
       },
-      false => presented.Summary,
+      false => presented.summary,
     }
     let title_color = match shown {
       Mark::failed => colors.danger_text,
@@ -306,7 +304,7 @@ impl cui::Component for Row {
     }
     let chip = self.chip(summary, shown)
     let title = cui::text(
-      presented.Title,
+      presented.title,
       styles: match narrow {
         true => ui::style(flex_shrink: 1.0, min_width: ui::cells(0)),
         false => ui::style(width: ui::cells(self.props.title_width), flex_shrink: 0.0),
