@@ -1,0 +1,346 @@
+use ard/testing
+
+use go:encoding/json
+use go:errors
+use kit/command_line/saved_servers
+use kit/test/support
+use go:os
+use go:path/filepath
+use go:strings
+
+// The servers a client saves, and the device tokens of URL servers. The
+// Apple clients read and write the same files, so their exact contents are
+// part of what is tested.
+
+private struct Fixture {
+  root: Str,
+  store: saved_servers::Store,
+  path: Str,
+}
+
+private fn fixture() Fixture!Str {
+  let root = try support::temp_dir("kit-saved-servers-")
+  let path = filepath::Join(root, "home", "servers.json")
+  let store = try saved_servers::new_store(path) -> failure { Result::err("new_store: {failure}") }
+  Result::ok(
+    Fixture{
+      root: root,
+      store: store,
+      path: path,
+    },
+  )
+}
+
+// Writes content as the saved-server file.
+private fn seed(f: Fixture, content: Str) Void!Str {
+  try os::MkdirAll(filepath::Dir(f.path), 448) -> failure { Result::err("{failure}") }
+  try os::WriteFile(f.path, content.bytes(), 384) -> failure { Result::err("{failure}") }
+  Result::ok(())
+}
+
+private fn file_text(path: Str) Str {
+  match os::ReadFile(path) {
+    ok(data) => Str::from(data),
+    err(failure) => "unreadable: {failure}",
+  }
+}
+
+private fn describe(servers: [saved_servers::Server]) Str {
+  let parts = &mut List::new<Str>()
+  for saved in servers {
+    parts.push("{saved.name}/{saved.kind}/{saved.home}/{saved.url}/{saved.destination}")
+  }
+  strings::Join(parts.*, ", ")
+}
+
+private fn home(name: Str, path: Str) saved_servers::Server {
+  saved_servers::server(name, saved_servers::kind_home, path)
+}
+
+private fn at_url(name: Str, origin: Str) saved_servers::Server {
+  saved_servers::server(name, saved_servers::kind_url, origin)
+}
+
+test fn add_list_find_remove() Void!Str {
+  let f = try fixture()
+  defer os::RemoveAll(f.root)
+  let none = try f.store.list() -> failure { Result::err("list on a missing file: {failure}") }
+  try testing::assert(none.size() == 0, "list on a missing file = {describe(none)}; want none")
+  for added in [at_url("vps", "https://kit.example.ts.net"), home("dev", "/tmp/kit-dev")] {
+    try f.store.add(added) -> failure { Result::err("add {added.name}: {failure}") }
+  }
+  let listed = try f.store.list() -> failure { Result::err("list: {failure}") }
+  try testing::assert(
+    describe(listed) == describe([home("dev", "/tmp/kit-dev"), at_url("vps", "https://kit.example.ts.net")]),
+    "list = {describe(listed)}",
+  )
+  let found = try f.store.find("vps") -> failure { Result::err("find vps: {failure}") }
+  try testing::assert(
+    describe([found]) == describe([at_url("vps", "https://kit.example.ts.net")]),
+    "find vps = {describe([found])}",
+  )
+  let by_url = try f.store.find_url("https://kit.example.ts.net") -> failure { Result::err("find_url: {failure}") }
+  try testing::assert(by_url.name == "vps", "find_url = {by_url.name}")
+  match f.store.find_url("https://other.example") {
+    ok(other) => try Result::err("find_url of another URL found {other.name}"),
+    err(failure) => {
+      try testing::assert(
+        errors::Is(failure, saved_servers::err_not_found),
+        "find_url of another URL = {failure}",
+      )
+    },
+  }
+  let want = "{{\n  \"servers\": [\n    {{\n      \"name\": \"dev\",\n      \"kind\": \"home\",\n      \"home\": \"/tmp/kit-dev\"\n    }},\n    {{\n      \"name\": \"vps\",\n      \"kind\": \"url\",\n      \"url\": \"https://kit.example.ts.net\"\n    }}\n  ]\n}}\n"
+  let written = file_text(f.path)
+  try testing::assert(written == want, "file =\n{written}\nwant\n{want}")
+  let info = try os::Stat(f.path) -> failure { Result::err("{failure}") }
+  try testing::assert(Int::fit(info.Mode().Perm()) == 384, "file mode = {info.Mode().Perm()}; want 0600")
+
+  try f.store.remove("dev") -> failure { Result::err("remove dev: {failure}") }
+  let remaining = try f.store.list() -> failure { Result::err("{failure}") }
+  testing::assert(
+    describe(remaining) == describe([at_url("vps", "https://kit.example.ts.net")]),
+    "list after remove = {describe(remaining)}",
+  )
+}
+
+test fn add_rejects_duplicates_and_invalid_servers() Void!Str {
+  let f = try fixture()
+  defer os::RemoveAll(f.root)
+  try f.store.add(home("dev", "/tmp/a")) -> failure { Result::err("add: {failure}") }
+  match f.store.add(home("dev", "/tmp/b")) {
+    ok(_) => try Result::err("a duplicate add succeeded"),
+    err(failure) => {
+      try testing::assert(
+        errors::Is(failure, saved_servers::err_exists),
+        "duplicate add = {failure}, want err_exists",
+      )
+    },
+  }
+  let invalid = [
+    home("local", "/tmp/a"),
+    home("", "/tmp/a"),
+    home("Dev", "/tmp/a"),
+    home("-dev", "/tmp/a"),
+    home("my server", "/tmp/a"),
+    home(strings::Repeat("a", 33), "/tmp/a"),
+    home("rel", "relative/home"),
+    home("unclean", "/tmp/../tmp/a"),
+    saved_servers::Server{
+      name: "nokind",
+      kind: "",
+      home: "/tmp/a",
+      url: "",
+      destination: "",
+    },
+    saved_servers::Server{
+      name: "both",
+      kind: "home",
+      home: "/tmp/a",
+      url: "https://a.example",
+      destination: "",
+    },
+    at_url("path", "https://a.example/kit"),
+    at_url("upper", "https://A.example"),
+    at_url("scheme", "ftp://a.example"),
+  ]
+  for refused in invalid {
+    try testing::assert(f.store.add(refused).is_err(), "add {describe([refused])} succeeded, want an error")
+  }
+  try f.store.add(home("a.b-c_9", "/tmp/c")) -> failure { Result::err("add a.b-c_9: {failure}") }
+  Result::ok(())
+}
+
+test fn find_and_remove_report_missing_names() Void!Str {
+  let f = try fixture()
+  defer os::RemoveAll(f.root)
+  let found = match f.store.find("nope") {
+    ok(_) => false,
+    err(failure) => errors::Is(failure, saved_servers::err_not_found),
+  }
+  try testing::assert(found, "find of a missing name should fail with err_not_found")
+  let removed = match f.store.remove("nope") {
+    ok(_) => false,
+    err(failure) => errors::Is(failure, saved_servers::err_not_found),
+  }
+  testing::assert(removed, "remove of a missing name should fail with err_not_found")
+}
+
+test fn list_rejects_invalid_files() Void!Str {
+  let cases: [(Str, Str)] = [
+    ("malformed", "{{\"servers\": ["),
+    (
+      "duplicate",
+      "{{\"servers\": [{{\"name\": \"a\", \"home\": \"/a\"}}, {{\"name\": \"a\", \"home\": \"/b\"}}]}}",
+    ),
+    ("invalid", "{{\"servers\": [{{\"name\": \"local\", \"home\": \"/a\"}}]}}"),
+    (
+      "kind",
+      "{{\"servers\": [{{\"name\": \"a\", \"kind\": \"ssh\", \"url\": \"https://a.example\"}}]}}",
+    ),
+  ]
+  for case in cases {
+    let name, content = case
+    let f = try fixture()
+    defer os::RemoveAll(f.root)
+    try seed(f, content)
+    try testing::assert(f.store.list().is_err(), "{name}: list succeeded, want an error")
+  }
+  Result::ok(())
+}
+
+test fn entries_without_kinds_are_homes() Void!Str {
+  let f = try fixture()
+  defer os::RemoveAll(f.root)
+  try seed(f, "{{\"servers\": [{{\"name\": \"dev\", \"home\": \"/tmp/kit-dev\"}}]}}")
+  let listed = try f.store.list() -> failure { Result::err("{failure}") }
+  testing::assert(
+    describe(listed) == describe([home("dev", "/tmp/kit-dev")]),
+    "list = {describe(listed)}",
+  )
+}
+
+test fn canonical_url() Void!Str {
+  let cases: [(Str, Str)] = [
+    ("https://Kit.Example.ts.net/", "https://kit.example.ts.net"),
+    (" http://127.0.0.1:7777 ", "http://127.0.0.1:7777"),
+  ]
+  for case in cases {
+    let input, want = case
+    let got = try saved_servers::canonical_url(input) -> failure {
+      Result::err("canonical_url({input}): {failure}")
+    }
+    try testing::assert(got == want, "canonical_url({input}) = {got}, want {want}")
+  }
+  for input in ["kit.example", "https://kit.example/path", "https://kit.example/pair#abc", "https://u@kit.example"] {
+    try testing::assert(saved_servers::canonical_url(input).is_err(), "canonical_url({input}) succeeded")
+  }
+  Result::ok(())
+}
+
+test fn tokens_are_saved_privately() Void!Str {
+  let root = try support::temp_dir("kit-saved-servers-")
+  defer os::RemoveAll(root)
+  let path = filepath::Join(root, "home", "server-tokens.json")
+  let tokens = try saved_servers::new_tokens(path) -> failure { Result::err("{failure}") }
+  let server_url = "https://kit.example.com"
+  let missing = match tokens.get("vps", server_url) {
+    ok(_) => false,
+    err(failure) => errors::Is(failure, saved_servers::err_not_found),
+  }
+  try testing::assert(missing, "get before set should fail with err_not_found")
+  let token = "kit_device_{strings::Repeat("A", 43)}"
+  try tokens.set("vps", "HTTPS://Kit.Example.com/", token) -> failure {
+    Result::err("set: {failure}")
+  }
+  let got = try tokens.get("vps", server_url) -> failure { Result::err("get: {failure}") }
+  try testing::assert(got == token, "get = {got}")
+  let want = "{{\n  \"tokens\": {{\n    \"vps\": {{\n      \"url\": \"https://kit.example.com\",\n      \"token\": \"{token}\"\n    }}\n  }}\n}}\n"
+  let written = file_text(path)
+  try testing::assert(written == want, "token file =\n{written}\nwant\n{want}")
+  // A token is bound to the URL that issued it.
+  let elsewhere = match tokens.get("vps", "https://other.example.com") {
+    ok(_) => false,
+    err(failure) => errors::Is(failure, saved_servers::err_not_found),
+  }
+  try testing::assert(elsewhere, "get for another URL should fail with err_not_found")
+  let info = try os::Stat(path) -> failure { Result::err("{failure}") }
+  try testing::assert(Int::fit(info.Mode().Perm()) == 384, "token file mode = {info.Mode().Perm()}")
+  try testing::assert(
+    tokens.set("vps", server_url, "not-a-token").is_err(),
+    "set accepted a malformed token",
+  )
+  try testing::assert(
+    tokens.set("vps", "kit.example.com", token).is_err(),
+    "set accepted a URL that is not an origin",
+  )
+  try tokens.delete("vps") -> failure { Result::err("delete: {failure}") }
+  try tokens.delete("vps") -> failure { Result::err("second delete: {failure}") }
+  let deleted = match tokens.get("vps", server_url) {
+    ok(_) => false,
+    err(failure) => errors::Is(failure, saved_servers::err_not_found),
+  }
+  try testing::assert(deleted, "get after delete should fail with err_not_found")
+  try os::Chmod(path, 420) -> failure { Result::err("{failure}") }
+  testing::assert(
+    tokens.get("vps", server_url).is_err(),
+    "a token file readable by others was accepted",
+  )
+}
+
+test fn ssh_servers_are_saved_with_their_destination() Void!Str {
+  let f = try fixture()
+  defer os::RemoveAll(f.root)
+  let devbox = saved_servers::server("devbox", saved_servers::kind_ssh, "me@devbox.example.com")
+  try f.store.add(devbox) -> failure { Result::err("{failure}") }
+  let found = try f.store.find("devbox") -> failure { Result::err("{failure}") }
+  try testing::assert(
+    describe([found]) == describe([devbox]) and found.location() == "me@devbox.example.com",
+    "find = {describe([found])}",
+  )
+  let want = "{{\n  \"servers\": [\n    {{\n      \"name\": \"devbox\",\n      \"kind\": \"ssh\",\n      \"destination\": \"me@devbox.example.com\"\n    }}\n  ]\n}}\n"
+  let written = file_text(f.path)
+  try testing::assert(written == want, "file = {written}")
+  let invalid = [
+    saved_servers::server("opt", saved_servers::kind_ssh, "-oProxyCommand=x"),
+    saved_servers::server("empty", saved_servers::kind_ssh, ""),
+    saved_servers::Server{
+      name: "mixed",
+      kind: "ssh",
+      home: "",
+      url: "https://kit.example.com",
+      destination: "devbox",
+    },
+  ]
+  for refused in invalid {
+    try testing::assert(f.store.add(refused).is_err(), "add {describe([refused])} accepted it")
+  }
+  Result::ok(())
+}
+
+// A newer Kit may save kinds this one does not know. They are not listed,
+// keep their names, and survive changes unchanged.
+test fn unknown_kinds_are_kept_but_not_listed() Void!Str {
+  let f = try fixture()
+  defer os::RemoveAll(f.root)
+  try seed(f, "{{\"servers\":[{{\"name\":\"later\",\"kind\":\"carrier-pigeon\",\"coop\":\"roof\"}}]}}")
+  let listed = try f.store.list() -> failure { Result::err("{failure}") }
+  try testing::assert(listed.size() == 0, "list = {describe(listed)}")
+  let over = match f.store.add(home("later", "/tmp/kit")) {
+    ok(_) => false,
+    err(failure) => errors::Is(failure, saved_servers::err_exists),
+  }
+  try testing::assert(over, "add over an unknown entry should fail with err_exists")
+  let unsupported = match f.store.find("later") {
+    ok(_) => false,
+    err(failure) => errors::Is(failure, saved_servers::err_unsupported),
+  }
+  try testing::assert(unsupported, "find of an unknown entry should fail with err_unsupported")
+  try f.store.add(home("dev", "/tmp/kit")) -> failure { Result::err("{failure}") }
+  try f.store.remove("dev") -> failure { Result::err("{failure}") }
+  mut file: [Str: [[Str: Str]]] = [:]
+  try json::Unmarshal(file_text(f.path).bytes(), &mut file) -> failure { Result::err("{failure}") }
+  let entries = file.get("servers").or([])
+  let kept = match entries.at(0) {
+    entry => {
+      entries.size() == 1 and entry.size() == 3 and entry.get("name").or("") == "later" and entry.get("kind").or("") == "carrier-pigeon" and entry.get("coop").or("") == "roof"
+    },
+    _ => false,
+  }
+  testing::assert(kept, "the unknown entry changed: {file_text(f.path)}")
+}
+
+test fn unknown_entries_can_be_removed_and_new_fields_survive() Void!Str {
+  let f = try fixture()
+  defer os::RemoveAll(f.root)
+  try seed(
+    f,
+    "{{\"servers\":[{{\"name\":\"later\",\"kind\":\"carrier-pigeon\"}},{{\"name\":\"dev\",\"kind\":\"home\",\"home\":\"/tmp/kit\",\"color\":\"blue\"}}]}}",
+  )
+  try f.store.remove("later") -> failure { Result::err("remove of an unknown entry: {failure}") }
+  let written = file_text(f.path)
+  testing::assert(
+    strings::Contains(written, "\"color\": \"blue\"") and not strings::Contains(written, "later"),
+    "file = {written}",
+  )
+}

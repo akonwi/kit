@@ -1,0 +1,724 @@
+use ard/unsafe
+
+use go:encoding/json
+use go:errors
+use go:fmt
+use go:github.com/akonwi/kit/internal/devices
+use go:github.com/akonwi/kit/internal/sshtunnel
+use go:github.com/gofrs/flock
+use go:io
+use go:net/url
+use go:os
+use go:path/filepath
+use go:strings
+
+// The named Kit servers a client can attach to. The list lives in one JSON
+// file in the client's Kit home and holds no secrets; device tokens for URL
+// servers live in a separate private file. The Apple clients read and write
+// the same files.
+
+// Refers to the default server of the client's own Kit home. It is reserved
+// and never saved.
+let local_name = "local"
+
+let max_name_length = 32
+
+let max_file_size = 1048576
+
+// Adding a name that is already saved.
+let err_exists = Error::new("server name is already saved")
+
+// A name that is not saved.
+let err_not_found = Error::new("server name is not saved")
+
+// A server saved by a newer Kit, of a kind this one cannot reach.
+let err_unsupported = Error::new("server is of a kind this Kit cannot reach; upgrade Kit")
+
+// How a saved server is reached: the server of a Kit home on this machine.
+let kind_home = "home"
+
+// A server served at an HTTP(S) URL, reached with a device token.
+let kind_url = "url"
+
+// The server of the default Kit home on a host reached with the system ssh
+// executable.
+let kind_ssh = "ssh"
+
+// One saved server.
+struct Server {
+  // How commands and pickers refer to the server.
+  name: Str,
+  kind: Str,
+  // The absolute path of the server's Kit home, for kind_home.
+  home: Str,
+  // The server's HTTP(S) origin, for kind_url.
+  url: Str,
+  // What ssh connects to, for kind_ssh: [user@]host, an alias from the SSH
+  // configuration, or an ssh:// URL.
+  destination: Str,
+}
+
+// A saved server of kind named name, with location as its home, URL, or
+// destination.
+fn server(name: Str, kind: Str, location: Str) Server {
+  Server{
+    name: name,
+    kind: kind,
+    home: match kind == kind_url or kind == kind_ssh {
+      true => "",
+      false => location,
+    },
+    url: match kind == kind_url {
+      true => location,
+      false => "",
+    },
+    destination: match kind == kind_ssh {
+      true => location,
+      false => "",
+    },
+  }
+}
+
+impl Server {
+  // The server's home, URL, or SSH destination, for display.
+  fn location() Str {
+    match self.kind {
+      "url" => self.url,
+      "ssh" => self.destination,
+      _ => self.home,
+    }
+  }
+}
+
+// The error a Go formatting call made.
+private fn made(formatted: Void!Error) Error {
+  match formatted {
+    err(failure) => failure,
+    ok(_) => Error::new("unknown failure"),
+  }
+}
+
+// Validates an HTTP(S) server URL and returns its origin,
+// `scheme://host[:port]`, lowercased and without a path.
+fn canonical_url(value: Str) Str!Error {
+  let invalid = made(
+    fmt::Errorf("server URL %q must be an HTTP(S) origin such as https://kit.example.com", value),
+  )
+  match url::Parse(strings::TrimSpace(value)) {
+    err(_) => Result::err(invalid),
+    ok(parsed) => {
+      let origin = (parsed.Scheme == "http" or parsed.Scheme == "https") and parsed.Host != "" and unsafe::is_nil(parsed.User) and (parsed.Path == "" or parsed.Path == "/") and parsed.RawQuery == "" and parsed.Fragment == ""
+      match origin {
+        true => Result::ok(strings::ToLower("{parsed.Scheme}://{parsed.Host}")),
+        false => Result::err(invalid),
+      }
+    },
+  }
+}
+
+// Whether name can be saved: 1 to 32 lowercase letters, digits, '.', '-',
+// or '_', starting with a letter or digit, and not local_name.
+fn validate_name(name: Str) Void!Error {
+  if name == "" {
+    Result::err(Error::new("server name is required"))
+  } else if name.size() > max_name_length {
+    Result::err(
+      made(fmt::Errorf("server name %q is longer than %d characters", name, max_name_length)),
+    )
+  } else if not well_formed(name) {
+    Result::err(
+      made(
+        fmt::Errorf(
+          "server name %q must be lowercase letters, digits, '.', '-', or '_', starting with a letter or digit",
+          name,
+        ),
+      ),
+    )
+  } else if name == local_name {
+    Result::err(
+      made(fmt::Errorf("server name %q is reserved for this home's own server", local_name)),
+    )
+  } else {
+    Result::ok(())
+  }
+}
+
+// Whether name is lowercase letters, digits, '.', '-', or '_', starting
+// with a letter or digit. Every allowed character is one byte, so any byte
+// of a longer character is refused.
+private fn well_formed(name: Str) Bool {
+  let alphanumeric = "abcdefghijklmnopqrstuvwxyz0123456789"
+  mut valid = true
+  mut index = 0
+  while index < name.size() {
+    let character = name.slice(index, index + 1).or("")
+    let allowed = strings::Contains(alphanumeric, character) or index > 0 and strings::Contains(".-_", character)
+    if character == "" or not allowed {
+      valid = false
+    }
+    index = index + 1
+  }
+  valid
+}
+
+private fn validate(saved: Server) Void!Error {
+  try validate_name(saved.name)
+  let quoted = fmt::Sprintf("%q", saved.name)
+  match saved.kind {
+    "home" => {
+      match saved.url != "" or saved.destination != "" or saved.home == "" or (not filepath::IsAbs(saved.home)) or filepath::Clean(saved.home) != saved.home {
+        true => {
+          Result::err(
+            made(
+              fmt::Errorf("server %s home must be a clean absolute path: %q", quoted, saved.home),
+            ),
+          )
+        },
+        false => Result::ok(()),
+      }
+    },
+    "url" => {
+      let canonical = match canonical_url(saved.url) {
+        ok(origin) => origin == saved.url,
+        err(_) => false,
+      }
+      match canonical and saved.home == "" and saved.destination == "" {
+        true => Result::ok(()),
+        false => {
+          Result::err(
+            made(
+              fmt::Errorf(
+                "server %s URL must be a canonical HTTP(S) origin: %q",
+                quoted,
+                saved.url,
+              ),
+            ),
+          )
+        },
+      }
+    },
+    "ssh" => {
+      match sshtunnel::ValidateDestination(saved.destination).is_ok() and saved.home == "" and saved.url == "" {
+        true => Result::ok(()),
+        false => {
+          Result::err(
+            made(
+              fmt::Errorf("server %s SSH destination is invalid: %q", quoted, saved.destination),
+            ),
+          )
+        },
+      }
+    },
+    kind => Result::err(made(fmt::Errorf("server %s kind %q is not home, url, or ssh", quoted, kind))),
+  }
+}
+
+private fn known_kind(kind: Str) Bool {
+  kind == kind_home or kind == kind_url or kind == kind_ssh
+}
+
+// The file's servers, as raw entries.
+private struct Document {
+  servers: [json::RawMessage],
+}
+
+// An entry of a kind this version does not know, which a newer version
+// saved and which is kept unchanged.
+private struct Other {
+  name: Str,
+  raw: json::RawMessage,
+}
+
+// The file's contents: the servers this version reaches, and entries of
+// kinds it does not know. raw keeps each server's entry as read, so fields a
+// newer version added survive changes to other entries.
+private struct Saved {
+  servers: [Server],
+  others: [Other],
+  raw: [Str: json::RawMessage],
+}
+
+private fn has(file: Saved, name: Str) Bool {
+  mut found = false
+  for saved in file.servers {
+    if saved.name == name {
+      found = true
+    }
+  }
+  for entry in file.others {
+    if entry.name == name {
+      found = true
+    }
+  }
+  found
+}
+
+// A server as the file stores it: name and kind, then its home, URL, or
+// destination when set.
+private fn encoded(saved: Server) json::RawMessage {
+  let fields = &mut List::new<Str>()
+  let pairs: [(Str, Str)] = [
+    ("name", saved.name),
+    ("kind", saved.kind),
+    ("home", saved.home),
+    ("url", saved.url),
+    ("destination", saved.destination),
+  ]
+  for pair in pairs {
+    let key, value = pair
+    if value != "" or key == "name" or key == "kind" {
+      fields.push("{json_text(key)}:{json_text(value)}")
+    }
+  }
+  "{{{strings::Join(fields.*, ",")}}}".bytes()
+}
+
+// value as a JSON string, as Go's encoder writes it.
+private fn json_text(value: Str) Str {
+  match json::Marshal(value) {
+    ok(encoded) => Str::from(encoded),
+    err(_) => "\"\"",
+  }
+}
+
+// Reads and changes the saved-server file at one path. Changes from
+// independent processes are serialized by a lock beside the file.
+struct Store {
+  path: Str,
+}
+
+// A store for an absolute path.
+fn new_store(path: Str) Store!Error {
+  match path == "" or not filepath::IsAbs(path) {
+    true => Result::err(made(fmt::Errorf("saved servers path must be absolute: %q", path))),
+    false => Result::ok(Store{path: filepath::Clean(path)}),
+  }
+}
+
+impl Store {
+  // The saved servers sorted by name. A missing file lists none.
+  fn list() [Server]!Error {
+    let file = try self.read()
+    Result::ok(file.servers)
+  }
+
+  // The server saved under name.
+  fn find(name: Str) Server!Error {
+    let file = try self.read()
+    mut found = Maybe::new<Server>()
+    for saved in file.servers {
+      if saved.name == name {
+        found = Maybe::new(saved)
+      }
+    }
+    mut unsupported = false
+    for entry in file.others {
+      if entry.name == name {
+        unsupported = true
+      }
+    }
+    match found {
+      saved => Result::ok(saved),
+      _ => {
+        match unsupported {
+          true => Result::err(made(fmt::Errorf("%q: %w", name, err_unsupported))),
+          false => Result::err(made(fmt::Errorf("%w: %q", err_not_found, name))),
+        }
+      },
+    }
+  }
+
+  // The server saved with server_url, an origin from canonical_url.
+  fn find_url(server_url: Str) Server!Error {
+    let file = try self.read()
+    mut found = Maybe::new<Server>()
+    for saved in file.servers {
+      if saved.kind == kind_url and saved.url == server_url and found.is_none() {
+        found = Maybe::new(saved)
+      }
+    }
+    match found {
+      saved => Result::ok(saved),
+      _ => Result::err(made(fmt::Errorf("%w: %q", err_not_found, server_url))),
+    }
+  }
+
+  // Saves added under a new name.
+  fn add(added: Server) Void!Error {
+    try validate(added)
+    self.mutate(fn(file: Saved) Saved!Error {
+      match has(file, added.name) {
+        true => Result::err(made(fmt::Errorf("%w: %q", err_exists, added.name))),
+        false => {
+          let servers = &mut List::new<Server>()
+          for saved in file.servers {
+            servers.push(saved)
+          }
+          servers.push(added)
+          Result::ok(
+            Saved{
+              servers: servers.*,
+              others: file.others,
+              raw: file.raw,
+            },
+          )
+        },
+      }
+    })
+  }
+
+  // Forgets the server saved under name.
+  fn remove(name: Str) Void!Error {
+    self.mutate(fn(file: Saved) Saved!Error {
+      match has(file, name) {
+        false => Result::err(made(fmt::Errorf("%w: %q", err_not_found, name))),
+        true => {
+          let servers = &mut List::new<Server>()
+          for saved in file.servers {
+            if saved.name != name {
+              servers.push(saved)
+            }
+          }
+          let others = &mut List::new<Other>()
+          for entry in file.others {
+            if entry.name != name {
+              others.push(entry)
+            }
+          }
+          Result::ok(
+            Saved{
+              servers: servers.*,
+              others: others.*,
+              raw: file.raw,
+            },
+          )
+        },
+      }
+    })
+  }
+
+  private fn mutate(change: fn(Saved) Saved!Error) Void!Error {
+    let lock = try lock_file(self.path)
+    let changed = self.change_locked(change)
+    let _ = lock.Unlock()
+    changed
+  }
+
+  private fn change_locked(change: fn(Saved) Saved!Error) Void!Error {
+    let file = try self.read()
+    let changed = try change(file)
+    self.write(changed)
+  }
+
+  private fn read() Saved!Error {
+    let empty = Saved{
+      servers: [],
+      others: [],
+      raw: [:],
+    }
+    match read_limited(self.path, "saved servers") {
+      err(failure) => Result::err(failure),
+      ok(contents) => {
+        match contents {
+          data => self.decode(data),
+          _ => Result::ok(empty),
+        }
+      },
+    }
+  }
+
+  private fn decode(data: [Byte]) Saved!Error {
+    let document = &mut Document{servers: []}
+    try json::Unmarshal(data, document) -> failure {
+      Result::err(made(fmt::Errorf("decode saved servers %q: %w", self.path, failure)))
+    }
+    let servers = &mut List::new<Server>()
+    let others = &mut List::new<Other>()
+    mut raw: [Str: json::RawMessage] = [:]
+    let kept = &mut raw
+    for entry in document.servers {
+      let decoded = &mut Server{
+        name: "",
+        kind: "",
+        home: "",
+        url: "",
+        destination: "",
+      }
+      try json::Unmarshal(entry, decoded) -> failure {
+        Result::err(made(fmt::Errorf("decode saved servers %q: %w", self.path, failure)))
+      }
+      // Entries saved before servers had kinds are Kit homes.
+      if decoded.kind == "" and decoded.home != "" {
+        decoded.kind = kind_home
+      }
+      if has(
+        Saved{
+          servers: servers.*,
+          others: others.*,
+          raw: [:],
+        },
+        decoded.name,
+      ) {
+        try Result::err(
+          made(fmt::Errorf("saved servers %q: server %q is listed twice", self.path, decoded.name)),
+        )
+      }
+      if (not known_kind(decoded.kind)) and decoded.kind != "" {
+        try validate_name(decoded.name) -> failure {
+          Result::err(made(fmt::Errorf("saved servers %q: %w", self.path, failure)))
+        }
+        others.push(Other{name: decoded.name, raw: entry})
+      } else {
+        try validate(decoded.*) -> failure {
+          Result::err(made(fmt::Errorf("saved servers %q: %w", self.path, failure)))
+        }
+        servers.push(decoded.*)
+        kept.set(decoded.name, entry)
+      }
+    }
+    servers.sort(fn(a: Server, b: Server) Bool {
+      strings::Compare(a.name, b.name) < 0
+    })
+    Result::ok(
+      Saved{
+        servers: servers.*,
+        others: others.*,
+        raw: kept.*,
+      },
+    )
+  }
+
+  private fn write(file: Saved) Void!Error {
+    let entries = &mut List::new<Other>()
+    for saved in file.servers {
+      let raw = match file.raw.get(saved.name) {
+        found => found,
+        _ => encoded(saved),
+      }
+      entries.push(Other{name: saved.name, raw: raw})
+    }
+    for entry in file.others {
+      entries.push(entry)
+    }
+    entries.sort(fn(a: Other, b: Other) Bool {
+      strings::Compare(a.name, b.name) < 0
+    })
+    let servers = &mut List::new<json::RawMessage>()
+    for entry in entries.* {
+      servers.push(entry.raw)
+    }
+    let data = try json::MarshalIndent(Document{servers: servers.*}, "", "  ") -> failure {
+      Result::err(made(fmt::Errorf("encode saved servers: %w", failure)))
+    }
+    replace_file(self.path, data)
+  }
+}
+
+// Creates path's directory and holds the lock beside path, which serializes
+// changes from independent processes.
+private fn lock_file(path: Str) (&mut flock::Flock)!Error {
+  let directory = filepath::Dir(path)
+  try os::MkdirAll(directory, 448) -> failure {
+    Result::err(made(fmt::Errorf("create directory %q: %w", directory, failure)))
+  }
+  let lock = flock::New("{path}.lock")
+  try lock.Lock() -> failure { Result::err(made(fmt::Errorf("lock %q: %w", path, failure))) }
+  Result::ok(lock)
+}
+
+// The contents of the file at path, none when it is missing, or an error
+// naming it as what when it can't be read or exceeds max_file_size.
+private fn read_limited(path: Str, what: Str) ([Byte]?)!Error {
+  match os::Open(path) {
+    err(failure) => {
+      match errors::Is(failure, os::ErrNotExist) {
+        true => Result::ok(Maybe::new<[Byte]>()),
+        false => Result::err(made(fmt::Errorf("read %s %q: %w", what, path, failure))),
+      }
+    },
+    ok(file) => {
+      let read = check_and_read(file, path, what)
+      let _ = file.Close()
+      read
+    },
+  }
+}
+
+private fn check_and_read(file: &mut os::File, path: Str, what: Str) ([Byte]?)!Error {
+  if what == "server tokens" {
+    let info = try file.Stat() -> failure {
+      Result::err(made(fmt::Errorf("inspect server tokens %q: %w", path, failure)))
+    }
+    // Readable only by its owner: no group or other permission bits.
+    let permissions = info.Mode().Perm()
+    if Int::fit(permissions) % 64 != 0 {
+      try Result::err(
+        made(
+          fmt::Errorf("server tokens %q must be readable only by its owner (mode %v)", path, permissions),
+        ),
+      )
+    }
+  }
+  let data = try io::ReadAll(io::LimitReader(file, Int64::from(max_file_size + 1))) -> failure {
+    Result::err(made(fmt::Errorf("read %s %q: %w", what, path, failure)))
+  }
+  match data.size() > max_file_size {
+    true => Result::err(made(fmt::Errorf("%s %q exceeds %d bytes", what, path, max_file_size))),
+    false => Result::ok(Maybe::new(data)),
+  }
+}
+
+// Atomically replaces path with data and a trailing newline, readable only
+// by its owner.
+private fn replace_file(path: Str, data: [Byte]) Void!Error {
+  let temporary = try os::CreateTemp(filepath::Dir(path), ".{filepath::Base(path)}-*") -> failure {
+    Result::err(made(fmt::Errorf("write %q: %w", path, failure)))
+  }
+  let name = temporary.Name()
+  let replaced = write_and_rename(temporary, name, path, bytes_with_newline(data))
+  let _ = os::Remove(name)
+  replaced
+}
+
+private fn bytes_with_newline(data: [Byte]) [Byte] {
+  "{Str::from(data)}\n".bytes()
+}
+
+private fn write_and_rename(temporary: &mut os::File, name: Str, path: Str, data: [Byte]) Void!Error {
+  match temporary.Write(data) {
+    err(failure) => {
+      let _ = temporary.Close()
+      Result::err(made(fmt::Errorf("write %q: %w", path, failure)))
+    },
+    ok(_) => {
+      match temporary.Sync() {
+        err(failure) => {
+          let _ = temporary.Close()
+          Result::err(made(fmt::Errorf("sync %q: %w", path, failure)))
+        },
+        ok(_) => {
+          try temporary.Close() -> failure { Result::err(made(fmt::Errorf("close %q: %w", path, failure))) }
+          try os::Rename(name, path) -> failure {
+            Result::err(made(fmt::Errorf("replace %q: %w", path, failure)))
+          }
+          Result::ok(())
+        },
+      }
+    },
+  }
+}
+
+// The device tokens of saved URL servers, by server name, in a file readable
+// only by its owner and separate from provider credentials. Each token is
+// bound to the URL it was issued for and is returned only for that URL, so
+// it is never sent to another server saved under the name later.
+struct Tokens {
+  path: Str,
+}
+
+private struct TokenEntry {
+  url: Str,
+  token: Str,
+}
+
+private struct TokenDocument {
+  tokens: [Str: TokenEntry],
+}
+
+private struct EncodedTokens {
+  tokens: [Str: json::RawMessage],
+}
+
+// A token store for an absolute path.
+fn new_tokens(path: Str) Tokens!Error {
+  match path == "" or not filepath::IsAbs(path) {
+    true => Result::err(made(fmt::Errorf("server tokens path must be absolute: %q", path))),
+    false => Result::ok(Tokens{path: filepath::Clean(path)}),
+  }
+}
+
+impl Tokens {
+  // The token saved for a server named name at server_url, or err_not_found
+  // when none is saved for that name and URL.
+  fn get(name: Str, server_url: Str) Str!Error {
+    let tokens = try self.read()
+    let missing = made(
+      fmt::Errorf("%w: no device token for %q at %s", err_not_found, name, server_url),
+    )
+    match tokens.get(name) {
+      entry => {
+        match canonical_url(server_url) {
+          ok(canonical) => {
+            match entry.url == canonical {
+              true => Result::ok(entry.token),
+              false => Result::err(missing),
+            }
+          },
+          err(_) => Result::err(missing),
+        }
+      },
+      _ => Result::err(missing),
+    }
+  }
+
+  // Saves the token a server at server_url issued, replacing any earlier
+  // one for the name.
+  fn set(name: Str, server_url: Str, token: Str) Void!Error {
+    try validate_name(name)
+    let canonical = try canonical_url(server_url)
+    match devices::IsToken(token) {
+      false => Result::err(Error::new("device token is malformed")),
+      true => {
+        self.mutate(fn(tokens: &mut [Str: TokenEntry]) {
+          tokens.set(name, TokenEntry{url: canonical, token: token})
+        })
+      },
+    }
+  }
+
+  // Forgets a server's token; forgetting a missing token succeeds.
+  fn delete(name: Str) Void!Error {
+    self.mutate(fn(tokens: &mut [Str: TokenEntry]) {
+      tokens.delete(name)
+    })
+  }
+
+  private fn mutate(change: fn(&mut [Str: TokenEntry])) Void!Error {
+    let lock = try lock_file(self.path)
+    let changed = self.change_locked(change)
+    let _ = lock.Unlock()
+    changed
+  }
+
+  private fn change_locked(change: fn(&mut [Str: TokenEntry])) Void!Error {
+    mut tokens = try self.read()
+    change(&mut tokens)
+    // Each entry's url comes before its token, as the file has always had
+    // them.
+    mut encoded: [Str: json::RawMessage] = [:]
+    let entries = &mut encoded
+    for name, entry in tokens {
+      entries.set(
+        name,
+        "{{\"url\":{json_text(entry.url)},\"token\":{json_text(entry.token)}}}".bytes(),
+      )
+    }
+    let data = try json::MarshalIndent(EncodedTokens{tokens: entries.*}, "", "  ") -> failure {
+      Result::err(made(fmt::Errorf("encode server tokens: %w", failure)))
+    }
+    replace_file(self.path, data)
+  }
+
+  private fn read() [Str: TokenEntry]!Error {
+    match try read_limited(self.path, "server tokens") {
+      data => {
+        let document = &mut TokenDocument{tokens: [:]}
+        try json::Unmarshal(data, document) -> failure {
+          Result::err(made(fmt::Errorf("decode server tokens %q: %w", self.path, failure)))
+        }
+        Result::ok(document.tokens)
+      },
+      _ => Result::ok([:]),
+    }
+  }
+}

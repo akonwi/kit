@@ -3,13 +3,13 @@ use go:context
 use go:errors
 use go:github.com/akonwi/kit/internal/apphome
 use go:github.com/akonwi/kit/internal/identifier
-use go:github.com/akonwi/kit/internal/savedservers
 use go:github.com/akonwi/kit/internal/selfupdate
 use go:github.com/akonwi/kit/internal/settings
 use go:github.com/akonwi/kit/internal/theme as kittheme
 use go:io
 use kit/command_line/local_kit
 use kit/command_line/pair
+use kit/command_line/saved_servers
 use kit/command_line/servers
 use kit/command_line/update
 use kit/command_line/workdir
@@ -291,7 +291,7 @@ private fn opened(ctx: context::Context, invocation: Invocation, stderr: io::Wri
     // replaces it.
     servers::is_own(target) and invocation.options.view.kind != "" => {
       let own = servers::Target{
-        name: savedservers::LocalName,
+        name: saved_servers::local_name,
         home: paths.Home,
         url: "",
         ssh: "",

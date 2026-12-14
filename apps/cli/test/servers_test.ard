@@ -3,8 +3,8 @@ use ard/testing
 use go:api
 use go:bytes
 use go:context
-use go:github.com/akonwi/kit/internal/savedservers
 use kit/command_line/pair
+use kit/command_line/saved_servers
 use kit/command_line/servers
 use go:kit/ffi/servertest
 use kit/test/support
@@ -125,16 +125,10 @@ test fn attach_resolves_servers() Void!Str {
   let server_home = try support::home_in(root, "kit-dev")
   let restore = support::setenv("KIT_HOME", client)
   defer restore()
-  let store = try savedservers::NewStore(filepath::Join(client, "servers.json")) -> failure {
+  let store = try saved_servers::new_store(filepath::Join(client, "servers.json")) -> failure {
     Result::err("{failure}")
   }
-  try store.Add(
-    savedservers::Server{
-      Name: "dev",
-      Kind: savedservers::KindHome,
-      Home: server_home,
-    },
-  ) -> failure {
+  try store.add(saved_servers::server("dev", saved_servers::kind_home, server_home)) -> failure {
     Result::err("{failure}")
   }
 
@@ -204,13 +198,13 @@ test fn servers_add_saves_an_ssh_destination() Void!Str {
       "add {location}: exit {code}, stdout {stdout}, stderr {stderr}",
     )
   }
-  let store = try savedservers::NewStore(filepath::Join(client, "servers.json")) -> failure {
+  let store = try saved_servers::new_store(filepath::Join(client, "servers.json")) -> failure {
     Result::err("{failure}")
   }
-  let saved = try store.Find("port") -> failure { Result::err("{failure}") }
+  let saved = try store.find("port") -> failure { Result::err("{failure}") }
   try testing::assert(
-    saved.Name == "port" and saved.Kind == savedservers::KindSSH and saved.Destination == "ssh://me@devbox:2222" and saved.Home == "" and saved.URL == "",
-    "saved {saved.Name} {saved.Kind} {saved.Destination}",
+    saved.name == "port" and saved.kind == saved_servers::kind_ssh and saved.destination == "ssh://me@devbox:2222" and saved.home == "" and saved.url == "",
+    "saved {saved.name} {saved.kind} {saved.destination}",
   )
   let option, _, option_stderr = run(["add", "bad", "-oProxyCommand=x"])
   testing::assert(option != 0, "saved an option as a destination; stderr {option_stderr}")
@@ -342,10 +336,10 @@ test fn url_servers_pair_attach_and_recover_from_revocation() Void!Str {
     removed == 0 and removed_stdout == "removed server \"vps\"\n",
     "remove: exit {removed}, {removed_stdout}",
   )
-  let tokens = try savedservers::NewTokens(filepath::Join(client, "server-tokens.json")) -> failure {
+  let tokens = try saved_servers::new_tokens(filepath::Join(client, "server-tokens.json")) -> failure {
     Result::err("{failure}")
   }
-  testing::assert(tokens.Get("vps", server_url).is_err(), "the removed server's token was kept")
+  testing::assert(tokens.get("vps", server_url).is_err(), "the removed server's token was kept")
 }
 
 test fn a_failed_pairing_warns_about_plain_http_and_saves_nothing() Void!Str {

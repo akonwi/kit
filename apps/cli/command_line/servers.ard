@@ -7,12 +7,12 @@ use go:github.com/akonwi/kit/internal/apphome
 use go:github.com/akonwi/kit/internal/clienttransport
 use go:github.com/akonwi/kit/internal/devices
 use go:github.com/akonwi/kit/internal/pairing
-use go:github.com/akonwi/kit/internal/savedservers
 use go:github.com/akonwi/kit/internal/settings
 use go:github.com/akonwi/kit/internal/sshtunnel
 use go:github.com/akonwi/kit/internal/theme as kittheme
 use go:github.com/akonwi/kit/internal/version
 use go:io
+use kit/command_line/saved_servers
 use kit/tui/session_errors
 use go:net/netip
 use go:net/url
@@ -82,7 +82,7 @@ fn failure(message: Str) Failure {
 
 // One server offered by the attach picker and `kit servers`.
 struct Choice {
-  // The saved name, or savedservers.LocalName for this home's server.
+  // The saved name, or saved_servers::local_name for this home's server.
   name: Str,
   // The server's Kit home, URL, or SSH destination for display.
   location: Str,
@@ -112,16 +112,16 @@ private fn seconds(count: Int) time::Duration {
 
 // This home's saved servers and device tokens.
 struct Stores {
-  servers: &mut savedservers::Store,
-  tokens: &mut savedservers::Tokens,
+  servers: saved_servers::Store,
+  tokens: saved_servers::Tokens,
   paths: apphome::Paths,
 }
 
 // Opens this home's saved servers and device tokens.
 fn stores() Stores!Error {
   let paths = try apphome::Resolve("")
-  let servers = try savedservers::NewStore(paths.SavedServers)
-  let tokens = try savedservers::NewTokens(paths.ServerTokens)
+  let servers = try saved_servers::new_store(paths.SavedServers)
+  let tokens = try saved_servers::new_tokens(paths.ServerTokens)
   Result::ok(
     Stores{
       servers: servers,
@@ -148,28 +148,28 @@ fn is_ssh_url(argument: Str) Bool {
 }
 
 // The target a saved server names.
-fn target_for(server: savedservers::Server) Target {
+fn target_for(server: saved_servers::Server) Target {
   match {
-    server.Kind == savedservers::KindURL => {
+    server.kind == saved_servers::kind_url => {
       Target{
-        name: server.Name,
+        name: server.name,
         home: "",
-        url: server.URL,
+        url: server.url,
         ssh: "",
       }
     },
-    server.Kind == savedservers::KindSSH => {
+    server.kind == saved_servers::kind_ssh => {
       Target{
-        name: server.Name,
+        name: server.name,
         home: "",
         url: "",
-        ssh: server.Destination,
+        ssh: server.destination,
       }
     },
     _ => {
       Target{
-        name: server.Name,
-        home: server.Home,
+        name: server.name,
+        home: server.home,
         url: "",
         ssh: "",
       }
@@ -185,7 +185,7 @@ fn target_for(server: savedservers::Server) Target {
 // user@host is an SSH destination. A bare host must be saved or written as
 // an ssh:// URL, so a mistyped name never connects anywhere.
 fn resolve(ctx: context::Context, argument: Str, stderr: io::Writer) Target!Failure {
-  match argument == savedservers::LocalName {
+  match argument == saved_servers::local_name {
     true => Result::ok(own_target()),
     false => {
       let opened = try stores() -> opening { Result::err(failure("{opening}")) }
@@ -227,9 +227,9 @@ fn resolve(ctx: context::Context, argument: Str, stderr: io::Writer) Target!Fail
 private fn resolve_link(ctx: context::Context, opened: Stores, link: Str, stderr: io::Writer) Target!Failure {
   let parsed = try pairing::ParseLink(link) -> invalid { Result::err(usage_failure("{invalid}")) }
   let server_url, _ = parsed
-  match opened.servers.FindURL(strings::ToLower(server_url)) {
+  match opened.servers.find_url(strings::ToLower(server_url)) {
     err(missing) => {
-      match errors::Is(missing, savedservers::ErrNotFound) {
+      match errors::Is(missing, saved_servers::err_not_found) {
         true => {
           Result::err(
             usage_failure(
@@ -241,7 +241,7 @@ private fn resolve_link(ctx: context::Context, opened: Stores, link: Str, stderr
       }
     },
     ok(server) => {
-      try pair_server(ctx, opened.tokens, server.Name, link, stderr) -> refused {
+      try pair_server(ctx, opened.tokens, server.name, link, stderr) -> refused {
         Result::err(failure(refused))
       }
       Result::ok(target_for(server))
@@ -250,10 +250,10 @@ private fn resolve_link(ctx: context::Context, opened: Stores, link: Str, stderr
 }
 
 private fn resolve_url(opened: Stores, argument: Str) Target!Failure {
-  let server_url = try savedservers::CanonicalURL(argument) -> invalid { Result::err(usage_failure("{invalid}")) }
-  match opened.servers.FindURL(server_url) {
+  let server_url = try saved_servers::canonical_url(argument) -> invalid { Result::err(usage_failure("{invalid}")) }
+  match opened.servers.find_url(server_url) {
     err(missing) => {
-      match errors::Is(missing, savedservers::ErrNotFound) {
+      match errors::Is(missing, saved_servers::err_not_found) {
         true => {
           Result::err(
             usage_failure(
@@ -269,10 +269,10 @@ private fn resolve_url(opened: Stores, argument: Str) Target!Failure {
 }
 
 private fn resolve_name(opened: Stores, argument: Str) Target!Failure {
-  match opened.servers.Find(argument) {
+  match opened.servers.find(argument) {
     ok(server) => Result::ok(target_for(server)),
     err(missing) => {
-      match errors::Is(missing, savedservers::ErrNotFound) {
+      match errors::Is(missing, saved_servers::err_not_found) {
         false => Result::err(failure("{missing}")),
         true => {
           let destination = strings::Contains(argument, "@") and sshtunnel::ValidateDestination(argument).is_ok()
@@ -330,7 +330,7 @@ fn is_loopback_url(served: Str) Bool {
 // sends the code and token across the network unencrypted.
 fn pair_server(
   ctx: context::Context,
-  tokens: &mut savedservers::Tokens,
+  tokens: saved_servers::Tokens,
   name: Str,
   link: Str,
   stderr: io::Writer,
@@ -351,8 +351,8 @@ fn pair_server(
   let redeemed = api::Pair(pair_context, link, device_name())
   cancel()
   let paired = try redeemed -> refused { Result::err("pair with {name}: {describe_pairing_failure(refused)}") }
-  let previous = tokens.Get(name, paired.ServerURL).or("")
-  try tokens.Set(name, paired.ServerURL, paired.Token) -> unsaved {
+  let previous = tokens.get(name, paired.ServerURL).or("")
+  try tokens.set(name, paired.ServerURL, paired.Token) -> unsaved {
     Result::err("save device token for {strconv::Quote(name)}: {unsaved}")
   }
   if previous != "" and previous != paired.Token {
@@ -468,15 +468,15 @@ fn local_location(path: Str) Str {
 // current status, or nothing when no server is saved.
 fn choices(ctx: context::Context) [Choice]!Error {
   let opened = try stores()
-  let saved = try opened.servers.List()
+  let saved = try opened.servers.list()
   match saved.size() == 0 {
     true => Result::ok([]),
     false => {
-      let local = savedservers::Server{
-        Name: savedservers::LocalName,
-        Kind: savedservers::KindHome,
-        Home: opened.paths.Home,
-      }
+      let local = saved_servers::server(
+        saved_servers::local_name,
+        saved_servers::kind_home,
+        opened.paths.Home,
+      )
       let servers = &mut [local]
       for server in saved {
         servers.push(server)
@@ -484,11 +484,11 @@ fn choices(ctx: context::Context) [Choice]!Error {
       // Each server is checked at once; a slow one bounds the listing.
       let statuses = Chan::new<(Int, Str, Str)>(servers.size())
       for server, index in servers.* {
-        let target = match server.Name == savedservers::LocalName {
+        let target = match server.name == saved_servers::local_name {
           true => {
             Target{
-              name: server.Name,
-              home: server.Home,
+              name: server.name,
+              home: server.home,
               url: "",
               ssh: "",
             }
@@ -512,20 +512,20 @@ fn choices(ctx: context::Context) [Choice]!Error {
       }
       let listed = &mut List::new<Choice>()
       for server, index in servers.* {
-        let location = match server.Kind == savedservers::KindHome {
-          true => local_location(server.Home),
-          false => server.Location(),
+        let location = match server.kind == saved_servers::kind_home {
+          true => local_location(server.home),
+          false => server.location(),
         }
         let status, detail = reported.get(
           "{index}",
         ).or(("unavailable", "the status check did not finish"))
         listed.push(
           Choice{
-            name: server.Name,
+            name: server.name,
             location: location,
             status: status,
             detail: detail,
-            starts: server.Name == savedservers::LocalName or server.Kind == savedservers::KindSSH,
+            starts: server.name == saved_servers::local_name or server.kind == saved_servers::kind_ssh,
           },
         )
       }
@@ -623,9 +623,9 @@ fn connect(ctx: context::Context, target: Target) (&mut api::Client)!Error {
     true => api::Connect(ctx, api::Home(target.home)),
     false => {
       let opened = try stores()
-      match opened.tokens.Get(target.name, target.url) {
+      match opened.tokens.get(target.name, target.url) {
         err(missing) => {
-          match errors::Is(missing, savedservers::ErrNotFound) {
+          match errors::Is(missing, saved_servers::err_not_found) {
             true => Result::err(Error::new(no_token_message)),
             false => Result::err(missing),
           }
@@ -793,19 +793,19 @@ private fn list(ctx: context::Context, stdout: io::Writer, stderr: io::Writer) I
 }
 
 private fn remove(opened: Stores, name: Str, stdout: io::Writer, stderr: io::Writer) Int {
-  let removed = match opened.servers.Find(name) {
+  let removed = match opened.servers.find(name) {
     err(missing) => Result::err("kit: {missing}\n"),
     ok(server) => {
-      match opened.servers.Remove(server.Name) {
+      match opened.servers.remove(server.name) {
         err(unremoved) => Result::err("kit: {unremoved}\n"),
         ok(_) => {
-          match opened.tokens.Delete(server.Name) {
+          match opened.tokens.delete(server.name) {
             err(kept) => {
               Result::err(
-                "kit: removed server {strconv::Quote(server.Name)} but not its device token: {kept}\n",
+                "kit: removed server {strconv::Quote(server.name)} but not its device token: {kept}\n",
               )
             },
-            ok(_) => Result::ok(server.Name),
+            ok(_) => Result::ok(server.name),
           }
         },
       }
@@ -835,11 +835,13 @@ private fn add(
   stderr: io::Writer,
 ) Int {
   let quoted = strconv::Quote(name)
-  let valid = savedservers::ValidateName(name)
+  let valid = saved_servers::validate_name(name)
   let saved = match {
     valid.is_err() => Result::err(usage_failure(error_text(valid))),
     // Check the name before redeeming, which spends the pairing code.
-    opened.servers.Find(name).is_ok() => Result::err(failure("{savedservers::ErrExists}: {quoted}")),
+    opened.servers.find(name).is_ok() => {
+      Result::err(failure("{saved_servers::err_exists.error()}: {quoted}"))
+    },
     is_pairing_link(location) => add_link(ctx, opened, name, location, stderr),
     is_url(location) => {
       Result::err(
@@ -849,13 +851,7 @@ private fn add(
       )
     },
     is_ssh_url(location) or (not is_home_path(location)) and (not is_directory(location)) => {
-      match opened.servers.Add(
-        savedservers::Server{
-          Name: name,
-          Kind: savedservers::KindSSH,
-          Destination: location,
-        },
-      ) {
+      match opened.servers.add(saved_servers::server(name, saved_servers::kind_ssh, location)) {
         err(refused) => Result::err(failure("{refused}")),
         ok(_) => Result::ok("saved server {quoted}: {location} over SSH"),
       }
@@ -864,13 +860,7 @@ private fn add(
       match resolve_home(location) {
         err(invalid) => Result::err(failure(invalid)),
         ok(home) => {
-          match opened.servers.Add(
-            savedservers::Server{
-              Name: name,
-              Kind: savedservers::KindHome,
-              Home: home,
-            },
-          ) {
+          match opened.servers.add(saved_servers::server(name, saved_servers::kind_home, home)) {
             err(refused) => Result::err(failure("{refused}")),
             ok(_) => Result::ok("saved server {quoted}: {home}"),
           }
@@ -894,29 +884,23 @@ private fn add_link(ctx: context::Context, opened: Stores, name: Str, link: Str,
   let parsed = try pairing::ParseLink(link) -> invalid { Result::err(usage_failure("{invalid}")) }
   let linked, _ = parsed
   let server_url = strings::ToLower(linked)
-  match opened.servers.FindURL(server_url) {
+  match opened.servers.find_url(server_url) {
     ok(existing) => {
       Result::err(
         failure(
-          "{server_url} is already saved as {strconv::Quote(existing.Name)}; re-pair it with `kit attach LINK`",
+          "{server_url} is already saved as {strconv::Quote(existing.name)}; re-pair it with `kit attach LINK`",
         ),
       )
     },
     err(_) => {
       // Saving the server first claims the name, so a concurrent add of the
       // same name fails before pairing rather than replacing a token.
-      try opened.servers.Add(
-        savedservers::Server{
-          Name: name,
-          Kind: savedservers::KindURL,
-          URL: server_url,
-        },
-      ) -> refused {
+      try opened.servers.add(saved_servers::server(name, saved_servers::kind_url, server_url)) -> refused {
         Result::err(failure("{refused}"))
       }
       match pair_server(ctx, opened.tokens, name, link, stderr) {
         err(refused) => {
-          let _ = opened.servers.Remove(name)
+          let _ = opened.servers.remove(name)
           Result::err(failure(refused))
         },
         ok(_) => Result::ok("paired and saved server {strconv::Quote(name)}: {server_url}"),

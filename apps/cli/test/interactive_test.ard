@@ -4,9 +4,9 @@ use go:api
 use go:api/contract as protocol
 use go:bytes
 use go:context
-use go:github.com/akonwi/kit/internal/savedservers
 use go:github.com/akonwi/kit/internal/version
 use kit/command_line/interactive
+use kit/command_line/saved_servers
 use kit/command_line/servers
 use go:kit/ffi/servertest
 use kit/test/support
@@ -67,16 +67,10 @@ test fn attach_resolves_servers_and_picks_saved_ones() Void!Str {
   let server_home = try support::home_in(root, "kit-dev")
   let restore = support::setenv("KIT_HOME", client)
   defer restore()
-  let store = try savedservers::NewStore(filepath::Join(client, "servers.json")) -> failure {
+  let store = try saved_servers::new_store(filepath::Join(client, "servers.json")) -> failure {
     Result::err("{failure}")
   }
-  try store.Add(
-    savedservers::Server{
-      Name: "dev",
-      Kind: savedservers::KindHome,
-      Home: server_home,
-    },
-  ) -> failure {
+  try store.add(saved_servers::server("dev", saved_servers::kind_home, server_home)) -> failure {
     Result::err("{failure}")
   }
 
