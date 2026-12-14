@@ -1,5 +1,6 @@
 import Foundation
 import KitClient
+import KitConversationUI
 import KitMermaidScene
 import Observation
 
@@ -14,17 +15,10 @@ typealias SessionSendClient = SessionMutationClient & PromptCommandClient & Comp
 /// edits the way the Mac does.
 @MainActor @Observable
 final class SessionComposer {
-    /// The button at the end of the capsule.
-    enum Action: Equatable {
-        /// Sends the draft, or queues it behind a running turn.
-        case send(enabled: Bool)
-        /// Stops the running shell command, from any client, or else the
-        /// running turn. Shown while either runs and the draft is empty.
-        case stop(enabled: Bool)
-        /// Waiting on the server: a send whose answer hasn't come, or a stop
-        /// whose run hasn't ended.
-        case waiting
-    }
+    /// The button at the end of the capsule. Stop stops the running shell
+    /// command, from any client, or else the running turn; it shows while
+    /// either runs and the draft is empty.
+    typealias Action = ComposerAction
 
     let session: String
     let operations = SessionOperations()

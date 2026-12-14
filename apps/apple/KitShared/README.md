@@ -56,7 +56,8 @@ iOS app. It holds no AppKit or UIKit code.
   session mention links (`SessionMentions`), Kit's Markdown links to files
   and sessions (`MarkdownLinks.kit`, `MarkdownContentCache.kit`), and the
   `InteractionFlow` for a pending interaction request, with its answers as
-  the request's response.
+  the request's response. It also builds the composer's `QueuedPrompts` and
+  `ComposerAttachmentTile`s from Kit's queue and uploads.
 - `KitHighlighting` highlights code with tree-sitter: fence language aliases,
   capture-to-role mapping, and a bounded span cache. Each app supplies the
   grammars it bundles through `SyntaxGrammars`; the macOS app uses the ones in
@@ -96,7 +97,15 @@ iOS app. It holds no AppKit or UIKit code.
   flow's questions in the composer's place: on the Mac the TUI's dock, keys
   included, and on iOS a card that folds into `CollapsedInteractionDock`.
   The app supplies a detail's Markdown and the field a typed answer goes in,
-  with its dictation, and is told when to send or cancel.
+  with its dictation, and is told when to send or cancel. A composer's parts
+  are here too; the composer itself, its editor, commands, and dictation
+  stay in each app. `QueuedPromptsTray` shows `QueuedPrompts` behind a
+  running turn, `ComposerActionButton` and `ComposerActionFace` are Send
+  or Stop for a `ComposerAction`, `ComposerChip` frames a chip in the
+  composer's row, and `ComposerAttachmentView` shows a
+  `ComposerAttachmentTile` as it uploads. Each says what it may do, such
+  as when Send now can act or a failed upload offers Retry, as a value a
+  test can check.
 
 The macOS app's tests cover these modules (client, Mermaid, figure, Markdown, tool presentation, and highlighting tests);
 run them as the macOS README describes. The iOS app's tests cover `KitDictation`. Check that the package still builds

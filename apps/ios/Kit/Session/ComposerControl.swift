@@ -1,3 +1,4 @@
+import KitConversationUI
 import KitDictation
 import SwiftUI
 
@@ -35,9 +36,9 @@ enum ComposerMain: Equatable {
     /// Dictates: a recording is going, or there's nothing to send or stop.
     case mic
     /// Sends, stops, or waits on the server.
-    case action(SessionComposer.Action)
+    case action(ComposerAction)
 
-    static func resolve(dictating: Bool, micInSendSlot: Bool, action: SessionComposer.Action) -> ComposerMain {
+    static func resolve(dictating: Bool, micInSendSlot: Bool, action: ComposerAction) -> ComposerMain {
         dictating || micInSendSlot ? .mic : .action(action)
     }
 }
@@ -127,7 +128,7 @@ struct ComposerControl: View {
     private var label: String {
         switch main {
         case .mic: DictationButtonState(phase: dictation.phase, mode: press.mode, cancelArmed: press.cancelArmed).label
-        case .action(let action): ComposerActionFace.label(action)
+        case .action(let action): action.label
         }
     }
 
@@ -145,7 +146,7 @@ struct ComposerControl: View {
             case .mic:
                 DictationButton(dictation: dictation, look: .filled, press: $press, send: sendDictation)
             case .action(let action):
-                ComposerButton(action: action, send: send, stop: stop)
+                ComposerActionButton(action: action, send: send, stop: stop)
             }
             if !dictation.isActive {
                 Rectangle()
@@ -179,7 +180,7 @@ struct ComposerControl: View {
     private var mainEnabled: Bool {
         switch main {
         case .mic: true
-        case .action(let action): ComposerActionFace.enabled(action)
+        case .action(let action): action.enabled
         }
     }
 }

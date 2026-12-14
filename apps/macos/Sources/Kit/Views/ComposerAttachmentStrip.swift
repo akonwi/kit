@@ -1,8 +1,8 @@
 import KitConversationUI
+import KitPresentation
 import SwiftUI
 
 struct ComposerAttachmentStrip: View {
-    @Environment(\.mica) private var theme
     @Bindable var state: SessionStore
     var body: some View {
         let uploads = state.ui.uploads
@@ -13,37 +13,20 @@ struct ComposerAttachmentStrip: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(uploads.items) { item in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                if item.busy { KitSpinner() }
-                                Text(item.filename).lineLimit(1).truncationMode(.middle)
-                                Button { uploads.remove(item.id) } label: { IconView(.x, size: 10) }
-                                    .accessibilityLabel("Remove \(item.filename)")
-                            }
-                            if item.isVideo {
-                                Text("Only you can view this video").foregroundStyle(theme.muted)
-                            }
-                            if item.isImage, let model = state.imageRejectingModel {
-                                Text("Not supported by \(model)").foregroundStyle(theme.warning)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            if let preview = item.preview {
-                                Image(decorative: preview, scale: 1).resizable().scaledToFit().frame(width: 120, height: 76)
-                                    .accessibilityLabel("Preview of \(item.filename)")
-                            }
-                            if let error = item.error {
-                                Text(error).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
-                                if item.canRetry, let client = state.composerClient {
-                                    Button("Retry upload") { uploads.retry(item.id, client: client, session: state.selectedID) }
-                                }
-                            }
-                        }.font(.kit(size: 12)).buttonStyle(.plain).padding(10).frame(width: 200, alignment: .leading)
-                            .background(theme.raised, in: RoundedRectangle(cornerRadius: 6))
+                        ComposerAttachmentView(tile: ComposerAttachmentTile(item), imageRejectedBy: state.imageRejectingModel,
+                                               retry: retry(item.id)) { uploads.remove(item.id) }
                     }
                 }.padding(12)
             }.scrollIndicators(.never).background(HorizontalWheelScrolling())
             Rule()
         }
+    }
+
+    /// Uploads an item again, while the session has a client to send it with.
+    private func retry(_ id: UUID) -> (() -> Void)? {
+        guard let client = state.composerClient else { return nil }
+        let uploads = state.ui.uploads, state = state
+        return { uploads.retry(id, client: client, session: state.selectedID) }
     }
 }
 

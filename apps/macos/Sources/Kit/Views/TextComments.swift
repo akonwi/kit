@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import KitDictation
 import KitTranscript
 import SwiftUI
@@ -107,8 +108,8 @@ struct TextCommentChip: View {
     @State private var anchor = ComposerPickerAnchor()
 
     var body: some View {
-        CommentChipFrame(help: item.annotation.comment,
-                         label: "Comment on “\(Self.excerpt(item.annotation.quote))”: \(item.annotation.comment)") {
+        ComposerChip(label: "Comment on “\(Self.excerpt(item.annotation.quote))”: \(item.annotation.comment)",
+                     help: item.annotation.comment, remove: { draft.remove(item.id) }) {
             Button {
                 open(anchor.screenFrame, anchor.view?.window)
             } label: {
@@ -124,8 +125,6 @@ struct TextCommentChip: View {
             }
             .buttonStyle(.plain)
             .background(ComposerPickerAnchorView(anchor: anchor))
-        } remove: {
-            draft.remove(item.id)
         }
     }
 

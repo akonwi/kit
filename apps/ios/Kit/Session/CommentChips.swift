@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import SwiftUI
 
 /// The session's comments above the composer, a chip each, to go with the
@@ -38,7 +39,8 @@ private struct CommentChip: View {
     let remove: () -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
+        ComposerChip(label: note.label, removeLabel: "Delete comment on \(note.label)", removeEnabled: enabled,
+                     removeIdentifier: "comment-chip-delete", remove: remove) {
             Button { reveal?() } label: {
                 HStack(spacing: 6) {
                     Image(systemName: note.stale ? "exclamationmark.triangle.fill" : "text.bubble")
@@ -59,21 +61,7 @@ private struct CommentChip: View {
             .accessibilityLabel(Self.accessibilityLabel(note))
             .accessibilityHint(reveal == nil ? "" : note.isDiff ? "Shows the comment in Changes" : "Shows the comment in its file")
             .accessibilityIdentifier("comment-chip")
-            Button(action: remove) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.muted)
-                    .frame(width: 32, height: 36)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!enabled)
-            .accessibilityLabel("Delete comment on \(note.label)")
-            .accessibilityIdentifier("comment-chip-delete")
         }
-        .padding(.trailing, 4)
-        .background(Theme.surface, in: Capsule())
-        .overlay { Capsule().strokeBorder(Theme.border, lineWidth: 0.5) }
     }
 
     static func accessibilityLabel(_ note: FileAnnotation) -> String {

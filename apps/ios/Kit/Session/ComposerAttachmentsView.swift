@@ -1,5 +1,7 @@
 import ImageIO
 import KitClient
+import KitConversationUI
+import KitPresentation
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -108,15 +110,15 @@ struct AttachmentStrip: View {
                 ScrollView(.horizontal) {
                     HStack(alignment: .bottom, spacing: 10) {
                         ForEach(composer.restoredAttachmentIDs, id: \.self) { id in
-                            Removable(label: composer.restoredNames[id] ?? "attachment") {
-                                composer.removeRestored(id)
-                            } content: {
-                                FileChip(name: composer.restoredNames[id] ?? "Attachment", detail: .text("Attached before"))
-                            }
+                            ComposerAttachmentView(
+                                tile: ComposerAttachmentTile(id: id, filename: composer.restoredNames[id] ?? "Attachment",
+                                                             note: "Attached before"),
+                                removeLabel: "Remove \(composer.restoredNames[id] ?? "attachment")",
+                                retry: nil) { composer.removeRestored(id) }
                         }
                         ForEach(uploads.items) { item in
-                            Removable(label: item.filename) { uploads.remove(item.id) } content: {
-                                tile(item)
+                            ComposerAttachmentView(tile: ComposerAttachmentTile(item), retry: { composer.retryUpload(item.id) }) {
+                                uploads.remove(item.id)
                             }
                         }
                     }
@@ -129,140 +131,6 @@ struct AttachmentStrip: View {
                 .task(id: composer.restoredAttachmentIDs) { await composer.loadRestoredNames() }
             }
         }
-    }
-
-    @ViewBuilder
-    private func tile(_ item: ComposerAttachments.Item) -> some View {
-        if let preview = item.preview {
-            ImageTile(image: preview, busy: item.busy, failed: item.error != nil) {
-                composer.retryUpload(item.id)
-            }
-            .accessibilityLabel(item.error == nil ? item.filename : "\(item.filename), didn’t upload")
-        } else {
-            FileChip(name: item.filename, detail: item.error != nil
-                ? (item.canRetry ? .failed { composer.retryUpload(item.id) } : .text(item.error ?? ""))
-                : item.busy ? .uploading : item.isVideo ? .text("Not sent to the model") : .text(item.data.map { ByteCountFormatter.string(fromByteCount: Int64($0.count), countStyle: .file) } ?? ""))
-        }
-    }
-}
-
-/// A tile with the × that removes it at its top right.
-private struct Removable<Content: View>: View {
-    let label: String
-    let remove: () -> Void
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content
-            .overlay(alignment: .topTrailing) {
-                Button(action: remove) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(Theme.surface)
-                        .frame(width: 22, height: 22)
-                        .background(Theme.text, in: Circle())
-                        .overlay { Circle().strokeBorder(Theme.surface, lineWidth: 2) }
-                        .contentShape(Circle().inset(by: -8))
-                }
-                .buttonStyle(.plain)
-                .offset(x: 6, y: -6)
-                .accessibilityLabel("Remove \(label)")
-            }
-    }
-}
-
-/// An attached image: its thumbnail, dimmed under a spinner while it
-/// uploads, or with Retry when the upload failed.
-private struct ImageTile: View {
-    let image: CGImage
-    let busy: Bool
-    let failed: Bool
-    let retry: () -> Void
-
-    var body: some View {
-        Image(decorative: image, scale: 1)
-            .resizable()
-            .scaledToFill()
-            .frame(width: 64, height: 64)
-            .overlay {
-                if busy {
-                    Color.black.opacity(0.35)
-                    ProgressView().tint(.white)
-                } else if failed {
-                    Color.black.opacity(0.45)
-                    Button(action: retry) {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 64, height: 64)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Retry upload")
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.border, lineWidth: 0.5) }
-            .shadow(color: .black.opacity(0.14), radius: 7, y: 4)
-            .accessibilityElement(children: .contain)
-    }
-}
-
-/// An attached file: its extension, name, and size, or what went wrong.
-private struct FileChip: View {
-    enum Detail {
-        case text(String)
-        case uploading
-        case failed(retry: () -> Void)
-    }
-
-    let name: String
-    let detail: Detail
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(kind)
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                .foregroundStyle(Theme.muted)
-                .padding(.bottom, 6)
-                .frame(width: 36, height: 44, alignment: .bottom)
-                .background(Theme.raised, in: RoundedRectangle(cornerRadius: 6))
-                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.border, lineWidth: 0.5) }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                switch detail {
-                case .text(let text):
-                    Text(text).foregroundStyle(Theme.muted).lineLimit(1)
-                case .uploading:
-                    HStack(spacing: 6) {
-                        ProgressView().controlSize(.mini)
-                        Text("Uploading").foregroundStyle(Theme.muted)
-                    }
-                case .failed(let retry):
-                    HStack(spacing: 6) {
-                        Text("Didn’t upload").foregroundStyle(Theme.danger)
-                        Button("Retry", action: retry)
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Theme.accent)
-                    }
-                }
-            }
-            .font(.system(size: 13))
-            .frame(maxWidth: 160, alignment: .leading)
-        }
-        .padding(.leading, 10)
-        .padding(.trailing, 14)
-        .frame(height: 64)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
-    /// The file's extension as a short label.
-    private var kind: String {
-        let ext = (name as NSString).pathExtension.uppercased()
-        return ext.isEmpty ? "FILE" : String(ext.prefix(4))
     }
 }
 

@@ -1,4 +1,6 @@
 import Foundation
+import KitConversationUI
+import KitPresentation
 import Testing
 @testable import Kit
 
@@ -119,25 +121,25 @@ struct WorkspaceCommandTests {
         func queue(_ count: Int, _ previews: [String]) throws -> FollowUpState {
             try FollowUpState(WireFollowUpQueue(count: count, previews: previews, annotationIds: nil))
         }
-        let five = try QueuedTray.rows(queue(5, ["One", "Two", "Three", "Four", "Five"]))
+        let five = try QueuedPromptsTray.rows(QueuedPrompts(queue(5, ["One", "Two", "Three", "Four", "Five"])))
         #expect(five.previews == ["One", "Two", "Three"])
         #expect(five.more == 2)
         // The server may send fewer previews than it queued.
-        let partial = try QueuedTray.rows(queue(4, ["One", "Two"]))
+        let partial = try QueuedPromptsTray.rows(QueuedPrompts(queue(4, ["One", "Two"])))
         #expect(partial.previews == ["One", "Two"])
         #expect(partial.more == 2)
-        let two = try QueuedTray.rows(queue(2, ["One", "Two"]))
+        let two = try QueuedPromptsTray.rows(QueuedPrompts(queue(2, ["One", "Two"])))
         #expect(two.previews == ["One", "Two"])
         #expect(two.more == 0)
     }
 
     @Test func aHeldQueueSaysWhyItsFirstMessageCouldNotStart() throws {
         let waiting = try FollowUpState(WireFollowUpQueue(count: 2, previews: ["One", "Two"], annotationIds: nil))
-        #expect(QueuedTray.title(waiting) == "2 queued")
-        #expect(QueuedTray.failure(waiting) == nil)
+        #expect(QueuedPromptsTray.title(QueuedPrompts(waiting)) == "2 queued")
+        #expect(QueuedPromptsTray.failure(QueuedPrompts(waiting)) == nil)
         let held = try FollowUpState(WireFollowUpQueue(count: 2, previews: ["One", "Two"], annotationIds: nil,
                                                        admissionFailure: WireFollowUpAdmissionFailure(message: "attachment is unavailable")))
-        #expect(QueuedTray.title(held) == "2 held")
-        #expect(QueuedTray.failure(held) == "Couldn't start: attachment is unavailable")
+        #expect(QueuedPromptsTray.title(QueuedPrompts(held)) == "2 held")
+        #expect(QueuedPromptsTray.failure(QueuedPrompts(held)) == "Couldn't start: attachment is unavailable")
     }
 }

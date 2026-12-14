@@ -1,3 +1,5 @@
+import KitConversationUI
+import KitPresentation
 import SwiftUI
 
 struct SessionView: View {
@@ -122,11 +124,11 @@ struct SessionComposerRegion: View {
     @ViewBuilder private func queuedTray(joined: Bool) -> some View {
         if showsQueue, let queue = state.operations.queue {
             let operations = state.operations
-            QueuedTray(queue: queue, error: operations.queueError,
-                       enabled: !state.unavailable && !operations.queuePending && !operations.sending && !operations.uncertain,
-                       running: state.running,
-                       edit: { state.changeQueue(.edit) }, clear: { state.changeQueue(.remove) },
-                       sendNow: { state.changeQueue(.promote) }, joined: joined)
+            QueuedPromptsTray(queue: QueuedPrompts(queue), error: operations.queueError,
+                              enabled: !state.unavailable && !operations.queuePending && !operations.sending && !operations.uncertain,
+                              running: state.running,
+                              edit: { state.changeQueue(.edit) }, clear: { state.changeQueue(.remove) },
+                              sendNow: { state.changeQueue(.promote) }, joined: joined)
         }
     }
 }

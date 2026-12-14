@@ -7,6 +7,7 @@ import SwiftUI
 /// so each icon has one copy.
 public enum ConversationIcon: String, CaseIterable, Sendable {
     case arrowRight = "arrow-right"
+    case arrowUp = "arrow-up"
     case arrowUpRight = "arrow-up-right"
     case arrowsLeftRight = "arrows-left-right"
     case caretDown = "caret-down"
@@ -31,6 +32,8 @@ public enum ConversationIcon: String, CaseIterable, Sendable {
     case question
     case robot
     case sparkle
+    case stack
+    case stop
     case terminalWindow = "terminal-window"
     case trash
     case warningCircle = "warning-circle"

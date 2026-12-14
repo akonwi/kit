@@ -1,4 +1,5 @@
 import AppKit
+import KitConversationUI
 import KitDictation
 import KitMermaidScene
 import KitPresentation
@@ -261,20 +262,32 @@ struct ComposerView: View {
     }
 
     private var primaryButton: some View {
-        Button {
-            if state.activeBashID != nil { state.stopBash() }
-            else if state.running { state.abortRun() }
-            else if state.replaying { state.stop() }
-            else { state.send() }
-        } label: {
-            IconView(state.activeBashID != nil || state.running || state.replaying ? .stop : .arrowUp, size: 12)
-                .frame(width: 26, height: 26)
-                .foregroundStyle(theme.surface)
-                .background(theme.text, in: RoundedRectangle(cornerRadius: 3))
-        }.buttonStyle(.plain)
-            .accessibilityLabel(state.activeBashID != nil ? "Stop shell command" : state.running ? "Stop run" : state.replaying ? "Stop" : "Send")
-            .help(state.activeBashID != nil ? "Stop shell command" : state.running || state.replaying ? "Stop response" : "Send message")
-            .disabled(primaryActionDisabled)
+        let shell = state.activeBashID != nil
+        return ComposerActionButton(
+            action: Self.primaryAction(stoppable: shell || state.running || state.replaying, disabled: primaryActionDisabled),
+            label: Self.primaryLabel(shell: shell, running: state.running, replaying: state.replaying),
+            help: Self.primaryHelp(shell: shell, running: state.running, replaying: state.replaying),
+            send: { state.send() },
+            stop: {
+                if state.activeBashID != nil { state.stopBash() }
+                else if state.running { state.abortRun() }
+                else if state.replaying { state.stop() }
+            })
+    }
+
+    /// Stop while a shell command, a turn, or a replay runs, and Send otherwise.
+    static func primaryAction(stoppable: Bool, disabled: Bool) -> ComposerAction {
+        stoppable ? .stop(enabled: !disabled) : .send(enabled: !disabled)
+    }
+
+    /// What Send or Stop says to accessibility: what it stops.
+    static func primaryLabel(shell: Bool, running: Bool, replaying: Bool) -> String {
+        shell ? "Stop shell command" : running ? "Stop run" : replaying ? "Stop" : "Send"
+    }
+
+    /// Send or Stop's tooltip.
+    static func primaryHelp(shell: Bool, running: Bool, replaying: Bool) -> String {
+        shell ? "Stop shell command" : running || replaying ? "Stop response" : "Send message"
     }
 
     private func exitShell() {

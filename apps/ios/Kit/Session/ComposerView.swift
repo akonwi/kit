@@ -1,6 +1,7 @@
 import KitClient
 import KitConversationUI
 import KitDictation
+import KitPresentation
 import SwiftUI
 import UIKit
 
@@ -72,9 +73,10 @@ struct ComposerBar: View {
                             .disabled(!composer.editable)
                     }
                     if let queue = composer.queue {
-                        QueuedTray(queue: queue, error: composer.operations.queueError,
-                                   enabled: composer.queueEnabled, running: composer.running,
-                                   change: composer.changeQueue)
+                        QueuedPromptsTray(queue: QueuedPrompts(queue), error: composer.operations.queueError,
+                                          enabled: composer.queueEnabled, running: composer.running,
+                                          edit: { composer.changeQueue(.edit) }, clear: { composer.changeQueue(.remove) },
+                                          sendNow: { composer.changeQueue(.promote) })
                     }
                     CommentChips(composer: composer, reveal: revealComment, revealable: revealable)
                     DiagramChips(draft: composer.diagrams, enabled: composer.editable)
@@ -382,77 +384,6 @@ struct ComposerBar: View {
     }
 }
 
-/// Send, Stop, or a spinner while the server answers.
-struct ComposerButton: View {
-    let action: SessionComposer.Action
-    let send: () -> Void
-    let stop: () -> Void
-
-    var body: some View {
-        Button {
-            switch action {
-            case .send: send()
-            case .stop: stop()
-            case .waiting: break
-            }
-        } label: {
-            ComposerActionFace(action: action)
-        }
-        .buttonStyle(.plain)
-        .disabled(!ComposerActionFace.enabled(action))
-        .accessibilityLabel(ComposerActionFace.label(action))
-        .accessibilityIdentifier("composer-action")
-    }
-}
-
-/// The circle Send, Stop, or the server's spinner shows as.
-struct ComposerActionFace: View {
-    @Environment(\.colorScheme) private var colorScheme
-    let action: SessionComposer.Action
-
-    var body: some View {
-        let enabled = Self.enabled(action)
-        ZStack {
-            Circle().fill(enabled ? Theme.text : Theme.border)
-            switch action {
-            case .send:
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(enabled ? Theme.surface : disabledGlyph)
-            case .stop:
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(enabled ? Theme.surface : disabledGlyph)
-                    .frame(width: 12, height: 12)
-            case .waiting:
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(Theme.surface)
-            }
-        }
-        .frame(width: 40, height: 40)
-    }
-
-    static func enabled(_ action: SessionComposer.Action) -> Bool {
-        switch action {
-        case .send(let enabled), .stop(let enabled): enabled
-        case .waiting: true
-        }
-    }
-
-    static func label(_ action: SessionComposer.Action) -> String {
-        switch action {
-        case .send: "Send"
-        case .stop: "Stop"
-        case .waiting: "Waiting for the server"
-        }
-    }
-
-    /// A grey button's glyph: the surface in light, white at 35% in dark.
-    private var disabledGlyph: Color {
-        colorScheme == .dark ? .white.opacity(0.35) : Theme.surface
-    }
-}
-
 // MARK: Lines
 
 private struct ReconnectLine: View {
@@ -530,123 +461,5 @@ private struct ProgressLine: View {
         }
         .frame(height: 30)
         .accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: Queue
-
-/// The follow-ups queued behind the running turn. The server acts on the
-/// queue as a whole, so the rows are previews and only the header's actions
-/// change it. A held queue says why its first message couldn't start.
-struct QueuedTray: View {
-    let queue: FollowUpState
-    var error: String?
-    var enabled = true
-    var running = false
-    let change: (SessionOperations.QueueAction) -> Void
-
-    /// The tray shows this many previews, then counts the rest.
-    static let visibleRows = 3
-
-    static func rows(_ queue: FollowUpState) -> (previews: [String], more: Int) {
-        let previews = Array(queue.previews.prefix(visibleRows))
-        return (previews, max(0, queue.count - previews.count))
-    }
-
-    static func title(_ queue: FollowUpState) -> String {
-        "\(queue.count) " + (queue.admissionFailure == nil ? "queued" : "held")
-    }
-
-    var body: some View {
-        let rows = Self.rows(queue)
-        VStack(spacing: 0) {
-            header
-            if let failure = queue.admissionFailure {
-                rule
-                line("Couldn’t start: " + failure, color: Theme.danger)
-            }
-            ForEach(Array(rows.previews.enumerated()), id: \.offset) { index, preview in
-                rule
-                HStack(spacing: 10) {
-                    Text("\(index + 1)")
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Theme.strongBorder)
-                        .frame(width: 10, alignment: .leading)
-                    Text(preview)
-                        .font(.system(size: 15))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 34)
-                .accessibilityElement(children: .combine)
-            }
-            if rows.more > 0 {
-                rule
-                Text("\(rows.more) more")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.leading, 36)
-                    .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
-            }
-            if let error {
-                rule
-                line(error, color: Theme.danger)
-            }
-        }
-        .padding(.vertical, 4)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("queued-tray")
-    }
-
-    private var header: some View {
-        HStack(spacing: 12) {
-            Text(Self.title(queue))
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.muted)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Group {
-                Button("Edit") { change(.edit) }
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.accent)
-                Button("Clear") { change(.remove) }
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.accent)
-            }
-            .disabled(!enabled)
-            .opacity(enabled ? 1 : 0.5)
-            Button { change(.promote) } label: {
-                Text("Send now")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(sendNowEnabled ? Theme.surface : Theme.surface.opacity(0.9))
-                    .padding(.horizontal, 12)
-                    .frame(height: 30)
-                    .background(sendNowEnabled ? Theme.text : Theme.border, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .disabled(!sendNowEnabled)
-        }
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
-        .frame(height: 40)
-    }
-
-    /// Send now steers the running turn, so it needs one.
-    private var sendNowEnabled: Bool { enabled && running && queue.admissionFailure == nil }
-
-    private var rule: some View {
-        Rectangle().fill(Theme.border).frame(height: 0.5)
-    }
-
-    private func line(_ text: String, color: Color) -> some View {
-        Text(text)
-            .font(.system(size: 14))
-            .foregroundStyle(color)
-            .lineLimit(2)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
     }
 }

@@ -1,3 +1,4 @@
+import KitConversationUI
 import SwiftUI
 
 /// The session's line annotations as composer chips, in the composer's one
@@ -10,7 +11,11 @@ struct LineAnnotationChips: View {
     var body: some View {
         let annotations = state.annotationState
         ForEach(Array(annotations.records.prefix(3))) { note in
-            CommentChipFrame(help: note.statusLabel ?? note.body, label: "Annotation on \(note.label): \(note.body)") {
+            ComposerChip(label: "Annotation on \(note.label): \(note.body)", help: note.statusLabel ?? note.body, remove: {
+                guard let client = state.catalogClient as? any AnnotationClient else { return }
+                let session = state.selectedID
+                Task { await annotations.remove(client: client, session: session, id: note.id) }
+            }) {
                 Button {
                     AnnotationNotices.reveal(note, state: state)
                 } label: {
@@ -24,10 +29,6 @@ struct LineAnnotationChips: View {
                             .frame(maxWidth: 180, alignment: .leading)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
-            } remove: {
-                guard let client = state.catalogClient as? any AnnotationClient else { return }
-                let session = state.selectedID
-                Task { await annotations.remove(client: client, session: session, id: note.id) }
             }
             .disabled(annotations.pending)
         }
@@ -40,36 +41,6 @@ struct LineAnnotationChips: View {
                 }
             }.menuStyle(.borderlessButton).fixedSize().font(.kit(size: 12))
         }
-    }
-}
-
-/// A composer chip's frame: its content, then a × that removes it, on the
-/// surface with a hairline, as every chip in the composer's row is drawn.
-struct CommentChipFrame<Content: View>: View {
-    @Environment(\.mica) private var theme
-    let help: String
-    let label: String
-    @ViewBuilder let content: Content
-    let remove: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        HStack(spacing: 6) {
-            content
-            Button(action: remove) {
-                IconView(.x, size: 10).frame(width: 18, height: 18).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).foregroundStyle(theme.muted)
-            .accessibilityLabel("Remove " + label)
-        }
-        .font(.kit(size: 12))
-        .padding(.leading, 6).padding(.trailing, 4).padding(.vertical, 4)
-        .background(hovering ? theme.hover : theme.surface, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.border, lineWidth: 1))
-        .onHover { hovering = $0 }
-        .help(help)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(label)
     }
 }
 
