@@ -93,13 +93,6 @@ struct SessionsView: View {
                     try? await Task.sleep(for: Self.refreshInterval)
                 }
             }
-            // Hears deletions while the app is in front (ADR 0089); coming
-            // back asks again about the sessions this iPhone keeps.
-            .task(id: Watching(servers: saved, active: scenePhase == .active)) {
-                guard scenePhase == .active else { return }
-                await store.watchDeletions(saved)
-            }
-            .onChange(of: store.deletionRevision) { closeDeletedSessions() }
             .onChange(of: filterChoices) { _, choices in
                 if !choices.contains(filter) { filter = .all }
             }
@@ -116,6 +109,14 @@ struct SessionsView: View {
             }
         }
         .animation(.snappy(duration: 0.25), value: dictations.away?.session)
+        // Hears deletions while the app is in front (ADR 0089), on the stack
+        // so a session open over the list hears its own; coming back asks
+        // again about the sessions this iPhone keeps.
+        .task(id: Watching(servers: saved, active: scenePhase == .active)) {
+            guard scenePhase == .active else { return }
+            await store.watchDeletions(saved)
+        }
+        .onChange(of: store.deletionRevision) { closeDeletedSessions() }
         // On the stack, which stays on screen while sessions are pushed, so a
         // linked session pushed over another is the one on screen.
         .onChange(of: path.last, initial: true) { _, open in store.onScreen = open }
