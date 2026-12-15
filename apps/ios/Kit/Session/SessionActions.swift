@@ -39,6 +39,9 @@ final class SessionActions {
     private(set) var renameError: String?
     private(set) var deleting = false
     private(set) var deleteError: String?
+    /// Set when a deletion was refused because the session runs tasks that
+    /// the confirmation didn't say would stop; it asks again, saying so.
+    private(set) var reconfirmDelete = false
     /// Set by each menu action, which replaces the previous notice.
     private var noticeDismissed = true
     /// Which action's outcome the notice tells.
@@ -360,7 +363,10 @@ final class SessionActions {
             self.button = button
         }
 
-        init(session title: String, temporary: Bool) {
+        /// - Parameter stopsTasks: Whether deleting stops the session's
+        ///   running background tasks, which a saved session's delete says
+        ///   in the words every client uses (ADR 0091).
+        init(session title: String, temporary: Bool, stopsTasks: Bool = false) {
             let name = "“\(title.isEmpty ? "This session" : title)”"
             self = temporary
                 ? DeleteConfirmation(
@@ -368,13 +374,19 @@ final class SessionActions {
                     message: "\(name) will be removed from the server’s memory and any active work will be cancelled. This can’t be undone.",
                     button: "Dispose session")
                 : DeleteConfirmation(
-                    item: "Delete…", title: "Delete session?",
-                    message: "\(name) and its saved history will be permanently deleted. This can’t be undone.",
+                    item: "Delete…", title: SessionDeletion.title,
+                    message: SessionDeletion.message(stopsTasks: stopsTasks),
                     button: "Delete session")
         }
     }
 
-    var deleteConfirmation: DeleteConfirmation { DeleteConfirmation(session: title, temporary: temporary) }
+    /// Whether deleting stops running background tasks: the session's
+    /// latest state shows one, or the server refused for one.
+    var stopsTasks: Bool { reconfirmDelete || (latest?.tasks ?? []).contains(where: \.running) }
+
+    var deleteConfirmation: DeleteConfirmation {
+        DeleteConfirmation(session: title, temporary: temporary, stopsTasks: stopsTasks)
+    }
 
     /// Deletes the session, or disposes it when it is temporary. A lost
     /// answer is settled by reading the session, never by deleting again.
@@ -382,15 +394,24 @@ final class SessionActions {
         guard !deleting else { return false }
         deleting = true; deleteError = nil
         defer { deleting = false }
+        // Stopping tasks is confirmed only once the confirmation said so.
+        let cancelTasks = stopsTasks
+        reconfirmDelete = false
         do {
             if temporary {
                 do { try await client.disposeSession(identity.session) }
                 catch ClientError.http(404) {}
             } else {
-                try await SessionDeletion.perform(identity.session, client: client)
+                try await SessionDeletion.perform(identity.session, client: client, cancelTasks: cancelTasks)
             }
             return true
         } catch {
+            // A task started since the confirmation showed: ask again.
+            if !temporary, !cancelTasks, SessionDeletion.refusedForTasks(error),
+               await SessionDeletion.stopsTasks(identity.session, client: client) {
+                reconfirmDelete = true
+                return false
+            }
             if case ClientError.http(409) = error {
                 deleteError = "This session is in use and can’t be deleted. Stop its work and try again."
             } else {

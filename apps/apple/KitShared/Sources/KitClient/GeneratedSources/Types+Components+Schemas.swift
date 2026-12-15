@@ -1750,6 +1750,477 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/BackgroundTask`.
+        public struct BackgroundTask: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/cancelledBy`.
+            public var cancelledBy: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/command`.
+            public var command: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/completedAt`.
+            public var completedAt: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/cwd`.
+            public var cwd: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/delivered`.
+            public var delivered: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/errorMessage`.
+            public var errorMessage: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/exitCode`.
+            public var exitCode: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/key`.
+            public var key: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/logPath`.
+            public var logPath: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/outcome`.
+            public var outcome: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/sessionId`.
+            public var sessionId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/signal`.
+            public var signal: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/startedAt`.
+            public var startedAt: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/status`.
+            public var status: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BackgroundTask/timeoutMs`.
+            public var timeoutMs: Swift.Int64?
+            /// Creates a new `BackgroundTask`.
+            ///
+            /// - Parameters:
+            ///   - cancelledBy:
+            ///   - command:
+            ///   - completedAt:
+            ///   - cwd:
+            ///   - delivered:
+            ///   - errorMessage:
+            ///   - exitCode:
+            ///   - id:
+            ///   - key:
+            ///   - logPath:
+            ///   - outcome:
+            ///   - sessionId:
+            ///   - signal:
+            ///   - startedAt:
+            ///   - status:
+            ///   - timeoutMs:
+            public init(
+                cancelledBy: Swift.String? = nil,
+                command: Swift.String,
+                completedAt: Swift.String? = nil,
+                cwd: Swift.String,
+                delivered: Swift.Bool? = nil,
+                errorMessage: Swift.String? = nil,
+                exitCode: Swift.Int? = nil,
+                id: Swift.String,
+                key: Swift.String,
+                logPath: Swift.String,
+                outcome: Swift.String? = nil,
+                sessionId: Swift.String,
+                signal: Swift.String? = nil,
+                startedAt: Swift.String,
+                status: Swift.String,
+                timeoutMs: Swift.Int64? = nil
+            ) {
+                self.cancelledBy = cancelledBy
+                self.command = command
+                self.completedAt = completedAt
+                self.cwd = cwd
+                self.delivered = delivered
+                self.errorMessage = errorMessage
+                self.exitCode = exitCode
+                self.id = id
+                self.key = key
+                self.logPath = logPath
+                self.outcome = outcome
+                self.sessionId = sessionId
+                self.signal = signal
+                self.startedAt = startedAt
+                self.status = status
+                self.timeoutMs = timeoutMs
+            }
+            public enum CodingKeys: String, CodingKey {
+                case cancelledBy
+                case command
+                case completedAt
+                case cwd
+                case delivered
+                case errorMessage
+                case exitCode
+                case id
+                case key
+                case logPath
+                case outcome
+                case sessionId
+                case signal
+                case startedAt
+                case status
+                case timeoutMs
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.cancelledBy = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .cancelledBy
+                )
+                self.command = try container.decode(
+                    Swift.String.self,
+                    forKey: .command
+                )
+                self.completedAt = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .completedAt
+                )
+                self.cwd = try container.decode(
+                    Swift.String.self,
+                    forKey: .cwd
+                )
+                self.delivered = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .delivered
+                )
+                self.errorMessage = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .errorMessage
+                )
+                self.exitCode = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .exitCode
+                )
+                self.id = try container.decode(
+                    Swift.String.self,
+                    forKey: .id
+                )
+                self.key = try container.decode(
+                    Swift.String.self,
+                    forKey: .key
+                )
+                self.logPath = try container.decode(
+                    Swift.String.self,
+                    forKey: .logPath
+                )
+                self.outcome = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .outcome
+                )
+                self.sessionId = try container.decode(
+                    Swift.String.self,
+                    forKey: .sessionId
+                )
+                self.signal = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .signal
+                )
+                self.startedAt = try container.decode(
+                    Swift.String.self,
+                    forKey: .startedAt
+                )
+                self.status = try container.decode(
+                    Swift.String.self,
+                    forKey: .status
+                )
+                self.timeoutMs = try container.decodeIfPresent(
+                    Swift.Int64.self,
+                    forKey: .timeoutMs
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "cancelledBy",
+                    "command",
+                    "completedAt",
+                    "cwd",
+                    "delivered",
+                    "errorMessage",
+                    "exitCode",
+                    "id",
+                    "key",
+                    "logPath",
+                    "outcome",
+                    "sessionId",
+                    "signal",
+                    "startedAt",
+                    "status",
+                    "timeoutMs"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/BackgroundTaskLog`.
+        public struct BackgroundTaskLog: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskLog/data`.
+            public var data: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskLog/nextOffset`.
+            public var nextOffset: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskLog/offset`.
+            public var offset: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskLog/settled`.
+            public var settled: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskLog/size`.
+            public var size: Swift.Int64
+            /// Creates a new `BackgroundTaskLog`.
+            ///
+            /// - Parameters:
+            ///   - data:
+            ///   - nextOffset:
+            ///   - offset:
+            ///   - settled:
+            ///   - size:
+            public init(
+                data: Swift.String,
+                nextOffset: Swift.Int64,
+                offset: Swift.Int64,
+                settled: Swift.Bool,
+                size: Swift.Int64
+            ) {
+                self.data = data
+                self.nextOffset = nextOffset
+                self.offset = offset
+                self.settled = settled
+                self.size = size
+            }
+            public enum CodingKeys: String, CodingKey {
+                case data
+                case nextOffset
+                case offset
+                case settled
+                case size
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.data = try container.decode(
+                    Swift.String.self,
+                    forKey: .data
+                )
+                self.nextOffset = try container.decode(
+                    Swift.Int64.self,
+                    forKey: .nextOffset
+                )
+                self.offset = try container.decode(
+                    Swift.Int64.self,
+                    forKey: .offset
+                )
+                self.settled = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .settled
+                )
+                self.size = try container.decode(
+                    Swift.Int64.self,
+                    forKey: .size
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "data",
+                    "nextOffset",
+                    "offset",
+                    "settled",
+                    "size"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/BackgroundTaskPage`.
+        public struct BackgroundTaskPage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskPage/nextCursor`.
+            public var nextCursor: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskPage/tasks`.
+            public var tasks: [Components.Schemas.BackgroundTask]
+            /// Creates a new `BackgroundTaskPage`.
+            ///
+            /// - Parameters:
+            ///   - nextCursor:
+            ///   - tasks:
+            public init(
+                nextCursor: Swift.String? = nil,
+                tasks: [Components.Schemas.BackgroundTask]
+            ) {
+                self.nextCursor = nextCursor
+                self.tasks = tasks
+            }
+            public enum CodingKeys: String, CodingKey {
+                case nextCursor
+                case tasks
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.nextCursor = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .nextCursor
+                )
+                self.tasks = try container.decode(
+                    [Components.Schemas.BackgroundTask].self,
+                    forKey: .tasks
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "nextCursor",
+                    "tasks"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery`.
+        public struct BackgroundTaskQuery: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/cursor`.
+            public var cursor: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/delivered`.
+            public var delivered: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/keyPrefix`.
+            public var keyPrefix: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/keys`.
+            public var keys: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/limit`.
+            public var limit: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/order`.
+            public var order: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/outcomes`.
+            public var outcomes: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/query`.
+            public var query: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/sessionIds`.
+            public var sessionIds: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/settledAfter`.
+            public var settledAfter: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/settledBefore`.
+            public var settledBefore: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/startedAfter`.
+            public var startedAfter: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/startedBefore`.
+            public var startedBefore: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery/state`.
+            public var state: Swift.String?
+            /// Creates a new `BackgroundTaskQuery`.
+            ///
+            /// - Parameters:
+            ///   - cursor:
+            ///   - delivered:
+            ///   - keyPrefix:
+            ///   - keys:
+            ///   - limit:
+            ///   - order:
+            ///   - outcomes:
+            ///   - query:
+            ///   - sessionIds:
+            ///   - settledAfter:
+            ///   - settledBefore:
+            ///   - startedAfter:
+            ///   - startedBefore:
+            ///   - state:
+            public init(
+                cursor: Swift.String? = nil,
+                delivered: Swift.Bool? = nil,
+                keyPrefix: Swift.String? = nil,
+                keys: [Swift.String]? = nil,
+                limit: Swift.Int? = nil,
+                order: Swift.String? = nil,
+                outcomes: [Swift.String]? = nil,
+                query: Swift.String? = nil,
+                sessionIds: [Swift.String]? = nil,
+                settledAfter: Swift.String? = nil,
+                settledBefore: Swift.String? = nil,
+                startedAfter: Swift.String? = nil,
+                startedBefore: Swift.String? = nil,
+                state: Swift.String? = nil
+            ) {
+                self.cursor = cursor
+                self.delivered = delivered
+                self.keyPrefix = keyPrefix
+                self.keys = keys
+                self.limit = limit
+                self.order = order
+                self.outcomes = outcomes
+                self.query = query
+                self.sessionIds = sessionIds
+                self.settledAfter = settledAfter
+                self.settledBefore = settledBefore
+                self.startedAfter = startedAfter
+                self.startedBefore = startedBefore
+                self.state = state
+            }
+            public enum CodingKeys: String, CodingKey {
+                case cursor
+                case delivered
+                case keyPrefix
+                case keys
+                case limit
+                case order
+                case outcomes
+                case query
+                case sessionIds
+                case settledAfter
+                case settledBefore
+                case startedAfter
+                case startedBefore
+                case state
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.cursor = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .cursor
+                )
+                self.delivered = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .delivered
+                )
+                self.keyPrefix = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .keyPrefix
+                )
+                self.keys = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .keys
+                )
+                self.limit = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .limit
+                )
+                self.order = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .order
+                )
+                self.outcomes = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .outcomes
+                )
+                self.query = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .query
+                )
+                self.sessionIds = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .sessionIds
+                )
+                self.settledAfter = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .settledAfter
+                )
+                self.settledBefore = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .settledBefore
+                )
+                self.startedAfter = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .startedAfter
+                )
+                self.startedBefore = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .startedBefore
+                )
+                self.state = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .state
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "cursor",
+                    "delivered",
+                    "keyPrefix",
+                    "keys",
+                    "limit",
+                    "order",
+                    "outcomes",
+                    "query",
+                    "sessionIds",
+                    "settledAfter",
+                    "settledBefore",
+                    "startedAfter",
+                    "startedBefore",
+                    "state"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/BashAbortResult`.
         public struct BashAbortResult: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/BashAbortResult/aborting`.
@@ -12254,6 +12725,10 @@ extension Components {
             case session_name_changed(Components.Schemas.SessionNameChangedEvent)
             /// - Remark: Generated from `#/components/schemas/SessionEvent/SubagentChangedEvent`.
             case subagent_changed(Components.Schemas.SubagentChangedEvent)
+            /// - Remark: Generated from `#/components/schemas/SessionEvent/TaskCompletedEvent`.
+            case task_completed(Components.Schemas.TaskCompletedEvent)
+            /// - Remark: Generated from `#/components/schemas/SessionEvent/TaskStartedEvent`.
+            case task_started(Components.Schemas.TaskStartedEvent)
             /// - Remark: Generated from `#/components/schemas/SessionEvent/ToolCompletedEvent`.
             case tool_completed(Components.Schemas.ToolCompletedEvent)
             /// - Remark: Generated from `#/components/schemas/SessionEvent/ToolOutputDeltaEvent`.
@@ -12336,6 +12811,10 @@ extension Components {
                     self = .session_name_changed(try .init(from: decoder))
                 case "subagent.changed":
                     self = .subagent_changed(try .init(from: decoder))
+                case "task.completed":
+                    self = .task_completed(try .init(from: decoder))
+                case "task.started":
+                    self = .task_started(try .init(from: decoder))
                 case "tool.completed":
                     self = .tool_completed(try .init(from: decoder))
                 case "tool.output.delta":
@@ -12417,6 +12896,10 @@ extension Components {
                 case let .session_name_changed(value):
                     try value.encode(to: encoder)
                 case let .subagent_changed(value):
+                    try value.encode(to: encoder)
+                case let .task_completed(value):
+                    try value.encode(to: encoder)
+                case let .task_started(value):
                     try value.encode(to: encoder)
                 case let .tool_completed(value):
                     try value.encode(to: encoder)
@@ -13005,6 +13488,8 @@ extension Components {
             public var mcpWarnings: [Swift.String]?
             /// - Remark: Generated from `#/components/schemas/SessionSnapshot/messages`.
             public var messages: [Components.Schemas.TranscriptMessage]
+            /// - Remark: Generated from `#/components/schemas/SessionSnapshot/moreTasks`.
+            public var moreTasks: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/SessionSnapshot/pendingInteractions`.
             public var pendingInteractions: [Components.Schemas.InteractionRequest]?
             /// - Remark: Generated from `#/components/schemas/SessionSnapshot/pluginCommands`.
@@ -13029,6 +13514,8 @@ extension Components {
             public var subagentDiagnostics: [Components.Schemas.SubagentDiagnostic]?
             /// - Remark: Generated from `#/components/schemas/SessionSnapshot/subagentMailbox`.
             public var subagentMailbox: [Components.Schemas.SubagentMailboxItem]?
+            /// - Remark: Generated from `#/components/schemas/SessionSnapshot/tasks`.
+            public var tasks: [Components.Schemas.BackgroundTask]?
             /// - Remark: Generated from `#/components/schemas/SessionSnapshot/usage`.
             public var usage: Components.Schemas.SessionUsage
             /// - Remark: Generated from `#/components/schemas/SessionSnapshot/warnings`.
@@ -13054,6 +13541,7 @@ extension Components {
             ///   - mcpServers:
             ///   - mcpWarnings:
             ///   - messages:
+            ///   - moreTasks:
             ///   - pendingInteractions:
             ///   - pluginCommands:
             ///   - pluginFooter:
@@ -13066,6 +13554,7 @@ extension Components {
             ///   - subagentDefinitions:
             ///   - subagentDiagnostics:
             ///   - subagentMailbox:
+            ///   - tasks:
             ///   - usage:
             ///   - warnings:
             ///   - workspace:
@@ -13086,6 +13575,7 @@ extension Components {
                 mcpServers: [Components.Schemas.MCPServerStatus]? = nil,
                 mcpWarnings: [Swift.String]? = nil,
                 messages: [Components.Schemas.TranscriptMessage],
+                moreTasks: Swift.Bool? = nil,
                 pendingInteractions: [Components.Schemas.InteractionRequest]? = nil,
                 pluginCommands: [Components.Schemas.PluginCommand]? = nil,
                 pluginFooter: Components.Schemas.PluginFooter? = nil,
@@ -13098,6 +13588,7 @@ extension Components {
                 subagentDefinitions: [Components.Schemas.SubagentDefinition]? = nil,
                 subagentDiagnostics: [Components.Schemas.SubagentDiagnostic]? = nil,
                 subagentMailbox: [Components.Schemas.SubagentMailboxItem]? = nil,
+                tasks: [Components.Schemas.BackgroundTask]? = nil,
                 usage: Components.Schemas.SessionUsage,
                 warnings: [Swift.String]? = nil,
                 workspace: Components.Schemas.WorkspaceRef? = nil
@@ -13118,6 +13609,7 @@ extension Components {
                 self.mcpServers = mcpServers
                 self.mcpWarnings = mcpWarnings
                 self.messages = messages
+                self.moreTasks = moreTasks
                 self.pendingInteractions = pendingInteractions
                 self.pluginCommands = pluginCommands
                 self.pluginFooter = pluginFooter
@@ -13130,6 +13622,7 @@ extension Components {
                 self.subagentDefinitions = subagentDefinitions
                 self.subagentDiagnostics = subagentDiagnostics
                 self.subagentMailbox = subagentMailbox
+                self.tasks = tasks
                 self.usage = usage
                 self.warnings = warnings
                 self.workspace = workspace
@@ -13151,6 +13644,7 @@ extension Components {
                 case mcpServers
                 case mcpWarnings
                 case messages
+                case moreTasks
                 case pendingInteractions
                 case pluginCommands
                 case pluginFooter
@@ -13163,6 +13657,7 @@ extension Components {
                 case subagentDefinitions
                 case subagentDiagnostics
                 case subagentMailbox
+                case tasks
                 case usage
                 case warnings
                 case workspace
@@ -15601,6 +16096,262 @@ extension Components {
                     "diffTarget",
                     "originalAnnotationId",
                     "preview"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TaskCompletedEvent`.
+        public struct TaskCompletedEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TaskCompletedEvent/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case task_completed = "task.completed"
+            }
+            /// - Remark: Generated from `#/components/schemas/TaskCompletedEvent/kind`.
+            public var kind: Components.Schemas.TaskCompletedEvent.KindPayload
+            /// - Remark: Generated from `#/components/schemas/TaskCompletedEvent/sequence`.
+            public var sequence: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/TaskCompletedEvent/sessionId`.
+            public var sessionId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TaskCompletedEvent/streamId`.
+            public var streamId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TaskCompletedEvent/task`.
+            public var task: Components.Schemas.BackgroundTask
+            /// - Remark: Generated from `#/components/schemas/TaskCompletedEvent/turnId`.
+            public var turnId: Swift.String?
+            /// Creates a new `TaskCompletedEvent`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - sequence:
+            ///   - sessionId:
+            ///   - streamId:
+            ///   - task:
+            ///   - turnId:
+            public init(
+                kind: Components.Schemas.TaskCompletedEvent.KindPayload,
+                sequence: Swift.Int64,
+                sessionId: Swift.String,
+                streamId: Swift.String,
+                task: Components.Schemas.BackgroundTask,
+                turnId: Swift.String? = nil
+            ) {
+                self.kind = kind
+                self.sequence = sequence
+                self.sessionId = sessionId
+                self.streamId = streamId
+                self.task = task
+                self.turnId = turnId
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case sequence
+                case sessionId
+                case streamId
+                case task
+                case turnId
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.kind = try container.decode(
+                    Components.Schemas.TaskCompletedEvent.KindPayload.self,
+                    forKey: .kind
+                )
+                self.sequence = try container.decode(
+                    Swift.Int64.self,
+                    forKey: .sequence
+                )
+                self.sessionId = try container.decode(
+                    Swift.String.self,
+                    forKey: .sessionId
+                )
+                self.streamId = try container.decode(
+                    Swift.String.self,
+                    forKey: .streamId
+                )
+                self.task = try container.decode(
+                    Components.Schemas.BackgroundTask.self,
+                    forKey: .task
+                )
+                self.turnId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .turnId
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "kind",
+                    "sequence",
+                    "sessionId",
+                    "streamId",
+                    "task",
+                    "turnId"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TaskStartedEvent`.
+        public struct TaskStartedEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TaskStartedEvent/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case task_started = "task.started"
+            }
+            /// - Remark: Generated from `#/components/schemas/TaskStartedEvent/kind`.
+            public var kind: Components.Schemas.TaskStartedEvent.KindPayload
+            /// - Remark: Generated from `#/components/schemas/TaskStartedEvent/sequence`.
+            public var sequence: Swift.Int64
+            /// - Remark: Generated from `#/components/schemas/TaskStartedEvent/sessionId`.
+            public var sessionId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TaskStartedEvent/streamId`.
+            public var streamId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TaskStartedEvent/task`.
+            public var task: Components.Schemas.BackgroundTask
+            /// - Remark: Generated from `#/components/schemas/TaskStartedEvent/turnId`.
+            public var turnId: Swift.String?
+            /// Creates a new `TaskStartedEvent`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - sequence:
+            ///   - sessionId:
+            ///   - streamId:
+            ///   - task:
+            ///   - turnId:
+            public init(
+                kind: Components.Schemas.TaskStartedEvent.KindPayload,
+                sequence: Swift.Int64,
+                sessionId: Swift.String,
+                streamId: Swift.String,
+                task: Components.Schemas.BackgroundTask,
+                turnId: Swift.String? = nil
+            ) {
+                self.kind = kind
+                self.sequence = sequence
+                self.sessionId = sessionId
+                self.streamId = streamId
+                self.task = task
+                self.turnId = turnId
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case sequence
+                case sessionId
+                case streamId
+                case task
+                case turnId
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.kind = try container.decode(
+                    Components.Schemas.TaskStartedEvent.KindPayload.self,
+                    forKey: .kind
+                )
+                self.sequence = try container.decode(
+                    Swift.Int64.self,
+                    forKey: .sequence
+                )
+                self.sessionId = try container.decode(
+                    Swift.String.self,
+                    forKey: .sessionId
+                )
+                self.streamId = try container.decode(
+                    Swift.String.self,
+                    forKey: .streamId
+                )
+                self.task = try container.decode(
+                    Components.Schemas.BackgroundTask.self,
+                    forKey: .task
+                )
+                self.turnId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .turnId
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "kind",
+                    "sequence",
+                    "sessionId",
+                    "streamId",
+                    "task",
+                    "turnId"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TasksCredentialExpiredError`.
+        public struct TasksCredentialExpiredError: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TasksCredentialExpiredError/code`.
+            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case credentialExpired = "credential_expired"
+            }
+            /// - Remark: Generated from `#/components/schemas/TasksCredentialExpiredError/code`.
+            public var code: Components.Schemas.TasksCredentialExpiredError.CodePayload
+            /// - Remark: Generated from `#/components/schemas/TasksCredentialExpiredError/message`.
+            public var message: Swift.String
+            /// Creates a new `TasksCredentialExpiredError`.
+            ///
+            /// - Parameters:
+            ///   - code:
+            ///   - message:
+            public init(
+                code: Components.Schemas.TasksCredentialExpiredError.CodePayload,
+                message: Swift.String
+            ) {
+                self.code = code
+                self.message = message
+            }
+            public enum CodingKeys: String, CodingKey {
+                case code
+                case message
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.code = try container.decode(
+                    Components.Schemas.TasksCredentialExpiredError.CodePayload.self,
+                    forKey: .code
+                )
+                self.message = try container.decode(
+                    Swift.String.self,
+                    forKey: .message
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "code",
+                    "message"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TasksRateLimitedError`.
+        public struct TasksRateLimitedError: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TasksRateLimitedError/code`.
+            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case rateLimited = "rate_limited"
+            }
+            /// - Remark: Generated from `#/components/schemas/TasksRateLimitedError/code`.
+            public var code: Components.Schemas.TasksRateLimitedError.CodePayload
+            /// - Remark: Generated from `#/components/schemas/TasksRateLimitedError/message`.
+            public var message: Swift.String
+            /// Creates a new `TasksRateLimitedError`.
+            ///
+            /// - Parameters:
+            ///   - code:
+            ///   - message:
+            public init(
+                code: Components.Schemas.TasksRateLimitedError.CodePayload,
+                message: Swift.String
+            ) {
+                self.code = code
+                self.message = message
+            }
+            public enum CodingKeys: String, CodingKey {
+                case code
+                case message
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.code = try container.decode(
+                    Components.Schemas.TasksRateLimitedError.CodePayload.self,
+                    forKey: .code
+                )
+                self.message = try container.decode(
+                    Swift.String.self,
+                    forKey: .message
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "code",
+                    "message"
                 ])
             }
         }

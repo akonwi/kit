@@ -11,6 +11,7 @@ use kit/cancellation
 use kit/tui/format
 use kit/tui/modal
 use kit/tui/palette
+use kit/tui/session_errors
 use kit/tui/spinner
 use kit/tui/status
 use kit/tui/theme
@@ -66,6 +67,9 @@ struct Picker {
   rename_error: Str,
   delete_session_id: Str,
   delete_pending: Bool,
+  // Whether the session to delete has running background tasks, which the
+  // dialog warns will stop and deleting confirms stopping (ADR 0091).
+  delete_stops_tasks: Bool,
   // Sessions deleted while the picker is open (ADR 0089), so a list that
   // was in flight when one was deleted doesn't show it again.
   deleted: [Str: Bool],
@@ -90,6 +94,7 @@ fn new(props: &mut Props) &mut Picker {
     rename_error: "",
     delete_session_id: "",
     delete_pending: false,
+    delete_stops_tasks: false,
     deleted: [:],
     watch: Maybe::new<cancellation::Cancellation>(),
     context: Maybe::new<cui::Context>(),
@@ -560,8 +565,67 @@ impl Picker {
         self.error = "Cannot delete the attached session"
       } else {
         self.delete_session_id = session_id
+        self.delete_stops_tasks = false
         self.error = ""
+        self.check_running_tasks(session_id)
       }
+    })
+  }
+
+  // After a deletion the server refused as conflicting: a session that runs
+  // tasks the dialog didn't say would stop has it say so, and deleting again
+  // confirms stopping them; any other conflict is reported.
+  private fn mut recheck_running_tasks(session_id: Str, failure: Str) {
+    let client = self.props.client
+    let lifetime = self.props.lifetime
+    let dispatch = self.context.expect("mounted session picker").dispatch
+    async::start(fn() {
+      let result = client.QueryBackgroundTasks(
+        lifetime.context,
+        protocol::BackgroundTaskQuery{
+          SessionIDs: [session_id],
+          State: "running",
+          Limit: 1,
+        },
+      )
+      let _ = dispatch(fn() {
+        let running = match result {
+          ok(page) => page.Tasks.size() > 0,
+          err(_) => false,
+        }
+        match running and self.delete_session_id == session_id {
+          true => { self.delete_stops_tasks = true },
+          false => { self.error = failure },
+        }
+      })
+    })
+  }
+
+  // Learns whether the session to delete runs background tasks, so the
+  // dialog can say they will stop.
+  private fn mut check_running_tasks(session_id: Str) {
+    let client = self.props.client
+    let lifetime = self.props.lifetime
+    let dispatch = self.context.expect("mounted session picker").dispatch
+    async::start(fn() {
+      let result = client.QueryBackgroundTasks(
+        lifetime.context,
+        protocol::BackgroundTaskQuery{
+          SessionIDs: [session_id],
+          State: "running",
+          Limit: 1,
+        },
+      )
+      let _ = dispatch(fn() {
+        match result {
+          ok(page) => {
+            if self.delete_session_id == session_id and page.Tasks.size() > 0 {
+              self.delete_stops_tasks = true
+            }
+          },
+          err(_) => (),
+        }
+      })
     })
   }
 
@@ -570,6 +634,7 @@ impl Picker {
     let _ = context.dispatch(fn() {
       if not self.delete_pending {
         self.delete_session_id = ""
+        self.delete_stops_tasks = false
         self.error = ""
       }
     })
@@ -579,6 +644,10 @@ impl Picker {
   fn mut confirm_delete() Bool {
     if self.delete_session_id != "" and not self.delete_pending {
       let id = self.delete_session_id
+      // Stopping tasks is confirmed only once the dialog has said they will
+      // stop; a task that started meanwhile refuses the deletion, and the
+      // dialog says so before deleting is confirmed again.
+      let stop_tasks = self.delete_stops_tasks
       let client = self.props.client
       let lifetime = self.props.lifetime
       let context = self.context.expect("mounted session picker")
@@ -587,12 +656,21 @@ impl Picker {
         self.delete_pending = true
       })
       async::start(fn() {
-        let result = client.DeleteSession(lifetime.context, id)
+        let result = client.DeleteSessionWithOptions(
+          lifetime.context,
+          id,
+          api::DeleteSessionOptions{CancelTasks: stop_tasks},
+        )
         let _ = dispatch(fn() {
           self.delete_pending = false
           match result {
             ok(_) => self.forget(id),
-            err(failure) => { self.error = "Could not delete session: {failure}" },
+            err(failure) => {
+              match (not stop_tasks) and session_errors::conflict(failure) {
+                true => self.recheck_running_tasks(id, "Could not delete session: {failure}"),
+                false => { self.error = "Could not delete session: {failure}" },
+              }
+            },
           }
         })
       })
@@ -847,27 +925,18 @@ impl Picker {
   }
 
   private fn mut delete_modal() cui::View {
-    mut target = self.delete_session_id
-    for session in self.sessions {
-      if session.ID == self.delete_session_id {
-        target = format::session_name(session)
-      }
-    }
     let cancel = keymap::simple_command("sessions.delete.cancel", "Cancel delete", fn() Bool {
       self.cancel_delete()
     })
     let confirm = keymap::simple_command("sessions.delete.confirm", "Delete session", fn() Bool {
       self.confirm_delete()
     })
-    let detail = match self.delete_pending {
-      true => "Deleting \"{target}\"…",
-      false => "Delete \"{target}\"? This cannot be undone.",
-    }
+    let detail = delete_detail(self.delete_pending, self.delete_stops_tasks)
     modal::dialog(
       self.props.themes,
       modal::Dialog{
         placement: self.placed(modal::Placement::picker),
-        title: "Sessions",
+        title: "Delete this session",
         meta: "",
         header: [],
         body: cui::box(
@@ -912,6 +981,25 @@ impl Picker {
       },
     )
   }
+}
+
+// What the delete dialog says: the same on every client, without the
+// session's name or its tasks' keys.
+fn delete_detail(pending: Bool, stops_tasks: Bool) Str {
+  match {
+    pending => "Deleting…",
+    stops_tasks => "Running tasks will stop. This cannot be undone.",
+    _ => "This cannot be undone.",
+  }
+}
+
+test fn the_delete_dialog_warns_that_running_tasks_stop() Void!Str {
+  try testing::assert(delete_detail(false, false) == "This cannot be undone.", "an idle session")
+  try testing::assert(
+    delete_detail(false, true) == "Running tasks will stop. This cannot be undone.",
+    "running tasks",
+  )
+  testing::assert(delete_detail(true, true) == "Deleting…", "while deleting")
 }
 
 test fn a_deleted_session_leaves_the_picker_once_and_late_lists_stay_without_it() Void!Str {

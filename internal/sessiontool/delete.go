@@ -40,6 +40,9 @@ type SessionSummary struct {
 	ParentSessionID string
 	Persistent      bool
 	LastActivity    time.Time
+	// RunningTasks counts the session's running background tasks, which
+	// its deletion stops.
+	RunningTasks int
 }
 
 // DeletionService owns the server state the deletion tool reads and changes.
@@ -413,7 +416,20 @@ func deletionConfirmation(plan deletionPlan, now time.Time) (droids.Confirmation
 		if active := lastActive(target.LastActivity, now); active != "" {
 			detail.WriteString(" · " + active)
 		}
+		switch {
+		case target.RunningTasks == 1:
+			detail.WriteString(" · 1 running task")
+		case target.RunningTasks > 1:
+			detail.WriteString(fmt.Sprintf(" · %d running tasks", target.RunningTasks))
+		}
 		detail.WriteString("\n")
+	}
+	tasks := 0
+	for _, target := range plan {
+		tasks += target.RunningTasks
+	}
+	if tasks > 0 {
+		detail.WriteString("\nRunning tasks will stop.")
 	}
 	detail.WriteString("\nThis can’t be undone.")
 	if detail.Len() > maxApprovalDetailBytes || len(title) > 512 {

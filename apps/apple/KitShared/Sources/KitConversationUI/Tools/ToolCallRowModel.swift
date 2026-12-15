@@ -11,6 +11,10 @@ public struct ToolCallRowModel: Identifiable, Equatable, Sendable {
         case notRun
         case failed
         case finished
+        /// A background task that ran out of time.
+        case timedOut
+        /// A background task that was stopped or interrupted.
+        case stopped
     }
 
     /// A short result beside the chip, such as a count or an exit code.
@@ -49,10 +53,21 @@ public struct ToolCallRowModel: Identifiable, Equatable, Sendable {
     public struct Timing: Equatable, Sendable {
         public var started: Date
         public var finished: Date?
+        /// Whether a running call shows a clock, such as 1:24, on every
+        /// platform, as a background task's row does.
+        public var clock: Bool
 
-        public init(started: Date, finished: Date? = nil) {
+        public init(started: Date, finished: Date? = nil, clock: Bool = false) {
             self.started = started
             self.finished = finished
+            self.clock = clock
+        }
+
+        /// A running clock: "1:24", or "1:02:05" past an hour.
+        public static func clock(_ interval: TimeInterval) -> String {
+            let seconds = Int(max(0, interval))
+            if seconds < 3600 { return "\(seconds / 60):" + String(format: "%02d", seconds % 60) }
+            return "\(seconds / 3600):" + String(format: "%02d:%02d", seconds % 3600 / 60, seconds % 60)
         }
 
         /// A duration as a transcript shows it: "<1s", "8s", "1m 12s", "2h 5m".
@@ -75,17 +90,24 @@ public struct ToolCallRowModel: Identifiable, Equatable, Sendable {
     /// row shows it as running or not run.
     public var failed: Bool
     public var chip: Chip?
+    /// Muted text after the chip, such as a background task's command.
+    public var note: String?
     public var facts: [Fact]
     /// Whether the row opens a detail beneath itself.
     public var expandable: Bool
     /// The call's times, for a row that shows how long it ran when it has no
     /// facts; nil for one that doesn't. Only the Mac shows them.
     public var timing: Timing?
+    /// The title's tone, or nil for the row's usual one.
+    public var titleTone: Fact.Tone?
 
     /// - Parameter failed: Whether the call failed; nil when only a failed
     ///   status says so.
     public init(id: String, title: String, icon: ConversationIcon, status: Status, failed: Bool? = nil,
-                chip: Chip? = nil, facts: [Fact] = [], expandable: Bool = false, timing: Timing? = nil) {
+                chip: Chip? = nil, note: String? = nil, facts: [Fact] = [], expandable: Bool = false,
+                timing: Timing? = nil, titleTone: Fact.Tone? = nil) {
+        self.note = note
+        self.titleTone = titleTone
         self.id = id
         self.title = title
         self.icon = icon

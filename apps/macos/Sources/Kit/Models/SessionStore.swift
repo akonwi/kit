@@ -630,6 +630,7 @@ final class SessionStore {
             self?.reconcileInteractions(session)
             self?.openRequestedURLs(session)
             self?.reconcileSubagentTabs(session)
+            self?.reconcileTaskTabs(session)
             self?.openCreatedSessions(session)
         }
     }
@@ -662,6 +663,83 @@ final class SessionStore {
         let changes = subagentTabs[session.id, default: SubagentTabs()].reconcile(roster, messages: session.messages, open: open)
         for name in changes.close { ui.workspace.close(.agent(name)) }
         for name in changes.open { ui.workspace.openInBackground(.agent(name), inTileOf: .conversation) }
+    }
+
+    /// Each session's background tasks already seen, so a task opens its
+    /// tab at most once; nil until the session's first update, whose tasks
+    /// are only remembered.
+    @ObservationIgnored private var seenTasks: [String: Set<String>] = [:]
+    /// Log tabs the person has shown, by key, which stay open once their
+    /// task settles. An untouched tab closes itself a while after.
+    @ObservationIgnored private var touchedTaskTabs: Set<String> = []
+    /// How long an untouched Log tab stays open after its task settles.
+    @ObservationIgnored var taskTabLinger: Duration = .seconds(30)
+    /// Tasks whose cancellation this window asked for, until they settle.
+    private(set) var stoppingTasks: Set<String> = []
+
+    var backgroundTaskClient: (any BackgroundTaskClient)? { replica.client as? any BackgroundTaskClient }
+
+    /// Opens a task's Log tab beside the conversation, without taking focus,
+    /// when it starts in the shown session (ADR 0091). A key that runs again
+    /// reuses its tab. A tab nobody has shown closes a while after its task
+    /// settles.
+    private func reconcileTaskTabs(_ session: SessionExcerpt) {
+        guard !isDemo, replica.delivered, session.id == selectedID else { return }
+        let tasks = session.tasks ?? []
+        for task in tasks where !task.running { stoppingTasks.remove(task.id) }
+        guard let seen = seenTasks[session.id] else {
+            seenTasks[session.id] = Set(tasks.filter(\.running).map(\.id))
+            return
+        }
+        var known = seen
+        for task in tasks where task.running && !seen.contains(task.id) {
+            known.insert(task.id)
+            touchedTaskTabs.remove(task.key)
+            ui.workspace.openInBackground(.task(task.key), inTileOf: .conversation)
+        }
+        for task in tasks where !task.running && seen.contains(task.id) {
+            known.remove(task.id)
+            scheduleTaskTabClose(task, session: session.id)
+        }
+        seenTasks[session.id] = known
+    }
+
+    private func scheduleTaskTabClose(_ task: BackgroundTaskRecord, session: String) {
+        let pane = WorkspacePane.task(task.key)
+        guard ui.workspace.panes.contains(pane), !touchedTaskTabs.contains(task.key) else { return }
+        let linger = taskTabLinger
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: linger)
+            guard let self, self.selectedID == session, !self.touchedTaskTabs.contains(task.key),
+                  !self.ui.workspace.isVisible(pane), self.selected?.latestTask(key: task.key)?.id == task.id else { return }
+            self.ui.workspace.close(pane)
+        }
+    }
+
+    /// Opens a key's Log tab from a row that names it, and keeps it.
+    func openTaskTab(_ key: String) {
+        touchedTaskTabs.insert(key)
+        ui.workspace.open(.task(key))
+    }
+
+    /// Keeps a Log tab the person has shown open after its task settles.
+    func touchTaskTab(_ key: String) { touchedTaskTabs.insert(key) }
+
+    /// Asks the server to stop a running task. Its end arrives on the
+    /// session's stream as any task's does.
+    func stopTask(_ task: BackgroundTaskRecord) {
+        guard let client = backgroundTaskClient, task.running, !stoppingTasks.contains(task.id) else { return }
+        let session = selectedID
+        stoppingTasks.insert(task.id)
+        Task { @MainActor [weak self] in
+            do {
+                _ = try await client.cancelBackgroundTask(session: session, id: task.id)
+            } catch {
+                guard let self else { return }
+                self.stoppingTasks.remove(task.id)
+                self.feedback.show(title: "Couldn’t stop \(task.key)", detail: error.localizedDescription, tone: .error)
+            }
+        }
     }
 
     /// Opens a browser tab for each open_url call the shown session

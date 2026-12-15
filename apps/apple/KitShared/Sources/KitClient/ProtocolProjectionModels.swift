@@ -646,9 +646,16 @@ public struct WireSessionSnapshot: Codable, Sendable {
     /// The shell commands the transcript doesn't record, in sequence order
     /// (ADR 0072).
     public let `bashExecutions`: [WireBashExecution]?
+    /// The session's running tasks, then its settled tasks whose outcomes
+    /// the model hasn't received, at most 100 (ADR 0091).
+    public let `tasks`: [WireBackgroundTask]?
+    /// Whether the snapshot left tasks out of `tasks`.
+    public let `moreTasks`: Bool?
 
-    public init(`session`: WireSessionInfo, `workspace`: WireWorkspaceRef?, `messages`: [WireTranscriptMessage]?, `previousMessageCursor`: String?, `hasMoreMessages`: Bool?, `activeTurnId`: String?, `providerRetry`: WireProviderRetry?, `activeCompaction`: WireActiveCompaction?, `activeBashExecutionId`: String?, `eventStreamId`: String?, `eventCursor`: Int64?, `eventReplayFrom`: Int64?, `eventReplayAvailable`: Bool?, `contextTokens`: Int?, `contextWindow`: Int?, `usage`: WireSessionUsage, `pluginFooter`: WirePluginFooter?, `pluginCommands`: [WirePluginCommand]?, `promptCommands`: [WirePromptCommand]?, `followUps`: WireFollowUpQueue, `warnings`: [String]?, `mcpServers`: [WireMCPServerStatus]?, `mcpWarnings`: [String]?, `subagentDefinitions`: [WireSubagentDefinition]?, `subagentDiagnostics`: [WireSubagentDiagnostic]?, `subagentConversations`: [WireSubagentConversation]?, `subagentMailbox`: [WireSubagentMailboxItem]?, `pendingInteractions`: [WireInteractionRequest]?, `annotations`: [WireAnnotationSummary]?, `scratchpad`: WireScratchpad?, `bashExecutions`: [WireBashExecution]? = nil) {
+    public init(`session`: WireSessionInfo, `workspace`: WireWorkspaceRef?, `messages`: [WireTranscriptMessage]?, `previousMessageCursor`: String?, `hasMoreMessages`: Bool?, `activeTurnId`: String?, `providerRetry`: WireProviderRetry?, `activeCompaction`: WireActiveCompaction?, `activeBashExecutionId`: String?, `eventStreamId`: String?, `eventCursor`: Int64?, `eventReplayFrom`: Int64?, `eventReplayAvailable`: Bool?, `contextTokens`: Int?, `contextWindow`: Int?, `usage`: WireSessionUsage, `pluginFooter`: WirePluginFooter?, `pluginCommands`: [WirePluginCommand]?, `promptCommands`: [WirePromptCommand]?, `followUps`: WireFollowUpQueue, `warnings`: [String]?, `mcpServers`: [WireMCPServerStatus]?, `mcpWarnings`: [String]?, `subagentDefinitions`: [WireSubagentDefinition]?, `subagentDiagnostics`: [WireSubagentDiagnostic]?, `subagentConversations`: [WireSubagentConversation]?, `subagentMailbox`: [WireSubagentMailboxItem]?, `pendingInteractions`: [WireInteractionRequest]?, `annotations`: [WireAnnotationSummary]?, `scratchpad`: WireScratchpad?, `bashExecutions`: [WireBashExecution]? = nil, `tasks`: [WireBackgroundTask]? = nil, `moreTasks`: Bool? = nil) {
         self.`bashExecutions` = `bashExecutions`
+        self.`tasks` = `tasks`
+        self.`moreTasks` = `moreTasks`
         self.`session` = `session`
         self.`workspace` = `workspace`
         self.`messages` = `messages`
@@ -719,6 +726,8 @@ public enum WireSessionEventKind: String, Codable, Sendable {
     case value34 = "follow_ups.changed"
     case value35 = "bash.started"
     case value36 = "bash.completed"
+    case value37 = "task.started"
+    case value38 = "task.completed"
     /// A kind this protocol doesn't declare. The session event union is open
     /// (ADR 0072): such an event advances the cursor and changes nothing.
     /// The wire never names it; decoding maps every unknown kind to it.
@@ -856,9 +865,12 @@ public struct WireSessionEvent: Codable, Sendable {
     public let `followUps`: WireFollowUpQueue?
     /// The command of a bash.started or bash.completed event.
     public let `bashExecution`: WireBashExecution?
+    /// The background task of a task.started or task.completed event.
+    public let `task`: WireBackgroundTask?
 
-    public init(`streamId`: String, `sequence`: Int64, `sessionId`: String, `turnId`: String?, `messageId`: String?, `kind`: WireSessionEventKind, `contentIndex`: Int?, `delta`: String?, `text`: String?, `pluginId`: String?, `thinking`: String?, `toolCallId`: String?, `toolName`: String?, `arguments`: String?, `argumentsTruncated`: Bool?, `content`: [WireTranscriptContent]?, `contentTruncated`: Bool?, `details`: WireJSON?, `detailsOmitted`: Bool?, `isError`: Bool?, `status`: WireTurnStatus?, `errorKind`: WireProviderErrorKind?, `errorMessage`: String?, `compactionId`: String?, `compactionFailureReason`: WireCompactionFailureReason?, `providerRetry`: WireProviderRetry?, `contextTokens`: Int?, `contextWindow`: Int?, `usage`: WireSessionUsage?, `sessionName`: String?, `workspace`: WireWorkspaceRef?, `subagentConversationId`: String?, `subagentTaskId`: String?, `interaction`: WireInteractionRequest?, `interactionId`: String?, `interactionResolution`: String?, `annotationId`: UInt64?, `annotation`: WireAnnotation?, `annotationIds`: [UInt64]?, `acceptedMessageId`: String?, `scratchpad`: WireScratchpad?, `boundaryId`: String?, `boundaryKind`: String?, `boundarySource`: String?, `createdAt`: String?, `url`: String?, `clientPluginCallId`: String?, `clientPluginInstanceId`: String?, `clientPluginCall`: WireClientPluginCall?, `clientPluginCallResolution`: String?, `configuration`: WireSessionConfiguration?, `followUps`: WireFollowUpQueue?, `bashExecution`: WireBashExecution? = nil) {
+    public init(`streamId`: String, `sequence`: Int64, `sessionId`: String, `turnId`: String?, `messageId`: String?, `kind`: WireSessionEventKind, `contentIndex`: Int?, `delta`: String?, `text`: String?, `pluginId`: String?, `thinking`: String?, `toolCallId`: String?, `toolName`: String?, `arguments`: String?, `argumentsTruncated`: Bool?, `content`: [WireTranscriptContent]?, `contentTruncated`: Bool?, `details`: WireJSON?, `detailsOmitted`: Bool?, `isError`: Bool?, `status`: WireTurnStatus?, `errorKind`: WireProviderErrorKind?, `errorMessage`: String?, `compactionId`: String?, `compactionFailureReason`: WireCompactionFailureReason?, `providerRetry`: WireProviderRetry?, `contextTokens`: Int?, `contextWindow`: Int?, `usage`: WireSessionUsage?, `sessionName`: String?, `workspace`: WireWorkspaceRef?, `subagentConversationId`: String?, `subagentTaskId`: String?, `interaction`: WireInteractionRequest?, `interactionId`: String?, `interactionResolution`: String?, `annotationId`: UInt64?, `annotation`: WireAnnotation?, `annotationIds`: [UInt64]?, `acceptedMessageId`: String?, `scratchpad`: WireScratchpad?, `boundaryId`: String?, `boundaryKind`: String?, `boundarySource`: String?, `createdAt`: String?, `url`: String?, `clientPluginCallId`: String?, `clientPluginInstanceId`: String?, `clientPluginCall`: WireClientPluginCall?, `clientPluginCallResolution`: String?, `configuration`: WireSessionConfiguration?, `followUps`: WireFollowUpQueue?, `bashExecution`: WireBashExecution? = nil, `task`: WireBackgroundTask? = nil) {
         self.`bashExecution` = `bashExecution`
+        self.`task` = `task`
         self.`streamId` = `streamId`
         self.`sequence` = `sequence`
         self.`sessionId` = `sessionId`

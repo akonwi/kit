@@ -27,6 +27,13 @@ type (
 	AttachmentInfo                    = contract.AttachmentInfo
 	AttachmentResolution              = contract.AttachmentResolution
 	AttachmentResolutionInput         = contract.AttachmentResolutionInput
+	BackgroundTask                    = contract.BackgroundTask
+	BackgroundTaskCancelledBy         = contract.BackgroundTaskCancelledBy
+	BackgroundTaskLog                 = contract.BackgroundTaskLog
+	BackgroundTaskOutcome             = contract.BackgroundTaskOutcome
+	BackgroundTaskPage                = contract.BackgroundTaskPage
+	BackgroundTaskQuery               = contract.BackgroundTaskQuery
+	BackgroundTaskStatus              = contract.BackgroundTaskStatus
 	BashCompletedEvent                = contract.BashCompletedEvent
 	BashExecutionInput                = contract.BashExecutionInput
 	BashExecutionStatus               = contract.BashExecutionStatus
@@ -229,6 +236,9 @@ type (
 	SubagentTurnSettledEvent          = contract.SubagentTurnSettledEvent
 	SubagentTurnStartedEvent          = contract.SubagentTurnStartedEvent
 	SubmittedAnnotation               = contract.SubmittedAnnotation
+	TaskCompletedEvent                = contract.TaskCompletedEvent
+	TaskResultDetails                 = contract.TaskResultDetails
+	TaskStartedEvent                  = contract.TaskStartedEvent
 	TextContent                       = contract.TextContent
 	ThinkingContent                   = contract.ThinkingContent
 	ThinkingDeltaEvent                = contract.ThinkingDeltaEvent
@@ -296,6 +306,19 @@ const (
 	AnnotationStaleUnavailable              = contract.AnnotationStaleUnavailable
 	AnnotationStaleWorkspace                = contract.AnnotationStaleWorkspace
 	AnnotationValidationDeferred            = contract.AnnotationValidationDeferred
+	BackgroundTaskCancelled                 = contract.BackgroundTaskCancelled
+	BackgroundTaskCancelledByAgent          = contract.BackgroundTaskCancelledByAgent
+	BackgroundTaskCancelledByDeletion       = contract.BackgroundTaskCancelledByDeletion
+	BackgroundTaskCancelledByUser           = contract.BackgroundTaskCancelledByUser
+	BackgroundTaskCompleted                 = contract.BackgroundTaskCompleted
+	BackgroundTaskFailed                    = contract.BackgroundTaskFailed
+	BackgroundTaskInterrupted               = contract.BackgroundTaskInterrupted
+	BackgroundTaskOutcomeCancelled          = contract.BackgroundTaskOutcomeCancelled
+	BackgroundTaskOutcomeInterrupted        = contract.BackgroundTaskOutcomeInterrupted
+	BackgroundTaskOutcomeTimedOut           = contract.BackgroundTaskOutcomeTimedOut
+	BackgroundTaskRunning                   = contract.BackgroundTaskRunning
+	BackgroundTaskSucceeded                 = contract.BackgroundTaskSucceeded
+	BackgroundTaskTimedOut                  = contract.BackgroundTaskTimedOut
 	BashExecutionAborted                    = contract.BashExecutionAborted
 	BashExecutionCompleted                  = contract.BashExecutionCompleted
 	BashExecutionFailed                     = contract.BashExecutionFailed
@@ -317,6 +340,7 @@ const (
 	CredentialSourceEnvironment             = contract.CredentialSourceEnvironment
 	CredentialSourceStore                   = contract.CredentialSourceStore
 	DefaultAnnotationPageSize               = contract.DefaultAnnotationPageSize
+	DefaultBackgroundTaskPageSize           = contract.DefaultBackgroundTaskPageSize
 	DefaultBashHistoryPageSize              = contract.DefaultBashHistoryPageSize
 	DefaultDiffFilePageSize                 = contract.DefaultDiffFilePageSize
 	DefaultDiffHunkPageSize                 = contract.DefaultDiffHunkPageSize
@@ -373,6 +397,8 @@ const (
 	MaxAnnotationsPerPrompt                 = contract.MaxAnnotationsPerPrompt
 	MaxAttachmentResolution                 = contract.MaxAttachmentResolution
 	MaxAttachmentsPerPrompt                 = contract.MaxAttachmentsPerPrompt
+	MaxBackgroundTaskLogChunk               = contract.MaxBackgroundTaskLogChunk
+	MaxBackgroundTaskPageSize               = contract.MaxBackgroundTaskPageSize
 	MaxBashHistoryCommandBytes              = contract.MaxBashHistoryCommandBytes
 	MaxBashHistoryPageSize                  = contract.MaxBashHistoryPageSize
 	MaxClientPluginCallInputBytes           = contract.MaxClientPluginCallInputBytes
@@ -423,6 +449,7 @@ const (
 	MaxPullRequestCheckTextBytes            = contract.MaxPullRequestCheckTextBytes
 	MaxPullRequestChecks                    = contract.MaxPullRequestChecks
 	MaxSessionDeletionLookup                = contract.MaxSessionDeletionLookup
+	MaxSnapshotBackgroundTasks              = contract.MaxSnapshotBackgroundTasks
 	MaxSnapshotBashExecutions               = contract.MaxSnapshotBashExecutions
 	MaxStoredImageBytes                     = contract.MaxStoredImageBytes
 	MaxStoredImagePixels                    = contract.MaxStoredImagePixels
@@ -516,6 +543,8 @@ const (
 	SessionEventSessionConfigurationChanged = contract.SessionEventSessionConfigurationChanged
 	SessionEventSessionNameChanged          = contract.SessionEventSessionNameChanged
 	SessionEventSubagentChanged             = contract.SessionEventSubagentChanged
+	SessionEventTaskCompleted               = contract.SessionEventTaskCompleted
+	SessionEventTaskStarted                 = contract.SessionEventTaskStarted
 	SessionEventThinkingDelta               = contract.SessionEventThinkingDelta
 	SessionEventToolCompleted               = contract.SessionEventToolCompleted
 	SessionEventToolOutputDelta             = contract.SessionEventToolOutputDelta
@@ -544,6 +573,7 @@ const (
 	SubagentMessage                         = contract.SubagentMessage
 	SubagentStart                           = contract.SubagentStart
 	SubagentWait                            = contract.SubagentWait
+	TaskResultBoundaryKind                  = contract.TaskResultBoundaryKind
 	ThinkingHigh                            = contract.ThinkingHigh
 	ThinkingLow                             = contract.ThinkingLow
 	ThinkingMax                             = contract.ThinkingMax

@@ -1,0 +1,234 @@
+use ard/async
+
+use cooper
+use cooper/cui
+use cooper/ui
+use kit/tui/layout
+use kit/tui/spinner
+use kit/tui/tasks
+use kit/tui/theme
+use go:time
+
+// The one-line rows that show background tasks (ADR 0091): a background
+// bash call's Start task row, which follows its task, and the task_result
+// row that reports how a task ended. Both are shaped like a tool row: a
+// state icon, a title, the task's key as a chip that opens its tab, the
+// command muted, and facts trailing at the row's end.
+
+struct Row {
+  themes: theme::Context,
+  // The task's state, or none when it isn't known, as for a call whose
+  // result hasn't arrived.
+  mark: tasks::Mark?,
+  title: Str,
+  // The title's color; none for the accent.
+  title_color: ui::Color?,
+  key: Str,
+  command: Str,
+  // What trails the row, or empty. A running task shows its clock instead.
+  facts: Str,
+  facts_color: ui::Color?,
+  // When the task started, as Unix milliseconds, while it runs; 0 otherwise.
+  running_since: Int64,
+  // The width of the title column (see `tool_row::title_column`).
+  title_width: Int,
+  // Opens the task's tab; without it, the key is not a link.
+  open: fn()?,
+  // The row is the result of a call that failed, which shows ✗ whatever the
+  // task's state.
+  failed_call: Bool,
+}
+
+// The state icon for mark, as tool rows and tabs draw states.
+fn icon(colors: theme::Theme, mark: tasks::Mark?, failed_call: Bool, success: Str) cui::View {
+  match failed_call {
+    true => layout::line("✗", ui::text_style(foreground: colors.danger_text)),
+    false => {
+      match mark {
+        shown => {
+          match shown {
+            tasks::Mark::running => {
+              spinner::spinner(styles: ui::style(foreground: colors.muted, flex_shrink: 0.0))
+            },
+            tasks::Mark::succeeded => layout::line(success, ui::text_style(foreground: colors.accent_text)),
+            tasks::Mark::failed => layout::line("✗", ui::text_style(foreground: colors.danger_text)),
+            tasks::Mark::timed_out => layout::line("⧖", ui::text_style(foreground: colors.danger_text)),
+            tasks::Mark::stopped => layout::line("⊘", ui::text_style(foreground: colors.warning_text)),
+          }
+        },
+        _ => spinner::spinner(styles: ui::style(foreground: colors.muted, flex_shrink: 0.0)),
+      }
+    },
+  }
+}
+
+// How a mark colors the facts that trail a row: danger for a failure or a
+// timeout, muted otherwise.
+fn facts_color(colors: theme::Theme, mark: tasks::Mark) ui::Color {
+  match mark {
+    tasks::Mark::failed => colors.danger_text,
+    tasks::Mark::timed_out => colors.danger_text,
+    _ => colors.muted,
+  }
+}
+
+// The row's cells. `leading` is drawn where a tool row draws its state
+// icon.
+fn view(row: Row, leading: cui::View) cui::View {
+  let colors = row.themes.current()
+  let children = &mut List::new<cui::View>()
+  children.push(leading)
+  children.push(layout::line(" ", ui::text_style()))
+  children.push(
+    cui::text(
+      row.title,
+      styles: ui::style(width: ui::cells(row.title_width), flex_shrink: 0.0),
+      text_style: ui::text_style(foreground: row.title_color.or(colors.accent_text)),
+      wrap: ui::TextWrap::none,
+      overflow: ui::TextOverflow::clip,
+    ),
+  )
+  children.push(layout::line(" ", ui::text_style()))
+  children.push(key_chip(row))
+  children.push(
+    cui::text(
+      " {row.command}",
+      styles: ui::style(flex_grow: 1.0, flex_shrink: 1.0, min_width: ui::cells(0)),
+      text_style: ui::text_style(foreground: colors.muted),
+      wrap: ui::TextWrap::none,
+      overflow: ui::TextOverflow::ellipsis,
+      selectable: true,
+      selection_style: theme::selection_style(colors),
+    ),
+  )
+  if row.running_since > Int64::from(0) {
+    children.push(
+      clock(
+        row.running_since,
+        ui::style(
+          flex_shrink: 0.0,
+          margin: ui::Edges{
+            top: ui::cells(0),
+            right: ui::cells(0),
+            bottom: ui::cells(0),
+            left: ui::cells(1),
+          },
+        ),
+        ui::text_style(foreground: colors.muted),
+      ),
+    )
+  } else if row.facts != "" {
+    children.push(
+      cui::text(
+        " {row.facts}",
+        styles: ui::style(flex_shrink: 0.0),
+        text_style: ui::text_style(foreground: row.facts_color.or(colors.muted)),
+        wrap: ui::TextWrap::none,
+      ),
+    )
+  }
+  cui::box(
+    children.*,
+    styles: ui::style(
+      height: ui::cells(1),
+      flex_direction: ui::FlexDirection::row,
+      flex_shrink: 0.0,
+    ),
+  )
+}
+
+// The task's key on the surface fill, which opens its tab when it can.
+private fn key_chip(row: Row) cui::View {
+  let colors = row.themes.current()
+  let text = cui::text(
+    " {row.key} ",
+    styles: ui::style(flex_shrink: 0.0),
+    text_style: ui::text_style(foreground: colors.foreground, background: colors.surface),
+    wrap: ui::TextWrap::none,
+  )
+  match row.open {
+    open => {
+      cui::box(
+        [text],
+        styles: ui::style(flex_shrink: 0.0),
+        on_mouse: fn(received: &mut cooper::MouseEvent, ctx: cui::Context) {
+          if received.event_type == cooper::MouseEventType::up and received.button == cooper::MouseButton::left {
+            open()
+            received.prevent_default()
+            received.stop_propagation()
+          }
+        },
+      )
+    },
+    _ => text,
+  }
+}
+
+struct ClockProps {
+  // When the clock started, as Unix milliseconds.
+  since: Int64,
+  styles: ui::Style?,
+  text_style: ui::TextStyle?,
+}
+
+// A running clock since a moment, such as 1:24, advanced each second while
+// mounted.
+fn clock(since: Int64, styles: ui::Style?, text_style: ui::TextStyle?) cui::View {
+  cui::child(
+    new_clock,
+    ClockProps{
+      since: since,
+      styles: styles,
+      text_style: text_style,
+    },
+  )
+}
+
+private struct Clock {
+  props: &mut ClockProps,
+  ticks: Int,
+}
+
+private fn new_clock(props: &mut ClockProps) &mut Clock {
+  &mut Clock{props: props, ticks: 0}
+}
+
+impl cui::Lifecycle for Clock {
+  fn mut mounted(ctx: cui::Context) {
+    let cancellation = ctx.cancellation
+    let dispatch = ctx.dispatch
+    async::start(fn() {
+      mut running = true
+      while running {
+        select {
+          cancellation.recv() => { running = false },
+          time::After(time::Second).recv() => {
+            if dispatch(fn() {
+              self.ticks =+ 1
+            }).is_err() {
+              running = false
+            }
+          },
+        }
+      }
+    })
+  }
+
+  fn mut unmounting(ctx: cui::Context) {}
+}
+
+impl cui::Component for Clock {
+  fn mut render() cui::View {
+    let elapsed = time::Duration::from(time::Now().UnixMilli() - self.props.since) * time::Millisecond
+    let shown = match elapsed < time::Duration::from(0) {
+      true => time::Duration::from(0),
+      false => elapsed,
+    }
+    cui::text(
+      tasks::clock(shown),
+      styles: self.props.styles,
+      text_style: self.props.text_style,
+      wrap: ui::TextWrap::none,
+    )
+  }
+}

@@ -72,6 +72,9 @@ type sessionTransport interface {
 	StartBash(context.Context, string, protocol.BashExecutionInput) (protocol.BashExecution, error)
 	AbortBash(context.Context, string, string) error
 	GetBashHistory(context.Context, string, uint64, int) (protocol.BashHistoryPage, error)
+	GetBackgroundTask(context.Context, string, string) (protocol.BackgroundTask, error)
+	CancelBackgroundTask(context.Context, string, string) (protocol.BackgroundTask, error)
+	ReadBackgroundTaskLog(context.Context, string, string, int64, int) (protocol.BackgroundTaskLog, error)
 	StreamSessionEvents(context.Context, string, string, int64) (io.ReadCloser, error)
 	StreamClientPluginSessionEvents(context.Context, string, string, int64, string) (io.ReadCloser, error)
 	AttachClientPlugin(context.Context, string, string, protocol.AttachClientPluginInput) error
@@ -1157,6 +1160,31 @@ func (c *Session) AbortBash(ctx context.Context, executionID string) error {
 func (c *Session) BashHistory(ctx context.Context, before uint64, limit int) (protocol.BashHistoryPage, error) {
 	return sessionResult(c, ctx, func(operation context.Context) (protocol.BashHistoryPage, error) {
 		return c.transport.GetBashHistory(operation, c.id, before, limit)
+	})
+}
+
+// BackgroundTask reads one of the session's background tasks.
+func (c *Session) BackgroundTask(ctx context.Context, taskID string) (protocol.BackgroundTask, error) {
+	return sessionResult(c, ctx, func(operation context.Context) (protocol.BackgroundTask, error) {
+		return c.transport.GetBackgroundTask(operation, c.id, taskID)
+	})
+}
+
+// CancelBackgroundTask stops one of the session's background tasks for its
+// person and returns it once it settles. Its outcome reaches the session's
+// model. A settled task is returned unchanged.
+func (c *Session) CancelBackgroundTask(ctx context.Context, taskID string) (protocol.BackgroundTask, error) {
+	return sessionResult(c, ctx, func(operation context.Context) (protocol.BackgroundTask, error) {
+		return c.transport.CancelBackgroundTask(operation, c.id, taskID)
+	})
+}
+
+// ReadBackgroundTaskLog reads up to limit bytes of a task's log from offset,
+// or as many as one request returns when limit is 0. A client follows a
+// running task by reading again from NextOffset.
+func (c *Session) ReadBackgroundTaskLog(ctx context.Context, taskID string, offset int64, limit int) (protocol.BackgroundTaskLog, error) {
+	return sessionResult(c, ctx, func(operation context.Context) (protocol.BackgroundTaskLog, error) {
+		return c.transport.ReadBackgroundTaskLog(operation, c.id, taskID, offset, limit)
 	})
 }
 

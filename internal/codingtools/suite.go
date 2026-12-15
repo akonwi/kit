@@ -53,7 +53,7 @@ func NewSession(sessionID string, cwd CWDProvider) []droids.AnyTool {
 		panic("codingtools: cwd provider is required")
 	}
 	return []droids.AnyTool{
-		droids.MustTool(newBashToolWithCWD(cwd, sessionID)),
+		droids.MustTool(newBashToolWithCWD(cwd, sessionID, nil)),
 		droids.MustTool(newReadToolWithCWD(cwd)),
 		droids.MustTool(newWriteToolWithCWD(cwd)),
 		droids.MustTool(newEditToolWithCWD(cwd)),

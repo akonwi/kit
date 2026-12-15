@@ -30,9 +30,9 @@ The skill tells the model where `rex` is and to follow the guide that
 `rex skill show` prints, which matches the installed Rex. It adds what's
 different for Kit: the model's commands run on the Kit server rather than in a
 Rex pane, so it ignores inherited `REX_SESSION` and `REX_BLOCK`, opens panes
-without taking focus, and passes the variables a pane needs explicitly. It
-also shows how a job in a pane can start a turn when it ends, with
-`KIT_SESSION_ID` and [`kit print`](print-mode.md#calling-back-into-a-session).
+without taking focus, and passes the variables a pane needs explicitly. For a
+long job the model only needs to hear the end of, it points the model at
+[background tasks](background-tasks.md) instead of a pane.
 
 A user or project skill named `rex` replaces Kit's, with an informational
 reload diagnostic.

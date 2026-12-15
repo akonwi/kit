@@ -66,6 +66,10 @@ public struct SessionExcerpt: Decodable, Identifiable, Sendable, Equatable {
     /// Pages a plugin asked this app to open that arrived live on the event
     /// stream, oldest first and bounded. Never part of a snapshot.
     public var requestedPages: [RequestedPage]? = nil
+    /// The session's background tasks this app knows of (ADR 0091): those a
+    /// snapshot lists, those events report, and those whose outcomes the
+    /// transcript shows. A settled task is never replaced by a running one.
+    public var tasks: [BackgroundTaskRecord]? = nil
 
     public init(id: String, isTemporary: Bool? = nil, title: String, parentSessionID: String? = nil, parentSessionName: String? = nil, sourceNotice: String? = nil, sourceTitle: String, model: String, thinking: String, workspace: String, cwd: String? = nil, usage: SessionUsage? = nil, contextTokens: Int? = nil, contextWindow: Int? = nil, gitHead: String? = nil, gitDirty: Bool? = nil, gitHeadKind: String? = nil, pullRequestNumber: Int? = nil, pullRequestURL: String? = nil, pullRequestStatus: PullRequestStatus? = nil, watchGeneration: String? = nil, date: String, lastActivity: String? = nil, activity: String? = nil, tabStatus: SessionTabStatus? = nil, messages: [TranscriptMessage], historyCursor: String? = nil, historyStart: Int64? = nil, subagents: SubagentRoster? = nil, subagentDiagnostics: [WireSubagentDiagnostic]? = nil, promptCommands: [PromptCommand]? = nil, pluginCommands: [PluginCommand]? = nil, pluginFooter: WirePluginFooter? = nil, activeCompactionID: String? = nil, compactionOutcome: CompactionOutcome? = nil, activeBashID: String? = nil, activeRunID: String? = nil, observedTurns: [String]? = nil, followUps: FollowUpState? = nil, providerRetryAt: String? = nil, providerRetryCount: Int? = nil, configurationRevision: UInt64? = nil, inputs: [String]? = nil, annotations: [FileAnnotation]? = nil, pendingInteractions: [WireInteractionRequest]? = nil, scratchpad: ScratchpadRecord? = nil, mcpServers: [MCPServerStatus]? = nil, mcpWarnings: [String]? = nil, requestedPages: [RequestedPage]? = nil) {
         self.id = id
@@ -117,6 +121,57 @@ public struct SessionExcerpt: Decodable, Identifiable, Sendable, Equatable {
         self.mcpServers = mcpServers
         self.mcpWarnings = mcpWarnings
         self.requestedPages = requestedPages
+    }
+}
+
+extension SessionExcerpt {
+    /// The background task with an ID.
+    public func task(_ id: String) -> BackgroundTaskRecord? {
+        tasks?.first { $0.id == id }
+    }
+
+    /// The most recently started task under a key.
+    public func latestTask(key: String) -> BackgroundTaskRecord? {
+        BackgroundTaskSet(tasks ?? []).latest(key: key)
+    }
+
+    /// Records what the app heard of several tasks, as `noteTask` does each.
+    /// Returns whether any changed.
+    @discardableResult
+    public mutating func noteTasks(_ heard: [BackgroundTaskRecord]) -> Bool {
+        var records = tasks ?? []
+        var index = Dictionary(records.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var changed = false
+        for task in heard {
+            let task = task.sessionID.isEmpty ? task.inSession(id) : task
+            if let at = index[task.id] {
+                let known = records[at]
+                guard known != task, known.running || !task.running else { continue }
+                records[at] = task
+            } else {
+                index[task.id] = records.count
+                records.append(task)
+            }
+            changed = true
+        }
+        if changed { tasks = records }
+        return changed
+    }
+
+    /// Records what the app heard of a task. Returns whether it changed.
+    @discardableResult
+    public mutating func noteTask(_ task: BackgroundTaskRecord) -> Bool {
+        let task = task.sessionID.isEmpty ? task.inSession(id) : task
+        var records = tasks ?? []
+        if let index = records.firstIndex(where: { $0.id == task.id }) {
+            let known = records[index]
+            guard known != task, known.running || !task.running else { return false }
+            records[index] = task
+        } else {
+            records.append(task)
+        }
+        tasks = records
+        return true
     }
 }
 
@@ -178,8 +233,11 @@ public struct TranscriptMessage: Decodable, Identifiable, Sendable, Equatable {
     /// Set on a plain message from the parent or a sibling subagent, which
     /// presents as an "agent_message" row.
     public var agentMessage: SubagentMessage? = nil
+    /// Set on a background task's outcome, which presents as a "task" row.
+    public var task: BackgroundTaskRecord? = nil
 
-    public init(id: String, role: String, text: String, tools: [ToolActivity], attachments: [TranscriptAttachment]? = nil, annotations: [FileAnnotation]? = nil, bash: BashExecution? = nil, plugin: PluginMessageOrigin? = nil, marker: TranscriptMarker? = nil, inbox: SubagentInboxMessage? = nil, peer: PeerMessage? = nil, agentMessage: SubagentMessage? = nil) {
+    public init(id: String, role: String, text: String, tools: [ToolActivity], attachments: [TranscriptAttachment]? = nil, annotations: [FileAnnotation]? = nil, bash: BashExecution? = nil, plugin: PluginMessageOrigin? = nil, marker: TranscriptMarker? = nil, inbox: SubagentInboxMessage? = nil, peer: PeerMessage? = nil, agentMessage: SubagentMessage? = nil, task: BackgroundTaskRecord? = nil) {
+        self.task = task
         self.id = id
         self.role = role
         self.text = text

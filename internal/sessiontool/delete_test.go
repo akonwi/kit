@@ -121,6 +121,19 @@ func TestDeleteNamesASingleSessionInTheApprovalTitle(t *testing.T) {
 	}
 }
 
+func TestDeleteSaysRunningTasksWillStop(t *testing.T) {
+	sessions := deletionTree()
+	sessions[2].RunningTasks = 2
+	got := runDelete(t, &fakeDeletion{sessions: sessions}, refused, "session_docs")
+	want := "Docs · /work/docs · active 2 hours ago\n" +
+		"↳ Docs fork · /work/docs · active 3 days ago · 2 running tasks\n" +
+		"  ↳ Untitled session · /work/docs · active 1 minute ago\n" +
+		"\nRunning tasks will stop.\nThis can’t be undone."
+	if got.asked == nil || got.asked.Detail != want {
+		t.Fatalf("asked = %#v\nwant detail %q", got.asked, want)
+	}
+}
+
 func TestDeleteRemovesDescendantsBeforeTheirAncestors(t *testing.T) {
 	fake := &fakeDeletion{sessions: deletionTree()}
 	got := runDelete(t, fake, approved, "session_docs", "session_api")

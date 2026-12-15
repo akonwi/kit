@@ -1,0 +1,507 @@
+use ard/testing
+use ard/unsafe
+
+use go:api/contract as protocol
+use go:encoding/json
+use kit/tui/status
+use go:strings
+use go:time
+
+// The attached session's background tasks (ADR 0091): bash commands its
+// model started under a key, which outlive their call. The server owns
+// them; the client keeps the latest state of each it has heard of, by ID,
+// from the snapshot, the task events, a listing at attach, and task_result
+// boundaries.
+
+let running_status: Str = protocol::BackgroundTaskRunning
+
+let task_result_boundary_kind: Str = protocol::TaskResultBoundaryKind
+
+// One background task, without its output.
+struct Task {
+  id: Str,
+  key: Str,
+  command: Str,
+  // The canonical status: running, completed, timed_out, cancelled, or
+  // interrupted.
+  status: Str,
+  exit_code: Int,
+  has_exit_code: Bool,
+  // The signal that killed a completed command, such as SIGKILL.
+  signal: Str,
+  // Who cancelled a cancelled task: agent, user, or deletion.
+  cancelled_by: Str,
+  // RFC 3339 times; completed_at is empty while the task runs.
+  started_at: Str,
+  completed_at: Str,
+  log_path: Str,
+}
+
+// A task the server reported.
+fn of(task: protocol::BackgroundTask) Task {
+  let exited = not unsafe::is_nil(task.ExitCode)
+  Task{
+    id: task.ID,
+    key: task.Key,
+    command: task.Command,
+    status: task.Status,
+    exit_code: match exited {
+      true => task.ExitCode.*,
+      false => 0,
+    },
+    has_exit_code: exited,
+    signal: task.Signal,
+    cancelled_by: task.CancelledBy,
+    started_at: task.StartedAt,
+    completed_at: task.CompletedAt,
+    log_path: task.LogPath,
+  }
+}
+
+// The settled task a task_result boundary reports, from its details. A
+// boundary of another kind, or whose details don't agree with it, has none.
+fn of_result(kind: Str, source: Str, raw: json::RawMessage) Task? {
+  let details = &mut protocol::TaskResultDetails{}
+  let readable = kind == task_result_boundary_kind and raw.size() > 0 and json::Unmarshal(raw, details).is_ok() and details.Validate(source).is_ok()
+  match readable {
+    false => Maybe::new<Task>(),
+    true => {
+      let exited = not unsafe::is_nil(details.ExitCode)
+      Maybe::new(
+        Task{
+          id: details.TaskID,
+          key: details.Key,
+          command: details.Command,
+          status: details.Status,
+          exit_code: match exited {
+            true => details.ExitCode.*,
+            false => 0,
+          },
+          has_exit_code: exited,
+          signal: details.Signal,
+          cancelled_by: details.CancelledBy,
+          started_at: details.StartedAt,
+          completed_at: details.CompletedAt,
+          log_path: details.LogPath,
+        },
+      )
+    },
+  }
+}
+
+impl Task {
+  fn running() Bool {
+    self.status == running_status
+  }
+
+  // The command exited by itself with status 0.
+  fn succeeded() Bool {
+    self.status == "completed" and self.signal == "" and self.has_exit_code and self.exit_code == 0
+  }
+
+  // The command exited by itself otherwise, or was killed by a signal Kit
+  // didn't send.
+  fn failed() Bool {
+    self.status == "completed" and not self.succeeded()
+  }
+
+  // Kit stopped the task: a person or the model cancelled it, or the server
+  // stopped.
+  fn stopped() Bool {
+    self.status == "cancelled" or self.status == "interrupted"
+  }
+
+  // How long the task ran, or has run by now.
+  fn duration(now: time::Time) time::Duration {
+    match time::Parse(time::RFC3339Nano, self.started_at) {
+      err(_) => time::Duration::from(0),
+      ok(started) => {
+        let ended = match self.completed_at == "" {
+          true => now,
+          false => {
+            match time::Parse(time::RFC3339Nano, self.completed_at) {
+              ok(completed) => completed,
+              err(_) => now,
+            }
+          },
+        }
+        let ran = ended.Sub(started)
+        match ran < 0 {
+          true => time::Duration::from(0),
+          false => ran,
+        }
+      },
+    }
+  }
+
+  // The task's start, as Unix milliseconds, or 0 when it is unreadable.
+  fn started_unix_ms() Int64 {
+    match time::Parse(time::RFC3339Nano, self.started_at) {
+      ok(started) => started.UnixMilli(),
+      err(_) => Int64::from(0),
+    }
+  }
+}
+
+// Whole units of d, as the server's outcome sentences write them: 38s,
+// 4m12s, 2h05m.
+fn format_duration(d: time::Duration) Str {
+  let seconds = Int::fit(d / time::Second)
+  match {
+    seconds < 60 => "{seconds}s",
+    seconds < 3600 => "{seconds / 60}m{two(seconds % 60)}s",
+    _ => "{seconds / 3600}h{two(seconds % 3600 / 60)}m",
+  }
+}
+
+// d as a running clock: 0:02, 1:24, 1:02:05.
+fn clock(d: time::Duration) Str {
+  let seconds = Int::fit(d / time::Second)
+  match seconds < 3600 {
+    true => "{seconds / 60}:{two(seconds % 60)}",
+    false => "{seconds / 3600}:{two(seconds % 3600 / 60)}:{two(seconds % 60)}",
+  }
+}
+
+private fn two(value: Int) Str {
+  match value < 10 {
+    true => "0{value}",
+    false => "{value}",
+  }
+}
+
+// How a settled task's call row ends: the duration alone for a success,
+// otherwise how it ended first.
+fn call_facts(task: Task, now: time::Time) Str {
+  let ran = format_duration(task.duration(now))
+  match {
+    task.succeeded() => ran,
+    task.status == "completed" and task.signal != "" => "{task.signal} · {ran}",
+    task.status == "completed" and task.has_exit_code => "exit {task.exit_code} · {ran}",
+    task.status == "completed" => ran,
+    task.status == "timed_out" => "timed out · {ran}",
+    task.status == "cancelled" => "stopped · {ran}",
+    task.status == "interrupted" => "interrupted",
+    _ => ran,
+  }
+}
+
+// What a task_result row's title says happened.
+fn result_title(task: Task) Str {
+  match {
+    task.succeeded() => "Task finished",
+    task.status == "completed" => "Task failed",
+    task.status == "timed_out" => "Task timed out",
+    task.status == "cancelled" => "Task stopped",
+    task.status == "interrupted" => "Task interrupted",
+    _ => "Task ended",
+  }
+}
+
+// How a task_result row ends: the duration, and for a failure how it ended,
+// who stopped a stopped task, and why an interrupted one ended.
+fn result_facts(task: Task, now: time::Time) Str {
+  let ran = format_duration(task.duration(now))
+  match {
+    task.status == "completed" and task.signal != "" => "{task.signal} · {ran}",
+    task.failed() and task.has_exit_code => "exit {task.exit_code} · {ran}",
+    task.status == "cancelled" and task.cancelled_by == "user" => "by you · {ran}",
+    task.status == "interrupted" => "server restart",
+    _ => ran,
+  }
+}
+
+// The one line a result row copies, such as `lint exited 1 after 38s`.
+fn summary(task: Task, now: time::Time) Str {
+  let ran = format_duration(task.duration(now))
+  match {
+    task.succeeded() => "{task.key} finished after {ran}",
+    task.status == "completed" and task.signal != "" => {
+      "{task.key} was killed by {task.signal} after {ran}"
+    },
+    task.status == "completed" and task.has_exit_code => {
+      "{task.key} exited {task.exit_code} after {ran}"
+    },
+    task.status == "timed_out" => "{task.key} timed out after {ran}",
+    task.status == "cancelled" and task.cancelled_by == "user" => {
+      "{task.key} was stopped by you after {ran}"
+    },
+    task.status == "cancelled" => "{task.key} was stopped after {ran}",
+    task.status == "interrupted" => "{task.key} was interrupted after {ran}",
+    _ => "{task.key} ended after {ran}",
+  }
+}
+
+// How a task's state is drawn in rows and tabs: none for a success.
+enum Mark {
+  running,
+  succeeded,
+  failed,
+  timed_out,
+  stopped,
+}
+
+fn mark(task: Task) Mark {
+  match {
+    task.running() => Mark::running,
+    task.succeeded() => Mark::succeeded,
+    task.status == "timed_out" => Mark::timed_out,
+    task.stopped() => Mark::stopped,
+    _ => Mark::failed,
+  }
+}
+
+// A task tab's marker: shown while the task runs and after it ends short,
+// and absent once it succeeds.
+fn tab_status(task: Task) status::Status? {
+  match mark(task) {
+    Mark::running => Maybe::new(status::Status::working),
+    Mark::failed => Maybe::new(status::Status::failed),
+    Mark::timed_out => Maybe::new(status::Status::timed_out),
+    Mark::stopped => Maybe::new(status::Status::stopped),
+    Mark::succeeded => Maybe::new<status::Status>(),
+  }
+}
+
+// tasks with task in place of the one with its ID. A settled task is never
+// replaced by a running one: an event or snapshot can lag one already seen.
+fn upsert(tasks: [Str: Task], task: Task) [Str: Task] {
+  mut copy = tasks
+  let kept = &mut copy
+  let settled = match tasks.get(task.id) {
+    known => (not known.running()) and task.running(),
+    _ => false,
+  }
+  if not settled {
+    kept.set(task.id, task)
+  }
+  kept.*
+}
+
+// The most recently started of tasks under key, if any.
+fn latest(tasks: [Str: Task], key: Str) Task? {
+  mut found = Maybe::new<Task>()
+  for _, task in tasks {
+    if task.key == key {
+      found = match found {
+        known => {
+          let order = strings::Compare(task.started_at, known.started_at)
+          match order > 0 or order == 0 and strings::Compare(task.id, known.id) > 0 {
+            true => Maybe::new(task),
+            false => Maybe::new(known),
+          }
+        },
+        _ => Maybe::new(task),
+      }
+    }
+  }
+  found
+}
+
+// The task ID a background bash call's result details name, or empty.
+fn started_by(details: Str) Str {
+  let started = &mut StartDetails{taskId: "", key: ""}
+  match details != "" and json::Unmarshal(details.bytes(), started).is_ok() {
+    true => started.taskId,
+    false => "",
+  }
+}
+
+private struct StartDetails {
+  taskId: Str,
+  key: Str,
+}
+
+// The key a bash call's arguments start a background task under, or empty
+// for a foreground command.
+fn background_key(arguments: Str) Str {
+  strings::TrimSpace(background_arguments(arguments).background)
+}
+
+// The command a bash call's arguments run, or empty.
+fn call_command(arguments: Str) Str {
+  background_arguments(arguments).command
+}
+
+private fn background_arguments(arguments: Str) BackgroundArguments {
+  let parsed = &mut BackgroundArguments{command: "", background: ""}
+  match arguments != "" and json::Unmarshal(arguments.bytes(), parsed).is_ok() {
+    true => parsed.*,
+    false => BackgroundArguments{command: "", background: ""},
+  }
+}
+
+// Reads a task listing page by page from its first. read is asked for the
+// page at a cursor, and take gets each read's result. Reading stops after a
+// failure, at a page without a next cursor, or at a cursor the listing gave
+// before.
+fn read_pages(
+  read: fn(Str) protocol::BackgroundTaskPage!Error,
+  take: fn(protocol::BackgroundTaskPage!Error),
+) {
+  let seen = &mut Map::new<Bool>()
+  mut cursor = ""
+  mut reading = true
+  while reading {
+    let result = read(cursor)
+    match result {
+      ok(page) => {
+        cursor = page.NextCursor
+        reading = cursor != "" and not seen.has(cursor)
+        seen.set(cursor, true)
+      },
+      err(_) => { reading = false },
+    }
+    take(result)
+  }
+}
+
+private struct BackgroundArguments {
+  command: Str,
+  background: Str,
+}
+
+private fn sample(status: Str) Task {
+  Task{
+    id: "task_1",
+    key: "tests",
+    command: "go test ./...",
+    status: status,
+    exit_code: 0,
+    has_exit_code: false,
+    signal: "",
+    cancelled_by: "",
+    started_at: "2026-11-01T12:00:00Z",
+    completed_at: match status == running_status {
+      true => "",
+      false => "2026-11-01T12:04:12Z",
+    },
+    log_path: "/home/tasks/task_1.log",
+  }
+}
+
+test fn durations_read_as_the_server_writes_them() Void!Str {
+  try testing::assert(format_duration(38 * time::Second) == "38s", format_duration(38 * time::Second))
+  try testing::assert(format_duration(252 * time::Second) == "4m12s", format_duration(252 * time::Second))
+  try testing::assert(
+    format_duration(7500 * time::Second) == "2h05m",
+    format_duration(7500 * time::Second),
+  )
+  try testing::assert(clock(84 * time::Second) == "1:24", clock(84 * time::Second))
+  testing::assert(clock(3725 * time::Second) == "1:02:05", clock(3725 * time::Second))
+}
+
+test fn a_settled_task_says_how_it_ended() Void!Str {
+  let now = time::Now()
+  mut succeeded = sample("completed")
+  succeeded.has_exit_code = true
+  try testing::assert(call_facts(succeeded, now) == "4m12s", call_facts(succeeded, now))
+  try testing::assert(result_title(succeeded) == "Task finished", result_title(succeeded))
+  mut failed = succeeded
+  failed.exit_code = 1
+  try testing::assert(call_facts(failed, now) == "exit 1 · 4m12s", call_facts(failed, now))
+  try testing::assert(result_title(failed) == "Task failed", result_title(failed))
+  try testing::assert(summary(failed, now) == "tests exited 1 after 4m12s", summary(failed, now))
+  let timed_out = sample("timed_out")
+  try testing::assert(call_facts(timed_out, now) == "timed out · 4m12s", call_facts(timed_out, now))
+  try testing::assert(mark(timed_out) == Mark::timed_out, "a timeout has its own mark")
+  mut stopped = sample("cancelled")
+  stopped.cancelled_by = "user"
+  try testing::assert(result_facts(stopped, now) == "by you · 4m12s", result_facts(stopped, now))
+  try testing::assert(call_facts(stopped, now) == "stopped · 4m12s", call_facts(stopped, now))
+  let interrupted = sample("interrupted")
+  try testing::assert(result_facts(interrupted, now) == "server restart", result_facts(interrupted, now))
+  testing::assert(tab_status(succeeded).is_none(), "a finished tab drops its marker")
+}
+
+test fn a_settled_task_is_never_replaced_by_a_lagging_running_one() Void!Str {
+  let settled = sample("completed")
+  let kept = upsert(upsert([:], settled), sample(running_status))
+  testing::assert(
+    kept.get("task_1").expect("the task").status == "completed",
+    "the settled state stays",
+  )
+}
+
+test fn a_background_call_names_its_key_and_task() Void!Str {
+  try testing::assert(
+    background_key("{{\"command\":\"go test\",\"background\":\"tests\"}}") == "tests",
+    "the key",
+  )
+  try testing::assert(background_key("{{\"command\":\"ls\"}}") == "", "a foreground command has none")
+  try testing::assert(
+    call_command("{{\"command\":\"go test\",\"background\":\"tests\"}}") == "go test",
+    "the command",
+  )
+  testing::assert(
+    started_by("{{\"taskId\":\"task_1\",\"key\":\"tests\",\"logPath\":\"/x\"}}") == "task_1",
+    "the task",
+  )
+}
+
+// What a paged read asked for and was given.
+private struct PageReads {
+  asked: [Str],
+  taken: [Str],
+}
+
+private fn take_into(reads: &mut PageReads) fn(protocol::BackgroundTaskPage!Error) {
+  fn(result: protocol::BackgroundTaskPage!Error) {
+    let taken = match result {
+      ok(page) => "page then {page.NextCursor}",
+      err(failure) => failure.error(),
+    }
+    let _ = reads.taken.push(taken)
+  }
+}
+
+test fn a_listing_is_read_to_its_last_page() Void!Str {
+  let reads = &mut PageReads{asked: [], taken: []}
+  read_pages(
+    fn(cursor: Str) protocol::BackgroundTaskPage!Error {
+      reads.asked.push(cursor)
+      let next = match cursor {
+        "" => "2",
+        "2" => "3",
+        _ => "",
+      }
+      Result::ok(protocol::BackgroundTaskPage{NextCursor: next})
+    },
+    take_into(reads),
+  )
+  let asked = strings::Join(&mut reads.asked, ",")
+  try testing::assert(asked == ",2,3", "cursors asked: {asked}")
+  let taken = strings::Join(&mut reads.taken, ",")
+  testing::assert(taken == "page then 2,page then 3,page then ", "pages taken: {taken}")
+}
+
+test fn a_listing_stops_at_a_cursor_it_gave_before() Void!Str {
+  let reads = &mut PageReads{asked: [], taken: []}
+  read_pages(
+    fn(cursor: Str) protocol::BackgroundTaskPage!Error {
+      reads.asked.push(cursor)
+      let next = match cursor {
+        "a" => "b",
+        _ => "a",
+      }
+      Result::ok(protocol::BackgroundTaskPage{NextCursor: next})
+    },
+    take_into(reads),
+  )
+  let asked = strings::Join(&mut reads.asked, ",")
+  testing::assert(asked == ",a,b", "cursors asked: {asked}")
+}
+
+test fn a_listing_stops_at_a_failure() Void!Str {
+  let reads = &mut PageReads{asked: [], taken: []}
+  read_pages(
+    fn(cursor: Str) protocol::BackgroundTaskPage!Error {
+      reads.asked.push(cursor)
+      Result::err(Error::new("offline"))
+    },
+    take_into(reads),
+  )
+  try testing::assert(reads.asked.size() == 1, "one read, of the first page")
+  let taken = strings::Join(&mut reads.taken, ",")
+  testing::assert(taken == "offline", "results taken: {taken}")
+}

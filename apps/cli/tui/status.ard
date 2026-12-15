@@ -12,12 +12,14 @@ enum Status {
   // Live and ready, such as a connected server.
   // At rest: finished, or available but not started.
   // Aborted, interrupted, or cancelled.
+  // Stopped when its time ran out.
   working,
   waiting,
   active,
   idle,
   failed,
   stopped,
+  timed_out,
 }
 
 // glyph is a settled status's one-cell glyph. Working is animated by `icon`;
@@ -30,6 +32,7 @@ fn glyph(status: Status) Str {
     Status::idle => "○",
     Status::failed => "✗",
     Status::stopped => "⊘",
+    Status::timed_out => "⧖",
   }
 }
 
@@ -42,6 +45,7 @@ fn color(colors: theme::Theme, status: Status) ui::Color {
     Status::idle => colors.muted,
     Status::failed => colors.danger_text,
     Status::stopped => colors.warning_text,
+    Status::timed_out => colors.danger_text,
   }
 }
 

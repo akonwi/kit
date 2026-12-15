@@ -340,6 +340,7 @@ struct PaletteChoices: View {
         case .review: "Working-tree changes"
         case .scratchpad: "Shared working notes"
         case .agent: "Subagent conversation"
+        case .task: "Background task log"
         case .file(let path): path
         case .hostFile(let path): path + " · Server"
         case .localFile(let path): path + " · This Mac"

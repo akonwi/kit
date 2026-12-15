@@ -3,20 +3,25 @@ import SwiftUI
 
 /// The slim row under a session's header: the branch, its pull request,
 /// which opens on GitHub, and the pull request's checks, which open the
-/// checks sheet. It shows only in a repository.
+/// checks sheet; then, while background tasks run, how many, which opens
+/// the Tasks sheet. It shows in a repository, or while tasks run.
 struct RepositoryStrip: View {
-    let status: RepositoryStatus
+    let status: RepositoryStatus?
+    var runningTasks = 0
+    var openTasks: () -> Void = {}
     let openChecks: () -> Void
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         HStack(spacing: 6) {
-            chip(Image("git-branch"), status.branch, color: Theme.muted)
-                .truncationMode(.middle)
-                .layoutPriority(-1)
-                .accessibilityLabel(branchLabel)
-                .accessibilityIdentifier("repository-branch")
-            if let pull = status.pullRequest {
+            if let status {
+                chip(Image("git-branch"), status.branch, color: Theme.muted)
+                    .truncationMode(.middle)
+                    .layoutPriority(-1)
+                    .accessibilityLabel(branchLabel(status))
+                    .accessibilityIdentifier("repository-branch")
+            }
+            if let pull = status?.pullRequest {
                 Button { openURL(pull.url) } label: {
                     chip(Image("git-pull-request"), "#\(pull.number)", color: Theme.text)
                 }
@@ -36,6 +41,9 @@ struct RepositoryStrip: View {
                     .accessibilityIdentifier("repository-checks")
                 }
             }
+            if runningTasks > 0 {
+                RunningTasksChip(count: runningTasks, open: openTasks)
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
@@ -45,7 +53,7 @@ struct RepositoryStrip: View {
         .accessibilityIdentifier("repository-strip")
     }
 
-    private var branchLabel: String {
+    private func branchLabel(_ status: RepositoryStatus) -> String {
         let name = status.branch.hasSuffix("*") ? String(status.branch.dropLast()) : status.branch
         return "Branch \(name)" + (status.branch.hasSuffix("*") ? ", uncommitted changes" : "")
     }

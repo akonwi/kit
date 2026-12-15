@@ -171,6 +171,18 @@ type BashCompletedEvent struct {
 	BashExecution *BashExecution `json:"bashExecution"`
 }
 
+// TaskStartedEvent carries a background task a session's model started
+// (ADR 0091). The task is running and carries no output.
+type TaskStartedEvent struct {
+	Task *BackgroundTask `json:"task"`
+}
+
+// TaskCompletedEvent carries a background task in its terminal state. Its
+// output is in its log, not in the event.
+type TaskCompletedEvent struct {
+	Task *BackgroundTask `json:"task"`
+}
+
 // UnrecognizedSessionEvent stands for an event of a kind this protocol doesn't
 // declare. The session event union is open (ADR 0072): a client decodes such
 // an event's common members, advances its cursor past it, and otherwise
@@ -355,6 +367,12 @@ func (BashStartedEvent) sessionEventKind() SessionEventKind {
 func (BashCompletedEvent) sessionEventKind() SessionEventKind {
 	return SessionEventBashCompleted
 }
+func (TaskStartedEvent) sessionEventKind() SessionEventKind {
+	return SessionEventTaskStarted
+}
+func (TaskCompletedEvent) sessionEventKind() SessionEventKind {
+	return SessionEventTaskCompleted
+}
 func (URLOpenRequestedEvent) sessionEventKind() SessionEventKind {
 	return SessionEventURLOpenRequested
 }
@@ -369,6 +387,7 @@ func sessionEventVariants() []UnionVariant {
 	return []UnionVariant{
 		{Kind: string(SessionEventTurnStarted), Payload: TurnStartedEvent{}}, {Kind: string(SessionEventUserMessageAdded), Payload: UserMessageAddedEvent{}}, {Kind: string(SessionEventPluginMessageAdded), Payload: PluginMessageAddedEvent{}}, {Kind: string(SessionEventAssistantStarted), Payload: AssistantStartedEvent{}}, {Kind: string(SessionEventAssistantTextDelta), Payload: AssistantTextDeltaEvent{}}, {Kind: string(SessionEventThinkingDelta), Payload: ThinkingDeltaEvent{}}, {Kind: string(SessionEventAssistantCompleted), Payload: AssistantCompletedEvent{}}, {Kind: string(SessionEventToolPlanned), Payload: ToolPlannedEvent{}}, {Kind: string(SessionEventToolStarted), Payload: ToolStartedEvent{}}, {Kind: string(SessionEventToolOutputDelta), Payload: ToolOutputDeltaEvent{}}, {Kind: string(SessionEventToolCompleted), Payload: ToolCompletedEvent{}}, {Kind: string(SessionEventCompactionStarted), Payload: CompactionStartedEvent{}}, {Kind: string(SessionEventCompactionCompleted), Payload: CompactionCompletedEvent{}}, {Kind: string(SessionEventProviderRetryScheduled), Payload: ProviderRetryScheduledEvent{}}, {Kind: string(SessionEventProviderRetryStarted), Payload: ProviderRetryStartedEvent{}}, {Kind: string(SessionEventContextChanged), Payload: ContextChangedEvent{}}, {Kind: string(SessionEventUsageChanged), Payload: UsageChangedEvent{}}, {Kind: string(SessionEventTurnCompleted), Payload: TurnCompletedEvent{}}, {Kind: string(SessionEventSessionNameChanged), Payload: SessionNameChangedEvent{}}, {Kind: string(SessionEventSessionCWDChanged), Payload: SessionCWDChangedEvent{}}, {Kind: string(SessionEventSubagentChanged), Payload: SubagentChangedEvent{}}, {Kind: string(SessionEventInteractionRequested), Payload: InteractionRequestedEvent{}}, {Kind: string(SessionEventInteractionResolved), Payload: InteractionResolvedEvent{}}, {Kind: string(SessionEventAnnotationCreated), Payload: AnnotationCreatedEvent{}}, {Kind: string(SessionEventAnnotationUpdated), Payload: AnnotationUpdatedEvent{}}, {Kind: string(SessionEventAnnotationDeleted), Payload: AnnotationDeletedEvent{}}, {Kind: string(SessionEventAnnotationSubmitted), Payload: AnnotationSubmittedEvent{}}, {Kind: string(SessionEventScratchpadChanged), Payload: ScratchpadChangedEvent{}}, {Kind: string(SessionEventBoundaryCreated), Payload: BoundaryCreatedEvent{}}, {Kind: string(SessionEventURLOpenRequested), Payload: URLOpenRequestedEvent{}}, {Kind: string(SessionEventClientPluginCallRequested), Payload: ClientPluginCallRequestedEvent{}}, {Kind: string(SessionEventClientPluginCallResolved), Payload: ClientPluginCallResolvedEvent{}}, {Kind: string(SessionEventSessionConfigurationChanged), Payload: SessionConfigurationChangedEvent{}}, {Kind: string(SessionEventFollowUpsChanged), Payload: FollowUpsChangedEvent{}},
 		{Kind: string(SessionEventBashStarted), Payload: BashStartedEvent{}}, {Kind: string(SessionEventBashCompleted), Payload: BashCompletedEvent{}},
+		{Kind: string(SessionEventTaskStarted), Payload: TaskStartedEvent{}}, {Kind: string(SessionEventTaskCompleted), Payload: TaskCompletedEvent{}},
 	}
 }
 

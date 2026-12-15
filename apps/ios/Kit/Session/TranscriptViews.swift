@@ -14,6 +14,7 @@ struct TranscriptRow: View {
     /// Whether a message draws anything, so it takes a row.
     static func draws(_ message: TranscriptMessage) -> Bool {
         message.bash != nil || message.marker != nil || message.inbox != nil || message.peer != nil || message.agentMessage != nil
+            || message.task != nil
             || message.role == "tools"
             || message.role == "user" || message.plugin != nil
             || !message.text.isEmpty || !(message.attachments ?? []).isEmpty
@@ -34,6 +35,8 @@ struct TranscriptRow: View {
         } else if let sent = message.agentMessage {
             PeerMessageRow(message: sent)
                 .modifier(MessageMenu(text: sent.text))
+        } else if let task = message.task {
+            TaskResultRow(id: message.id, task: task)
         } else if message.role == "tools" {
             VStack(alignment: .leading, spacing: 12) {
                 ToolBatch(tools: message.tools, live: live)
@@ -129,6 +132,7 @@ private struct UserMessage: View {
 struct ToolBatch: View {
     @Environment(\.agentLinks) private var agentLinks
     @Environment(\.sessionLinks) private var sessionLinks
+    @Environment(\.taskLinks) private var taskLinks
     let tools: [ToolActivity]
     let live: Bool
     @State private var expanded: Bool?
@@ -137,10 +141,29 @@ struct ToolBatch: View {
     var body: some View {
         let presentations = tools.map { ToolPresentation($0) }
         let calls = Dictionary(zip(tools.map(\.id), zip(tools, presentations)), uniquingKeysWith: { first, _ in first })
+        // A background bash call's row follows the task it started (ADR 0091).
+        let started = Dictionary(tools.compactMap { tool -> (String, BackgroundTaskRecord?)? in
+            guard taskLinks != nil, BackgroundTaskRecord.key(bashArguments: tool.arguments) != nil else { return nil }
+            return (tool.id, taskLinks?.task(BackgroundTaskRecord.startedID(details: tool.details)))
+        }, uniquingKeysWith: { first, _ in first })
+        let rows = zip(tools, presentations).map { tool, presentation -> ToolCallRowModel in
+            if started.keys.contains(tool.id), let row = ToolCallRowModel.startTask(tool, task: started[tool.id] ?? nil) { return row }
+            return ToolCallRowModel(tool, presentation: presentation, chipFallback: link(for: presentation)?.chip)
+        }
+        let links = taskLinks
         ToolCallBatch(
-            rows: zip(tools, presentations).map { ToolCallRowModel($0, presentation: $1, chipFallback: link(for: $1)?.chip) },
+            rows: rows,
             expanded: $expanded, selected: $open, live: live,
-            link: { row in calls[row.id].flatMap { link(for: $0.1)?.link } }
+            link: { row in
+                if let task = started[row.id] ?? nil, row.title == "Start task", let links {
+                    return ToolCallChipLink(label: "Open \(task.key)’s log", identifier: "open-task-\(task.key)") { links.open(task) }
+                }
+                return calls[row.id].flatMap { link(for: $0.1)?.link }
+            },
+            stop: { row in
+                guard let task = started[row.id] ?? nil, task.running, let links else { return nil }
+                return ToolCallChipLink(label: "Stop \(task.key)", identifier: "stop-task-\(task.key)") { links.stop(task) }
+            }
         ) { row in
             if let call = calls[row.id] {
                 ToolDetail(tool: call.0, presentation: call.1)

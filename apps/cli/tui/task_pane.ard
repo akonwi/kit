@@ -1,0 +1,525 @@
+use ard/async
+use ard/testing
+
+use go:api/contract as protocol
+use go:context
+use cooper/cui
+use cooper/keymap
+use cooper/ui
+use kit/cancellation
+use kit/tui/controls
+use kit/tui/layout
+use kit/tui/task_row
+use kit/tui/tasks
+use kit/tui/theme
+use go:regexp
+use go:strings
+use go:time
+
+// A background task's tab (ADR 0091): a header with the task's command, its
+// clock or how it ended, and Stop while it runs; then its log, which
+// follows the end until scrolled away from.
+//
+// The log is read from the server while the tab is shown: from near its
+// end when the tab opens, then onward from where the last read ended. A
+// task that settles is read to its end once more, and reading stops. A
+// failed read stops reading until the tab is shown again.
+
+// How often a shown, running task's log is read again once caught up.
+let poll_interval = 500
+
+// How much of a long log's end the tab starts from.
+let tail_bytes = 262144
+
+// The most lines the tab keeps; earlier ones are dropped.
+let max_lines = 4000
+
+struct Props {
+  themes: theme::Context,
+  task: tasks::Task,
+  shown: Bool,
+  // Reads a task's log from an offset. Its calls block.
+  read: fn(Str, Int64) protocol::BackgroundTaskLog!Error,
+  // Asks the server to stop the task; stopping is true until it settles.
+  stop: fn(),
+  stopping: Bool,
+}
+
+struct Pane {
+  props: &mut Props,
+  context: cui::Context?,
+  // The task whose log is shown.
+  task_id: Str,
+  lines: [Str],
+  // The log's last line while it has no newline yet, as raw bytes.
+  partial: Str,
+  // Where the next read starts.
+  offset: Int64,
+  // Whether earlier output is not shown.
+  clipped: Bool,
+  // Whether the next line read is cut by where the log was opened.
+  skip_line: Bool,
+  // Whether the log has been read to its end after the task settled.
+  complete: Bool,
+  failure: Str,
+  reading: cancellation::Cancellation?,
+  // Advances when reading stops or the task changes, so reads begun
+  // before then are dropped.
+  epoch: Int,
+}
+
+fn view(props: Props) cui::View {
+  cui::child(new, props, key: "task-pane:{props.task.key}")
+}
+
+private fn new(props: &mut Props) &mut Pane {
+  &mut Pane{
+    props: props,
+    context: Maybe::new<cui::Context>(),
+    task_id: props.task.id,
+    lines: [],
+    partial: "",
+    offset: Int64::from(0),
+    clipped: false,
+    skip_line: false,
+    complete: false,
+    failure: "",
+    reading: Maybe::new<cancellation::Cancellation>(),
+    epoch: 0,
+  }
+}
+
+impl cui::Lifecycle for Pane {
+  fn mut mounted(context: cui::Context) {
+    self.context = Maybe::new(context)
+    self.sync()
+  }
+
+  fn mut unmounting(context: cui::Context) {
+    self.stop_reading()
+    self.context = Maybe::new<cui::Context>()
+  }
+}
+
+impl Pane {
+  // Acts on prop changes: another run of the key starts the log over, and
+  // the log is read only while the tab shows, output can remain, and no
+  // read has failed since the tab was shown.
+  private fn mut sync() {
+    if self.context.is_some() {
+      if self.props.task.id != self.task_id {
+        self.stop_reading()
+        self.task_id = self.props.task.id
+        self.lines = []
+        self.partial = ""
+        self.offset = Int64::from(0)
+        self.clipped = false
+        self.skip_line = false
+        self.complete = false
+        self.failure = ""
+      }
+      if not self.props.shown {
+        self.failure = ""
+      }
+      match self.props.shown and self.failure == "" and (not self.complete) {
+        true => self.start_reading(),
+        false => self.stop_reading(),
+      }
+    }
+  }
+
+  private fn mut start_reading() {
+    if self.reading.is_none() {
+      match self.context {
+        context => {
+          let attempt = cancellation::with_cancel(context::Background())
+          self.reading = Maybe::new(attempt)
+          self.epoch =+ 1
+          let epoch = self.epoch
+          let dispatch = context.dispatch
+          let read = self.props.read
+          let id = self.task_id
+          let first = self.offset == Int64::from(0) and self.lines.size() == 0 and self.partial == ""
+          let from = self.offset
+          async::start(fn() {
+            mut offset = from
+            mut running = true
+            mut opening = first
+            while running {
+              match read(id, offset) {
+                ok(chunk) => {
+                  // A long log opens near its end, from the first whole line.
+                  if opening and chunk.Size > Int64::from(tail_bytes) and chunk.NextOffset < chunk.Size - Int64::from(tail_bytes) {
+                    opening = false
+                    offset = chunk.Size - Int64::from(tail_bytes)
+                    let start = offset
+                    running = dispatch(fn() {
+                      if epoch == self.epoch {
+                        self.clip(start)
+                      }
+                    }).is_ok()
+                  } else {
+                    opening = false
+                    offset = chunk.NextOffset
+                    let data = Str::from(chunk.Data)
+                    let caught_up = chunk.NextOffset >= chunk.Size
+                    let settled = chunk.Settled and caught_up
+                    running = dispatch(fn() {
+                      if epoch == self.epoch {
+                        self.append(data, chunk.NextOffset, settled)
+                      }
+                    }).is_ok()
+                    if settled {
+                      running = false
+                    } else if caught_up and running {
+                      running = cancellation::wait(attempt.context, poll_interval)
+                    }
+                  }
+                },
+                err(failure) => {
+                  let reason = failure.error()
+                  let _ = dispatch(fn() {
+                    if epoch == self.epoch {
+                      self.failure = reason
+                      self.stop_reading()
+                    }
+                  })
+                  running = false
+                },
+              }
+              running = running and not cancellation::done(attempt.context)
+            }
+          })
+        },
+        _ => (),
+      }
+    }
+  }
+
+  private fn mut stop_reading() {
+    match self.reading {
+      attempt => {
+        attempt.cancel()
+        self.epoch =+ 1
+      },
+      _ => (),
+    }
+    self.reading = Maybe::new<cancellation::Cancellation>()
+  }
+
+  // Starts the log over from offset, which the first read skipped to, from
+  // the line after the one it cuts.
+  private fn mut clip(offset: Int64) {
+    self.clipped = true
+    self.offset = offset
+    self.lines = []
+    self.partial = ""
+    self.skip_line = true
+  }
+
+  // Adds a chunk read from the log.
+  private fn mut append(data: Str, next: Int64, settled: Bool) {
+    self.offset = next
+    self.failure = ""
+    let added = split(self.partial, data, settled)
+    mut lines = self.lines
+    let kept = &mut lines
+    for line in added.lines {
+      if self.skip_line {
+        self.skip_line = false
+      } else {
+        kept.push(line)
+      }
+    }
+    self.partial = added.partial
+    if kept.size() > max_lines {
+      self.clipped = true
+      let recent = &mut List::new<Str>()
+      let first = kept.size() - max_lines
+      for line, index in kept.* {
+        if index >= first {
+          recent.push(line)
+        }
+      }
+      self.lines = recent.*
+    } else {
+      self.lines = kept.*
+    }
+    if settled {
+      self.complete = true
+      self.stop_reading()
+    }
+  }
+}
+
+// The whole lines of partial followed by data, and what follows the last
+// newline. Once the log is complete its last line is whole too.
+struct Split {
+  lines: [Str],
+  partial: Str,
+}
+
+fn split(partial: Str, data: Str, complete: Bool) Split {
+  let joined = "{partial}{data}"
+  let pieces = strings::Split(joined, "\n")
+  let lines = &mut List::new<Str>()
+  let last = pieces.size() - 1
+  for piece, index in pieces {
+    if index < last {
+      lines.push(printable(piece))
+    }
+  }
+  let rest = pieces.at(last).or("")
+  match complete and rest != "" {
+    true => {
+      lines.push(printable(rest))
+      Split{lines: lines.*, partial: ""}
+    },
+    false => Split{lines: lines.*, partial: rest},
+  }
+}
+
+let escapes = regexp::MustCompile(
+  "\\x1b(\\[[0-?]*[ -/]*[@-~]|\\][^\\x07\\x1b]*(\\x07|\\x1b\\\\)|[@-Z\\\\-_])",
+)
+
+// A log line as a terminal would leave it: escape sequences dropped, what a
+// carriage return wrote over gone, tabs expanded, and invalid UTF-8 replaced.
+fn printable(line: Str) Str {
+  let valid = strings::ToValidUTF8(line, "�")
+  let plain = escapes.ReplaceAllString(valid, "")
+  let trimmed = strings::TrimSuffix(plain, "\r")
+  let overwritten = strings::LastIndex(trimmed, "\r")
+  let shown = match overwritten < 0 {
+    true => trimmed,
+    false => trimmed.slice(overwritten + 1, trimmed.size()).or(trimmed),
+  }
+  strings::ReplaceAll(shown, "\t", "    ")
+}
+
+impl Pane {
+  private fn mut header() cui::View {
+    let colors = self.props.themes.current()
+    let task = self.props.task
+    let children = &mut List::new<cui::View>()
+    children.push(
+      cui::text(
+        task.command,
+        styles: ui::style(flex_grow: 1.0, flex_shrink: 1.0, min_width: ui::cells(0)),
+        text_style: ui::text_style(foreground: colors.foreground),
+        wrap: ui::TextWrap::none,
+        overflow: ui::TextOverflow::ellipsis,
+        selectable: true,
+        selection_style: theme::selection_style(colors),
+      ),
+    )
+    match task.running() {
+      true => {
+        children.push(
+          task_row::clock(
+            task.started_unix_ms(),
+            ui::style(
+              flex_shrink: 0.0,
+              margin: ui::Edges{
+                top: ui::cells(0),
+                right: ui::cells(1),
+                bottom: ui::cells(0),
+                left: ui::cells(1),
+              },
+            ),
+            ui::text_style(foreground: colors.muted),
+          ),
+        )
+        let stop = self.props.stop
+        children.push(
+          controls::button(
+            self.props.themes,
+            match self.props.stopping {
+              true => "Stopping…",
+              false => "Stop",
+            },
+            keymap::simple_command("task.stop", "Stop task", fn() Bool {
+              stop()
+              true
+            }),
+            variant: controls::ButtonVariant::ghost,
+            compact: true,
+            focusable: false,
+          ),
+        )
+      },
+      false => {
+        let mark = tasks::mark(task)
+        children.push(
+          cui::text(
+            " {tasks::call_facts(task, time::Now())}",
+            styles: ui::style(flex_shrink: 0.0),
+            text_style: ui::text_style(foreground: task_row::facts_color(colors, mark)),
+            wrap: ui::TextWrap::none,
+          ),
+        )
+      },
+    }
+    cui::box(
+      children.*,
+      styles: ui::style(
+        height: ui::cells(1),
+        flex_direction: ui::FlexDirection::row,
+        flex_shrink: 0.0,
+        padding: ui::Edges{
+          top: ui::cells(0),
+          right: ui::cells(1),
+          bottom: ui::cells(0),
+          left: ui::cells(1),
+        },
+      ),
+    )
+  }
+
+  private fn log_view() cui::View {
+    let colors = self.props.themes.current()
+    let rows = &mut List::new<LogLine>()
+    if self.clipped {
+      rows.push(
+        LogLine{
+          key: "clipped",
+          text: "Earlier output isn't shown.",
+          note: true,
+        },
+      )
+    }
+    for line, index in self.lines {
+      rows.push(
+        LogLine{
+          key: "{index}",
+          text: line,
+          note: false,
+        },
+      )
+    }
+    if self.partial != "" {
+      rows.push(
+        LogLine{
+          key: "partial",
+          text: printable(self.partial),
+          note: false,
+        },
+      )
+    }
+    if self.failure != "" {
+      rows.push(
+        LogLine{
+          key: "failure",
+          text: "Couldn't read the log: {self.failure}",
+          note: true,
+        },
+      )
+    } else if rows.size() == 0 and self.complete {
+      rows.push(
+        LogLine{
+          key: "empty",
+          text: "No output.",
+          note: true,
+        },
+      )
+    }
+    cui::virtual_list(
+      rows.*,
+      item_key: fn(line: LogLine) Str {
+        line.key
+      },
+      render_item: fn(line: LogLine) cui::View {
+        cui::text(
+          match line.text == "" {
+            true => " ",
+            false => line.text,
+          },
+          styles: ui::style(flex_shrink: 0.0),
+          text_style: ui::text_style(
+            foreground: match line.note {
+              true => colors.muted,
+              false => colors.foreground,
+            },
+          ),
+          wrap: ui::TextWrap::none,
+          overflow: ui::TextOverflow::clip,
+          selectable: true,
+          selection_style: theme::selection_style(colors),
+        )
+      },
+      estimated_height: 1,
+      overscan: 20,
+      row_height: 1,
+      key: "log",
+      sticky_scroll: cui::ScrollEdge::end,
+      styles: ui::style(
+        flex_grow: 1.0,
+        flex_basis: ui::cells(0),
+        padding: ui::Edges{
+          top: ui::cells(0),
+          right: ui::cells(1),
+          bottom: ui::cells(0),
+          left: ui::cells(1),
+        },
+      ),
+    )
+  }
+}
+
+private struct LogLine {
+  key: Str,
+  text: Str,
+  // Whether the row is the tab's own note rather than output.
+  note: Bool,
+}
+
+impl cui::Component for Pane {
+  fn mut render() cui::View {
+    self.sync()
+    let colors = self.props.themes.current()
+    cui::box(
+      [
+        self.header(),
+        layout::divider(colors.border),
+        cui::box(
+          [self.log_view()],
+          styles: ui::style(
+            flex_grow: 1.0,
+            flex_basis: ui::cells(0),
+            flex_direction: ui::FlexDirection::column,
+            overflow: ui::Overflow::hidden,
+          ),
+        ),
+      ],
+      styles: ui::style(
+        flex_grow: 1.0,
+        flex_basis: ui::cells(0),
+        flex_direction: ui::FlexDirection::column,
+      ),
+    )
+  }
+}
+
+test fn a_chunk_splits_into_whole_lines() Void!Str {
+  let first = split("", "ok  a\nok  b\n=== RUN", false)
+  try testing::assert(strings::Join(first.lines, "|") == "ok  a|ok  b", "the whole lines")
+  try testing::assert(first.partial == "=== RUN", "the unfinished line waits")
+  let second = split(first.partial, "  Test\n", false)
+  try testing::assert(
+    strings::Join(second.lines, "|") == "=== RUN  Test",
+    "the line completes across reads",
+  )
+  let done = split("tail", "", true)
+  testing::assert(
+    strings::Join(done.lines, "|") == "tail" and done.partial == "",
+    "a complete log ends its last line",
+  )
+}
+
+test fn a_line_shows_what_a_terminal_would() Void!Str {
+  try testing::assert(
+    printable("\x1b[32mok\x1b[0m\tpkg") == "ok    pkg",
+    "colors are dropped and tabs expanded",
+  )
+  testing::assert(printable("10%\r50%\r100%\r") == "100%", "a carriage return writes over the line")
+}

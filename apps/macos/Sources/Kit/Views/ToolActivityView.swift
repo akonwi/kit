@@ -21,6 +21,51 @@ extension EnvironmentValues {
     }
 }
 
+/// The shown session's background tasks (ADR 0091), and what their rows
+/// do: open a key's Log tab, and stop a running task.
+struct TranscriptTaskContext {
+    var tasks: [BackgroundTaskRecord] = []
+    var open: @MainActor (String) -> Void = { _ in }
+    var stop: @MainActor (BackgroundTaskRecord) -> Void = { _ in }
+
+    func task(_ id: String?) -> BackgroundTaskRecord? {
+        guard let id else { return nil }
+        return tasks.first { $0.id == id }
+    }
+}
+private struct TranscriptTaskContextKey: EnvironmentKey {
+    static let defaultValue = TranscriptTaskContext()
+}
+extension EnvironmentValues {
+    var transcriptTaskContext: TranscriptTaskContext {
+        get { self[TranscriptTaskContextKey.self] }
+        set { self[TranscriptTaskContextKey.self] = newValue }
+    }
+}
+
+/// A background task's outcome: one row shaped like a tool call, standing
+/// alone between messages, whose key opens the task's Log tab.
+struct TaskResultRow: View {
+    @Environment(\.transcriptTaskContext) private var tasks
+    let id: String
+    let task: BackgroundTaskRecord
+    @State private var expanded: Bool?
+    @State private var selected: String?
+
+    var body: some View {
+        let key = task.key, open = tasks.open
+        ToolCallBatch(rows: [ToolCallRowModel(taskResult: task, id: id)], expanded: $expanded, selected: $selected,
+                      titleWidth: ToolActivityView.titleWidth([task.resultTitle]),
+                      link: { _ in ToolCallChipLink(label: "Open \(key)’s log", open: { open(key) }) }) { _ in EmptyView() }
+            .contextMenu {
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(task.summary(), forType: .string)
+                }
+            }
+    }
+}
+
 /// One batch of tool calls, drawn by the shared ``ToolCallBatch``. Rows
 /// share a title column as wide as the batch's longest title, within
 /// bounds, as in the terminal client. A chip opens its file, agent,
@@ -29,6 +74,7 @@ struct ToolActivityView: View {
     @Environment(\.transcriptToolContext) private var context
     @Environment(\.transcriptSessionLink) private var sessionLink
     @Environment(\.textCommentPane) private var pane
+    @Environment(\.transcriptTaskContext) private var taskContext
     let tools: [ToolActivity]
     let workspace: WorkspaceState
     @Bindable var state: ToolDrawerState
@@ -41,11 +87,30 @@ struct ToolActivityView: View {
     var body: some View {
         let presentations = tools.map { ToolPresentation($0, servers: context.servers) }
         let calls = Dictionary(zip(tools.map(\.id), zip(tools, presentations)), uniquingKeysWith: { first, _ in first })
+        // A background bash call's row follows the task it started.
+        let started = Dictionary(tools.compactMap { tool -> (String, BackgroundTaskRecord?)? in
+            guard BackgroundTaskRecord.key(bashArguments: tool.arguments) != nil else { return nil }
+            return (tool.id, taskContext.task(BackgroundTaskRecord.startedID(details: tool.details)))
+        }, uniquingKeysWith: { first, _ in first })
+        let rows = zip(tools, presentations).map { tool, presentation -> ToolCallRowModel in
+            if started.keys.contains(tool.id), let row = ToolCallRowModel.startTask(tool, task: started[tool.id] ?? nil) { return row }
+            return ToolCallRowModel(tool, presentation: presentation, chipFallback: sessionTitle(presentation))
+        }
+        let tasks = taskContext
         ToolCallBatch(
-            rows: zip(tools, presentations).map { ToolCallRowModel($0, presentation: $1, chipFallback: sessionTitle($1)) },
+            rows: rows,
             expanded: $state.expanded, selected: $state.selectedTool, live: inProgress,
-            titleWidth: Self.titleWidth(presentations.map(\.title)), onExpand: onExpand,
-            link: { row in calls[row.id].flatMap { link(for: $0.1, chip: row.chip?.text) } },
+            titleWidth: Self.titleWidth(rows.map(\.title)), onExpand: onExpand,
+            link: { row in
+                if started.keys.contains(row.id), row.title == "Start task", let key = row.chip?.text {
+                    return ToolCallChipLink(label: "Open \(key)’s log") { tasks.open(key) }
+                }
+                return calls[row.id].flatMap { link(for: $0.1, chip: row.chip?.text) }
+            },
+            stop: { row in
+                guard let task = started[row.id] ?? nil, task.running else { return nil }
+                return ToolCallChipLink(label: "Stop \(task.key)") { tasks.stop(task) }
+            },
             preface: { row in
                 if let thinking = calls[row.id]?.0.thinking, !thinking.isEmpty {
                     MarkdownView(source: thinking).padding(.leading, 34).padding(.vertical, 4)

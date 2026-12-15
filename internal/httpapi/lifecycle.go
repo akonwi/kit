@@ -65,7 +65,11 @@ var (
 	// RenameSession changes a session display name.
 	RenameSession = Operation[SessionPath, protocol.RenameSessionInput, protocol.SessionInfo]{ID: "renameSession", Tag: "sessions", Method: http.MethodPatch, Path: "/v1/sessions/{sessionID}", Success: http.StatusOK, Errors: lifecycleErrors(400, 413, 404, 409, 503, 500)}
 	// DeleteSession permanently removes a persisted session.
-	DeleteSession = Operation[SessionPath, NoBody, NoBody]{ID: "deleteSession", Tag: "sessions", Method: http.MethodDelete, Path: "/v1/sessions/{sessionID}", Success: http.StatusNoContent, Errors: lifecycleErrors(400, 404, 409, 503, 500)}
+	// A session that runs background tasks is deleted only when the request
+	// confirms cancelling them; otherwise the deletion fails with conflict,
+	// and a client that finds the session's running tasks asks its person
+	// before deleting with the confirmation (ADR 0091).
+	DeleteSession = Operation[DeleteSessionParams, NoBody, NoBody]{ID: "deleteSession", Tag: "sessions", Method: http.MethodDelete, Path: "/v1/sessions/{sessionID}", Success: http.StatusNoContent, Errors: lifecycleErrors(400, 404, 409, 503, 500)}
 	// DisposeTemporarySession removes a temporary session.
 	DisposeTemporarySession = Operation[SessionPath, NoBody, NoBody]{ID: "disposeTemporarySession", Tag: "sessions", Method: http.MethodPost, Path: "/v1/sessions/{sessionID}/dispose", Success: http.StatusNoContent, Errors: lifecycleErrors(400, 404, 503, 500)}
 	// ForkSession creates a linked child from a persistent session.

@@ -113,6 +113,7 @@ struct WorkspaceLayout: View {
         case .review: ReviewPane(state: state)
         case .scratchpad: ScratchpadPane(state: state)
         case .agent(let name): AgentPane(state: state, name: name)
+        case .task(let key): TaskLogPane(state: state, key: key)
         case .file(let path):
             if VideoPlaybackFile.namesVideo(path) { VideoFilePane(state: state, pane: pane, path: path, host: false) }
             else { FilePane(state: state, path: path) }
@@ -474,6 +475,15 @@ private struct WorkspaceTab: View {
         let tint = selected && focused ? theme.accent : theme.muted
         if case .agent = pane, running {
             KitSpinner().accessibilityLabel("Running")
+        } else if case .task(let key) = pane, let task = state.selected?.latestTask(key: key), task.mark != .succeeded {
+            // A task's tab shows its state while it runs and after it ends
+            // short; a finished task's tab shows its usual icon.
+            switch task.mark {
+            case .running: KitSpinner().accessibilityLabel("Running")
+            case .failed: IconView(.warningCircle, label: "Failed").foregroundStyle(theme.danger)
+            case .timedOut: IconView(.timer, label: "Timed out").foregroundStyle(theme.danger)
+            case .stopped, .succeeded: IconView(.prohibit, label: "Stopped").foregroundStyle(theme.warning)
+            }
         } else if let favicon = workspace.browser(pane)?.favicon {
             // The site's icon keeps its own colours.
             Image(nsImage: favicon).resizable().interpolation(.high).scaledToFit()
@@ -560,6 +570,7 @@ extension WorkspacePane {
         case .browser: .browser
         case .terminal: .terminalWindow
         case .diagram: .treeStructure
+        case .task: .terminalWindow
         }
     }
 }

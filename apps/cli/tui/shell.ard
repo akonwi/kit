@@ -61,6 +61,8 @@ use kit/tui/subagent_picker
 use kit/tui/subagents
 use kit/tui/tab_strip
 use kit/tui/tabs_picker
+use kit/tui/task_pane
+use kit/tui/tasks
 use kit/tui/terminal_status
 use kit/tui/text_annotation
 use kit/tui/text_comment
@@ -77,6 +79,9 @@ use kit/tui/workspace
 use go:strings
 use go:time
 use go:unicode/utf8
+
+// How long an untouched Task tab stays open after its task settles.
+let task_tab_linger_seconds = 30
 
 // The root terminal-client component: session bootstrap, shell chrome, and
 // retained feature composition.
@@ -258,6 +263,9 @@ struct Shell {
   // is opening it, so that opening shows here rather than in a pane.
   view_id: Str,
   view_opening: Bool,
+  // Task tabs the user has shown, by tab, which stay open once their task
+  // settles; an untouched one closes itself after a while.
+  touched_tasks: [Str: Bool],
   // Whether opening a pane failed, after which views open as tabs here.
   panes_failed: Bool,
   // Whether views open in panes where they can: the saved workspacePanes
@@ -316,6 +324,7 @@ fn new(props: &mut Props) &mut Shell {
     connect_button: cui::box_ref(),
     transcript_control: transcript_pane::control(),
     view_id: "",
+    touched_tasks: [:],
     view_opening: false,
     panes_failed: false,
     panes_enabled: props.options.workspace_panes != "tabs",
@@ -866,6 +875,8 @@ impl Shell {
     for tab in self.workspace.open {
       if tab.kind == workspace::Kind::subagent {
         children.push(self.subagent_view(tab))
+      } else if tab.kind == workspace::Kind::task {
+        children.push(self.task_view(tab))
       }
     }
   }
@@ -925,14 +936,20 @@ impl Shell {
     for tab, index in self.workspace.open {
       let id = tab.id
       let label = labels.at(index).or(tab.label)
-      let marker = match tab.kind == workspace::Kind::subagent {
-        true => {
+      let marker = match {
+        tab.kind == workspace::Kind::subagent => {
           match subagents::conversation(self.attached.subagents, tab.conversation_id.or("")) {
             conversation => subagents::tab_status(conversation.State),
             _ => Maybe::new<status::Status>(),
           }
         },
-        false => Maybe::new<status::Status>(),
+        tab.kind == workspace::Kind::task => {
+          match self.attached.tasks.get(tab.task_id.or("")) {
+            task => tasks::tab_status(task),
+            _ => Maybe::new<status::Status>(),
+          }
+        },
+        _ => Maybe::new<status::Status>(),
       }
       entries.push(
         tab_strip::Entry{
@@ -1410,6 +1427,12 @@ impl Shell {
           open_agent: Maybe::new(fn(agent: Str) {
             self.dispatch(fn() {
               self.open_tool_agent(agent)
+            })
+          }),
+          tasks: Maybe::new(self.attached.tasks),
+          open_task: Maybe::new(fn(task_id: Str) {
+            self.dispatch(fn() {
+              self.open_task(task_id)
             })
           }),
           toggle_output: fn(key: Str) {
@@ -2932,6 +2955,98 @@ impl Shell {
       alert: fn(title: Str, message: Str) {
         terminal_status::alert(self.props.terminal, title, message)
       },
+      task_changed: Maybe::new(fn(task: tasks::Task, started: Bool) {
+        self.task_changed(task, started)
+      }),
+    }
+  }
+
+  // A task that starts opens its tab beside Agent without taking focus; a
+  // key that runs again reuses its tab, which starts its log over. A tab
+  // nobody has shown closes itself a while after its task settles.
+  private fn mut task_changed(task: tasks::Task, started: Bool) {
+    let id = workspace::task_tab_id(task.key)
+    if started and not self.viewing() {
+      let _ = self.touched_tasks.delete(id)
+      // At the tab limit, a task opens no tab; its rows still open one.
+      let _ = self.workspace.add(workspace::task(task.key, task.id))
+    } else if (not task.running()) and self.shows_task(id, task.id) and (not self.touched_tasks.get(id).or(false)) {
+      let scope = self.session_scope_id
+      async::start(fn() {
+        time::Sleep(time::Second * time::Duration::from(task_tab_linger_seconds))
+        self.dispatch(fn() {
+          let current = scope == self.session_scope_id and self.shows_task(id, task.id)
+          let untouched = not self.touched_tasks.get(id).or(false)
+          if current and untouched and self.workspace.selected != id {
+            self.close_tab(id)
+          }
+        })
+      })
+    }
+  }
+
+  // Whether the Task tab with id is open on the run task_id.
+  private fn shows_task(id: Str, task_id: Str) Bool {
+    mut found = false
+    for tab in self.workspace.open {
+      found = found or tab.id == id and tab.task_id.or("") == task_id
+    }
+    found
+  }
+
+  // Opens a task's tab from a row that names it, and keeps it.
+  fn mut open_task(task_id: Str) {
+    match self.attached.tasks.get(task_id) {
+      task => {
+        let tab = workspace::task(task.key, task.id)
+        self.touched_tasks.set(tab.id, true)
+        self.open_tab_here(tab)
+      },
+      _ => (),
+    }
+  }
+
+  fn mut task_view(tab: workspace::Tab) cui::View {
+    let id = tab.task_id.or("")
+    let shown = tab.id == self.workspace.selected
+    match self.attached.tasks.get(id) {
+      task => {
+        match self.attached.task_log_reader() {
+          read => {
+            cui::box(
+              [
+                task_pane::view(
+                  task_pane::Props{
+                    themes: self.props.themes,
+                    task: task,
+                    shown: shown,
+                    read: read,
+                    stop: fn() {
+                      self.dispatch(fn() {
+                        self.attached.stop_task(id)
+                      })
+                    },
+                    stopping: self.attached.stopping_tasks.get(id).or(false),
+                  },
+                ),
+              ],
+              key: "workspace:{tab.id}",
+              styles: ui::style(
+                flex_grow: 1.0,
+                flex_basis: ui::cells(0),
+                min_height: ui::cells(3),
+                flex_direction: ui::FlexDirection::column,
+                display: match shown {
+                  true => ui::Display::flex,
+                  false => ui::Display::none,
+                },
+              ),
+            )
+          },
+          _ => cui::box([], key: "workspace:{tab.id}"),
+        }
+      },
+      _ => cui::box([], key: "workspace:{tab.id}"),
     }
   }
 
@@ -2950,6 +3065,7 @@ impl Shell {
     self.workspace = workspace::tabs()
     self.scratchpad_control = scratchpad::pane_ref()
     self.view_id = ""
+    self.touched_tasks = [:]
   }
 
   private fn on_scratchpad() Bool {
@@ -3091,7 +3207,7 @@ impl Shell {
   // Whether `tab` opens in a pane: this client opens views in panes, none
   // has failed to open, and the tab is neither this view's own nor open here.
   private fn places(tab: workspace::Tab) Bool {
-    self.props.panes.is_some() and self.panes_enabled and self.props.options.views.is_some() and (not self.panes_failed) and tab.id != self.view_id and (not self.workspace.has(tab.id)) and self.attached.info.is_some()
+    tab.kind != workspace::Kind::task and self.props.panes.is_some() and self.panes_enabled and self.props.options.views.is_some() and (not self.panes_failed) and tab.id != self.view_id and (not self.workspace.has(tab.id)) and self.attached.info.is_some()
   }
 
   // Opens `tab` in a pane, in the background. If that fails, it opens here,
@@ -3268,6 +3384,9 @@ impl Shell {
 
   // Selects an open tab.
   fn mut show_tab(id: Str) {
+    if self.workspace.current_kind(id) == Maybe::new(workspace::Kind::task) {
+      self.touched_tasks.set(id, true)
+    }
     if id == self.workspace.selected {
       self.focus_selected()
     } else if self.workspace.select(id) {

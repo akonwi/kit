@@ -18,6 +18,7 @@ import (
 
 	protocol "github.com/akonwi/kit/api/contract"
 	kitannotation "github.com/akonwi/kit/internal/annotation"
+	"github.com/akonwi/kit/internal/bgtask"
 	kitscratchpad "github.com/akonwi/kit/internal/scratchpad"
 	kitsession "github.com/akonwi/kit/internal/session"
 	kitworkspace "github.com/akonwi/kit/internal/workspace"
@@ -93,6 +94,15 @@ func sessionEventContractFixtures(t *testing.T) []kitsession.NewEvent {
 		{Kind: kitsession.EventBashCompleted, Bash: &kitsession.BashExecution{
 			ID: "bash_0123456789abcdef0123456789abcdef", SessionID: contractEventSession, Sequence: 3, Command: "make test",
 			Status: kitsession.BashExecutionCompleted, Output: "ok", ExitCode: new(int), StartedAt: at, CompletedAt: &at,
+		}},
+		{Kind: kitsession.EventTaskStarted, Task: &bgtask.Task{
+			ID: "task_0123456789abcdef0123456789abcdef", SessionID: contractEventSession, Key: "tests", Command: "go test ./...",
+			CWD: "/work", Status: bgtask.StatusRunning, LogPath: "/home/tasks/task_0123456789abcdef0123456789abcdef.log", StartedAt: at,
+		}},
+		{Kind: kitsession.EventTaskCompleted, Task: &bgtask.Task{
+			ID: "task_0123456789abcdef0123456789abcdef", SessionID: contractEventSession, Key: "tests", Command: "go test ./...",
+			CWD: "/work", Timeout: time.Minute, Status: bgtask.StatusCompleted, ExitCode: new(int),
+			LogPath: "/home/tasks/task_0123456789abcdef0123456789abcdef.log", StartedAt: at, CompletedAt: &at,
 		}},
 		{Kind: kitsession.EventSubagentChanged, SubagentConversationID: "conversation_1", SubagentTaskID: "task_1"},
 		turn(kitsession.NewEvent{Kind: kitsession.EventInteractionRequested, Interaction: &kitsession.InteractionRequest{

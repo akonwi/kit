@@ -673,6 +673,14 @@ type SessionSnapshot struct {
 	// all of them when the snapshot lists the whole transcript, keeping the
 	// MaxSnapshotBashExecutions most recent (ADR 0072).
 	BashExecutions []BashExecution `json:"bashExecutions,omitempty"`
+	// Tasks lists the session's running background tasks, oldest first,
+	// then the settled ones whose outcomes the session's droid doesn't hold
+	// yet, oldest first, at most MaxSnapshotBackgroundTasks in all
+	// (ADR 0091).
+	Tasks []BackgroundTask `json:"tasks,omitempty"`
+	// MoreTasks reports that Tasks leaves some out; clients list them with
+	// the task query.
+	MoreTasks bool `json:"moreTasks,omitempty"`
 }
 
 // MessagePageQuery filters newest-first durable message history.

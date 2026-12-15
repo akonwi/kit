@@ -52,7 +52,9 @@ type Paths struct {
 	Prompts               string
 	Scratchpads           string
 	Skills                string
-	Themes                string
+	// Tasks holds background task logs, one directory per session.
+	Tasks  string
+	Themes string
 
 	// Server holds the installed Kit Server versions (ADR 0076):
 	// ServerVersions holds each version, ServerCurrent links the one that
@@ -194,6 +196,7 @@ func FromHome(home string) Paths {
 		Prompts:               filepath.Join(home, "prompts"),
 		Scratchpads:           filepath.Join(home, "scratchpads"),
 		Skills:                filepath.Join(home, "skills"),
+		Tasks:                 filepath.Join(home, "tasks"),
 		Themes:                filepath.Join(home, "themes"),
 
 		Server:            filepath.Join(home, "server"),

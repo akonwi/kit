@@ -19,6 +19,7 @@ import (
 	protocol "github.com/akonwi/kit/api/contract"
 	"github.com/akonwi/kit/droids"
 	kitannotation "github.com/akonwi/kit/internal/annotation"
+	"github.com/akonwi/kit/internal/bgtask"
 	"github.com/akonwi/kit/internal/identifier"
 	"github.com/akonwi/kit/internal/scratchpad"
 	"github.com/akonwi/kit/internal/weburl"
@@ -87,6 +88,12 @@ const (
 	// EventBashCompleted carries a direct shell command once it settled and
 	// the session is no longer busy with it.
 	EventBashCompleted EventKind = "bash.completed"
+	// EventTaskStarted carries a background task once its process runs
+	// (ADR 0091).
+	EventTaskStarted EventKind = "task.started"
+	// EventTaskCompleted carries a background task once its terminal state
+	// is stored.
+	EventTaskCompleted EventKind = "task.completed"
 )
 
 // MaxClientPluginCallInputBytes bounds the input of one client tool call.
@@ -210,6 +217,9 @@ type NewEvent struct {
 	FollowUps *FollowUpQueue
 	// Bash is the execution of a bash.started or bash.completed event.
 	Bash *BashExecution
+	// Task is the background task of a task.started or task.completed
+	// event.
+	Task *bgtask.Task
 }
 
 // SessionConfiguration is a session's applied model configuration.
@@ -299,6 +309,10 @@ func (event NewEvent) Validate() error {
 	} else if event.Kind == EventBashStarted || event.Kind == EventBashCompleted {
 		if event.TurnID != "" || event.RunID != "" {
 			return fmt.Errorf("bash event cannot carry parent turn identity")
+		}
+	} else if event.Kind == EventTaskStarted || event.Kind == EventTaskCompleted {
+		if event.TurnID != "" || event.RunID != "" {
+			return fmt.Errorf("task event cannot carry parent turn identity")
 		}
 	} else if (event.Kind == EventCompactionStarted || event.Kind == EventCompactionCompleted || event.Kind == EventCompactionFailed) && event.TurnID == "" && event.RunID == "" {
 		// Explicit compaction, and compaction for a model change, run outside
@@ -393,6 +407,9 @@ func (event NewEvent) Validate() error {
 	}
 	if event.Bash != nil {
 		payloadBytes += event.Bash.payloadBytes()
+	}
+	if event.Task != nil {
+		payloadBytes += taskPayloadBytes(*event.Task)
 	}
 	for _, block := range event.Content {
 		payloadBytes += len(block.Text) + len(block.ToolCallID) + len(block.ToolName) + len(block.Arguments) + len(block.Filename) + len(block.MediaType)
@@ -521,6 +538,13 @@ func (event NewEvent) Validate() error {
 			event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.IsError {
 			return fmt.Errorf("bash event requires only an execution matching its kind")
 		}
+	case EventTaskStarted, EventTaskCompleted:
+		task := event.Task
+		if task == nil || payloadBytes != taskPayloadBytes(*task) || task.SessionID != event.SessionID || task.ID == "" ||
+			(event.Kind == EventTaskStarted) != !task.Status.Settled() || event.MessageID != "" ||
+			event.SubagentConversationID != "" || event.SubagentTaskID != "" || event.IsError {
+			return fmt.Errorf("task event requires only a task matching its kind")
+		}
 	case EventSubagentChanged, EventAnnotationDeleted, EventAnnotationSubmitted:
 	case EventBoundaryCreated:
 		if event.BoundaryID == "" || event.BoundaryKind == "" || event.CreatedAt.IsZero() || len(event.Content) == 0 && !event.ContentTruncated {
@@ -634,6 +658,9 @@ func (event NewEvent) Validate() error {
 	}
 	if event.Kind != EventFollowUpsChanged && event.FollowUps != nil {
 		return fmt.Errorf("event kind %q cannot carry a follow-up queue", event.Kind)
+	}
+	if event.Kind != EventTaskStarted && event.Kind != EventTaskCompleted && event.Task != nil {
+		return fmt.Errorf("event kind %q cannot carry a background task", event.Kind)
 	}
 	if event.Kind != EventBashStarted && event.Kind != EventBashCompleted && event.Bash != nil {
 		return fmt.Errorf("event kind %q cannot carry a bash execution", event.Kind)

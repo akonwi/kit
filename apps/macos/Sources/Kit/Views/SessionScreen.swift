@@ -91,6 +91,10 @@ struct SessionScreen: View {
         })
         .environment(\.transcriptToolContext, TranscriptToolContext(
             cwd: state.selected?.cwd, servers: (state.selected?.mcpServers ?? []).map(\.name)))
+        .environment(\.transcriptTaskContext, TranscriptTaskContext(
+            tasks: state.selected?.tasks ?? [],
+            open: { key in state.openTaskTab(key) },
+            stop: { task in state.stopTask(task) }))
         .font(.kit(size: 13))
         .tint(theme.accent)
         .preferredColorScheme(theme.dark ? .dark : .light)

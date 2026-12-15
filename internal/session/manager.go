@@ -20,6 +20,7 @@ import (
 	"github.com/akonwi/kit/droids/sqlitestore"
 	kitannotation "github.com/akonwi/kit/internal/annotation"
 	"github.com/akonwi/kit/internal/attachment"
+	"github.com/akonwi/kit/internal/bgtask"
 	"github.com/akonwi/kit/internal/identifier"
 	"github.com/akonwi/kit/internal/mcpruntime"
 	"github.com/akonwi/kit/internal/modelimage"
@@ -271,6 +272,31 @@ type Manager struct {
 	bashNextSequence map[string]int64
 	bashSlots        chan struct{}
 	bashRuns         sync.WaitGroup
+
+	// tasks persists background tasks (ADR 0091); nil when the store has
+	// none, and background tasks are then unavailable.
+	tasks             bgtask.Repository
+	taskLogDirectory  string
+	temporaryTaskLogs bool
+	taskContext       context.Context
+	cancelTaskRuns    context.CancelCauseFunc
+	// taskMu guards the task maps below. It is a leaf: nothing else is
+	// acquired while holding it.
+	taskMu sync.Mutex
+	// runningTasks holds the tasks whose processes run, by task ID.
+	runningTasks map[string]*runningTask
+	// taskSessionsClosed holds the sessions whose deletion cancels their
+	// tasks, which start no more.
+	taskSessionsClosed map[string]bool
+	// taskStarts counts the starts in progress of each session, and
+	// taskStartsIdle holds a channel that closes when a session's count
+	// reaches zero, for a deletion waiting on it.
+	taskStarts     map[string]int
+	taskStartsIdle map[string]chan struct{}
+	// taskSettleErr records the tasks whose terminal state couldn't be
+	// stored; shutdown reports it.
+	taskSettleErr error
+	taskRuns      sync.WaitGroup
 }
 
 type mailboxReactionWorker struct {
@@ -350,7 +376,12 @@ type runtime struct {
 	// turn has read yet; a wake worker clears it once none is pending. It is
 	// written under mu and read without it, so hooks that run while other
 	// operations try for mu don't contend for it.
-	peerMessagesPending   atomic.Bool
+	peerMessagesPending atomic.Bool
+	// taskOutcomesPending reports that the session may have settled
+	// background tasks whose outcomes its droid doesn't hold yet. It is set
+	// when a task settles or the runtime loads with such tasks, and a wake
+	// worker clears it once it has delivered them.
+	taskOutcomesPending   atomic.Bool
 	autoNameRunning       bool
 	autoNameAgain         bool
 	autoNameSettled       bool
@@ -476,6 +507,7 @@ type managerOptions struct {
 	modelContextWindow func(string) int
 	compactionModel    func() string
 	autoName           bool
+	taskLogDirectory   string
 }
 
 // WithAutomaticNaming names an unnamed session from a private in-memory fork
@@ -568,6 +600,22 @@ func WithDroidStoreDirectory(directory string) ManagerOption {
 	}
 }
 
+// WithTaskLogDirectory keeps background task logs in directory, one private
+// subdirectory per session.
+func WithTaskLogDirectory(directory string) ManagerOption {
+	return func(options *managerOptions) error {
+		if directory == "" {
+			return fmt.Errorf("task log directory is required")
+		}
+		absolute, err := filepath.Abs(directory)
+		if err != nil {
+			return fmt.Errorf("resolve task log directory: %w", err)
+		}
+		options.taskLogDirectory = absolute
+		return nil
+	}
+}
+
 func NewManager(store Repository, providers droids.Providers, bundleBuilder RuntimeBundleBuilder, opts ...ManagerOption) (*Manager, error) {
 	if store == nil {
 		return nil, fmt.Errorf("session store is required")
@@ -604,6 +652,7 @@ func NewManager(store Repository, providers droids.Providers, bundleBuilder Runt
 		return nil, fmt.Errorf("create droid store directory: %w", err)
 	}
 	bashContext, cancelBash := context.WithCancelCause(context.Background())
+	taskContext, cancelTaskRuns := context.WithCancelCause(context.Background())
 	mailboxContext, cancelMailbox := context.WithCancel(context.Background())
 	pluginContext, cancelPlugins := context.WithCancel(context.Background())
 	manager := &Manager{
@@ -618,6 +667,26 @@ func NewManager(store Repository, providers droids.Providers, bundleBuilder Runt
 		bashActive: make(map[string]*activeBashExecution), bashHistory: make(map[string]map[string]BashExecution),
 		bashNextSequence: make(map[string]int64),
 		bashSlots:        make(chan struct{}, maxConcurrentDirectBash),
+		taskContext:      taskContext, cancelTaskRuns: cancelTaskRuns,
+		runningTasks: make(map[string]*runningTask), taskSessionsClosed: make(map[string]bool),
+		taskStarts: make(map[string]int), taskStartsIdle: make(map[string]chan struct{}),
+	}
+	if tasks, ok := store.(bgtask.Repository); ok {
+		manager.tasks = tasks
+		manager.taskLogDirectory = options.taskLogDirectory
+		if manager.taskLogDirectory == "" {
+			directory, err := os.MkdirTemp("", "kit-tasks-")
+			if err != nil {
+				return nil, fmt.Errorf("create temporary task log directory: %w", err)
+			}
+			manager.taskLogDirectory, manager.temporaryTaskLogs = directory, true
+		}
+		if err := os.MkdirAll(filepath.Dir(manager.taskLogDirectory), 0o700); err != nil {
+			return nil, fmt.Errorf("create task log directory: %w", err)
+		}
+		if err := privateDirectory(manager.taskLogDirectory); err != nil {
+			return nil, err
+		}
 	}
 	if history, ok := store.(BashHistoryRepository); ok {
 		manager.bashHistoryRepository = history
@@ -1212,14 +1281,23 @@ func (m *Manager) publishSessionRenamed(loaded *runtime, record SessionRecord) {
 
 // Delete permanently removes a persisted session and its session-owned stores.
 func (m *Manager) Delete(ctx context.Context, sessionID string) error {
-	return m.delete(ctx, sessionID, false)
+	return m.delete(ctx, sessionID, false, DeleteOptions{})
+}
+
+// DeleteWithOptions permanently deletes a session, as Delete does, with
+// options. A session running background tasks is deleted only when options
+// confirm cancelling them; otherwise the deletion reports ErrTasksRunning.
+func (m *Manager) DeleteWithOptions(ctx context.Context, sessionID string, options DeleteOptions) error {
+	return m.delete(ctx, sessionID, false, options)
 }
 
 // DeleteLeaf permanently deletes a session, as Delete does, only while no
 // session names it as its parent. It reports ErrSessionHasChildren otherwise,
-// including for a child created while the deletion runs.
+// including for a child created while the deletion runs. The approval a
+// model's deletion asks for confirms cancelling the session's background
+// tasks.
 func (m *Manager) DeleteLeaf(ctx context.Context, sessionID string) error {
-	return m.delete(ctx, sessionID, true)
+	return m.delete(ctx, sessionID, true, DeleteOptions{CancelTasks: true})
 }
 
 // leafSessionDeleter is a Repository that can delete a session only while it
@@ -1228,7 +1306,7 @@ type leafSessionDeleter interface {
 	DeleteLeafSession(context.Context, string) (bool, error)
 }
 
-func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool) error {
+func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool, options DeleteOptions) error {
 	if err := m.beginOperation(); err != nil {
 		return err
 	}
@@ -1307,6 +1385,21 @@ func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool) error
 		return ErrDeleteBusy
 	}
 	m.bashMu.Unlock()
+	// No task starts once the session is closed to them, so the tasks
+	// running now are all it has. It takes tasks again if it isn't deleted
+	// after all; once it is, nothing can start one for it.
+	defer m.reopenSessionTasks(sessionID)
+	if err := m.closeSessionTaskStarts(ctx, sessionID); err != nil {
+		return err
+	}
+	if len(m.runningSessionTasks(sessionID)) > 0 {
+		if !options.CancelTasks {
+			return ErrTasksRunning
+		}
+		if err := m.cancelSessionTasks(ctx, sessionID); err != nil {
+			return err
+		}
+	}
 
 	var cleanupErr error
 	if loaded != nil {
@@ -1376,6 +1469,7 @@ func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool) error
 	if m.videos != nil {
 		cleanupErr = errors.Join(cleanupErr, m.videos.RemoveSession(context.Background(), sessionID))
 	}
+	cleanupErr = errors.Join(cleanupErr, m.removeSessionTaskLogs(sessionID))
 	if cleanupErr == nil {
 		cleanupErr = m.store.CompleteSessionDeletion(context.Background(), sessionID)
 	}
@@ -2433,6 +2527,7 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 		}
 		m.runtimes = nil
 		m.cancelBash(errBashShutdown)
+		m.cancelTaskRuns(errTaskShutdown)
 		m.cancelMailbox()
 		m.cancelPlugins()
 		go m.finishShutdown(runtimes)
@@ -2466,6 +2561,12 @@ func (m *Manager) finishShutdown(runtimes []*runtime) {
 	m.loads.Wait()
 	m.runs.Wait()
 	m.bashRuns.Wait()
+	// Tasks start inside an admission, so none starts after this; each one
+	// stores its interrupted status before the store closes.
+	m.taskRuns.Wait()
+	m.taskMu.Lock()
+	shutdownErr = errors.Join(shutdownErr, m.taskSettleErr)
+	m.taskMu.Unlock()
 	m.ops.Wait()
 	m.stopResourceUpdates()
 	m.cleanups.Wait()
@@ -2481,6 +2582,9 @@ func (m *Manager) finishShutdown(runtimes []*runtime) {
 	}
 	if m.temporaryDroids {
 		shutdownErr = errors.Join(shutdownErr, os.RemoveAll(m.droidDirectory))
+	}
+	if m.temporaryTaskLogs {
+		shutdownErr = errors.Join(shutdownErr, os.RemoveAll(m.taskLogDirectory))
 	}
 	m.mu.Lock()
 	m.shutdownErr = shutdownErr
@@ -2553,6 +2657,9 @@ func (m *Manager) runtime(ctx context.Context, sessionID string) (*runtime, erro
 		// Peer messages left pending across a restart are read now, or once
 		// the resumed turn or restored queue ends.
 		m.notePendingPeerMessages(loaded, sessionID)
+		// Outcomes of tasks that settled while no runtime was loaded, or
+		// before a restart, are delivered now.
+		m.noteUndeliveredTaskOutcomes(loaded, sessionID)
 	}
 	if startRecovery {
 		go m.resumeRuntimeWithLimits(loaded, sessionID)
@@ -2624,7 +2731,7 @@ func (m *Manager) newDroid(ctx context.Context, record SessionRecord) (*runtime,
 	})
 	attachInteractions(&bundle, record.ID, interactions)
 	m.attachResourceUpdates(&bundle, record.ID)
-	bundle.Tools = append(bundle.Tools, m.boundSessionTools(record, workspace)...)
+	bundle.Tools = m.bindBackgroundTasks(record, workspace, append(bundle.Tools, m.boundSessionTools(record, workspace)...))
 	var store droids.Store
 	closeStore := func() error { return nil }
 	if record.Persistent {
@@ -3070,7 +3177,7 @@ func (m *Manager) endTransition(sessionID string) {
 	loaded := m.runtimes[sessionID]
 	m.mu.Unlock()
 	// A peer message that arrived during the transition waits on no turn.
-	if loaded != nil && loaded.peerMessagesPending.Load() {
+	if loaded != nil && (loaded.peerMessagesPending.Load() || loaded.taskOutcomesPending.Load()) {
 		m.wakePeerMessages(sessionID)
 	}
 	m.ops.Done()

@@ -49,6 +49,7 @@ fn describe(messages: [transcript::Message]) Str {
       transcript::Role::peer => "peer",
       transcript::Role::resource_update => "resource_update",
       transcript::Role::subagent_boundary => "subagent_boundary",
+      transcript::Role::task_result => "task_result",
       transcript::Role::other => "other",
     }
     out = out + "[{role} {message.id} {message.text}]"

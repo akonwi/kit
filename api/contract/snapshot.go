@@ -332,6 +332,9 @@ func (snapshot SessionSnapshot) Validate() error {
 	if err := validateSnapshotBashExecutions(snapshot.Session.ID, snapshot.ActiveBashExecutionID, snapshot.BashExecutions); err != nil {
 		return err
 	}
+	if err := validateSnapshotBackgroundTasks(snapshot.Session.ID, snapshot.Tasks); err != nil {
+		return err
+	}
 	if snapshot.ContextTokens < 0 || snapshot.ContextWindow < 0 || snapshot.EventCursor < 0 || snapshot.EventReplayFrom < 0 {
 		return fmt.Errorf("snapshot context usage cannot be negative")
 	}
@@ -795,6 +798,9 @@ func validateBoundaryDetails(kind, source string, details json.RawMessage) error
 	}
 	if !json.Valid(details) {
 		return fmt.Errorf("boundary details are not valid JSON")
+	}
+	if kind == TaskResultBoundaryKind {
+		return validateTaskResultDetails(source, details)
 	}
 	if kind == MCPResourceUpdatedBoundaryKind {
 		var payload MCPResourceUpdatedDetails

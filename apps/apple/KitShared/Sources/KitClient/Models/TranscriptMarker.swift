@@ -221,6 +221,12 @@ extension SessionProjection {
         case "subagent_message":
             guard let sent = subagentMessage(id: id, content: content, source: message.boundarySource, details: details) else { return nil }
             return TranscriptMessage(id: id, role: "agent_message", text: sent.text, tools: [], agentMessage: sent)
+        case "task_result":
+            // A background task's outcome (ADR 0091), which its details
+            // report; the boundary's source is its key. The row doesn't name
+            // the session, which records the task under its own.
+            guard let details, let task = BackgroundTaskRecord.result(details: details, source: message.boundarySource, session: "") else { return nil }
+            return TranscriptMessage(id: id, role: "task", text: task.summary(), tools: [], task: task)
         case "subagent_result", "subagent_request_result":
             let outcomes = subagentOutcomes(kind == "subagent_result" ? .task : .request, content: content,
                                             source: message.boundarySource, details: details)

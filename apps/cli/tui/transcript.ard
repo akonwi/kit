@@ -3,6 +3,7 @@ use cooper/ui
 use kit/tui/session_annotations
 use kit/tui/session_boundaries
 use kit/tui/session_events
+use kit/tui/tasks
 use go:strings
 
 // The transcript model: messages projected from session snapshots plus the
@@ -21,6 +22,8 @@ enum Role {
   resource_update,
   // A message or outcome exchanged with a subagent.
   subagent_boundary,
+  // A background task's outcome.
+  task_result,
   other,
 }
 
@@ -87,6 +90,8 @@ struct Message {
   resource_update: session_boundaries::ResourceUpdate?,
   // A visible message or outcome exchanged with a subagent.
   subagent_boundary: session_boundaries::SubagentBoundary?,
+  // The settled task a task_result reports.
+  task_result: tasks::Task?,
   // A tool result's raw JSON details.
   details: Str,
   // Whether a tool result's output was cut short, live or by the server.
@@ -158,6 +163,7 @@ fn role(value: Str) Role {
     "peer" => Role::peer,
     "resource_update" => Role::resource_update,
     "subagent_boundary" => Role::subagent_boundary,
+    "task_result" => Role::task_result,
     _ => Role::other,
   }
 }
@@ -185,6 +191,7 @@ fn message(id: Str, turn_id: Str, role: Role) Message {
     peer: Maybe::new<session_boundaries::Peer>(),
     resource_update: Maybe::new<session_boundaries::ResourceUpdate>(),
     subagent_boundary: Maybe::new<session_boundaries::SubagentBoundary>(),
+    task_result: Maybe::new<tasks::Task>(),
     details: "",
     output_truncated: false,
     details_omitted: false,
@@ -220,6 +227,22 @@ fn subagent_boundary_message(exchange: session_boundaries::SubagentBoundary, tur
 fn shows_subagent_boundary(message: Message, id: Str) Bool {
   match message.subagent_boundary {
     exchange => message.role == Role::subagent_boundary and exchange.id == id,
+    _ => false,
+  }
+}
+
+// A task outcome's row, keyed by its task ID, which is its boundary ID,
+// until a snapshot shows it under its history ID.
+fn task_result_message(settled: tasks::Task, turn_id: Str) Message {
+  let shown = &mut message(settled.id, turn_id, Role::task_result)
+  shown.task_result = Maybe::new(settled)
+  shown.*
+}
+
+// Whether message shows the outcome of the task with this ID.
+fn shows_task_result(message: Message, id: Str) Bool {
+  match message.task_result {
+    settled => message.role == Role::task_result and settled.id == id,
     _ => false,
   }
 }
@@ -354,6 +377,7 @@ private fn project_sources(sources: [session_events::Message]) [Message] {
       projected.peer = source.peer
       projected.resource_update = source.resource_update
       projected.subagent_boundary = source.subagent_boundary
+      projected.task_result = source.task_result
       projected.details = source.details
       match source.bash {
         run => {

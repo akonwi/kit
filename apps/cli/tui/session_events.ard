@@ -7,6 +7,7 @@ use go:context
 use go:encoding/json
 use kit/tui/session_annotations
 use kit/tui/session_boundaries
+use kit/tui/tasks
 use go:strings
 use go:time
 
@@ -70,6 +71,10 @@ struct Event {
   resource_update: session_boundaries::ResourceUpdate?,
   // A visible message or outcome exchanged with a subagent.
   subagent_boundary: session_boundaries::SubagentBoundary?,
+  // The background task a task.started or task.completed event carries.
+  task: tasks::Task?,
+  // The settled task a boundary.created event reports as a task_result.
+  task_result: tasks::Task?,
   // The session's new name after session.name.changed.
   session_name: Str,
   // The session's applied configuration after session.configuration.changed.
@@ -122,6 +127,8 @@ fn event(
   peer: session_boundaries::Peer?,
   resource_update: session_boundaries::ResourceUpdate?,
   subagent_boundary: session_boundaries::SubagentBoundary?,
+  task: tasks::Task?,
+  task_result: tasks::Task?,
   session_name: Str?,
   configuration: (&mut protocol::SessionConfiguration)?,
   follow_ups: (&mut protocol::FollowUpQueue)?,
@@ -166,6 +173,8 @@ fn event(
     peer,
     resource_update,
     subagent_boundary,
+    task,
+    task_result,
     session_name: session_name.or(""),
     configuration,
     follow_ups,
@@ -250,6 +259,8 @@ struct Message {
   resource_update: session_boundaries::ResourceUpdate?,
   // A visible subagent exchange, whose role is then "subagent_boundary".
   subagent_boundary: session_boundaries::SubagentBoundary?,
+  // A settled background task's outcome, whose role is then "task_result".
+  task_result: tasks::Task?,
 }
 
 // A message with the given fields, and the rest empty.
@@ -270,6 +281,7 @@ fn message(
   peer: session_boundaries::Peer?,
   resource_update: session_boundaries::ResourceUpdate?,
   subagent_boundary: session_boundaries::SubagentBoundary?,
+  task_result: tasks::Task?,
 ) Message {
   Message{
     id: id.or(""),
@@ -288,6 +300,7 @@ fn message(
     peer,
     resource_update,
     subagent_boundary,
+    task_result,
   }
 }
 
@@ -507,8 +520,29 @@ private fn project_event(wire: protocol::SessionEvent) Event {
     },
     _ => (),
   }
+  match unsafe::cast<protocol::TaskStartedEvent>(payload) {
+    value => {
+      if not unsafe::is_nil(value.Task) {
+        projected.task = Maybe::new(tasks::of(value.Task.*))
+      }
+    },
+    _ => (),
+  }
+  match unsafe::cast<protocol::TaskCompletedEvent>(payload) {
+    value => {
+      if not unsafe::is_nil(value.Task) {
+        projected.task = Maybe::new(tasks::of(value.Task.*))
+      }
+    },
+    _ => (),
+  }
   match unsafe::cast<protocol::BoundaryCreatedEvent>(payload) {
     value => {
+      projected.task_result = tasks::of_result(
+        value.BoundaryKind,
+        value.BoundarySource,
+        value.Details,
+      )
       let id = value.BoundaryID
       let boundary_kind = value.BoundaryKind
       let source = value.BoundarySource
@@ -614,7 +648,15 @@ private fn project_message(persisted: protocol::TranscriptMessage) Message {
                         projected.role = "subagent_boundary"
                         projected.subagent_boundary = Maybe::new(exchange)
                       },
-                      _ => (),
+                      _ => {
+                        match tasks::of_result(kind, source, details) {
+                          settled => {
+                            projected.role = "task_result"
+                            projected.task_result = Maybe::new(settled)
+                          },
+                          _ => (),
+                        }
+                      },
                     }
                   },
                 }

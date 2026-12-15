@@ -43,6 +43,11 @@ struct SessionScreen: View {
     /// The session's branch, pull request, and checks, for the strip.
     @State private var repository: SessionRepository
     @State private var showingChecks = false
+    /// The Tasks sheet, the task whose log is pushed, and the tasks whose
+    /// stop this phone asked for, until they settle (ADR 0091).
+    @State private var showingTasks = false
+    @State private var taskLog: String?
+    @State private var stoppingTasks: Set<String> = []
     /// The screen's claim on its session's marks, taken when it appears.
     @State private var claim: SessionClaim?
     private let client: ServerClient
@@ -94,8 +99,9 @@ struct SessionScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             if feed.session != nil {
-                if let status = repository.status {
-                    RepositoryStrip(status: status) { showingChecks = true }
+                if repository.status != nil || !runningTasks.isEmpty {
+                    RepositoryStrip(status: repository.status, runningTasks: runningTasks.count,
+                                    openTasks: { showingTasks = true }) { showingChecks = true }
                 }
                 if !agents.strip.isEmpty {
                     AgentStrip(focus: agents, mainNeedsYou: interactions.docked != nil)
@@ -176,6 +182,19 @@ struct SessionScreen: View {
             }
             .sheet(item: $selecting) { SelectTextSheet(text: $0.text) }
             .sheet(isPresented: $showingChecks) { ChecksSheet(repository: repository) }
+            .sheet(isPresented: $showingTasks) {
+                TasksSheet(tasks: runningTasks, stopping: stoppingTasks, stop: stopTask) { task in
+                    showingTasks = false
+                    taskLog = task.id
+                }
+            }
+            .navigationDestination(item: $taskLog) { id in
+                TaskLogScreen(id: id, session: feed.identity.session, client: client, tasks: feed.session?.tasks ?? [],
+                              stopping: stoppingTasks, stop: stopTask)
+            }
+            .onChange(of: runningTasks.map(\.id)) { _, running in
+                stoppingTasks.formIntersection(running)
+            }
             .sheet(isPresented: $openingFile) {
                 OpenFileSheet(files: files, client: client, session: feed.identity.session, cwd: feed.session?.cwd) { file in
                     openingFile = false
@@ -315,9 +334,27 @@ struct SessionScreen: View {
     /// deletion elsewhere does.
     private func delete() {
         Task {
-            guard await actions.delete() else { return }
+            guard await actions.delete() else {
+                if actions.reconfirmDelete { confirmingDelete = true }
+                return
+            }
             sessions.letGo(feed.identity)
             refreshList()
+        }
+    }
+
+    /// The session's running background tasks, oldest first.
+    private var runningTasks: [BackgroundTaskRecord] { BackgroundTaskSet(feed.session?.tasks ?? []).running }
+
+    /// Asks the server to stop a running task; its end arrives on the
+    /// session's stream.
+    private func stopTask(_ task: BackgroundTaskRecord) {
+        guard task.running, !stoppingTasks.contains(task.id) else { return }
+        stoppingTasks.insert(task.id)
+        let session = feed.identity.session
+        Task {
+            do { _ = try await client.cancelBackgroundTask(session: session, id: task.id) }
+            catch { stoppingTasks.remove(task.id) }
         }
     }
 
@@ -393,6 +430,7 @@ struct SessionScreen: View {
                 }
             }
             .environment(\.agentLinks, AgentLinks(names: Set(agents.strip.agents.map(\.name))) { agents.show($0) })
+            .environment(\.taskLinks, TaskLinks(tasks: session.tasks ?? [], open: { taskLog = $0.id }, stop: stopTask))
             .environment(\.sessionLinks, SessionLinks(
                 current: feed.identity.session,
                 title: { [sessions, server = feed.identity.server] in

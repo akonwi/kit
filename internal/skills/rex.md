@@ -34,32 +34,14 @@ don't apply as written:
 - Open panes with `--focus=false` unless the user asked to see one, so you
   don't move their focus.
 - Rex starts a pane's command with the login shell's environment, not yours.
-  Pass any variable the command needs with `env`, as below.
+  Pass any variable the command needs with `env`:
+  `"$REX" run --autostart=false --focus=false -- env NAME=value command`.
 - Close the panes you opened once you no longer need them. Don't close or type
   into other panes unless the user asks.
 
-## Be told when a job ends
+## Long jobs
 
-Your commands see this session's ID in `$KIT_SESSION_ID`. A job can start a
-turn in this session when it ends with `kit print --session`, so you can end
-your turn instead of waiting:
-
-```sh
-"$REX" run --autostart=false --focus=false --label tests -- \
-  env KIT_SESSION_ID="$KIT_SESSION_ID" ${KIT_HOME:+KIT_HOME="$KIT_HOME"} sh -c '
-    go test ./... > /tmp/tests.log 2>&1
-    status=$?
-    for _ in $(seq 60); do
-      kit print --session "$KIT_SESSION_ID" -- "Rex job tests exited with status $status; its output is in /tmp/tests.log" \
-        > /dev/null 2> /tmp/tests.notify && exit
-      grep -q "^kit: start prompt:" /tmp/tests.notify || exit
-      sleep 10
-    done'
-```
-
-- `kit print` can't start a turn while this session is busy: a turn is running
-  or the user's messages are queued. It then exits with status 1 and
-  `kit: start prompt:` on standard error, so the job waits and tries again.
-- The message arrives as a prompt from the user, so name the job in it.
-- `kit print` waits until the turn it started ends, and interrupting it aborts
-  that turn, so leave the pane open until then.
+To run a long job and hear when it ends, don't use a pane: run it with
+`bash` and `background` set to a key for it. The call returns at once, and
+the job's outcome arrives later as a `[task_result]` message. Open a Rex pane
+for a command only when the user wants to watch it or work in it.

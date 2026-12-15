@@ -17,6 +17,7 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
     let titleWidth: CGFloat?
     let onExpand: () -> Void
     let link: (ToolCallRowModel) -> ToolCallChipLink?
+    let stop: (ToolCallRowModel) -> ToolCallChipLink?
     let preface: (ToolCallRowModel) -> Preface
     let detail: (ToolCallRowModel) -> Detail
 
@@ -30,11 +31,14 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
     ///     for each title's own width.
     ///   - onExpand: Called when the person opens a group.
     ///   - link: What a row's chip opens, or nil when it opens nothing.
+    ///   - stop: What stops a row's running work, such as a background
+    ///     task, or nil when nothing does.
     ///   - preface: What the app draws above a row.
     ///   - detail: What an opened row shows beneath itself.
     public init(rows: [ToolCallRowModel], expanded: Binding<Bool?>, selected: Binding<String?>, live: Bool = false,
                 titleWidth: CGFloat? = nil, onExpand: @escaping () -> Void = {},
                 link: @escaping (ToolCallRowModel) -> ToolCallChipLink? = { _ in nil },
+                stop: @escaping (ToolCallRowModel) -> ToolCallChipLink? = { _ in nil },
                 @ViewBuilder preface: @escaping (ToolCallRowModel) -> Preface,
                 @ViewBuilder detail: @escaping (ToolCallRowModel) -> Detail) {
         self.rows = rows
@@ -44,6 +48,7 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
         self.titleWidth = titleWidth
         self.onExpand = onExpand
         self.link = link
+        self.stop = stop
         self.preface = preface
         self.detail = detail
     }
@@ -56,6 +61,7 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
                 ForEach(rows) { row in
                     preface(row)
                     ToolCallRow(row: row, titleWidth: titleWidth, open: selected == row.id, link: link(row),
+                                stop: row.status == .running ? stop(row) : nil,
                                 toggle: { toggle(row.id) }) { detail(row) }
                 }
             }
@@ -141,9 +147,10 @@ extension ToolCallBatch where Preface == EmptyView {
     public init(rows: [ToolCallRowModel], expanded: Binding<Bool?>, selected: Binding<String?>, live: Bool = false,
                 titleWidth: CGFloat? = nil, onExpand: @escaping () -> Void = {},
                 link: @escaping (ToolCallRowModel) -> ToolCallChipLink? = { _ in nil },
+                stop: @escaping (ToolCallRowModel) -> ToolCallChipLink? = { _ in nil },
                 @ViewBuilder detail: @escaping (ToolCallRowModel) -> Detail) {
         self.init(rows: rows, expanded: expanded, selected: selected, live: live, titleWidth: titleWidth,
-                  onExpand: onExpand, link: link, preface: { _ in EmptyView() }, detail: detail)
+                  onExpand: onExpand, link: link, stop: stop, preface: { _ in EmptyView() }, detail: detail)
     }
 }
 
@@ -155,6 +162,7 @@ private struct ToolCallRow<Detail: View>: View {
     let titleWidth: CGFloat?
     let open: Bool
     let link: ToolCallChipLink?
+    let stop: ToolCallChipLink?
     let toggle: () -> Void
     @ViewBuilder let detail: () -> Detail
     #if os(macOS)
@@ -163,6 +171,20 @@ private struct ToolCallRow<Detail: View>: View {
 
     private var shown: Bool { open && row.expandable }
     private var notRun: Bool { row.status == .notRun }
+
+    private var titleColor: Color {
+        if let tone = row.titleTone { return color(tone) }
+        return notRun ? theme.muted : theme.text
+    }
+
+    /// The muted text after the chip, as a background task's command.
+    @ViewBuilder private func note(size: CGFloat) -> some View {
+        if let note = row.note {
+            Text(note)
+                .font(theme.font(size: size, design: .monospaced))
+                .foregroundStyle(theme.muted).lineLimit(1).truncationMode(.tail)
+        }
+    }
 
     private func color(_ tone: ToolCallRowModel.Fact.Tone) -> Color {
         switch tone {
@@ -200,15 +222,21 @@ private struct ToolCallRow<Detail: View>: View {
             icon(size: 14).frame(width: 16)
             Text(row.title)
                 .font(theme.font(size: 13)).lineLimit(1)
-                .foregroundStyle(notRun ? theme.muted : theme.text)
+                .foregroundStyle(titleColor)
                 .frame(width: titleWidth, alignment: .leading)
             ToolRowDetails(spacing: 10) {
                 if let chip = row.chip {
-                    MacToolChip(chip: chip, muted: notRun, fill: shown ? frameHover : frame, link: link)
+                    HStack(spacing: 8) {
+                        MacToolChip(chip: chip, muted: notRun, fill: shown ? frameHover : frame, link: link)
+                        note(size: 11)
+                    }
                 } else {
                     Color.clear.frame(width: 0, height: 0)
                 }
-                HStack(spacing: 10) { facts(size: 11) }
+                HStack(spacing: 10) {
+                    facts(size: 11)
+                    if let stop, hovering || shown { MacStopButton(stop: stop) }
+                }
             }
             if row.expandable {
                 ConversationIconView(shown ? .caretDown : .caretRight, size: 10)
@@ -254,21 +282,38 @@ private struct ToolCallRow<Detail: View>: View {
                 icon(size: 16).frame(width: 16)
                 Text(row.title)
                     .font(theme.font(size: 15))
-                    .foregroundStyle(notRun ? theme.muted : theme.text)
+                    .foregroundStyle(titleColor)
                     .lineLimit(1)
                     .layoutPriority(1)
                 // The chip and the facts share one line that never outgrows the row.
                 ToolRowDetails(spacing: 8) {
                     if let chip = row.chip {
-                        if let link {
-                            linkChip(chip.text, link: link)
-                        } else {
-                            chipText(chip.text, color: theme.text, truncation: chip.cutsHead ? .head : .tail).chipBox(theme)
+                        HStack(spacing: 6) {
+                            if let link {
+                                linkChip(chip.text, link: link)
+                            } else {
+                                chipText(chip.text, color: theme.text, truncation: chip.cutsHead ? .head : .tail).chipBox(theme)
+                            }
+                            note(size: 12)
                         }
                     } else {
                         Color.clear.frame(width: 0, height: 0)
                     }
-                    HStack(spacing: 6) { facts(size: 12) }
+                    HStack(spacing: 6) {
+                        facts(size: 12)
+                        if let stop {
+                            Button { stop.open() } label: {
+                                HStack(spacing: 3) {
+                                    ConversationIconView(.stop, size: 10)
+                                    Text("Stop").font(theme.font(size: 12))
+                                }
+                                .foregroundStyle(theme.danger)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(stop.label)
+                            .accessibilityIdentifier(stop.identifier ?? "")
+                        }
+                    }
                 }
             }
             .frame(minHeight: 32)
@@ -315,7 +360,9 @@ private struct ToolCallRow<Detail: View>: View {
         case .notRun: ConversationIconView(.prohibit, size: size).foregroundStyle(theme.muted)
         // A failed call says so; an unrun one shows "Not run" beside it.
         case .failed: ConversationIconView(.warningCircle, size: size, label: "Failed").foregroundStyle(theme.danger)
-        case .finished: ConversationIconView(row.icon, size: size).foregroundStyle(theme.muted)
+        case .finished: ConversationIconView(row.icon, size: size).foregroundStyle(row.icon == .check ? theme.success : theme.muted)
+        case .timedOut: ConversationIconView(.timer, size: size, label: "Timed out").foregroundStyle(theme.danger)
+        case .stopped: ConversationIconView(.prohibit, size: size, label: "Stopped").foregroundStyle(theme.warning)
         }
     }
 
@@ -330,8 +377,14 @@ private struct ToolCallRow<Detail: View>: View {
                     .foregroundStyle(color(fact.tone)).lineLimit(1).truncationMode(.tail)
                     .fixedSize(horizontal: fact.monospaced, vertical: false)
             }
+            if let timing = row.timing, timing.clock, row.status == .running {
+                TimelineView(.periodic(from: timing.started, by: 1)) { timeline in
+                    Text(ToolCallRowModel.Timing.clock(timeline.date.timeIntervalSince(timing.started)))
+                        .font(theme.font(size: size, design: .monospaced)).foregroundStyle(theme.muted).fixedSize()
+                }
+            }
             #if os(macOS)
-            if let timing = row.timing {
+            if let timing = row.timing, !timing.clock {
                 if row.status == .running {
                     TimelineView(.periodic(from: timing.started, by: 1)) { timeline in
                         duration(timeline.date.timeIntervalSince(timing.started))
@@ -385,6 +438,29 @@ private struct MacToolChip: View {
         .background(linked && hovering ? fill.mix(with: theme.border, by: 0.35) : fill,
                     in: RoundedRectangle(cornerRadius: 3))
         .contentShape(RoundedRectangle(cornerRadius: 3))
+    }
+}
+
+/// Stop beside a running row's time: a square and the word, as the Log
+/// tab's header has it.
+private struct MacStopButton: View {
+    @Environment(\.conversationTheme) private var theme
+    let stop: ToolCallChipLink
+
+    var body: some View {
+        Button { stop.open() } label: {
+            HStack(spacing: 4) {
+                ConversationIconView(.stop, size: 10)
+                Text("Stop").font(theme.font(size: 11))
+            }
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverFillStyle())
+        .foregroundStyle(theme.text)
+        .help(stop.label)
+        .accessibilityLabel(stop.label)
+        .accessibilityIdentifier(stop.identifier ?? "")
     }
 }
 

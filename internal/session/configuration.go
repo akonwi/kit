@@ -233,7 +233,7 @@ func (m *Manager) ConfigureSession(ctx context.Context, sessionID string, input 
 	}
 	attachInteractions(&replacement, sessionID, loaded.interactions)
 	m.attachResourceUpdates(&replacement, sessionID)
-	replacement.Tools = append(replacement.Tools, m.boundSessionTools(targetRecord, loaded.workspace)...)
+	replacement.Tools = m.bindBackgroundTasks(targetRecord, loaded.workspace, append(replacement.Tools, m.boundSessionTools(targetRecord, loaded.workspace)...))
 	nextEvents, err := newEventLog()
 	if err != nil {
 		return ConfigureSessionResult{}, fmt.Errorf("prepare replacement event stream for session %q: %w", sessionID, err)

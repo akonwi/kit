@@ -38,6 +38,7 @@ func (m *fakeModelSessionManager) List(context.Context, string) ([]kitsession.Se
 	return nil, nil
 }
 func (m *fakeModelSessionManager) DeletionBlocker(context.Context, string) error { return nil }
+func (m *fakeModelSessionManager) RunningTaskKeys(string) []string               { return nil }
 func TestModelSessionServiceUsesConfiguredDefaultAndStartsPrompt(t *testing.T) {
 	providers := defaultProviders{}
 	manager := &fakeModelSessionManager{owner: kitsession.SessionRecord{ID: "session_owner", Persistent: true}}

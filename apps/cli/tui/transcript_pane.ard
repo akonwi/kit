@@ -15,6 +15,8 @@ use kit/tui/plugin_message
 use kit/tui/session_annotations
 use kit/tui/session_boundaries
 use kit/tui/spinner
+use kit/tui/task_row
+use kit/tui/tasks
 use kit/tui/text_annotation
 use kit/tui/theme
 use kit/tui/tool_output
@@ -22,6 +24,7 @@ use kit/tui/tool_presentation
 use kit/tui/tool_row
 use kit/tui/transcript
 use go:strings
+use go:time
 
 // The retained conversation transcript. The attached-session owner supplies
 // projected messages; this component owns presentation state only: the
@@ -131,6 +134,11 @@ struct Work {
   open_file: fn(tool_presentation::FileTarget)?,
   // Opens the conversation of a subagent a tool row addresses.
   open_agent: fn(Str)?,
+  // The session's background tasks by ID, which background bash calls'
+  // rows follow; none where calls don't start tasks.
+  tasks: [Str: tasks::Task]?,
+  // Opens the tab of the task with an ID.
+  open_task: fn(Str)?,
 }
 
 // The key of a tool row, unique in the session.
@@ -554,7 +562,18 @@ private fn transcript_row(
   }
   let view = match entry.work {
     run => work_view(themes, images, work, run, entry.last, comments: comments),
-    _ => entry_view(themes, images, bash, plugins, notes, entry.key, entry.message).or(layout::blank()),
+    _ => {
+      entry_view(
+        themes,
+        images,
+        bash,
+        plugins,
+        notes,
+        work,
+        entry.key,
+        entry.message,
+      ).or(layout::blank())
+    },
   }
   let label = match entry.work.is_some() {
     true => "",
@@ -629,6 +648,7 @@ private fn renders(message: transcript::Message) Bool {
     transcript::Role::peer => message.peer.is_some(),
     transcript::Role::resource_update => message.resource_update.is_some(),
     transcript::Role::subagent_boundary => message.subagent_boundary.is_some(),
+    transcript::Role::task_result => message.task_result.is_some(),
     transcript::Role::other => false,
   }
 }
@@ -639,6 +659,7 @@ private fn entry_view(
   bash: Bash,
   plugins: Plugins,
   notes: Notes,
+  work: Work,
   key: Str,
   message: transcript::Message,
 ) cui::View? {
@@ -715,6 +736,12 @@ private fn entry_view(
     transcript::Role::subagent_boundary => {
       match message.subagent_boundary {
         exchange => Maybe::new(subagent_boundary_entry(themes, key, exchange)),
+        _ => Maybe::new<cui::View>(),
+      }
+    },
+    transcript::Role::task_result => {
+      match message.task_result {
+        settled => Maybe::new(task_result_entry(themes, work, settled)),
         _ => Maybe::new<cui::View>(),
       }
     },
@@ -1238,6 +1265,151 @@ private fn bash_entry(colors: theme::Theme, bash: Bash, run: session_boundaries:
 // message as Markdown, beside a left rule that spans both.
 fn peer_entry(themes: theme::Context, key: Str, sent: session_boundaries::Peer) cui::View {
   incoming_message(themes, key, "Message from", sent.sender(), sent.text)
+}
+
+// A background bash call's row, which follows the task it started: Start
+// task, its key and command, then the task's clock while it runs and how
+// it ended once it settles. None for any other call, or where calls don't
+// start tasks.
+fn task_call_entry(
+  themes: theme::Context,
+  work: Work,
+  call: transcript::ToolCall,
+  result: transcript::Message,
+  title_width: Int,
+) cui::View? {
+  let known = work.tasks.or([:])
+  let key = match work.tasks.is_some() and call.name == "bash" {
+    true => tasks::background_key(call.arguments),
+    false => "",
+  }
+  match key == "" {
+    true => Maybe::new<cui::View>(),
+    false => Maybe::new(task_call_row(themes, work, call, result, title_width, key, known)),
+  }
+}
+
+private fn task_call_row(
+  themes: theme::Context,
+  work: Work,
+  call: transcript::ToolCall,
+  result: transcript::Message,
+  title_width: Int,
+  key: Str,
+  known: [Str: tasks::Task],
+) cui::View {
+  let colors = themes.current()
+  let failed_call = result.tool_state == transcript::ToolState::failed
+  let id = tasks::started_by(result.details)
+  let task = known.get(id)
+  let mark = match task {
+    started => Maybe::new(tasks::mark(started)),
+    _ => Maybe::new<tasks::Mark>(),
+  }
+  let now = time::Now()
+  let row = task_row::Row{
+    themes: themes,
+    mark: mark,
+    title: "Start task",
+    title_color: match failed_call {
+      true => Maybe::new(colors.danger_text),
+      false => Maybe::new<ui::Color>(),
+    },
+    key: key,
+    command: match task {
+      started => started.command,
+      _ => tasks::call_command(call.arguments),
+    },
+    facts: match task {
+      started => {
+        match started.running() {
+          true => "",
+          false => tasks::call_facts(started, now),
+        }
+      },
+      _ => "",
+    },
+    facts_color: match mark {
+      shown => Maybe::new(task_row::facts_color(colors, shown)),
+      _ => Maybe::new<ui::Color>(),
+    },
+    running_since: match task {
+      started => {
+        match started.running() {
+          true => started.started_unix_ms(),
+          false => Int64::from(0),
+        }
+      },
+      _ => Int64::from(0),
+    },
+    title_width: title_width,
+    open: match work.open_task {
+      open => {
+        match id != "" and not failed_call {
+          true => {
+            Maybe::new(fn() {
+              open(id)
+            })
+          },
+          false => Maybe::new<fn()>(),
+        }
+      },
+      _ => Maybe::new<fn()>(),
+    },
+    failed_call: failed_call,
+  }
+  // A call whose task isn't known yet shows the tool row's own state.
+  let leading = match task {
+    started => task_row::icon(colors, mark, failed_call, " "),
+    _ => {
+      match failed_call {
+        true => task_row::icon(colors, mark, true, " "),
+        false => {
+          match result.tool_state == transcript::ToolState::planned or result.tool_state == transcript::ToolState::running {
+            true => task_row::icon(colors, mark, false, " "),
+            false => layout::line(" ", ui::text_style()),
+          }
+        },
+      }
+    },
+  }
+  task_row::view(row, leading)
+}
+
+// A task's outcome: one row shaped like a tool call, at the transcript's
+// edge rather than in a run of calls, since the model didn't make it.
+fn task_result_entry(themes: theme::Context, work: Work, settled: tasks::Task) cui::View {
+  let colors = themes.current()
+  let mark = tasks::mark(settled)
+  let key = settled.key
+  let id = settled.id
+  let row = task_row::Row{
+    themes: themes,
+    mark: Maybe::new(mark),
+    title: tasks::result_title(settled),
+    title_color: match mark {
+      tasks::Mark::failed => Maybe::new(colors.danger_text),
+      tasks::Mark::timed_out => Maybe::new(colors.danger_text),
+      tasks::Mark::stopped => Maybe::new(colors.muted),
+      _ => Maybe::new<ui::Color>(),
+    },
+    key: key,
+    command: settled.command,
+    facts: tasks::result_facts(settled, time::Now()),
+    facts_color: Maybe::new(task_row::facts_color(colors, mark)),
+    running_since: Int64::from(0),
+    title_width: tool_row::min_title_width,
+    open: match work.open_task {
+      open => {
+        Maybe::new(fn() {
+          open(id)
+        })
+      },
+      _ => Maybe::new<fn()>(),
+    },
+    failed_call: false,
+  }
+  task_row::view(row, task_row::icon(colors, Maybe::new(mark), false, "✓"))
 }
 
 // An incoming subagent message uses the peer-message frame. Legacy inbox
@@ -1928,24 +2100,47 @@ fn work_activity(
             let toggle_output = work.toggle_output
             let views = &mut List::new<cui::View>()
             // A click selects a row and shows or hides its output.
-            views.push(
-              tool_row::view(
-                tool_row::Props{
-                  themes: themes,
-                  call: step.call.or(transcript::tool_call(result.tool_call_id, result.tool_name)),
-                  result: result,
-                  selected: selected,
-                  servers: work.servers,
-                  title_width: title_width,
-                  open_file: work.open_file,
-                  open_agent: work.open_agent,
-                  on_select: fn() {
-                    choose(row)
-                    toggle_output(row)
-                  },
-                },
-              ),
+            let shown_call = step.call.or(
+              transcript::tool_call(result.tool_call_id, result.tool_name),
             )
+            match task_call_entry(themes, work, shown_call, result, title_width) {
+              task_call => {
+                views.push(
+                  cui::box(
+                    [task_call],
+                    key: "tool-row:{shown_call.id}",
+                    styles: ui::style(flex_direction: ui::FlexDirection::column, flex_shrink: 0.0),
+                    on_mouse: fn(received: &mut cooper::MouseEvent, ctx: cui::Context) {
+                      if received.event_type == cooper::MouseEventType::up and received.button == cooper::MouseButton::left {
+                        choose(row)
+                        toggle_output(row)
+                        received.prevent_default()
+                      }
+                    },
+                  ),
+                )
+              },
+              _ => {
+                views.push(
+                  tool_row::view(
+                    tool_row::Props{
+                      themes: themes,
+                      call: shown_call,
+                      result: result,
+                      selected: selected,
+                      servers: work.servers,
+                      title_width: title_width,
+                      open_file: work.open_file,
+                      open_agent: work.open_agent,
+                      on_select: fn() {
+                        choose(row)
+                        toggle_output(row)
+                      },
+                    },
+                  ),
+                )
+              },
+            }
             if work.outputs.get(row).or(false) {
               let call = step.call.or(transcript::tool_call(result.tool_call_id, result.tool_name))
               let presented = tool_row::presentation(call, result, work.servers)

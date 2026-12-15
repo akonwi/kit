@@ -99,6 +99,19 @@ public struct SessionEventProjection {
         }
     }
 
+    /// Records tasks read beside the stream. Returns whether any changed.
+    public mutating func noteTasks(_ tasks: [BackgroundTaskRecord]) -> Bool {
+        session.noteTasks(tasks)
+    }
+
+    /// A background task's start or end (ADR 0091).
+    private mutating func task(_ event: WireSessionEvent) throws {
+        guard let wire = event.task else { throw ClientError.invalidPayload }
+        let task = try BackgroundTaskRecord(wire, session: session.id)
+        guard (event.kind == .value37) == task.running else { throw ClientError.invalidPayload }
+        session.noteTask(task)
+    }
+
     public mutating func updateSubagents(_ snapshot: WireSessionSnapshot) throws {
         guard snapshot.session.id == session.id else { throw ClientError.invalidPayload }
         session.subagents = try SubagentRoster(snapshot)
@@ -115,6 +128,7 @@ public struct SessionEventProjection {
         case .value33: return try configure(event)
         case .value34: return try changeQueue(event)
         case .value35, .value36: return try shell(event)
+        case .value37, .value38: return try task(event)
         // A kind this protocol doesn't declare changes nothing (ADR 0072).
         case .unrecognized: return
         default: break
@@ -184,6 +198,9 @@ public struct SessionEventProjection {
             let row: TranscriptMessage?
             switch record.boundaryKind {
             case "bash": row = try BashExecution.boundary(record)?.message
+            case "task_result":
+                row = SessionProjection.contextRow(record)
+                if let task = row?.task { session.noteTask(task) }
             case "plugin_message": row = nil
             default: row = SessionProjection.contextRow(record)
             }

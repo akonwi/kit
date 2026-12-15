@@ -81,6 +81,7 @@ enum Icon: String, CaseIterable, Sendable {
     case stop
     case sun
     case terminalWindow = "terminal-window"
+    case timer
     case trash
     case treeStructure = "tree-structure"
     case warning

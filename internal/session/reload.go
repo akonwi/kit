@@ -62,7 +62,7 @@ func (m *Manager) reloadTransitioning(ctx context.Context, sessionID string, loa
 	}
 	attachInteractions(&replacement, sessionID, loaded.interactions)
 	m.attachResourceUpdates(&replacement, sessionID)
-	replacement.Tools = append(replacement.Tools, m.boundSessionTools(record, loaded.workspace)...)
+	replacement.Tools = m.bindBackgroundTasks(record, loaded.workspace, append(replacement.Tools, m.boundSessionTools(record, loaded.workspace)...))
 	if m.isClosed() {
 		return ReloadResult{}, ErrClosed
 	}

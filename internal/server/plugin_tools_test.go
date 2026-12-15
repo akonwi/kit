@@ -170,7 +170,7 @@ func TestPluginToolFixtureReachesModelAndDurableTranscript(t *testing.T) {
 	if !strings.Contains(string(data), "exact plugin result") || !strings.Contains(string(data), "tool-demo__echo") {
 		t.Fatalf("tool result not durable: %s", data)
 	}
-	if err := client.DeleteSession(t.Context(), created.ID); err != nil {
+	if err := client.DeleteSession(t.Context(), created.ID, false); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -276,8 +276,9 @@ private func topTab(_ index: Int) -> CGPoint {
         #expect(window.model.catalogAction == SessionCatalogAction(identity: TabMenuWindow.id("b"), kind: .delete))
         let target = try #require(window.model.catalogTarget(TabMenuWindow.id("b")))
         #expect(SessionCatalogActionCopy(session: target, deleting: true) == SessionCatalogActionCopy(
-            title: "Delete session?", message: "“B” and its saved history will be permanently deleted. This cannot be undone.",
-            confirm: "Delete session"))
+            title: "Delete this session", message: "This cannot be undone.", confirm: "Delete session"))
+        #expect(SessionCatalogActionCopy(session: target, deleting: true, stopsTasks: true) == SessionCatalogActionCopy(
+            title: "Delete this session", message: "Running tasks will stop. This cannot be undone.", confirm: "Delete session"))
         // Each window hears of the deletion, as their roots do.
         let deleted = TabMenuWindow.id("b")
         let observer = NotificationCenter.default.addObserver(forName: .kitSessionDeleted, object: nil, queue: nil) { note in

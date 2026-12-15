@@ -61,6 +61,7 @@ type sessionEventWire struct {
 	Configuration              *SessionConfiguration      `json:"configuration,omitempty"`
 	FollowUps                  *FollowUpQueue             `json:"followUps,omitempty"`
 	BashExecution              *BashExecution             `json:"bashExecution,omitempty"`
+	Task                       *BackgroundTask            `json:"task,omitempty"`
 }
 
 var sessionEventCodec = newUnionCodec[SessionEvent, sessionEventWire](sessionEventVariants())
@@ -197,6 +198,14 @@ func validateSessionEventPayloadPresence(payload SessionEventPayload) error {
 	case BashCompletedEvent:
 		if payload.BashExecution == nil {
 			return fmt.Errorf("bash execution is required")
+		}
+	case TaskStartedEvent:
+		if payload.Task == nil {
+			return fmt.Errorf("background task is required")
+		}
+	case TaskCompletedEvent:
+		if payload.Task == nil {
+			return fmt.Errorf("background task is required")
 		}
 	}
 	return nil

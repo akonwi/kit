@@ -18,6 +18,7 @@ type modelSessionManager interface {
 	StartPrompt(context.Context, string, string) (kitsession.RunReservation, error)
 	Delete(context.Context, string) error
 	DeletionBlocker(context.Context, string) error
+	RunningTaskKeys(string) []string
 }
 
 type modelSessionService struct {
@@ -90,6 +91,7 @@ func (s modelSessionService) ModelSessions(ctx context.Context) ([]sessiontool.S
 		result = append(result, sessiontool.SessionSummary{
 			ID: record.ID, Name: record.Name, CWD: record.CWD, ParentSessionID: record.ParentSessionID,
 			Persistent: true, LastActivity: record.UpdatedAt,
+			RunningTasks: len(s.manager.RunningTaskKeys(record.ID)),
 		})
 	}
 	return result, nil

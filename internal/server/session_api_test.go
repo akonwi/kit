@@ -703,7 +703,7 @@ func TestLocalSessionClientTurnsPersistedDroidsPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := client.DeleteSession(context.Background(), deleteCandidate.ID); err != nil {
+	if err := client.DeleteSession(context.Background(), deleteCandidate.ID, false); err != nil {
 		t.Fatalf("DeleteSession() error = %v", err)
 	}
 	listedAfterDelete, err := client.ListSessions(context.Background(), "")
@@ -1112,7 +1112,7 @@ func TestLocalSessionClientTurnsPersistedDroidsPrompt(t *testing.T) {
 	if matches, err := filepath.Glob(filepath.Join(paths.Droids, temporaryID+".db*")); err != nil || len(matches) != 0 {
 		t.Fatalf("temporary droid files = %v, %v", matches, err)
 	}
-	if err := client.DeleteSession(context.Background(), temporaryID); err == nil {
+	if err := client.DeleteSession(context.Background(), temporaryID, false); err == nil {
 		t.Fatal("DeleteSession archived a temporary session")
 	} else {
 		var apiError *APIError

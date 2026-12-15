@@ -14,6 +14,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -90,9 +91,10 @@ func (c *Client) RenameSession(ctx context.Context, sessionID, name string) (pro
 	return output, nil
 }
 
-// DeleteSession permanently deletes one persisted session and its stored history.
-func (c *Client) DeleteSession(ctx context.Context, sessionID string) error {
-	_, err := httpapi.Call(ctx, c, httpapi.DeleteSession, httpapi.SessionPath{SessionID: sessionID}, httpapi.NoBody{})
+// DeleteSession permanently deletes one persisted session and its stored
+// history. cancelTasks confirms cancelling its running background tasks.
+func (c *Client) DeleteSession(ctx context.Context, sessionID string, cancelTasks bool) error {
+	_, err := httpapi.Call(ctx, c, httpapi.DeleteSession, httpapi.DeleteSessionParams{SessionID: sessionID, CancelTasks: cancelTasks}, httpapi.NoBody{})
 	return err
 }
 
@@ -390,6 +392,68 @@ func (c *Client) GetSessionSnapshot(ctx context.Context, sessionID string) (prot
 		return protocol.SessionSnapshot{}, protocolErrorf("daemon session snapshot identity mismatch")
 	}
 	return output, nil
+}
+
+// QueryBackgroundTasks lists one page of background tasks.
+func (c *Client) QueryBackgroundTasks(ctx context.Context, query protocol.BackgroundTaskQuery) (protocol.BackgroundTaskPage, error) {
+	output, err := httpapi.Call(ctx, c, httpapi.QueryBackgroundTasks, httpapi.ServerPath{}, query)
+	if err != nil {
+		return protocol.BackgroundTaskPage{}, err
+	}
+	if err := output.Validate(); err != nil {
+		return protocol.BackgroundTaskPage{}, protocolErrorf("daemon background task page is invalid: %v", err)
+	}
+	for _, task := range output.Tasks {
+		if len(query.SessionIDs) > 0 && !slices.Contains(query.SessionIDs, task.SessionID) {
+			return protocol.BackgroundTaskPage{}, protocolErrorf("daemon listed a task of an unrequested session")
+		}
+	}
+	return output, nil
+}
+
+// GetBackgroundTask reads one background task of a session.
+func (c *Client) GetBackgroundTask(ctx context.Context, sessionID, taskID string) (protocol.BackgroundTask, error) {
+	output, err := httpapi.Call(ctx, c, httpapi.GetBackgroundTask, httpapi.BackgroundTaskPath{SessionID: sessionID, TaskID: taskID}, httpapi.NoBody{})
+	if err != nil {
+		return protocol.BackgroundTask{}, err
+	}
+	return output, validateBackgroundTask(output, sessionID, taskID)
+}
+
+// CancelBackgroundTask stops a running background task and returns it once
+// it settles.
+func (c *Client) CancelBackgroundTask(ctx context.Context, sessionID, taskID string) (protocol.BackgroundTask, error) {
+	output, err := httpapi.Call(ctx, c, httpapi.CancelBackgroundTask, httpapi.BackgroundTaskPath{SessionID: sessionID, TaskID: taskID}, httpapi.NoBody{})
+	if err != nil {
+		return protocol.BackgroundTask{}, err
+	}
+	return output, validateBackgroundTask(output, sessionID, taskID)
+}
+
+// ReadBackgroundTaskLog reads up to limit bytes of a task's log from offset;
+// limit 0 reads the most one request returns.
+func (c *Client) ReadBackgroundTaskLog(ctx context.Context, sessionID, taskID string, offset int64, limit int) (protocol.BackgroundTaskLog, error) {
+	output, err := httpapi.Call(ctx, c, httpapi.ReadBackgroundTaskLog, httpapi.BackgroundTaskLogPath{SessionID: sessionID, TaskID: taskID, Offset: offset, Limit: limit}, httpapi.NoBody{})
+	if err != nil {
+		return protocol.BackgroundTaskLog{}, err
+	}
+	if err := output.Validate(); err != nil {
+		return protocol.BackgroundTaskLog{}, protocolErrorf("daemon task log chunk is invalid: %v", err)
+	}
+	if output.Offset != offset || limit > 0 && len(output.Data) > limit {
+		return protocol.BackgroundTaskLog{}, protocolErrorf("daemon task log chunk does not match the request")
+	}
+	return output, nil
+}
+
+func validateBackgroundTask(task protocol.BackgroundTask, sessionID, taskID string) error {
+	if err := task.Validate(); err != nil {
+		return protocolErrorf("daemon background task is invalid: %v", err)
+	}
+	if task.SessionID != sessionID || task.ID != taskID {
+		return protocolErrorf("daemon background task identity mismatch")
+	}
+	return nil
 }
 
 // GetBashHistory returns one newest-first page of direct shell history.

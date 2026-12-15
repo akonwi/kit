@@ -855,6 +855,8 @@ private struct NativeMessageRow: View {
             PeerMessageRow(message: peer)
         } else if let sent = message.agentMessage {
             PeerMessageRow(message: sent)
+        } else if let task = message.task {
+            TaskResultRow(id: message.id, task: task)
         } else if message.role == "tools" {
             VStack(alignment: .leading, spacing: 12) {
                 ToolActivityView(tools: message.tools, workspace: workspace,

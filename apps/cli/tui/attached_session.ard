@@ -33,6 +33,7 @@ use kit/tui/session_history
 use kit/tui/session_mentions
 use kit/tui/subagent_pane
 use kit/tui/subagents
+use kit/tui/tasks
 use kit/tui/text_notes
 use kit/tui/toast
 use kit/tui/transcript
@@ -77,6 +78,9 @@ struct Host {
   // Draws the user back to Kit with a titled message, as when a turn finishes
   // or a request waits for an answer.
   alert: fn(Str, Str),
+  // Reports a background task this attachment saw start, once, and each
+  // change it hears of after that.
+  task_changed: fn(tasks::Task, Bool)?,
 }
 
 struct Controller {
@@ -230,6 +234,14 @@ struct Controller {
   subagents_cancelling: [Str],
   // Definition problems already reported, so each is reported once.
   shown_subagent_diagnostics: [Str],
+  // The session's background tasks this attachment knows of, by ID: those
+  // the snapshot lists, the most recent ones listed at attach, and those
+  // events and task_result rows report.
+  tasks: [Str: tasks::Task],
+  // Tasks seen to start through an event, which are announced once.
+  started_tasks: [Str: Bool],
+  // Tasks whose cancellation this client asked for, until they settle.
+  stopping_tasks: [Str: Bool],
 }
 
 // A direct shell command typed in the composer: `!command` adds its result to
@@ -396,6 +408,9 @@ private fn controller(options: launch::Options, host: Host, scope_id: Int, locat
     subagents_epoch: 0,
     subagents_cancelling: [],
     shown_subagent_diagnostics: [],
+    tasks: [:],
+    started_tasks: [:],
+    stopping_tasks: [:],
   }
 }
 
@@ -477,6 +492,7 @@ impl Controller {
     self.watch_vcs()
     self.follow_run(active_turn_id)
     self.resume_bash(active_bash_id)
+    self.load_tasks()
   }
 
   // dispose cancels this attachment's requests and streams. Queued
@@ -675,6 +691,9 @@ impl Controller {
         snapshot.SubagentConversations,
         snapshot.SubagentDiagnostics,
       )
+      for listed in snapshot.Tasks {
+        self.note_task(tasks::of(listed), false)
+      }
       self.mcp_servers = snapshot.MCPServers
       self.mcp_warnings = snapshot.MCPWarnings
       for warning in snapshot.MCPWarnings {
@@ -852,6 +871,16 @@ impl Controller {
       }
       if event.kind == "bash.completed" and event.bash.is_some() {
         self.settle_bash(event.bash.expect("the bash"))
+      }
+      // A background task's start and end arrive on the session's stream; its
+      // outcome joins the conversation as a task_result (ADR 0091).
+      if (event.kind == "task.started" or event.kind == "task.completed") and event.task.is_some() {
+        self.note_task(event.task.expect("the task"), true)
+      }
+      if event.kind == "boundary.created" and event.task_result.is_some() {
+        let settled = event.task_result.expect("the task result")
+        self.note_task(settled, false)
+        self.show_task_result(settled, event.turn_id)
       }
       if event.kind == "session.cwd.changed" and event.cwd != "" {
         self.follow_cwd(event.cwd)
@@ -1524,6 +1553,161 @@ impl Controller {
         true => self.live.messages.push(row),
         false => self.messages.push(row),
       }
+    }
+  }
+
+  // A task outcome's row, shown when its boundary is created and reconciled
+  // with its durable record by task ID.
+  private fn mut show_task_result(settled: tasks::Task, turn_id: Str) {
+    mut shown = false
+    for message in self.messages {
+      shown = shown or transcript::shows_task_result(message, settled.id)
+    }
+    for message in self.live.messages {
+      shown = shown or transcript::shows_task_result(message, settled.id)
+    }
+    if not shown {
+      let row = transcript::task_result_message(settled, turn_id)
+      match self.run_id != "" {
+        true => self.live.messages.push(row),
+        false => self.messages.push(row),
+      }
+    }
+  }
+
+  // Records what this attachment heard of a task. A task that an event
+  // shows starting is announced once, and each later change of a task it
+  // announced is reported, so the shell can open and settle its tab.
+  fn mut note_task(task: tasks::Task, from_event: Bool) {
+    let before = self.tasks.get(task.id)
+    self.tasks = tasks::upsert(self.tasks, task)
+    let current = self.tasks.get(task.id).or(task)
+    if not current.running() {
+      let _ = self.stopping_tasks.delete(task.id)
+    }
+    let announced = self.started_tasks.get(task.id).or(false)
+    let changed = match before {
+      known => known.status != current.status,
+      _ => true,
+    }
+    match self.host.task_changed {
+      report => {
+        if from_event and current.running() and (not announced) {
+          self.started_tasks.set(task.id, true)
+          report(current, true)
+        } else if changed {
+          report(current, false)
+        }
+      },
+      _ => (),
+    }
+  }
+
+  // Lists the session's tasks, newest first, page by page, so rows of tasks
+  // that ended before this attachment show how they ended.
+  private fn mut load_tasks() {
+    match self.lifetime {
+      lifetime => {
+        let session_id = self.session_id()
+        if session_id != "" {
+          let client = self.options.client
+          let dispatch = self.host.dispatch
+          async::start(fn() {
+            tasks::read_pages(
+              fn(cursor: Str) protocol::BackgroundTaskPage!Error {
+                client.QueryBackgroundTasks(
+                  lifetime.context,
+                  protocol::BackgroundTaskQuery{
+                    SessionIDs: [session_id],
+                    Limit: protocol::MaxBackgroundTaskPageSize,
+                    Cursor: cursor,
+                  },
+                )
+              },
+              fn(result: protocol::BackgroundTaskPage!Error) {
+                let _ = dispatch(fn() {
+                  if self.active {
+                    match result {
+                      ok(page) => {
+                        for listed in page.Tasks {
+                          self.note_task(tasks::of(listed), false)
+                        }
+                      },
+                      err(failure) => {
+                        let _ = self.absorbs(failure)
+                      },
+                    }
+                  }
+                })
+              },
+            )
+          })
+        }
+      },
+      _ => (),
+    }
+  }
+
+  // The most recent task under key, if this attachment knows of one.
+  fn task_with_key(key: Str) tasks::Task? {
+    tasks::latest(self.tasks, key)
+  }
+
+  // Asks the server to stop a running task. Its outcome arrives as any
+  // task's does.
+  fn mut stop_task(id: Str) {
+    if not self.stopping_tasks.get(id).or(false) {
+      match self.lifetime {
+        lifetime => {
+          match self.session {
+            session => {
+              self.stopping_tasks.set(id, true)
+              let dispatch = self.host.dispatch
+              async::start(fn() {
+                let result = session.CancelBackgroundTask(lifetime.context, id)
+                let _ = dispatch(fn() {
+                  if self.active {
+                    match result {
+                      ok(stopped) => self.note_task(tasks::of(stopped), false),
+                      err(failure) => {
+                        let _ = self.stopping_tasks.delete(id)
+                        if not self.absorbs(failure) {
+                          (self.host.toast)(
+                            "Couldn't stop the task",
+                            failure.error(),
+                            toast::Variant::error,
+                            true,
+                          )
+                        }
+                      },
+                    }
+                  }
+                })
+              })
+            },
+            _ => (),
+          }
+        },
+        _ => (),
+      }
+    }
+  }
+
+  // task_log_reader reads a range of a task's log for task panes. Its calls
+  // block.
+  fn task_log_reader() (fn(Str, Int64) protocol::BackgroundTaskLog!Error)? {
+    match self.lifetime {
+      lifetime => {
+        match self.session {
+          session => {
+            Maybe::new(fn(id: Str, offset: Int64) protocol::BackgroundTaskLog!Error {
+              session.ReadBackgroundTaskLog(lifetime.context, id, offset, 0)
+            })
+          },
+          _ => Maybe::new<fn(Str, Int64) protocol::BackgroundTaskLog!Error>(),
+        }
+      },
+      _ => Maybe::new<fn(Str, Int64) protocol::BackgroundTaskLog!Error>(),
     }
   }
 
@@ -6208,6 +6392,12 @@ private fn shown_roles(subject: &mut Controller) Str {
         match message.subagent_boundary {
           exchange => "subagent:{exchange.id}",
           _ => "subagent",
+        }
+      },
+      transcript::Role::task_result => {
+        match message.task_result {
+          settled => "task:{settled.key}",
+          _ => "task",
         }
       },
       transcript::Role::other => "other",

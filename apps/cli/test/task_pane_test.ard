@@ -1,0 +1,144 @@
+use ard/testing
+
+use go:api/contract as protocol
+use cooper
+use cooper/cui
+use cooper/testing as headless
+use kit/tui/task_pane
+use kit/tui/tasks
+use kit/tui/theme
+use go:strings
+use go:time
+
+fn task(status: Str) tasks::Task {
+  tasks::Task{
+    id: "task_1",
+    key: "tests",
+    command: "go test ./...",
+    status: status,
+    exit_code: 0,
+    has_exit_code: false,
+    signal: "",
+    cancelled_by: "",
+    started_at: "2026-11-01T12:00:00Z",
+    completed_at: "",
+    log_path: "/tasks/task_1.log",
+  }
+}
+
+// A log chunk of text at offset, of a log size bytes long.
+fn chunk(text: Str, offset: Int, size: Int, settled: Bool) protocol::BackgroundTaskLog {
+  protocol::BackgroundTaskLog{
+    Data: text.bytes(),
+    Offset: Int64::from(offset),
+    NextOffset: Int64::from(offset + text.size()),
+    Size: Int64::from(size),
+    Settled: settled,
+  }
+}
+
+// The offsets a pane read its log from.
+struct Reads {
+  offsets: [Str],
+}
+
+struct Shown {
+  terminal: headless::TestApp,
+  renderer: cui::Renderer,
+}
+
+fn show(reads: &mut Reads, answer: fn(Int64) protocol::BackgroundTaskLog!Error) Shown {
+  let terminal = headless::new(60, 8)
+  let renderer = cui::mount(
+    cooper::App{context: terminal.context, root: terminal.root},
+    task_pane::view(
+      task_pane::Props{
+        themes: theme::context(theme::store(theme::system())),
+        task: task("running"),
+        shown: true,
+        read: fn(id: Str, offset: Int64) protocol::BackgroundTaskLog!Error {
+          reads.offsets.push("{id}@{offset}")
+          answer(offset)
+        },
+        stop: fn() {},
+        stopping: false,
+      },
+    ),
+  )
+  terminal.flush()
+  Shown{terminal: terminal, renderer: renderer}
+}
+
+// Flushes until the frame shows text, for up to a few seconds: a log is
+// read again half a second after it catches up.
+fn wait_for(terminal: headless::TestApp, text: Str) {
+  mut attempts = 0
+  while attempts < 600 and not strings::Contains(terminal.frame().text(), text) {
+    terminal.flush()
+    time::Sleep(time::Millisecond * 5)
+    attempts =+ 1
+  }
+  terminal.flush()
+}
+
+fn shows(terminal: headless::TestApp, text: Str) Bool {
+  strings::Contains(terminal.frame().text(), text)
+}
+
+test fn a_log_is_followed_until_its_task_settles_and_it_is_read_to_the_end() Void!Str {
+  let reads = &mut Reads{offsets: []}
+  let shown = show(reads, fn(offset: Int64) protocol::BackgroundTaskLog!Error {
+    match offset == Int64::from(0) {
+      true => Result::ok(chunk("ok  pkg/a\nok  pk", 0, 16, false)),
+      false => Result::ok(chunk("g/b\n", 16, 20, true)),
+    }
+  })
+  defer shown.renderer.destroy()
+  wait_for(shown.terminal, "ok  pkg/b")
+  try testing::assert(
+    shows(shown.terminal, "ok  pkg/a"),
+    "the first line:\n{shown.terminal.frame().text()}",
+  )
+  try testing::assert(
+    shows(shown.terminal, "ok  pkg/b"),
+    "the line completed by the next read:\n{shown.terminal.frame().text()}",
+  )
+  let offsets = strings::Join(&mut reads.offsets, ",")
+  testing::assert(offsets == "task_1@0,task_1@16", "reads: {offsets}")
+}
+
+test fn a_long_log_opens_near_its_end_from_its_first_whole_line() Void!Str {
+  let reads = &mut Reads{offsets: []}
+  let start = 5000
+  let shown = show(reads, fn(offset: Int64) protocol::BackgroundTaskLog!Error {
+    match offset == Int64::from(0) {
+      true => Result::ok(chunk("early\n", 0, task_pane::tail_bytes + start, false)),
+      false => Result::ok(chunk("cut off\nlast line\n", start, start + 18, true)),
+    }
+  })
+  defer shown.renderer.destroy()
+  wait_for(shown.terminal, "last line")
+  try testing::assert(
+    shows(shown.terminal, "Earlier output isn't shown."),
+    "the note:\n{shown.terminal.frame().text()}",
+  )
+  try testing::assert(shows(shown.terminal, "last line"), "the end:\n{shown.terminal.frame().text()}")
+  let offsets = strings::Join(&mut reads.offsets, ",")
+  testing::assert(offsets == "task_1@0,task_1@{start}", "reads: {offsets}")
+}
+
+test fn a_failed_read_is_shown_and_reading_stops() Void!Str {
+  let reads = &mut Reads{offsets: []}
+  let shown = show(reads, fn(_: Int64) protocol::BackgroundTaskLog!Error {
+    Result::err(Error::new("connection refused"))
+  })
+  defer shown.renderer.destroy()
+  wait_for(shown.terminal, "Couldn't read the log")
+  try testing::assert(
+    shows(shown.terminal, "Couldn't read the log: connection refused"),
+    "the failure:\n{shown.terminal.frame().text()}",
+  )
+  time::Sleep(time::Millisecond * 700)
+  let offsets = strings::Join(&mut reads.offsets, ",")
+  testing::assert(offsets == "task_1@0", "reads: {offsets}")
+}

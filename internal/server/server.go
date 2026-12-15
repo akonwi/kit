@@ -337,6 +337,7 @@ func Run(ctx context.Context, options RunOptions) error {
 	sessionManager, err = kitsession.NewManager(
 		store, providers, bundleBuilder,
 		kitsession.WithDroidStoreDirectory(paths.Droids),
+		kitsession.WithTaskLogDirectory(paths.Tasks),
 		kitsession.WithAttachmentStore(attachmentStore),
 		kitsession.WithVideoStore(videoStore),
 		kitsession.WithAnnotationService(annotationService),
@@ -348,6 +349,11 @@ func Run(ctx context.Context, options RunOptions) error {
 	)
 	if err != nil {
 		return fmt.Errorf("create session manager: %w", err)
+	}
+	// Tasks a previous server left running are interrupted before any
+	// session loads and could start one.
+	if err := sessionManager.RecoverBackgroundTasks(ctx); err != nil {
+		return fmt.Errorf("recover background tasks: %w", err)
 	}
 	childFactory.PluginInterceptors = sessionManager.PluginInterceptors
 	childFactory.MCPTools = sessionManager.MCPTools
@@ -740,7 +746,8 @@ func newHandler(options localHandlerOptions) http.Handler {
 // protocol, so a request for it must name the protocol version exactly.
 func sessionProtocolPath(path string) bool {
 	return strings.HasPrefix(path, "/v1/sessions") || strings.HasPrefix(path, "/v1/models") ||
-		path == httpapi.StreamServerEvents.Path || path == httpapi.LookupSessionDeletions.Path
+		path == httpapi.StreamServerEvents.Path || path == httpapi.LookupSessionDeletions.Path ||
+		path == httpapi.QueryBackgroundTasks.Path
 }
 
 // inspectImageEnabled offers inspect_image to sessions whose model accepts

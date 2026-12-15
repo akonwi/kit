@@ -11,6 +11,9 @@ public import struct Foundation.Date
 #endif
 /// A type that performs HTTP operations defined by the OpenAPI document.
 public protocol APIProtocol: Sendable {
+    /// - Remark: HTTP `POST /v1/background-tasks/query`.
+    /// - Remark: Generated from `#/paths//v1/background-tasks/query/post(queryBackgroundTasks)`.
+    func queryBackgroundTasks(_ input: Operations.QueryBackgroundTasks.Input) async throws -> Operations.QueryBackgroundTasks.Output
     /// - Remark: HTTP `GET /v1/devices`.
     /// - Remark: Generated from `#/paths//v1/devices/get(listDevices)`.
     func listDevices(_ input: Operations.ListDevices.Input) async throws -> Operations.ListDevices.Output
@@ -98,6 +101,15 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/sessions/{sessionID}/attachments/{attachmentID}`.
     /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/attachments/{attachmentID}/get(readAttachment)`.
     func readAttachment(_ input: Operations.ReadAttachment.Input) async throws -> Operations.ReadAttachment.Output
+    /// - Remark: HTTP `GET /v1/sessions/{sessionID}/background-tasks/{taskID}`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/background-tasks/{taskID}/get(getBackgroundTask)`.
+    func getBackgroundTask(_ input: Operations.GetBackgroundTask.Input) async throws -> Operations.GetBackgroundTask.Output
+    /// - Remark: HTTP `POST /v1/sessions/{sessionID}/background-tasks/{taskID}/cancel`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/background-tasks/{taskID}/cancel/post(cancelBackgroundTask)`.
+    func cancelBackgroundTask(_ input: Operations.CancelBackgroundTask.Input) async throws -> Operations.CancelBackgroundTask.Output
+    /// - Remark: HTTP `GET /v1/sessions/{sessionID}/background-tasks/{taskID}/log`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/background-tasks/{taskID}/log/get(readBackgroundTaskLog)`.
+    func readBackgroundTaskLog(_ input: Operations.ReadBackgroundTaskLog.Input) async throws -> Operations.ReadBackgroundTaskLog.Output
     /// - Remark: HTTP `POST /v1/sessions/{sessionID}/bash-executions`.
     /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/bash-executions/post(startBash)`.
     func startBash(_ input: Operations.StartBash.Input) async throws -> Operations.StartBash.Output
@@ -267,6 +279,17 @@ public protocol APIProtocol: Sendable {
 
 /// Convenience overloads for operation inputs.
 extension APIProtocol {
+    /// - Remark: HTTP `POST /v1/background-tasks/query`.
+    /// - Remark: Generated from `#/paths//v1/background-tasks/query/post(queryBackgroundTasks)`.
+    public func queryBackgroundTasks(
+        headers: Operations.QueryBackgroundTasks.Input.Headers,
+        body: Operations.QueryBackgroundTasks.Input.Body
+    ) async throws -> Operations.QueryBackgroundTasks.Output {
+        try await queryBackgroundTasks(Operations.QueryBackgroundTasks.Input(
+            headers: headers,
+            body: body
+        ))
+    }
     /// - Remark: HTTP `GET /v1/devices`.
     /// - Remark: Generated from `#/paths//v1/devices/get(listDevices)`.
     public func listDevices(headers: Operations.ListDevices.Input.Headers) async throws -> Operations.ListDevices.Output {
@@ -462,10 +485,12 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/delete(deleteSession)`.
     public func deleteSession(
         path: Operations.DeleteSession.Input.Path,
+        query: Operations.DeleteSession.Input.Query = .init(),
         headers: Operations.DeleteSession.Input.Headers
     ) async throws -> Operations.DeleteSession.Output {
         try await deleteSession(Operations.DeleteSession.Input(
             path: path,
+            query: query,
             headers: headers
         ))
     }
@@ -555,6 +580,41 @@ extension APIProtocol {
     ) async throws -> Operations.ReadAttachment.Output {
         try await readAttachment(Operations.ReadAttachment.Input(
             path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `GET /v1/sessions/{sessionID}/background-tasks/{taskID}`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/background-tasks/{taskID}/get(getBackgroundTask)`.
+    public func getBackgroundTask(
+        path: Operations.GetBackgroundTask.Input.Path,
+        headers: Operations.GetBackgroundTask.Input.Headers
+    ) async throws -> Operations.GetBackgroundTask.Output {
+        try await getBackgroundTask(Operations.GetBackgroundTask.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `POST /v1/sessions/{sessionID}/background-tasks/{taskID}/cancel`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/background-tasks/{taskID}/cancel/post(cancelBackgroundTask)`.
+    public func cancelBackgroundTask(
+        path: Operations.CancelBackgroundTask.Input.Path,
+        headers: Operations.CancelBackgroundTask.Input.Headers
+    ) async throws -> Operations.CancelBackgroundTask.Output {
+        try await cancelBackgroundTask(Operations.CancelBackgroundTask.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `GET /v1/sessions/{sessionID}/background-tasks/{taskID}/log`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/background-tasks/{taskID}/log/get(readBackgroundTaskLog)`.
+    public func readBackgroundTaskLog(
+        path: Operations.ReadBackgroundTaskLog.Input.Path,
+        query: Operations.ReadBackgroundTaskLog.Input.Query = .init(),
+        headers: Operations.ReadBackgroundTaskLog.Input.Headers
+    ) async throws -> Operations.ReadBackgroundTaskLog.Output {
+        try await readBackgroundTaskLog(Operations.ReadBackgroundTaskLog.Input(
+            path: path,
+            query: query,
             headers: headers
         ))
     }

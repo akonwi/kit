@@ -137,7 +137,13 @@ type sessionService interface {
 	Fork(context.Context, string, protocol.ForkSessionInput) (protocol.ForkSessionResult, error)
 	ChangeCWD(context.Context, string, protocol.ChangeCWDInput) (protocol.ChangeWorkspaceCWDResult, error)
 	Rename(context.Context, string, protocol.RenameSessionInput) (protocol.SessionInfo, error)
-	Delete(context.Context, string) error
+	// Delete deletes a session; cancelTasks confirms cancelling its running
+	// background tasks.
+	Delete(context.Context, string, bool) error
+	QueryBackgroundTasks(context.Context, protocol.BackgroundTaskQuery) (protocol.BackgroundTaskPage, error)
+	BackgroundTask(context.Context, string, string) (protocol.BackgroundTask, error)
+	CancelBackgroundTask(context.Context, string, string) (protocol.BackgroundTask, error)
+	BackgroundTaskLog(context.Context, string, string, int64, int) (protocol.BackgroundTaskLog, error)
 	DisposeTemporary(context.Context, string) error
 	List(context.Context, string) ([]protocol.SessionInfo, error)
 	ListByAttention(context.Context, string) ([]protocol.SessionInfo, error)
@@ -311,8 +317,10 @@ func (s runtimeSessionService) Rename(
 	return s.projectSession(record), nil
 }
 
-func (s runtimeSessionService) Delete(ctx context.Context, sessionID string) error {
-	return s.deleteWith(ctx, sessionID, s.manager.Delete)
+func (s runtimeSessionService) Delete(ctx context.Context, sessionID string, cancelTasks bool) error {
+	return s.deleteWith(ctx, sessionID, func(ctx context.Context, sessionID string) error {
+		return s.manager.DeleteWithOptions(ctx, sessionID, kitsession.DeleteOptions{CancelTasks: cancelTasks})
+	})
 }
 
 // DeleteLeaf deletes a session, as Delete does, only while it has no child
@@ -922,6 +930,10 @@ func (s runtimeSessionService) Snapshot(ctx context.Context, sessionID string) (
 	for _, execution := range snapshot.BashExecutions {
 		result.BashExecutions = append(result.BashExecutions, projectBashExecution(execution))
 	}
+	for _, task := range snapshot.Tasks {
+		result.Tasks = append(result.Tasks, projectBackgroundTask(task))
+	}
+	result.MoreTasks = snapshot.MoreTasks
 	for _, server := range snapshot.MCPServers {
 		result.MCPServers = append(result.MCPServers, protocol.MCPServerStatus{
 			Name: server.Name, State: server.State, Transport: server.Transport, ToolCount: server.ToolCount,
@@ -1682,6 +1694,15 @@ func (s runtimeSessionService) projectSessionEventPayload(event kitsession.Event
 			return protocol.BashStartedEvent{BashExecution: &execution}
 		}
 		return protocol.BashCompletedEvent{BashExecution: &execution}
+	case kitsession.EventTaskStarted, kitsession.EventTaskCompleted:
+		if event.Task == nil {
+			return nil
+		}
+		task := projectBackgroundTask(*event.Task)
+		if event.Kind == kitsession.EventTaskStarted {
+			return protocol.TaskStartedEvent{Task: &task}
+		}
+		return protocol.TaskCompletedEvent{Task: &task}
 	case kitsession.EventURLOpenRequested:
 		return protocol.URLOpenRequestedEvent{URL: event.URL}
 	case kitsession.EventClientPluginCallRequested:
@@ -2221,8 +2242,8 @@ func registerSessionRoutesWithStreamShutdown(mux *http.ServeMux, service session
 		}
 		return record, nil
 	})
-	httpapi.Handle(mux, httpOptions, httpapi.DeleteSession, func(ctx context.Context, params httpapi.SessionPath, _ httpapi.NoBody) (httpapi.NoBody, error) {
-		if err := service.Delete(ctx, params.SessionID); err != nil {
+	httpapi.Handle(mux, httpOptions, httpapi.DeleteSession, func(ctx context.Context, params httpapi.DeleteSessionParams, _ httpapi.NoBody) (httpapi.NoBody, error) {
+		if err := service.Delete(ctx, params.SessionID, params.CancelTasks); err != nil {
 			return httpapi.NoBody{}, lifecycleAPIError(err)
 		}
 		return httpapi.NoBody{}, nil
@@ -2541,6 +2562,7 @@ func registerSessionRoutesWithStreamShutdown(mux *http.ServeMux, service session
 	registerPluginRoutes(mux, httpOptions, service)
 	registerViewRoutes(mux, httpOptions, service)
 	registerSessionDeletionRoutes(mux, httpOptions, service)
+	registerBackgroundTaskRoutes(mux, httpOptions, service)
 	registerClientPluginRoutes(mux, httpOptions, service)
 	httpapi.Handle(mux, httpOptions, httpapi.GetScratchpad, func(ctx context.Context, params httpapi.SessionPath, _ httpapi.NoBody) (protocol.Scratchpad, error) {
 		record, err := service.Scratchpad(ctx, params.SessionID)
@@ -3006,6 +3028,8 @@ func lifecycleAPIError(err error) error {
 	switch {
 	case errors.Is(err, kitsession.ErrNotFound):
 		status, code, message = http.StatusNotFound, httpapi.ErrorNotFound, "session not found"
+	case errors.Is(err, kitsession.ErrTasksRunning):
+		status, code, message = http.StatusConflict, httpapi.ErrorConflict, "session has running background tasks"
 	case errors.Is(err, kitsession.ErrBusy), errors.Is(err, kitsession.ErrReloadBusy), errors.Is(err, kitsession.ErrConfigureBusy), errors.Is(err, kitsession.ErrDeleteBusy), errors.As(err, new(*kitsession.ConfigurationConflictError)):
 		status, code, message = http.StatusConflict, httpapi.ErrorConflict, "operation conflicts with session state"
 	case errors.Is(err, kitsession.ErrCompactionFailed):

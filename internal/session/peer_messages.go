@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/kit/internal/bgtask"
 	"github.com/akonwi/kit/internal/identifier"
 	"github.com/akonwi/kit/internal/peer"
 	"github.com/akonwi/kit/internal/subagent"
@@ -258,7 +259,7 @@ func (m *Manager) wakePeerMessages(sessionID string) {
 // wakePeerMessagesIfPending wakes loaded's session when it may hold unread
 // peer messages.
 func (m *Manager) wakePeerMessagesIfPending(loaded *runtime, sessionID string) {
-	if loaded.peerMessagesPending.Load() {
+	if loaded.peerMessagesPending.Load() || loaded.taskOutcomesPending.Load() {
 		m.wakePeerMessages(sessionID)
 	}
 }
@@ -281,7 +282,10 @@ func (m *Manager) runPeerWake(sessionID string) {
 	defer m.ops.Done()
 	delay := 10 * time.Millisecond
 	for {
-		retry := m.reactToPeerMessages(m.mailboxContext, sessionID)
+		// Outcomes of settled background tasks join the pending boundaries
+		// first, so the turn this worker starts reads them too.
+		retry := m.flushTaskOutcomes(m.mailboxContext, sessionID)
+		retry = m.reactToPeerMessages(m.mailboxContext, sessionID) || retry
 		if !retry {
 			m.mu.Lock()
 			worker := m.peerWakers[sessionID]
@@ -407,7 +411,7 @@ func pendingPeerMessage(ctx context.Context, droid *droids.Droid) (string, error
 		return "", err
 	}
 	for _, pending := range snapshot.Pending.Boundaries {
-		if pending.Message.Kind == peer.BoundaryKind || pending.Message.Kind == subagent.PostKind {
+		if pending.Message.Kind == peer.BoundaryKind || pending.Message.Kind == subagent.PostKind || pending.Message.Kind == bgtask.BoundaryKind {
 			return pending.Message.ID, nil
 		}
 	}

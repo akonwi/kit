@@ -27,19 +27,32 @@ struct SessionCatalogActionCopy: Equatable {
 }
 
 extension SessionCatalogActionCopy {
-    init(session: SessionExcerpt, deleting: Bool) {
+    /// - Parameter stopsTasks: Whether deleting the session stops its
+    ///   running background tasks, which a saved session's delete says.
+    init(session: SessionExcerpt, deleting: Bool, stopsTasks: Bool = false) {
         let disposing = deleting && session.isTemporary == true
-        self.init(title: deleting ? "Delete session?" : "Rename session",
-                  message: disposing ? "“\(session.title)” will be removed from daemon memory and any active work will be cancelled. This cannot be undone."
-                    : deleting ? "“\(session.title)” and its saved history will be permanently deleted. This cannot be undone." : nil,
-                  confirm: deleting ? "Delete session" : "Rename")
+        if disposing {
+            self.init(title: "Delete session?",
+                      message: "“\(session.title)” will be removed from daemon memory and any active work will be cancelled. This cannot be undone.",
+                      confirm: "Delete session")
+        } else if deleting {
+            // Every client says the same, without the session's name or its
+            // tasks' keys (ADR 0091).
+            self.init(title: SessionDeletion.title, message: SessionDeletion.message(stopsTasks: stopsTasks),
+                      confirm: "Delete session")
+        } else {
+            self.init(title: "Rename session", message: nil, confirm: "Rename")
+        }
     }
 }
 
 /// Renames, deletes, or disposes of a cataloged session through its
 /// server, announcing a deletion so every window can let go of the session.
 @MainActor enum SessionCatalogMutation {
-    static func perform(session: SessionExcerpt, deleting: Bool, name: String, client: (any SessionClient)?) async throws {
+    /// `cancelTasks` confirms stopping a saved session's running background
+    /// tasks, once the person was told they will stop.
+    static func perform(session: SessionExcerpt, deleting: Bool, name: String, client: (any SessionClient)?,
+                        cancelTasks: Bool = false) async throws {
         if deleting && session.isTemporary == true, let client = client as? any SessionDisposalClient {
             do { try await client.disposeSession(session.id) }
             catch ClientError.http(404) {}
@@ -47,7 +60,7 @@ extension SessionCatalogActionCopy {
             TemporarySessions.shared.forget(identity)
             SessionDeletionCleanup.letGo(identity)
         } else if deleting && session.isTemporary != true, let client = client as? any SessionDeletionClient {
-            try await SessionDeletion.perform(session.id, client: client)
+            try await SessionDeletion.perform(session.id, client: client, cancelTasks: cancelTasks)
             SessionDeletionCleanup.letGo(SessionIdentity(server: client.serverID, session: session.id))
         } else if !deleting, let client = client as? any SessionNamingClient,
                   let name = SessionName.normalized(name) {
@@ -73,10 +86,15 @@ private struct SessionCatalogActionView: View {
     @State private var name = ""
     @State private var pending = false
     @State private var error: String?
+    /// Whether deleting stops running background tasks, which the sheet
+    /// says before deleting confirms stopping them.
+    @State private var stopsTasks = false
     @FocusState private var focused: Bool
 
+    private var deletesSaved: Bool { deleting && session.isTemporary != true }
+
     var body: some View {
-        let copy = SessionCatalogActionCopy(session: session, deleting: deleting)
+        let copy = SessionCatalogActionCopy(session: session, deleting: deleting, stopsTasks: stopsTasks)
         VStack(alignment: .leading, spacing: 16) {
             Text(copy.title)
                 .font(.kit(size: 16, weight: .medium))
@@ -102,6 +120,7 @@ private struct SessionCatalogActionView: View {
         .interactiveDismissDisabled(pending)
         .task {
             name = session.title
+            if deletesSaved, let client, await SessionDeletion.stopsTasks(session.id, client: client) { stopsTasks = true }
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             focused = !deleting
         }
@@ -110,12 +129,22 @@ private struct SessionCatalogActionView: View {
     private func perform() {
         guard !pending else { return }
         pending = true; error = nil
+        let cancelTasks = stopsTasks
         Task { @MainActor in
             do {
-                try await SessionCatalogMutation.perform(session: session, deleting: deleting, name: name, client: client)
+                try await SessionCatalogMutation.perform(session: session, deleting: deleting, name: name, client: client,
+                                                         cancelTasks: cancelTasks)
                 await refresh()
                 dismiss()
             } catch {
+                // A task started since the sheet opened: it says so, and
+                // deleting again confirms stopping it.
+                if deletesSaved, !cancelTasks, SessionDeletion.refusedForTasks(error), let client,
+                   await SessionDeletion.stopsTasks(session.id, client: client) {
+                    stopsTasks = true
+                    pending = false
+                    return
+                }
                 self.error = SessionCatalogMutation.failure(error)
                 await refresh()
                 pending = false

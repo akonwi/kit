@@ -21,6 +21,8 @@ enum Kind {
   host_file,
   diff,
   subagent,
+  // A background task's log (ADR 0091), one tab per key.
+  task,
 }
 
 struct Tab {
@@ -41,6 +43,8 @@ struct Tab {
   reveals_note: Bool,
   // A Subagent tab's conversation.
   conversation_id: Str?,
+  // The task a Task tab shows: the run of its key it was last opened for.
+  task_id: Str?,
 }
 
 fn scratchpad() Tab {
@@ -117,6 +121,27 @@ fn subagent(conversation_id: Str, agent: Str) Tab {
   }
 }
 
+// A Task tab showing a run of a background task's key. A key names one
+// tab, which shows whichever of its runs it was last opened for.
+fn task(key: Str, task_id: Str) Tab {
+  Tab{
+    id: task_tab_id(key),
+    kind: Kind::task,
+    label: key,
+    path: "",
+    workspace_id: "",
+    line: 0,
+    opening: 0,
+    reveals_note: false,
+    task_id: Maybe::new(task_id),
+  }
+}
+
+// The identity of the Task tab for a key.
+fn task_tab_id(key: Str) Str {
+  "task:{key}"
+}
+
 struct Tabs {
   open: [Tab],
   // The selected tab's id; `agent` for Agent.
@@ -145,6 +170,17 @@ impl Tabs {
 
   fn has(id: Str) Bool {
     self.position(id) >= 0
+  }
+
+  // The kind of the open tab with id, if any.
+  fn current_kind(id: Str) Kind? {
+    mut found = Maybe::new<Kind>()
+    for tab in self.open {
+      if tab.id == id {
+        found = Maybe::new(tab.kind)
+      }
+    }
+    found
   }
 
   // The selected secondary tab, if any.
@@ -321,6 +357,7 @@ fn view_kind(kind: Kind) Str {
     Kind::host_file => "host-file",
     Kind::diff => "diff",
     Kind::subagent => "subagent",
+    Kind::task => "task",
   }
 }
 

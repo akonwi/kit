@@ -266,7 +266,7 @@ func TestADeletionApprovalSurvivesARestartAndChecksOwnershipAgain(t *testing.T) 
 	client, stop = startDeletionDaemon(t, paths, providers)
 	defer stop()
 	// While the daemon was down, the user deleted the API session.
-	if err := client.DeleteSession(t.Context(), api.Session.ID); err != nil {
+	if err := client.DeleteSession(t.Context(), api.Session.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	pending := waitForApproval(t, client, owner.ID)

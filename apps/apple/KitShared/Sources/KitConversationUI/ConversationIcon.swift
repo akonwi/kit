@@ -35,6 +35,7 @@ public enum ConversationIcon: String, CaseIterable, Sendable {
     case stack
     case stop
     case terminalWindow = "terminal-window"
+    case timer
     case trash
     case warningCircle = "warning-circle"
     case wrench

@@ -165,7 +165,7 @@ public struct ServerIdentity: Equatable, Sendable {
     }
 }
 
-public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, SubagentDismissalClient, SubagentConfigurationClient, SubagentMessagingClient, BashClient, TranscriptPagingClient, SubagentStreamingClient, SessionMutationClient, SessionCreationClient, SessionNamingClient, SessionDirectoryClient, SessionReloadClient, SessionCompactionClient, PromptCommandClient, PluginCommandClient, PluginNotificationClient, ClientPluginHostingClient, SessionDeletionClient, SessionDeletionWatchingClient, SessionDisposalClient, SessionActivityClient, SessionAttentionClient, SessionForkClient, ComposerClient, AttachmentClient, FileDownloadClient {
+public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, SubagentDismissalClient, SubagentConfigurationClient, SubagentMessagingClient, BashClient, TranscriptPagingClient, SubagentStreamingClient, SessionMutationClient, SessionCreationClient, SessionNamingClient, SessionDirectoryClient, SessionReloadClient, SessionCompactionClient, PromptCommandClient, PluginCommandClient, PluginNotificationClient, ClientPluginHostingClient, SessionDeletionClient, SessionDeletionWatchingClient, SessionDisposalClient, SessionActivityClient, SessionAttentionClient, SessionForkClient, ComposerClient, AttachmentClient, FileDownloadClient, BackgroundTaskClient {
     public let serverID: String
     public let isDemo = false
     public let endpoint: URL
@@ -702,6 +702,88 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         guard Self.validScratchpadSession(id), let version = Operations.DeleteSession.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw ClientError.invalidPayload }
         let output = try await api.deleteSession(path: .init(sessionID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version))
         guard case .noContent = output else { throw Self.statusFailure(output) }
+    }
+
+    /// Deletes a session. `cancelTasks` confirms stopping its running
+    /// background tasks; without it, a session with running tasks refuses
+    /// with a conflict (409).
+    public func deleteSession(_ id: String, cancelTasks: Bool) async throws {
+        guard Self.validScratchpadSession(id), let version = Operations.DeleteSession.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw ClientError.invalidPayload }
+        let output = try await api.deleteSession(path: .init(sessionID: id), query: .init(cancelTasks: cancelTasks ? true : nil),
+                                                 headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version))
+        guard case .noContent = output else { throw Self.statusFailure(output) }
+    }
+
+    public func backgroundTasks(session: String, running: Bool, limit: Int) async throws -> [BackgroundTaskRecord] {
+        try await backgroundTaskPage(session: session, listing: running ? .running : .all, limit: limit, cursor: nil).tasks
+    }
+
+    public func backgroundTaskPage(session: String, listing: BackgroundTaskListing, limit: Int,
+                                   cursor: String?) async throws -> BackgroundTaskPage {
+        guard Self.validScratchpadSession(session), (1...BackgroundTaskRecord.maxPageSize).contains(limit),
+              cursor.map({ !$0.isEmpty && $0.utf8.count <= 512 }) ?? true,
+              let version = Operations.QueryBackgroundTasks.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw ClientError.invalidPayload }
+        let state: String? = switch listing {
+        case .all: nil
+        case .running: "running"
+        case .undelivered: "settled"
+        }
+        let query = Components.Schemas.BackgroundTaskQuery(cursor: cursor, delivered: listing == .undelivered ? false : nil,
+                                                           limit: limit, sessionIds: [session], state: state)
+        let output = try await generatedOperation { try await api.queryBackgroundTasks(headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version), body: .json(query)) }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
+        let page = try response.body.json
+        guard page.tasks.count <= limit, listing != .undelivered || page.tasks.allSatisfy({ $0.delivered != true }) else { throw ClientError.invalidPayload }
+        let tasks = try page.tasks.map { try BackgroundTaskRecord($0, session: session) }
+        let matches = switch listing {
+        case .all: true
+        case .running: tasks.allSatisfy(\.running)
+        case .undelivered: tasks.allSatisfy { !$0.running }
+        }
+        guard Set(tasks.map(\.id)).count == tasks.count, matches else { throw ClientError.invalidPayload }
+        let next = page.nextCursor.flatMap { $0.isEmpty ? nil : $0 }
+        guard next.map({ $0.utf8.count <= 512 }) ?? true else { throw ClientError.invalidPayload }
+        return BackgroundTaskPage(tasks: tasks, nextCursor: next)
+    }
+
+    /// Reads the session's running tasks, then its undelivered ones, page by
+    /// page to the last, handing each page's tasks to `take`. A failed read,
+    /// or a cursor the listing gave before, ends it; a later snapshot that
+    /// still lists only some tasks reads them again.
+    fileprivate func readUnlistedTasks(_ id: String, take: ([BackgroundTaskRecord]) -> Void) async {
+        for listing in [BackgroundTaskListing.running, .undelivered] {
+            var cursor: String?
+            var seen: Set<String> = []
+            repeat {
+                guard !Task.isCancelled,
+                      let page = try? await backgroundTaskPage(session: id, listing: listing,
+                                                               limit: BackgroundTaskRecord.maxPageSize, cursor: cursor),
+                      !Task.isCancelled else { return }
+                take(page.tasks)
+                cursor = page.nextCursor
+                if let next = cursor, !seen.insert(next).inserted { return }
+            } while cursor != nil
+        }
+    }
+
+    public func cancelBackgroundTask(session: String, id: String) async throws -> BackgroundTaskRecord {
+        guard Self.validScratchpadSession(session), id.hasPrefix("task_"),
+              let version = Operations.CancelBackgroundTask.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw MutationNotSent(reason: "The task identity is invalid.") }
+        let output = try await generatedOperation { try await api.cancelBackgroundTask(path: .init(sessionID: session, taskID: id), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version)) }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
+        let task = try BackgroundTaskRecord(try response.body.json, session: session)
+        guard task.id == id else { throw ClientError.invalidPayload }
+        return task
+    }
+
+    public func readBackgroundTaskLog(session: String, id: String, offset: Int64) async throws -> BackgroundTaskLogChunk {
+        guard Self.validScratchpadSession(session), id.hasPrefix("task_"), offset >= 0, offset <= Int64(Int.max),
+              let version = Operations.ReadBackgroundTaskLog.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else { throw ClientError.invalidPayload }
+        let output = try await generatedOperation { try await api.readBackgroundTaskLog(path: .init(sessionID: session, taskID: id), query: .init(offset: Int(offset)), headers: .init(xKitInstanceID: instance, xKitProtocolVersion: version)) }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
+        let chunk = try BackgroundTaskLogChunk(try response.body.json)
+        guard chunk.offset == offset || (chunk.data.isEmpty && chunk.offset == chunk.size) else { throw ClientError.invalidPayload }
+        return chunk
     }
 
     public func disposeSession(_ id: String) async throws {
@@ -1926,10 +2008,21 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     }
 
     /// What a watch reads: the event stream's chunks, and the stored user
-    /// messages it reads beside them.
+    /// messages and unlisted tasks it reads beside them.
     private enum WatchInput: Sendable {
         case chunk(ArraySlice<UInt8>)
         case userMessage(turn: String, WireTranscriptMessage)
+        /// Tasks a snapshot didn't list, read for the snapshot of a listing
+        /// generation.
+        case tasks(generation: Int, [BackgroundTaskRecord])
+    }
+
+    /// Starts reading the tasks `snapshot` didn't list when it says there
+    /// are more, for listing `generation`.
+    private func listUnlistedTasks(_ id: String, after snapshot: WireSessionSnapshot, generation: Int,
+                                   into input: AsyncThrowingStream<WatchInput, Error>.Continuation) -> Task<Void, Never>? {
+        guard snapshot.moreTasks == true else { return nil }
+        return Task { await self.readUnlistedTasks(id) { input.yield(.tasks(generation: generation, $0)) } }
     }
 
     private func watchStream(_ id: String, hosting: ClientPluginHosting? = nil,
@@ -1969,11 +2062,17 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         var reads: [String: Task<Void, Never>] = [:]
         var readTurns: [String] = []
         var latestUserTurn: String?
+        // A snapshot lists a page of running and undelivered tasks at most;
+        // the rest are read beside the stream, again after each refresh
+        // that still lists only some. A refresh discards earlier reads.
+        var listingGeneration = 0
+        var listing = listUnlistedTasks(id, after: snapshot, generation: listingGeneration, into: input)
         defer {
             reader.cancel()
             demand.finish()
             input.finish()
             for read in reads.values { read.cancel() }
+            listing?.cancel()
         }
         for try await item in inputs {
             let chunk: ArraySlice<UInt8>
@@ -1981,6 +2080,11 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
             case .userMessage(let turn, let message):
                 reads[turn] = nil
                 if projection.acceptUserMessage(message, turn: turn), !annotationGate.holding {
+                    await receive(projection.session, true)
+                }
+                continue
+            case .tasks(let generation, let tasks):
+                if generation == listingGeneration, projection.noteTasks(tasks), !annotationGate.holding {
                     await receive(projection.session, true)
                 }
                 continue
@@ -2081,6 +2185,9 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
                         liveCompletions: projection.liveCompletions, requestedPages: projection.session.requestedPages)
                     annotationGate = LiveAnnotationGate()
                     cursor = snapshot.eventCursor ?? cursor
+                    listing?.cancel()
+                    listingGeneration += 1
+                    listing = listUnlistedTasks(id, after: snapshot, generation: listingGeneration, into: input)
                     await receive(projection.session, false)
                 }
                 let plain = plainTurns.withLock { $0 }

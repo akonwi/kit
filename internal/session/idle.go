@@ -96,7 +96,8 @@ const stopIfIdleAttempts = 4
 // busy counts the sessions Activity reports, and the others that would lose
 // work if the server stopped: temporary sessions with a turn or bash command
 // running, sessions being configured, compacted, or reloaded, and loaded
-// sessions whose queued prompts or unread peer messages will start a turn.
+// sessions whose queued prompts, unread peer messages or undelivered task
+// outcomes will start a turn, and sessions running background tasks.
 func (m *Manager) busy(ctx context.Context) (ActivityCount, error) {
 	activity, err := m.Activity(ctx)
 	if err != nil {
@@ -136,7 +137,7 @@ func (m *Manager) busy(ctx context.Context) (ActivityCount, error) {
 		queueBlocked := candidate.followUps.Count > 0 && candidate.followUps.AdmissionFailure != ""
 		active := candidate.activeRun != "" ||
 			candidate.followUps.Count > 0 && !queueBlocked ||
-			candidate.peerMessagesPending.Load() && !queueBlocked
+			(candidate.peerMessagesPending.Load() || candidate.taskOutcomesPending.Load()) && !queueBlocked
 		candidate.mu.Unlock()
 		if active {
 			working(id)
@@ -147,5 +148,9 @@ func (m *Manager) busy(ctx context.Context) (ActivityCount, error) {
 		working(id)
 	}
 	m.bashMu.Unlock()
+	// A restart would interrupt every running background task.
+	for _, id := range m.sessionsRunningTasks() {
+		working(id)
+	}
 	return count, nil
 }

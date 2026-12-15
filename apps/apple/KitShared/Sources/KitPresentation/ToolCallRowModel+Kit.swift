@@ -58,3 +58,61 @@ extension ToolCallRowModel.Fact {
         self.init(text: fact.text, tone: tone, monospaced: fact.monospaced)
     }
 }
+
+extension ToolCallRowModel {
+    /// A background bash call's Start task row (ADR 0091), which follows the
+    /// task it started rather than the call, which returned at once. Nil for
+    /// any other call, and for one that couldn't start its task, which is an
+    /// ordinary failed call.
+    public static func startTask(_ tool: ToolActivity, task: BackgroundTaskRecord?, now: Date = Date()) -> ToolCallRowModel? {
+        guard tool.name == "bash", !tool.failed, tool.notRun != true,
+              let key = BackgroundTaskRecord.key(bashArguments: tool.arguments) else { return nil }
+        let command = task?.command ?? BackgroundTaskRecord.command(bashArguments: tool.arguments)
+        guard let task else {
+            return ToolCallRowModel(id: tool.id, title: "Start task", icon: .terminalWindow,
+                                    status: tool.running ? .running : .finished, chip: Chip(text: key), note: command)
+        }
+        var facts: [Fact] = []
+        if !task.running {
+            let ended = task.callFacts(now: now)
+            for (index, text) in ended.enumerated() {
+                let last = index == ended.count - 1 && ended.count > 1
+                facts.append(Fact(text: text, tone: last ? .muted : tone(task.mark), monospaced: text.first?.isNumber == true || text.hasPrefix("exit") || text.hasPrefix("SIG")))
+            }
+        }
+        return ToolCallRowModel(id: tool.id, title: "Start task", icon: .terminalWindow, status: status(task.mark),
+                                failed: task.mark == .failed || task.mark == .timedOut, chip: Chip(text: key), note: command,
+                                facts: facts, timing: task.running ? task.started.map { Timing(started: $0, clock: true) } : nil)
+    }
+
+    /// A task_result row: how a background task ended, shaped like a tool
+    /// call but standing alone, since the model didn't make it.
+    public init(taskResult task: BackgroundTaskRecord, id: String, now: Date = Date()) {
+        let ended = task.resultFacts(now: now)
+        let facts = ended.enumerated().map { index, text in
+            let last = index == ended.count - 1 && ended.count > 1
+            let failure = task.mark == .failed && !last
+            return Fact(text: text, tone: failure ? .danger : .muted, monospaced: text.first?.isNumber == true || text.hasPrefix("exit") || text.hasPrefix("SIG"))
+        }
+        self.init(id: id, title: task.resultTitle, icon: .check, status: Self.status(task.mark),
+                  failed: task.mark == .failed || task.mark == .timedOut, chip: Chip(text: task.key), note: task.command,
+                  facts: facts, titleTone: task.mark == .stopped ? .muted : nil)
+    }
+
+    private static func status(_ mark: BackgroundTaskRecord.Mark) -> Status {
+        switch mark {
+        case .running: .running
+        case .succeeded: .finished
+        case .failed: .failed
+        case .timedOut: .timedOut
+        case .stopped: .stopped
+        }
+    }
+
+    private static func tone(_ mark: BackgroundTaskRecord.Mark) -> Fact.Tone {
+        switch mark {
+        case .failed, .timedOut: .danger
+        default: .muted
+        }
+    }
+}

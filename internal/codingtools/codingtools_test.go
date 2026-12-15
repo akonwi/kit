@@ -419,7 +419,7 @@ func writeTestFile(t *testing.T, root, relative, content string) {
 func TestBashCommandsSeeTheirSessionsIDAndNoOther(t *testing.T) {
 	t.Setenv(SessionIDVariable, "session_inherited")
 	cwd := t.TempDir()
-	tool := newBashToolWithCWD(func() string { return cwd }, "session_1")
+	tool := newBashToolWithCWD(func() string { return cwd }, "session_1", nil)
 	result, err := tool.Execute(context.Background(), droids.ToolContext{}, bashArgs{Command: `printf '%s' "$KIT_SESSION_ID"`}, nil)
 	if err != nil || resultText(t, result) != "session_1" {
 		t.Fatalf("session bash = %#v, %v; want KIT_SESSION_ID=session_1", result, err)
@@ -436,7 +436,7 @@ func TestBashCommandsSeeTheirSessionsIDAndNoOther(t *testing.T) {
 
 func TestBashToolTellsTheModelAboutItsSessionsID(t *testing.T) {
 	want := "Run a shell command in the project directory. Use for file operations, building, testing, git, etc. Avoid interactive commands. Commands see this session's ID in $KIT_SESSION_ID."
-	if got := newBashToolWithCWD(func() string { return "/" }, "session_1").Description; got != want {
+	if got := newBashToolWithCWD(func() string { return "/" }, "session_1", nil).Description; got != want {
 		t.Fatalf("description = %q, want %q", got, want)
 	}
 }
@@ -456,7 +456,7 @@ func TestToolsExplainARemovedWorkingDirectory(t *testing.T) {
 		want string
 	}{
 		{"bash", func() (droids.ToolResult, error) {
-			return newBashToolWithCWD(current, "").Execute(t.Context(), droids.ToolContext{}, bashArgs{Command: "pwd"}, nil)
+			return newBashToolWithCWD(current, "", nil).Execute(t.Context(), droids.ToolContext{}, bashArgs{Command: "pwd"}, nil)
 		}, commandError},
 		{"read", func() (droids.ToolResult, error) {
 			return newReadToolWithCWD(current).Execute(t.Context(), droids.ToolContext{}, readArgs{Path: "notes.txt"}, nil)

@@ -128,7 +128,7 @@ func TestSessionDeletionReachesClientsNotWatchingTheSession(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := deleter.DeleteSession(t.Context(), deleted); err != nil {
+	if err := deleter.DeleteSession(t.Context(), deleted, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := nextServerDeletion(t, heardByDeleter); got != deleted {
@@ -156,7 +156,7 @@ func TestFailedAndRepeatedSessionDeletionsAnnounceNothing(t *testing.T) {
 	deleted := createDeletionSession(t, client, false)
 	temporary := createDeletionSession(t, client, true)
 	sentinel := createDeletionSession(t, client, false)
-	if err := client.DeleteSession(t.Context(), deleted); err != nil {
+	if err := client.DeleteSession(t.Context(), deleted, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := nextServerDeletion(t, heard); got != deleted {
@@ -164,19 +164,19 @@ func TestFailedAndRepeatedSessionDeletionsAnnounceNothing(t *testing.T) {
 	}
 
 	var apiError *clienttransport.APIError
-	if err := client.DeleteSession(t.Context(), deleted); err != nil {
+	if err := client.DeleteSession(t.Context(), deleted, false); err != nil {
 		t.Fatalf("repeated DeleteSession() = %v", err)
 	}
-	if err := client.DeleteSession(t.Context(), "session_"+strings.Repeat("0", 32)); !errors.As(err, &apiError) || apiError.StatusCode != http.StatusNotFound {
+	if err := client.DeleteSession(t.Context(), "session_"+strings.Repeat("0", 32), false); !errors.As(err, &apiError) || apiError.StatusCode != http.StatusNotFound {
 		t.Fatalf("DeleteSession(unknown) = %v", err)
 	}
-	if err := client.DeleteSession(t.Context(), temporary); !errors.As(err, &apiError) || apiError.StatusCode != http.StatusBadRequest {
+	if err := client.DeleteSession(t.Context(), temporary, false); !errors.As(err, &apiError) || apiError.StatusCode != http.StatusBadRequest {
 		t.Fatalf("DeleteSession(temporary) = %v", err)
 	}
 	if err := client.DisposeTemporarySession(t.Context(), temporary); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.DeleteSession(t.Context(), sentinel); err != nil {
+	if err := client.DeleteSession(t.Context(), sentinel, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := nextServerDeletion(t, heard); got != sentinel {
@@ -237,7 +237,7 @@ func TestSessionDeletionWatchLooksUpWhatItMissed(t *testing.T) {
 	missed := createDeletionSession(t, transport, false)
 	kept := createDeletionSession(t, transport, false)
 	live := createDeletionSession(t, transport, false)
-	if err := transport.DeleteSession(t.Context(), missed); err != nil {
+	if err := transport.DeleteSession(t.Context(), missed, false); err != nil {
 		t.Fatal(err)
 	}
 	client, err := kit.Connect(t.Context(), kit.Home(paths.Home))
@@ -265,7 +265,7 @@ func TestSessionDeletionWatchLooksUpWhatItMissed(t *testing.T) {
 	if got, want := next(), []string{missed}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("lookup reported %v, want %v", got, want)
 	}
-	if err := transport.DeleteSession(t.Context(), live); err != nil {
+	if err := transport.DeleteSession(t.Context(), live, false); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := next(), []string{live}; !reflect.DeepEqual(got, want) {

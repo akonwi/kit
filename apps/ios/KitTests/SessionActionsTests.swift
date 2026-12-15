@@ -158,8 +158,9 @@ struct SessionActionsTests {
         var named = Self.snapshot()
         named.title = "Fix SSE reconnect"
         #expect(await Self.actions(snapshot: named).deleteConfirmation == .init(
-            item: "Delete…", title: "Delete session?",
-            message: "“Fix SSE reconnect” and its saved history will be permanently deleted. This can’t be undone.",
+            item: "Delete…", title: "Delete this session", message: "This cannot be undone.", button: "Delete session"))
+        #expect(SessionActions.DeleteConfirmation(session: "Fix SSE reconnect", temporary: false, stopsTasks: true) == .init(
+            item: "Delete…", title: "Delete this session", message: "Running tasks will stop. This cannot be undone.",
             button: "Delete session"))
 
         var temporary = Self.snapshot(temporary: true)

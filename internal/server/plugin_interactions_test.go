@@ -318,7 +318,7 @@ func TestDeletingSessionCancelsPendingPluginDialog(t *testing.T) {
 		result <- client.ExecutePluginCommand(ctx, id, protocol.PluginCommandInput{ID: command.ID, Instance: command.Instance})
 	}()
 	nextPluginInteraction(t, client, id, "")
-	if err := client.DeleteSession(ctx, id); err != nil {
+	if err := client.DeleteSession(ctx, id, false); err != nil {
 		t.Fatal(err)
 	}
 	select {

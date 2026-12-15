@@ -63,6 +63,11 @@ const (
 	SessionEventBashStarted SessionEventKind = "bash.started"
 	// SessionEventBashCompleted carries a direct shell command that settled.
 	SessionEventBashCompleted SessionEventKind = "bash.completed"
+	// SessionEventTaskStarted carries a background task a session's model
+	// started (ADR 0091).
+	SessionEventTaskStarted SessionEventKind = "task.started"
+	// SessionEventTaskCompleted carries a background task that settled.
+	SessionEventTaskCompleted SessionEventKind = "task.completed"
 )
 
 // SessionEvent is one ordered update in a loaded runtime stream.
@@ -153,6 +158,10 @@ func (event sessionEventWire) validate() error {
 	} else if event.Kind == SessionEventBashStarted || event.Kind == SessionEventBashCompleted {
 		if event.TurnID != "" {
 			return fmt.Errorf("bash event cannot carry parent turn identity")
+		}
+	} else if event.Kind == SessionEventTaskStarted || event.Kind == SessionEventTaskCompleted {
+		if event.TurnID != "" {
+			return fmt.Errorf("task event cannot carry parent turn identity")
 		}
 	} else if (event.Kind == SessionEventCompactionStarted || event.Kind == SessionEventCompactionCompleted) && event.TurnID == "" {
 		// A compaction a client requested, or one a model change needed, runs
@@ -254,6 +263,11 @@ func (event sessionEventWire) validate() error {
 		bashBytes = event.BashExecution.payloadBytes()
 	}
 	payloadBytes += bashBytes
+	taskBytes := 0
+	if event.Task != nil {
+		taskBytes = event.Task.payloadBytes()
+	}
+	payloadBytes += taskBytes
 	if event.Interaction != nil {
 		raw, err := json.Marshal(event.Interaction)
 		if err != nil {
@@ -343,6 +357,19 @@ func (event sessionEventWire) validate() error {
 		}
 		if (event.Kind == SessionEventBashStarted) != (event.BashExecution.Status == BashExecutionRunning) {
 			return fmt.Errorf("bash event status %q does not match kind %q", event.BashExecution.Status, event.Kind)
+		}
+	case SessionEventTaskStarted, SessionEventTaskCompleted:
+		if event.Task == nil || payloadBytes != taskBytes {
+			return fmt.Errorf("task event carries invalid payload")
+		}
+		if err := event.Task.Validate(); err != nil {
+			return fmt.Errorf("task event: %w", err)
+		}
+		if event.Task.SessionID != event.SessionID {
+			return fmt.Errorf("task event task belongs to another session")
+		}
+		if (event.Kind == SessionEventTaskStarted) != (event.Task.Status == BackgroundTaskRunning) {
+			return fmt.Errorf("task event status %q does not match kind %q", event.Task.Status, event.Kind)
 		}
 	case SessionEventProviderRetryScheduled:
 		if event.ProviderRetry == nil || event.ProviderRetry.Count <= 0 || event.ProviderRetry.RetryAt == "" {
@@ -547,6 +574,9 @@ func (event sessionEventWire) validate() error {
 	if event.Kind != SessionEventBashStarted && event.Kind != SessionEventBashCompleted && event.BashExecution != nil {
 		return fmt.Errorf("event kind %q cannot carry a bash execution", event.Kind)
 	}
+	if event.Kind != SessionEventTaskStarted && event.Kind != SessionEventTaskCompleted && event.Task != nil {
+		return fmt.Errorf("event kind %q cannot carry a background task", event.Kind)
+	}
 	if event.Kind != SessionEventInteractionRequested && event.Interaction != nil {
 		return fmt.Errorf("event kind %q cannot carry an interaction", event.Kind)
 	}
@@ -663,7 +693,7 @@ func (batch SessionEventBatch) Validate() error {
 		if batch.FirstSequence > 0 && wire.Sequence < batch.FirstSequence || batch.LastSequence > 0 && wire.Sequence > batch.LastSequence {
 			return fmt.Errorf("event %d sequence is outside the retention range", index)
 		}
-		if wire.Kind == SessionEventSessionNameChanged || wire.Kind == SessionEventSessionCWDChanged || wire.Kind == SessionEventScratchpadChanged || wire.Kind == SessionEventSubagentChanged || wire.Kind == SessionEventAnnotationCreated || wire.Kind == SessionEventAnnotationUpdated || wire.Kind == SessionEventAnnotationDeleted || wire.Kind == SessionEventAnnotationSubmitted || wire.Kind == SessionEventURLOpenRequested || wire.Kind == SessionEventClientPluginCallRequested || wire.Kind == SessionEventClientPluginCallResolved || wire.Kind == SessionEventSessionConfigurationChanged || wire.Kind == SessionEventFollowUpsChanged || wire.Kind == SessionEventBashStarted || wire.Kind == SessionEventBashCompleted || !wire.Kind.known() {
+		if wire.Kind == SessionEventSessionNameChanged || wire.Kind == SessionEventSessionCWDChanged || wire.Kind == SessionEventScratchpadChanged || wire.Kind == SessionEventSubagentChanged || wire.Kind == SessionEventAnnotationCreated || wire.Kind == SessionEventAnnotationUpdated || wire.Kind == SessionEventAnnotationDeleted || wire.Kind == SessionEventAnnotationSubmitted || wire.Kind == SessionEventURLOpenRequested || wire.Kind == SessionEventClientPluginCallRequested || wire.Kind == SessionEventClientPluginCallResolved || wire.Kind == SessionEventSessionConfigurationChanged || wire.Kind == SessionEventFollowUpsChanged || wire.Kind == SessionEventBashStarted || wire.Kind == SessionEventBashCompleted || wire.Kind == SessionEventTaskStarted || wire.Kind == SessionEventTaskCompleted || !wire.Kind.known() {
 			previous = wire.Sequence
 			continue
 		}

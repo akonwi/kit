@@ -110,7 +110,8 @@ type operationTransport interface {
 	CreateSession(context.Context, CreateSessionInput) (SessionInfo, error)
 	ForkSession(context.Context, string, ForkSessionInput) (ForkSessionResult, error)
 	RenameSession(context.Context, string, string) (SessionInfo, error)
-	DeleteSession(context.Context, string) error
+	DeleteSession(context.Context, string, bool) error
+	QueryBackgroundTasks(context.Context, BackgroundTaskQuery) (BackgroundTaskPage, error)
 	DisposeTemporarySession(context.Context, string) error
 	ListSessions(context.Context, string) ([]SessionInfo, error)
 	ListSessionsByAttention(context.Context, string) (SessionList, error)
@@ -368,14 +369,40 @@ func (c *Client) RenameSession(ctx context.Context, sessionID, name string) (Ses
 	return projectResult(c.transport.RenameSession(operation, sessionID, name))
 }
 
-// DeleteSession permanently deletes one persisted session.
+// DeleteSession permanently deletes one persisted session. A session that
+// runs background tasks isn't deleted; the error's code is ErrorConflict.
+// A client that finds the session's running tasks with QueryBackgroundTasks
+// asks its person, and DeleteSessionWithOptions confirms cancelling them.
 func (c *Client) DeleteSession(ctx context.Context, sessionID string) error {
+	return c.DeleteSessionWithOptions(ctx, sessionID, DeleteSessionOptions{})
+}
+
+// DeleteSessionOptions changes how a deletion treats a session's work.
+type DeleteSessionOptions struct {
+	// CancelTasks confirms cancelling the session's running background
+	// tasks, whichever run when the deletion begins.
+	CancelTasks bool
+}
+
+// DeleteSessionWithOptions permanently deletes one persisted session.
+func (c *Client) DeleteSessionWithOptions(ctx context.Context, sessionID string, options DeleteSessionOptions) error {
 	operation, cancel, err := c.operationContext(ctx)
 	if err != nil {
 		return err
 	}
 	defer cancel()
-	return projectError(c.transport.DeleteSession(operation, sessionID))
+	return projectError(c.transport.DeleteSession(operation, sessionID, options.CancelTasks))
+}
+
+// QueryBackgroundTasks lists one page of background tasks across sessions,
+// or within those the query names (ADR 0091).
+func (c *Client) QueryBackgroundTasks(ctx context.Context, query BackgroundTaskQuery) (BackgroundTaskPage, error) {
+	operation, cancel, err := c.operationContext(ctx)
+	if err != nil {
+		return BackgroundTaskPage{}, err
+	}
+	defer cancel()
+	return projectResult(c.transport.QueryBackgroundTasks(operation, query))
 }
 
 // DisposeTemporarySession removes one temporary session.

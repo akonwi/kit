@@ -113,8 +113,8 @@ func TestSessionEventFlatWireFixtures(t *testing.T) {
 func TestSessionEventPayloadVocabularyIsDeclared(t *testing.T) {
 	t.Parallel()
 	variants := sessionEventVariants()
-	if len(variants) != 36 {
-		t.Fatalf("session event variants = %d; want 36", len(variants))
+	if len(variants) != 38 {
+		t.Fatalf("session event variants = %d; want 38", len(variants))
 	}
 	seen := make(map[SessionEventKind]bool, len(variants))
 	for _, variant := range variants {

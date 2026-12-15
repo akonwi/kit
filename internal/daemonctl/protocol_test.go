@@ -122,7 +122,7 @@ func exerciseSessionProtocol(t *testing.T, ctx context.Context, paths apphome.Pa
 	if err != nil || len(listed) == 0 {
 		t.Fatalf("list sessions: %+v, %v", listed, err)
 	}
-	if err := client.transport.DeleteSession(ctx, created.ID); err != nil {
+	if err := client.transport.DeleteSession(ctx, created.ID, false); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 	_, err = client.transport.GetSessionSnapshot(ctx, created.ID)

@@ -37,8 +37,11 @@ func (f *fakeClientBackend) ForkSession(context.Context, string, protocol.ForkSe
 func (f *fakeClientBackend) RenameSession(context.Context, string, string) (protocol.SessionInfo, error) {
 	return protocol.SessionInfo{}, errors.New("unexpected RenameSession")
 }
-func (f *fakeClientBackend) DeleteSession(context.Context, string) error {
+func (f *fakeClientBackend) DeleteSession(context.Context, string, bool) error {
 	return errors.New("unexpected DeleteSession")
+}
+func (f *fakeClientBackend) QueryBackgroundTasks(context.Context, protocol.BackgroundTaskQuery) (protocol.BackgroundTaskPage, error) {
+	return protocol.BackgroundTaskPage{}, errors.New("unexpected QueryBackgroundTasks")
 }
 func (f *fakeClientBackend) DisposeTemporarySession(context.Context, string) error {
 	return errors.New("unexpected DisposeTemporarySession")

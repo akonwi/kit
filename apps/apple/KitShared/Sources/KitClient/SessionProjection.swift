@@ -39,6 +39,14 @@ public enum SessionProjection {
         session.pluginFooter = try PluginFooterProjection.validate(snapshot.pluginFooter)
         session.contextTokens = snapshot.contextTokens
         session.contextWindow = snapshot.contextWindow
+        let tasks = try (snapshot.tasks ?? []).map { try BackgroundTaskRecord($0, session: snapshot.session.id) }
+        guard tasks.count <= BackgroundTaskRecord.maxPageSize, Set(tasks.map(\.id)).count == tasks.count else { throw ClientError.invalidPayload }
+        session.tasks = tasks
+        // Outcomes the transcript shows say how tasks ended that the
+        // snapshot no longer lists.
+        for message in session.messages {
+            if let task = message.task { session.noteTask(task) }
+        }
         session.subagents = try SubagentRoster(snapshot)
         session.subagentDiagnostics = snapshot.subagentDiagnostics ?? []
         session.pendingInteractions = snapshot.pendingInteractions ?? []

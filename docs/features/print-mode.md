@@ -45,8 +45,9 @@ Prefix option-like prompt text with `--`, for example
 ## Calling back into a session
 
 Commands that the agent's `bash` tool runs, and that you run with `!` in the
-composer, see their session's ID in `KIT_SESSION_ID`. A long job the agent
-starts in the background can use it to start a turn when it ends:
+composer, see their session's ID in `KIT_SESSION_ID`. A job can use it to
+start a turn when it ends. For a long job the agent starts itself, a
+[background task](background-tasks.md) does this without a callback.
 
 ```bash
 kit print --session "$KIT_SESSION_ID" -- "The nightly build finished; its log is in /tmp/build.log"
@@ -62,4 +63,4 @@ kit print --session "$KIT_SESSION_ID" -- "The nightly build finished; its log is
 - `kit` reaches the session's server only when it uses the same Kit home.
 - A program that starts the job with another environment, such as a Rex pane,
   which gets the login shell's, has to pass `KIT_SESSION_ID` and `KIT_HOME` on
-  itself. The [Rex skill](skills.md#the-rex-skill) shows how.
+  itself.

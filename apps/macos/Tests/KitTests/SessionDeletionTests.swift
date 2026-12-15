@@ -28,6 +28,22 @@ private actor DeletionClient: SessionDeletionClient {
         thinking: "high", workspace: "Test", date: "", messages: [])
 }
 
+/// A session with a running background task, which a deletion must
+/// confirm stopping.
+private actor TaskDeletionClient: SessionDeletionClient {
+    nonisolated let serverID = "test"
+    nonisolated let isDemo = false
+    var requests: [Bool] = []
+    func sessions() async throws -> [SessionExcerpt] { [] }
+    func snapshot(_ id: String) async throws -> SessionExcerpt { DeletionClient.value }
+    func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {}
+    func deleteSession(_ id: String) async throws { try await deleteSession(id, cancelTasks: false) }
+    func deleteSession(_ id: String, cancelTasks: Bool) async throws {
+        requests.append(cancelTasks)
+        if !cancelTasks { throw ClientError.http(409) }
+    }
+}
+
 @MainActor struct SessionDeletionTests {
     @Test func lostAcknowledgementReconcilesWithoutRepeatingDelete() async throws {
         let client = DeletionClient(loseAcknowledgement: true)
@@ -43,6 +59,23 @@ private actor DeletionClient: SessionDeletionClient {
             Issue.record("Expected busy rejection")
         } catch ClientError.http(409) {}
         #expect(try await client.sessions().map(\.id) == ["a"])
+    }
+
+    /// A session with running tasks refuses a deletion that didn't confirm
+    /// stopping them; one that does goes through (ADR 0091).
+    @Test func deletingASessionWithRunningTasksConfirmsStoppingThem() async throws {
+        let client = TaskDeletionClient()
+        do {
+            try await SessionDeletion.perform("a", client: client)
+            Issue.record("Expected the deletion to be refused")
+        } catch {
+            #expect(SessionDeletion.refusedForTasks(error))
+        }
+        try await SessionDeletion.perform("a", client: client, cancelTasks: true)
+        #expect(await client.requests == [false, true])
+        #expect(SessionDeletion.title == "Delete this session")
+        #expect(SessionDeletion.message(stopsTasks: true) == "Running tasks will stop. This cannot be undone.")
+        #expect(SessionDeletion.message(stopsTasks: false) == "This cannot be undone.")
     }
 
     @Test func deletionOnlyAffectsMatchingServerAndRetainsLocalWork() {

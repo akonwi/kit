@@ -34,6 +34,9 @@ enum WorkspacePane: Hashable, Identifiable {
     /// A Mermaid diagram from the transcript. The workspace holds its
     /// source, which lives in a message, so the tab isn't restored.
     case diagram(UUID)
+    /// A background task's Log tab, one per key, which shows the key's
+    /// latest run (ADR 0091).
+    case task(String)
     var id: String {
         switch self {
         case .conversation: "conversation"
@@ -47,6 +50,7 @@ enum WorkspacePane: Hashable, Identifiable {
         case .browser(let id): "browser:" + id.uuidString.lowercased()
         case .terminal(let id): "terminal:" + id.uuidString.lowercased()
         case .diagram(let id): "diagram:" + id.uuidString.lowercased()
+        case .task(let key): "task:" + key
         }
     }
     /// The pane's name. A browser tab's is its page's and a terminal's its
@@ -63,6 +67,7 @@ enum WorkspacePane: Hashable, Identifiable {
         case .browser: "Browser"
         case .terminal: "Terminal"
         case .diagram: "Diagram"
+        case .task(let key): key
         }
     }
     var closable: Bool { self != .conversation }
@@ -99,6 +104,7 @@ enum WorkspacePane: Hashable, Identifiable {
         case "scratchpad": self = .scratchpad
         default:
             if id.hasPrefix("agent:"), id.count > 6 { self = .agent(String(id.dropFirst(6))) }
+            else if id.hasPrefix("task:"), BackgroundTaskRecord.validKey(String(id.dropFirst(5))) { self = .task(String(id.dropFirst(5))) }
             else if id.hasPrefix("file:"), id.count > 5 { self = .file(String(id.dropFirst(5))) }
             else if id.hasPrefix("host-file:"), id.count > 10 { self = .hostFile(String(id.dropFirst(10))) }
             else if id.hasPrefix("local-file:"), id.count > 11 { self = .localFile(String(id.dropFirst(11))) }

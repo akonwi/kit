@@ -13,6 +13,7 @@ import (
 
 	"github.com/akonwi/kit/droids"
 	droidsmcp "github.com/akonwi/kit/droids/mcp"
+	"github.com/akonwi/kit/internal/bgtask"
 	"github.com/akonwi/kit/internal/inspectimage"
 	"github.com/akonwi/kit/internal/scratchpad"
 	"github.com/akonwi/kit/internal/showimage"
@@ -179,7 +180,12 @@ type Snapshot struct {
 	ActiveBashExecutionID string
 	// BashExecutions lists the commands the transcript doesn't record, in
 	// sequence order (ADR 0072).
-	BashExecutions        []BashExecution
+	BashExecutions []BashExecution
+	// Tasks lists the running background tasks and the settled ones whose
+	// outcomes aren't delivered, oldest first.
+	Tasks []bgtask.Task
+	// MoreTasks reports that Tasks leaves some out.
+	MoreTasks             bool
 	EventStreamID         string
 	EventCursor           int64
 	EventReplayFrom       int64
@@ -624,6 +630,11 @@ func (m *Manager) projectSnapshotLocked(ctx context.Context, sessionID string, l
 	result.BashExecutions, err = m.snapshotBashExecutionsLocked(ctx, sessionID, bashSince)
 	m.bashMu.Unlock()
 	if err != nil {
+		return Snapshot{}, err
+	}
+	// Read under the event log's lock, so a task event either precedes the
+	// snapshot's cursor or follows the state read here.
+	if result.Tasks, result.MoreTasks, err = m.snapshotTasks(ctx, sessionID); err != nil {
 		return Snapshot{}, err
 	}
 	records, err := projectBoundaryRecords(loaded, droidSnapshot, page.activeBoundaries, completeActiveStream)
