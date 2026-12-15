@@ -240,7 +240,7 @@ func TestDeletingOwnerRemovesRequestAndBothDeliveryKinds(t *testing.T) {
 	if err := store.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM subagent_request_deliveries WHERE request_id = ? AND kind = 'reply'`, sibling.ID).Scan(&returnDeliveries); err != nil || returnDeliveries != 1 {
 		t.Fatalf("child return delivery before deletion = %d, %v", returnDeliveries, err)
 	}
-	if err := store.DeleteSession(t.Context(), owner); err != nil {
+	if _, err := store.DeleteSession(t.Context(), owner); err != nil {
 		t.Fatal(err)
 	}
 	for _, receipt := range []string{pending.ID, answered.ID, sibling.ID} {

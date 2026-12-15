@@ -58,4 +58,12 @@ final class SessionAttention {
         lastBounce = time
         bounce()
     }
+
+    /// Lets go of a deleted session's baseline and the feedback it was given.
+    func forget(_ identity: SessionIdentity) {
+        states.removeValue(forKey: identity)
+        order.removeAll { $0 == identity }
+        delivered = delivered.filter { $0.session != identity }
+        deliveredOrder.removeAll { $0.session == identity }
+    }
 }

@@ -148,6 +148,16 @@ final class WindowRestorationStore {
         commit(windows.filter { $0.id != id })
     }
 
+    /// Forgets a deleted session from every saved window, with its layout
+    /// and title. A window left without sessions is forgotten too.
+    func forget(_ identity: SessionIdentity) {
+        commit(Self.normalized(windows.map { saved in
+            var trimmed = saved
+            trimmed.sessions.removeAll { $0 == identity }
+            return trimmed
+        }))
+    }
+
     private func commit(_ next: [Window]) {
         guard next != windows else { return }
         windows = next

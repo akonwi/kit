@@ -173,7 +173,7 @@ type PromptResult struct {
 
 // When locks must nest, acquire them in this order: runtime transitionMu,
 // admissionMu, runtime mu, workspace mutationMu, event-log mu, bashMu, then
-// Manager.mu.
+// Manager.mu. The deletion log's mu is a leaf taken after any of them.
 // Registry lookups should otherwise release Manager.mu before touching a runtime.
 type Manager struct {
 	store                 Repository
@@ -206,6 +206,10 @@ type Manager struct {
 	cancelBash      context.CancelCauseFunc
 	mailboxContext  context.Context
 	cancelMailbox   context.CancelFunc
+
+	// deletions announces removed persisted sessions to server-scoped
+	// subscribers (ADR 0089). Its lock is a leaf.
+	deletions *deletionLog
 
 	mu                sync.Mutex
 	scratchpadMu      sync.RWMutex
@@ -609,7 +613,7 @@ func NewManager(store Repository, providers droids.Providers, bundleBuilder Runt
 		bashContext: bashContext, cancelBash: cancelBash,
 		mailboxContext: mailboxContext, cancelMailbox: cancelMailbox,
 		runtimes: make(map[string]*runtime), loading: make(map[string]*runtimeLoad), deleting: make(map[string]bool), creating: make(map[string]*sessionCreation), temporary: make(map[string]SessionRecord), disposals: make(map[string]*temporaryDisposal), disposedTemporary: make(map[string]struct{}),
-		shutdownDone: make(chan struct{}), mailboxWorkers: make(map[string]*mailboxReactionWorker), mailboxSlots: make(chan struct{}, maxConcurrentReactions),
+		shutdownDone: make(chan struct{}), deletions: newDeletionLog(), mailboxWorkers: make(map[string]*mailboxReactionWorker), mailboxSlots: make(chan struct{}, maxConcurrentReactions),
 		peerDeliveries: make(map[string]int), peerWakers: make(map[string]*mailboxReactionWorker),
 		bashActive: make(map[string]*activeBashExecution), bashHistory: make(map[string]map[string]BashExecution),
 		bashNextSequence: make(map[string]int64),
@@ -1221,7 +1225,7 @@ func (m *Manager) DeleteLeaf(ctx context.Context, sessionID string) error {
 // leafSessionDeleter is a Repository that can delete a session only while it
 // has no children, atomically.
 type leafSessionDeleter interface {
-	DeleteLeafSession(context.Context, string) error
+	DeleteLeafSession(context.Context, string) (bool, error)
 }
 
 func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool) error {
@@ -1320,11 +1324,12 @@ func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool) error
 
 	m.bashMu.Lock()
 	m.scratchpadMu.Lock()
+	var removed bool
 	var deleteErr error
 	if leaf {
-		deleteErr = deleteLeafSession(ctx, m.store, sessionID)
+		removed, deleteErr = deleteLeafSession(ctx, m.store, sessionID)
 	} else {
-		deleteErr = m.store.DeleteSession(ctx, sessionID)
+		removed, deleteErr = m.store.DeleteSession(ctx, sessionID)
 	}
 	m.scratchpadMu.Unlock()
 	if deleteErr != nil {
@@ -1334,6 +1339,11 @@ func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool) error
 	delete(m.bashHistory, sessionID)
 	delete(m.bashNextSequence, sessionID)
 	m.bashMu.Unlock()
+	// The row is gone from here on, whatever its cleanup does, so clients
+	// hear of the deletion once: from the call whose transaction removed it.
+	if removed {
+		m.deletions.publish(sessionID)
+	}
 
 	cleanupErr = removeSQLiteStoreFiles(m.droidDirectory, sessionID, "session_")
 	childrenReady := true
@@ -2459,6 +2469,9 @@ func (m *Manager) finishShutdown(runtimes []*runtime) {
 	m.ops.Wait()
 	m.stopResourceUpdates()
 	m.cleanups.Wait()
+	// Every deletion has committed or failed, so none is lost to a
+	// subscriber that reads to the end.
+	m.deletions.close()
 	// Queued prompts stay in their droids; their annotations are pinned again
 	// when a session reloads.
 	for _, loaded := range runtimes {

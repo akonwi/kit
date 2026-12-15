@@ -29,6 +29,7 @@ use kit/tui/diagram_notes
 use kit/tui/diff_pane
 use kit/tui/file_pane
 use kit/tui/file_picker
+use kit/tui/format
 use kit/tui/host_file
 use kit/tui/image_gallery
 use kit/tui/image_preview
@@ -2848,6 +2849,57 @@ impl Shell {
       self.open_view()
       self.watch_view_reveals()
     }
+    self.watch_session_deletion(attached.snapshot.Session)
+  }
+
+  // Watches the server for the deletion of the attached persistent session
+  // (ADR 0089): a live notice, or one found on reconnecting. The attachment's
+  // lifetime bounds the watch, and its scope ignores a notice that arrives
+  // after a later attachment replaced it. A server without deletion notices,
+  // or a watch that fails, leaves the client as it is.
+  private fn mut watch_session_deletion(session: protocol::SessionInfo) {
+    let scope = self.session_scope_id
+    let client = self.props.options.client
+    let id = session.ID
+    let name = format::session_name(session)
+    match self.attached.lifetime {
+      lifetime => {
+        if not session.Temporary {
+          async::start(fn() {
+            let _ = client.WatchSessionDeletions(
+              lifetime.context,
+              fn() [Str] {
+                [id]
+              },
+              fn(deleted: [Str]) {
+                for candidate in deleted {
+                  if candidate == id {
+                    self.dispatch(fn() {
+                      self.session_deleted(scope, name)
+                    })
+                  }
+                }
+              },
+            )
+          })
+        }
+      },
+      _ => (),
+    }
+  }
+
+  // Ends the client once its session is deleted: Kit quits and reports the
+  // deletion after it exits (ADR 0089). Ending the attachment first stops the
+  // session's streams and work; a whole-session client then closes the panes
+  // it opened, as on any exit.
+  // A notice heard by an attachment that a later one has replaced is
+  // ignored.
+  fn mut session_deleted(scope: Int, name: Str) {
+    if scope == self.session_scope_id and self.props.options.ending.deleted_session == "" {
+      self.props.options.ending.deleted_session = name
+      self.attached.dispose()
+      (self.props.quit)()
+    }
   }
 
   // The root effects an attachment may request. Each callback runs inside the
@@ -3378,6 +3430,42 @@ test fn a_new_session_scope_disposes_the_attachment_and_resets_root_presentation
   testing::assert(
     subject.workspace.on_agent() and not subject.workspace.shown(),
     "workspace state resets",
+  )
+}
+
+test fn a_deleted_session_quits_the_client_once_unless_its_attachment_was_replaced() Void!Str {
+  let quits = &mut List::new<Int>()
+  let subject = new(
+    &mut Props{
+      options: test_options(true),
+      themes: theme::context(theme::store(theme::system())),
+      quit: fn() {
+        quits.push(1)
+      },
+      attach: bootstrap::attach,
+      terminal: terminal_status::detached(),
+      panes: Maybe::new<&mut rex_panes::Placer>(),
+      open_url: fn(target: Str) Void!Error {
+        Result::ok(())
+      },
+    },
+  )
+  let replaced = subject.session_scope_id
+  subject.begin_session_scope()
+  subject.attached.active = true
+  subject.session_deleted(replaced, "Old")
+  try testing::assert(
+    quits.size() == 0 and subject.props.options.ending.deleted_session == "" and subject.attached.active,
+    "a replaced attachment's notice changes nothing",
+  )
+
+  subject.session_deleted(subject.session_scope_id, "Docs")
+  subject.session_deleted(subject.session_scope_id, "Docs")
+  try testing::assert(quits.size() == 1, "the client quits once, not {quits.size()} times")
+  try testing::assert(not subject.attached.active, "the attachment's work stops")
+  testing::assert(
+    subject.props.options.ending.deleted_session == "Docs",
+    "the ending names the session: {subject.props.options.ending.deleted_session}",
   )
 }
 

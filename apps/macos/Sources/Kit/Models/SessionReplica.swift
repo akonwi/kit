@@ -121,9 +121,12 @@ final class SessionReplica {
             titlesReceivedDuringRefresh = [:]
         }
         do {
+            let mark = deleted.mark
             var catalog = try await TemporarySessions.shared.catalog(client: client)
-            catalog.removeAll { deletedIDs.contains($0.id) }
             try Task.checkCancellation()
+            // A list read across more deletions than are remembered is dropped.
+            guard deleted.covers(mark) else { return }
+            catalog.removeAll { deleted.contains($0.id) }
             // A rename delivered while the request was in flight is newer than
             // the catalog response. Keep its title without retaining deleted rows.
             for index in catalog.indices {
@@ -380,11 +383,20 @@ final class SessionReplica {
     }
 
     /// Reads through `client` from now on, as when the server is saved under
-    /// a new name. Streams end; attaching opens them through `client`.
+    /// a new name or pointed elsewhere. Streams end; attaching opens them
+    /// through `client`. Deletions heard from the old server are forgotten,
+    /// and a list read from it meanwhile is dropped.
     func rebind(to client: any SessionClient) {
         detach()
         pluginHost?.leave()
         self.client = client
+        deleted.reset()
+    }
+
+    /// The client's server was pointed at another home: deletions heard from
+    /// the old one are forgotten, and a list read from it meanwhile is dropped.
+    func serverRepointed() {
+        deleted.reset()
     }
 
     func detach() {
@@ -470,13 +482,15 @@ final class SessionReplica {
         }
     }
 
-    private var deletedIDs: Set<String> = []
+    /// Sessions the client's server recently deleted, so a list read
+    /// meanwhile leaves them out.
+    private var deleted = DeletionFence()
     /// Times of tool calls this replica watched run, by call id.
     private var toolTimings: [String: ToolTiming] = [:]
 
     func sessionDeleted(_ identity: SessionIdentity) {
         guard identity.server == client.serverID else { return }
-        deletedIDs.insert(identity.session)
+        deleted.record(identity.session)
         sessions.removeAll { $0.id == identity.session }
         if selectedID == identity.session { markUnavailable() }
     }

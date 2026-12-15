@@ -109,6 +109,18 @@ fn request_relaunch(relaunch: &mut Relaunch, session_id: Str, launcher: Str, res
   relaunch.restart_server = restart_server
 }
 
+// Why the client ended on its own, which Kit reports after it exits.
+struct Ending {
+  // The name the attached session was shown by once it was deleted
+  // (ADR 0089), or empty.
+  deleted_session: Str,
+}
+
+// The client hasn't ended on its own.
+fn no_ending() &mut Ending {
+  &mut Ending{deleted_session: ""}
+}
+
 // Configures one terminal client attached to one session.
 struct Options {
   context: context::Context,
@@ -148,6 +160,8 @@ struct Options {
   preferences: Preferences?,
   // Receives the client's request to relaunch after an update.
   relaunch: &mut Relaunch,
+  // Receives why the client ended on its own.
+  ending: &mut Ending,
   // The updates installing, which Kit waits for before it exits.
   installs: &mut kit_update::Installs,
   // The one workspace view this client shows in place of the whole session.
@@ -192,6 +206,7 @@ fn defaults() Options {
     diff_layout: "",
     preferences: Maybe::new<Preferences>(),
     relaunch: no_relaunch(),
+    ending: no_ending(),
     installs: kit_update::installs(),
     view: whole_session(),
     workspace_panes: "",

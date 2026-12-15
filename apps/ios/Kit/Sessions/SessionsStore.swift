@@ -14,6 +14,8 @@ protocol SessionsNetwork: Sendable {
     func snapshot(_ id: String, on server: SavedServer) async throws -> SessionExcerpt
     /// A client for one server, for screens that watch a session.
     func client(for server: SavedServer) -> ServerClient
+    /// What hears which sessions the server deletes (ADR 0089).
+    func deletions(on server: SavedServer) -> any SessionDeletionWatchingClient
 }
 
 /// Reaches servers with the device tokens in the Keychain. One client is
@@ -48,6 +50,10 @@ final class LiveSessionsNetwork: SessionsNetwork {
     func snapshot(_ id: String, on server: SavedServer) async throws -> SessionExcerpt {
         try await client(for: server).snapshot(id)
     }
+}
+
+extension SessionsNetwork {
+    func deletions(on server: SavedServer) -> any SessionDeletionWatchingClient { client(for: server) }
 }
 
 /// When this iPhone last showed each session, so the list can mark sessions
@@ -127,17 +133,13 @@ final class SeenSessions {
     }
 
     /// Records a server's current list. The first time, every session counts
-    /// as seen; afterwards, sessions the server no longer lists are forgotten.
-    /// A session listed idle that was last listed working is marked finished
-    /// as of `now`, unless it's on screen.
+    /// as seen. A session listed idle that was last listed working is marked
+    /// finished as of `now`, unless it's on screen. A session the list leaves
+    /// out keeps its marks, since it may only be archived; they go when it's
+    /// proven deleted (ADR 0089).
     func listed(_ server: String, sessions: [(id: String, changed: Date?, working: Bool)], at now: Date = Date(),
                 showing: (String) -> Bool = { _ in false }) {
         let prefix = server + "\u{1F}"
-        let current = Set(sessions.map { prefix + $0.id })
-        let stays = { (key: String) in !key.hasPrefix(prefix) || current.contains(key) }
-        seen = seen.filter { stays($0.key) }
-        working = working.filter(stays)
-        finished = finished.filter { stays($0.key) }
         if !listed.contains(server) {
             for session in sessions {
                 seen[prefix + session.id] = (session.changed ?? .distantPast).timeIntervalSince1970
@@ -153,6 +155,23 @@ final class SeenSessions {
                 finished[key] = now.timeIntervalSince1970
             }
         }
+        save()
+    }
+
+    /// The sessions of a server with marks, which the server is asked about
+    /// when it may have deleted them.
+    func sessions(on server: String) -> [String] {
+        let prefix = server + "\u{1F}"
+        let keys = Set(seen.keys).union(working).union(finished.keys)
+        return keys.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }.sorted()
+    }
+
+    /// Forgets a deleted session's marks.
+    func forget(_ id: SessionIdentity) {
+        let key = Self.key(id)
+        let removed = [seen.removeValue(forKey: key) != nil, working.remove(key) != nil,
+                       finished.removeValue(forKey: key) != nil]
+        guard removed.contains(true) else { return }
         save()
     }
 
@@ -241,6 +260,11 @@ final class SessionsStore {
     /// Each server's latest listing request, so an older one that answers
     /// later doesn't replace what a newer one listed.
     @ObservationIgnored private var listing: [String: Int] = [:]
+    /// Each server's recently deleted sessions, so a list or preview read
+    /// meanwhile doesn't bring one back. A server saved anew starts afresh.
+    @ObservationIgnored private var deleted: [String: DeletionFence] = [:]
+    /// Changes whenever a session is let go of, so screens showing one close.
+    private(set) var deletionRevision = 0
 
     let network: any SessionsNetwork
     private let seen: SeenSessions
@@ -371,9 +395,12 @@ final class SessionsStore {
         servers = saved.map(\.name)
         for server in saved where listings[server.name]?.server != server {
             listings[server.name] = Listing(server: server)
+            deleted[server.name] = nil
+            drafts.repointed(server.name)
         }
         for name in listings.keys where !servers.contains(name) {
             listings[name] = nil
+            deleted[name] = nil
             seen.forget(name)
             drafts.forget(name)
         }
@@ -398,9 +425,10 @@ final class SessionsStore {
         let request = listing[server.name, default: 0] + 1
         listing[server.name] = request
         do {
-            let list: [SessionExcerpt]
+            var list: [SessionExcerpt]
             var statuses: [String: SessionTabStatus] = [:]
             var since: [String: Date] = [:]
+            let mark = fence(server.name).mark
             switch try await network.sessionsByAttention(on: server) {
             case .ordered(let listed):
                 list = listed.map(\.session)
@@ -413,10 +441,14 @@ final class SessionsStore {
                 statuses = try await network.activity(on: server)
             }
             guard listings[server.name]?.server == server, listing[server.name] == request else { return }
+            // A list read across more deletions than are remembered is
+            // dropped; the next one replaces it.
+            let recent = fence(server.name)
+            guard recent.covers(mark) else { return }
             let name = server.name
+            list.removeAll { recent.contains($0.id) }
             seen.listed(name, sessions: list.map { ($0.id, SessionFormat.date($0.lastActivity ?? $0.date), statuses[$0.id, default: .idle] != .idle) },
                         at: now(), showing: { self.onScreen == SessionIdentity(server: name, session: $0) })
-            drafts.listed(name, sessions: Set(list.map(\.id)))
             listings[server.name]?.sessions = list
             listings[server.name]?.activity = statuses
             listings[server.name]?.waitingSince = since
@@ -442,6 +474,7 @@ final class SessionsStore {
         defer { fetching.subtract(due.map(\.id)) }
         let network = self.network
         let requests = due.compactMap { row in listings[row.server].map { (row.id, signature(row), $0.server) } }
+        let marks = Dictionary(requests.map { ($0.2.name, fence($0.2.name).mark) }) { first, _ in first }
         await withTaskGroup(of: (SessionIdentity, String, SessionPreview??).self) { group in
             var pending = requests[...]
             func next() {
@@ -453,7 +486,11 @@ final class SessionsStore {
             }
             for _ in 0..<3 { next() }
             for await (id, signature, preview) in group {
-                if let preview { previews[id] = CachedPreview(signature: signature, preview: preview, fetchedAt: now()) }
+                // A preview read across a deletion of its session, or across
+                // more deletions than are remembered, is dropped.
+                if let preview, let mark = marks[id.server], fence(id.server).covers(mark), !wasDeleted(id) {
+                    previews[id] = CachedPreview(signature: signature, preview: preview, fetchedAt: now())
+                }
                 next()
             }
         }
@@ -472,9 +509,83 @@ final class SessionsStore {
     /// a screen that hasn't caught up could undo a turn the list saw start
     /// or end.
     func markSeen(_ id: SessionIdentity, changed: Date? = nil, working: Bool? = nil) {
+        markSeen(claim(id), changed: changed, working: working)
+    }
+
+    /// Marks the claimed session seen, as `markSeen(_:changed:working:)`
+    /// does, unless it was deleted since the claim was taken: a screen
+    /// closing after its session was deleted marks nothing.
+    func markSeen(_ claim: SessionClaim, changed: Date? = nil, working: Bool? = nil) {
+        let id = claim.id
+        guard !claim.released, !wasDeleted(id) else { return }
         let latest = rows.first { $0.id == id }?.changed
         let ahead = changed.map { shown in latest.map { shown > $0 } ?? true } ?? false
         seen.markSeen(id, at: max(changed ?? .distantPast, latest ?? .distantPast), working: ahead ? working : nil)
         seenRevision += 1
+    }
+
+    // MARK: Deletion
+
+    /// The server's fence, kept so marks taken from it stay comparable.
+    private func fence(_ server: String) -> DeletionFence {
+        if let fence = deleted[server] { return fence }
+        let fence = DeletionFence()
+        deleted[server] = fence
+        return fence
+    }
+
+    /// A claim on the session's draft and marks for something that may
+    /// write them late, released when the session is let go of.
+    func claim(_ id: SessionIdentity) -> SessionClaim { drafts.claim(id) }
+
+    /// Whether the session was let go of, as far as the store remembers.
+    func wasDeleted(_ id: SessionIdentity) -> Bool { fence(id.server).contains(id.session) }
+
+    /// Lets go of a deleted session (ADR 0089): its row, preview, marks, and
+    /// draft, and, through `deletionRevision`, any screen showing it. This
+    /// iPhone's own deletion and a server's notice both come here, in either
+    /// order, so letting go twice changes nothing.
+    func letGo(_ id: SessionIdentity) {
+        guard deleted[id.server, default: DeletionFence()].record(id.session) else { return }
+        listings[id.server]?.sessions.removeAll { $0.id == id.session }
+        listings[id.server]?.activity[id.session] = nil
+        listings[id.server]?.waitingSince[id.session] = nil
+        previews[id] = nil
+        seen.forget(id)
+        drafts.forget(id)
+        deletionRevision += 1
+    }
+
+    /// The sessions on a server this iPhone keeps anything for: those listed
+    /// as persistent, and those with a draft or marks, which outlast the app.
+    func knownSessions(on server: String) -> [String] {
+        let listed = listings[server]?.sessions.filter { $0.isTemporary != true }.map(\.id) ?? []
+        return Set(listed + drafts.sessions(on: server) + seen.sessions(on: server)).sorted()
+    }
+
+    /// Hears which sessions each server deletes, until cancelled, and lets
+    /// go of them. A notice for a server since removed or pointed elsewhere
+    /// is ignored.
+    func watchDeletions(_ saved: [SavedServer], retry: Duration = .seconds(1)) async {
+        let network = self.network
+        await withTaskGroup(of: Void.self) { group in
+            for server in saved {
+                let client = network.deletions(on: server)
+                group.addTask {
+                    _ = await SessionDeletionWatch.run(client: client, known: { [weak self] in
+                        await MainActor.run { self?.knownSessions(on: server.name) ?? [] }
+                    }, deleted: { [weak self] ids in
+                        await MainActor.run { self?.sessionsDeleted(ids, on: server) }
+                    }, floor: retry)
+                }
+            }
+        }
+    }
+
+    /// Lets go of sessions a server deleted, if it's still the server saved
+    /// under its name.
+    func sessionsDeleted(_ ids: [String], on server: SavedServer) {
+        guard listings[server.name]?.server == server else { return }
+        for id in ids { letGo(SessionIdentity(server: server.name, session: id)) }
     }
 }

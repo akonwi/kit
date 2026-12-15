@@ -23,5 +23,6 @@ func Catalog() []Descriptor {
 		RestoreTurnFollowUps.Describe(), PromoteTurnFollowUps.Describe(),
 		GetTurn.Describe(), AbortTurn.Describe(), RespondInteraction.Describe(),
 		GetMessagePage.Describe(), GetTranscriptPage.Describe(), GetSessionEventPage.Describe(), StreamSessionEvents.Describe(),
+		StreamServerEvents.Describe(), LookupSessionDeletions.Describe(),
 	}
 }

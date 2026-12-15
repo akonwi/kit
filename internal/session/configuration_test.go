@@ -406,7 +406,7 @@ func (repository *blockingArchiveRepository) startBlocking() {
 	repository.mu.Unlock()
 }
 
-func (repository *blockingArchiveRepository) DeleteSession(ctx context.Context, id string) error {
+func (repository *blockingArchiveRepository) DeleteSession(ctx context.Context, id string) (bool, error) {
 	repository.mu.Lock()
 	started, release := repository.started, repository.release
 	repository.mu.Unlock()
@@ -415,7 +415,7 @@ func (repository *blockingArchiveRepository) DeleteSession(ctx context.Context, 
 		select {
 		case <-release:
 		case <-ctx.Done():
-			return ctx.Err()
+			return false, ctx.Err()
 		}
 	}
 	return repository.Repository.DeleteSession(ctx, id)

@@ -17,6 +17,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/devices/{deviceID}`.
     /// - Remark: Generated from `#/paths//v1/devices/{deviceID}/delete(revokeDevice)`.
     func revokeDevice(_ input: Operations.RevokeDevice.Input) async throws -> Operations.RevokeDevice.Output
+    /// - Remark: HTTP `GET /v1/events`.
+    /// - Remark: Generated from `#/paths//v1/events/get(streamServerEvents)`.
+    func streamServerEvents(_ input: Operations.StreamServerEvents.Input) async throws -> Operations.StreamServerEvents.Output
     /// - Remark: HTTP `GET /v1/health`.
     /// - Remark: Generated from `#/paths//v1/health/get(getHealth)`.
     func getHealth(_ input: Operations.GetHealth.Input) async throws -> Operations.GetHealth.Output
@@ -53,6 +56,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/providers/{providerID}/credentials`.
     /// - Remark: Generated from `#/paths//v1/providers/{providerID}/credentials/delete(deleteProviderCredentials)`.
     func deleteProviderCredentials(_ input: Operations.DeleteProviderCredentials.Input) async throws -> Operations.DeleteProviderCredentials.Output
+    /// - Remark: HTTP `POST /v1/session-deletions/lookup`.
+    /// - Remark: Generated from `#/paths//v1/session-deletions/lookup/post(lookupSessionDeletions)`.
+    func lookupSessionDeletions(_ input: Operations.LookupSessionDeletions.Input) async throws -> Operations.LookupSessionDeletions.Output
     /// - Remark: HTTP `GET /v1/sessions`.
     /// - Remark: Generated from `#/paths//v1/sessions/get(listSessions)`.
     func listSessions(_ input: Operations.ListSessions.Input) async throws -> Operations.ListSessions.Output
@@ -277,6 +283,11 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// - Remark: HTTP `GET /v1/events`.
+    /// - Remark: Generated from `#/paths//v1/events/get(streamServerEvents)`.
+    public func streamServerEvents(headers: Operations.StreamServerEvents.Input.Headers) async throws -> Operations.StreamServerEvents.Output {
+        try await streamServerEvents(Operations.StreamServerEvents.Input(headers: headers))
+    }
     /// - Remark: HTTP `GET /v1/health`.
     /// - Remark: Generated from `#/paths//v1/health/get(getHealth)`.
     public func getHealth(headers: Operations.GetHealth.Input.Headers = .init()) async throws -> Operations.GetHealth.Output {
@@ -383,6 +394,17 @@ extension APIProtocol {
         try await deleteProviderCredentials(Operations.DeleteProviderCredentials.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// - Remark: HTTP `POST /v1/session-deletions/lookup`.
+    /// - Remark: Generated from `#/paths//v1/session-deletions/lookup/post(lookupSessionDeletions)`.
+    public func lookupSessionDeletions(
+        headers: Operations.LookupSessionDeletions.Input.Headers,
+        body: Operations.LookupSessionDeletions.Input.Body
+    ) async throws -> Operations.LookupSessionDeletions.Output {
+        try await lookupSessionDeletions(Operations.LookupSessionDeletions.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// - Remark: HTTP `GET /v1/sessions`.

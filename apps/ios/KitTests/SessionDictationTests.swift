@@ -232,29 +232,50 @@ struct SessionDictationTests {
         #expect(drafts.text(for: session) == "Then check the build")
     }
 
-    @Test func draftsGoWithTheirSessions() {
-        drafts.listed("studio", sessions: ["s", "other"])
+    /// A list that leaves a session out, as it does an archived one, keeps
+    /// its draft; only a proven deletion ends it (ADR 0089).
+    @Test func draftsGoOnlyWithTheirDeletedSessions() {
         drafts.save("kept", for: session)
         drafts.save("gone", for: other)
         drafts.save("elsewhere", for: SessionIdentity(server: "vps", session: "other"))
-        drafts.listed("studio", sessions: ["s"])
+        drafts.forget(other)
         #expect(drafts.text(for: session) == "kept")
         #expect(drafts.text(for: other) == "")
         #expect(drafts.text(for: SessionIdentity(server: "vps", session: "other")) == "elsewhere")
+        #expect(drafts.sessions(on: "studio") == ["s"])
         drafts.forget("studio")
         #expect(drafts.text(for: session) == "")
     }
 
-    /// A session just started isn't in a listing that began before it, so
-    /// its draft waits until a listing has shown it.
-    @Test func aNewSessionsDraftOutlastsAnEarlierListing() {
-        drafts.listed("studio", sessions: ["s"])
-        drafts.save("First words", for: other)
-        drafts.listed("studio", sessions: ["s"])
-        #expect(drafts.text(for: other) == "First words")
-        drafts.listed("studio", sessions: ["s", "other"])
-        drafts.listed("studio", sessions: ["s"])
+    /// Words saved for a deleted session, as a closing composer's or a
+    /// dictation's are, don't bring its draft back.
+    @Test func aDeletedSessionsDraftStaysGone() {
+        drafts.forget(other)
+        drafts.save("late words", for: other)
+        drafts.append("and more", for: other)
         #expect(drafts.text(for: other) == "")
+        #expect(drafts.sessions(on: "studio").isEmpty)
+    }
+
+    /// Regression: words transcribed, and a composer typed in, after the
+    /// session was deleted don't bring its draft back, even once more
+    /// deletions than are remembered have followed.
+    @Test func wordsThatOutliveTheirDeletedSessionGoNowhere() async {
+        let dictations = dictations(delay: .milliseconds(150))
+        let composer = SessionComposerTests.composer()
+        let dictation = await recording(dictations, composer: composer)
+        dictations.stop()
+        while dictation.phase != .transcribing { await Task.yield() }
+        dictations.opened([])
+        drafts.forget(session)
+        for n in 0...DeletionFence.capacity { drafts.forget(SessionIdentity(server: "studio", session: "gone\(n)")) }
+        #expect(!drafts.claim(session).released)
+        await idle(dictation)
+        try? await Task.sleep(for: .milliseconds(50))
+        composer.draft = "late typing"
+        dictations.keepDrafts()
+        #expect(drafts.text(for: session) == "")
+        #expect(drafts.sessions(on: "studio").isEmpty)
     }
 
     /// Drafts are written once typing settles, and are read back after a relaunch.

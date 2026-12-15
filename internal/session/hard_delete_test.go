@@ -94,7 +94,7 @@ func TestRepeatedDeleteResumesPendingExternalCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	droidPath := filepath.Join(droidDirectory, created.ID+".db")
-	if err := store.DeleteSession(t.Context(), created.ID); err != nil {
+	if _, err := store.DeleteSession(t.Context(), created.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(droidPath); err != nil {

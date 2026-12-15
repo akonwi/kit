@@ -55,8 +55,8 @@ func TestDeleteSessionCascadesAndTransfersSharedScratchpad(t *testing.T) {
 	if err := store.ArchiveSession(t.Context(), root.ID, root.UpdatedAt); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.DeleteSession(t.Context(), root.ID); err != nil {
-		t.Fatal(err)
+	if removed, err := store.DeleteSession(t.Context(), root.ID); err != nil || !removed {
+		t.Fatalf("DeleteSession() = %v, %v; want removed", removed, err)
 	}
 	if _, err := store.GetSession(t.Context(), root.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("deleted session GetSession() error = %v", err)
@@ -71,8 +71,8 @@ func TestDeleteSessionCascadesAndTransfersSharedScratchpad(t *testing.T) {
 	if err := store.db.QueryRowContext(t.Context(), `SELECT cleanup_pending FROM deleted_session_ids WHERE id = ?`, root.ID).Scan(&cleanupPending); err != nil || cleanupPending != 1 {
 		t.Fatalf("cleanup_pending = %d, %v; want 1", cleanupPending, err)
 	}
-	if err := store.DeleteSession(t.Context(), root.ID); err != nil {
-		t.Fatalf("repeated DeleteSession() error = %v", err)
+	if removed, err := store.DeleteSession(t.Context(), root.ID); err != nil || removed {
+		t.Fatalf("repeated DeleteSession() = %v, %v; want success without removal", removed, err)
 	}
 	if err := store.CompleteSessionDeletion(t.Context(), root.ID); err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func TestDeleteSessionPersistsExternalArtifactInventory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.DeleteSession(t.Context(), owner); err != nil {
+	if _, err := store.DeleteSession(t.Context(), owner); err != nil {
 		t.Fatal(err)
 	}
 	ids, err := store.ListSessionDeletionArtifacts(t.Context(), owner)
@@ -164,7 +164,7 @@ func TestDeleteSessionInventoriesActiveAndDismissedChildStores(t *testing.T) {
 	if _, err := store.Dismiss(t.Context(), dismissed.ID, dismissed.Generation, "test", time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.DeleteSession(t.Context(), owner); err != nil {
+	if _, err := store.DeleteSession(t.Context(), owner); err != nil {
 		t.Fatal(err)
 	}
 	ids, err := store.ListSessionDeletionArtifacts(t.Context(), owner)
@@ -207,10 +207,10 @@ func TestDeleteSuccessorPreservesScratchpadForSiblingForks(t *testing.T) {
 	`, root.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.DeleteSession(t.Context(), root.ID); err != nil {
+	if _, err := store.DeleteSession(t.Context(), root.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.DeleteSession(t.Context(), childA.ID); err != nil {
+	if _, err := store.DeleteSession(t.Context(), childA.ID); err != nil {
 		t.Fatalf("delete first successor: %v", err)
 	}
 	record, err := store.GetSession(t.Context(), childB.ID)
@@ -253,16 +253,16 @@ func TestDeleteLeafSessionRefusesASessionWithChildren(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.DeleteLeafSession(t.Context(), parent.ID); !errors.Is(err, session.ErrSessionHasChildren) {
+	if _, err := store.DeleteLeafSession(t.Context(), parent.ID); !errors.Is(err, session.ErrSessionHasChildren) {
 		t.Fatalf("DeleteLeafSession(parent) = %v", err)
 	}
 	if _, err := store.GetSession(t.Context(), parent.ID); err != nil {
 		t.Fatalf("parent after refused delete: %v", err)
 	}
-	if err := store.DeleteLeafSession(t.Context(), child.ID); err != nil {
+	if _, err := store.DeleteLeafSession(t.Context(), child.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.DeleteLeafSession(t.Context(), parent.ID); err != nil {
+	if _, err := store.DeleteLeafSession(t.Context(), parent.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.GetSession(t.Context(), parent.ID); !errors.Is(err, ErrNotFound) {

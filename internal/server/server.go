@@ -727,13 +727,20 @@ func newHandler(options localHandlerOptions) http.Handler {
 			httpapi.WriteError(writer, httpapi.NewAPIError(http.StatusConflict, httpapi.ErrorInstanceMismatch, "daemon instance mismatch", nil))
 			return
 		}
-		if (strings.HasPrefix(request.URL.Path, "/v1/sessions") || strings.HasPrefix(request.URL.Path, "/v1/models")) &&
+		if sessionProtocolPath(request.URL.Path) &&
 			request.Header.Get(protocolHeader) != strconv.Itoa(version.SessionProtocolVersion) {
 			httpapi.WriteError(writer, httpapi.NewAPIError(http.StatusUpgradeRequired, httpapi.ErrorProtocolMismatch, "session protocol mismatch", nil))
 			return
 		}
 		mux.ServeHTTP(withRequestErrorReporting(writer, request, options.logger), request)
 	})
+}
+
+// sessionProtocolPath reports whether path is served under the session
+// protocol, so a request for it must name the protocol version exactly.
+func sessionProtocolPath(path string) bool {
+	return strings.HasPrefix(path, "/v1/sessions") || strings.HasPrefix(path, "/v1/models") ||
+		path == httpapi.StreamServerEvents.Path || path == httpapi.LookupSessionDeletions.Path
 }
 
 // inspectImageEnabled offers inspect_image to sessions whose model accepts

@@ -12123,6 +12123,81 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/SessionDeleted`.
+        public struct SessionDeleted: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SessionDeleted/sessionId`.
+            public var sessionId: Swift.String
+            /// Creates a new `SessionDeleted`.
+            ///
+            /// - Parameters:
+            ///   - sessionId:
+            public init(sessionId: Swift.String) {
+                self.sessionId = sessionId
+            }
+            public enum CodingKeys: String, CodingKey {
+                case sessionId
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.sessionId = try container.decode(
+                    Swift.String.self,
+                    forKey: .sessionId
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "sessionId"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SessionDeletionLookupInput`.
+        public struct SessionDeletionLookupInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SessionDeletionLookupInput/sessionIds`.
+            public var sessionIds: [Swift.String]
+            /// Creates a new `SessionDeletionLookupInput`.
+            ///
+            /// - Parameters:
+            ///   - sessionIds:
+            public init(sessionIds: [Swift.String]) {
+                self.sessionIds = sessionIds
+            }
+            public enum CodingKeys: String, CodingKey {
+                case sessionIds
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.sessionIds = try container.decode(
+                    [Swift.String].self,
+                    forKey: .sessionIds
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "sessionIds"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SessionDeletionLookupResult`.
+        public struct SessionDeletionLookupResult: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SessionDeletionLookupResult/deleted`.
+            public var deleted: [Swift.String]
+            /// Creates a new `SessionDeletionLookupResult`.
+            ///
+            /// - Parameters:
+            ///   - deleted:
+            public init(deleted: [Swift.String]) {
+                self.deleted = deleted
+            }
+            public enum CodingKeys: String, CodingKey {
+                case deleted
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.deleted = try container.decode(
+                    [Swift.String].self,
+                    forKey: .deleted
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "deleted"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/SessionEvent`.
         @frozen public enum SessionEvent: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/SessionEvent/AnnotationCreatedEvent`.

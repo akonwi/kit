@@ -15,7 +15,6 @@ struct SessionScreen: View {
     @Environment(SessionsStore.self) private var sessions
     @Environment(SessionDictation.self) private var dictations
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openSession) private var openSession
     @State private var feed: SessionFeed
     @State private var composer: SessionComposer
@@ -44,6 +43,8 @@ struct SessionScreen: View {
     /// The session's branch, pull request, and checks, for the strip.
     @State private var repository: SessionRepository
     @State private var showingChecks = false
+    /// The screen's claim on its session's marks, taken when it appears.
+    @State private var claim: SessionClaim?
     private let client: ServerClient
 
     init(identity: SessionIdentity, client: ServerClient) {
@@ -254,6 +255,7 @@ struct SessionScreen: View {
                 if idle { refreshList() }
             }
             .onAppear {
+                if claim == nil { claim = sessions.claim(feed.identity) }
                 // The recording pill goes back to the composer, from under what's over it.
                 let changes = $showingChanges, scratchpad = $showingScratchpad, file = $openedFile
                 dictations.attach(composer, for: feed.identity) {
@@ -309,11 +311,13 @@ struct SessionScreen: View {
         Binding(get: { actions.deleteError != nil }, set: { if !$0 { actions.clearDeleteError() } })
     }
 
+    /// Deletes the session. Letting go of it closes this screen, as a
+    /// deletion elsewhere does.
     private func delete() {
         Task {
             guard await actions.delete() else { return }
+            sessions.letGo(feed.identity)
             refreshList()
-            dismiss()
         }
     }
 
@@ -328,7 +332,8 @@ struct SessionScreen: View {
     /// marks it finished in the list.
     private func markSeen() {
         let session = feed.session
-        sessions.markSeen(feed.identity, changed: session.flatMap { SessionFormat.date($0.lastActivity ?? $0.date) },
+        guard let claim else { return }
+        sessions.markSeen(claim, changed: session.flatMap { SessionFormat.date($0.lastActivity ?? $0.date) },
                           working: session.map { $0.activeRunID != nil || !($0.pendingInteractions ?? []).isEmpty })
     }
 

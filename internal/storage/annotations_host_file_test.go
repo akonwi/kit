@@ -132,7 +132,7 @@ func TestHostFileAnnotationMigrationPreservesEveryAnnotation(t *testing.T) {
 	if _, err := store.db.ExecContext(t.Context(), `UPDATE annotations SET target_head_oid = NULL WHERE session_id = ? AND annotation_id = ?`, sessionID, before[1].ID); err == nil {
 		t.Fatal("the rebuilt table lost its diff target trigger")
 	}
-	if err := store.DeleteSession(t.Context(), sessionID); err != nil {
+	if _, err := store.DeleteSession(t.Context(), sessionID); err != nil {
 		t.Fatal(err)
 	}
 	var remaining int

@@ -765,6 +765,13 @@ final class SessionStore {
         feedback.clearTransientPluginNotifications()
         replica.detach()
     }
+    /// The session's server was pointed at another home: deletions heard
+    /// from the old one are forgotten, and the session reattaches.
+    func repointed() {
+        replica.serverRepointed()
+        attach()
+    }
+
     /// Reads the session through `client`, the same server under a new name,
     /// keeping the tab's drafts, terminals, and layout, and reattaches.
     func rebind(to client: any SessionClient) {

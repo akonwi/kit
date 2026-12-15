@@ -1,0 +1,322 @@
+use ard/testing
+
+use go:api
+use go:api/contract as protocol
+use go:bytes
+use go:context
+use cooper
+use cooper/cui
+use cooper/keymap
+use cooper/testing as headless
+use cooper/ui
+use kit/cancellation
+use kit/command_line/interactive
+use kit/command_line/servers
+use go:kit/ffi/acptest
+use kit/test/support
+use kit/tui
+use kit/tui/bootstrap
+use kit/tui/launch
+use kit/tui/modal
+use kit/tui/rex_panes
+use kit/tui/sessions
+use kit/tui/shell
+use kit/tui/terminal_status
+use kit/tui/theme
+use go:os
+use go:strings
+use go:time
+
+// A scripted server on a new home, with a client of it and the sessions it
+// starts with.
+struct Deletions {
+  root: Str,
+  server: &mut acptest::Server,
+  restore: fn(),
+  client: &mut api::Client,
+  // Deletes as another client would.
+  other: &mut api::Client,
+  docs: protocol::SessionInfo,
+  api_session: protocol::SessionInfo,
+}
+
+fn deletions() (&mut Deletions)!Str {
+  let root = try support::temp_dir("kit-deletion-")
+  let home = try support::home_in(root, "home")
+  let restore = support::setenv("KIT_HOME", home)
+  let server = try acptest::Start(home) -> failure {
+    restore()
+    let _ = os::RemoveAll(root)
+    Result::err("start server: {failure}")
+  }
+  let ctx = context::Background()
+  let client = try api::Connect(ctx, api::Home(home)) -> failure { Result::err("connect: {failure}") }
+  let other = try api::Connect(ctx, api::Home(home)) -> failure { Result::err("connect: {failure}") }
+  let docs = try client.CreateSession(
+    ctx,
+    protocol::CreateSessionInput{
+      CWD: root,
+      Name: "Docs",
+      Model: "test/script",
+    },
+  ) -> failure {
+    Result::err("create: {failure}")
+  }
+  let api_session = try client.CreateSession(
+    ctx,
+    protocol::CreateSessionInput{
+      CWD: root,
+      Name: "API",
+      Model: "test/script",
+    },
+  ) -> failure {
+    Result::err("create: {failure}")
+  }
+  Result::ok(
+    &mut Deletions{
+      root: root,
+      server: server,
+      restore: restore,
+      client: client,
+      other: other,
+      docs: docs,
+      api_session: api_session,
+    },
+  )
+}
+
+fn stop(rig: &mut Deletions) {
+  let _ = rig.client.Close()
+  let _ = rig.other.Close()
+  let _ = rig.server.Stop()
+  (rig.restore)()
+  let _ = os::RemoveAll(rig.root)
+}
+
+fn rows(terminal: headless::TestApp) [Str] {
+  let trimmed = &mut List::new<Str>()
+  for row in strings::Split(terminal.frame().text(), "\n") {
+    trimmed.push(strings::TrimRight(row, " "))
+  }
+  trimmed.*
+}
+
+// Flushes until the frame's rows are expected, for up to five seconds.
+fn wait_for_rows(terminal: headless::TestApp, expected: [Str]) Void!Str {
+  let want = strings::Join(expected, "\n")
+  let _ = wait_until(terminal, fn() Bool {
+    strings::Join(rows(terminal), "\n") == want
+  })
+  let shown = strings::Join(rows(terminal), "|\n")
+  testing::assert(strings::Join(rows(terminal), "\n") == want, "rows:\n{shown}|")
+}
+
+test fn the_session_picker_drops_a_session_another_client_deletes() Void!Str {
+  let rig = try deletions()
+  defer stop(rig)
+  let listed = [rig.docs, rig.api_session]
+  let terminal = headless::new(60, tui::picker_height(Maybe::new(listed)))
+  defer terminal.destroy()
+  let renderer = cui::mount(
+    cooper::App{context: terminal.context, root: terminal.root},
+    cui::box(
+      [
+        cui::child(
+          sessions::new,
+          sessions::Props{
+            themes: theme::context(theme::store(theme::system())),
+            client: rig.client,
+            lifetime: cancellation::with_cancel(context::Background()),
+            current_session_id: "",
+            home: rig.root,
+            dismiss: keymap::simple_command("sessions.dismiss", "Close", fn() Bool {
+              true
+            }),
+            renamed: fn(session: protocol::SessionInfo) {},
+            applied: fn(session: &mut api::Session, snapshot: protocol::SessionSnapshot) {},
+            choose: fn(id: Str) {},
+            listed: Maybe::new(listed),
+            activity: Maybe::new([]),
+            placement: modal::Placement::region,
+          },
+        ),
+      ],
+      styles: ui::style(width: ui::percent(100.0), height: ui::percent(100.0)),
+    ),
+  )
+  defer renderer.destroy()
+  try wait_for_rows(
+    terminal,
+    [
+      "      ┌──────────────────────────────────────────────┐",
+      "      │ Sessions                                     │",
+      "      ├──────────────────────────────────────────────┤",
+      "      │ Search sessions…                             │",
+      "      ├──────────────────────────────────────────────┤",
+      "      │▌Docs  ~                            just now  │",
+      "      │ API   ~                            just now  │",
+      "      ├──────────────────────────────────────────────┤",
+      "      │ ctrl+r rename · ctrl+d delete                │",
+      "      └──────────────────────────────────────────────┘",
+    ],
+  )
+
+  let _ = try rig.other.DeleteSession(context::Background(), rig.docs.ID) -> failure {
+    Result::err("delete: {failure}")
+  }
+  // The picker keeps its size; the deleted session's row is gone.
+  wait_for_rows(
+    terminal,
+    [
+      "      ┌──────────────────────────────────────────────┐",
+      "      │ Sessions                                     │",
+      "      ├──────────────────────────────────────────────┤",
+      "      │ Search sessions…                             │",
+      "      ├──────────────────────────────────────────────┤",
+      "      │▌API  ~                             just now  │",
+      "      │                                              │",
+      "      ├──────────────────────────────────────────────┤",
+      "      │ ctrl+r rename · ctrl+d delete                │",
+      "      └──────────────────────────────────────────────┘",
+    ],
+  )
+}
+
+// Mounts the terminal client on session_id as `kit` does, recording quits.
+fn mount_client(
+  terminal: headless::TestApp,
+  rig: &mut Deletions,
+  options: launch::Options,
+  quits: &mut [Int],
+) cui::Renderer {
+  cui::mount(
+    cooper::App{context: terminal.context, root: terminal.root},
+    cui::child(
+      shell::new,
+      shell::Props{
+        options: options,
+        themes: theme::context(theme::store(theme::system())),
+        quit: fn() {
+          quits.push(1)
+        },
+        attach: bootstrap::attach,
+        terminal: terminal_status::detached(),
+        panes: Maybe::new<&mut rex_panes::Placer>(),
+        open_url: fn(target: Str) Void!Error {
+          Result::ok(())
+        },
+      },
+    ),
+  )
+}
+
+fn client_options(rig: &mut Deletions, session_id: Str) launch::Options {
+  mut options = launch::defaults()
+  options.client = rig.client
+  options.session_id = session_id
+  options.authenticated = true
+  options.cwd = rig.root
+  options.location = rig.root
+  options
+}
+
+// Flushes until done, for up to five seconds.
+fn wait_until(terminal: headless::TestApp, done: fn() Bool) Bool {
+  mut attempts = 0
+  while (not done()) and attempts < 1000 {
+    terminal.flush()
+    time::Sleep(time::Millisecond * 5)
+    attempts =+ 1
+  }
+  done()
+}
+
+test fn the_client_quits_when_another_client_deletes_its_session() Void!Str {
+  let rig = try deletions()
+  defer stop(rig)
+  let terminal = headless::new(80, 20)
+  defer terminal.destroy()
+  let quits = &mut List::new<Int>()
+  let options = client_options(rig, rig.docs.ID)
+  let renderer = mount_client(terminal, rig, options, quits)
+  defer renderer.destroy()
+  try testing::assert(
+    wait_until(terminal, fn() Bool {
+      terminal.frame().text().contains("Docs")
+    }),
+    "the client attaches:\n{terminal.frame().text()}",
+  )
+
+  let _ = try rig.other.DeleteSession(context::Background(), rig.docs.ID) -> failure {
+    Result::err("delete: {failure}")
+  }
+  try testing::assert(
+    wait_until(terminal, fn() Bool {
+      quits.size() > 0
+    }),
+    "the client quits",
+  )
+  try testing::assert(quits.size() == 1, "the client quits once, not {quits.size()} times")
+  try testing::assert(
+    options.ending.deleted_session == "Docs",
+    "the ending names the session: {options.ending.deleted_session}",
+  )
+  // The other session is untouched.
+  let other = try rig.client.ResolveSession(context::Background(), rig.api_session.ID) -> failure {
+    Result::err("the other session: {failure}")
+  }
+  testing::assert(other.Name == "API", "the other session: {other.Name}")
+}
+
+test fn a_single_view_quits_when_its_session_is_deleted() Void!Str {
+  let rig = try deletions()
+  defer stop(rig)
+  let terminal = headless::new(80, 20)
+  defer terminal.destroy()
+  let quits = &mut List::new<Int>()
+  mut options = client_options(rig, rig.docs.ID)
+  mut view = launch::whole_session()
+  view.kind = "scratchpad"
+  options.view = view
+  let renderer = mount_client(terminal, rig, options, quits)
+  defer renderer.destroy()
+  try testing::assert(
+    wait_until(terminal, fn() Bool {
+      terminal.frame().text().contains("Shared working notes…")
+    }),
+    "the view opens:\n{terminal.frame().text()}",
+  )
+
+  let _ = try rig.other.DeleteSession(context::Background(), rig.docs.ID) -> failure {
+    Result::err("delete: {failure}")
+  }
+  try testing::assert(
+    wait_until(terminal, fn() Bool {
+      quits.size() > 0
+    }),
+    "the view quits",
+  )
+  testing::assert(options.ending.deleted_session == "Docs", "the ending names the session")
+}
+
+test fn a_client_ended_by_a_deletion_says_so_after_it_exits() Void!Str {
+  mut options = launch::defaults()
+  options.ending.deleted_session = "Docs"
+  let stderr = &mut bytes::Buffer{}
+  let code = interactive::finish(
+    context::Background(),
+    interactive::Prepared{
+      options: options,
+      client: &mut api::Client{},
+      temporary_id: "",
+      target: servers::own_target(),
+    },
+    "",
+    stderr,
+  )
+  try testing::assert(code == 0, "exit code {code}")
+  testing::assert(
+    stderr.String() == "kit: session \"Docs\" was deleted\n",
+    "stderr: {stderr.String()}",
+  )
+}

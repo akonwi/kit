@@ -185,6 +185,9 @@ type (
 	SessionCWDChangedEvent            = contract.SessionCWDChangedEvent
 	SessionConfiguration              = contract.SessionConfiguration
 	SessionConfigurationChangedEvent  = contract.SessionConfigurationChangedEvent
+	SessionDeleted                    = contract.SessionDeleted
+	SessionDeletionLookupInput        = contract.SessionDeletionLookupInput
+	SessionDeletionLookupResult       = contract.SessionDeletionLookupResult
 	SessionEvent                      = contract.SessionEvent
 	SessionEventBatch                 = contract.SessionEventBatch
 	SessionEventKind                  = contract.SessionEventKind
@@ -419,6 +422,7 @@ const (
 	MaxPromptAttachmentBytes                = contract.MaxPromptAttachmentBytes
 	MaxPullRequestCheckTextBytes            = contract.MaxPullRequestCheckTextBytes
 	MaxPullRequestChecks                    = contract.MaxPullRequestChecks
+	MaxSessionDeletionLookup                = contract.MaxSessionDeletionLookup
 	MaxSnapshotBashExecutions               = contract.MaxSnapshotBashExecutions
 	MaxStoredImageBytes                     = contract.MaxStoredImageBytes
 	MaxStoredImagePixels                    = contract.MaxStoredImagePixels

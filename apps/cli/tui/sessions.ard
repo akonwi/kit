@@ -1,7 +1,9 @@
 use ard/async
+use ard/testing
 
 use go:api
 use go:api/contract as protocol
+use go:context
 use cooper/cui
 use cooper/keymap
 use cooper/ui
@@ -64,6 +66,11 @@ struct Picker {
   rename_error: Str,
   delete_session_id: Str,
   delete_pending: Bool,
+  // Sessions deleted while the picker is open (ADR 0089), so a list that
+  // was in flight when one was deleted doesn't show it again.
+  deleted: [Str: Bool],
+  // Bounds the watch for deletions to the mounted picker.
+  watch: cancellation::Cancellation?,
   context: cui::Context?,
 }
 
@@ -83,8 +90,21 @@ fn new(props: &mut Props) &mut Picker {
     rename_error: "",
     delete_session_id: "",
     delete_pending: false,
+    deleted: [:],
+    watch: Maybe::new<cancellation::Cancellation>(),
     context: Maybe::new<cui::Context>(),
   }
+}
+
+// without returns sessions except those deleted.
+fn without(sessions: [protocol::SessionInfo], deleted: [Str: Bool]) [protocol::SessionInfo] {
+  let kept = &mut List::new<protocol::SessionInfo>()
+  for session in sessions {
+    if not deleted.get(session.ID).or(false) {
+      kept.push(session)
+    }
+  }
+  kept.*
 }
 
 // statuses_of indexes reported session activity by session ID.
@@ -297,12 +317,20 @@ impl cui::Lifecycle for Picker {
     self.context = Maybe::new(context)
     if self.loading {
       self.load(context)
-    } else if self.props.activity.is_none() {
-      self.load_activity(context)
+    } else {
+      self.watch_deletions(context)
+      if self.props.activity.is_none() {
+        self.load_activity(context)
+      }
     }
   }
 
-  fn mut unmounting(ctx: cui::Context) {}
+  fn mut unmounting(ctx: cui::Context) {
+    match self.watch {
+      watch => watch.cancel(),
+      _ => (),
+    }
+  }
 }
 
 impl Picker {
@@ -317,8 +345,9 @@ impl Picker {
       let _ = dispatch(fn() {
         match result {
           ok(sessions) => {
-            self.sessions = sessions
+            self.sessions = without(sessions, self.deleted)
             self.loading = false
+            self.watch_deletions(context)
           },
           err(failure) => {
             self.error = failure.error()
@@ -331,6 +360,59 @@ impl Picker {
         }
       })
     })
+  }
+
+  // Watches the server for deletions of the listed sessions (ADR 0089) while
+  // the picker is mounted. The listed IDs are fixed when the watch starts, so
+  // its reconnect lookup reads no picker state off the UI thread. A server
+  // without deletion notices leaves the list as it is.
+  private fn mut watch_deletions(context: cui::Context) {
+    if self.watch.is_none() {
+      let watch = cancellation::with_cancel(self.props.lifetime.context)
+      self.watch = Maybe::new(watch)
+      let client = self.props.client
+      let dispatch = context.dispatch
+      let listed = &mut List::new<Str>()
+      for session in self.sessions {
+        listed.push(session.ID)
+      }
+      let known = listed.*
+      async::start(fn() {
+        let _ = client.WatchSessionDeletions(
+          watch.context,
+          fn() [Str] {
+            known
+          },
+          fn(ids: [Str]) {
+            let _ = dispatch(fn() {
+              for id in ids {
+                self.forget(id)
+              }
+            })
+          },
+        )
+      })
+    }
+  }
+
+  // Lets go of a deleted session: its row, and a rename or delete of it in
+  // progress. The picker's own deletion and a notice from the server both
+  // come here, in either order, so forgetting twice changes nothing.
+  fn mut forget(id: Str) {
+    self.deleted.set(id, true)
+    self.sessions = without(self.sessions, self.deleted)
+    if self.rename_session_id == id {
+      self.rename_session_id = ""
+      self.rename_name = ""
+      self.rename_error = ""
+      self.rename_pending = false
+    }
+    if self.delete_session_id == id {
+      self.delete_session_id = ""
+    }
+    if self.selection == id {
+      self.selection = self.props.current_session_id
+    }
   }
 
   // Fetches activity for sessions that were listed without it.
@@ -509,16 +591,7 @@ impl Picker {
         let _ = dispatch(fn() {
           self.delete_pending = false
           match result {
-            ok(_) => {
-              let retained = &mut List::new<protocol::SessionInfo>()
-              for session in self.sessions {
-                if session.ID != id {
-                  retained.push(session)
-                }
-              }
-              self.sessions = retained.*
-              self.delete_session_id = ""
-            },
+            ok(_) => self.forget(id),
             err(failure) => { self.error = "Could not delete session: {failure}" },
           }
         })
@@ -839,4 +912,49 @@ impl Picker {
       },
     )
   }
+}
+
+test fn a_deleted_session_leaves_the_picker_once_and_late_lists_stay_without_it() Void!Str {
+  let docs = protocol::SessionInfo{ID: "session_docs", Name: "Docs"}
+  let notes = protocol::SessionInfo{ID: "session_notes", Name: "Notes"}
+  let picker = new(
+    &mut Props{
+      themes: theme::context(theme::store(theme::system())),
+      client: &mut api::Client{},
+      lifetime: cancellation::with_cancel(context::Background()),
+      current_session_id: "session_notes",
+      home: "",
+      dismiss: keymap::simple_command("sessions.dismiss", "Close", fn() Bool {
+        true
+      }),
+      renamed: fn(session: protocol::SessionInfo) {},
+      applied: fn(session: &mut api::Session, snapshot: protocol::SessionSnapshot) {},
+      choose: Maybe::new<fn(Str)>(),
+      listed: Maybe::new([docs, notes]),
+      activity: Maybe::new([]),
+      placement: Maybe::new<modal::Placement>(),
+    },
+  )
+  picker.selection = docs.ID
+  picker.rename_session_id = docs.ID
+  picker.rename_name = "Docs v2"
+  picker.delete_session_id = docs.ID
+
+  picker.forget(docs.ID)
+  picker.forget(docs.ID)
+  try testing::assert(
+    picker.sessions.size() == 1 and picker.sessions.at(0).or(docs).ID == notes.ID,
+    "only Notes is listed",
+  )
+  try testing::assert(
+    picker.rename_session_id == "" and picker.rename_name == "" and picker.delete_session_id == "",
+    "the rename and delete of Docs end",
+  )
+  try testing::assert(picker.selection == notes.ID, "the selection returns to the current session")
+  // A list read before the deletion arrives after it.
+  let late = without([docs, notes], picker.deleted)
+  testing::assert(
+    late.size() == 1 and late.at(0).or(docs).ID == notes.ID,
+    "the late list leaves Docs out",
+  )
 }

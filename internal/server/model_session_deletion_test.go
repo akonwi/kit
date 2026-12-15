@@ -117,6 +117,11 @@ func TestModelDeletesItsChildSessionsAfterTheUserApproves(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Another client hears of each deleted session without watching it.
+	observer := localTransport(paths)
+	defer observer.CloseIdleConnections()
+	heard := watchServerEvents(t, observer)
+
 	providers.mu.Lock()
 	providers.deleteArguments = `{"sessionIds":["` + child.Session.ID + `"]}`
 	providers.mu.Unlock()
@@ -170,6 +175,9 @@ func TestModelDeletesItsChildSessionsAfterTheUserApproves(t *testing.T) {
 	want := fmt.Sprintf(`{"deleted":[{"id":%q,"name":"Docs fork"},{"id":%q,"name":"Docs"}],"resolution":"answered","message":"Deleted 2 sessions."}`, grandchild.Session.ID, child.Session.ID)
 	if result != want {
 		t.Fatalf("tool result = %s\nwant %s", result, want)
+	}
+	if got := []string{nextServerDeletion(t, heard), nextServerDeletion(t, heard)}; !slices.Equal(got, []string{grandchild.Session.ID, child.Session.ID}) {
+		t.Fatalf("deletions heard = %v, want the grandchild then the child", got)
 	}
 	sessions, err := client.ListSessions(t.Context(), "")
 	if err != nil {

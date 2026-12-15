@@ -165,7 +165,7 @@ public struct ServerIdentity: Equatable, Sendable {
     }
 }
 
-public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, SubagentDismissalClient, SubagentConfigurationClient, SubagentMessagingClient, BashClient, TranscriptPagingClient, SubagentStreamingClient, SessionMutationClient, SessionCreationClient, SessionNamingClient, SessionDirectoryClient, SessionReloadClient, SessionCompactionClient, PromptCommandClient, PluginCommandClient, PluginNotificationClient, ClientPluginHostingClient, SessionDeletionClient, SessionDisposalClient, SessionActivityClient, SessionAttentionClient, SessionForkClient, ComposerClient, AttachmentClient, FileDownloadClient {
+public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, SubagentDismissalClient, SubagentConfigurationClient, SubagentMessagingClient, BashClient, TranscriptPagingClient, SubagentStreamingClient, SessionMutationClient, SessionCreationClient, SessionNamingClient, SessionDirectoryClient, SessionReloadClient, SessionCompactionClient, PromptCommandClient, PluginCommandClient, PluginNotificationClient, ClientPluginHostingClient, SessionDeletionClient, SessionDeletionWatchingClient, SessionDisposalClient, SessionActivityClient, SessionAttentionClient, SessionForkClient, ComposerClient, AttachmentClient, FileDownloadClient {
     public let serverID: String
     public let isDemo = false
     public let endpoint: URL
@@ -990,6 +990,65 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         }
         try Task.checkCancellation()
         throw ClientError.disconnected
+    }
+
+    /// Runs one connection to the server's deletion notices (ADR 0089): it
+    /// opens the stream, by which time the server has subscribed, asks which
+    /// of `known` were deleted, then reports each live deletion. A server that
+    /// predates the notices fails with `SessionDeletionsNotServed`.
+    public func watchSessionDeletions(known: @escaping @Sendable () async -> [String],
+                                      deleted: @escaping @Sendable ([String]) async -> Void) async throws {
+        let output: Operations.StreamServerEvents.Output
+        do {
+            output = try await api.streamServerEvents(headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._53))
+        } catch let error as OpenAPIRuntime.ClientError {
+            if let failure = error.underlyingError as? ClientError { throw failure }
+            // An older server's unrouted 404 has no error body.
+            if error.response?.status.code == 404 { throw SessionDeletionsNotServed() }
+            if error.response != nil { throw ClientError.invalidPayload }
+            throw error
+        }
+        let body: HTTPBody
+        switch output {
+        case .ok(let response): body = try response.body.textEventStream
+        case .notFound: throw SessionDeletionsNotServed()
+        default: throw Self.statusFailure(output)
+        }
+        for batch in SessionDeletionRecords.batches(await known()) {
+            try Task.checkCancellation()
+            let proven = try await lookupSessionDeletions(batch)
+            if !proven.isEmpty { await deleted(proven) }
+        }
+        for try await event in body.asDecodedServerSentEvents() {
+            try Task.checkCancellation()
+            if let id = try SessionDeletionRecords.decode(event) { await deleted([id]) }
+        }
+        try Task.checkCancellation()
+        throw ClientError.disconnected
+    }
+
+    /// Which of `ids`, at most 256 valid session IDs, the server proves
+    /// deleted. An answer that names any session it wasn't asked about is
+    /// rejected.
+    public func lookupSessionDeletions(_ ids: [String]) async throws -> [String] {
+        guard !ids.isEmpty, ids.count <= SessionDeletionRecords.lookupLimit,
+              ids.allSatisfy(SessionDeletionRecords.validSessionID) else { throw ClientError.invalidPayload }
+        let output: Operations.LookupSessionDeletions.Output
+        do {
+            output = try await api.lookupSessionDeletions(headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._53),
+                                                          body: .json(.init(sessionIds: ids)))
+        } catch let error as OpenAPIRuntime.ClientError {
+            if let failure = error.underlyingError as? ClientError { throw failure }
+            if error.response?.status.code == 404 { throw SessionDeletionsNotServed() }
+            if let status = error.response?.status.code, !(200..<300).contains(status) { throw ClientError.http(status) }
+            if error.response != nil { throw ClientError.invalidPayload }
+            throw error
+        }
+        switch output {
+        case .ok(let response): return try SessionDeletionRecords.validated(try response.body.json.deleted, asked: ids)
+        case .notFound: throw SessionDeletionsNotServed()
+        default: throw Self.statusFailure(output)
+        }
     }
 
     public func executePluginCommand(_ id: String, input: WirePluginCommandInput) async throws {

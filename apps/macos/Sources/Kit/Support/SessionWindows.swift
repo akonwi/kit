@@ -37,6 +37,8 @@ final class SessionWindowRegistry: NSObject {
     private var pendingLocalPages: [URL] = []
     /// Tells the person no session can show a local page; tests replace it.
     var noteNoSession: @MainActor ([URL], NSWindow?) -> Void = SessionWindowRegistry.noteNoSession
+    /// Forgets deleted sessions from restoration.
+    private nonisolated(unsafe) var deletionObserver: (any NSObjectProtocol)?
 
     init(restoration: WindowRestorationStore = WindowRestorationStore(), servers: ServerDirectory = .inert(),
          sidebarDefaults: SessionSidebarDefaults = SessionSidebarDefaults()) {
@@ -60,6 +62,21 @@ final class SessionWindowRegistry: NSObject {
                 count + model.tabs.filter { $0.identity.server == name }.reduce(0) { $0 + ($1.store?.busyTerminals.count ?? 0) }
             }
         }
+        // A server is asked about the sessions the windows show or will
+        // restore, which outlast the app (ADR 0089).
+        servers.knownSessions = { [weak self] name in
+            guard let self else { return [] }
+            let shown = self.liveModels.flatMap { $0.tabs.filter { !$0.isLauncher }.map(\.identity) }
+            return (self.restoration.sessions + shown).filter { $0.server == name }.map(\.session)
+        }
+        deletionObserver = NotificationCenter.default.addObserver(forName: .kitSessionDeleted, object: nil, queue: .main) { [weak self] note in
+            guard let identity = note.object as? SessionIdentity else { return }
+            MainActor.assumeIsolated { self?.restoration.forget(identity) }
+        }
+    }
+
+    deinit {
+        if let deletionObserver { NotificationCenter.default.removeObserver(deletionObserver) }
     }
 
     var liveModels: [SessionWindowModel] {

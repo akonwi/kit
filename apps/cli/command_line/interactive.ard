@@ -606,6 +606,7 @@ private fn client_options(
       },
     ),
     relaunch: launch::no_relaunch(),
+    ending: launch::no_ending(),
     installs: kit_update::installs(),
     view: options.view,
     workspace_panes: environment.workspace_panes,
@@ -657,6 +658,10 @@ fn finish(ctx: context::Context, prepared: Prepared, failure: Str, stderr: io::W
     failure != "" => {
       write(stderr, "kit: terminal UI: {failure}\n")
       interrupted(ctx, 1)
+    },
+    prepared.options.ending.deleted_session != "" => {
+      write(stderr, "kit: session \"{prepared.options.ending.deleted_session}\" was deleted\n")
+      0
     },
     ctx.Err().is_err() => 130,
     prepared.options.relaunch.requested => relaunch(ctx, prepared, stderr),

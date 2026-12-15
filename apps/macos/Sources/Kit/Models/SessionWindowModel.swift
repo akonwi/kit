@@ -130,6 +130,8 @@ final class SessionWindowModel: Identifiable {
     var creatingIn: SessionTab?
     /// The rename or delete a tab's menu asked for, while its sheet is open.
     var catalogAction: SessionCatalogAction?
+    /// Tabs whose deleted session already asked them to close.
+    @ObservationIgnored private var closingDeleted: Set<UUID> = []
     @ObservationIgnored weak var window: NSWindow?
     /// Keeps the window's traffic lights in the chrome row while it is open.
     @ObservationIgnored var trafficLights: TrafficLightPlacement?
@@ -343,6 +345,9 @@ final class SessionWindowModel: Identifiable {
         if catalogAction?.identity == identity { catalogAction = nil }
         guard let tab = tab(for: identity) else { return }
         tab.store?.sessionDeleted(identity)
+        // The app's deletion and the server's notice both arrive; a tab asks
+        // to close once, and one kept open stays unavailable.
+        guard closingDeleted.insert(tab.id).inserted else { return }
         requestClose(tab, from: placement)
     }
 
@@ -732,6 +737,7 @@ final class SessionWindowModel: Identifiable {
     /// tab gives way to another showing the same session, passes nil.
     func close(_ tab: SessionTab, from placement: SessionTabPlacement?) {
         guard tabs.contains(where: { $0 === tab }) else { return }
+        closingDeleted.remove(tab.id)
         let order = placement == .side ? familyOrder : tabs
         if placement == .side, order.count == tabs.count { tabs = order }
         guard let index = tabs.firstIndex(where: { $0 === tab }) else { return }
@@ -764,8 +770,10 @@ final class SessionWindowModel: Identifiable {
             // A watch that gave up, as on a restart's transient errors,
             // resumes once the server is back. Streams opened before the
             // server was repointed still read the old home, so they reattach.
-            if store.watchStopped || tab.attachedRoute != route {
+            if tab.attachedRoute != route {
                 tab.attachedRoute = route
+                store.repointed()
+            } else if store.watchStopped {
                 store.attach()
             }
             return store

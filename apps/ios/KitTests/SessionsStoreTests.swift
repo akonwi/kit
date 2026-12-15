@@ -544,4 +544,15 @@ final class FakeSessionsNetwork: SessionsNetwork, @unchecked Sendable {
         ServerClient(serverID: server.name, connector: .url(server.address, credential: DeviceCredential(home: "test", name: server.name)),
                      tokens: MemoryTokens())
     }
+
+    private var _deletions: [String: any SessionDeletionWatchingClient] = [:]
+
+    /// Answers the server's deletion watch with `client`.
+    func watchDeletions(on server: SavedServer, with client: any SessionDeletionWatchingClient) {
+        lock.withLock { _deletions[server.name] = client }
+    }
+
+    func deletions(on server: SavedServer) -> any SessionDeletionWatchingClient {
+        lock.withLock { _deletions[server.name] } ?? client(for: server)
+    }
 }

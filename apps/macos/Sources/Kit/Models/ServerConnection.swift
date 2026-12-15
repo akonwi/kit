@@ -108,6 +108,14 @@ final class ServerConnection: Identifiable {
     @ObservationIgnored private(set) var retired = false
     @ObservationIgnored private let schedule: Schedule
     @ObservationIgnored private var monitor: Task<Void, Never>?
+    /// Sessions the app keeps state for outside the catalog, such as tabs to
+    /// restore, which the server is asked about when the deletion watch
+    /// connects (ADR 0089).
+    @ObservationIgnored var knownSessions: () -> [String] = { [] }
+    /// Hears which sessions the server deletes while it is connected.
+    @ObservationIgnored private var deletionWatch: (id: UUID, task: Task<Void, Never>)?
+    /// How long the deletion watch waits after its first failure.
+    @ObservationIgnored var deletionRetry: Duration = .seconds(1)
 
     nonisolated var id: String { name }
     var isLocal: Bool { name == ServerClient.localID }
@@ -190,6 +198,7 @@ final class ServerConnection: Identifiable {
     func retire() {
         retired = true
         stop()
+        stopWatchingDeletions()
         unobserveHost()
         client.address.forget()
     }
@@ -203,6 +212,8 @@ final class ServerConnection: Identifiable {
         route += 1
         status = .connecting
         machine = nil
+        // Notices from the old route can't reach what the new one shows.
+        stopWatchingDeletions()
         catalog.reset()
         observeHost()
         if monitor != nil { checkNow() }
@@ -316,6 +327,7 @@ final class ServerConnection: Identifiable {
                     let catalog = catalog
                     Task { await catalog.load() }
                 }
+                watchDeletions()
             } catch {
                 // A handshake that ends early, uncancelled, is a failure like
                 // any other, so checks keep running.
@@ -326,6 +338,50 @@ final class ServerConnection: Identifiable {
                 wait = next
             }
             do { try await Task.sleep(for: wait) } catch { return }
+        }
+    }
+}
+
+extension ServerConnection {
+    /// Starts hearing which sessions the server deletes, unless already
+    /// listening. The watch reconnects by itself; one the server ended for
+    /// good, as an older server does, starts again at the next connection.
+    func watchDeletions() {
+        guard deletionWatch == nil, !retired else { return }
+        let id = UUID(), route = self.route, client = self.client, floor = deletionRetry
+        let task = Task { [weak self] in
+            _ = await SessionDeletionWatch.run(client: client, known: { [weak self] in
+                await MainActor.run { self?.sessionsToAskAbout(route: route) ?? [] }
+            }, deleted: { [weak self] ids in
+                await MainActor.run { self?.sessionsDeleted(ids, route: route) }
+            }, floor: floor)
+            await MainActor.run {
+                if let self, self.deletionWatch?.id == id { self.deletionWatch = nil }
+            }
+        }
+        deletionWatch = (id, task)
+    }
+
+    func stopWatchingDeletions() {
+        deletionWatch?.task.cancel()
+        deletionWatch = nil
+    }
+
+    /// The persistent sessions the catalog lists and those the app keeps
+    /// state for, which the server proves deleted or not.
+    private func sessionsToAskAbout(route: Int) -> [String] {
+        guard route == self.route, !retired else { return [] }
+        return catalog.persistentSessionIDs + knownSessions()
+    }
+
+    /// Lets go of sessions the server deleted, unless the connection has
+    /// since been pointed elsewhere or retired.
+    func sessionsDeleted(_ ids: [String], route: Int) {
+        guard route == self.route, !retired else { return }
+        for id in ids {
+            let identity = SessionIdentity(server: name, session: id)
+            catalog.sessionDeleted(identity)
+            SessionDeletionCleanup.letGo(identity)
         }
     }
 }
@@ -365,6 +421,8 @@ final class ServerDirectory {
     @ObservationIgnored var openTabs: (_ name: String) -> Int = { _ in 0 }
     /// How many terminals in a server's tabs are running commands, across windows.
     @ObservationIgnored var busyTerminals: (_ name: String) -> Int = { _ in 0 }
+    /// The sessions on a server that windows show or will restore.
+    @ObservationIgnored var knownSessions: (_ name: String) -> [String] = { _ in [] }
     @ObservationIgnored private let saved: () -> [SavedServer]
     @ObservationIgnored private let makeConnection: (String, ServerConnector) -> ServerConnection
     @ObservationIgnored private var started = false
@@ -413,6 +471,7 @@ final class ServerDirectory {
     private func connect(_ name: String, _ connector: ServerConnector) -> ServerConnection {
         let connection = makeConnection(name, connector)
         connection.localMachines = localMachines
+        connection.knownSessions = { [weak self] in self?.knownSessions(name) ?? [] }
         return connection
     }
 

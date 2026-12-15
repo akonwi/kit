@@ -376,6 +376,40 @@ func (s *Store) CompleteSessionDeletion(ctx context.Context, id string) error {
 	return tx.Commit()
 }
 
+// DeletedSessions returns, in ID order, those of ids that name a deleted
+// persisted session. Deleted IDs stay reserved permanently (ADR 0028), so the
+// answer is durable; an archived, temporary, or unknown ID is never deleted.
+func (s *Store) DeletedSessions(ctx context.Context, ids []string) ([]string, error) {
+	if s == nil || s.db == nil {
+		return nil, fmt.Errorf("store is closed")
+	}
+	if len(ids) == 0 {
+		return []string{}, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	arguments := make([]any, 0, len(ids))
+	for _, id := range ids {
+		arguments = append(arguments, id)
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM deleted_session_ids WHERE id IN (`+placeholders+`) ORDER BY id`, arguments...)
+	if err != nil {
+		return nil, fmt.Errorf("look up deleted sessions: %w", err)
+	}
+	defer rows.Close()
+	deleted := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("read deleted session: %w", err)
+		}
+		deleted = append(deleted, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("look up deleted sessions: %w", err)
+	}
+	return deleted, nil
+}
+
 // ListSessionDeletionArtifacts returns the durable external-store inventory for a deletion job.
 func (s *Store) ListSessionDeletionArtifacts(ctx context.Context, id string) ([]string, error) {
 	if s == nil || s.db == nil {
@@ -403,7 +437,11 @@ func (s *Store) ListSessionDeletionArtifacts(ctx context.Context, id string) ([]
 // DeleteSession permanently deletes a session and all registry data owned by it.
 // When semantic forks share its scratchpad, ownership transfers to a surviving
 // direct child so the remaining sessions keep the same shared contents.
-func (s *Store) DeleteSession(ctx context.Context, id string) error {
+//
+// removed reports whether this call's transaction removed the session's row.
+// Repeating the deletion of an ID whose row is already gone succeeds with
+// removed false, so pending cleanup can be retried.
+func (s *Store) DeleteSession(ctx context.Context, id string) (removed bool, err error) {
 	return s.deleteSession(ctx, id, false)
 }
 
@@ -411,26 +449,27 @@ func (s *Store) DeleteSession(ctx context.Context, id string) error {
 // while no session names it as its parent. The check and the deletion are one
 // transaction, so a child created concurrently either refuses the deletion or
 // is not created.
-func (s *Store) DeleteLeafSession(ctx context.Context, id string) error {
+func (s *Store) DeleteLeafSession(ctx context.Context, id string) (removed bool, err error) {
 	return s.deleteSession(ctx, id, true)
 }
 
 // DeleteSessionWithArtifacts permanently deletes a session and records its exact
 // external child-store inventory in the durable cleanup job.
 func (s *Store) DeleteSessionWithArtifacts(ctx context.Context, id string) error {
-	return s.deleteSession(ctx, id, false)
+	_, err := s.deleteSession(ctx, id, false)
+	return err
 }
 
-func (s *Store) deleteSession(ctx context.Context, id string, leaf bool) error {
+func (s *Store) deleteSession(ctx context.Context, id string, leaf bool) (bool, error) {
 	if s == nil || s.db == nil {
-		return fmt.Errorf("store is closed")
+		return false, fmt.Errorf("store is closed")
 	}
 	if id == "" {
-		return fmt.Errorf("session id is empty")
+		return false, fmt.Errorf("session id is empty")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -439,23 +478,23 @@ func (s *Store) deleteSession(ctx context.Context, id string, leaf bool) error {
 		if errors.Is(err, sql.ErrNoRows) {
 			var deleted int
 			if deletedErr := tx.QueryRowContext(ctx, `SELECT 1 FROM deleted_session_ids WHERE id = ?`, id).Scan(&deleted); deletedErr == nil {
-				return nil
+				return false, nil
 			} else if !errors.Is(deletedErr, sql.ErrNoRows) {
-				return fmt.Errorf("check deleted session %q: %w", id, deletedErr)
+				return false, fmt.Errorf("check deleted session %q: %w", id, deletedErr)
 			}
-			return fmt.Errorf("session %q: %w", id, ErrNotFound)
+			return false, fmt.Errorf("session %q: %w", id, ErrNotFound)
 		}
-		return fmt.Errorf("find session %q for deletion: %w", id, err)
+		return false, fmt.Errorf("find session %q for deletion: %w", id, err)
 	}
 
 	if leaf {
 		var child int
 		err := tx.QueryRowContext(ctx, `SELECT 1 FROM sessions WHERE parent_session_id = ? LIMIT 1`, id).Scan(&child)
 		if err == nil {
-			return fmt.Errorf("session %q: %w", id, kitsession.ErrSessionHasChildren)
+			return false, fmt.Errorf("session %q: %w", id, kitsession.ErrSessionHasChildren)
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("check children of session %q: %w", id, err)
+			return false, fmt.Errorf("check children of session %q: %w", id, err)
 		}
 	}
 
@@ -463,7 +502,7 @@ func (s *Store) deleteSession(ctx context.Context, id string, leaf bool) error {
 	if err := tx.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM sessions WHERE scratchpad_owner_id = ? AND id <> ?
 	`, id, id).Scan(&dependentCount); err != nil {
-		return fmt.Errorf("count sessions sharing scratchpad %q: %w", id, err)
+		return false, fmt.Errorf("count sessions sharing scratchpad %q: %w", id, err)
 	}
 	if dependentCount > 0 {
 		var successor string
@@ -473,10 +512,10 @@ func (s *Store) deleteSession(ctx context.Context, id string, leaf bool) error {
 			ORDER BY created_at, id LIMIT 1
 		`, id, id).Scan(&successor)
 		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("cannot delete session %q: shared scratchpad has no surviving owner", id)
+			return false, fmt.Errorf("cannot delete session %q: shared scratchpad has no surviving owner", id)
 		}
 		if err != nil {
-			return fmt.Errorf("find successor scratchpad owner for %q: %w", id, err)
+			return false, fmt.Errorf("find successor scratchpad owner for %q: %w", id, err)
 		}
 
 		var content string
@@ -487,30 +526,30 @@ func (s *Store) deleteSession(ctx context.Context, id string, leaf bool) error {
 			SELECT content, revision, updated_at, migration_required
 			FROM scratchpads WHERE owner_session_id = ?
 		`, id).Scan(&content, &revision, &updatedAt, &migrationRequired); err != nil {
-			return fmt.Errorf("load shared scratchpad %q for transfer: %w", id, err)
+			return false, fmt.Errorf("load shared scratchpad %q for transfer: %w", id, err)
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO scratchpads(owner_session_id, content, revision, updated_at, migration_required)
 			VALUES (?, ?, ?, ?, ?)
 		`, successor, content, revision, updatedAt, migrationRequired); err != nil {
-			return fmt.Errorf("copy shared scratchpad %q to successor %q: %w", id, successor, err)
+			return false, fmt.Errorf("copy shared scratchpad %q to successor %q: %w", id, successor, err)
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO scratchpad_owner_transfers(source_owner_id, target_owner_id)
 			VALUES (?, ?)
 		`, id, successor); err != nil {
-			return fmt.Errorf("authorize shared scratchpad transfer from %q to %q: %w", id, successor, err)
+			return false, fmt.Errorf("authorize shared scratchpad transfer from %q to %q: %w", id, successor, err)
 		}
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE sessions SET scratchpad_owner_id = ?
 			WHERE scratchpad_owner_id = ? AND id <> ?
 		`, successor, id, id); err != nil {
-			return fmt.Errorf("transfer shared scratchpad %q to successor %q: %w", id, successor, err)
+			return false, fmt.Errorf("transfer shared scratchpad %q to successor %q: %w", id, successor, err)
 		}
 		if _, err := tx.ExecContext(ctx, `
 			DELETE FROM scratchpad_owner_transfers WHERE source_owner_id = ? AND target_owner_id = ?
 		`, id, successor); err != nil {
-			return fmt.Errorf("finish shared scratchpad transfer from %q to %q: %w", id, successor, err)
+			return false, fmt.Errorf("finish shared scratchpad transfer from %q to %q: %w", id, successor, err)
 		}
 	}
 
@@ -518,55 +557,55 @@ func (s *Store) deleteSession(ctx context.Context, id string, leaf bool) error {
 		INSERT INTO deleted_session_ids(id, deleted_at, cleanup_pending)
 		VALUES (?, ?, 1)
 	`, id, formatTimestamp(time.Now().UTC())); err != nil {
-		return fmt.Errorf("reserve deleted session id %q: %w", id, err)
+		return false, fmt.Errorf("reserve deleted session id %q: %w", id, err)
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT id FROM subagent_conversations WHERE owner_session_id = ?`, id)
 	if err != nil {
-		return fmt.Errorf("list child stores for session %q: %w", id, err)
+		return false, fmt.Errorf("list child stores for session %q: %w", id, err)
 	}
 	var childStoreIDs []string
 	for rows.Next() {
 		var childID string
 		if err := rows.Scan(&childID); err != nil {
 			_ = rows.Close()
-			return fmt.Errorf("read child store for session %q: %w", id, err)
+			return false, fmt.Errorf("read child store for session %q: %w", id, err)
 		}
 		if !identifier.Valid(childID, "subagent_") {
 			_ = rows.Close()
-			return fmt.Errorf("invalid subagent store id %q", childID)
+			return false, fmt.Errorf("invalid subagent store id %q", childID)
 		}
 		childStoreIDs = append(childStoreIDs, childID)
 	}
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
-		return fmt.Errorf("iterate child stores for session %q: %w", id, err)
+		return false, fmt.Errorf("iterate child stores for session %q: %w", id, err)
 	}
 	if err := rows.Close(); err != nil {
-		return fmt.Errorf("close child store inventory for session %q: %w", id, err)
+		return false, fmt.Errorf("close child store inventory for session %q: %w", id, err)
 	}
 	for _, childID := range childStoreIDs {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO session_deletion_artifacts(session_id, artifact_kind, artifact_id)
 			VALUES (?, 'subagent_store', ?)
 		`, id, childID); err != nil {
-			return fmt.Errorf("record deletion artifact %q for session %q: %w", childID, id, err)
+			return false, fmt.Errorf("record deletion artifact %q for session %q: %w", childID, id, err)
 		}
 	}
 	result, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, id)
 	if err != nil {
-		return fmt.Errorf("delete session %q: %w", id, err)
+		return false, fmt.Errorf("delete session %q: %w", id, err)
 	}
 	count, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("count deleted session %q: %w", id, err)
+		return false, fmt.Errorf("count deleted session %q: %w", id, err)
 	}
 	if count != 1 {
-		return fmt.Errorf("session %q: %w", id, ErrNotFound)
+		return false, fmt.Errorf("session %q: %w", id, ErrNotFound)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit deletion of session %q: %w", id, err)
+		return false, fmt.Errorf("commit deletion of session %q: %w", id, err)
 	}
-	return nil
+	return true, nil
 }
 
 // ArchiveSession hides a session from future loads while retaining its durable data.

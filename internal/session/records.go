@@ -125,7 +125,9 @@ type BashHistoryRepository interface {
 
 // Repository is the persistence port for Kit's session registry. DeleteSession
 // permanently removes registry-owned records and atomically records the external
-// stores that must be removed before deletion cleanup can be completed. Conversation
+// stores that must be removed before deletion cleanup can be completed. It
+// reports whether its own transaction removed the session's row: repeating the
+// deletion of an ID whose row is already gone succeeds without removing it. Conversation
 // turns, executions, messages, and events belong to each session's droid Store.
 type Repository interface {
 	CreateSession(context.Context, NewSession) (SessionRecord, error)
@@ -135,9 +137,11 @@ type Repository interface {
 	RenameSession(context.Context, string, string) (SessionRecord, error)
 	TouchSession(context.Context, string, time.Time) error
 	ArchiveSession(context.Context, string, time.Time) error
-	DeleteSession(context.Context, string) error
+	DeleteSession(context.Context, string) (bool, error)
 	CompleteSessionDeletion(context.Context, string) error
 	ListSessionDeletionArtifacts(context.Context, string) ([]string, error)
+	// DeletedSessions returns those of the IDs that name a deleted session.
+	DeletedSessions(context.Context, []string) ([]string, error)
 	GetSession(context.Context, string) (SessionRecord, error)
 	ListSessions(context.Context, string) ([]SessionRecord, error)
 	MarkDroidInitialized(context.Context, string, time.Time) error

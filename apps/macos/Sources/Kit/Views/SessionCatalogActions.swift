@@ -45,11 +45,10 @@ extension SessionCatalogActionCopy {
             catch ClientError.http(404) {}
             let identity = SessionIdentity(server: client.serverID, session: session.id)
             TemporarySessions.shared.forget(identity)
-            NotificationCenter.default.post(name: .kitSessionDeleted, object: identity)
+            SessionDeletionCleanup.letGo(identity)
         } else if deleting && session.isTemporary != true, let client = client as? any SessionDeletionClient {
             try await SessionDeletion.perform(session.id, client: client)
-            NotificationCenter.default.post(name: .kitSessionDeleted,
-                object: SessionIdentity(server: client.serverID, session: session.id))
+            SessionDeletionCleanup.letGo(SessionIdentity(server: client.serverID, session: session.id))
         } else if !deleting, let client = client as? any SessionNamingClient,
                   let name = SessionName.normalized(name) {
             _ = try await client.renameSession(session.id, name: name)

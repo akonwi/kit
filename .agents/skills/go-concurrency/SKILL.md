@@ -104,7 +104,8 @@ Acquire nested locks in these orders:
 - **Sessions:** follow the order documented on `Manager` in
   `internal/session/manager.go`: runtime `transitionMu` → `admissionMu` →
   runtime `mu` → workspace `mutationMu` → event-log `mu` → `bashMu` →
-  `Manager.mu`.
+  `Manager.mu`. The deletion log's `mu` (`internal/session/deletions.go`) is
+  a leaf taken after any of them.
 - **Subagents:** `configurationLock` → owner `transitionMu` →
   `conversationLock` → `Supervisor.mu` → `worker.mu`. Through idiom 7,
   `emitChanged` → `SubagentChanged` → `beginOperation` adds the

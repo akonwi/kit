@@ -11,10 +11,28 @@ struct KeptDraft: Equatable, Sendable {
     var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachmentIDs.isEmpty }
 }
 
+/// A hold on a session's draft and seen marks by something that may write
+/// them after a deletion it hasn't heard of, as a closing screen, its
+/// composer, or a finishing dictation does. Deleting the session releases
+/// every claim on it, so what took one never writes for it again, however
+/// many deletions follow (ADR 0089).
+@MainActor
+final class SessionClaim {
+    let id: SessionIdentity
+    fileprivate(set) var released: Bool
+
+    fileprivate init(id: SessionIdentity, released: Bool) {
+        self.id = id
+        self.released = released
+    }
+}
+
 /// What's typed, dictated, or attached in each session's composer, kept on
 /// this iPhone so a draft is there when the session opens again, as on the
 /// Mac. Words and uploaded attachments are kept; comments and uploads still
-/// on their way stay with the screen.
+/// on their way stay with the screen. A draft is kept until its session is
+/// proven deleted (ADR 0089) or its server is removed; a list that leaves the
+/// session out, as one does for an archived session, doesn't end it.
 @MainActor
 final class SessionDrafts {
     private let defaults: UserDefaults
@@ -22,12 +40,12 @@ final class SessionDrafts {
     private static let receivedKey = "sessions.receivedShares"
     /// Each session's draft, by `server␟session`.
     private var drafts: [String: KeptDraft]
-    /// Sessions a listing has shown since launch. A draft for one that
-    /// hasn't been listed yet, such as one just started, isn't let go when
-    /// a listing that began before it misses it.
-    private var listedSessions: Set<String> = []
-    /// Drafts saved since launch for sessions no listing has shown yet.
-    private var unlisted: Set<String> = []
+    /// Each server's recently deleted sessions, so a draft saved late
+    /// without a claim, as a share's is, doesn't bring theirs back.
+    private var deleted: [String: DeletionFence] = [:]
+    /// The claims on each session, by `server␟session`, released when it's
+    /// deleted or its server removed.
+    private var claims: [String: [WeakClaim]] = [:]
     private var writeScheduled = false
     /// Shares from other apps already in their drafts, by ID, written with
     /// the drafts so a share isn't added twice when its file outlives them.
@@ -71,10 +89,37 @@ final class SessionDrafts {
     func save(_ draft: KeptDraft, for id: SessionIdentity) {
         let key = Self.key(id)
         let kept = draft.isEmpty ? nil : draft
-        guard drafts[key] != kept else { return }
+        guard drafts[key] != kept, deleted[id.server]?.contains(id.session) != true else { return }
         drafts[key] = kept
-        if kept != nil, !listedSessions.contains(key) { unlisted.insert(key) }
         scheduleWrite()
+    }
+
+    /// Keeps the claimed session's draft, unless the session was deleted
+    /// since the claim was taken.
+    func save(_ draft: KeptDraft, for claim: SessionClaim) {
+        guard !claim.released else { return }
+        save(draft, for: claim.id)
+    }
+
+    /// Adds words after the claimed session's draft, unless the session was
+    /// deleted since the claim was taken.
+    func append(_ words: String, for claim: SessionClaim) {
+        guard !claim.released else { return }
+        append(words, for: claim.id)
+    }
+
+    /// A claim on the session's draft and marks, already released if the
+    /// session is known to be deleted.
+    func claim(_ id: SessionIdentity) -> SessionClaim {
+        let key = Self.key(id)
+        let claim = SessionClaim(id: id, released: deleted[id.server]?.contains(id.session) == true)
+        guard !claim.released else { return claim }
+        claims[key] = (claims[key] ?? []).filter { $0.claim != nil } + [WeakClaim(claim: claim)]
+        return claim
+    }
+
+    private func release(_ key: String) {
+        for held in claims.removeValue(forKey: key) ?? [] { held.claim?.released = true }
     }
 
     /// Keeps the session's draft words, with its attachments.
@@ -100,22 +145,33 @@ final class SessionDrafts {
         receivedShares.formIntersection(waiting)
     }
 
-    /// Forgets drafts for a server's sessions it no longer lists, except
-    /// ones saved since launch for sessions no listing has shown yet.
-    func listed(_ server: String, sessions: Set<String>) {
+    /// The sessions of a server that have drafts, which the server is asked
+    /// about when it may have deleted them.
+    func sessions(on server: String) -> [String] {
         let prefix = server + "\u{1F}"
-        let current = Set(sessions.map { prefix + $0 })
-        listedSessions.formUnion(current)
-        unlisted.subtract(current)
-        let kept = drafts.filter { !$0.key.hasPrefix(prefix) || current.contains($0.key) || unlisted.contains($0.key) }
-        guard kept.count != drafts.count else { return }
-        drafts = kept
-        scheduleWrite()
+        return drafts.keys.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }.sorted()
+    }
+
+    /// Forgets a deleted session's draft, and any saved for it later.
+    func forget(_ id: SessionIdentity) {
+        let key = Self.key(id)
+        deleted[id.server, default: DeletionFence()].record(id.session)
+        release(key)
+        guard drafts.removeValue(forKey: key) != nil else { return }
+        write()
+    }
+
+    /// The server's name was pointed at another home: deletions heard from
+    /// the old one no longer hold back drafts.
+    func repointed(_ server: String) {
+        deleted[server] = nil
     }
 
     /// Forgets a removed server's drafts.
     func forget(_ server: String) {
+        deleted[server] = nil
         let prefix = server + "\u{1F}"
+        for key in claims.keys where key.hasPrefix(prefix) { release(key) }
         let kept = drafts.filter { !$0.key.hasPrefix(prefix) }
         guard kept.count != drafts.count else { return }
         drafts = kept
@@ -136,6 +192,10 @@ final class SessionDrafts {
         if drafts.isEmpty { defaults.removeObject(forKey: Self.key) } else { defaults.set(stored, forKey: Self.key) }
         if receivedShares.isEmpty { defaults.removeObject(forKey: Self.receivedKey) }
         else { defaults.set(receivedShares.sorted(), forKey: Self.receivedKey) }
+    }
+
+    private struct WeakClaim {
+        weak var claim: SessionClaim?
     }
 
     private func scheduleWrite() {

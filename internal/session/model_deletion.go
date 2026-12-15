@@ -135,10 +135,10 @@ func (m *Manager) ownedSubagentConversations(ctx context.Context, sessionID stri
 	return conversations, false, nil
 }
 
-func deleteLeafSession(ctx context.Context, store Repository, sessionID string) error {
+func deleteLeafSession(ctx context.Context, store Repository, sessionID string) (bool, error) {
 	leaf, ok := store.(leafSessionDeleter)
 	if !ok {
-		return fmt.Errorf("session store cannot delete only childless sessions")
+		return false, fmt.Errorf("session store cannot delete only childless sessions")
 	}
 	return leaf.DeleteLeafSession(ctx, sessionID)
 }

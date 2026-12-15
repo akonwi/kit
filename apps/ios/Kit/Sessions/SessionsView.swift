@@ -93,6 +93,13 @@ struct SessionsView: View {
                     try? await Task.sleep(for: Self.refreshInterval)
                 }
             }
+            // Hears deletions while the app is in front (ADR 0089); coming
+            // back asks again about the sessions this iPhone keeps.
+            .task(id: Watching(servers: saved, active: scenePhase == .active)) {
+                guard scenePhase == .active else { return }
+                await store.watchDeletions(saved)
+            }
+            .onChange(of: store.deletionRevision) { closeDeletedSessions() }
             .onChange(of: filterChoices) { _, choices in
                 if !choices.contains(filter) { filter = .all }
             }
@@ -138,6 +145,13 @@ struct SessionsView: View {
     /// What restarts the list's polling: other servers, or the app coming to the front.
     private struct Polling: Equatable {
         let addresses: [String]
+        let active: Bool
+    }
+
+    /// What restarts the deletion watches: a server saved anew, under any
+    /// name, kind, or address, or the app coming to the front.
+    private struct Watching: Equatable {
+        let servers: [SavedServer]
         let active: Bool
     }
 
@@ -254,9 +268,17 @@ struct SessionsView: View {
         deleting = listed
         Task {
             guard await listed.actions.delete() else { return }
+            store.letGo(listed.id)
             await store.retry(listed.id.server)
             deleting = nil
         }
+    }
+
+    /// Goes back from deleted sessions to the screen before the first, and
+    /// throws away their dictation.
+    private func closeDeletedSessions() {
+        for id in Set(path) where store.wasDeleted(id) { dictations.sessionDeleted(id) }
+        if let first = path.firstIndex(where: store.wasDeleted) { path.removeSubrange(first...) }
     }
 
     private var deleteFailed: Binding<Bool> {

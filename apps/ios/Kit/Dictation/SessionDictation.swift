@@ -69,9 +69,10 @@ final class SessionDictation {
         if dictations[id] == nil { dictations[id] = Dictation(engine: engine) }
         if composer.draftChanged == nil {
             // A composer that starts with words, such as a failed fork's message, keeps them.
-            if composer.kept.isEmpty { composer.restore(kept: drafts.draft(for: id)) } else { drafts.save(composer.kept, for: id) }
-            let drafts = drafts
-            composer.draftChanged = { drafts.save($0, for: id) }
+            // The composer's saves end with its session, however late they come.
+            let drafts = drafts, claim = drafts.claim(id)
+            if composer.kept.isEmpty { composer.restore(kept: drafts.draft(for: id)) } else { drafts.save(composer.kept, for: claim) }
+            composer.draftChanged = { drafts.save($0, for: claim) }
         }
     }
 
@@ -102,6 +103,14 @@ final class SessionDictation {
         closers = closers.filter { sessions.contains($0.key) }
     }
 
+    /// A session was deleted: its dictation is thrown away, since its words
+    /// have no draft to go to.
+    func sessionDeleted(_ id: SessionIdentity) {
+        dictations.removeValue(forKey: id)?.cancel()
+        composers[id] = nil
+        closers[id] = nil
+    }
+
     /// The Sessions tab was left or the app went to the background: a
     /// recording ends and its words go to the draft. One still getting ready
     /// is dropped; one that's transcribing carries on.
@@ -119,8 +128,8 @@ final class SessionDictation {
     /// attachment just removed may not have been kept yet.
     func keepDrafts() {
         for (id, weak) in composers {
-            guard let composer = weak.composer, composer.draftChanged != nil else { continue }
-            drafts.save(composer.kept, for: id)
+            guard let composer = weak.composer, let save = composer.draftChanged else { continue }
+            save(composer.kept)
         }
     }
 
@@ -153,19 +162,19 @@ final class SessionDictation {
 
     /// Ends the recording and puts its words in the session's draft.
     func stop() {
-        finish { words, id, composer in
-            if let composer { self.add(words, to: composer) } else { self.wait(words, for: id) }
+        finish { words, claim, composer in
+            if let composer { self.add(words, to: composer) } else { self.wait(words, for: claim) }
         }
     }
 
     /// Ends the recording and sends its words, as ↑ in the composer does.
     func send() {
-        finish { words, id, composer in
+        finish { words, claim, composer in
             if let composer {
                 // The mic is only there while the draft has no words.
                 if composer.canDictate { composer.sendDictation(words) } else { self.add(words, to: composer) }
             } else {
-                self.wait(words, for: id)
+                self.wait(words, for: claim)
             }
         }
     }
@@ -184,12 +193,14 @@ final class SessionDictation {
         returning = (id, (returning?.count ?? 0) + 1)
     }
 
-    private func finish(_ deliver: @escaping @MainActor (String, SessionIdentity, SessionComposer?) -> Void) {
+    private func finish(_ deliver: @escaping @MainActor (String, SessionClaim, SessionComposer?) -> Void) {
         guard let id = active, let dictation = dictations[id] else { return }
         if dictation.isPreparing {
             dictation.cancel()
             return
         }
+        // Words that come after the session is deleted go nowhere.
+        let claim = drafts.claim(id)
         // The app keeps running until the words are in the draft, and the
         // draft is written, even if the app was left meanwhile. If that time
         // runs out first, the words so far go in the draft, never sent, before it ends.
@@ -198,7 +209,7 @@ final class SessionDictation {
             let soFar = dictation.transcribedSoFar().trimmingCharacters(in: .whitespacesAndNewlines)
             guard !delivered.done, !soFar.isEmpty else { return }
             delivered.done = true
-            if open.contains(id), let composer = composers[id]?.composer { add(soFar, to: composer) } else { wait(soFar, for: id) }
+            if open.contains(id), let composer = composers[id]?.composer { add(soFar, to: composer) } else { wait(soFar, for: claim) }
             drafts.write()
         }
         Task {
@@ -210,7 +221,7 @@ final class SessionDictation {
             guard let words = await dictation.finish(), !delivered.done else { return }
             delivered.done = true
             let composer = open.contains(id) ? composers[id]?.composer : nil
-            deliver(words, id, composer)
+            deliver(words, claim, composer)
         }
     }
 
@@ -218,8 +229,8 @@ final class SessionDictation {
         composer.place(composer.draft.isEmpty ? words : DictationText.join(composer.draft, words))
     }
 
-    private func wait(_ words: String, for id: SessionIdentity) {
-        drafts.append(words, for: id)
+    private func wait(_ words: String, for claim: SessionClaim) {
+        drafts.append(words, for: claim)
     }
 
     /// Whether a recording's words went somewhere already.
