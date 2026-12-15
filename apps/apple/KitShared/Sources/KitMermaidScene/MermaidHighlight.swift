@@ -22,6 +22,12 @@ public struct MermaidHighlight: Equatable, Sendable {
     /// How far a box's highlight reaches past its cells, in points.
     public static let outset: CGFloat = 3
 
+    init(boxes: [CGRect], lines: [Segment], bounds: CGRect) {
+        self.boxes = boxes
+        self.lines = lines
+        self.bounds = bounds
+    }
+
     public init(_ part: Part, in drawing: KitMermaid.Canvas, metrics: MermaidScene.Metrics) {
         let cell = metrics.cell
         var boxes: [CGRect] = []

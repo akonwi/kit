@@ -1,4 +1,6 @@
 import AppKit
+import KitMermaid
+import KitMermaidScene
 import KitTranscript
 import Testing
 @testable import Kit
@@ -78,5 +80,70 @@ struct DiagramPaneTests {
         let plate = try #require(picture.image(scale: picture.exportScale, plate: true))
         #expect(plate.width == Int(((picture.size.width + 32) * 2).rounded()))
         #expect(plate.height == Int(((picture.size.height + 32) * 2).rounded()))
+    }
+
+    /// A diagram too long to copy at twice its size is copied at the
+    /// largest scale the image limits allow, between 1x and 2x.
+    @Test func copiesAnOversizedDiagramWithinTheImageLimits() throws {
+        // The shortest exchange whose copy at 2x would be longer than the
+        // limit; it still fits the limit at 1x.
+        var found: DiagramPicture?
+        for count in stride(from: 40, through: 196, by: 4) {
+            let source = "sequenceDiagram\n  participant A\n  participant B\n"
+                + (0..<count).map { "  A->>B: message \($0)" }.joined(separator: "\n")
+            let diagram = MermaidDiagram(source: source)
+            let picture = DiagramPicture(diagram: diagram, drawing: try diagram.drawing.get(),
+                                         theme: MicaTheme(dark: false), displayScale: 2)
+            if max(picture.plateSize.width, picture.plateSize.height) * 2 > DiagramPicture.maximumSide {
+                found = picture
+                break
+            }
+        }
+        let picture = try #require(found)
+        let plate = picture.plateSize
+        try #require(max(plate.width, plate.height) <= DiagramPicture.maximumSide)
+        let limit = min(DiagramPicture.maximumSide / max(plate.width, plate.height),
+                        (DiagramPicture.maximumPixels / (plate.width * plate.height)).squareRoot())
+        #expect(picture.exportScale == limit)
+        #expect(picture.exportScale >= 1 && picture.exportScale < 2)
+
+        let image = try #require(picture.image(scale: picture.exportScale, plate: true))
+        #expect(CGFloat(max(image.width, image.height)) <= DiagramPicture.maximumSide)
+        #expect(CGFloat(image.width * image.height) <= DiagramPicture.maximumPixels)
+        #expect(abs(CGFloat(image.height) - plate.height * picture.exportScale) <= 1)
+    }
+
+    /// A state diagram opens in the pane as its graphic (ADR 0092): named
+    /// for its kind, pointed at by part, drawn sharp, and copied at 2x on a
+    /// plate.
+    @Test func drawsAStateDiagramAsItsGraphic() throws {
+        let source = "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy : start\n  Busy --> Idle : done\n  Busy --> [*]\n"
+        let diagram = MermaidDiagram(source: source)
+        let content = try DiagramContent.of(diagram).get()
+        guard case .graphic(let graphic, _) = content else {
+            Issue.record("expected a graphic, got \(content)")
+            return
+        }
+        let picture = DiagramPicture(diagram: diagram, content: content, theme: MicaTheme(dark: true), displayScale: 2)
+        #expect(picture.size == graphic.size)
+        #expect(picture.description
+            == "state diagram · \(Int(graphic.size.width.rounded())) × \(Int(graphic.size.height.rounded()))")
+        guard case .graphic(let parts) = picture.parts else {
+            Issue.record("expected the graphic's parts")
+            return
+        }
+        #expect(parts == graphic)
+        for case .box(let rect, _) in graphic.elements {
+            #expect(picture.parts.part(at: CGPoint(x: rect.midX, y: rect.midY))?.target == .state)
+        }
+        #expect(picture.renderScale(zoom: 1) == 2)
+
+        let image = try #require(picture.image(scale: picture.renderScale(zoom: 1)))
+        #expect(image.width == Int((graphic.size.width * 2).rounded()))
+        #expect(image.height == Int((graphic.size.height * 2).rounded()))
+        #expect(picture.exportScale == 2)
+        let plate = try #require(picture.image(scale: picture.exportScale, plate: true))
+        #expect(plate.width == Int(((graphic.size.width + 32) * 2).rounded()))
+        #expect(plate.height == Int(((graphic.size.height + 32) * 2).rounded()))
     }
 }

@@ -27,9 +27,9 @@ struct DiagramPane: View {
     var body: some View {
         let diagram = MermaidDiagram(source: source)
         VStack(spacing: 0) {
-            switch diagram.drawing {
-            case .success(let drawing):
-                let picture = DiagramPicture(diagram: diagram, drawing: drawing, theme: theme, displayScale: displayScale)
+            switch DiagramContent.of(diagram) {
+            case .success(let content):
+                let picture = DiagramPicture(diagram: diagram, content: content, theme: theme, displayScale: displayScale)
                 header(picture)
                 Rule()
                 if let error {
@@ -83,8 +83,7 @@ struct DiagramPane: View {
     /// Annotate mode and waiting annotations' marks, over the diagram.
     private func annotationLayer(_ picture: DiagramPicture) -> AnyView? {
         guard let annotations else { return nil }
-        let metrics = MermaidPicture.metrics(for: Typography.shared.font(size: 12, mono: true), scale: displayScale)
-        return AnyView(DiagramAnnotationLayer(source: source, drawing: picture.drawing, metrics: metrics, size: picture.size,
+        return AnyView(DiagramAnnotationLayer(source: source, parts: picture.parts, size: picture.size,
                                               annotator: annotator, draft: annotations.draft)
             .environment(\.mica, theme))
     }
@@ -111,11 +110,28 @@ struct DiagramPane: View {
     }
 }
 
+/// What a pane or an exported image draws: Kit's cell layout traced as a
+/// scene, or a graphic laid out for the app (ADR 0092).
+enum DiagramContent: Equatable, Sendable {
+    case cells(KitMermaid.Canvas)
+    case graphic(MermaidGraphic, MermaidGraphic.Fonts)
+
+    /// What diagram draws, or why it isn't drawn.
+    @MainActor static func of(_ diagram: MermaidDiagram) -> Result<DiagramContent, KitMermaid.NotDrawn> {
+        if let state = diagram.state {
+            let fonts = MermaidGraphic.Fonts.app()
+            return state.flatMap { MermaidGraphicCache.shared.state($0, source: diagram.source, fonts: fonts) }
+                .map { .graphic($0, fonts) }
+        }
+        return diagram.drawing.map { .cells($0) }
+    }
+}
+
 /// A drawn diagram in a theme, and the images made from it.
 @MainActor
 struct DiagramPicture: Equatable {
     let diagram: MermaidDiagram
-    let drawing: KitMermaid.Canvas
+    let content: DiagramContent
     let theme: MicaTheme
     /// The screen's scale, which the scene's lines are snapped to.
     let displayScale: CGFloat
@@ -128,17 +144,37 @@ struct DiagramPicture: Equatable {
     static let maximumSide: CGFloat = 8192
     static let maximumPixels: CGFloat = 16_000_000
 
+    init(diagram: MermaidDiagram, content: DiagramContent, theme: MicaTheme, displayScale: CGFloat) {
+        self.diagram = diagram; self.content = content; self.theme = theme; self.displayScale = displayScale
+        switch content {
+        case .cells(let drawing):
+            size = MermaidSceneCache.shared.scene(for: diagram.source, drawing: drawing, metrics: Self.metrics(displayScale)).size
+        case .graphic(let graphic, _):
+            size = graphic.size
+        }
+    }
+
     init(diagram: MermaidDiagram, drawing: KitMermaid.Canvas, theme: MicaTheme, displayScale: CGFloat) {
-        self.diagram = diagram; self.drawing = drawing; self.theme = theme; self.displayScale = displayScale
-        let metrics = MermaidPicture.metrics(for: Typography.shared.font(size: 12, mono: true), scale: displayScale)
-        size = MermaidSceneCache.shared.scene(for: diagram.source, drawing: drawing, metrics: metrics).size
+        self.init(diagram: diagram, content: .cells(drawing), theme: theme, displayScale: displayScale)
+    }
+
+    private static func metrics(_ displayScale: CGFloat) -> MermaidScene.Metrics {
+        MermaidPicture.metrics(for: Typography.shared.font(size: 12, mono: true), scale: displayScale)
+    }
+
+    /// Where its parts are drawn, for Annotate mode.
+    var parts: MermaidPartMap {
+        switch content {
+        case .cells(let drawing): .cells(drawing, Self.metrics(displayScale))
+        case .graphic(let graphic, _): .graphic(graphic)
+        }
     }
 
     /// The header's description: the kind of diagram and its size.
     var description: String {
-        let kind = switch drawing.kind {
-        case .flowchart: "flowchart"
-        case .sequence: "sequence diagram"
+        let kind = switch content {
+        case .cells(let drawing): drawing.kind == .flowchart ? "flowchart" : "sequence diagram"
+        case .graphic: "state diagram"
         }
         return "\(kind) · \(Int(size.width.rounded())) × \(Int(size.height.rounded()))"
     }
@@ -149,8 +185,16 @@ struct DiagramPicture: Equatable {
     }
 
     /// Copies and saved images are drawn at twice their size, or the
-    /// screen's scale where that's more.
-    var exportScale: CGFloat { max(2, displayScale) }
+    /// screen's scale where that's more, and no more than the image limits
+    /// allow.
+    var exportScale: CGFloat {
+        let wanted = max(2, displayScale)
+        let size = plateSize
+        guard size.width > 0, size.height > 0 else { return wanted }
+        let limit = min(Self.maximumSide / max(size.width, size.height),
+                        (Self.maximumPixels / (size.width * size.height)).squareRoot())
+        return max(1, min(wanted, limit))
+    }
 
     /// The pixels per point to draw the pane's image at for a zoom: enough
     /// for the screen at that zoom, in whole steps so small zoom changes
@@ -166,7 +210,7 @@ struct DiagramPicture: Equatable {
     /// The diagram drawn at `scale` pixels per point; on a plate of the
     /// card's color, with a margin, when it leaves the app.
     func image(scale: CGFloat, plate: Bool = false) -> CGImage? {
-        let content = MermaidPicture(diagram: diagram, drawing: drawing)
+        let content = picture
             .padding(plate ? Self.plateMargin : 0)
             .background(plate ? theme.raised : .clear)
             .environment(\.mica, theme)
@@ -177,7 +221,18 @@ struct DiagramPicture: Equatable {
         return renderer.cgImage
     }
 
+    /// The diagram drawn at 100%.
+    @ViewBuilder private var picture: some View {
+        switch content {
+        case .cells(let drawing):
+            MermaidPicture(diagram: diagram, drawing: drawing)
+        case .graphic(let graphic, let fonts):
+            MermaidGraphicPicture(graphic: graphic, fonts: fonts, colors: MermaidPicture.colors(theme), dark: theme.dark)
+        }
+    }
+
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.diagram == rhs.diagram && lhs.theme == rhs.theme && lhs.displayScale == rhs.displayScale
+        lhs.diagram == rhs.diagram && lhs.content == rhs.content && lhs.theme == rhs.theme
+            && lhs.displayScale == rhs.displayScale
     }
 }

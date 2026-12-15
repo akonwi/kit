@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swift Mermaid revamp — visual targets</title>
+<style>
+  /* Kit's Mica neutrals (MicaTheme.swift fallbacks), as OKLCH. */
+  .dark  { --surface: oklch(0.14 0 263); --raised: oklch(0.17 0 263); --hover: oklch(0.20 0 263);
+           --border: oklch(0.30 0 263); --text: oklch(0.96 0 263); --muted: oklch(0.71 0 263);
+           --accent: oklch(0.70 0.21 263); --shadow: rgba(0,0,0,.35); }
+  .light { --surface: oklch(1 0 263); --raised: oklch(0.973 0 263); --hover: oklch(0.952 0 263);
+           --border: oklch(0.89 0 263); --text: oklch(0.18 0 263); --muted: oklch(0.44 0 263);
+           --accent: oklch(0.55 0.21 263); --shadow: rgba(0,0,0,.07); }
+  .theme {
+    /* Diagram inks, derived the way MermaidPicture.color(_:) derives them. */
+    --line: color-mix(in oklch, var(--muted) 80%, var(--border));
+    --node-fill: var(--hover);
+    --node-stroke: color-mix(in oklch, var(--border) 65%, var(--muted));
+    --plate: var(--raised);
+    --note-fill: color-mix(in oklch, var(--raised) 92%, var(--accent));
+    --note-stroke: color-mix(in oklch, var(--border) 65%, var(--accent));
+    --tag-fill: color-mix(in oklch, var(--raised) 86%, var(--accent));
+  }
+  .light .theme, .light.theme { --node-fill: var(--surface); }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+         background: oklch(0.12 0 263); color: oklch(0.9 0 263); }
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 40px 0 6px; }
+  p.lede, p.note { color: oklch(0.72 0 263); max-width: 900px; margin: 4px 0 14px; }
+  .row { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  .pane { flex: 1 1 560px; min-width: 320px; padding: 20px; border-radius: 12px; background: var(--surface); color: var(--text); }
+  .pane > .cap { font-size: 11px; color: var(--muted); margin-bottom: 8px; letter-spacing: .02em; }
+  /* The fence card, as FenceCard draws it. */
+  .card { background: var(--raised); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .card header { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px 0 14px;
+                 font: 600 10.5px/1 ui-monospace, "SF Mono", monospace; letter-spacing: .06em; color: var(--muted);
+                 border-bottom: 1px solid var(--border); }
+  .card header .sp { flex: 1; }
+  .card header .btn { font: 500 11px/1 -apple-system, system-ui; letter-spacing: 0; padding: 4px 7px; border-radius: 6px; }
+  .card header .btn.on { background: color-mix(in oklch, var(--accent) 18%, transparent); color: var(--accent); }
+  .card .body { padding: 14px; overflow-x: auto; }
+  .card svg { display: block; margin: 0 auto; }
+  pre.code { margin: 0; padding: 12px 14px; font: 12px/1.5 ui-monospace, "SF Mono", monospace; color: var(--text);
+             background: var(--raised); border: 1px solid var(--border); border-radius: 10px; white-space: pre; overflow-x: auto; }
+  .reason { font-size: 12px; font-style: italic; color: var(--muted); margin-top: 6px; }
+  /* SVG inks */
+  .n  { fill: var(--node-fill); stroke: var(--node-stroke); stroke-width: 1; filter: drop-shadow(0 1px 1.5px var(--shadow)); }
+  .e  { fill: none; stroke: var(--line); stroke-width: 1.25; stroke-linejoin: round; stroke-linecap: round; }
+  .e.dash { stroke-dasharray: 4 3; }
+  .e.thick { stroke-width: 2.25; }
+  .life { fill: none; stroke: color-mix(in oklch, var(--border) 75%, var(--muted)); stroke-width: 1; }
+  .head { fill: var(--line); }
+  .t  { fill: var(--text); font: 13px -apple-system, system-ui; dominant-baseline: central; text-anchor: middle; }
+  .tn { fill: var(--text); font: 600 13px -apple-system, system-ui; dominant-baseline: central; text-anchor: middle; }
+  .tl { fill: var(--muted); font: 11.5px -apple-system, system-ui; dominant-baseline: central; text-anchor: middle; }
+  .plate { fill: var(--plate); }
+  .dot { fill: var(--text); }
+  .ring { fill: none; stroke: var(--text); stroke-width: 1.5; }
+  .note { fill: var(--note-fill); stroke: var(--note-stroke); }
+  .block { fill: none; stroke: color-mix(in oklch, var(--border) 85%, var(--muted)); stroke-width: 1; }
+  .tag { fill: var(--tag-fill); }
+  .tagt { fill: var(--accent); font: 700 9.5px -apple-system, system-ui; letter-spacing: .4px; dominant-baseline: central; text-anchor: middle; }
+  .hov { fill: none; stroke: var(--accent); stroke-width: 5; stroke-opacity: .28; stroke-linecap: round; stroke-linejoin: round; }
+  .pick { fill: color-mix(in oklch, var(--accent) 12%, transparent); stroke: var(--accent); stroke-width: 1.5; }
+  .mark { fill: var(--accent); }
+  .markt { fill: var(--raised); font: 700 10px -apple-system, system-ui; dominant-baseline: central; text-anchor: middle; }
+  .shared { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; }
+  .callout { fill: var(--muted); font: 11px -apple-system, system-ui; }
+  .editor { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface);
+            font-size: 12px; color: var(--muted); }
+  .editor b { color: var(--text); font-weight: 600; }
+  .phone { width: 360px; flex: 0 0 360px; padding: 14px 12px; border-radius: 28px; }
+  .grid-cells { font: 12px/1.15 ui-monospace, "SF Mono", monospace; white-space: pre; color: var(--muted); }
+  ul.criteria { margin: 6px 0 0 18px; padding: 0; color: oklch(0.8 0 263); max-width: 1000px; }
+  ul.criteria li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Swift Mermaid revamp — visual targets</h1>
+<p class="lede">Hand-drawn targets for the Apple clients' graphical layout, in Kit's Mica neutrals, dark and light. Pele is the reference for <em>feel</em> (quiet strokes, rounded states, curved bends, label plates, wrapped text), not a spec. The layouts below are proposals to accept or change before any code; they aren't produced by any renderer.</p>
+
+<!-- ===================================================================== -->
+<h2>1 · The screenshot's case: <code>stateDiagram-v2</code></h2>
+<p class="note">Today every Apple client shows the source and “Diagram not drawn: `stateDiagram-v2` diagrams aren't drawn yet”. Target: start dot, end bullseye, rounded states, a branch out of <i>Validating</i>, a merge into <i>Done</i> with one arrowhead per incoming edge, and the long transition label wrapped onto a plate beside its loop instead of cut to 40 cells.</p>
+
+<template id="state">
+<svg width="600" height="540" viewBox="0 0 600 540" role="img" aria-label="State diagram">
+  <defs>
+    <marker id="ah-SUFFIX" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0,1 L9,5 L0,9 z"/>
+    </marker>
+  </defs>
+  <!-- start -->
+  <circle class="dot" cx="360" cy="24" r="7"/>
+  <path class="e" d="M360,31 V64" marker-end="url(#ah-SUFFIX)"/>
+  <!-- Idle -> Validating -->
+  <path class="e" d="M360,102 V148" marker-end="url(#ah-SUFFIX)"/>
+  <rect class="plate" x="336" y="116" width="48" height="18" rx="4"/><text class="tl" x="360" y="125">submit</text>
+  <!-- branch out of Validating -->
+  <path class="e" d="M340,186 V198 Q340,206 332,206 H288 Q280,206 280,214 V238" marker-end="url(#ah-SUFFIX)"/>
+  <path class="e" d="M380,186 V198 Q380,206 388,206 H472 Q480,206 480,214 V238" marker-end="url(#ah-SUFFIX)"/>
+  <rect class="plate" x="246" y="214" width="68" height="18" rx="4"/><text class="tl" x="280" y="223">checks pass</text>
+  <rect class="plate" x="450" y="214" width="60" height="18" rx="4"/><text class="tl" x="480" y="223">checks fail</text>
+  <!-- Queued -> Running -->
+  <path class="e" d="M280,276 V328" marker-end="url(#ah-SUFFIX)"/>
+  <rect class="plate" x="230" y="293" width="100" height="18" rx="4"/><text class="tl" x="280" y="302">worker picks it up</text>
+  <!-- Running -> Failed, Running -> Done; Rejected -> Done merges at Done -->
+  <path class="e" d="M260,366 V384 Q260,392 252,392 H208 Q200,392 200,400 V438" marker-end="url(#ah-SUFFIX)"/>
+  <rect class="plate" x="182" y="406" width="36" height="18" rx="4"/><text class="tl" x="200" y="415">error</text>
+  <path class="e" d="M300,366 V384 Q300,392 308,392 H380 Q388,392 388,400 V438" marker-end="url(#ah-SUFFIX)"/>
+  <rect class="plate" x="360" y="406" width="56" height="18" rx="4"/><text class="tl" x="388" y="415">finished</text>
+  <path class="e" d="M480,276 V384 Q480,392 472,392 H420 Q412,392 412,400 V438" marker-end="url(#ah-SUFFIX)"/>
+  <!-- retry loop: leaves Failed's side, climbs left, enters Queued's side -->
+  <path class="e" d="M160,458 H118 Q110,458 110,450 V266 Q110,258 118,258 H232" marker-end="url(#ah-SUFFIX)"/>
+  <rect class="plate" x="22" y="330" width="176" height="36" rx="5"/>
+  <text class="tl" x="110" y="341">retry after a backoff, at most</text>
+  <text class="tl" x="110" y="356">three attempts per request</text>
+  <!-- Done -> end -->
+  <path class="e" d="M400,476 V498" marker-end="url(#ah-SUFFIX)"/>
+  <circle class="ring" cx="400" cy="512" r="9"/><circle class="dot" cx="400" cy="512" r="5"/>
+  <!-- states -->
+  <rect class="n" x="318" y="66"  width="84"  height="36" rx="10"/><text class="t" x="360" y="84">Idle</text>
+  <rect class="n" x="304" y="150" width="112" height="36" rx="10"/><text class="t" x="360" y="168">Validating</text>
+  <rect class="n" x="234" y="240" width="92"  height="36" rx="10"/><text class="t" x="280" y="258">Queued</text>
+  <rect class="n" x="430" y="240" width="100" height="36" rx="10"/><text class="t" x="480" y="258">Rejected</text>
+  <rect class="n" x="230" y="330" width="100" height="36" rx="10"/><text class="t" x="280" y="348">Running</text>
+  <rect class="n" x="160" y="440" width="80"  height="36" rx="10"/><text class="t" x="200" y="458">Failed</text>
+  <rect class="n" x="360" y="440" width="80"  height="36" rx="10"/><text class="t" x="400" y="458">Done</text>
+</svg>
+</template>
+
+<div class="row">
+  <div class="pane dark theme"><div class="cap">TODAY · Mac and iPhone (dark)</div>
+<pre class="code">stateDiagram-v2
+    [*] --> Idle
+    Idle --> Validating: submit
+    Validating --> Queued: checks pass
+    Validating --> Rejected: checks fail
+    Queued --> Running: worker picks it up
+    Running --> Done: finished
+    Running --> Failed: error
+    Failed --> Queued: retry after a backoff, at most three attempts per request
+    Rejected --> Done
+    Done --> [*]</pre>
+    <div class="reason">Diagram not drawn: `stateDiagram-v2` diagrams aren't drawn yet</div>
+  </div>
+  <div class="pane dark theme"><div class="cap">TARGET · transcript card, Mac (dark)</div>
+    <div class="card"><header>MERMAID<span class="sp"></span><span class="btn">Annotate</span><span class="btn">⤢</span><span class="btn">⧉</span></header>
+      <div class="body" data-fill="state" data-suffix="d1"></div></div>
+  </div>
+</div>
+<div class="row" style="margin-top:20px">
+  <div class="pane light theme"><div class="cap">TARGET · transcript card, Mac (light)</div>
+    <div class="card"><header>MERMAID<span class="sp"></span><span class="btn">Annotate</span><span class="btn">⤢</span><span class="btn">⧉</span></header>
+      <div class="body" data-fill="state" data-suffix="l1"></div></div>
+  </div>
+  <div class="pane dark theme"><div class="cap">TARGET · Annotate on: pointer over “checks fail”, <i>Validating</i> picked, <i>Queued</i> has a waiting comment (1)</div>
+    <div class="card"><header>MERMAID<span class="sp"></span><span class="btn on">Annotate</span><span class="btn">⤢</span><span class="btn">⧉</span></header>
+      <div class="body" data-fill="state" data-suffix="d2" data-annotate="1"></div>
+      <div style="padding:0 14px 14px"><div class="editor"><b>Validating</b> · state, 1 in (submit), 2 out (checks pass → Queued, checks fail → Rejected)<br>Comment…</div></div></div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<h2>2 · Flowcharts: today's grid traced as strokes vs a graphical layout</h2>
+<p class="note">Fixture <code>flowchart-crossing-branches-and-merges-read-as-a-grid</code> (<code>A --> C &amp; D</code>, <code>B --> C &amp; D</code>). Today the Apple scene traces the terminal's cells, so four edges become two shared horizontal tracks. Target: each edge reads as its own curve; no track suggests an edge that doesn't exist.</p>
+<div class="row">
+  <div class="pane dark theme"><div class="cap">TODAY · the layout the Apple scene traces (reference cells)</div>
+<div class="grid-cells">┌───┐   ┌───┐
+│ A │   │ B │
+└─┬─┘   └─┬─┘
+  ├───────┤
+  ├───────┤
+  ▼       ▼
+┌───┐   ┌───┐
+│ C │   │ D │
+└───┘   └───┘</div>
+  </div>
+  <div class="pane dark theme"><div class="cap">TARGET</div>
+    <div class="card"><header>MERMAID<span class="sp"></span><span class="btn">⤢</span><span class="btn">⧉</span></header><div class="body">
+    <svg width="300" height="170" viewBox="0 0 300 170">
+      <defs><marker id="ah-f1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker></defs>
+      <path class="e" d="M80,48 V118" marker-end="url(#ah-f1)"/>
+      <path class="e" d="M220,48 V118" marker-end="url(#ah-f1)"/>
+      <path class="e" d="M92,48 C92,84 208,84 208,118" marker-end="url(#ah-f1)"/>
+      <path class="e" d="M208,48 C208,84 92,84 92,118" marker-end="url(#ah-f1)"/>
+      <rect class="n" x="50" y="12" width="60" height="36" rx="6"/><text class="t" x="80" y="30">A</text>
+      <rect class="n" x="190" y="12" width="60" height="36" rx="6"/><text class="t" x="220" y="30">B</text>
+      <rect class="n" x="50" y="120" width="60" height="36" rx="6"/><text class="t" x="80" y="138">C</text>
+      <rect class="n" x="190" y="120" width="60" height="36" rx="6"/><text class="t" x="220" y="138">D</text>
+    </svg></div></div>
+  </div>
+  <div class="pane light theme"><div class="cap">TARGET · decision, labels, database, dotted and thick links (light)</div>
+    <div class="card"><header>MERMAID<span class="sp"></span><span class="btn">⤢</span><span class="btn">⧉</span></header><div class="body">
+    <svg width="420" height="330" viewBox="0 0 420 330">
+      <defs><marker id="ah-f2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker></defs>
+      <path class="e" d="M210,46 V78" marker-end="url(#ah-f2)"/>
+      <path class="e" d="M184,116 C150,134 110,140 110,170 V196" marker-end="url(#ah-f2)"/>
+      <path class="e" d="M236,116 C270,134 310,140 310,170 V196" marker-end="url(#ah-f2)"/>
+      <rect class="plate" x="94" y="154" width="32" height="18" rx="4"/><text class="tl" x="110" y="163">Yes</text>
+      <rect class="plate" x="296" y="154" width="28" height="18" rx="4"/><text class="tl" x="310" y="163">No</text>
+      <path class="e thick" d="M110,234 V266 Q110,276 120,276 H182" marker-end="url(#ah-f2)"/>
+      <path class="e dash" d="M310,234 V266 Q310,276 300,276 H240" marker-end="url(#ah-f2)"/>
+      <rect class="n" x="150" y="10" width="120" height="36" rx="18"/><text class="t" x="210" y="28">Request</text>
+      <path class="n" d="M210,80 L262,104 L210,128 L158,104 Z"/><text class="t" x="210" y="104">Cached?</text>
+      <rect class="n" x="60" y="198" width="100" height="36" rx="6"/><text class="t" x="110" y="216">Serve</text>
+      <rect class="n" x="260" y="198" width="100" height="36" rx="6"/><text class="t" x="310" y="216">Fetch</text>
+      <path class="n" d="M184,262 v28 a26,7 0 0 0 52,0 v-28 a26,7 0 0 0 -52,0 a26,7 0 0 0 52,0"/><text class="t" x="210" y="286">Log</text>
+    </svg></div></div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<h2>3 · Sequence diagrams keep their structure, lose the grid</h2>
+<p class="note">Kit already draws participants, lifelines, notes and blocks as shapes; the target keeps those and changes spacing to proportional text (messages are as wide as their text, not a cell count), wraps long messages, and keeps names once at the top.</p>
+<div class="row">
+  <div class="pane dark theme"><div class="cap">TARGET · Mac card</div>
+    <div class="card"><header>MERMAID<span class="sp"></span><span class="btn">⤢</span><span class="btn">⧉</span></header><div class="body">
+    <svg width="470" height="300" viewBox="0 0 470 300">
+      <defs><marker id="ah-s1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker></defs>
+      <path class="life" d="M70,46 V290"/><path class="life" d="M240,46 V290"/><path class="life" d="M400,46 V290"/>
+      <rect class="n" x="24" y="10" width="92" height="36" rx="18"/><text class="tn" x="70" y="28">User</text>
+      <rect class="n" x="196" y="10" width="88" height="36" rx="8"/><text class="tn" x="240" y="28">Kit</text>
+      <rect class="n" x="350" y="10" width="100" height="36" rx="8"/><text class="tn" x="400" y="28">Provider</text>
+      <text class="t" x="155" y="72">ask</text>
+      <path class="e" d="M70,86 H238" marker-end="url(#ah-s1)"/>
+      <rect class="block" x="150" y="104" width="300" height="104" rx="6"/>
+      <rect class="tag" x="160" y="97" width="40" height="15" rx="4"/><text class="tagt" x="180" y="104.5">LOOP</text>
+      <rect class="plate" x="204" y="97" width="104" height="15"/><text class="tl" x="256" y="104.5">until the turn ends</text>
+      <text class="t" x="320" y="132">stream request</text>
+      <path class="e" d="M240,146 H398" marker-end="url(#ah-s1)"/>
+      <text class="t" x="320" y="168">tokens and tool calls</text>
+      <path class="e dash" d="M400,182 H242" marker-end="url(#ah-s1)"/>
+      <rect class="note" x="262" y="222" width="176" height="28" rx="5"/><text class="t" x="350" y="236" style="font-size:12px">Usage is recorded here</text>
+      <text class="t" x="155" y="262">answer</text>
+      <path class="e dash" d="M240,276 H72" marker-end="url(#ah-s1)"/>
+    </svg></div></div>
+  </div>
+  <div class="pane phone light theme"><div class="cap">TARGET · iPhone card (light): laid out again to fit the column, text kept full size, no sideways scroll; ⤢ opens it in its own direction with pinch/zoom. (This sketch is the Mac drawing scaled down; the app re-lays it out instead.)</div>
+    <div class="card"><header>mermaid<span class="sp"></span><span class="btn">⤢</span><span class="btn">⧉</span></header><div class="body" style="padding:10px">
+      <div data-fill="state" data-suffix="l3" data-scale="0.52"></div></div></div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<h2>4 · What doesn't change</h2>
+<div class="row">
+  <div class="pane dark theme"><div class="cap">Unsupported or malformed: source plus the reason (unchanged)</div>
+<pre class="code">gantt
+    title Release
+    section Build
+    Compile :a1, 2026-01-01, 3d</pre>
+    <div class="reason">Diagram not drawn: `gantt` diagrams aren't drawn yet</div>
+  </div>
+  <div class="pane dark theme"><div class="cap">Streaming (fence not closed): source, no reason, no layout work (unchanged)</div>
+<pre class="code">stateDiagram-v2
+    [*] --> Idle
+    Idle --> Validating: sub</pre>
+  </div>
+</div>
+
+<h2>Visual acceptance, per example</h2>
+<ul class="criteria">
+  <li>No text is cut: long labels wrap at a width cap (≈ 28 em for edges, 20 em for nodes) and the shape or plate grows; nothing is ellipsized below the parser's own limit.</li>
+  <li>No two edges share a drawn segment unless they share an endpoint and stroke; a merge shows one arrowhead per edge (or one shared head only when all merging edges have the same stroke and head, as ADR 0046's port rule).</li>
+  <li>Labels sit on a plate in the card colour, never over a node, another label, or an arrowhead; a label belongs visibly to one edge.</li>
+  <li>Bends are rounded (radius ≈ 8 pt); lines are 1.25 pt at 100%, heavy 2.25 pt, dotted 4/3; strokes are quieter than text in both themes.</li>
+  <li>Start is a filled dot, end a bullseye; a state is a rounded rect (r = 10); flowchart shapes keep Kit's set (box, round, stadium, circle, database, decision).</li>
+  <li>The same source looks the same on Mac and iPhone at the same text size; only the container differs.</li>
+  <li>Dark and light both read at a glance; nodes lift by a soft shadow, as today.</li>
+</ul>
+</main>
+<script>
+  const tpl = document.getElementById('state').innerHTML;
+  for (const el of document.querySelectorAll('[data-fill="state"]')) {
+    const sfx = el.dataset.suffix;
+    let html = tpl.replaceAll('SUFFIX', sfx);
+    if (el.dataset.scale) html = html.replace('width="600" height="540"', `width="${600*el.dataset.scale}" height="${540*el.dataset.scale}"`);
+    el.innerHTML = html;
+    if (el.dataset.annotate) {
+      const svg = el.querySelector('svg');
+      const ns = 'http://www.w3.org/2000/svg';
+      const add = (tag, attrs, before) => { const n = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+        before ? svg.insertBefore(n, before) : svg.appendChild(n); return n; };
+      // hovered edge: halo along its path, under the drawing
+      const first = svg.querySelector('path.e');
+      add('path', { class: 'hov', d: 'M380,186 V198 Q380,206 388,206 H472 Q480,206 480,214 V238' }, first);
+      add('rect', { class: 'hov', x: 450, y: 214, width: 60, height: 18, rx: 4 }, first);
+      // picked node
+      add('rect', { class: 'pick', x: 300, y: 146, width: 120, height: 44, rx: 13 });
+      // waiting comment mark on Queued
+      add('circle', { class: 'mark', cx: 326, cy: 240, r: 8 });
+      add('text', { class: 'markt', x: 326, y: 240 }).textContent = '1';
+      // merge segment explanation
+      add('text', { class: 'callout', x: 488, y: 312 }).textContent = 'merge: each';
+      add('text', { class: 'callout', x: 488, y: 326 }).textContent = 'edge is its';
+      add('text', { class: 'callout', x: 488, y: 340 }).textContent = 'own target';
+    }
+  }
+</script>
+</body>
+</html>

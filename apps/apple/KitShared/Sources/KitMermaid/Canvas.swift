@@ -83,6 +83,10 @@ public struct Figure: Equatable, Sendable {
 /// its subgraph by.
 public enum Target: String, Equatable, Hashable, Sendable, CaseIterable {
     case node, subgraph, edge, participant, message, note, block, heading
+    /// A state diagram's state, `[*]` included, and its transitions, numbered
+    /// in the order the parser meets them (ADR 0092). The terminal doesn't
+    /// draw state diagrams yet, so no cell drawing records them.
+    case state, transition
 }
 
 /// The cells, first and last inclusive, where a target was drawn. A line

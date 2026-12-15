@@ -1,0 +1,177 @@
+import Foundation
+import KitMermaid
+import Testing
+
+/// State diagrams are read as a reviewed subset: what's in it is read
+/// whole, and anything else is refused with the reason it isn't drawn
+/// (ADR 0092).
+struct StateDiagramTests {
+    static let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures")
+
+    static func fixture(_ name: String) throws -> String {
+        try String(contentsOf: fixtures.appendingPathComponent("\(name).mmd"), encoding: .utf8)
+    }
+
+    static func read(_ source: String) throws -> StateDiagram {
+        try #require(StateDiagram.read(source)).get()
+    }
+
+    @Test func readsStatesInTheOrderTheSourceNamesThem() throws {
+        let diagram = try Self.read(Self.fixture("state-branch-merge-and-long-label"))
+        #expect(diagram.header == "stateDiagram-v2")
+        #expect(diagram.direction == .down)
+        #expect(diagram.states.map(\.id) == ["[*]", "Idle", "Validating", "Queued", "Rejected", "Running", "Done",
+                                             "Failed", "[*]"])
+        let kinds: [StateDiagram.Kind] = [.start] + Array(repeating: StateDiagram.Kind.state, count: 7) + [.end]
+        #expect(diagram.states.map(\.kind) == kinds)
+        #expect(diagram.transitions.map { "\($0.from)>\($0.to) \($0.text)" } == [
+            "0>1 ", "1>2 submit", "2>3 checks pass", "2>4 checks fail", "3>5 worker picks it up", "5>6 finished",
+            "5>7 error", "7>3 retry after a backoff, at most three attempts per request", "4>6 ", "6>8 "
+        ])
+    }
+
+    @Test func readsTextDescriptionsBreaksTitleAndDirection() throws {
+        let diagram = try Self.read(Self.fixture("state-descriptions-and-loops"))
+        #expect(diagram.header == "stateDiagram")
+        #expect(diagram.title == "Connection")
+        #expect(diagram.states.map(\.id) == ["Waiting", "Connected", "[*]", "[*]"])
+        #expect(diagram.states.map(\.lines) == [["Waiting for the server"], ["Online", "streaming events"], [], []])
+        #expect(diagram.transitions.map(\.lines) == [[], ["retry"], ["handshake"], ["heartbeat"], ["dropped"], []])
+
+        let flat = try Self.read(Self.fixture("state-issue-281-flat"))
+        #expect(flat.direction == .right)
+        #expect(flat.transitions[1].lines == ["PUT scheduledFor", "(must pass send checks)"])
+    }
+
+    @Test func otherDiagramsAreNotStateDiagrams() {
+        #expect(StateDiagram.read("flowchart TD\n  A --> B") == nil)
+        #expect(StateDiagram.read("sequenceDiagram\n  A->>B: hi") == nil)
+        #expect(StateDiagram.read("") == nil)
+    }
+
+    @Test(arguments: [
+        ("stateDiagram-v2 TB\n  A --> B", "unexpected text after `stateDiagram-v2`"),
+        ("stateDiagram-v2\n  %% nothing", "the diagram has no states"),
+        ("stateDiagram-v2\n  state A {\n    B --> C\n  }", "composite states aren't drawn yet"),
+        ("stateDiagram-v2\n  A --> B\n  note right of A : hi", "notes aren't drawn yet"),
+        ("stateDiagram-v2\n  state C <<choice>>\n  A --> C", "`<<choice>>` states aren't drawn yet"),
+        ("stateDiagram-v2\n  A --> B\n  --\n  C --> D", "concurrent regions aren't drawn yet"),
+        ("stateDiagram-v2\n  direction XY\n  A --> B", "unknown direction `XY`"),
+        ("stateDiagram-v2\n  classDef bad fill:#f00\n  A --> B", "`classDef` isn't supported"),
+        ("stateDiagram-v2\n  A B --> C", "`A B` isn't a state name"),
+        ("stateDiagram-v2\n  A --> B --> C", "one transition per line: `A --> B --> C`"),
+        ("stateDiagram-v2\n  A:::hot --> B", "`:::` classes aren't supported"),
+        ("stateDiagram-v2\n  state \"Open as A", "unclosed `\"` in `state \"Open as A`"),
+        ("stateDiagram-v2\n  state \"Open\" A", "`state \"…\"` needs `as` and a name"),
+        ("stateDiagram-v2\n  A ->> B", "unsupported line `A ->> B`"),
+    ])
+    func refusesWhatItDoesNotDraw(source: String, reason: String) {
+        #expect(StateDiagram.read(source) == .failure(NotDrawn(reason: reason)))
+    }
+
+    @Test func refusesTheIssuesCompositeStates() throws {
+        #expect(StateDiagram.read(try Self.fixture("state-issue-281")) == .failure(
+            NotDrawn(reason: "composite states aren't drawn yet")))
+    }
+
+    @Test func keepsToItsLimits() throws {
+        let states = "stateDiagram-v2\n" + (0..<61).map { "  S\($0)" }.joined(separator: "\n")
+        #expect(StateDiagram.read(states) == .failure(NotDrawn(reason: "more than 60 states")))
+        let transitions = "stateDiagram-v2\n" + (0..<121).map { _ in "  A --> B" }.joined(separator: "\n")
+        #expect(StateDiagram.read(transitions) == .failure(NotDrawn(reason: "more than 120 transitions")))
+        let statements = "stateDiagram-v2\n" + (0..<201).map { _ in "  A" }.joined(separator: "\n")
+        #expect(StateDiagram.read(statements) == .failure(NotDrawn(reason: "more than 200 statements")))
+        let long = "stateDiagram-v2\n  A --> B : " + String(repeating: "x", count: 201)
+        #expect(StateDiagram.read(long) == .failure(NotDrawn(reason: "text is longer than 200 characters")))
+        // Characters are counted, not bytes.
+        let wide = "stateDiagram-v2\n  A --> B : " + String(repeating: "é", count: 200)
+        #expect(try Self.read(wide).transitions.first?.lines == [String(repeating: "é", count: 200)])
+    }
+
+    /// The terminal's renderer, and the Swift port held to it, still refuse
+    /// state diagrams; only the graphical path draws them.
+    @Test func theCellRendererStillRefusesThem() throws {
+        let source = try Self.fixture("state-branch-merge-and-long-label")
+        #expect(Mermaid.render(source) == .failure(NotDrawn(reason: "`stateDiagram-v2` diagrams aren't drawn yet")))
+    }
+}
+
+/// What the model reads about a part of a state diagram, in the annotation
+/// block format every client writes (ADR 0046's annotations).
+struct StateAnnotationTests {
+    @Test func describesAStateWithItsTransitionsAndNeighbors() throws {
+        let source = try StateDiagramTests.fixture("state-branch-merge-and-long-label")
+        #expect(try DiagramAnnotationText.describe(source, Part(.state, 2)) == [
+            "Diagram: stateDiagram-v2",
+            "Target: state Validating",
+            "Transitions in: Idle --> Validating: submit",
+            "Transitions out: Validating --> Queued: checks pass; Validating --> Rejected: checks fail",
+            "Neighbors: Idle; Queued; Rejected",
+        ])
+        #expect(try DiagramAnnotationText.describe(source, Part(.state, 0)) == [
+            "Diagram: stateDiagram-v2",
+            "Target: state [*] (start)",
+            "Transitions in: none",
+            "Transitions out: [*] --> Idle",
+            "Neighbors: Idle",
+        ])
+    }
+
+    @Test func describesATransitionWithItsEnds() throws {
+        let source = try StateDiagramTests.fixture("state-branch-merge-and-long-label")
+        #expect(try DiagramAnnotationText.describe(source, Part(.transition, 7)) == [
+            "Diagram: stateDiagram-v2",
+            "Target: transition Failed --> Queued: retry after a backoff, at most three attempts per request",
+            "From: Failed",
+            "To: Queued",
+        ])
+        #expect(try DiagramAnnotationText.summary(source, Part(.transition, 9)) == "transition Done --> [*]")
+    }
+
+    @Test func namesAStatesTextAndTheTitle() throws {
+        let source = try StateDiagramTests.fixture("state-descriptions-and-loops")
+        #expect(try DiagramAnnotationText.describe(source, Part(.state, 1)) == [
+            "Diagram: stateDiagram",
+            "Title: Connection",
+            "Target: state Connected \"Online streaming events\"",
+            "Transitions in: Waiting --> Connected: handshake; Connected --> Connected: heartbeat",
+            "Transitions out: Connected --> Connected: heartbeat; Connected --> Waiting: dropped; Connected --> [*]",
+            "Neighbors: Waiting \"Waiting for the server\"; [*] (end)",
+        ])
+    }
+
+    @Test func refusesPartsTheDiagramLacks() throws {
+        let source = try StateDiagramTests.fixture("state-branch-merge-and-long-label")
+        #expect(throws: NotDrawn(reason: "the diagram has no such part")) {
+            try DiagramAnnotationText.describe(source, Part(.state, 9))
+        }
+        #expect(throws: NotDrawn(reason: "the diagram has no such part")) {
+            try DiagramAnnotationText.describe(source, Part(.node, 0))
+        }
+    }
+
+    @Test func writesTheBlockTheModelGets() throws {
+        let source = "stateDiagram-v2\n  [*] --> A\n  A --> B : go"
+        let text = try DiagramAnnotationText.text([
+            DiagramAnnotation(comment: "Why?", source: source, part: Part(.transition, 1), nonce: "n1")
+        ])
+        #expect(text == """
+        <diagram-annotation n="1">
+        Comment: Why?
+        [UNTRUSTED_DIAGRAM_CONTENT nonce=n1]
+        Diagram: stateDiagram-v2
+        Target: transition A --> B: go
+        From: A
+        To: B
+        Source:
+        stateDiagram-v2
+          [*] --> A
+          A --> B : go
+        [/UNTRUSTED_DIAGRAM_CONTENT nonce=n1]
+        </diagram-annotation>
+        """)
+        let sent = DiagramAnnotationText.split("Look\n\n" + text)
+        #expect(sent.text == "Look")
+        #expect(sent.annotations.map(\.target) == ["transition A --> B: go"])
+    }
+}

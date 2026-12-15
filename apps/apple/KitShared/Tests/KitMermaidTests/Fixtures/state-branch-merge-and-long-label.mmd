@@ -1,0 +1,11 @@
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Validating: submit
+    Validating --> Queued: checks pass
+    Validating --> Rejected: checks fail
+    Queued --> Running: worker picks it up
+    Running --> Done: finished
+    Running --> Failed: error
+    Failed --> Queued: retry after a backoff, at most three attempts per request
+    Rejected --> Done
+    Done --> [*]

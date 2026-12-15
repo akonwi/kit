@@ -288,6 +288,69 @@ public enum DiagramAnnotationText {
         return lines
     }
 
+    // MARK: State diagrams
+
+    /// A state as the model reads it: its id with its text, or `[*]` with
+    /// which end of the diagram it is.
+    private static func stateName(_ diagram: StateDiagram, _ index: Int) -> String {
+        let state = diagram.states[index]
+        switch state.kind {
+        case .start: return "[*] (start)"
+        case .end: return "[*] (end)"
+        case .state: return named(state.id, state.text)
+        }
+    }
+
+    /// A transition as the source writes it, on one line.
+    private static func transitionText(_ diagram: StateDiagram, _ transition: StateDiagram.Transition) -> String {
+        let link = "\(diagram.states[transition.from].id) --> \(diagram.states[transition.to].id)"
+        return transition.lines.isEmpty ? link : "\(link): \(transition.text)"
+    }
+
+    private static func inStates(_ diagram: StateDiagram, _ part: Part) -> Bool {
+        let index = part.index
+        guard index >= 0 else { return false }
+        switch part.target {
+        case .state: return index < diagram.states.count
+        case .transition: return index < diagram.transitions.count
+        default: return false
+        }
+    }
+
+    /// The lines describing a state diagram's part.
+    private static func stateLines(_ diagram: StateDiagram, _ part: Part) -> [String] {
+        let index = part.index
+        var lines: [String] = []
+        switch part.target {
+        case .state:
+            lines.append("Target: state \(stateName(diagram, index))")
+            let into = diagram.transitions.filter { $0.to == index }.map { transitionText(diagram, $0) }
+            let out = diagram.transitions.filter { $0.from == index }.map { transitionText(diagram, $0) }
+            var neighbors: [String] = []
+            var seen: [Int] = []
+            for transition in diagram.transitions
+            where transition.to == index && transition.from != index && !seen.contains(transition.from) {
+                seen.append(transition.from)
+                neighbors.append(stateName(diagram, transition.from))
+            }
+            for transition in diagram.transitions
+            where transition.from == index && transition.to != index && !seen.contains(transition.to) {
+                seen.append(transition.to)
+                neighbors.append(stateName(diagram, transition.to))
+            }
+            lines.append("Transitions in: \(listed(into))")
+            lines.append("Transitions out: \(listed(out))")
+            lines.append("Neighbors: \(listed(neighbors))")
+        case .transition:
+            let transition = diagram.transitions[index]
+            lines.append("Target: transition \(transitionText(diagram, transition))")
+            lines.append("From: \(stateName(diagram, transition.from))")
+            lines.append("To: \(stateName(diagram, transition.to))")
+        default: break
+        }
+        return lines
+    }
+
     /// What Kit reads from source's diagram about a part: its type, title,
     /// and the part with what it connects to.
     public static func describe(_ source: String, _ part: Part) throws -> [String] {
@@ -298,7 +361,12 @@ public enum DiagramAnnotationText {
         if parts.failure != "" { throw NotDrawn(parts.failure) }
         var lines = ["Diagram: \(parts.header)"]
         let known: Bool
-        if Mermaid.firstWord(parts.header) == "sequenceDiagram" {
+        if StateDiagram.names(parts.header) {
+            let diagram = try StateDiagram.parse(header: parts.header, lines: parts.body, title: parts.title)
+            known = inStates(diagram, part)
+            if diagram.title != "" { lines.append("Title: \(diagram.title)") }
+            if known { lines += stateLines(diagram, part) }
+        } else if Mermaid.firstWord(parts.header) == "sequenceDiagram" {
             let diagram = try Sequence.parse(parts.body, title: parts.title)
             known = inSequence(diagram, part)
             if diagram.title != "" { lines.append("Title: \(diagram.title)") }

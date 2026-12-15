@@ -40,6 +40,8 @@ let package = Package(
         .target(name: "KitMermaid"),
         // A Mermaid layout as shapes, strokes and text to draw: the geometry
         // both apps draw from. Each app supplies its own fonts and colors.
+        // It traces Kit's cell layout as a scene, and lays out the diagrams
+        // drawn only as graphics, such as state diagrams (ADR 0092).
         // It also holds what both share for annotating a diagram's parts:
         // where a part is drawn, Annotate mode, and the waiting comments.
         .target(name: "KitMermaidScene", dependencies: ["KitMermaid"]),
@@ -76,6 +78,8 @@ let package = Package(
         // Conversation views any Swift app can use: they take view models, a
         // ConversationTheme and Phosphor icons, never KitClient's types, so an
         // app feeds them from its own API (ADR 0073).
-        .target(name: "KitConversationUI", dependencies: ["KitFigures"], resources: [.process("Resources")])
+        .target(name: "KitConversationUI", dependencies: ["KitFigures"], resources: [.process("Resources")]),
+        // The Mermaid parsers and graphical layout, apart from either app.
+        .testTarget(name: "KitMermaidTests", dependencies: ["KitMermaid", "KitMermaidScene"], exclude: ["Fixtures"])
     ]
 )

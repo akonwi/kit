@@ -278,7 +278,10 @@ TEST_RUNNER_KIT_LIVE_TEST=1 xcodebuild -scheme Kit \
 Mermaid diagrams are drawn by `KitMermaid`, a Swift port of the terminal
 client's renderer. `MermaidFixtureTests` holds it to the reference's drawings in
 `testdata/mermaid`; see the terminal client's README for regenerating them
-after a renderer change.
+after a renderer change. State diagrams are laid out for the apps instead, in
+`KitMermaidScene/Graphic` ([ADR 0092](../../docs/adrs/0092-lay-out-mermaid-diagrams-for-the-apple-clients.md)).
+Their tests run with `swift test --filter KitMermaidTests` in
+`apps/apple/KitShared`; `KIT_MERMAID_BENCH=1` with `-c release` adds timings.
 A diagram's Annotate button, on its transcript card or in its Diagram tab,
 outlines the part under the pointer; a click opens a comment box, and the
 comment waits in the composer as a chip until the message is sent with its

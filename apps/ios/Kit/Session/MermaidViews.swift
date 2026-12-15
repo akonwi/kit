@@ -5,47 +5,101 @@ import SwiftUI
 import UIKit
 
 /// A fenced Mermaid diagram: drawn at full size in the fence card, where it
-/// scrolls sideways when it's wider, with ⤢ to open it alone. A diagram
-/// that can't be drawn shows its source with the reason.
+/// scrolls sideways when it's wider, with ⤢ to open it alone. A state
+/// diagram is laid out to fit the column where it can, turning a sideways
+/// diagram downward with its text kept full size (ADR 0092). A diagram that
+/// can't be drawn shows its source with the reason.
 struct MermaidBlock: View {
     let diagram: MermaidDiagram
     @State private var opened = false
+    /// The card's width, once laid out, which a state diagram fits.
+    @State private var width: CGFloat?
     @Environment(\.diagramAnnotations) private var annotations
+    @Environment(\.colorScheme) private var scheme
+
+    /// The space either side of a diagram in its card.
+    static let inset: CGFloat = 14
 
     var body: some View {
-        switch diagram.drawing {
-        case .success(let drawing):
-            FenceCard(label: "mermaid", copy: diagram.source) {
-                Button { opened = true } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Theme.muted)
-                        .frame(width: 32, height: 24)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open diagram")
-                .accessibilityIdentifier("mermaid-open")
-            } content: {
-                ScrollView(.horizontal) {
-                    MermaidPicture(diagram: diagram, drawing: drawing)
-                        .padding(.horizontal, 14)
-                        .padding(.top, 4)
-                        .padding(.bottom, 8)
-                }
-                .scrollIndicators(.hidden)
+        if let state = diagram.state {
+            switch state {
+            case .success(let chart): stateCard(chart)
+            case .failure(let notDrawn): notDrawnSource(notDrawn)
             }
-            .fullScreenCover(isPresented: $opened) {
-                MermaidScreen(diagram: diagram, drawing: drawing, annotations: annotations)
-            }
-        case .failure(let notDrawn):
-            VStack(alignment: .leading, spacing: 6) {
-                CodeBlock(language: "mermaid", source: diagram.source)
-                Text("Diagram not drawn: \(notDrawn.reason)")
-                    .font(.system(size: 13)).italic().foregroundStyle(Theme.muted)
+        } else {
+            switch diagram.drawing {
+            case .success(let drawing):
+                card(.cells(drawing)) { MermaidPicture(diagram: diagram, drawing: drawing) }
+            case .failure(let notDrawn):
+                notDrawnSource(notDrawn)
             }
         }
     }
+
+    @ViewBuilder private func stateCard(_ chart: StateDiagram) -> some View {
+        let cache = MermaidGraphicCache.shared
+        switch cache.state(chart, source: diagram.source, fonts: .app, fitting: width.map { $0 - Self.inset * 2 }) {
+        case .success(let graphic):
+            // Opened alone, it keeps the layout its source asks for.
+            let natural = (try? cache.state(chart, source: diagram.source, fonts: .app).get()) ?? graphic
+            card(.graphic(natural)) {
+                MermaidGraphicPicture(graphic: graphic, fonts: .app, colors: MermaidPicture.colors(scheme),
+                                      dark: scheme == .dark)
+                    .accessibilityValue(diagram.source)
+                    .accessibilityIdentifier("mermaid-diagram")
+            }
+        case .failure(let notDrawn):
+            notDrawnSource(notDrawn)
+        }
+    }
+
+    private func card<Picture: View>(_ content: MermaidContent, @ViewBuilder _ picture: () -> Picture) -> some View {
+        let drawn = picture()
+        return FenceCard(label: "mermaid", copy: diagram.source) {
+            Button { opened = true } label: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: 32, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open diagram")
+            .accessibilityIdentifier("mermaid-open")
+        } content: {
+            ScrollView(.horizontal) {
+                drawn
+                    .padding(.horizontal, Self.inset)
+                    .padding(.top, 4)
+                    .padding(.bottom, 8)
+            }
+            .scrollIndicators(.hidden)
+            .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width = $0 }
+        }
+        .fullScreenCover(isPresented: $opened) {
+            MermaidScreen(diagram: diagram, content: content, annotations: annotations)
+        }
+    }
+
+    private func notDrawnSource(_ notDrawn: KitMermaid.NotDrawn) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            CodeBlock(language: "mermaid", source: diagram.source)
+            Text("Diagram not drawn: \(notDrawn.reason)")
+                .font(.system(size: 13)).italic().foregroundStyle(Theme.muted)
+        }
+    }
+}
+
+/// What a diagram draws: Kit's cell layout traced as a scene, or a graphic
+/// laid out for the app (ADR 0092).
+enum MermaidContent: Equatable, Sendable {
+    case cells(KitMermaid.Canvas)
+    case graphic(MermaidGraphic)
+}
+
+extension MermaidGraphic.Fonts {
+    /// The system font at the size a diagram's text is set in.
+    static let app = MermaidGraphic.Fonts.system(size: 13)
 }
 
 extension EnvironmentValues {
@@ -59,17 +113,30 @@ extension EnvironmentValues {
 /// parts with a waiting comment carry a mark.
 struct MermaidScreen: View {
     let diagram: MermaidDiagram
-    let drawing: KitMermaid.Canvas
+    let content: MermaidContent
     var annotations: DiagramAnnotationDraft? = nil
-    @State var annotator = DiagramAnnotator()
+    @State var annotator: DiagramAnnotator
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
     @Environment(\.colorScheme) private var scheme
 
+    init(diagram: MermaidDiagram, content: MermaidContent, annotations: DiagramAnnotationDraft? = nil,
+         annotator: DiagramAnnotator = DiagramAnnotator()) {
+        self.diagram = diagram
+        self.content = content
+        self.annotations = annotations
+        _annotator = State(initialValue: annotator)
+    }
+
+    init(diagram: MermaidDiagram, drawing: KitMermaid.Canvas, annotations: DiagramAnnotationDraft? = nil,
+         annotator: DiagramAnnotator = DiagramAnnotator()) {
+        self.init(diagram: diagram, content: .cells(drawing), annotations: annotations, annotator: annotator)
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                MermaidZoomingView(image: MermaidImage(diagram: diagram, drawing: drawing, scheme: scheme,
+                MermaidZoomingView(image: MermaidImage(diagram: diagram, content: content, scheme: scheme,
                                                        displayScale: displayScale),
                                    marks: MermaidMarks(annotating: annotator.annotating, hovered: annotator.hovered,
                                                        picked: annotator.selected,
@@ -126,7 +193,7 @@ struct MermaidMarks: Equatable {
 @MainActor
 struct MermaidImage: Equatable {
     let diagram: MermaidDiagram
-    let drawing: KitMermaid.Canvas
+    let content: MermaidContent
     let scheme: ColorScheme
     let displayScale: CGFloat
 
@@ -136,26 +203,47 @@ struct MermaidImage: Equatable {
     static let maximumSide: CGFloat = 8192
     static let maximumPixels: CGFloat = 16_000_000
 
+    init(diagram: MermaidDiagram, content: MermaidContent, scheme: ColorScheme, displayScale: CGFloat) {
+        self.diagram = diagram
+        self.content = content
+        self.scheme = scheme
+        self.displayScale = displayScale
+    }
+
+    init(diagram: MermaidDiagram, drawing: KitMermaid.Canvas, scheme: ColorScheme, displayScale: CGFloat) {
+        self.init(diagram: diagram, content: .cells(drawing), scheme: scheme, displayScale: displayScale)
+    }
+
     /// The size of the scene's cells and lines, as MermaidPicture draws it.
     var metrics: MermaidScene.Metrics {
         MermaidPicture.metrics(for: UIFont.monospacedSystemFont(ofSize: 13, weight: .regular), scale: displayScale)
     }
 
-    /// The image's size in points: the scene's and its margin.
+    /// Where the diagram's parts are drawn.
+    private var parts: MermaidPartMap {
+        switch content {
+        case .cells(let drawing): .cells(drawing, metrics)
+        case .graphic(let graphic): .graphic(graphic)
+        }
+    }
+
+    /// The image's size in points: the diagram's and its margin.
     var size: CGSize {
-        let scene = MermaidSceneCache.shared.scene(for: diagram.source, drawing: drawing, metrics: metrics).size
-        return CGSize(width: scene.width + Self.margin * 2, height: scene.height + Self.margin * 2)
+        let drawn = switch content {
+        case .cells(let drawing): MermaidSceneCache.shared.scene(for: diagram.source, drawing: drawing, metrics: metrics).size
+        case .graphic(let graphic): graphic.size
+        }
+        return CGSize(width: drawn.width + Self.margin * 2, height: drawn.height + Self.margin * 2)
     }
 
     /// The part drawn under a point in the image, if any.
     func part(at point: CGPoint) -> Part? {
-        MermaidHighlight.part(at: CGPoint(x: point.x - Self.margin, y: point.y - Self.margin), in: drawing,
-                              metrics: metrics)
+        parts.part(at: CGPoint(x: point.x - Self.margin, y: point.y - Self.margin))
     }
 
-    /// Where a part is drawn, in the scene's points.
+    /// Where a part is drawn, in the diagram's points.
     func highlight(_ part: Part) -> MermaidHighlight {
-        MermaidHighlight(part, in: drawing, metrics: metrics)
+        parts.highlight(part)
     }
 
     /// The pixels per point for a zoom: enough for the screen at that
@@ -170,7 +258,7 @@ struct MermaidImage: Equatable {
     }
 
     func render(scale: CGFloat) -> UIImage? {
-        let renderer = ImageRenderer(content: MermaidPicture(diagram: diagram, drawing: drawing)
+        let renderer = ImageRenderer(content: picture
             .padding(Self.margin)
             .environment(\.colorScheme, scheme)
             .environment(\.displayScale, displayScale))
@@ -179,8 +267,19 @@ struct MermaidImage: Equatable {
         return renderer.uiImage
     }
 
+    @ViewBuilder private var picture: some View {
+        switch content {
+        case .cells(let drawing):
+            MermaidPicture(diagram: diagram, drawing: drawing)
+        case .graphic(let graphic):
+            MermaidGraphicPicture(graphic: graphic, fonts: .app, colors: MermaidPicture.colors(scheme),
+                                  dark: scheme == .dark)
+        }
+    }
+
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.diagram == rhs.diagram && lhs.scheme == rhs.scheme && lhs.displayScale == rhs.displayScale
+        lhs.diagram == rhs.diagram && lhs.content == rhs.content && lhs.scheme == rhs.scheme
+            && lhs.displayScale == rhs.displayScale
     }
 }
 
@@ -340,7 +439,7 @@ struct MermaidPicture: View {
     var body: some View {
         let metrics = Self.metrics(for: UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular), scale: displayScale)
         let scene = MermaidSceneCache.shared.scene(for: diagram.source, drawing: drawing, metrics: metrics)
-        let colors = Dictionary(uniqueKeysWithValues: MermaidScene.Ink.allCases.map { ($0, color($0)) })
+        let colors = Self.colors(scheme)
         let fonts = Fonts(size: fontSize)
         VStack(spacing: 0) {
             ForEach(scene.bands.indices, id: \.self) { index in
@@ -454,7 +553,11 @@ struct MermaidPicture: View {
     /// The theme color of each ink, as on the Mac: lines are quieter than
     /// text, and fills stay close to the card so the diagram reads as part
     /// of it.
-    private func color(_ ink: MermaidScene.Ink) -> Color {
+    static func colors(_ scheme: ColorScheme) -> [MermaidScene.Ink: Color] {
+        Dictionary(uniqueKeysWithValues: MermaidScene.Ink.allCases.map { ($0, color($0, scheme: scheme)) })
+    }
+
+    static func color(_ ink: MermaidScene.Ink, scheme: ColorScheme) -> Color {
         switch ink {
         case .line: Theme.muted.mix(with: Theme.border, by: 0.2)
         case .lifeline: Theme.border.mix(with: Theme.muted, by: 0.25)

@@ -1,0 +1,310 @@
+import CoreGraphics
+import CoreText
+import Foundation
+import KitMermaid
+
+/// A Mermaid diagram laid out for a graphical client rather than a
+/// terminal's cells (ADR 0092): shapes, curves and lines of text in points,
+/// in drawing order, and where each part a person can point at is drawn.
+/// It is theme independent: elements name inks and text roles that each app
+/// resolves, as `MermaidScene` does.
+public struct MermaidGraphic: Equatable, Sendable {
+    public enum TextRole: Equatable, Sendable {
+        /// A state's or node's text.
+        case node
+        /// A transition's or edge's text, on its plate.
+        case label
+        case title
+    }
+
+    /// One cubic Bézier piece of an edge, from the end of the one before.
+    public struct Curve: Equatable, Sendable {
+        public let control1: CGPoint
+        public let control2: CGPoint
+        public let end: CGPoint
+    }
+
+    /// An edge: a run of curves from start, ending in an arrowhead.
+    public struct Edge: Equatable, Sendable {
+        public let start: CGPoint
+        public let curves: [Curve]
+        public let part: Part
+
+        /// Where the arrowhead's tip is and the way it points, as a unit
+        /// vector.
+        public var head: (tip: CGPoint, direction: CGVector) {
+            guard let last = curves.last else { return (start, CGVector(dx: 0, dy: 1)) }
+            let before = curves.count > 1 ? curves[curves.count - 2].end : start
+            for from in [last.control2, last.control1, before] {
+                let dx = last.end.x - from.x, dy = last.end.y - from.y
+                let length = (dx * dx + dy * dy).squareRoot()
+                if length > 0.01 { return (last.end, CGVector(dx: dx / length, dy: dy / length)) }
+            }
+            return (last.end, CGVector(dx: 0, dy: 1))
+        }
+
+        /// The edge as a polyline, each curve cut into steps.
+        public func points(steps: Int = 10) -> [CGPoint] {
+            var points = [start]
+            var from = start
+            for curve in curves {
+                for step in 1...steps {
+                    let t = CGFloat(step) / CGFloat(steps), u = 1 - t
+                    let a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t
+                    points.append(CGPoint(x: a * from.x + b * curve.control1.x + c * curve.control2.x + d * curve.end.x,
+                                          y: a * from.y + b * curve.control1.y + c * curve.control2.y + d * curve.end.y))
+                }
+                from = curve.end
+            }
+            return points
+        }
+    }
+
+    public enum Element: Equatable, Sendable {
+        /// An edge's line, then its arrowhead.
+        case edge(Edge)
+        /// The plate an edge's text sits on, in the card's color.
+        case plate(CGRect)
+        /// A state, as a rounded rectangle lifted from the card.
+        case box(CGRect, radius: CGFloat)
+        /// The start: a filled dot.
+        case start(center: CGPoint, radius: CGFloat)
+        /// The end: a ring around a dot.
+        case end(center: CGPoint, radius: CGFloat)
+        /// A line of text centered on a point.
+        case text(String, at: CGPoint, TextRole)
+    }
+
+    /// Where a part is drawn, for pointing at it.
+    public enum Shape: Equatable, Sendable {
+        case box(CGRect)
+        case line([CGPoint])
+    }
+
+    public struct Hit: Equatable, Sendable {
+        public let part: Part
+        public let shape: Shape
+
+        func moved(by offset: CGVector) -> Hit {
+            switch shape {
+            case .box(let rect): Hit(part: part, shape: .box(rect.offsetBy(dx: offset.dx, dy: offset.dy)))
+            case .line(let points): Hit(part: part, shape: .line(points.map { $0.moved(by: offset) }))
+            }
+        }
+    }
+
+    public let size: CGSize
+    public let elements: [Element]
+    public let hits: [Hit]
+    /// What the diagram is, for VoiceOver: its kind, size and title.
+    public let summary: String
+
+    /// How far from a line a point still points at it, in points.
+    public static let lineReach: CGFloat = 6
+    /// The length and width of an arrowhead.
+    public static let headLength: CGFloat = 8
+    public static let headWidth: CGFloat = 7
+
+    /// The part drawn under a point: the smallest box over it, or else the
+    /// one part whose line runs nearest it within reach. Where two parts'
+    /// lines run as near, it points at neither.
+    public func part(at point: CGPoint) -> Part? {
+        var found: Part?
+        var area = CGFloat.infinity
+        for hit in hits {
+            guard case .box(let rect) = hit.shape, rect.contains(point) else { continue }
+            if rect.width * rect.height < area {
+                found = hit.part
+                area = rect.width * rect.height
+            }
+        }
+        if let found { return found }
+        var nearest = Self.lineReach
+        var tie = false
+        for hit in hits {
+            guard case .line(let points) = hit.shape else { continue }
+            let distance = Self.distance(from: point, to: points)
+            guard distance <= Self.lineReach else { continue }
+            if distance <= nearest - 0.5 || found == nil && distance <= nearest {
+                tie = false
+                nearest = distance
+                found = hit.part
+            } else if distance < nearest + 0.5, found != hit.part {
+                tie = true
+            }
+        }
+        return tie ? nil : found
+    }
+
+    /// Where a part is drawn, as both apps highlight it.
+    public func highlight(_ part: Part) -> MermaidHighlight {
+        var boxes: [CGRect] = []
+        var lines: [MermaidHighlight.Segment] = []
+        var bounds = CGRect.null
+        for hit in hits where hit.part == part {
+            switch hit.shape {
+            case .box(let rect):
+                let grown = rect.insetBy(dx: -MermaidHighlight.outset, dy: -MermaidHighlight.outset)
+                boxes.append(grown)
+                bounds = bounds.union(grown)
+            case .line(let points):
+                for (from, to) in zip(points, points.dropFirst()) {
+                    lines.append(MermaidHighlight.Segment(from: from, to: to))
+                    bounds = bounds.union(CGRect(x: min(from.x, to.x), y: min(from.y, to.y),
+                                                 width: abs(to.x - from.x), height: abs(to.y - from.y)))
+                }
+            }
+        }
+        return MermaidHighlight(boxes: boxes, lines: lines, bounds: bounds.isNull ? .zero : bounds)
+    }
+
+    /// The parts drawn, each once, in drawing order.
+    public var parts: [Part] {
+        var seen = Set<Part>()
+        return hits.compactMap { seen.insert($0.part).inserted ? $0.part : nil }
+    }
+
+    static func length(_ dx: CGFloat, _ dy: CGFloat) -> CGFloat { (dx * dx + dy * dy).squareRoot() }
+
+    static func distance(from point: CGPoint, to points: [CGPoint]) -> CGFloat {
+        guard var previous = points.first else { return .infinity }
+        var best = length(point.x - previous.x, point.y - previous.y)
+        for next in points.dropFirst() {
+            let dx = next.x - previous.x, dy = next.y - previous.y
+            let squared = dx * dx + dy * dy
+            let t = squared > 0 ? max(0, min(1, ((point.x - previous.x) * dx + (point.y - previous.y) * dy) / squared)) : 0
+            best = min(best, length(point.x - (previous.x + t * dx), point.y - (previous.y + t * dy)))
+            previous = next
+        }
+        return best
+    }
+}
+
+extension MermaidGraphic {
+    /// The fonts a graphic is laid out in, and drawn in by the app, so its
+    /// text fits where layout measured it.
+    public struct Fonts: Equatable, @unchecked Sendable {
+        // CTFont is immutable and safe to share between threads.
+        public let node: CTFont
+        public let label: CTFont
+        public let title: CTFont
+
+        public init(node: CTFont, label: CTFont, title: CTFont) {
+            self.node = node
+            self.label = label
+            self.title = title
+        }
+
+        /// The system's interface font: node text at size, edge text a point
+        /// smaller, the title a point larger and semibold.
+        public static func system(size: CGFloat) -> Fonts {
+            func font(_ type: CTFontUIFontType, _ size: CGFloat) -> CTFont {
+                CTFontCreateUIFontForLanguage(type, size, nil) ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
+            }
+            return Fonts(node: font(.system, size), label: font(.system, size - 1), title: font(.emphasizedSystem, size + 1))
+        }
+
+        /// What tells two sets of fonts apart, for caching layouts.
+        var key: String {
+            [node, label, title].map { "\(CTFontCopyPostScriptName($0) as String)@\(CTFontGetSize($0))" }
+                .joined(separator: ",")
+        }
+
+        public static func == (lhs: Fonts, rhs: Fonts) -> Bool { lhs.key == rhs.key }
+
+        func font(_ role: TextRole) -> CTFont {
+            switch role {
+            case .node: node
+            case .label: label
+            case .title: title
+            }
+        }
+    }
+}
+
+/// Text measured with CoreText, which is safe off the main thread.
+enum GraphicText {
+    struct Line {
+        let text: String
+        let width: CGFloat
+    }
+
+    static func width(_ text: String, _ font: CTFont) -> CGFloat {
+        let attributed = NSAttributedString(string: text,
+                                            attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+        let line = CTLineCreateWithAttributedString(attributed as CFAttributedString)
+        return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)).rounded(.up)
+    }
+
+    /// The height of one line of text.
+    static func lineHeight(_ font: CTFont) -> CGFloat {
+        (CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)).rounded(.up)
+    }
+
+    /// lines, each wrapped at spaces to fit limit; a word wider than limit
+    /// keeps a line of its own.
+    static func wrap(_ lines: [String], _ font: CTFont, limit: CGFloat) -> [Line] {
+        var result: [Line] = []
+        let space = width(" ", font)
+        for line in lines {
+            var current = ""
+            var used: CGFloat = 0
+            for word in line.split(separator: " ", omittingEmptySubsequences: true).map(String.init) {
+                let wide = width(word, font)
+                if current.isEmpty {
+                    current = word
+                    used = wide
+                } else if used + space + wide <= limit {
+                    current += " " + word
+                    used += space + wide
+                } else {
+                    result.append(Line(text: current, width: used))
+                    current = word
+                    used = wide
+                }
+            }
+            if !current.isEmpty { result.append(Line(text: current, width: used)) }
+        }
+        return result
+    }
+}
+
+extension MermaidGraphic.Element {
+    /// The area the element covers, beyond its line's width, or null for
+    /// text, which sits on a state's box, a plate, or the title's row.
+    var extent: CGRect {
+        switch self {
+        case .edge(let edge):
+            let reach = MermaidGraphic.headLength
+            let tip = edge.head.tip
+            return edge.points(steps: 16).reduce(CGRect(x: tip.x - reach, y: tip.y - reach,
+                                                        width: reach * 2, height: reach * 2)) {
+                $0.union(CGRect(origin: $1, size: .zero))
+            }.insetBy(dx: -1, dy: -1)
+        case .plate(let rect), .box(let rect, _): return rect
+        case .start(let center, let radius), .end(let center, let radius):
+            return CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+        case .text: return .null
+        }
+    }
+
+    func moved(by offset: CGVector) -> Self {
+        if offset.dx == 0 && offset.dy == 0 { return self }
+        return switch self {
+        case .edge(let edge):
+            .edge(MermaidGraphic.Edge(start: edge.start.moved(by: offset), curves: edge.curves.map {
+                MermaidGraphic.Curve(control1: $0.control1.moved(by: offset), control2: $0.control2.moved(by: offset),
+                                     end: $0.end.moved(by: offset))
+            }, part: edge.part))
+        case .plate(let rect): .plate(rect.offsetBy(dx: offset.dx, dy: offset.dy))
+        case .box(let rect, let radius): .box(rect.offsetBy(dx: offset.dx, dy: offset.dy), radius: radius)
+        case .start(let center, let radius): .start(center: center.moved(by: offset), radius: radius)
+        case .end(let center, let radius): .end(center: center.moved(by: offset), radius: radius)
+        case .text(let text, let point, let role): .text(text, at: point.moved(by: offset), role)
+        }
+    }
+}
+
+extension CGPoint {
+    func moved(by offset: CGVector) -> CGPoint { CGPoint(x: x + offset.dx, y: y + offset.dy) }
+}

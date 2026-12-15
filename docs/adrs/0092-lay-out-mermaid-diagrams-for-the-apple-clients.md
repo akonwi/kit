@@ -1,0 +1,129 @@
+# 0092: Lay out Mermaid diagrams for the Apple clients
+
+## Status
+
+Proposed. Amends
+[ADR 0046](0046-draw-mermaid-diagrams-with-kits-own-renderer.md) for the
+macOS and iPhone apps.
+
+## Context
+
+ADR 0046 has the Apple clients draw a Mermaid diagram from the terminal
+client's layout, cell for cell, so a diagram reads the same everywhere. The
+cost is that a graphical client looks like a terminal: every node, gap and
+label sits on a monospaced grid, edges that branch or merge share tracks,
+text is cut at a cell count with an ellipsis, and subgraphs are drawn as
+sections rather than frames. The Apple scene recovers shapes and curves by
+tracing cells, which emits a stroke for each cell and runs on the main
+thread.
+
+People ask agents for diagrams the subset doesn't cover. State diagrams
+(`stateDiagram-v2`, [#281](https://github.com/akonwi/kit/issues/281)) are
+common in replies about workflows, and every client shows their source.
+
+Mermaid renderers written in Swift exist, but each is a few months old with
+one author. They draw a wider syntax leniently, dropping what they can't read,
+and none numbers a diagram's parts the way Kit's annotations do, so Kit would
+parse every diagram twice and still own the annotation contract. Pele, which
+renders Mermaid for Obsidian, shows the target: quiet strokes, rounded
+states, curved edges, text on plates, wrapped rather than cut, and a layout
+that adapts to a narrow column.
+
+## Decision
+
+The Apple clients lay out Mermaid diagrams graphically with Kit's own Swift
+code, on Kit's parsers, and add no dependency. What a diagram *means* stays
+shared with the terminal; how it is *placed* is each client's own.
+
+- **Shared with the terminal.** The reviewed syntax, the reason a diagram
+  isn't drawn, the parsers' limits, how parts are numbered, and the
+  annotation text the model gets. `testdata/mermaid` and its annotation
+  fixtures still hold the Swift parsers and annotation text to the
+  reference.
+- **The Apple clients' own.** Layout, in points from measured text in the
+  app's fonts; shapes and curves; text wrapped at a width; and limits on the
+  laid-out drawing (its size and the time layout may take) in place of the
+  terminal's limits on columns and rows. A diagram over them shows its source
+  with the reason, as today.
+- **Hit-testing on the drawing.** Every drawn element names the part it
+  stands for. A point picks the smallest box over it, else the one part
+  whose line runs nearest within a few points; where two parts' lines run as
+  near, it picks neither. The cell regions of ADR 0046 apply only to
+  diagrams still drawn from cells.
+- **Bounded layout.** Layout checks a time budget between passes and gives
+  up with a reason when it runs out, so no diagram can stall the app; one
+  that ran out is tried again after a while rather than every time it's
+  shown. A drawing is at most 8,000 points a side and 15 million square
+  points, so both apps can always draw it whole as an image. Its size holds
+  everything drawn, loops and arrowheads included.
+  Graphics are cached by source, fonts and direction, apart from the theme,
+  and the cache is safe to use from any thread. A fence that hasn't closed
+  isn't laid out.
+- **Narrow columns.** The iPhone's transcript card lays a sideways diagram
+  out flowing down when it is too wide for the column, keeping its text full
+  size. One still too wide is laid out compact when that fits: text the same
+  size but wrapped sooner, the texts between two layers staggered along the
+  flow instead of side by side, lines that bend round them, and closer
+  spacing. A diagram that doesn't fit even so scrolls sideways, flowing
+  down, as one whose widest layer is wider than the column must. The layouts tried share one
+  time budget. Opened on its own, and on the Mac, a diagram keeps the
+  direction its source gives.
+- **Theme and accessibility.** Elements name inks and text roles that each
+  app resolves from its theme, as the cell scene's do. A drawn diagram
+  describes itself to VoiceOver by its kind, title and size, with its source
+  as the value.
+
+Diagram types move to the graphical layout one at a time, each a reviewed
+change. State diagrams come first and are drawn only by the Apple clients
+until the terminal draws them.
+
+### State diagrams
+
+The Apple clients draw a flat subset of `stateDiagram` and
+`stateDiagram-v2`: states, `[*]` as the diagram's one start and one end,
+transitions with optional text (`<br/>` breaks a line), `state "Text" as Id`,
+`Id : text`, `direction`, and `%%` comments, within 60 states, 120
+transitions, 200 statements, and 200 characters of text each. Composite
+states, notes, choice, fork and join states, concurrent regions and styling
+show the source with the reason. The parser is in `KitMermaid` beside the
+others and has no reference in Ard; the terminal shows a state diagram's
+source with the reason it gives for any type it doesn't draw.
+
+A state is a rounded rectangle, the start a filled dot and the end a ring
+around a dot. Each transition is a curve with its own arrowhead, so a merge
+shows one head per transition, and a transition from a state to itself loops
+beside it. Transition text sits on a plate in the card's color that layout
+sized, so nothing is drawn over it.
+
+Parts are `state` and `transition`, numbered in the order the parser meets
+them, `[*]` included. Their annotation blocks follow the format every client
+writes, so a sent message reads the same in the terminal.
+
+### Layered layout
+
+Graph-shaped diagrams share a layered layout in points. Edges that close a
+loop are turned around; layers come from the longest path from a source,
+with a source moved down beside its nearest successor. Node layers alternate
+with layers of placeholders only, so each edge passes through a placeholder
+between its ends, and its text is a placeholder of the text's size. Crossings
+are reduced by sweeping neighbors' mean positions, keeping the order with
+the fewest. Positions across a layer are placed repeatedly as near their
+neighbors as spacing allows, by a weighted least-squares fit, with long edges
+weighted to run straight. A node's edges leave and enter it at separate
+ports in the order of their other ends, and run as curves that leave and
+arrive along the flow. Layout works top-down and is mapped onto the
+diagram's direction; text always reads left to right.
+
+## Consequences
+
+- Diagrams on the Mac and iPhone look like drawings rather than terminal
+  output, and a state diagram draws there before it does in the terminal.
+- The same diagram is placed differently in the terminal and the Apple
+  clients, and on an iPhone's card and its full screen. Annotation text is
+  the same everywhere, since it comes from the parse.
+- Layout quality for the Apple clients is Kit's responsibility, tested by
+  checking drawings as a reader would: every part can be pointed at, nothing
+  is drawn over a node or another label, every edge runs between its ends,
+  and no text is cut.
+- Until flowcharts and sequence diagrams move to the graphical layout, the
+  Apple clients keep drawing them from cells as ADR 0046 describes.

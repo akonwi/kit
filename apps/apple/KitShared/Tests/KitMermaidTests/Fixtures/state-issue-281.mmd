@@ -1,0 +1,19 @@
+stateDiagram-v2
+    direction LR
+    state "Draft (drafts table)" as D {
+        Editing --> Scheduled: PUT scheduledFor<br/>(must pass send checks)
+        Scheduled --> Editing: unschedule / Cancel
+    }
+    state "Submission (submissions table)" as S {
+        held --> queued: 5s hold ends
+        queued --> sending
+        sending --> accepted
+        sending --> failed
+        sending --> uncertain
+    }
+    [*] --> Editing: POST /drafts
+    Editing --> held: POST /submissions + draftId<br/>(draft deleted, same transaction)
+    Scheduled --> queued: its time comes<br/>(promoted by the scheduler)
+    held --> Editing: Undo<br/>(draft made from the send)
+    accepted --> [*]: becomes a Sent message
+    Editing --> [*]: DELETE

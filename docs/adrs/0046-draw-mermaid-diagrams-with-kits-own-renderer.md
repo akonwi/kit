@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Accepted. Amended by
+[ADR 0092](0092-lay-out-mermaid-diagrams-for-the-apple-clients.md), which
+lays diagrams out graphically for the Apple clients.
 
 ## Context
 

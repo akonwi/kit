@@ -1,0 +1,15 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Editing: POST /drafts
+    Editing --> Scheduled: PUT scheduledFor<br/>(must pass send checks)
+    Scheduled --> Editing: unschedule / Cancel
+    Editing --> held: POST /submissions + draftId<br/>(draft deleted, same transaction)
+    Scheduled --> queued: its time comes<br/>(promoted by the scheduler)
+    held --> queued: 5s hold ends
+    held --> Editing: Undo<br/>(draft made from the send)
+    queued --> sending
+    sending --> accepted
+    sending --> failed
+    sending --> uncertain
+    accepted --> [*]: becomes a Sent message
+    Editing --> [*]: DELETE

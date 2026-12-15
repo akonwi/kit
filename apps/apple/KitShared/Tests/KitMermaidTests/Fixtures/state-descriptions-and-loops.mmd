@@ -1,0 +1,13 @@
+---
+title: Connection
+---
+stateDiagram
+    %% A state's text can differ from its name.
+    state "Waiting for the server" as Waiting
+    Connected : Online<br/>streaming events
+    [*] --> Waiting
+    Waiting --> Waiting : retry
+    Waiting --> Connected : handshake
+    Connected --> Connected : heartbeat
+    Connected --> Waiting : dropped
+    Connected --> [*]

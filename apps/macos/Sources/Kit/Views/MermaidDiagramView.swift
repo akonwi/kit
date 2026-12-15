@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 import KitMermaid
 import KitMermaidScene
 import KitTranscript
@@ -18,7 +19,7 @@ struct MermaidPicture: View {
         // text in the interface font fits wherever the terminal's does.
         let metrics = Self.metrics(for: Typography.shared.font(size: fontSize, mono: true), scale: displayScale)
         let scene = MermaidSceneCache.shared.scene(for: diagram.source, drawing: drawing, metrics: metrics)
-        let colors = Dictionary(uniqueKeysWithValues: MermaidScene.Ink.allCases.map { ($0, color($0)) })
+        let colors = Self.colors(theme)
         let fonts = Fonts(size: fontSize)
         VStack(spacing: 0) {
             ForEach(scene.bands.indices, id: \.self) { index in
@@ -131,9 +132,14 @@ struct MermaidPicture: View {
         }
     }
 
+    /// Each ink's theme color, for this scene or a graphic.
+    static func colors(_ theme: MicaTheme) -> [MermaidScene.Ink: Color] {
+        Dictionary(uniqueKeysWithValues: MermaidScene.Ink.allCases.map { ($0, color($0, theme: theme)) })
+    }
+
     /// The theme color of each ink. Lines are quieter than text, and fills
     /// stay close to the card so the diagram reads as part of it.
-    private func color(_ ink: MermaidScene.Ink) -> Color {
+    static func color(_ ink: MermaidScene.Ink, theme: MicaTheme) -> Color {
         switch ink {
         case .line: theme.muted.mix(with: theme.border, by: 0.2)
         case .lifeline: theme.border.mix(with: theme.muted, by: 0.25)
@@ -171,30 +177,68 @@ struct MermaidBlock: View {
     @State private var annotator = DiagramAnnotator()
 
     var body: some View {
-        switch diagram.drawing {
-        case .success(let drawing):
-            if compact {
-                KitScrollView(.horizontal) { MermaidPicture(diagram: diagram, drawing: drawing) }
-                    .compactFence()
-            } else {
-                FenceCard(label: "MERMAID", copy: diagram.source,
-                          open: openDiagram.map { open in { [source = diagram.source] in open(source) } },
-                          accessory: annotations.map { _ in
-                              AnyView(DiagramAnnotateButton(annotator: annotator, margin: FenceCard<EmptyView>.copyMargin))
-                          }) {
-                    KitScrollView(.horizontal) {
+        if let state = diagram.state {
+            // State diagrams are drawn only as graphics (ADR 0092).
+            switch state.flatMap({ MermaidGraphicCache.shared.state($0, source: diagram.source, fonts: .app()) }) {
+            case .success(let graphic): graphicCard(graphic, fonts: .app())
+            case .failure(let notDrawn): notDrawnSource(notDrawn)
+            }
+        } else {
+            switch diagram.drawing {
+            case .success(let drawing):
+                if compact {
+                    KitScrollView(.horizontal) { MermaidPicture(diagram: diagram, drawing: drawing) }
+                        .compactFence()
+                } else {
+                    card {
                         MermaidPicture(diagram: diagram, drawing: drawing)
                             .overlay(alignment: .topLeading) { annotationLayer(drawing) }
-                            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            case .failure(let notDrawn):
+                notDrawnSource(notDrawn)
+            }
+        }
+    }
+
+    /// The fence card a drawn diagram sits in, scrolling sideways when it's
+    /// wider than the card.
+    private func card<Picture: View>(@ViewBuilder _ picture: () -> Picture) -> some View {
+        FenceCard(label: "MERMAID", copy: diagram.source,
+                  open: openDiagram.map { open in { [source = diagram.source] in open(source) } },
+                  accessory: annotations.map { _ in
+                      AnyView(DiagramAnnotateButton(annotator: annotator, margin: FenceCard<EmptyView>.copyMargin))
+                  }) {
+            KitScrollView(.horizontal) {
+                picture().padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    @ViewBuilder private func graphicCard(_ graphic: MermaidGraphic, fonts: MermaidGraphic.Fonts) -> some View {
+        let picture = MermaidGraphicPicture(graphic: graphic, fonts: fonts, colors: MermaidPicture.colors(theme),
+                                            dark: theme.dark)
+            .accessibilityValue(diagram.source)
+        if compact {
+            KitScrollView(.horizontal) { picture }.compactFence()
+        } else {
+            card {
+                picture.overlay(alignment: .topLeading) {
+                    if let annotations {
+                        DiagramAnnotationLayer(source: diagram.source, parts: .graphic(graphic), size: graphic.size,
+                                               annotator: annotator, draft: annotations.draft)
                     }
                 }
             }
-        case .failure(let notDrawn):
-            VStack(alignment: .leading, spacing: 6) {
-                CodeBlock(language: "mermaid", source: diagram.source)
-                Text("Diagram not drawn: \(notDrawn.reason)")
-                    .font(.kit(size: 12)).italic().foregroundStyle(theme.muted)
-            }
+        }
+    }
+
+    /// The source, with why it isn't drawn.
+    private func notDrawnSource(_ notDrawn: KitMermaid.NotDrawn) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            CodeBlock(language: "mermaid", source: diagram.source)
+            Text("Diagram not drawn: \(notDrawn.reason)")
+                .font(.kit(size: 12)).italic().foregroundStyle(theme.muted)
         }
     }
 
@@ -203,8 +247,19 @@ struct MermaidBlock: View {
         if let annotations {
             let metrics = MermaidPicture.metrics(for: Typography.shared.font(size: 12, mono: true), scale: displayScale)
             let scene = MermaidSceneCache.shared.scene(for: diagram.source, drawing: drawing, metrics: metrics)
-            DiagramAnnotationLayer(source: diagram.source, drawing: drawing, metrics: metrics, size: scene.size,
+            DiagramAnnotationLayer(source: diagram.source, parts: .cells(drawing, metrics), size: scene.size,
                                    annotator: annotator, draft: annotations.draft)
         }
+    }
+}
+
+extension MermaidGraphic.Fonts {
+    /// The app's interface font, as a diagram's text is set in a transcript:
+    /// node text at size, edge text a point smaller, the title semibold and
+    /// a point larger.
+    @MainActor static func app(size: CGFloat = 12) -> MermaidGraphic.Fonts {
+        MermaidGraphic.Fonts(node: Typography.shared.font(size: size) as CTFont,
+                             label: Typography.shared.font(size: size - 1) as CTFont,
+                             title: Typography.shared.font(size: size + 1, weight: .semibold) as CTFont)
     }
 }

@@ -1,0 +1,266 @@
+import Foundation
+
+// Mermaid state diagrams, as the Apple clients draw them (ADR 0092). The
+// terminal client doesn't draw them yet, so unlike flowcharts and sequence
+// diagrams there is no reference in Ard; the parser follows the same rules
+// as Kit's others: it accepts a reviewed subset and rejects everything else
+// with the reason it isn't drawn.
+//
+// The subset is a flat diagram: states, `[*]` as the start and the end,
+// transitions with optional text (`<br/>` breaks it), `state "Text" as Id`,
+// `Id : text`, `direction`, and `%%` comments. Composite states, notes,
+// choice, fork and join states, concurrent regions and styling are refused.
+
+/// A state diagram: its states and the transitions between them.
+public struct StateDiagram: Equatable, Sendable {
+    /// The way transitions flow, from the diagram's `direction`.
+    public enum Direction: Equatable, Sendable {
+        case down, up, right, left
+
+        /// Whether layers stack sideways.
+        public var sideways: Bool { self == .right || self == .left }
+    }
+
+    public enum Kind: Equatable, Sendable {
+        case state
+        /// `[*]` where a transition leaves it.
+        case start
+        /// `[*]` where a transition enters it.
+        case end
+    }
+
+    public struct State: Equatable, Sendable {
+        /// The name the source uses for it, `[*]` for the start and end.
+        public let id: String
+        /// The text drawn in it, a line for each `<br/>`; empty for the start
+        /// and end.
+        public internal(set) var lines: [String]
+        public let kind: Kind
+
+        /// The text on one line, as the model reads it.
+        public var text: String { lines.joined(separator: " ") }
+    }
+
+    public struct Transition: Equatable, Sendable {
+        /// Indexes of the states it leaves and enters.
+        public let from: Int
+        public let to: Int
+        /// Its text, a line for each `<br/>`, or none.
+        public let lines: [String]
+
+        public var text: String { lines.joined(separator: " ") }
+    }
+
+    /// The header naming the diagram, as the source writes it.
+    public internal(set) var header = "stateDiagram-v2"
+    public internal(set) var title = ""
+    public internal(set) var direction: Direction = .down
+    /// States in the order the source first names them. A state's index is
+    /// its part's index.
+    public internal(set) var states: [State] = []
+    /// Transitions in source order. A transition's index is its part's
+    /// index.
+    public internal(set) var transitions: [Transition] = []
+
+    static let maxStates = 60
+    static let maxTransitions = 120
+    static let maxStatements = 200
+    /// The most characters of text in one state, transition, or title.
+    static let maxText = 200
+
+    /// Whether a diagram's header statement names a state diagram.
+    static func names(_ header: String) -> Bool {
+        let kind = Mermaid.firstWord(header)
+        return kind == "stateDiagram" || kind == "stateDiagram-v2"
+    }
+
+    /// The state diagram source holds, why it can't be drawn, or nil when
+    /// the source isn't a state diagram.
+    public static func read(_ source: String) -> Result<StateDiagram, NotDrawn>? {
+        if source.size > Mermaid.maxSource {
+            // Only a state diagram's header claims it; a source this large
+            // isn't read far enough to know, so other paths explain it.
+            return nil
+        }
+        let parts = Mermaid.read(source)
+        guard parts.failure == "", names(parts.header) else { return nil }
+        do {
+            return .success(try parse(header: parts.header, lines: parts.body, title: parts.title))
+        } catch let notDrawn as NotDrawn {
+            return .failure(notDrawn)
+        } catch {
+            return .failure(NotDrawn(String(describing: error)))
+        }
+    }
+
+    /// The diagram under a state diagram's header, or why it isn't drawn.
+    static func parse(header: String, lines: [String], title: String) throws -> StateDiagram {
+        let kind = Mermaid.firstWord(header)
+        guard header == kind else { throw NotDrawn("unexpected text after `\(kind)`") }
+        var parser = Parser()
+        parser.diagram.header = kind
+        parser.diagram.title = try text(title).joined(separator: " ")
+        var statements = 0
+        for raw in lines {
+            let line = Go.trimSpace(raw)
+            if line == "" || Go.hasPrefix(line, "%%") { continue }
+            statements += 1
+            if statements > maxStatements { throw NotDrawn("more than \(maxStatements) statements") }
+            try parser.statement(line)
+        }
+        if parser.diagram.states.isEmpty { throw NotDrawn("the diagram has no states") }
+        return parser.diagram
+    }
+
+    /// value's lines: broken at each `<br/>`, trimmed, without empty ones.
+    static func text(_ value: String) throws -> [String] {
+        if Go.trimSpace(value).count > maxText { throw NotDrawn("text is longer than \(maxText) characters") }
+        var broken = Go.replaceAll(value, "\t", " ")
+        for brk in ["<br/>", "<br />", "<br>", "<BR>", "<BR/>", "<BR />"] {
+            broken = Go.replaceAll(broken, brk, "\n")
+        }
+        return Go.split(broken, "\n").map(Go.trimSpace).filter { $0 != "" }
+    }
+
+    /// Whether id can name a state: letters, digits, `_`, `-` and `.`.
+    static func validName(_ id: String) -> Bool {
+        guard !id.isEmpty, !Go.hasPrefix(id, "-"), !Go.hasPrefix(id, ".") else { return false }
+        return id.unicodeScalars.allSatisfy { scalar in
+            scalar.properties.isAlphabetic || scalar.properties.numericType != nil
+                || scalar == "_" || scalar == "-" || scalar == "."
+        }
+    }
+
+    private struct Parser {
+        var diagram = StateDiagram()
+        /// Each state's index by id.
+        var named: [String: Int] = [:]
+        /// Whether a state's text came from the source rather than its id.
+        var described: [Bool] = []
+        var start: Int?
+        var end: Int?
+
+        mutating func statement(_ line: String) throws {
+            if Go.contains(line, "-->") { return try transition(line) }
+            let word = Mermaid.firstWord(line)
+            switch word {
+            case "direction": return try direction(Go.trimSpace(Go.trimPrefix(line, word)), line)
+            case "state": return try declaration(Go.trimSpace(Go.trimPrefix(line, word)), line)
+            case "note": throw NotDrawn("notes aren't drawn yet")
+            case "--": throw NotDrawn("concurrent regions aren't drawn yet")
+            case "{", "}": throw NotDrawn("composite states aren't drawn yet")
+            case "classDef", "class", "style", "click", "accTitle", "accDescr", "accTitle:", "accDescr:":
+                throw NotDrawn("`\(Go.trimSuffix(word, ":"))` isn't supported")
+            default: break
+            }
+            if Go.contains(line, "<<") { throw stereotype(line) }
+            if Go.contains(line, ":::") { throw NotDrawn("`:::` classes aren't supported") }
+            let colon = Go.index(line, ":")
+            if colon >= 0 {
+                let id = Go.trimSpace(line.slice(end: colon) ?? "")
+                guard StateDiagram.validName(id) else { throw NotDrawn("`\(id)` isn't a state name") }
+                let lines = try StateDiagram.text(line.slice(start: colon + 1) ?? "")
+                let index = try state(id)
+                if described[index] {
+                    diagram.states[index].lines += lines
+                } else if !lines.isEmpty {
+                    diagram.states[index].lines = lines
+                    described[index] = true
+                }
+                return
+            }
+            guard StateDiagram.validName(line) else { throw NotDrawn("unsupported line `\(line)`") }
+            _ = try state(line)
+        }
+
+        private mutating func transition(_ line: String) throws {
+            let arrow = Go.index(line, "-->")
+            let left = Go.trimSpace(line.slice(end: arrow) ?? "")
+            var right = line.slice(start: arrow + 3) ?? ""
+            var label: [String] = []
+            let colon = Go.index(right, ":")
+            if colon >= 0 {
+                label = try StateDiagram.text(right.slice(start: colon + 1) ?? "")
+                right = right.slice(end: colon) ?? ""
+            }
+            right = Go.trimSpace(right)
+            if Go.contains(right, "-->") { throw NotDrawn("one transition per line: `\(line)`") }
+            if left == "" || right == "" { throw NotDrawn("unsupported line `\(line)`") }
+            for side in [left, right] where side != "[*]" {
+                if Go.contains(side, "<<") { throw stereotype(side) }
+                if Go.contains(side, ":::") { throw NotDrawn("`:::` classes aren't supported") }
+                guard StateDiagram.validName(side) else { throw NotDrawn("`\(side)` isn't a state name") }
+            }
+            let from = try left == "[*]" ? pseudostate(start: true) : state(left)
+            let to = try right == "[*]" ? pseudostate(start: false) : state(right)
+            if diagram.transitions.count >= StateDiagram.maxTransitions {
+                throw NotDrawn("more than \(StateDiagram.maxTransitions) transitions")
+            }
+            diagram.transitions.append(Transition(from: from, to: to, lines: label))
+        }
+
+        private mutating func direction(_ value: String, _ line: String) throws {
+            switch value {
+            case "TB", "TD": diagram.direction = .down
+            case "BT": diagram.direction = .up
+            case "LR": diagram.direction = .right
+            case "RL": diagram.direction = .left
+            case "": throw NotDrawn("unsupported line `\(line)`")
+            default: throw NotDrawn("unknown direction `\(value)`")
+            }
+        }
+
+        /// `state Id`, or `state "Text" as Id`.
+        private mutating func declaration(_ rest: String, _ line: String) throws {
+            if Go.hasSuffix(rest, "{") || Go.contains(rest, "{") { throw NotDrawn("composite states aren't drawn yet") }
+            if Go.contains(rest, "<<") { throw stereotype(rest) }
+            guard Go.hasPrefix(rest, "\"") else {
+                guard StateDiagram.validName(rest) else { throw NotDrawn("`\(rest)` isn't a state name") }
+                _ = try state(rest)
+                return
+            }
+            let quoted = rest.slice(start: 1) ?? ""
+            let close = Go.index(quoted, "\"")
+            if close < 0 { throw NotDrawn("unclosed `\"` in `\(line)`") }
+            let lines = try StateDiagram.text(quoted.slice(end: close) ?? "")
+            let after = Go.trimSpace(quoted.slice(start: close + 1) ?? "")
+            guard Go.hasPrefix(after, "as ") else { throw NotDrawn("`state \"…\"` needs `as` and a name") }
+            let id = Go.trimSpace(Go.trimPrefix(after, "as "))
+            guard StateDiagram.validName(id) else { throw NotDrawn("`\(id)` isn't a state name") }
+            let index = try state(id)
+            if !lines.isEmpty {
+                diagram.states[index].lines = lines
+                described[index] = true
+            }
+        }
+
+        private func stereotype(_ text: String) -> NotDrawn {
+            let open = Go.index(text, "<<")
+            let rest = text.slice(start: open) ?? ""
+            let close = Go.index(rest, ">>")
+            let name = close >= 0 ? rest.slice(end: close + 2) ?? rest : rest
+            return NotDrawn("`\(name)` states aren't drawn yet")
+        }
+
+        /// The index of the state named id, adding it when it's new.
+        private mutating func state(_ id: String) throws -> Int {
+            if let index = named[id] { return index }
+            return try add(State(id: id, lines: [id], kind: .state), name: id)
+        }
+
+        private mutating func pseudostate(start: Bool) throws -> Int {
+            if let index = start ? self.start : end { return index }
+            let index = try add(State(id: "[*]", lines: [], kind: start ? .start : .end), name: nil)
+            if start { self.start = index } else { end = index }
+            return index
+        }
+
+        private mutating func add(_ state: State, name: String?) throws -> Int {
+            if diagram.states.count >= StateDiagram.maxStates { throw NotDrawn("more than \(StateDiagram.maxStates) states") }
+            diagram.states.append(state)
+            described.append(false)
+            if let name { named[name] = diagram.states.count - 1 }
+            return diagram.states.count - 1
+        }
+    }
+}
