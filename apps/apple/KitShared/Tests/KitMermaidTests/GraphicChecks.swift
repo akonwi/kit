@@ -1,0 +1,209 @@
+import CoreGraphics
+import Foundation
+import KitMermaid
+@testable import KitMermaidScene
+import Testing
+
+/// The checks ADR 0092 asks of every graph drawn as a graphic, made as a
+/// reader would make them: every part can be pointed at, nothing is drawn
+/// over a node or another edge's text, every edge runs from its source's
+/// outline to its target's without crossing another node or text,
+/// everything drawn is inside the drawing, and no text is cut. Each diagram
+/// type drawn by `LayeredGraphic` runs them on every fixture.
+enum GraphicChecks {
+    /// Where each node's part is drawn, from the graphic's hit boxes.
+    static func nodeBoxes(_ graph: LayeredGraphic.Graph, _ graphic: MermaidGraphic) -> [Part: CGRect] {
+        let parts = Set(graph.nodes.map(\.part))
+        var result: [Part: CGRect] = [:]
+        for hit in graphic.hits {
+            if case .box(let rect) = hit.shape, parts.contains(hit.part) { result[hit.part] = rect }
+        }
+        return result
+    }
+
+    static func plates(_ graphic: MermaidGraphic) -> [CGRect] {
+        graphic.elements.compactMap { element -> CGRect? in
+            if case .plate(let rect) = element { return rect }
+            return nil
+        }
+    }
+
+    static func edges(_ graphic: MermaidGraphic) -> [MermaidGraphic.Edge] {
+        graphic.elements.compactMap { element -> MermaidGraphic.Edge? in
+            if case .edge(let edge) = element { return edge }
+            return nil
+        }
+    }
+
+    /// A node's outline as drawn: its rectangle and whether it is round.
+    struct Outline: CustomStringConvertible {
+        let rect: CGRect
+        let round: Bool
+
+        /// Whether point lies on the outline, within the width of a line.
+        func isOn(_ point: CGPoint, within reach: CGFloat = 1.5) -> Bool {
+            if round {
+                let distance = hypot(point.x - rect.midX, point.y - rect.midY)
+                return abs(distance - rect.width / 2) <= reach
+            }
+            guard rect.insetBy(dx: -reach, dy: -reach).contains(point) else { return false }
+            let inside = min(point.x - rect.minX, rect.maxX - point.x, point.y - rect.minY, rect.maxY - point.y)
+            return inside <= reach
+        }
+
+        var description: String { "\(round ? "circle" : "box") \(rect)" }
+    }
+
+    /// Each node's outline, in the graph's order, which is the order nodes
+    /// are drawn in.
+    static func outlines(_ graphic: MermaidGraphic) -> [Outline] {
+        graphic.elements.compactMap { element -> Outline? in
+            guard case .node(let shape, let rect) = element else { return nil }
+            return switch shape {
+            case .box: Outline(rect: rect, round: false)
+            case .dot, .ring: Outline(rect: rect, round: true)
+            }
+        }
+    }
+
+    /// The words of the text drawn in a role, in drawing order.
+    static func words(_ graphic: MermaidGraphic, _ role: MermaidGraphic.TextRole) -> [String] {
+        var drawn: [String] = []
+        for case .text(let text, at: _, let found) in graphic.elements where found == role {
+            drawn += text.split(separator: " ").map(String.init)
+        }
+        return drawn
+    }
+
+    /// Checks graphic, drawn from graph, as a reader would. label names the
+    /// layout in failures, such as its fixture and direction.
+    static func expectReadable(_ graph: LayeredGraphic.Graph, _ graphic: MermaidGraphic, _ label: String,
+                               sourceLocation: SourceLocation = #_sourceLocation) {
+        let boxes = nodeBoxes(graph, graphic)
+        let plates = plates(graphic)
+        let edges = edges(graphic)
+        let outlines = outlines(graphic)
+        #expect(outlines.count == graph.nodes.count, "\(label): \(outlines.count) nodes drawn",
+                sourceLocation: sourceLocation)
+        let edgeParts = Set(graph.edges.map(\.part))
+        let platesByPart = graphic.hits.compactMap { hit -> (Part, CGRect)? in
+            guard edgeParts.contains(hit.part), case .box(let rect) = hit.shape else { return nil }
+            return (hit.part, rect)
+        }
+
+        // Every part is drawn, once in the list of parts, and can be
+        // pointed at.
+        #expect(Set(graphic.parts) == Set(graph.nodes.map(\.part) + graph.edges.map(\.part)),
+                "\(label): parts", sourceLocation: sourceLocation)
+        for node in graph.nodes {
+            guard let box = boxes[node.part] else {
+                Issue.record("\(label): \(node.part) has no box", sourceLocation: sourceLocation)
+                continue
+            }
+            #expect(graphic.part(at: CGPoint(x: box.midX, y: box.midY)) == node.part,
+                    "\(label): \(node.part) at its center", sourceLocation: sourceLocation)
+        }
+        for edge in graph.edges {
+            guard let line = edges.first(where: { $0.part == edge.part }) else {
+                Issue.record("\(label): \(edge.part) has no line", sourceLocation: sourceLocation)
+                continue
+            }
+            let reached = line.points().contains { graphic.part(at: $0) == edge.part }
+                || graphic.hits.contains { hit in
+                    guard hit.part == edge.part, case .box(let rect) = hit.shape else { return false }
+                    return graphic.part(at: CGPoint(x: rect.midX, y: rect.midY)) == edge.part
+                }
+            #expect(reached, "\(label): \(edge.part) can't be pointed at", sourceLocation: sourceLocation)
+
+            // It runs from its source's outline to its target's.
+            if outlines.indices.contains(edge.from), outlines.indices.contains(edge.to) {
+                let from = outlines[edge.from], to = outlines[edge.to]
+                #expect(from.isOn(line.start),
+                        "\(label): \(edge.part) starts at \(line.start), not on \(from)", sourceLocation: sourceLocation)
+                #expect(to.isOn(line.head.tip),
+                        "\(label): \(edge.part) ends at \(line.head.tip), not on \(to)", sourceLocation: sourceLocation)
+            }
+
+            // On its way it passes over no other node and no other edge's
+            // text; its own text's plate sits on it.
+            let points = line.points(steps: 24)
+            for (index, outline) in outlines.enumerated() where index != edge.from && index != edge.to {
+                let inner = outline.rect.insetBy(dx: 1, dy: 1)
+                if let point = points.first(where: inner.contains) {
+                    Issue.record("\(label): \(edge.part) crosses \(graph.nodes[index].part) at \(point)",
+                                 sourceLocation: sourceLocation)
+                }
+            }
+            for (part, plate) in platesByPart where part != edge.part {
+                let inner = plate.insetBy(dx: 1, dy: 1)
+                if let point = points.first(where: inner.contains) {
+                    Issue.record("\(label): \(edge.part) runs under \(part)'s text at \(point)",
+                                 sourceLocation: sourceLocation)
+                }
+            }
+        }
+
+        // No node or edge text is drawn over another.
+        let shapes = Array(boxes.values)
+        for (i, a) in shapes.enumerated() {
+            for b in shapes[(i + 1)...] {
+                #expect(!a.insetBy(dx: -4, dy: -4).intersects(b), "\(label): \(a) and \(b)", sourceLocation: sourceLocation)
+            }
+            for plate in plates {
+                #expect(!a.intersects(plate), "\(label): \(a) under \(plate)", sourceLocation: sourceLocation)
+            }
+        }
+        for (i, a) in plates.enumerated() {
+            for b in plates[(i + 1)...] {
+                #expect(!a.intersects(b), "\(label): plates \(a) and \(b)", sourceLocation: sourceLocation)
+            }
+        }
+
+        // Everything drawn is inside the drawing, a margin from its edge,
+        // and the drawing is one both apps can show whole.
+        let inside = CGRect(origin: .zero, size: graphic.size).insetBy(dx: LayeredGraphic.margin - 1.5,
+                                                                      dy: LayeredGraphic.margin - 1.5)
+        for edge in edges {
+            #expect(inside.contains(edge.bounds), "\(label): \(edge.part) \(edge.bounds) outside \(graphic.size)",
+                    sourceLocation: sourceLocation)
+            #expect(inside.contains(edge.head.tip), "\(label): \(edge.part)'s head outside \(graphic.size)",
+                    sourceLocation: sourceLocation)
+        }
+        for element in graphic.elements {
+            if case .edge = element { continue }
+            let rect = element.extent
+            if rect.isNull { continue }
+            #expect(inside.contains(rect), "\(label): \(element) outside \(graphic.size)", sourceLocation: sourceLocation)
+        }
+        #expect(graphic.size.width <= LayeredGraphic.maxSide && graphic.size.height <= LayeredGraphic.maxSide
+            && graphic.size.width * graphic.size.height <= LayeredGraphic.maxArea,
+                "\(label): \(graphic.size) too large", sourceLocation: sourceLocation)
+
+        // Every word written is drawn, wrapped rather than cut.
+        func written(_ lines: [[String]]) -> [String] {
+            lines.flatMap { $0.flatMap { $0.split(separator: " ").map(String.init) } }.sorted()
+        }
+        #expect(words(graphic, .node).sorted() == written(graph.nodes.map(\.lines)),
+                "\(label): node text", sourceLocation: sourceLocation)
+        #expect(words(graphic, .label).sorted() == written(graph.edges.map(\.lines)),
+                "\(label): edge text", sourceLocation: sourceLocation)
+        let title = graph.title.split(separator: " ").map(String.init)
+        #expect(words(graphic, .title) == title, "\(label): title", sourceLocation: sourceLocation)
+    }
+
+    /// Lays graph out every way the apps can, flowing each of directions:
+    /// as it is, and compact flowing down or up, as a narrow column lays it
+    /// out. Checks each layout.
+    static func expectEveryLayoutReadable(_ graph: LayeredGraphic.Graph, fonts: MermaidGraphic.Fonts, _ name: String,
+                                          directions: [LayeredGraphic.Direction] = [.down, .up, .right, .left],
+                                          sourceLocation: SourceLocation = #_sourceLocation) throws {
+        for direction in directions {
+            for compact in direction.sideways ? [false] : [false, true] {
+                let graphic = try LayeredGraphic.make(graph, fonts: fonts, direction: direction, compact: compact,
+                                                      budget: LayoutBudget(.seconds(5)))
+                expectReadable(graph, graphic, "\(name) \(direction)\(compact ? " compact" : "")",
+                               sourceLocation: sourceLocation)
+            }
+        }
+    }
+}
