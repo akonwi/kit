@@ -38,7 +38,17 @@ text and error status, and context messages with their framing. It omits
 thinking and its signatures, provider metadata and replay signatures, tool
 result details, file and image data, and compaction summaries; attachments
 appear as placeholders. `History` remains the complete record for
-applications.
+applications. A search also matches a tool result by its tool's name, which
+precedes the result's text for searching but not in reads.
+
+When a droid has memory tools, compaction places a notice after its summary:
+the summarized messages are no longer in context, and their exact text,
+including tool output the summary leaves out, can be searched and read with
+the named tools. A model otherwise has no cue that what it no longer sees is
+still there. The notice is a separate block of the summary message, and a
+later compaction leaves it out of the summary it updates. The notice is left
+out when only the summary without it would shrink context, so it never stops a
+compaction.
 
 Memory leaves out its own activity so recall does not find itself: calls to
 tools marked as memory tools, and results whose details carry the
@@ -92,8 +102,9 @@ stored size before decoding it, and loads messages in small pages, so it
 decodes no more than it examines. Index catch-up reads at most 5,000 messages
 and 8 MiB of stored messages per search, with the same exception for a single
 larger message. A read covers at most 10 messages on each side of a
-reference and returns at most 24 KiB; one message reads in 16 KiB pieces with
-an offset that continues it.
+reference and returns at most 24 KiB: the message read gets up to 16 KiB and
+its neighbors share the rest, at most 4 KiB each. An offset continues a
+message that was cut.
 
 ### Kit
 

@@ -18,7 +18,7 @@ import (
 const (
 	// memoryIndexVersion identifies how droids derives indexed text. A change
 	// to that derivation increments it, and the next search rebuilds the index.
-	memoryIndexVersion = 1
+	memoryIndexVersion = 2
 
 	// maxMemoryCatchUpMessages and maxMemoryCatchUpBytes bound the history,
 	// in messages and stored bytes, one search adds to the index before it
@@ -175,7 +175,7 @@ func (rt *sdkRuntime) catchUpMemoryIndex(ctx context.Context, index MemoryIndex,
 			message := view.remember(envelope.Message)
 			var text string
 			if !message.omitted {
-				text = strings.ToLower(message.text)
+				text = strings.ToLower(message.searchable())
 			}
 			// One batch holds at most its bound, or a single larger message.
 			if batchBytes > 0 && batchBytes+len(text) > maxMemoryIndexBatchBytes {

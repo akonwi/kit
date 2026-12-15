@@ -1383,7 +1383,8 @@ or one larger message, and checks each message's stored size before decoding
 it; `Next`
 continues a search that stopped at `limit` or `scan_budget`. `ReadMemory`
 returns the exact text of up to 10 messages on each side of a reference,
-within 24 KiB, and continues a long message from an `Offset` it returned,
+within 24 KiB, giving the message read up to 16 KiB and its neighbors at most
+4 KiB each, and continues a long message from an `Offset` it returned,
 which must fall on a character boundary. Requests outside
 these bounds return `ErrInvalidMemoryRequest`; a reference that names no
 message, or whose message ID does not match, returns `ErrMemoryNotFound`.
@@ -1394,7 +1395,11 @@ summaries, and the calls and results of memory tools, which it identifies by
 the tools' marking and by the `droids_memory` object in their result details.
 
 The standard memory tools expose both methods to the model under the names an
-application gives them and run in parallel.
+application gives them and run in parallel. A search matches a tool result by
+its tool's name too. When a droid has a memory search tool, compaction follows
+its summary with a notice naming the memory tools, so the model knows what it
+no longer sees can be recalled, unless only the summary without it would shrink
+context; a later compaction leaves the notice out of the summary it updates.
 
 ### Memory index
 

@@ -20,34 +20,44 @@ import (
 // TestLiveModelRecallsToolOutputAfterCompaction checks that a real model,
 // asked about tool output that compaction removed from its context, finds it
 // with the memory tools. It uses a temporary SQLite store and no application
-// state:
+// state, with OpenAI or OpenCode Go:
 //
 //	OPENAI_API_KEY=... go test -tags live -run TestLiveModelRecalls ./droids/
+//	OPENCODE_API_KEY=... go test -tags live -run TestLiveModelRecalls ./droids/
+//
+// OPENAI_MODEL or OPENCODE_GO_MODEL chooses the model.
 func TestLiveModelRecallsToolOutputAfterCompaction(t *testing.T) {
-	apiKey := os.Getenv("OPENAI_API_KEY")
-	if apiKey == "" {
-		t.Skip("OPENAI_API_KEY is not set")
+	var (
+		providers droids.Providers
+		selector  string
+		err       error
+	)
+	switch {
+	case os.Getenv("OPENAI_API_KEY") != "":
+		providers, err = droids.NewProviders(droids.OpenAI{APIKey: os.Getenv("OPENAI_API_KEY")})
+		selector = "openai/" + liveEnv("OPENAI_MODEL", "gpt-4.1-mini")
+	case os.Getenv("OPENCODE_API_KEY") != "":
+		providers, err = droids.NewProviders(droids.OpenCodeGo{APIKey: os.Getenv("OPENCODE_API_KEY")})
+		selector = "opencode-go/" + liveEnv("OPENCODE_GO_MODEL", "kimi-k3")
+	default:
+		t.Skip("neither OPENAI_API_KEY nor OPENCODE_API_KEY is set")
 	}
-	selector := os.Getenv("OPENAI_MODEL")
-	if selector == "" {
-		selector = "gpt-4.1-mini"
-	}
-	providers, err := droids.NewProviders(droids.OpenAI{APIKey: apiKey})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if _, ok := providers.Model(selector); !ok {
-		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
-		err := providers.RefreshModels(ctx)
-		cancel()
-		if err != nil {
-			t.Fatalf("refresh models: %v", err)
-		}
 	}
 	model, err := providers.Resolve(selector)
 	if err != nil {
-		t.Fatal(err)
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		refreshErr := providers.RefreshModels(ctx)
+		cancel()
+		if refreshErr != nil {
+			t.Fatalf("refresh models: %v", refreshErr)
+		}
+		if model, err = providers.Resolve(selector); err != nil {
+			t.Fatal(err)
+		}
 	}
+	t.Logf("model %s", selector)
 
 	var entropy [4]byte
 	if _, err := rand.Read(entropy[:]); err != nil {
@@ -143,4 +153,11 @@ func TestLiveModelRecallsToolOutputAfterCompaction(t *testing.T) {
 	if len(memoryCalls) == 0 {
 		t.Fatalf("the model answered %q without memory tools", answer)
 	}
+}
+
+func liveEnv(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
 }

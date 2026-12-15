@@ -149,38 +149,39 @@ func TestSearchMemoryStopsAtItsByteBudget(t *testing.T) {
 	}
 }
 
-func TestReadMemorySharesItsByteBudgetAcrossAWindow(t *testing.T) {
+func TestReadMemoryGivesTheMessageReadMostOfTheWindow(t *testing.T) {
 	droid := spawnMemoryTestDroid(t)
 	texts := make([]string, 25)
 	for index := range texts {
-		texts[index] = strings.Repeat(string(rune('a'+index)), 5_000)
+		texts[index] = strings.Repeat(string(rune('a'+index)), 20_000)
 	}
 	sequences := seedMemory(t, droid, texts)
-	window, err := droid.ReadMemory(t.Context(), MemoryRead{Ref: MemoryRef{Sequence: sequences[12]}, Before: 10, After: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(window.Entries) != 21 {
-		t.Fatalf("entries = %d, want 21", len(window.Entries))
-	}
-	share := maxMemoryReadBytes / 21
-	total := 0
-	for index, entry := range window.Entries {
-		if entry.Ref.Sequence != sequences[2+index] || len(entry.Text) != share || entry.NextOffset != share {
-			t.Fatalf("entry %d = seq %d, %d bytes, next %d; want seq %d, %d bytes", index, entry.Ref.Sequence, len(entry.Text), entry.NextOffset, sequences[2+index], share)
+	for _, test := range []struct {
+		span, neighbor int
+	}{
+		{span: 10, neighbor: (maxMemoryReadBytes - maxMemoryChunkBytes) / 20},
+		{span: 1, neighbor: maxMemoryEntryBytes},
+	} {
+		window, err := droid.ReadMemory(t.Context(), MemoryRead{Ref: MemoryRef{Sequence: sequences[12]}, Before: test.span, After: test.span})
+		if err != nil {
+			t.Fatal(err)
 		}
-		total += len(entry.Text)
-	}
-	if total > maxMemoryReadBytes {
-		t.Fatalf("window text = %d bytes, over %d", total, maxMemoryReadBytes)
-	}
-	narrow, err := droid.ReadMemory(t.Context(), MemoryRead{Ref: MemoryRef{Sequence: sequences[12]}, Before: 1, After: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, entry := range narrow.Entries {
-		if len(entry.Text) != maxMemoryEntryBytes {
-			t.Fatalf("narrow entry = %d bytes, want %d", len(entry.Text), maxMemoryEntryBytes)
+		if len(window.Entries) != 2*test.span+1 {
+			t.Fatalf("entries = %d, want %d", len(window.Entries), 2*test.span+1)
+		}
+		total := 0
+		for index, entry := range window.Entries {
+			want := test.neighbor
+			if index == test.span {
+				want = maxMemoryChunkBytes
+			}
+			if entry.Ref.Sequence != sequences[12-test.span+index] || len(entry.Text) != want || entry.NextOffset != want {
+				t.Fatalf("span %d entry %d = seq %d, %d bytes, next %d; want seq %d, %d bytes", test.span, index, entry.Ref.Sequence, len(entry.Text), entry.NextOffset, sequences[12-test.span+index], want)
+			}
+			total += len(entry.Text)
+		}
+		if total > maxMemoryReadBytes {
+			t.Fatalf("span %d window text = %d bytes, over %d", test.span, total, maxMemoryReadBytes)
 		}
 	}
 }

@@ -29,9 +29,10 @@ type memoryStep func(droids.Request) droids.AssistantMessage
 // memoryProviders answers each model request with the next scripted step,
 // and compaction summary requests with a summary that omits tool output.
 type memoryProviders struct {
-	mu       sync.Mutex
-	steps    []memoryStep
-	requests []droids.Request
+	mu        sync.Mutex
+	steps     []memoryStep
+	requests  []droids.Request
+	summaries []droids.Request
 }
 
 func (p *memoryProviders) script(steps ...memoryStep) {
@@ -64,6 +65,9 @@ func (p *memoryProviders) Model(id string) (droids.Model, bool) {
 func (p *memoryProviders) RefreshModels(context.Context) error { return nil }
 func (p *memoryProviders) Stream(_ context.Context, _ droids.Model, request droids.Request) droids.Stream {
 	if strings.Contains(request.SystemPrompt, "Summarize the supplied conversation") {
+		p.mu.Lock()
+		p.summaries = append(p.summaries, request)
+		p.mu.Unlock()
 		return sdkStaticStream(droids.AssistantMessage{
 			Provider: "test", Model: "memory", StopReason: droids.StopReasonStop,
 			Content: []droids.AssistantContent{droids.TextContent{Text: "A fixture was loaded; its output is omitted."}},
@@ -227,6 +231,31 @@ func readWhole(t *testing.T, droid *droids.Droid, ref droids.MemoryRef) (string,
 	}
 }
 
+func TestCompactionLeavesOutTheMemoryNoticeWhenOnlyTheSummaryFits(t *testing.T) {
+	store, err := sqlitestore.Open(t.Context(), sqlitestore.Options{Path: filepath.Join(t.TempDir(), "memory.sqlite")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	providers := &memoryProviders{}
+	droid := spawnMemoryDroid(t, "conversation_small", store, providers, memoryTools())
+	providers.script(memoryText("One."), memoryText("Two."))
+	waitForCompleted(t, droid, "First, at a length the summary can replace but not with a notice beside it.")
+	waitForCompleted(t, droid, "Second.")
+	compacted, err := droid.CompactContext(t.Context(), droids.CompactContextOptions{
+		OperationID: "compact_small", Target: droids.ContextTarget{Model: resolvedTestModel(providers, "test/memory")}, Force: true,
+	})
+	if err != nil || !compacted.Compacted {
+		t.Fatalf("CompactContext = %+v, %v", compacted, err)
+	}
+	providers.script(memoryText("Three."))
+	before := len(providers.modelRequests())
+	waitForCompleted(t, droid, "Third.")
+	summary, ok := providers.modelRequests()[before].Messages[0].(droids.ContextMessage)
+	if want := (droids.TextInput{Text: "[context summary]\nA fixture was loaded; its output is omitted."}); !ok || summary.Kind != "summary" || len(summary.Content) != 1 || summary.Content[0] != want {
+		t.Fatalf("compacted context starts with %#v, want only the summary", providers.modelRequests()[before].Messages[0])
+	}
+}
+
 func TestMemoryRecallsExactToolOutputAfterCompactionAndRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "memory.sqlite")
 	store, err := sqlitestore.Open(t.Context(), sqlitestore.Options{Path: path})
@@ -264,9 +293,28 @@ func TestMemoryRecallsExactToolOutputAfterCompactionAndRestart(t *testing.T) {
 	if requestContains(requests[0], memorySentinel) {
 		t.Fatal("compacted context still holds the tool output")
 	}
+	const notice = "[Earlier messages are summarized above and are no longer in context. Their exact text, including tool output the summary leaves out, is still available: search it with search_memory and read it with read_memory.]"
+	summary, ok := requests[0].Messages[0].(droids.ContextMessage)
+	if !ok || summary.Kind != "summary" || len(summary.Content) != 2 || summary.Content[1] != (droids.TextInput{Text: notice}) {
+		t.Fatalf("compacted context starts with %#v, want the summary and the memory notice", requests[0].Messages[0])
+	}
 	recalled := lastToolResultText(t, requests[1], "search_memory")
 	if !strings.Contains(recalled, memorySentinel) || !strings.Contains(recalled, "1 match for") {
 		t.Fatalf("search_memory result = %q", recalled)
+	}
+
+	// A later compaction updates the summary without carrying the notice into it.
+	if _, err := droid.CompactContext(t.Context(), droids.CompactContextOptions{
+		OperationID: "compact_memory_again", Target: droids.ContextTarget{Model: resolvedTestModel(providers, "test/memory")}, Force: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	providers.mu.Lock()
+	summaryRequests := append([]droids.Request(nil), providers.summaries...)
+	providers.mu.Unlock()
+	last := summaryRequests[len(summaryRequests)-1]
+	if !requestContains(last, "<previous-summary>\nA fixture was loaded; its output is omitted.\n</previous-summary>") || requestContains(last, "is still available: search it with") {
+		t.Fatalf("the later summary request carries the memory notice or lacks the previous summary: %#v", last.Messages)
 	}
 
 	search := searchMemory(t, droid, droids.MemoryQuery{Text: memorySentinel})
@@ -277,6 +325,11 @@ func TestMemoryRecallsExactToolOutputAfterCompactionAndRestart(t *testing.T) {
 	if hit.Role != droids.RoleToolResult || hit.ToolName != "load_fixture" || hit.Matches != 1 ||
 		!strings.Contains(hit.Snippet, "the build failed with "+memorySentinel+" in pkg/ünïcode") || len(hit.Snippet) > 300 {
 		t.Fatalf("hit = %+v", hit)
+	}
+	// A tool's name finds its results, though reads return the result alone.
+	byTool := searchMemory(t, droid, droids.MemoryQuery{Text: "load_fixture", Roles: []droids.Role{droids.RoleToolResult}})
+	if len(byTool.Hits) != 1 || byTool.Hits[0].Ref != hit.Ref || !strings.HasPrefix(byTool.Hits[0].Snippet, "[Tool result: load_fixture] alpha beta") {
+		t.Fatalf("search by tool name = %+v", byTool.Hits)
 	}
 	whole, reads := readWhole(t, droid, hit.Ref)
 	if whole != memoryFixtureOutput {

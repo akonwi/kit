@@ -33,7 +33,6 @@ const (
 	maxMemoryReadSpan        = 10
 	maxMemoryReadBytes       = 24 << 10
 	maxMemoryEntryBytes      = 4 << 10
-	minMemoryEntryBytes      = 512
 	maxMemoryChunkBytes      = 16 << 10
 	maxMemoryToolNameBytes   = 256
 	maxMemoryMessageIDBytes  = 256
@@ -137,7 +136,9 @@ type MemoryRead struct {
 	Offset int
 }
 
-// MemoryWindow is a chronological window of remembered messages.
+// MemoryWindow is a chronological window of remembered messages. The message
+// read gets up to 16 KiB and its neighbors share the rest of 24 KiB, at most
+// 4 KiB each.
 type MemoryWindow struct {
 	Entries []MemoryEntry
 }
@@ -201,6 +202,16 @@ type remembered struct {
 	omitted  bool
 }
 
+// searchable is the text a search matches: a tool result's text follows a
+// line naming its tool, so a search for the tool finds its results. Reads
+// return text alone.
+func (r remembered) searchable() string {
+	if r.role == RoleToolResult && r.toolName != "" {
+		return "[Tool result: " + r.toolName + "]\n" + r.text
+	}
+	return r.text
+}
+
 func (rt *sdkRuntime) memoryView() (memoryView, error) {
 	rt.mu.Lock()
 	closed := rt.closed
@@ -211,7 +222,7 @@ func (rt *sdkRuntime) memoryView() (memoryView, error) {
 	view := newMemoryView()
 	if configuration := rt.currentRequestConfiguration(); configuration != nil {
 		for name, tool := range configuration.toolsByName {
-			if tool.isMemory() {
+			if tool.memoryTool() != "" {
 				view.tools[name] = struct{}{}
 			}
 		}
@@ -560,7 +571,7 @@ func (s *memorySearch) examine(ctx context.Context, record EncodedRecord) (bool,
 		(s.tool != "" && (message.role != RoleToolResult || message.toolName != s.tool)) {
 		return false, nil
 	}
-	snippet, matches, ok := matchMemory(message.text, s.terms)
+	snippet, matches, ok := matchMemory(message.searchable(), s.terms)
 	if !ok {
 		return false, nil
 	}
@@ -780,43 +791,67 @@ func (rt *sdkRuntime) readMemory(ctx context.Context, request MemoryRead) (Memor
 		}
 	}
 
-	budget := maxMemoryChunkBytes
-	if len(envelopes) > 1 {
-		budget = min(maxMemoryEntryBytes, max(minMemoryEntryBytes, maxMemoryReadBytes/len(envelopes)))
-	}
-	window := MemoryWindow{Entries: make([]MemoryEntry, 0, len(envelopes))}
-	for _, envelope := range envelopes {
-		message := view.remember(envelope.Message)
-		entry := MemoryEntry{
-			Ref:    MemoryRef{Sequence: envelope.Sequence, MessageID: envelope.ID},
-			TurnID: envelope.TurnID, Role: message.role, ToolName: message.toolName,
-			IsError: message.isError, CreatedAt: envelope.CreatedAt, Omitted: message.omitted,
+	// The message read gets up to 16 KiB; its neighbors share what remains of
+	// the window's 24 KiB, at most 4 KiB each.
+	messages := make([]remembered, len(envelopes))
+	target := -1
+	for index, envelope := range envelopes {
+		messages[index] = view.remember(envelope.Message)
+		if envelope.Sequence == request.Ref.Sequence {
+			target = index
 		}
-		if !message.omitted {
-			start := 0
-			if envelope.Sequence == request.Ref.Sequence {
-				start = request.Offset
-			}
-			if start > len(message.text) {
-				return MemoryWindow{}, fmt.Errorf("%w: offset %d is past the end of message %d", ErrInvalidMemoryRequest, start, envelope.Sequence)
-			}
-			if start < len(message.text) && !utf8.RuneStart(message.text[start]) {
-				return MemoryWindow{}, fmt.Errorf("%w: offset %d is inside a character of message %d", ErrInvalidMemoryRequest, start, envelope.Sequence)
-			}
-			end := min(len(message.text), start+budget)
-			for end < len(message.text) && end > start && !utf8.RuneStart(message.text[end]) {
-				end--
-			}
-			entry.Text = message.text[start:end]
-			if end < len(message.text) {
-				entry.NextOffset = end
-			}
-		} else if envelope.Sequence == request.Ref.Sequence && request.Offset > 0 {
-			return MemoryWindow{}, fmt.Errorf("%w: message %d is left out of memory", ErrInvalidMemoryRequest, envelope.Sequence)
-		}
-		window.Entries = append(window.Entries, entry)
 	}
-	return window, nil
+	if target < 0 {
+		return MemoryWindow{}, fmt.Errorf("%w: no message %d in this conversation", ErrMemoryNotFound, request.Ref.Sequence)
+	}
+	entries := make([]MemoryEntry, len(envelopes))
+	if err := cutMemoryEntry(&entries[target], envelopes[target], messages[target], request.Offset, maxMemoryChunkBytes); err != nil {
+		return MemoryWindow{}, err
+	}
+	if neighbors := len(envelopes) - 1; neighbors > 0 {
+		share := min(maxMemoryEntryBytes, (maxMemoryReadBytes-len(entries[target].Text))/neighbors)
+		for index := range envelopes {
+			if index == target {
+				continue
+			}
+			if err := cutMemoryEntry(&entries[index], envelopes[index], messages[index], 0, share); err != nil {
+				return MemoryWindow{}, err
+			}
+		}
+	}
+	return MemoryWindow{Entries: entries}, nil
+}
+
+// cutMemoryEntry fills entry with at most budget bytes of message's text from
+// start, which must fall on a character boundary.
+func cutMemoryEntry(entry *MemoryEntry, envelope MessageEnvelope, message remembered, start, budget int) error {
+	*entry = MemoryEntry{
+		Ref:    MemoryRef{Sequence: envelope.Sequence, MessageID: envelope.ID},
+		TurnID: envelope.TurnID, Role: message.role, ToolName: message.toolName,
+		IsError: message.isError, CreatedAt: envelope.CreatedAt, Omitted: message.omitted,
+	}
+	if message.omitted {
+		if start > 0 {
+			return fmt.Errorf("%w: message %d is left out of memory", ErrInvalidMemoryRequest, envelope.Sequence)
+		}
+		return nil
+	}
+	text := message.text
+	if start > len(text) {
+		return fmt.Errorf("%w: offset %d is past the end of message %d", ErrInvalidMemoryRequest, start, envelope.Sequence)
+	}
+	if start < len(text) && !utf8.RuneStart(text[start]) {
+		return fmt.Errorf("%w: offset %d is inside a character of message %d", ErrInvalidMemoryRequest, start, envelope.Sequence)
+	}
+	end := min(len(text), start+budget)
+	for end < len(text) && end > start && !utf8.RuneStart(text[end]) {
+		end--
+	}
+	entry.Text = text[start:end]
+	if end < len(text) {
+		entry.NextOffset = end
+	}
+	return nil
 }
 
 func memoryIDSuffix(id MessageID) string {

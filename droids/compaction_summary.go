@@ -32,7 +32,8 @@ func serializeCompaction(messages []Message) (previous string, parts []string) {
 		case ContextMessage:
 			text := compactionInputText(msg.Content)
 			if msg.Kind == "summary" && msg.Source == "compaction" && msg.BoundaryID == "" {
-				summaries = append(summaries, strings.TrimPrefix(text, "[context summary]\n"))
+				// Only the first block is the summary; a memory notice follows it.
+				summaries = append(summaries, strings.TrimPrefix(compactionInputText(msg.Content[:min(1, len(msg.Content))]), "[context summary]\n"))
 			} else {
 				parts = append(parts, fmt.Sprintf("[Context: %s / %s]\n%s", msg.Kind, msg.Source, text))
 			}

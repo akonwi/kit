@@ -168,7 +168,7 @@ func (rt *sdkRuntime) compactCandidate(
 	reservedSummary = compactionSummaryHeadroom(reservedSummary, before, currentBefore, configuration)
 	var placeholder Message = ContextMessage{
 		Kind: "summary", Source: "compaction",
-		Content: []InputContent{TextInput{Text: "[context summary]\n" + strings.Repeat("x", 2*reservedSummary)}},
+		Content: summaryContent(strings.Repeat("x", 2*reservedSummary), ""),
 	}
 	if previous != nil {
 		envelope, err := messageEnvelopeFromWire(previous.summary)
@@ -204,25 +204,37 @@ func (rt *sdkRuntime) compactCandidate(
 	if err != nil {
 		return compactedContext{}, err
 	}
-	envelope := MessageEnvelope{
-		ID: messageID, ConversationID: rt.conversation, TurnID: turnID,
-		CreatedAt: time.Now().UTC(),
-		Message: ContextMessage{
-			Kind: "summary", Source: "compaction",
-			Content: []InputContent{TextInput{Text: "[context summary]\n" + summary}},
-		},
+	notice := compactionMemoryNotice(configuration)
+	install := func(notice string) (compactedContext, error) {
+		envelope := MessageEnvelope{
+			ID: messageID, ConversationID: rt.conversation, TurnID: turnID,
+			CreatedAt: time.Now().UTC(),
+			Message: ContextMessage{
+				Kind: "summary", Source: "compaction",
+				Content: summaryContent(summary, notice),
+			},
+		}
+		wire, err := messageEnvelopeToWire(envelope)
+		if err != nil {
+			return compactedContext{}, err
+		}
+		candidate[0] = envelope.Message
+		after, err := rt.validateCompactionReplacement(ctx, target, candidate, before, currentBefore, configuration, true)
+		return compactedContext{
+			prefixEnd: prefixEnd,
+			context:   append([]wireMessageEnvelope{wire}, contextWire[prefixEnd:]...),
+			summary:   wire, after: after,
+		}, err
 	}
-	wire, err := messageEnvelopeToWire(envelope)
-	if err != nil {
-		return compactedContext{}, err
+	compacted, err := install(notice)
+	// The memory notice is optional: a summary that shrinks context only
+	// without it, as a small context's may, is installed without it. If the
+	// bare summary is unsuitable too, later cuts measure it, not the notice.
+	var unsuitable *unsuitableCompactionCandidate
+	if notice != "" && errors.As(err, &unsuitable) {
+		return install("")
 	}
-	candidate[0] = envelope.Message
-	after, err := rt.validateCompactionReplacement(ctx, target, candidate, before, currentBefore, configuration, true)
-	return compactedContext{
-		prefixEnd: prefixEnd,
-		context:   append([]wireMessageEnvelope{wire}, contextWire[prefixEnd:]...),
-		summary:   wire, after: after,
-	}, err
+	return compacted, err
 }
 
 // Reserve modest summary space without excluding short forced compactions or
@@ -306,4 +318,15 @@ func (rt *sdkRuntime) validateCompactionReplacement(
 		return ContextUsage{}, unsuitableCandidate(fmt.Errorf("droids: compacted context is not safe for the current model"))
 	}
 	return after, nil
+}
+
+// summaryContent is a compaction summary as the model reads it, followed, when
+// the droid has memory tools, by a notice that the summarized messages can be
+// recalled. The notice is a separate block so later compactions leave it out.
+func summaryContent(summary, notice string) []InputContent {
+	content := []InputContent{TextInput{Text: "[context summary]\n" + summary}}
+	if notice != "" {
+		content = append(content, TextInput{Text: notice})
+	}
+	return content
 }
