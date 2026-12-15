@@ -162,6 +162,14 @@ private struct ShareCompose: View {
             }
             ShareActionsLayout {
                 Button {
+                    model.addToDraft(destination, note: note)
+                } label: {
+                    Text("Add to draft")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: 34)
+                }
+                .buttonStyle(.borderedProminent)
+                Button {
                     model.send(destination, note: note)
                 } label: {
                     // The words keep the button's width while it sends.
@@ -175,14 +183,6 @@ private struct ShareCompose: View {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityLabel("Send now")
-                Button {
-                    model.addToDraft(destination, note: note)
-                } label: {
-                    Text("Add to draft")
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 34)
-                }
-                .buttonStyle(.borderedProminent)
             }
             .buttonBorderShape(.capsule)
             .disabled(model.busy)
@@ -193,8 +193,7 @@ private struct ShareCompose: View {
 }
 
 /// The share actions: side by side at equal widths when each fits its share
-/// of the row on one line, and otherwise stacked, the last (the main action)
-/// first.
+/// of the row on one line, and otherwise stacked, in the same order.
 private struct ShareActionsLayout: Layout {
     var rowSpacing: CGFloat = 10
     var stackSpacing: CGFloat = 8
@@ -220,7 +219,7 @@ private struct ShareActionsLayout: Layout {
             }
         } else {
             var y = bounds.minY
-            for subview in subviews.reversed() {
+            for subview in subviews {
                 let size = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
                 subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: size.height))
                 y += size.height + stackSpacing
