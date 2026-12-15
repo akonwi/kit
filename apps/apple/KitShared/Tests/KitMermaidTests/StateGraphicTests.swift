@@ -251,8 +251,8 @@ struct StateGraphicTests {
         for (i, a) in boxes.enumerated() {
             for b in boxes[(i + 1)...] { #expect(!a.intersects(b)) }
         }
-        #expect(graphic.size.width <= StateGraphic.maxSide && graphic.size.height <= StateGraphic.maxSide)
-        #expect(graphic.size.width * graphic.size.height <= StateGraphic.maxArea)
+        #expect(graphic.size.width <= LayeredGraphic.maxSide && graphic.size.height <= LayeredGraphic.maxSide)
+        #expect(graphic.size.width * graphic.size.height <= LayeredGraphic.maxArea)
     }
 
     /// Everything drawn, loops and arrowheads included, lies within the
@@ -270,8 +270,8 @@ struct StateGraphicTests {
             """
         for text in try [source] + Self.names.map(StateDiagramTests.fixture) {
             let (_, graphic) = try Self.make(text, direction: direction)
-            let inside = CGRect(origin: .zero, size: graphic.size).insetBy(dx: StateGraphic.margin - 1.5,
-                                                                          dy: StateGraphic.margin - 1.5)
+            let inside = CGRect(origin: .zero, size: graphic.size).insetBy(dx: LayeredGraphic.margin - 1.5,
+                                                                          dy: LayeredGraphic.margin - 1.5)
             for edge in Self.edges(graphic) {
                 for point in edge.points(steps: 32) + [edge.head.tip] {
                     #expect(inside.contains(point), "\(direction): \(edge.part) at \(point) in \(graphic.size)")
@@ -295,8 +295,8 @@ struct StateGraphicTests {
         for index in 0..<118 { lines.append("  Busy --> Busy : again \(index)") }
         lines.append("  Busy --> [*]")
         let (_, graphic) = try Self.make(lines.joined(separator: "\n"), direction: direction)
-        let inside = CGRect(origin: .zero, size: graphic.size).insetBy(dx: StateGraphic.margin - 1.5,
-                                                                      dy: StateGraphic.margin - 1.5)
+        let inside = CGRect(origin: .zero, size: graphic.size).insetBy(dx: LayeredGraphic.margin - 1.5,
+                                                                      dy: LayeredGraphic.margin - 1.5)
         for edge in Self.edges(graphic) {
             #expect(inside.contains(edge.bounds), "\(direction): \(edge.part) \(edge.bounds) in \(graphic.size)")
             for point in edge.points(steps: 512) {

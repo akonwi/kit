@@ -133,7 +133,7 @@ struct DiagramPaneTests {
             return
         }
         #expect(parts == graphic)
-        for case .box(let rect, _) in graphic.elements {
+        for case .node(.box, let rect) in graphic.elements {
             #expect(picture.parts.part(at: CGPoint(x: rect.midX, y: rect.midY))?.target == .state)
         }
         #expect(picture.renderScale(zoom: 1) == 2)

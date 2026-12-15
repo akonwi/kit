@@ -103,17 +103,23 @@ public struct MermaidGraphic: Equatable, Sendable {
         }
     }
 
+    /// How a node is drawn within its rectangle.
+    public enum NodeShape: Equatable, Sendable {
+        /// A rectangle with rounded corners, lifted from the card.
+        case box(radius: CGFloat)
+        /// A filled dot, as a state diagram's start.
+        case dot
+        /// A ring around a dot, as a state diagram's end.
+        case ring
+    }
+
     public enum Element: Equatable, Sendable {
         /// An edge's line, then its arrowhead.
         case edge(Edge)
         /// The plate an edge's text sits on, in the card's color.
         case plate(CGRect)
-        /// A state, as a rounded rectangle lifted from the card.
-        case box(CGRect, radius: CGFloat)
-        /// The start: a filled dot.
-        case start(center: CGPoint, radius: CGFloat)
-        /// The end: a ring around a dot.
-        case end(center: CGPoint, radius: CGFloat)
+        /// A node in its shape, filling the rectangle.
+        case node(NodeShape, CGRect)
         /// A line of text centered on a point.
         case text(String, at: CGPoint, TextRole)
     }
@@ -314,7 +320,7 @@ enum GraphicText {
 
 extension MermaidGraphic.Element {
     /// The area the element covers, beyond its line's width, or null for
-    /// text, which sits on a state's box, a plate, or the title's row.
+    /// text, which sits on a node, a plate, or the title's row.
     var extent: CGRect {
         switch self {
         case .edge(let edge):
@@ -322,9 +328,7 @@ extension MermaidGraphic.Element {
             let tip = edge.head.tip
             return edge.bounds.union(CGRect(x: tip.x - reach, y: tip.y - reach, width: reach * 2, height: reach * 2))
                 .insetBy(dx: -1, dy: -1)
-        case .plate(let rect), .box(let rect, _): return rect
-        case .start(let center, let radius), .end(let center, let radius):
-            return CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+        case .plate(let rect), .node(_, let rect): return rect
         case .text: return .null
         }
     }
@@ -338,9 +342,7 @@ extension MermaidGraphic.Element {
                                      end: $0.end.moved(by: offset))
             }, part: edge.part))
         case .plate(let rect): .plate(rect.offsetBy(dx: offset.dx, dy: offset.dy))
-        case .box(let rect, let radius): .box(rect.offsetBy(dx: offset.dx, dy: offset.dy), radius: radius)
-        case .start(let center, let radius): .start(center: center.moved(by: offset), radius: radius)
-        case .end(let center, let radius): .end(center: center.moved(by: offset), radius: radius)
+        case .node(let shape, let rect): .node(shape, rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .text(let text, let point, let role): .text(text, at: point.moved(by: offset), role)
         }
     }

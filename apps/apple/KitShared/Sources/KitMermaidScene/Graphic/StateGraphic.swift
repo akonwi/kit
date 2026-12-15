@@ -1,245 +1,52 @@
 import CoreGraphics
-import CoreText
 import Foundation
 import KitMermaid
 
-/// A state diagram laid out as a graphic (ADR 0092): rounded states, a dot
-/// for the start and a ring for the end, curved transitions with an
-/// arrowhead each, and transition text on plates, wrapped rather than cut.
+/// A state diagram laid out as a graphic (ADR 0092): states as rounded
+/// boxes, a dot for the start and a ring for the end, drawn by
+/// `LayeredGraphic`.
 enum StateGraphic {
-    /// The widest a state's or a transition's text runs before it wraps,
-    /// and in a compact graphic.
-    static let nodeTextLimit: CGFloat = 180
-    static let labelTextLimit: CGFloat = 200
-    static let compactTextLimit: CGFloat = 150
-    /// Space around a state's text, and in a compact graphic, and a
-    /// state's narrowest width.
-    static let padding = CGSize(width: 16, height: 9)
-    static let compactPadding = CGSize(width: 10, height: 9)
-    static let minimumWidth: CGFloat = 64
+    /// The radius of a state's corners.
     static let cornerRadius: CGFloat = 10
-    static let startRadius: CGFloat = 7
-    static let endRadius: CGFloat = 9
-    /// Space around a transition's text on its plate.
-    static let platePadding = CGSize(width: 6, height: 3)
-    /// How far a loop on a state reaches past it, and how much further each
-    /// later loop on the same state reaches.
-    static let loopReach: CGFloat = 26
-    static let loopStep: CGFloat = 16
-    /// Space around the drawing, and between the title and the drawing.
-    static let margin: CGFloat = 6
-    static let titleGap: CGFloat = 12
-    /// The largest drawing, by side and by area, in points: small enough
-    /// that both apps can draw it whole as an image at 1x, margins included,
-    /// within their 8,192-pixel side and 16-million-pixel limits.
-    static let maxSide: CGFloat = 8_000
-    static let maxArea: CGFloat = 15_000_000
 
-    /// The diagram drawn flowing direction. A compact graphic is for a
-    /// narrow column: text the same size, wrapped sooner, with transition
-    /// texts between the same layers staggered along the flow rather than
-    /// set side by side, and closer spacing.
+    /// The diagram drawn flowing direction, compact for a narrow column.
     static func make(_ diagram: StateDiagram, fonts: MermaidGraphic.Fonts, direction: StateDiagram.Direction,
                      compact: Bool = false, budget: LayoutBudget) throws -> MermaidGraphic {
-        let sideways = direction.sideways
-        let padding = compact ? Self.compactPadding : Self.padding
-        let nodeTextLimit = compact ? Self.compactTextLimit : Self.nodeTextLimit
-        let labelTextLimit = compact ? Self.compactTextLimit : Self.labelTextLimit
-        let nodeLine = GraphicText.lineHeight(fonts.node)
-        let labelLine = GraphicText.lineHeight(fonts.label)
+        try LayeredGraphic.make(graph(diagram), fonts: fonts, direction: LayeredGraphic.Direction(direction),
+                                compact: compact, budget: budget)
+    }
 
-        // Each state's text and size on the drawing.
-        var texts: [[GraphicText.Line]] = []
-        var sizes: [CGSize] = []
-        for state in diagram.states {
-            switch state.kind {
-            case .start:
-                texts.append([])
-                sizes.append(CGSize(width: startRadius * 2, height: startRadius * 2))
-            case .end:
-                texts.append([])
-                sizes.append(CGSize(width: endRadius * 2, height: endRadius * 2))
-            case .state:
-                let lines = GraphicText.wrap(state.lines, fonts.node, limit: nodeTextLimit)
-                let widest = lines.map(\.width).max() ?? 0
-                texts.append(lines)
-                sizes.append(CGSize(width: max(minimumWidth, (widest + padding.width * 2).rounded(.up)),
-                                    height: (CGFloat(max(lines.count, 1)) * nodeLine + padding.height * 2).rounded(.up)))
+    /// The diagram as a graph: its states and transitions in order, so each
+    /// part's index is the parser's.
+    static func graph(_ diagram: StateDiagram) -> LayeredGraphic.Graph {
+        let nodes = diagram.states.enumerated().map { index, state in
+            let shape: MermaidGraphic.NodeShape = switch state.kind {
+            case .start: .dot
+            case .end: .ring
+            case .state: .box(radius: cornerRadius)
             }
+            return LayeredGraphic.Node(shape: shape, lines: state.lines, part: Part(.state, index))
         }
-        try budget.check()
-
-        // Each transition's text and its plate's size on the drawing.
-        var labels: [[GraphicText.Line]] = []
-        var plates: [CGSize?] = []
-        for transition in diagram.transitions {
-            let lines = GraphicText.wrap(transition.lines, fonts.label, limit: labelTextLimit)
-            labels.append(lines)
-            plates.append(lines.isEmpty ? nil : CGSize(
-                width: ((lines.map(\.width).max() ?? 0) + platePadding.width * 2).rounded(.up),
-                height: (CGFloat(lines.count) * labelLine + platePadding.height * 2).rounded(.up)))
+        let edges = diagram.transitions.enumerated().map { index, transition in
+            LayeredGraphic.Edge(from: transition.from, to: transition.to, lines: transition.lines,
+                                part: Part(.transition, index))
         }
-
-        /// A size on the drawing in layout's terms: across, then along.
-        func turned(_ size: CGSize) -> CGSize { sideways ? CGSize(width: size.height, height: size.width) : size }
-
-        // Loops on a state are drawn beside it, in room layout keeps there.
-        var loops: [Int: [Int]] = [:]
-        var edges: [LayeredLayout.Edge] = []
-        var routed: [Int] = []
-        for (index, transition) in diagram.transitions.enumerated() {
-            if transition.from == transition.to {
-                loops[transition.from, default: []].append(index)
-            } else {
-                edges.append(LayeredLayout.Edge(from: transition.from, to: transition.to,
-                                                label: plates[index].map(turned)))
-                routed.append(index)
-            }
-        }
-        var nodes: [LayeredLayout.Node] = []
-        for (index, state) in diagram.states.enumerated() {
-            let size = turned(sizes[index])
-            var room: CGFloat = 0
-            for (order, transition) in (loops[index] ?? []).enumerated() {
-                let reach = loopReach + CGFloat(order) * loopStep
-                let plate = plates[transition].map { turned($0).width + 10 } ?? 0
-                room = max(room, reach * 0.75 + plate + 4)
-            }
-            nodes.append(LayeredLayout.Node(along: size.height, across: size.width, beside: room,
-                                            round: state.kind != .state))
-        }
-        let placed = try LayeredLayout.place(nodes, edges, style: compact ? .compact : .standard, budget: budget)
-        try budget.check()
-
-        // The title, above the drawing.
-        let layoutSize = turned(placed.size)
-        let titleLines = diagram.title.isEmpty ? [] :
-            GraphicText.wrap([diagram.title], fonts.title, limit: max(240, layoutSize.width))
-        let titleLine = GraphicText.lineHeight(fonts.title)
-        let titleWidth = titleLines.map(\.width).max() ?? 0
-        let titleHeight = titleLines.isEmpty ? 0 : CGFloat(titleLines.count) * titleLine + titleGap
-        let width = max(layoutSize.width, titleWidth) + margin * 2
-        let height = layoutSize.height + titleHeight + margin * 2
-        if width > maxSide || height > maxSide || width * height > maxArea {
-            throw NotDrawn(reason: "the diagram is too large to draw")
-        }
-        let origin = CGPoint(x: margin + (width - margin * 2 - layoutSize.width) / 2, y: margin + titleHeight)
-
-        /// A point in layout's terms on the drawing.
-        func map(_ point: CGPoint) -> CGPoint {
-            let along = placed.size.height
-            let local: CGPoint
-            switch direction {
-            case .down: local = point
-            case .up: local = CGPoint(x: point.x, y: along - point.y)
-            case .right: local = CGPoint(x: point.y, y: point.x)
-            case .left: local = CGPoint(x: along - point.y, y: point.x)
-            }
-            return CGPoint(x: origin.x + local.x, y: origin.y + local.y)
-        }
-        /// Curves through waypoints in layout's terms, leaving and arriving
-        /// along the flow.
-        func curves(_ points: [CGPoint]) -> (CGPoint, [MermaidGraphic.Curve]) {
-            var kept: [CGPoint] = []
-            for point in points where kept.last.map({ abs($0.x - point.x) > 0.01 || abs($0.y - point.y) > 0.01 }) ?? true {
-                kept.append(point)
-            }
-            var result: [MermaidGraphic.Curve] = []
-            for (from, to) in zip(kept, kept.dropFirst()) {
-                let half = (to.y - from.y) / 2
-                result.append(MermaidGraphic.Curve(control1: map(CGPoint(x: from.x, y: from.y + half)),
-                                                   control2: map(CGPoint(x: to.x, y: to.y - half)), end: map(to)))
-            }
-            return (map(kept.first ?? .zero), result)
-        }
-
-        var lines: [MermaidGraphic.Element] = []
-        var platesDrawn: [MermaidGraphic.Element] = []
-        var shapes: [MermaidGraphic.Element] = []
-        var hits: [MermaidGraphic.Hit] = []
-
-        func addPlate(_ center: CGPoint, _ index: Int) {
-            guard let plate = plates[index] else { return }
-            let rect = CGRect(x: center.x - plate.width / 2, y: center.y - plate.height / 2,
-                              width: plate.width, height: plate.height)
-            platesDrawn.append(.plate(rect))
-            for (row, line) in labels[index].enumerated() {
-                platesDrawn.append(.text(line.text, at: CGPoint(x: rect.midX, y: rect.minY + platePadding.height
-                                                                     + labelLine * (CGFloat(row) + 0.5)), .label))
-            }
-            hits.append(MermaidGraphic.Hit(part: Part(.transition, index), shape: .box(rect)))
-        }
-
-        for (order, index) in routed.enumerated() {
-            let (start, pieces) = curves(placed.routes[order])
-            let edge = MermaidGraphic.Edge(start: start, curves: pieces, part: Part(.transition, index))
-            lines.append(.edge(edge))
-            hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
-            if let center = placed.labels[order] { addPlate(map(center), index) }
-        }
-        for (state, list) in loops.sorted(by: { $0.key < $1.key }) {
-            let center = placed.centers[state]
-            let size = turned(sizes[state])
-            for (order, index) in list.enumerated() {
-                let reach = loopReach + CGFloat(order) * loopStep
-                let side = center.x + size.width / 2
-                let leave = CGPoint(x: side, y: center.y - size.height / 3)
-                let enter = CGPoint(x: side, y: center.y + size.height / 3)
-                let edge = MermaidGraphic.Edge(start: map(leave), curves: [MermaidGraphic.Curve(
-                    control1: map(CGPoint(x: side + reach, y: leave.y - reach * 0.4)),
-                    control2: map(CGPoint(x: side + reach, y: enter.y + reach * 0.4)), end: map(enter))],
-                                               part: Part(.transition, index))
-                lines.append(.edge(edge))
-                hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
-                if let plate = plates[index] {
-                    let plateAcross = turned(plate).width
-                    addPlate(map(CGPoint(x: side + reach * 0.75 + 6 + plateAcross / 2, y: center.y)), index)
-                }
-            }
-        }
-        for (index, state) in diagram.states.enumerated() {
-            let center = map(placed.centers[index])
-            let size = sizes[index]
-            let rect = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2,
-                              width: size.width, height: size.height)
-            switch state.kind {
-            case .start: shapes.append(.start(center: center, radius: startRadius))
-            case .end: shapes.append(.end(center: center, radius: endRadius))
-            case .state:
-                shapes.append(.box(rect, radius: cornerRadius))
-                let top = center.y - CGFloat(texts[index].count) * nodeLine / 2
-                for (row, line) in texts[index].enumerated() {
-                    shapes.append(.text(line.text, at: CGPoint(x: center.x, y: top + nodeLine * (CGFloat(row) + 0.5)),
-                                        .node))
-                }
-            }
-            hits.append(MermaidGraphic.Hit(part: Part(.state, index),
-                                           shape: .box(state.kind == .state ? rect : rect.insetBy(dx: -3, dy: -3))))
-        }
-        var titles: [MermaidGraphic.Element] = []
-        for (row, line) in titleLines.enumerated() {
-            titles.append(.text(line.text, at: CGPoint(x: width / 2, y: margin + titleLine * (CGFloat(row) + 0.5)), .title))
-        }
-
         let states = diagram.states.filter { $0.kind == .state }.count
         var summary = "State diagram"
         if !diagram.title.isEmpty { summary += ", \(diagram.title)" }
         summary += ", \(states) \(states == 1 ? "state" : "states"), "
             + "\(diagram.transitions.count) \(diagram.transitions.count == 1 ? "transition" : "transitions")"
+        return LayeredGraphic.Graph(nodes: nodes, edges: edges, title: diagram.title, summary: summary)
+    }
+}
 
-        // Loops and curves can bulge past the room layout kept for them;
-        // the drawing grows to hold everything drawn, a margin around it.
-        let elements = lines + platesDrawn + shapes + titles
-        let drawn = elements.reduce(CGRect(x: margin, y: margin, width: width - margin * 2, height: height - margin * 2)) {
-            $0.union($1.extent)
+extension LayeredGraphic.Direction {
+    init(_ direction: StateDiagram.Direction) {
+        self = switch direction {
+        case .down: .down
+        case .up: .up
+        case .right: .right
+        case .left: .left
         }
-        let shift = CGVector(dx: max(0, margin - drawn.minX), dy: max(0, margin - drawn.minY))
-        let size = CGSize(width: (max(width, drawn.maxX + margin) + shift.dx).rounded(.up),
-                          height: (max(height, drawn.maxY + margin) + shift.dy).rounded(.up))
-        if size.width > maxSide || size.height > maxSide || size.width * size.height > maxArea {
-            throw NotDrawn(reason: "the diagram is too large to draw")
-        }
-        return MermaidGraphic(size: size, elements: elements.map { $0.moved(by: shift) },
-                              hits: hits.map { $0.moved(by: shift) }, summary: summary)
     }
 }

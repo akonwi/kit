@@ -34,8 +34,9 @@ public final class MermaidGraphicCache: Sendable {
     /// `StateDiagram.read(source)` gave: graphics are kept by source.
     public func state(_ diagram: StateDiagram, source: String, fonts: MermaidGraphic.Fonts,
                       direction: StateDiagram.Direction? = nil) -> Result<MermaidGraphic, NotDrawn> {
-        state(diagram, source: source, fonts: fonts, flow: direction ?? diagram.direction, compact: false,
-              budget: LayoutBudget())
+        layered(kind: "state", source: source, fonts: fonts,
+                flow: LayeredGraphic.Direction(direction ?? diagram.direction), compact: false,
+                budget: LayoutBudget()) { StateGraphic.graph(diagram) }
     }
 
     /// The state diagram as a graphic no wider than width where it can be,
@@ -46,42 +47,53 @@ public final class MermaidGraphicCache: Sendable {
     /// share one budget, so fitting takes no longer than laying out once.
     public func state(_ diagram: StateDiagram, source: String, fonts: MermaidGraphic.Fonts,
                       fitting width: CGFloat?) -> Result<MermaidGraphic, NotDrawn> {
+        layered(kind: "state", source: source, fonts: fonts, natural: LayeredGraphic.Direction(diagram.direction),
+                fitting: width) { StateGraphic.graph(diagram) }
+    }
+
+    /// A graph-shaped diagram as a graphic no wider than width where it can
+    /// be, as `state(_:source:fonts:fitting:)` describes. kind and source
+    /// identify the graph that graph makes.
+    private func layered(kind: String, source: String, fonts: MermaidGraphic.Fonts,
+                         natural: LayeredGraphic.Direction, fitting width: CGFloat?,
+                         graph: () -> LayeredGraphic.Graph) -> Result<MermaidGraphic, NotDrawn> {
         let budget = LayoutBudget()
-        let natural = state(diagram, source: source, fonts: fonts, flow: diagram.direction, compact: false,
-                            budget: budget)
-        guard let width, width > 0, case .success(var narrowest) = natural, narrowest.size.width > width else {
-            return natural
+        let first = layered(kind: kind, source: source, fonts: fonts, flow: natural, compact: false, budget: budget,
+                            graph: graph)
+        guard let width, width > 0, case .success(var narrowest) = first, narrowest.size.width > width else {
+            return first
         }
-        let down: StateDiagram.Direction = switch diagram.direction {
+        let down: LayeredGraphic.Direction = switch natural {
         case .left: .up
         case .right: .down
-        default: diagram.direction
+        default: natural
         }
-        if down != diagram.direction,
-           case .success(let turned) = state(diagram, source: source, fonts: fonts, flow: down, compact: false,
-                                             budget: budget),
+        if down != natural,
+           case .success(let turned) = layered(kind: kind, source: source, fonts: fonts, flow: down, compact: false,
+                                               budget: budget, graph: graph),
            turned.size.width < narrowest.size.width {
             if turned.size.width <= width { return .success(turned) }
             narrowest = turned
         }
-        if case .success(let compact) = state(diagram, source: source, fonts: fonts, flow: down, compact: true,
-                                              budget: budget),
+        if case .success(let compact) = layered(kind: kind, source: source, fonts: fonts, flow: down, compact: true,
+                                                budget: budget, graph: graph),
            compact.size.width <= width {
             return .success(compact)
         }
         return .success(narrowest)
     }
 
-    private func state(_ diagram: StateDiagram, source: String, fonts: MermaidGraphic.Fonts,
-                       flow: StateDiagram.Direction, compact: Bool, budget: LayoutBudget) -> Result<MermaidGraphic, NotDrawn> {
-        let key = "state \(flow)\(compact ? " compact" : "") \(fonts.key)\n\(source)" as NSString
+    private func layered(kind: String, source: String, fonts: MermaidGraphic.Fonts, flow: LayeredGraphic.Direction,
+                         compact: Bool, budget: LayoutBudget,
+                         graph: () -> LayeredGraphic.Graph) -> Result<MermaidGraphic, NotDrawn> {
+        let key = "\(kind) \(flow)\(compact ? " compact" : "") \(fonts.key)\n\(source)" as NSString
         if let entry = entries.object(forKey: key), entry.retry.map({ ContinuousClock.now < $0 }) ?? true {
             return entry.graphic
         }
         let graphic: Result<MermaidGraphic, NotDrawn>
         do {
-            graphic = .success(try StateGraphic.make(diagram, fonts: fonts, direction: flow, compact: compact,
-                                                     budget: budget))
+            graphic = .success(try LayeredGraphic.make(graph(), fonts: fonts, direction: flow, compact: compact,
+                                                       budget: budget))
         } catch let notDrawn as NotDrawn {
             graphic = .failure(notDrawn)
         } catch {

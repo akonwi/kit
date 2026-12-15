@@ -53,17 +53,18 @@ public struct MermaidGraphicPicture: View {
                 context.fill(head(edge), with: .color(ink(.line)))
             case .plate(let rect):
                 context.fill(Path(roundedRect: rect, cornerRadius: 4, style: .continuous), with: .color(ink(.card)))
-            case .box(let rect, let radius):
+            case .node(.box(let radius), let rect):
                 let shape = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
                 context.drawLayer { layer in
                     layer.addFilter(.shadow(color: .black.opacity(dark ? 0.35 : 0.07), radius: 2, y: 1))
                     layer.fill(shape, with: .color(ink(.nodeFill)))
                 }
                 context.stroke(shape, with: .color(ink(.nodeStroke)), lineWidth: 1)
-            case .start(let center, let radius):
-                context.fill(Path(ellipseIn: circle(center, radius)), with: .color(ink(.text)))
-            case .end(let center, let radius):
-                context.fill(Path(ellipseIn: circle(center, radius)), with: .color(ink(.card)))
+            case .node(.dot, let rect):
+                context.fill(Path(ellipseIn: rect), with: .color(ink(.text)))
+            case .node(.ring, let rect):
+                let center = CGPoint(x: rect.midX, y: rect.midY), radius = rect.width / 2
+                context.fill(Path(ellipseIn: rect), with: .color(ink(.card)))
                 context.stroke(Path(ellipseIn: circle(center, radius - 0.75)), with: .color(ink(.text)), lineWidth: 1.5)
                 context.fill(Path(ellipseIn: circle(center, radius * 0.55)), with: .color(ink(.text)))
             case .text(let text, let point, let role):
