@@ -1,5 +1,5 @@
 import Foundation
-import OpenAPIRuntime
+import struct OpenAPIRuntime.ServerSentEvent
 import Testing
 @testable import Kit
 
@@ -202,8 +202,8 @@ struct SessionDeletionWatchTests {
     @Test func aFenceDiscardsWorkBegunBeforeDeletionsItForgot() {
         var fence = DeletionFence(capacity: 2)
         let before = fence.mark
-        #expect(fence.record(deletedA))
-        #expect(!fence.record(deletedA))
+        let first = fence.record(deletedA), again = fence.record(deletedA)
+        #expect(first && !again)
         #expect(fence.covers(before))
         #expect(fence.contains(deletedA))
         let middle = fence.mark
