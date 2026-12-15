@@ -110,6 +110,9 @@ type Tool[Args any] struct {
 	// ask makes a standard question tool: droids asks the question before the
 	// tool runs and Execute reads the settlement from its context.
 	ask func(Args) (Question, error)
+	// memory marks a standard memory tool, whose calls and results memory
+	// leaves out so recall does not find itself.
+	memory bool
 }
 
 // Confirmation is the yes-or-no question asked before a tool runs. Empty
@@ -148,6 +151,8 @@ type AnyTool interface {
 	schema() ToolSchema
 	mode() ExecutionMode
 	registrationID() string
+	// isMemory reports whether this is a standard memory tool.
+	isMemory() bool
 	validate(raw []byte) error
 	// declare returns the question to ask before the call runs, if any.
 	declare(ctx context.Context, call ToolContext, raw []byte) (*Question, declaredAsk, error)
@@ -247,6 +252,7 @@ func emptyObjectSchema() map[string]any {
 
 func (b boundTool[Args]) mode() ExecutionMode    { return b.t.Mode }
 func (b boundTool[Args]) registrationID() string { return b.t.RegistrationID }
+func (b boundTool[Args]) isMemory() bool         { return b.t.memory }
 
 func (b boundTool[Args]) validate(raw []byte) error {
 	return validateToolArguments(raw, b.validator)

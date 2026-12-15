@@ -139,7 +139,7 @@ func (f *ChildRuntimeFactory) Open(ctx context.Context, conversation subagent.Co
 	if bundle.MCP != nil {
 		return nil, errors.New("child runtime bundle owns MCP namespaces")
 	}
-	tools := bundle.Tools
+	tools := append(append([]droids.AnyTool(nil), bundle.Tools...), memoryTools()...)
 	if f.SiblingTools != nil {
 		siblings, err := f.SiblingTools.Tools(conversation)
 		if err != nil {

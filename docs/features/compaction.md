@@ -19,3 +19,8 @@ model. A changed setting takes effect when a runtime is next opened or recreated
 
 A matching `modelOverrides` entry, when present, also applies to the compaction
 model's context window.
+
+Compaction changes only what the model has in context. Sessions and subagents
+keep their full history, and the model can search and read it back exactly
+with `search_memory` and `read_memory`, including tool output the summary
+left out.

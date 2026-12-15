@@ -17,6 +17,11 @@ const (
 // settled boundary: its current state when settled, or the state it left for
 // an active turn or context compaction, which continues unaffected. The
 // destination Store must be uninitialized and dedicated to the returned child.
+//
+// The child's history keeps each copied message's ID and order. A source
+// whose Store numbers history from 1 without gaps, as MemoryStore and
+// sqlitestore do, also keeps its sequences, so a MemoryRef from before the
+// fork names the same message in both conversations.
 func (d *Droid) Fork(ctx context.Context, id ConversationID, options ForkOptions) (ForkResult, error) {
 	if d == nil || d.sdk == nil {
 		return ForkResult{}, fmt.Errorf("droids: Fork requires a droid opened with droids.Spawn")

@@ -1361,6 +1361,38 @@ application gives them and return the answer to the model as JSON, with a
 `resolution`: `answered`, `negative_confirmation`, `user_cancelled`,
 `run_abort`, or `unavailable`.
 
+## Memory
+
+```go
+func (d *Droid) SearchMemory(ctx context.Context, query MemoryQuery) (MemorySearch, error)
+func (d *Droid) ReadMemory(ctx context.Context, request MemoryRead) (MemoryWindow, error)
+
+func SearchMemoryTool(name string) AnyTool
+func ReadMemoryTool(name string) AnyTool
+```
+
+Memory is a droid's bounded, read-only recall of its own conversation,
+including what compaction removed from active context
+([ADR 0090](./adrs/0090-let-each-droid-recall-its-own-memory.md)). It reads
+the droid's Store without taking its mutation lock and writes nothing.
+
+`SearchMemory` returns messages containing every query term, ignoring case,
+newest first, each with a snippet and a `MemoryRef` of its sequence and message
+ID. One call examines at most 2,000 messages and 16 MiB of text; `Next`
+continues a search that stopped at `limit` or `scan_budget`. `ReadMemory`
+returns the exact text of up to 10 messages on each side of a reference,
+within 24 KiB, and continues a long message from `Offset`. Requests outside
+these bounds return `ErrInvalidMemoryRequest`; a reference that names no
+message, or whose message ID does not match, returns `ErrMemoryNotFound`.
+
+Memory shows what the model was shown or produced. It omits thinking,
+signatures, provider metadata, tool result details, file data, compaction
+summaries, and the calls and results of memory tools, which it identifies by
+the tools' marking and by the `droids_memory` object in their result details.
+
+The standard memory tools expose both methods to the model under the names an
+application gives them and run in parallel.
+
 ## Provider SDK
 
 A provider supplies model capabilities and streams one provider-neutral
