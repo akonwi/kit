@@ -407,7 +407,7 @@ merged; stage 2 builds on it. Only this page and the ADR are on `main`.
   - The Debug binary carries an absolute rpath to DerivedData's
     `PackageFrameworks`, as SwiftPM products do. The release binary carries
     none (see the signing trial).
-  - The update test needs the pinned Ard (v0.49.1) on `PATH` to build the
+  - The update test needs the pinned Ard (v0.50.0) on `PATH` to build the
     channel's Kit Server.
 
 ## Decisions (2026-11-30)

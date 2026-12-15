@@ -699,9 +699,7 @@ test fn a_retarget_that_cannot_close_the_old_pane_keeps_it() Void!Str {
 test fn a_canceled_opening_closes_the_pane_it_made_and_is_no_failure() Void!Str {
   let fake = fake_rex()
   let canceled = cancellation::with_cancel(context::Background())
-  fake.cancel_after_split = Maybe::new(fn() {
-    canceled.cancel()
-  })
+  fake.cancel_after_split = Maybe::new(canceled.cancel)
   let placer = new("session:s", "block:agent", fake.runner())
   try testing::assert(placer.open(canceled.context, view("diff")).is_err(), "the opening is canceled")
   try testing::assert(

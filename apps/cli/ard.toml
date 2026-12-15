@@ -1,5 +1,5 @@
 name = "kit"
-ard = ">= 0.49.1"
+ard = ">= 0.50.0"
 target = "go"
 
 [build.values]

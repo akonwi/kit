@@ -1,6 +1,7 @@
 use ard/testing
 
 use go:bytes
+use go:encoding/binary
 use go:github.com/akonwi/kit/api/contract as protocol
 use go:hash/crc32
 use go:image
@@ -121,13 +122,8 @@ test fn fit_keeps_at_least_one_pixel() Void!Str {
 }
 
 // value as four big-endian bytes.
-fn big_endian(value: Int) [Byte] {
-  [
-    Byte::fit(value / 16777216 % 256),
-    Byte::fit(value / 65536 % 256),
-    Byte::fit(value / 256 % 256),
-    Byte::fit(value % 256),
-  ]
+fn big_endian(value: Uint32) [Byte] {
+  binary::BigEndian.AppendUint32([], value)
 }
 
 // A PNG that declares its size but holds no pixels, so a decoder can read
@@ -139,13 +135,13 @@ fn png_header(width: Int, height: Int) [Byte] {
   }
   let built = &mut bytes::Buffer{}
   let _ = built.WriteString("IHDR")
-  let _ = built.Write(big_endian(width))
-  let _ = built.Write(big_endian(height))
+  let _ = built.Write(big_endian(Uint32::fit(width)))
+  let _ = built.Write(big_endian(Uint32::fit(height)))
   let _ = built.Write([Byte::from(8), Byte::from(6), Byte::from(0), Byte::from(0), Byte::from(0)])
   let chunk = built.Bytes()
-  let _ = header.Write(big_endian(13))
+  let _ = header.Write(big_endian(Uint32::from(13)))
   let _ = header.Write(chunk)
-  let _ = header.Write(big_endian(Int::fit(crc32::ChecksumIEEE(chunk))))
+  let _ = header.Write(big_endian(crc32::ChecksumIEEE(chunk)))
   header.Bytes()
 }
 

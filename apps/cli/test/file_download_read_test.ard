@@ -5,6 +5,7 @@ use go:api
 use go:api/contract as protocol
 use go:bytes
 use go:context
+use go:encoding/binary
 use go:errors
 use go:fmt
 use go:hash/crc32
@@ -396,19 +397,17 @@ fn png_of(width: Int, height: Int) [Byte] {
   mut data = bytes::Clone(encoded.Bytes())
   let header = &mut data
   // The IHDR chunk's data starts at 16; its CRC covers its type and data.
-  put_uint32(header, 16, width)
-  put_uint32(header, 20, height)
-  let checksum = crc32::ChecksumIEEE(data.slice(start: 12, end: 29).expect("a header"))
-  put_uint32(header, 29, Int::fit(checksum))
+  put_uint32(header, 16, Uint32::fit(width))
+  put_uint32(header, 20, Uint32::fit(height))
+  put_uint32(header, 29, crc32::ChecksumIEEE(data.slice(start: 12, end: 29).expect("a header")))
   data
 }
 
 // Writes value big-endian into the four bytes of data at offset.
-fn put_uint32(data: &mut [Byte], offset: Int, value: Int) {
-  let _ = data.set(offset, Byte::fit(value / 16777216 % 256))
-  let _ = data.set(offset + 1, Byte::fit(value / 65536 % 256))
-  let _ = data.set(offset + 2, Byte::fit(value / 256 % 256))
-  let _ = data.set(offset + 3, Byte::fit(value % 256))
+fn put_uint32(data: &mut [Byte], offset: Int, value: Uint32) {
+  for byte, index in binary::BigEndian.AppendUint32([], value) {
+    let _ = data.set(offset + index, byte)
+  }
 }
 
 fn broken_png() [Byte] {
@@ -602,9 +601,7 @@ test fn other_failures_are_reported() Void!Str {
 test fn a_check_cut_short_by_cancellation_fails() Void!Str {
   let ctx, cancel = context::WithCancel(context::Background())
   let session = fake([version("file_1", "one\n")])
-  session.cancel = Maybe::new(fn() {
-    cancel()
-  })
+  session.cancel = Maybe::new(cancel)
   let result = file_download::download(
     source(session),
     ctx,
