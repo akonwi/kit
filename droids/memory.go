@@ -37,7 +37,11 @@ const (
 	maxMemoryChunkBytes      = 16 << 10
 	maxMemoryToolNameBytes   = 256
 	maxMemoryMessageIDBytes  = 256
-	memoryHistoryPage        = 64
+	// memoryHistoryPage is how many messages memory loads at once; a search
+	// may load, without decoding, up to one page beyond where it stops.
+	memoryHistoryPage = 16
+	// maxMemoryResultPayloadBytes is larger than any stored memory tool result.
+	maxMemoryResultPayloadBytes = 256 << 10
 	// memoryResultLookahead is how many messages beyond its calls memory reads
 	// to find an assistant message's tool results.
 	memoryResultLookahead = 8
@@ -156,8 +160,9 @@ type MemoryEntry struct {
 
 // SearchMemory finds this droid's own earlier messages that contain every
 // term of the query, newest first. One call examines at most 2,000 messages
-// and 4 MiB of remembered text, or one message larger than that; Next
-// continues a search that stops early.
+// and 4 MiB of stored messages, or one message larger than that, and checks
+// each message's size before decoding it; Next continues a search that stops
+// early.
 // When the droid's Store is a MemoryIndex, the search first extends the index
 // over at most 5,000 newly remembered messages, then reads only the messages
 // the index names as candidates.
@@ -254,11 +259,20 @@ func (v memoryView) resolveCalls(ctx context.Context, rt *sdkRuntime, envelope M
 	if unresolved == 0 {
 		return nil
 	}
-	page, err := ReadHistory(ctx, rt.store, rt.conversation, HistoryQuery{After: envelope.Sequence, Limit: unresolved + memoryResultLookahead})
+	page, err := rt.memoryRecords(ctx, RecordQuery{After: envelope.Sequence, Limit: unresolved + memoryResultLookahead})
 	if err != nil {
 		return err
 	}
-	for _, following := range page.Messages {
+	for _, record := range page.Records {
+		// A memory result is never this large, so a larger message is not
+		// decoded to find out.
+		if len(record.Payload) > maxMemoryResultPayloadBytes {
+			continue
+		}
+		following, err := rt.decodeMemoryRecord(record)
+		if err != nil {
+			return err
+		}
 		v.noteResult(following.Message)
 	}
 	return nil
@@ -455,22 +469,22 @@ type memorySearch struct {
 // reports done when the search stopped at its limit or budget.
 func (s *memorySearch) scan(ctx context.Context, floor uint64) (bool, error) {
 	for s.cursor > floor+1 {
-		page, err := ReadHistory(ctx, s.rt.store, s.rt.conversation, HistoryQuery{After: floor, Before: s.cursor, Limit: memoryHistoryPage, Descending: true})
+		page, err := s.rt.memoryRecords(ctx, RecordQuery{After: floor, Before: s.cursor, Limit: memoryHistoryPage, Descending: true})
 		if err != nil {
 			return true, err
 		}
-		for _, envelope := range page.Messages {
-			if envelope.Sequence >= s.cursor {
+		for _, record := range page.Records {
+			if record.Sequence >= s.cursor {
 				return true, fmt.Errorf("droids: memory history pagination did not advance")
 			}
-			if done, err := s.examine(ctx, envelope); done || err != nil {
+			if done, err := s.examine(ctx, record); done || err != nil {
 				return true, err
 			}
 		}
 		if !page.HasMore {
 			break
 		}
-		if len(page.Messages) == 0 {
+		if len(page.Records) == 0 {
 			return true, fmt.Errorf("droids: memory history pagination did not advance")
 		}
 		if err := ctx.Err(); err != nil {
@@ -495,14 +509,14 @@ func (s *memorySearch) candidates(ctx context.Context, index MemoryIndex) (bool,
 			if sequence >= s.cursor {
 				return true, fmt.Errorf("droids: memory index returned sequence %d at or after %d", sequence, s.cursor)
 			}
-			page, err := ReadHistory(ctx, s.rt.store, s.rt.conversation, HistoryQuery{After: sequence - 1, Limit: 1})
+			page, err := s.rt.memoryRecords(ctx, RecordQuery{After: sequence - 1, Limit: 1})
 			if err != nil {
 				return true, err
 			}
-			if len(page.Messages) != 1 || page.Messages[0].Sequence != sequence {
+			if len(page.Records) != 1 || page.Records[0].Sequence != sequence {
 				return true, fmt.Errorf("droids: memory index names missing message %d", sequence)
 			}
-			if done, err := s.examine(ctx, page.Messages[0]); done || err != nil {
+			if done, err := s.examine(ctx, page.Records[0]); done || err != nil {
 				return true, err
 			}
 		}
@@ -519,28 +533,29 @@ func (s *memorySearch) candidates(ctx context.Context, index MemoryIndex) (bool,
 // examine checks one message against the query. It reports done when the
 // search stops: at its limit, before a message its budget cannot cover, or on
 // an error.
-func (s *memorySearch) examine(ctx context.Context, envelope MessageEnvelope) (bool, error) {
+func (s *memorySearch) examine(ctx context.Context, record EncodedRecord) (bool, error) {
 	stop := func() (bool, error) {
 		s.result.Next, s.result.ScannedThrough, s.result.Stopped = s.cursor, s.cursor, MemoryStopScanBudget
 		return true, nil
 	}
-	if s.examined == maxMemoryScanMessages {
+	// The budget counts stored bytes and is checked before a message is
+	// decoded, so a call decodes at most the budget, or one larger message.
+	if s.examined == maxMemoryScanMessages || s.examined > 0 && s.examinedBytes+len(record.Payload) > maxMemoryScanBytes {
 		return stop()
 	}
+	envelope, err := s.rt.decodeMemoryRecord(record)
+	if err != nil {
+		return true, err
+	}
+	s.examined++
+	s.examinedBytes += len(record.Payload)
+	s.cursor = envelope.Sequence
+	s.result.ScannedThrough = envelope.Sequence
 	s.view.noteResult(envelope.Message)
 	if err := s.view.resolveCalls(ctx, s.rt, envelope); err != nil {
 		return true, err
 	}
 	message := s.view.remember(envelope.Message)
-	// The byte budget stops before a message that would cross it, so one call
-	// examines at most the budget, or a single larger message.
-	if s.examined > 0 && s.examinedBytes+len(message.text) > maxMemoryScanBytes {
-		return stop()
-	}
-	s.examined++
-	s.examinedBytes += len(message.text)
-	s.cursor = envelope.Sequence
-	s.result.ScannedThrough = envelope.Sequence
 	if message.omitted || !roleIncluded(s.roles, message.role) ||
 		(s.tool != "" && (message.role != RoleToolResult || message.toolName != s.tool)) {
 		return false, nil
@@ -560,6 +575,21 @@ func (s *memorySearch) examine(ctx context.Context, envelope MessageEnvelope) (b
 		return true, nil
 	}
 	return false, nil
+}
+
+// memoryRecords pages message records without decoding them, so memory can
+// weigh each message's stored size before reading it.
+func (rt *sdkRuntime) memoryRecords(ctx context.Context, query RecordQuery) (RecordPage, error) {
+	query.Kind = messageRecordKind
+	return rt.store.Records(ctx, query)
+}
+
+func (rt *sdkRuntime) decodeMemoryRecord(record EncodedRecord) (MessageEnvelope, error) {
+	page, err := messagePageFromRecords(RecordPage{Records: []EncodedRecord{record}}, false, rt.conversation)
+	if err != nil {
+		return MessageEnvelope{}, err
+	}
+	return page.Messages[0], nil
 }
 
 func memoryRoles(roles []Role) (map[Role]struct{}, error) {

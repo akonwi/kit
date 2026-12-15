@@ -20,8 +20,9 @@ const (
 	// to that derivation increments it, and the next search rebuilds the index.
 	memoryIndexVersion = 1
 
-	// maxMemoryCatchUpMessages and maxMemoryCatchUpBytes bound the history one
-	// search adds to the index before it searches.
+	// maxMemoryCatchUpMessages and maxMemoryCatchUpBytes bound the history,
+	// in messages and stored bytes, one search adds to the index before it
+	// searches.
 	maxMemoryCatchUpMessages = 5000
 	maxMemoryCatchUpBytes    = 8 << 20
 	// maxMemoryIndexBatchBytes bounds the text of one IndexMemory call.
@@ -151,30 +152,32 @@ func (rt *sdkRuntime) catchUpMemoryIndex(ctx context.Context, index MemoryIndex,
 		return nil
 	}
 	for stopped := false; batch.Through < newest && !stopped; {
-		page, err := ReadHistory(ctx, rt.store, rt.conversation, HistoryQuery{After: batch.Through, Before: newest + 1, Limit: memoryHistoryPage})
+		page, err := rt.memoryRecords(ctx, RecordQuery{After: batch.Through, Before: newest + 1, Limit: memoryHistoryPage})
 		if err != nil {
 			return through, err
 		}
-		for _, envelope := range page.Messages {
-			if messages == maxMemoryCatchUpMessages {
+		for _, record := range page.Records {
+			// The budget counts stored bytes and is checked before a message
+			// is decoded, so one search decodes at most its budget, or a
+			// single larger message.
+			if messages == maxMemoryCatchUpMessages || messages > 0 && size+len(record.Payload) > maxMemoryCatchUpBytes {
 				stopped = true
 				break
 			}
-			if envelope.Sequence <= batch.Through {
+			if record.Sequence <= batch.Through {
 				return through, fmt.Errorf("droids: memory history pagination did not advance")
 			}
+			envelope, err := rt.decodeMemoryRecord(record)
+			if err != nil {
+				return through, err
+			}
+			size += len(record.Payload)
 			message := view.remember(envelope.Message)
 			var text string
 			if !message.omitted {
 				text = strings.ToLower(message.text)
 			}
-			// Each bound stops before a message that would cross it, so one
-			// search indexes at most its budget, or a single larger message,
-			// and one batch holds at most its bound, or a single larger message.
-			if messages > 0 && size+len(text) > maxMemoryCatchUpBytes {
-				stopped = true
-				break
-			}
+			// One batch holds at most its bound, or a single larger message.
 			if batchBytes > 0 && batchBytes+len(text) > maxMemoryIndexBatchBytes {
 				if err := flush(); err != nil {
 					return rt.memoryIndexAfterConflict(ctx, index, through, err)
@@ -183,14 +186,13 @@ func (rt *sdkRuntime) catchUpMemoryIndex(ctx context.Context, index MemoryIndex,
 			if text != "" {
 				batch.Entries = append(batch.Entries, MemoryIndexEntry{Sequence: envelope.Sequence, Text: text})
 				batchBytes += len(text)
-				size += len(text)
 			}
 			batch.Through = envelope.Sequence
 			messages++
 		}
 		if !page.HasMore && !stopped {
 			batch.Through = newest
-		} else if len(page.Messages) == 0 {
+		} else if len(page.Records) == 0 {
 			return through, fmt.Errorf("droids: memory history pagination did not advance")
 		}
 		if err := ctx.Err(); err != nil {

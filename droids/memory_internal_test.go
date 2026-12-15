@@ -93,21 +93,59 @@ func TestSearchMemoryStopsAtItsMessageBudgetAndContinues(t *testing.T) {
 	}
 }
 
+func storedBytes(t *testing.T, droid *Droid, sequence uint64) int {
+	t.Helper()
+	page, err := droid.sdk.memoryRecords(t.Context(), RecordQuery{After: sequence - 1, Limit: 1})
+	if err != nil || len(page.Records) != 1 {
+		t.Fatalf("read record %d: %+v, %v", sequence, page, err)
+	}
+	return len(page.Records[0].Payload)
+}
+
+// searchPages runs a search to exhaustion, checking that every page moves
+// its cursor strictly older and reports where it stopped consistently.
+func searchPages(t *testing.T, droid *Droid, query MemoryQuery) []MemorySearch {
+	t.Helper()
+	var pages []MemorySearch
+	for {
+		search, err := droid.SearchMemory(t.Context(), query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pages = append(pages, search)
+		if search.Stopped == MemoryStopExhausted {
+			if search.Next != 0 {
+				t.Fatalf("exhausted search has Next %d", search.Next)
+			}
+			return pages
+		}
+		if search.Next == 0 || search.ScannedThrough != search.Next || query.Before != 0 && search.Next >= query.Before {
+			t.Fatalf("search page = %+v after before=%d", search, query.Before)
+		}
+		query.Before = search.Next
+	}
+}
+
 func TestSearchMemoryStopsAtItsByteBudget(t *testing.T) {
 	droid := spawnUnindexedMemoryTestDroid(t)
-	const size = 1 << 20
 	texts := make([]string, 20)
 	for index := range texts {
-		texts[index] = strings.Repeat("x", size)
+		texts[index] = strings.Repeat("x", 1<<20)
 	}
 	sequences := seedMemory(t, droid, texts)
-	search, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle"})
-	if err != nil {
-		t.Fatal(err)
+	perMessage := storedBytes(t, droid, sequences[0])
+	scanned := maxMemoryScanBytes / perMessage
+	pages := searchPages(t, droid, MemoryQuery{Text: "needle"})
+	if want := sequences[len(sequences)-scanned]; pages[0].Stopped != MemoryStopScanBudget || pages[0].Next != want {
+		t.Fatalf("first search = %+v, want a budget stop at %d", pages[0], want)
 	}
-	scanned := maxMemoryScanBytes / size
-	if want := sequences[len(sequences)-scanned]; search.Stopped != MemoryStopScanBudget || search.Next != want {
-		t.Fatalf("search = %+v, want a budget stop at %d", search, want)
+	if want := (len(sequences) + scanned - 1) / scanned; len(pages) != want {
+		t.Fatalf("searches = %d, want %d", len(pages), want)
+	}
+	for _, page := range pages {
+		if len(page.Hits) != 0 {
+			t.Fatalf("search found %+v", page.Hits)
+		}
 	}
 }
 
@@ -287,27 +325,14 @@ func TestConcurrentSearchMemoryBuildsTheIndexOnce(t *testing.T) {
 func TestSearchMemoryStopsBeforeAMessageThatWouldCrossItsByteBudget(t *testing.T) {
 	droid := spawnUnindexedMemoryTestDroid(t)
 	sequences := seedMemory(t, droid, []string{"the old needle", strings.Repeat("x", maxMemoryScanBytes+1), "newest filler"})
-	first, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if first.Stopped != MemoryStopScanBudget || first.Next != sequences[2] {
-		t.Fatalf("first search = %+v, want a stop before the large message", first)
-	}
-	// A call examines one message larger than its budget when it is the first.
-	second, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle", Before: first.Next})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if second.Stopped != MemoryStopScanBudget || second.Next != sequences[1] {
-		t.Fatalf("second search = %+v, want only the large message examined", second)
-	}
-	third, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle", Before: second.Next})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(third.Hits) != 1 || third.Hits[0].Ref.Sequence != sequences[0] || third.Stopped != MemoryStopExhausted {
-		t.Fatalf("third search = %+v", third)
+	pages := searchPages(t, droid, MemoryQuery{Text: "needle"})
+	// The large message stops the first search before it, is examined alone
+	// by the second, and the third reaches the needle.
+	if len(pages) != 3 ||
+		pages[0].Stopped != MemoryStopScanBudget || pages[0].Next != sequences[2] || len(pages[0].Hits) != 0 ||
+		pages[1].Stopped != MemoryStopScanBudget || pages[1].Next != sequences[1] || len(pages[1].Hits) != 0 ||
+		len(pages[2].Hits) != 1 || pages[2].Hits[0].Ref.Sequence != sequences[0] || pages[2].ScannedThrough != 1 {
+		t.Fatalf("searches = %+v", pages)
 	}
 }
 
@@ -431,5 +456,33 @@ func TestIndexedAndUnindexedSearchesFindTheSameMessages(t *testing.T) {
 				t.Fatalf("query %q, limit %d: indexed %q, unindexed %q", query, limit, results[0], results[1])
 			}
 		}
+	}
+}
+
+// While the index covers only part of history, and searches stop at their
+// budgets, paging through an indexed search still finds what an unindexed
+// one finds.
+func TestPartlyIndexedSearchesFindWhatUnindexedSearchesFind(t *testing.T) {
+	texts := fillers(maxMemoryCatchUpMessages + 300)
+	for index := 0; index < len(texts); index += 397 {
+		texts[index] = fmt.Sprintf("needle %d", index)
+	}
+	indexed := spawnMemoryTestDroid(t)
+	unindexed := spawnUnindexedMemoryTestDroid(t)
+	seedMemory(t, indexed, texts)
+	seedMemory(t, unindexed, texts)
+	var found [2][]string
+	for side, droid := range []*Droid{indexed, unindexed} {
+		for _, page := range searchPages(t, droid, MemoryQuery{Text: "needle", Limit: 3}) {
+			for _, hit := range page.Hits {
+				found[side] = append(found[side], fmt.Sprintf("%d %s", hit.Ref.Sequence, hit.Snippet))
+			}
+		}
+	}
+	if len(found[0]) != (len(texts)+396)/397 || !slices.Equal(found[0], found[1]) {
+		t.Fatalf("indexed %q, unindexed %q", found[0], found[1])
+	}
+	if state := memoryIndexState(t, indexed); state.IndexedThrough == 0 {
+		t.Fatal("searches did not use the index")
 	}
 }
