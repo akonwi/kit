@@ -197,14 +197,14 @@ private func topTab(_ index: Int) -> CGPoint {
         #expect(entries(try top.menu(at: topTab(1))) == ["Close Tab"])
     }
 
-    @Test func aClosedParentOpensItsTabOrRenamesOrDeletesIt() async throws {
+    @Test func aClosedParentRenamesOrDeletesIt() async throws {
         let window = try await TabMenuWindow.make(catalog: [TabMenuWindow.session("p"), TabMenuWindow.session("c", parent: "p")],
                                                   tabs: [TabMenuWindow.id("c")], selected: TabMenuWindow.id("c"))
         #expect(window.model.rows.map(\.id) == ["p", "c"])
         let side = try await sidebar(window.model)
         defer { side.close() }
         let menu = try side.menu(onSideRow: 0)
-        #expect(entries(menu) == ["Open Tab", "—", "Rename…", "Delete…"])
+        #expect(entries(menu) == ["Rename…", "Delete…"])
         try choose("Delete…", in: menu)
         #expect(window.model.catalogAction == SessionCatalogAction(identity: TabMenuWindow.id("p"), kind: .delete))
         #expect(window.model.catalogTarget(TabMenuWindow.id("p"))?.title == "P")

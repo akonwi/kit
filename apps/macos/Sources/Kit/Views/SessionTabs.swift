@@ -113,7 +113,6 @@ struct SessionTreeRollUp {
 /// A session tab's context menu, from ``SessionTabMenu``.
 struct SessionTabMenuContent: View {
     let items: [SessionTabMenuItem]
-    var open: () -> Void = {}
     let rename: () -> Void
     var close: () -> Void = {}
     let delete: () -> Void
@@ -121,7 +120,6 @@ struct SessionTabMenuContent: View {
     var body: some View {
         ForEach(Array(items.enumerated()), id: \.offset) { _, item in
             switch item {
-            case .open: button(item, icon: .plusSquare, action: open)
             case .rename(let enabled): button(item, icon: .pencilSimple, action: rename).disabled(!enabled)
             case .close: button(item, icon: .x, action: close)
             case .divider: Divider()
@@ -141,9 +139,9 @@ struct SessionTabMenuContent: View {
 extension View {
     /// A session tab's context menu, and its Rename and Delete as
     /// assistive technology actions while they are available.
-    func sessionTabMenu(_ items: [SessionTabMenuItem], open: @escaping () -> Void = {}, rename: @escaping () -> Void,
+    func sessionTabMenu(_ items: [SessionTabMenuItem], rename: @escaping () -> Void,
                         close: @escaping () -> Void = {}, delete: @escaping () -> Void) -> some View {
-        contextMenu { SessionTabMenuContent(items: items, open: open, rename: rename, close: close, delete: delete) }
+        contextMenu { SessionTabMenuContent(items: items, rename: rename, close: close, delete: delete) }
             .modifier(SessionTabAccessibilityActions(items: items, rename: rename, delete: delete))
     }
 }

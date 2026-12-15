@@ -193,8 +193,7 @@ private struct SessionSidebarList: View {
             collapsed: row.collapsed, toggle: row.hasChildren ? { model.toggleCollapsed(row.id) } : nil,
             enabled: enabled, open: open)
             .help([session.title, identity.serverLabel, session.cwd ?? session.workspace, status.label].compactMap { $0 }.joined(separator: " · "))
-            .sessionTabMenu(enabled ? menu : menu.filter { $0 != .open },
-                            open: open,
+            .sessionTabMenu(menu,
                             rename: { model.requestCatalogAction(.rename, for: identity) },
                             close: { if let tab { model.requestClose(tab, from: .side) } },
                             delete: { model.requestCatalogAction(.delete, for: identity) })

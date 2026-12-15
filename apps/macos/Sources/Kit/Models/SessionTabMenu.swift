@@ -11,8 +11,6 @@ struct SessionCatalogAction: Equatable {
 
 /// One item of a session tab's context menu.
 enum SessionTabMenuItem: Equatable {
-    /// Opens a closed parent's tab again.
-    case open
     case rename(enabled: Bool)
     case close
     case divider
@@ -23,7 +21,6 @@ enum SessionTabMenuItem: Equatable {
 
     var title: String {
         switch self {
-        case .open: "Open Tab"
         case .rename: "Rename…"
         case .close: "Close Tab"
         case .divider: ""
@@ -58,7 +55,7 @@ enum SessionTabMenu {
 
     /// A closed parent's menu.
     static func closedParentItems(unavailable: String?) -> [SessionTabMenuItem] {
-        [.open, .divider, .rename(enabled: unavailable == nil), .delete(enabled: unavailable == nil)]
+        [.rename(enabled: unavailable == nil), .delete(enabled: unavailable == nil)]
             + (unavailable.map { [.unavailable($0)] } ?? [])
     }
 
