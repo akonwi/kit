@@ -168,7 +168,7 @@ droid can look back at anything it was shown or said, including tool output a
 summary left out. `SearchMemory` finds earlier messages that contain every
 term of a query, newest first, with snippets and a `MemoryRef` for each.
 `ReadMemory` returns the exact text around a reference. Each call is bounded:
-a search examines at most 2,000 messages and 16 MiB of text and says where to
+a search examines at most 2,000 messages and 4 MiB of text and says where to
 continue, and a read returns at most 24 KiB.
 
 Memory is the model's view of its own conversation. It leaves out thinking,

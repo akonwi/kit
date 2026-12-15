@@ -328,7 +328,8 @@ func (r *recordingIndex) IndexMemory(ctx context.Context, batch MemoryIndexBatch
 func TestCatchUpStopsBeforeAMessageThatWouldCrossItsBounds(t *testing.T) {
 	store := &recordingIndex{MemoryStore: NewMemoryStore()}
 	droid := spawnCompactionTestDroid(t, newCompactionTestProvider(128_000), store)
-	const size = 3 << 20
+	// Two messages do not fit in one batch.
+	const size = maxMemoryIndexBatchBytes * 3 / 4
 	texts := make([]string, maxMemoryCatchUpBytes/size+1)
 	for index := range texts {
 		texts[index] = strings.Repeat(string(rune('a'+index)), size)

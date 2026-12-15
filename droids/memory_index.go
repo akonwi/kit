@@ -23,9 +23,9 @@ const (
 	// maxMemoryCatchUpMessages and maxMemoryCatchUpBytes bound the history one
 	// search adds to the index before it searches.
 	maxMemoryCatchUpMessages = 5000
-	maxMemoryCatchUpBytes    = 32 << 20
+	maxMemoryCatchUpBytes    = 8 << 20
 	// maxMemoryIndexBatchBytes bounds the text of one IndexMemory call.
-	maxMemoryIndexBatchBytes = 4 << 20
+	maxMemoryIndexBatchBytes = 2 << 20
 	// memoryCandidatePage is how many candidates one index query returns.
 	memoryCandidatePage = 64
 	// MaxMemoryIndexQueryLimit is the largest MemoryIndexQuery.Limit.

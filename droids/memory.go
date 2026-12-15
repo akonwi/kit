@@ -26,7 +26,7 @@ const (
 	defaultMemorySearchLimit = 8
 	maxMemorySearchLimit     = 20
 	maxMemoryScanMessages    = 2000
-	maxMemoryScanBytes       = 16 << 20
+	maxMemoryScanBytes       = 4 << 20
 	maxMemorySnippetBytes    = 300
 	memorySnippetLead        = 100
 	maxMemoryMatches         = 999
@@ -156,7 +156,7 @@ type MemoryEntry struct {
 
 // SearchMemory finds this droid's own earlier messages that contain every
 // term of the query, newest first. One call examines at most 2,000 messages
-// and 16 MiB of remembered text, or one message larger than that; Next
+// and 4 MiB of remembered text, or one message larger than that; Next
 // continues a search that stops early.
 // When the droid's Store is a MemoryIndex, the search first extends the index
 // over at most 5,000 newly remembered messages, then reads only the messages

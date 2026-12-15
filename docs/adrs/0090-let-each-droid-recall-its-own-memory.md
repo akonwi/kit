@@ -86,7 +86,7 @@ superset of the matches; shorter terms narrow nothing.
 A query is 1–200 bytes of 1–8 terms of at least two characters; every term
 must appear, ignoring case, and a quoted phrase is one term. A search returns
 at most 20 matches, newest first, with snippets of at most 300 bytes. One
-search examines at most 2,000 messages and 16 MiB of remembered text, or one
+search examines at most 2,000 messages and 4 MiB of remembered text, or one
 message larger than that, and says where to continue. Index catch-up has the
 same exception for a single message larger than its budget. A read covers at most 10 messages on each side of a
 reference and returns at most 24 KiB; one message reads in 16 KiB pieces with
