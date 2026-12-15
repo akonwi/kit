@@ -50,6 +50,8 @@ final class ShareModel {
     private(set) var problems: [(server: String, reason: String)] = []
     /// Whether some server hasn't answered yet.
     private(set) var loading = true
+    /// How many servers haven't answered yet.
+    private var unanswered = 0
     /// Whether any server is paired.
     private(set) var paired = true
     private(set) var progress = Progress.idle
@@ -89,31 +91,33 @@ final class ShareModel {
         for file in files where file.isImage { previews[file.id] = Self.preview(file.url) }
     }
 
-    /// Lists every paired server's sessions, each as it answers.
+    /// Lists every paired server's sessions, each as it answers. Each server
+    /// is asked in a task of its own: with a task group here, the extension
+    /// crashed in the group as the servers answered, on iOS 27.2.
     func load() {
         let servers = (try? PairedServers.saved()) ?? []
         paired = !servers.isEmpty
         guard paired else { loading = false; return }
-        Task {
-            await withTaskGroup(of: (String, Result<AttentionListing, any Error>).self) { group in
-                for server in servers {
-                    group.addTask {
-                        let client = PairedServers.client(for: server)
-                        do { return (server.name, .success(try await client.sessionsByAttention())) }
-                        catch { return (server.name, .failure(error)) }
-                    }
+        unanswered = servers.count
+        for server in servers {
+            Task {
+                switch await Self.listing(server) {
+                case .success(let listing):
+                    destinations = ShareDestination.ordered(destinations + ShareDestination.listed(listing, on: server.name))
+                case .failure(let error):
+                    problems.append((server.name, Self.reason(error)))
                 }
-                for await (server, result) in group {
-                    switch result {
-                    case .success(let listing):
-                        destinations = ShareDestination.ordered(destinations + ShareDestination.listed(listing, on: server))
-                    case .failure(let error):
-                        problems.append((server, Self.reason(error)))
-                    }
-                }
+                unanswered -= 1
+                if unanswered == 0 { loading = false }
             }
-            loading = false
         }
+    }
+
+    /// A server's sessions, asked for off the main actor.
+    private nonisolated static func listing(_ server: SavedServer) async -> Result<AttentionListing, any Error> {
+        let client = PairedServers.client(for: server)
+        do { return .success(try await client.sessionsByAttention()) }
+        catch { return .failure(error) }
     }
 
     /// The sessions a search finds.
