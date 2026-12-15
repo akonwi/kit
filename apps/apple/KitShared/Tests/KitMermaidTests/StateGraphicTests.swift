@@ -286,6 +286,37 @@ struct StateGraphicTests {
         }
     }
 
+    /// Loops stacked on one state reach far beside it; even the widest stays
+    /// inside the graphic, however finely its curve is followed.
+    @Test(arguments: [StateDiagram.Direction.down, .right])
+    func manyLoopsOnOneStateStayInside(_ direction: StateDiagram.Direction) throws {
+        var lines = ["stateDiagram-v2", "  [*] --> Busy"]
+        // 118 loops, with the way in and out: the 120 transitions a diagram may have.
+        for index in 0..<118 { lines.append("  Busy --> Busy : again \(index)") }
+        lines.append("  Busy --> [*]")
+        let (_, graphic) = try Self.make(lines.joined(separator: "\n"), direction: direction)
+        let inside = CGRect(origin: .zero, size: graphic.size).insetBy(dx: StateGraphic.margin - 1.5,
+                                                                      dy: StateGraphic.margin - 1.5)
+        for edge in Self.edges(graphic) {
+            #expect(inside.contains(edge.bounds), "\(direction): \(edge.part) \(edge.bounds) in \(graphic.size)")
+            for point in edge.points(steps: 512) {
+                #expect(inside.contains(point), "\(direction): \(edge.part) at \(point) in \(graphic.size)")
+            }
+        }
+    }
+
+    /// An edge's bounds are the curve's own: its turning points, not its
+    /// control points.
+    @Test func boundsFollowTheCurveNotItsControls() {
+        let edge = MermaidGraphic.Edge(start: CGPoint(x: 0, y: 0), curves: [
+            MermaidGraphic.Curve(control1: CGPoint(x: 0, y: 100), control2: CGPoint(x: 100, y: 100),
+                                 end: CGPoint(x: 100, y: 0)),
+        ], part: Part(.transition, 0))
+        let bounds = edge.bounds
+        #expect(abs(bounds.minX) < 0.001 && abs(bounds.maxX - 100) < 0.001)
+        #expect(abs(bounds.minY) < 0.001 && abs(bounds.maxY - 75) < 0.001)
+    }
+
     /// A drawing too large for either app to show as an image isn't drawn.
     @Test func refusesADrawingTooLargeToShow() throws {
         var lines = ["stateDiagram-v2", "  direction LR"]

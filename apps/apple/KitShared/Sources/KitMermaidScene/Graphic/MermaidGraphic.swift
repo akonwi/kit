@@ -58,6 +58,49 @@ public struct MermaidGraphic: Equatable, Sendable {
             }
             return points
         }
+
+        /// The smallest rectangle holding the whole line, found from each
+        /// curve's ends and the turning points between them, so a curve
+        /// however long never reaches past it.
+        public var bounds: CGRect {
+            var minX = start.x, maxX = start.x, minY = start.y, maxY = start.y
+            var from = start
+            for curve in curves {
+                for x in Self.extremes(from.x, curve.control1.x, curve.control2.x, curve.end.x) {
+                    minX = min(minX, x)
+                    maxX = max(maxX, x)
+                }
+                for y in Self.extremes(from.y, curve.control1.y, curve.control2.y, curve.end.y) {
+                    minY = min(minY, y)
+                    maxY = max(maxY, y)
+                }
+                from = curve.end
+            }
+            return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+        }
+
+        /// The values a cubic Bézier coordinate takes at its end and where
+        /// its derivative is zero inside the curve.
+        static func extremes(_ p0: CGFloat, _ p1: CGFloat, _ p2: CGFloat, _ p3: CGFloat) -> [CGFloat] {
+            // B'(t) / 3 = a t² + b t + c
+            let a = -p0 + 3 * p1 - 3 * p2 + p3, b = 2 * (p0 - 2 * p1 + p2), c = p1 - p0
+            var roots: [CGFloat] = []
+            if abs(a) < 1e-9 {
+                if abs(b) > 1e-9 { roots.append(-c / b) }
+            } else {
+                let discriminant = b * b - 4 * a * c
+                if discriminant >= 0 {
+                    let root = discriminant.squareRoot()
+                    roots += [(-b + root) / (2 * a), (-b - root) / (2 * a)]
+                }
+            }
+            var values = [p0, p3]
+            for t in roots where t > 0 && t < 1 {
+                let u = 1 - t
+                values.append(u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3)
+            }
+            return values
+        }
     }
 
     public enum Element: Equatable, Sendable {
@@ -277,10 +320,8 @@ extension MermaidGraphic.Element {
         case .edge(let edge):
             let reach = MermaidGraphic.headLength
             let tip = edge.head.tip
-            return edge.points(steps: 16).reduce(CGRect(x: tip.x - reach, y: tip.y - reach,
-                                                        width: reach * 2, height: reach * 2)) {
-                $0.union(CGRect(origin: $1, size: .zero))
-            }.insetBy(dx: -1, dy: -1)
+            return edge.bounds.union(CGRect(x: tip.x - reach, y: tip.y - reach, width: reach * 2, height: reach * 2))
+                .insetBy(dx: -1, dy: -1)
         case .plate(let rect), .box(let rect, _): return rect
         case .start(let center, let radius), .end(let center, let radius):
             return CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
