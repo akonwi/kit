@@ -327,12 +327,49 @@ struct StateGraphicTests {
         }
     }
 
+    /// The texts of loops on one state are stacked beside it, in the loops'
+    /// order, beyond the outermost loop, rather than drawn over each other.
+    @Test(arguments: [StateDiagram.Direction.down, .up, .right, .left])
+    func theTextsOfLoopsOnOneStateAreStacked(_ direction: StateDiagram.Direction) throws {
+        let (_, graphic) = try Self.make(Self.stackedLoops, direction: direction)
+        let plates = Self.plates(graphic)
+        #expect(plates.count == 3)
+        for (i, a) in plates.enumerated() {
+            for b in plates[(i + 1)...] { #expect(!a.intersects(b), "\(direction): \(a) and \(b)") }
+        }
+        guard direction == .down else { return }
+        let retrying = try #require(Self.boxes(graphic)[Part(.state, 1)])
+        let loops = graphic.hits.compactMap { hit -> CGRect? in
+            guard [1, 2].contains(hit.part.index), hit.part.target == .transition, case .box(let rect) = hit.shape
+            else { return nil }
+            return rect
+        }
+        #expect(loops.count == 2)
+        #expect(loops[0].maxY < loops[1].minY)
+        #expect(abs(loops[0].minX - loops[1].minX) < 0.01)
+        let outermost = try #require(Self.edges(graphic).first { $0.part == Part(.transition, 3) })
+        #expect(loops[0].minX > outermost.bounds.maxX)
+        #expect(abs((loops[0].minY + loops[1].maxY) / 2 - retrying.midY) < 0.5)
+    }
+
     @Test func describesItselfForVoiceOver() throws {
         #expect(try Self.make(StateDiagramTests.fixture("state-branch-merge-and-long-label")).1.summary
             == "State diagram, 7 states, 10 transitions")
         #expect(try Self.make(StateDiagramTests.fixture("state-descriptions-and-loops")).1.summary
             == "State diagram, Connection, 2 states, 6 transitions")
     }
+
+    /// Loops stacked on one state, with and without text, beside the way
+    /// in and out.
+    static let stackedLoops = """
+        stateDiagram-v2
+          [*] --> Retrying
+          Retrying --> Retrying : again
+          Retrying --> Retrying : and again, with a longer reason
+          Retrying --> Retrying
+          Retrying --> Done : gave up
+          Done --> [*]
+        """
 
     /// 58 states, a start and an end, and 120 transitions: a chain, with a
     /// labeled jump from each state and a few loops.

@@ -46,6 +46,9 @@ enum LayeredLayout {
         /// Room kept past its far side across the flow, such as for a loop
         /// on itself.
         var beside: CGFloat = 0
+        /// The extent along the flow of what is kept beside it, centered on
+        /// it, when that is more than its own: its rank is made that thick.
+        var besideAlong: CGFloat = 0
         /// Whether its edges meet a round outline, as a start or end dot's.
         var round = false
     }
@@ -286,6 +289,7 @@ enum LayeredLayout {
         // Positions along.
         var thickness = [CGFloat](repeating: 0, count: top + 1)
         for vertex in 0..<count { thickness[rank[vertex]] = max(thickness[rank[vertex]], along[vertex]) }
+        for node in 0..<n { thickness[rank[node]] = max(thickness[rank[node]], nodes[node].besideAlong) }
         var rankTop = [CGFloat](repeating: 0, count: top + 1)
         for r in 0..<top {
             var travel: CGFloat = 0

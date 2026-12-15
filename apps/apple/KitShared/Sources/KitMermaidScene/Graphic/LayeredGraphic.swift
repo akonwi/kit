@@ -60,6 +60,8 @@ enum LayeredGraphic {
     /// later loop on the same node reaches.
     static let loopReach: CGFloat = 26
     static let loopStep: CGFloat = 16
+    /// Space between the texts of loops on one node, stacked beside it.
+    static let loopPlateGap: CGFloat = 4
     /// Space around the drawing, and between the title and the drawing.
     static let margin: CGFloat = 6
     static let titleGap: CGFloat = 12
@@ -132,17 +134,23 @@ enum LayeredGraphic {
         var nodes: [LayeredLayout.Node] = []
         for (index, node) in graph.nodes.enumerated() {
             let size = turned(sizes[index])
+            // A node's loops nest, each reaching further; their texts are
+            // stacked beyond the outermost, in the loops' order.
+            let list = loops[index] ?? []
+            let outer = loopReach + CGFloat(max(0, list.count - 1)) * loopStep
             var room: CGFloat = 0
-            for (order, edge) in (loops[index] ?? []).enumerated() {
-                let reach = loopReach + CGFloat(order) * loopStep
-                let plate = plates[edge].map { turned($0).width + 10 } ?? 0
-                room = max(room, reach * 0.75 + plate + 4)
+            var stack: CGFloat = 0
+            for edge in list {
+                let plate = plates[edge].map(turned)
+                room = max(room, outer * 0.75 + (plate.map { $0.width + 10 } ?? 0) + 4)
+                if let plate { stack += (stack > 0 ? loopPlateGap : 0) + plate.height }
             }
             let round = switch node.shape {
             case .dot, .ring: true
             case .box: false
             }
-            nodes.append(LayeredLayout.Node(along: size.height, across: size.width, beside: room, round: round))
+            nodes.append(LayeredLayout.Node(along: size.height, across: size.width, beside: room, besideAlong: stack,
+                                            round: round))
         }
         let placed = try LayeredLayout.place(nodes, edges, style: compact ? .compact : .standard, budget: budget)
         try budget.check()
@@ -216,6 +224,9 @@ enum LayeredGraphic {
         for (node, list) in loops.sorted(by: { $0.key < $1.key }) {
             let center = placed.centers[node]
             let size = turned(sizes[node])
+            let outer = loopReach + CGFloat(list.count - 1) * loopStep
+            let stack = list.compactMap { plates[$0].map(turned)?.height }
+            var plateTop = center.y - (stack.reduce(0, +) + CGFloat(max(0, stack.count - 1)) * loopPlateGap) / 2
             for (order, index) in list.enumerated() {
                 let reach = loopReach + CGFloat(order) * loopStep
                 let side = center.x + size.width / 2
@@ -227,9 +238,10 @@ enum LayeredGraphic {
                                                part: graph.edges[index].part)
                 lines.append(.edge(edge))
                 hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
-                if let plate = plates[index] {
-                    let plateAcross = turned(plate).width
-                    addPlate(map(CGPoint(x: side + reach * 0.75 + 6 + plateAcross / 2, y: center.y)), index)
+                if let plate = plates[index].map(turned) {
+                    addPlate(map(CGPoint(x: side + outer * 0.75 + 6 + plate.width / 2, y: plateTop + plate.height / 2)),
+                             index)
+                    plateTop += plate.height + loopPlateGap
                 }
             }
         }
