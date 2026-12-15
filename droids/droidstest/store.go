@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -290,6 +292,107 @@ func RunStoreContract(t *testing.T, factory StoreFactory) {
 			t.Fatalf("State error = %v, want context.Canceled", err)
 		}
 	})
+
+	t.Run("memory index", func(t *testing.T) {
+		store := factory(t)
+		index, ok := store.(droids.MemoryIndex)
+		if !ok {
+			t.Skip("Store does not implement MemoryIndex")
+		}
+		openStore(t, store)
+		runMemoryIndexContract(t, index)
+	})
+}
+
+func runMemoryIndexContract(t *testing.T, index droids.MemoryIndex) {
+	t.Helper()
+	ctx := context.Background()
+	state, err := index.MemoryIndexState(ctx)
+	if err != nil || state != (droids.MemoryIndexState{}) {
+		t.Fatalf("empty index state = %+v, %v", state, err)
+	}
+	texts := map[uint64]string{
+		2: "the build failed with sentinel-7f3a in pkg/ünïcode",
+		4: "say \"hello\" twice",
+		5: "failed again, without a sentinel",
+		9: "straße über brücke",
+	}
+	batch := droids.MemoryIndexBatch{Version: 1, Through: 6}
+	for _, sequence := range []uint64{2, 4, 5} {
+		batch.Entries = append(batch.Entries, droids.MemoryIndexEntry{Sequence: sequence, Text: texts[sequence]})
+	}
+	if err := index.IndexMemory(ctx, batch); err != nil {
+		t.Fatalf("IndexMemory: %v", err)
+	}
+	if err := index.IndexMemory(ctx, droids.MemoryIndexBatch{Version: 1, After: 6, Through: 10, Entries: []droids.MemoryIndexEntry{{Sequence: 9, Text: texts[9]}}}); err != nil {
+		t.Fatalf("IndexMemory continuation: %v", err)
+	}
+	if state, err := index.MemoryIndexState(ctx); err != nil || state != (droids.MemoryIndexState{Version: 1, IndexedThrough: 10}) {
+		t.Fatalf("index state = %+v, %v", state, err)
+	}
+	for _, stale := range []droids.MemoryIndexBatch{
+		{Version: 1, After: 6, Through: 12},
+		{Version: 2, After: 10, Through: 12},
+	} {
+		if err := index.IndexMemory(ctx, stale); !errors.Is(err, droids.ErrConflict) {
+			t.Fatalf("IndexMemory(%+v) error = %v, want ErrConflict", stale, err)
+		}
+	}
+
+	// Every entry containing all terms must be returned, newest first; an
+	// entry that lacks a term may be returned too.
+	for _, test := range []struct {
+		terms  []string
+		before uint64
+		limit  int
+		want   []uint64
+	}{
+		{terms: []string{"failed with"}, want: []uint64{2}},
+		{terms: []string{"sentinel"}, want: []uint64{5, 2}},
+		{terms: []string{"sentinel", "pkg/ünïcode"}, want: []uint64{2}},
+		{terms: []string{`"hello"`}, want: []uint64{4}},
+		{terms: []string{"über brücke"}, want: []uint64{9}},
+		{terms: []string{"sentinel"}, before: 5, want: []uint64{2}},
+		{terms: []string{"failed"}, limit: 1, want: []uint64{5}},
+		{terms: []string{"ab"}, want: nil},
+		{terms: []string{"absent-term"}, want: nil},
+	} {
+		limit := test.limit
+		if limit == 0 {
+			limit = 10
+		}
+		got, err := index.SearchMemoryIndex(ctx, droids.MemoryIndexQuery{Terms: test.terms, Before: test.before, Limit: limit})
+		if err != nil {
+			t.Fatalf("SearchMemoryIndex(%q): %v", test.terms, err)
+		}
+		var matching []uint64
+		for index, sequence := range got {
+			if index > 0 && sequence >= got[index-1] {
+				t.Fatalf("SearchMemoryIndex(%q) = %v, not newest first", test.terms, got)
+			}
+			if test.before > 0 && sequence >= test.before {
+				t.Fatalf("SearchMemoryIndex(%q) = %v, not below %d", test.terms, got, test.before)
+			}
+			matched := true
+			for _, term := range test.terms {
+				matched = matched && strings.Contains(texts[sequence], term)
+			}
+			if matched {
+				matching = append(matching, sequence)
+			}
+		}
+		if len(got) > limit || !slices.Equal(matching, test.want) {
+			t.Fatalf("SearchMemoryIndex(%q, before %d, limit %d) = %v, want matches %v", test.terms, test.before, limit, got, test.want)
+		}
+	}
+
+	if err := index.IndexMemory(ctx, droids.MemoryIndexBatch{Version: 2, Through: 3, Entries: []droids.MemoryIndexEntry{{Sequence: 3, Text: "rebuilt sentinel"}}}); err != nil {
+		t.Fatalf("IndexMemory new version: %v", err)
+	}
+	got, err := index.SearchMemoryIndex(ctx, droids.MemoryIndexQuery{Terms: []string{"sentinel"}, Limit: 10})
+	if err != nil || !slices.Equal(got, []uint64{3}) {
+		t.Fatalf("search after rebuild = %v, %v; want [3]", got, err)
+	}
 }
 
 func openStore(t *testing.T, store droids.Store) droids.OpenConversationResult {

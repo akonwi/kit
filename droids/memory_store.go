@@ -30,7 +30,11 @@ type MemoryStore struct {
 	lastEventSequence  EventSequence
 	records            map[recordKey]EncodedRecord
 	events             []StoredEvent
+	// memory is the derived index behind SearchMemory.
+	memory memoryIndex
 }
+
+var _ MemoryIndex = (*MemoryStore)(nil)
 
 // MemoryStoreOption configures a MemoryStore. It is reserved for deterministic
 // test options; the initial implementation has no public options.

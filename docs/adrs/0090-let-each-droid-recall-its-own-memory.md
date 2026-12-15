@@ -27,8 +27,8 @@ text around a reference. `SearchMemoryTool(name)` and `ReadMemoryTool(name)`
 expose them to the model under names the application chooses.
 
 Memory reads the droid's own Store. It takes no conversation or session
-argument and cannot reach another conversation. It needs no index, schema,
-migration, background summarizer, or embedding pipeline, and writes nothing.
+argument and cannot reach another conversation. It needs no background
+summarizer or embedding pipeline.
 
 ### What memory shows
 
@@ -58,6 +58,29 @@ names the same message in both conversations. A read whose message ID does
 not match the message at its sequence fails rather than returning another
 message.
 
+### Index
+
+A Store may implement `MemoryIndex`, an optional capability that keeps each
+message's remembered text, lowercased, keyed by its history sequence. The
+index is derived: droids builds it from history as searches need it, verifies
+every candidate it returns against the message itself, and rebuilds it when
+the way droids derives indexed text changes. A search extends the index over
+at most 5,000 newly remembered messages, reads the messages the index does
+not yet cover one by one, newest first, and reads only candidates among the
+rest. A Store's index must return every entry that contains all the terms
+and may return others, so search results are the same with or without one.
+Indexed text leaves out only what memory always leaves out, so it does not
+depend on which tools are memory tools.
+
+MemoryStore keeps its index in memory. sqlitestore keeps it in the droid's
+database file as a contentless FTS5 table of trigrams without positions,
+which costs a small fraction of the indexed text's size and is removed with
+the file. Its tables are created when a writable Store opens rather than by a
+migration, so a release that does not know them still opens the database,
+and the next search indexes what that release appended. A query asks for
+every trigram of every term of three or more characters, which finds a
+superset of the matches; shorter terms narrow nothing.
+
 ### Bounds
 
 A query is 1–200 bytes of 1–8 terms of at least two characters; every term
@@ -73,7 +96,7 @@ an offset that continues it.
 Every Kit session droid, persistent or temporary, and every subagent droid
 has `search_memory` and `read_memory`. A temporary session's memory ends with
 the session ([ADR 0009](0009-keep-temporary-sessions-process-local.md)).
-Deleting a session removes its memory with its droid store
+Deleting a session removes its memory, and its index, with its droid store
 ([ADR 0028](0028-hard-delete-persisted-sessions.md)); copies a fork made
 before the deletion are the fork's own history. Clients present the calls as
 ordinary tool calls; the session protocol, plugin protocol, and storage are
@@ -86,9 +109,16 @@ arbitrary queries, but it needs a materialized projection per call for
 in-memory stores, an authorizer, and work limits, and offers little that
 filtered search and read windows do not.
 
-A full-text index would make large histories faster to search. It is a
-derived store with its own migration and deletion obligations, and can be
-added behind the same methods if bounded scans prove too slow.
+Building the index as messages are committed would keep it current without
+work at search time, but it would add indexing to every commit and couple the
+Store contract's commit path to memory. Extending it at search time keeps
+commits unchanged, and covers histories written before the index existed.
+
+A tokenized index (words rather than trigrams) would be smaller still, but it
+matches words rather than substrings, so its results would differ from a
+search of the messages themselves. Trigrams with positions would answer
+phrase queries exactly, at several times the size; droids verifies every
+candidate, so positions buy nothing.
 
 Automatic summaries or embeddings compress at write time, which is what this
 decision avoids.

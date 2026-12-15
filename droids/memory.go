@@ -38,6 +38,9 @@ const (
 	maxMemoryToolNameBytes   = 256
 	maxMemoryMessageIDBytes  = 256
 	memoryHistoryPage        = 64
+	// memoryResultLookahead is how many messages beyond its calls memory reads
+	// to find an assistant message's tool results.
+	memoryResultLookahead = 8
 
 	// memoryDetailsKey marks the details of a standard memory tool's result,
 	// so memory leaves the result out even after the tool is renamed.
@@ -94,7 +97,8 @@ const (
 // MemorySearch is one page of memory matches, newest first.
 type MemorySearch struct {
 	Hits []MemoryHit
-	// ScannedThrough is the oldest sequence the search examined, or zero.
+	// ScannedThrough is the oldest sequence the search covered: Next when it
+	// stopped early, 1 when it covered all history, and zero for none.
 	ScannedThrough uint64
 	// Next is the Before of the search that continues this one; zero when
 	// no older history remains.
@@ -152,6 +156,9 @@ type MemoryEntry struct {
 // SearchMemory finds this droid's own earlier messages that contain every
 // term of the query, newest first. One call examines at most 2,000 messages
 // and 16 MiB of remembered text; Next continues a search that stops early.
+// When the droid's Store is a MemoryIndex, the search first extends the index
+// over at most 5,000 newly remembered messages, then reads only the messages
+// the index names as candidates.
 func (d *Droid) SearchMemory(ctx context.Context, query MemoryQuery) (MemorySearch, error) {
 	if d == nil || d.sdk == nil {
 		return MemorySearch{}, fmt.Errorf("droids: SearchMemory requires a droid opened with droids.Spawn")
@@ -174,6 +181,8 @@ type memoryView struct {
 	tools map[string]struct{}
 	// calls are the tool calls whose results are memory results.
 	calls map[ToolCallID]struct{}
+	// seen are the tool calls whose results the view has noted.
+	seen map[ToolCallID]struct{}
 }
 
 // remembered is one message as memory shows it.
@@ -192,7 +201,7 @@ func (rt *sdkRuntime) memoryView() (memoryView, error) {
 	if closed {
 		return memoryView{}, ErrClosed
 	}
-	view := memoryView{tools: map[string]struct{}{}, calls: map[ToolCallID]struct{}{}}
+	view := newMemoryView()
 	if configuration := rt.currentRequestConfiguration(); configuration != nil {
 		for name, tool := range configuration.toolsByName {
 			if tool.isMemory() {
@@ -203,11 +212,54 @@ func (rt *sdkRuntime) memoryView() (memoryView, error) {
 	return view, nil
 }
 
+func newMemoryView() memoryView {
+	return memoryView{tools: map[string]struct{}{}, calls: map[ToolCallID]struct{}{}, seen: map[ToolCallID]struct{}{}}
+}
+
 // noteResult records a memory result's call so the call is left out too.
 func (v memoryView) noteResult(message Message) {
-	if result, ok := message.(ToolResultMessage); ok && v.memoryResult(result) {
+	result, ok := message.(ToolResultMessage)
+	if !ok {
+		return
+	}
+	v.seen[result.ToolCallID] = struct{}{}
+	if v.memoryResult(result) {
 		v.calls[result.ToolCallID] = struct{}{}
 	}
+}
+
+// resolveCalls notes the results that follow an assistant message whose tool
+// calls the view cannot yet place, so a memory call made under a name that is
+// no longer a memory tool's is still left out.
+func (v memoryView) resolveCalls(ctx context.Context, rt *sdkRuntime, envelope MessageEnvelope) error {
+	assistant, ok := envelope.Message.(AssistantMessage)
+	if !ok {
+		return nil
+	}
+	unresolved := 0
+	for _, block := range assistant.Content {
+		call, ok := block.(ToolCall)
+		if !ok {
+			continue
+		}
+		if _, memory := v.tools[call.Name]; memory {
+			continue
+		}
+		if _, seen := v.seen[call.ID]; !seen {
+			unresolved++
+		}
+	}
+	if unresolved == 0 {
+		return nil
+	}
+	page, err := ReadHistory(ctx, rt.store, rt.conversation, HistoryQuery{After: envelope.Sequence, Limit: unresolved + memoryResultLookahead})
+	if err != nil {
+		return err
+	}
+	for _, following := range page.Messages {
+		v.noteResult(following.Message)
+	}
+	return nil
 }
 
 func (v memoryView) memoryResult(result ToolResultMessage) bool {
@@ -350,63 +402,151 @@ func (rt *sdkRuntime) searchMemory(ctx context.Context, query MemoryQuery) (Memo
 	}
 	// Messages appended during the search, such as this call's own, are not
 	// searched.
-	cursor := newest.Messages[0].Sequence + 1
-	if query.Before > 0 && query.Before < cursor {
-		cursor = query.Before
-	}
-
-	var result MemorySearch
-	scanned, scannedBytes := 0, 0
-	for cursor > 1 {
-		page, err := ReadHistory(ctx, rt.store, rt.conversation, HistoryQuery{Before: cursor, Limit: memoryHistoryPage, Descending: true})
-		if err != nil {
+	high := newest.Messages[0].Sequence
+	var indexed uint64
+	index, hasIndex := rt.store.(MemoryIndex)
+	if hasIndex {
+		if indexed, err = rt.catchUpMemoryIndex(ctx, index, high); err != nil {
 			return MemorySearch{}, err
 		}
+	}
+	search := memorySearch{
+		rt: rt, view: view, terms: terms, roles: roles, tool: query.Tool, limit: limit,
+		cursor: high + 1,
+	}
+	if query.Before > 0 && query.Before < search.cursor {
+		search.cursor = query.Before
+	}
+	// Messages the index does not cover yet are read one by one, newest first;
+	// the index finds candidates among the rest.
+	if done, err := search.scan(ctx, indexed); done || err != nil {
+		return search.result, err
+	}
+	if hasIndex && indexed > 0 {
+		if done, err := search.candidates(ctx, index); done || err != nil {
+			return search.result, err
+		}
+	}
+	search.result.ScannedThrough = 1
+	search.result.Stopped = MemoryStopExhausted
+	return search.result, nil
+}
+
+// memorySearch is one SearchMemory call in progress.
+type memorySearch struct {
+	rt     *sdkRuntime
+	view   memoryView
+	terms  []string
+	roles  map[Role]struct{}
+	tool   string
+	limit  int
+	cursor uint64
+	// examined and examinedBytes count the messages read and their text.
+	examined, examinedBytes int
+	result                  MemorySearch
+}
+
+// scan reads messages above floor and below the cursor, newest first. It
+// reports done when the search stopped at its limit or budget.
+func (s *memorySearch) scan(ctx context.Context, floor uint64) (bool, error) {
+	for s.cursor > floor+1 {
+		page, err := ReadHistory(ctx, s.rt.store, s.rt.conversation, HistoryQuery{After: floor, Before: s.cursor, Limit: memoryHistoryPage, Descending: true})
+		if err != nil {
+			return true, err
+		}
 		for _, envelope := range page.Messages {
-			if envelope.Sequence >= cursor {
-				return MemorySearch{}, fmt.Errorf("droids: memory history pagination did not advance")
+			if envelope.Sequence >= s.cursor {
+				return true, fmt.Errorf("droids: memory history pagination did not advance")
 			}
-			if scanned == maxMemoryScanMessages || scannedBytes >= maxMemoryScanBytes {
-				result.Next, result.Stopped = cursor, MemoryStopScanBudget
-				return result, nil
-			}
-			scanned++
-			cursor = envelope.Sequence
-			result.ScannedThrough = envelope.Sequence
-			view.noteResult(envelope.Message)
-			message := view.remember(envelope.Message)
-			scannedBytes += len(message.text)
-			if message.omitted || !roleIncluded(roles, message.role) ||
-				(query.Tool != "" && (message.role != RoleToolResult || message.toolName != query.Tool)) {
-				continue
-			}
-			snippet, matches, ok := matchMemory(message.text, terms)
-			if !ok {
-				continue
-			}
-			result.Hits = append(result.Hits, MemoryHit{
-				Ref:    MemoryRef{Sequence: envelope.Sequence, MessageID: envelope.ID},
-				TurnID: envelope.TurnID, Role: message.role, ToolName: message.toolName,
-				IsError: message.isError, CreatedAt: envelope.CreatedAt,
-				Snippet: snippet, Matches: matches,
-			})
-			if len(result.Hits) == limit {
-				result.Next, result.Stopped = cursor, MemoryStopLimit
-				return result, nil
+			if done, err := s.examine(ctx, envelope); done || err != nil {
+				return true, err
 			}
 		}
 		if !page.HasMore {
 			break
 		}
 		if len(page.Messages) == 0 {
-			return MemorySearch{}, fmt.Errorf("droids: memory history pagination did not advance")
+			return true, fmt.Errorf("droids: memory history pagination did not advance")
 		}
 		if err := ctx.Err(); err != nil {
-			return MemorySearch{}, err
+			return true, err
 		}
 	}
-	result.Stopped = MemoryStopExhausted
-	return result, nil
+	if s.cursor > floor+1 {
+		s.cursor = floor + 1
+	}
+	return false, nil
+}
+
+// candidates reads the messages below the cursor that the index says may
+// match, newest first.
+func (s *memorySearch) candidates(ctx context.Context, index MemoryIndex) (bool, error) {
+	for s.cursor > 1 {
+		sequences, err := index.SearchMemoryIndex(ctx, MemoryIndexQuery{Terms: s.terms, Before: s.cursor, Limit: memoryCandidatePage})
+		if err != nil {
+			return true, err
+		}
+		for _, sequence := range sequences {
+			if sequence >= s.cursor {
+				return true, fmt.Errorf("droids: memory index returned sequence %d at or after %d", sequence, s.cursor)
+			}
+			page, err := ReadHistory(ctx, s.rt.store, s.rt.conversation, HistoryQuery{After: sequence - 1, Limit: 1})
+			if err != nil {
+				return true, err
+			}
+			if len(page.Messages) != 1 || page.Messages[0].Sequence != sequence {
+				return true, fmt.Errorf("droids: memory index names missing message %d", sequence)
+			}
+			if done, err := s.examine(ctx, page.Messages[0]); done || err != nil {
+				return true, err
+			}
+		}
+		if len(sequences) < memoryCandidatePage {
+			return false, nil
+		}
+		if err := ctx.Err(); err != nil {
+			return true, err
+		}
+	}
+	return false, nil
+}
+
+// examine checks one message against the query. It reports done when the
+// search stops: at its limit, before a message its budget cannot cover, or on
+// an error.
+func (s *memorySearch) examine(ctx context.Context, envelope MessageEnvelope) (bool, error) {
+	if s.examined == maxMemoryScanMessages || s.examinedBytes >= maxMemoryScanBytes {
+		s.result.Next, s.result.ScannedThrough, s.result.Stopped = s.cursor, s.cursor, MemoryStopScanBudget
+		return true, nil
+	}
+	s.examined++
+	s.cursor = envelope.Sequence
+	s.result.ScannedThrough = envelope.Sequence
+	s.view.noteResult(envelope.Message)
+	if err := s.view.resolveCalls(ctx, s.rt, envelope); err != nil {
+		return true, err
+	}
+	message := s.view.remember(envelope.Message)
+	s.examinedBytes += len(message.text)
+	if message.omitted || !roleIncluded(s.roles, message.role) ||
+		(s.tool != "" && (message.role != RoleToolResult || message.toolName != s.tool)) {
+		return false, nil
+	}
+	snippet, matches, ok := matchMemory(message.text, s.terms)
+	if !ok {
+		return false, nil
+	}
+	s.result.Hits = append(s.result.Hits, MemoryHit{
+		Ref:    MemoryRef{Sequence: envelope.Sequence, MessageID: envelope.ID},
+		TurnID: envelope.TurnID, Role: message.role, ToolName: message.toolName,
+		IsError: message.isError, CreatedAt: envelope.CreatedAt,
+		Snippet: snippet, Matches: matches,
+	})
+	if len(s.result.Hits) == s.limit {
+		s.result.Next, s.result.Stopped = s.cursor, MemoryStopLimit
+		return true, nil
+	}
+	return false, nil
 }
 
 func memoryRoles(roles []Role) (map[Role]struct{}, error) {
@@ -584,6 +724,11 @@ func (rt *sdkRuntime) readMemory(ctx context.Context, request MemoryRead) (Memor
 	}
 	for _, envelope := range envelopes {
 		view.noteResult(envelope.Message)
+	}
+	for _, envelope := range envelopes {
+		if err := view.resolveCalls(ctx, rt, envelope); err != nil {
+			return MemoryWindow{}, err
+		}
 	}
 
 	budget := maxMemoryChunkBytes

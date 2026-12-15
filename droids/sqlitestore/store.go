@@ -111,6 +111,9 @@ func Open(ctx context.Context, options Options) (*Store, error) {
 		if err := migrate(ctx, db); err != nil {
 			return fail(err)
 		}
+		if err := ensureMemoryIndex(ctx, db); err != nil {
+			return fail(err)
+		}
 	}
 	return &Store{db: db}, nil
 }

@@ -3,6 +3,7 @@ package droids
 import (
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -18,7 +19,7 @@ func seedMemory(t *testing.T, droid *Droid, texts []string) []uint64 {
 	mutations := make([]EncodedMutation, 0, len(texts))
 	for index, text := range texts {
 		mutation, err := messageHistoryMutation(MessageEnvelope{
-			ID: MessageID(fmt.Sprintf("message_seed_%05d", index)), ConversationID: droid.sdk.conversation, TurnID: TurnID(fmt.Sprintf("turn_seed_%05d", index)),
+			ID: MessageID(fmt.Sprintf("message_seed_%d_%05d", state.Revision, index)), ConversationID: droid.sdk.conversation, TurnID: TurnID(fmt.Sprintf("turn_seed_%d_%05d", state.Revision, index)),
 			CreatedAt: time.Unix(int64(index)+1, 0).UTC(),
 			Message:   UserMessage{Content: []InputContent{TextInput{Text: text}}},
 		})
@@ -44,10 +45,10 @@ func seedMemory(t *testing.T, droid *Droid, texts []string) []uint64 {
 			break
 		}
 	}
-	if len(sequences) != len(texts) {
+	if len(sequences) < len(texts) {
 		t.Fatalf("seeded %d messages, read %d", len(texts), len(sequences))
 	}
-	return sequences
+	return sequences[len(sequences)-len(texts):]
 }
 
 func spawnMemoryTestDroid(t *testing.T) *Droid {
@@ -55,8 +56,16 @@ func spawnMemoryTestDroid(t *testing.T) *Droid {
 	return spawnCompactionTestDroid(t, newCompactionTestProvider(128_000), NewMemoryStore())
 }
 
+// unindexedStore hides a Store's MemoryIndex, so searches read every message.
+type unindexedStore struct{ Store }
+
+func spawnUnindexedMemoryTestDroid(t *testing.T) *Droid {
+	t.Helper()
+	return spawnCompactionTestDroid(t, newCompactionTestProvider(128_000), unindexedStore{NewMemoryStore()})
+}
+
 func TestSearchMemoryStopsAtItsMessageBudgetAndContinues(t *testing.T) {
-	droid := spawnMemoryTestDroid(t)
+	droid := spawnUnindexedMemoryTestDroid(t)
 	texts := make([]string, maxMemoryScanMessages+100)
 	for index := range texts {
 		texts[index] = "filler"
@@ -82,7 +91,7 @@ func TestSearchMemoryStopsAtItsMessageBudgetAndContinues(t *testing.T) {
 }
 
 func TestSearchMemoryStopsAtItsByteBudget(t *testing.T) {
-	droid := spawnMemoryTestDroid(t)
+	droid := spawnUnindexedMemoryTestDroid(t)
 	const size = 1 << 20
 	texts := make([]string, 20)
 	for index := range texts {
@@ -159,5 +168,115 @@ func TestMemoryTermsParsesPhrasesAndDeduplicates(t *testing.T) {
 	}
 	if got := strings.Join(terms, "|"); got != "build|failed with|unclosed phrase" {
 		t.Fatalf("terms = %q", got)
+	}
+}
+
+func fillers(count int) []string {
+	texts := make([]string, count)
+	for index := range texts {
+		texts[index] = fmt.Sprintf("filler %d", index)
+	}
+	return texts
+}
+
+func memoryIndexState(t *testing.T, droid *Droid) MemoryIndexState {
+	t.Helper()
+	state, err := droid.sdk.store.(MemoryIndex).MemoryIndexState(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return state
+}
+
+func TestSearchMemoryReadsOnlyIndexCandidates(t *testing.T) {
+	droid := spawnMemoryTestDroid(t)
+	texts := fillers(maxMemoryScanMessages + 1000)
+	texts[0] = "the oldest needle"
+	sequences := seedMemory(t, droid, texts)
+	search, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(search.Hits) != 1 || search.Hits[0].Ref.Sequence != sequences[0] || search.Stopped != MemoryStopExhausted || search.ScannedThrough != 1 {
+		t.Fatalf("indexed search = %+v", search)
+	}
+	if state := memoryIndexState(t, droid); state != (MemoryIndexState{Version: memoryIndexVersion, IndexedThrough: sequences[len(sequences)-1]}) {
+		t.Fatalf("index state = %+v", state)
+	}
+}
+
+func TestSearchMemoryExtendsTheIndexInStepsAndScansTheRest(t *testing.T) {
+	droid := spawnMemoryTestDroid(t)
+	texts := fillers(maxMemoryCatchUpMessages + 1000)
+	texts[0] = "the oldest needle"
+	texts[len(texts)-1] = "the newest needle"
+	sequences := seedMemory(t, droid, texts)
+	search, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(search.Hits) != 2 || search.Hits[0].Ref.Sequence != sequences[len(sequences)-1] || search.Hits[1].Ref.Sequence != sequences[0] || search.Stopped != MemoryStopExhausted {
+		t.Fatalf("first search = %+v", search)
+	}
+	if state := memoryIndexState(t, droid); state.IndexedThrough != sequences[maxMemoryCatchUpMessages-1] {
+		t.Fatalf("index after one search reaches %d, want %d", state.IndexedThrough, sequences[maxMemoryCatchUpMessages-1])
+	}
+	if _, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle"}); err != nil {
+		t.Fatal(err)
+	}
+	if state := memoryIndexState(t, droid); state.IndexedThrough != sequences[len(sequences)-1] {
+		t.Fatalf("index after two searches reaches %d, want %d", state.IndexedThrough, sequences[len(sequences)-1])
+	}
+
+	appended := seedMemory(t, droid, []string{"a later needle"})
+	later, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "later needle"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(later.Hits) != 1 || later.Hits[0].Ref.Sequence != appended[len(appended)-1] {
+		t.Fatalf("search after appending = %+v", later)
+	}
+}
+
+func TestSearchMemoryRebuildsAnIndexOfAnotherVersion(t *testing.T) {
+	droid := spawnMemoryTestDroid(t)
+	sequences := seedMemory(t, droid, []string{"first needle", "second filler"})
+	index := droid.sdk.store.(MemoryIndex)
+	if err := index.IndexMemory(t.Context(), MemoryIndexBatch{Version: memoryIndexVersion + 1, Through: sequences[1], Entries: []MemoryIndexEntry{{Sequence: sequences[1], Text: "stale needle"}}}); err != nil {
+		t.Fatal(err)
+	}
+	search, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(search.Hits) != 1 || search.Hits[0].Ref.Sequence != sequences[0] {
+		t.Fatalf("search over a stale index = %+v", search)
+	}
+	if state := memoryIndexState(t, droid); state.Version != memoryIndexVersion || state.IndexedThrough != sequences[1] {
+		t.Fatalf("rebuilt index state = %+v", state)
+	}
+}
+
+func TestConcurrentSearchMemoryBuildsTheIndexOnce(t *testing.T) {
+	droid := spawnMemoryTestDroid(t)
+	texts := fillers(3000)
+	texts[10] = "a needle"
+	sequences := seedMemory(t, droid, texts)
+	var wait sync.WaitGroup
+	results := make([]MemorySearch, 4)
+	failures := make([]error, 4)
+	for worker := range results {
+		wait.Go(func() {
+			results[worker], failures[worker] = droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle"})
+		})
+	}
+	wait.Wait()
+	for worker := range results {
+		if failures[worker] != nil || len(results[worker].Hits) != 1 || results[worker].Hits[0].Ref.Sequence != sequences[10] {
+			t.Fatalf("search %d = %+v, %v", worker, results[worker], failures[worker])
+		}
+	}
+	if state := memoryIndexState(t, droid); state.IndexedThrough != sequences[len(sequences)-1] {
+		t.Fatalf("index state = %+v", state)
 	}
 }

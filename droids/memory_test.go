@@ -298,6 +298,9 @@ func TestMemoryRecallsExactToolOutputAfterCompactionAndRestart(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = reopenedStore.Close() })
 	reopened := spawnMemoryDroid(t, "conversation_memory", reopenedStore, providers, memoryTools(fixtureTool(memoryFixtureOutput, nil)))
+	if state, err := reopenedStore.MemoryIndexState(t.Context()); err != nil || state.IndexedThrough < hit.Ref.Sequence {
+		t.Fatalf("memory index after restart = %+v, %v; want it to cover seq %d", state, err, hit.Ref.Sequence)
+	}
 	after := searchMemory(t, reopened, droids.MemoryQuery{Text: memorySentinel})
 	if len(after.Hits) != 1 || after.Hits[0].Ref != hit.Ref || after.Hits[0].Snippet != hit.Snippet {
 		t.Fatalf("search after restart = %+v, want %+v", after.Hits, hit)

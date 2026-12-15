@@ -175,6 +175,10 @@ Memory is the model's view of its own conversation. It leaves out thinking,
 provider metadata, tool result details, file data, compaction summaries, and
 its own searches and reads. `History` remains the complete record.
 
+A Store that implements `MemoryIndex`, as MemoryStore and sqlitestore do,
+keeps a derived full-text index that searches extend as they need it, so a
+search reads only candidate messages.
+
 Give the model these as tools with the names you choose:
 
 ```go

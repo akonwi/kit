@@ -1374,7 +1374,7 @@ func ReadMemoryTool(name string) AnyTool
 Memory is a droid's bounded, read-only recall of its own conversation,
 including what compaction removed from active context
 ([ADR 0090](./adrs/0090-let-each-droid-recall-its-own-memory.md)). It reads
-the droid's Store without taking its mutation lock and writes nothing.
+the droid's Store without taking its mutation lock and changes no history.
 
 `SearchMemory` returns messages containing every query term, ignoring case,
 newest first, each with a snippet and a `MemoryRef` of its sequence and message
@@ -1392,6 +1392,30 @@ the tools' marking and by the `droids_memory` object in their result details.
 
 The standard memory tools expose both methods to the model under the names an
 application gives them and run in parallel.
+
+### Memory index
+
+```go
+type MemoryIndex interface {
+	MemoryIndexState(context.Context) (MemoryIndexState, error)
+	IndexMemory(context.Context, MemoryIndexBatch) error
+	SearchMemoryIndex(context.Context, MemoryIndexQuery) ([]uint64, error)
+}
+```
+
+A Store may implement `MemoryIndex` so a search reads only candidate messages.
+The index holds each message's remembered text, lowercased, by history
+sequence, and is derived: before searching, `SearchMemory` extends it over at
+most 5,000 newly remembered messages, and it reads the messages the index does
+not yet cover directly. `IndexMemory` applies a batch atomically and returns
+`ErrConflict` when the batch does not continue the stored index, as when two
+searches extend it at once; a batch of a new version replaces the index.
+`SearchMemoryIndex` returns sequences below `Before`, newest first, and must
+include every entry containing all the terms; it may include others, because
+droids verifies each candidate. `ValidateMemoryIndexBatch` and
+`ValidateMemoryIndexQuery` check the shapes Stores accept. MemoryStore and
+sqlitestore implement it, and the Store conformance suite checks it when a
+Store does.
 
 ## Provider SDK
 
@@ -1986,6 +2010,11 @@ Required SQLite behavior:
 - deterministic ordering by explicit sequence, never row order;
 - context-aware reads and writes;
 - no process-global database or cwd state.
+
+The Store implements `MemoryIndex` with a contentless FTS5 trigram table
+without positions and a one-row state table. They hold only derived data, so
+`Open` creates them for a writable Store outside the migration version, and a
+release that does not know them still opens the database.
 
 ### Initial SQLite schema
 
