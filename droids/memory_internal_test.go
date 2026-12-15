@@ -1,7 +1,10 @@
 package droids
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -153,8 +156,8 @@ func TestMatchMemoryIgnoresCaseAndKeepsOriginalText(t *testing.T) {
 	if !strings.Contains(snippet, "Straße ÜBER Brücke") || !strings.HasPrefix(snippet, "…") || !strings.HasSuffix(snippet, "…") {
 		t.Fatalf("snippet = %q", snippet)
 	}
-	if body := strings.TrimSuffix(strings.TrimPrefix(snippet, "…"), "…"); len(body) > maxMemorySnippetBytes {
-		t.Fatalf("snippet body = %d bytes", len(body))
+	if len(snippet) > maxMemorySnippetBytes {
+		t.Fatalf("snippet = %d bytes, over %d", len(snippet), maxMemorySnippetBytes)
 	}
 	if _, _, ok := matchMemory(text, []string{"über", "missing"}); ok {
 		t.Fatal("matched a query with a missing term")
@@ -278,5 +281,154 @@ func TestConcurrentSearchMemoryBuildsTheIndexOnce(t *testing.T) {
 	}
 	if state := memoryIndexState(t, droid); state.IndexedThrough != sequences[len(sequences)-1] {
 		t.Fatalf("index state = %+v", state)
+	}
+}
+
+func TestSearchMemoryStopsBeforeAMessageThatWouldCrossItsByteBudget(t *testing.T) {
+	droid := spawnUnindexedMemoryTestDroid(t)
+	sequences := seedMemory(t, droid, []string{"the old needle", strings.Repeat("x", maxMemoryScanBytes+1), "newest filler"})
+	first, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Stopped != MemoryStopScanBudget || first.Next != sequences[2] {
+		t.Fatalf("first search = %+v, want a stop before the large message", first)
+	}
+	// A call examines one message larger than its budget when it is the first.
+	second, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle", Before: first.Next})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Stopped != MemoryStopScanBudget || second.Next != sequences[1] {
+		t.Fatalf("second search = %+v, want only the large message examined", second)
+	}
+	third, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle", Before: second.Next})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(third.Hits) != 1 || third.Hits[0].Ref.Sequence != sequences[0] || third.Stopped != MemoryStopExhausted {
+		t.Fatalf("third search = %+v", third)
+	}
+}
+
+// recordingIndex records the batches a MemoryIndex receives.
+type recordingIndex struct {
+	*MemoryStore
+	mu      sync.Mutex
+	batches []MemoryIndexBatch
+}
+
+func (r *recordingIndex) IndexMemory(ctx context.Context, batch MemoryIndexBatch) error {
+	r.mu.Lock()
+	r.batches = append(r.batches, batch)
+	r.mu.Unlock()
+	return r.MemoryStore.IndexMemory(ctx, batch)
+}
+
+func TestCatchUpStopsBeforeAMessageThatWouldCrossItsBounds(t *testing.T) {
+	store := &recordingIndex{MemoryStore: NewMemoryStore()}
+	droid := spawnCompactionTestDroid(t, newCompactionTestProvider(128_000), store)
+	const size = 3 << 20
+	texts := make([]string, maxMemoryCatchUpBytes/size+1)
+	for index := range texts {
+		texts[index] = strings.Repeat(string(rune('a'+index)), size)
+	}
+	sequences := seedMemory(t, droid, texts)
+	if _, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle"}); err != nil {
+		t.Fatal(err)
+	}
+	indexed := maxMemoryCatchUpBytes / size
+	if state := memoryIndexState(t, droid); state.IndexedThrough != sequences[indexed-1] {
+		t.Fatalf("index reaches %d, want %d, before the message that would cross the budget", state.IndexedThrough, sequences[indexed-1])
+	}
+	for _, batch := range store.batches {
+		total := 0
+		for _, entry := range batch.Entries {
+			total += len(entry.Text)
+		}
+		if total > maxMemoryIndexBatchBytes {
+			t.Fatalf("batch through %d holds %d bytes, over %d", batch.Through, total, maxMemoryIndexBatchBytes)
+		}
+	}
+	if len(store.batches) != indexed {
+		t.Fatalf("batches = %d, want one per message", len(store.batches))
+	}
+}
+
+func TestSearchMemoryBeforeTheFirstMessageCoversNothing(t *testing.T) {
+	droid := spawnMemoryTestDroid(t)
+	seedMemory(t, droid, []string{"a needle"})
+	search, err := droid.SearchMemory(t.Context(), MemoryQuery{Text: "needle", Before: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(search.Hits) != 0 || search.ScannedThrough != 0 || search.Stopped != MemoryStopExhausted {
+		t.Fatalf("search before the first message = %+v", search)
+	}
+}
+
+func TestReadMemoryRejectsAnOffsetInsideACharacter(t *testing.T) {
+	droid := spawnMemoryTestDroid(t)
+	sequences := seedMemory(t, droid, []string{"ü" + strings.Repeat("é", 10_000)})
+	if _, err := droid.ReadMemory(t.Context(), MemoryRead{Ref: MemoryRef{Sequence: sequences[0]}, Offset: 1}); !errors.Is(err, ErrInvalidMemoryRequest) {
+		t.Fatalf("offset inside a character error = %v, want ErrInvalidMemoryRequest", err)
+	}
+	first, err := droid.ReadMemory(t.Context(), MemoryRead{Ref: MemoryRef{Sequence: sequences[0]}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := first.Entries[0].NextOffset
+	rest, err := droid.ReadMemory(t.Context(), MemoryRead{Ref: MemoryRef{Sequence: sequences[0]}, Offset: next})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Entries[0].Text+rest.Entries[0].Text != "ü"+strings.Repeat("é", 10_000) {
+		t.Fatal("reading in two pieces did not return the exact text")
+	}
+}
+
+// An index changes how many messages a search reads, never what it finds.
+func TestIndexedAndUnindexedSearchesFindTheSameMessages(t *testing.T) {
+	corpus := []string{
+		"The build FAILED with SENTINEL-7f3a in pkg/ünïcode",
+		"failed again, without a sentinel",
+		`say "hello" twice`,
+		"Straße ÜBER Brücke",
+		"ab ab ab",
+		"Ⱥⱥ mixed-width letters ⱥȺ",
+		"tabs\tand\nnewlines inside",
+		"needle in a haystack of needles",
+	}
+	queries := []string{
+		"failed", "sentinel failed", `"failed with"`, "SENTINEL-7F3A", `"hello"`, "über brücke", "straße",
+		"ab", "ⱥⱥ", "needle haystack", `"needles"`, "absent", "in", "pkg/ü",
+	}
+	indexed := spawnMemoryTestDroid(t)
+	unindexed := spawnUnindexedMemoryTestDroid(t)
+	seedMemory(t, indexed, corpus)
+	seedMemory(t, unindexed, corpus)
+	for _, query := range queries {
+		for _, limit := range []int{1, 3, 20} {
+			var results [2][]string
+			for side, droid := range []*Droid{indexed, unindexed} {
+				request := MemoryQuery{Text: query, Limit: limit}
+				for {
+					search, err := droid.SearchMemory(t.Context(), request)
+					if err != nil {
+						t.Fatalf("SearchMemory(%q): %v", query, err)
+					}
+					for _, hit := range search.Hits {
+						results[side] = append(results[side], fmt.Sprintf("%d %s %d", hit.Ref.Sequence, hit.Snippet, hit.Matches))
+					}
+					if search.Stopped == MemoryStopExhausted {
+						break
+					}
+					request.Before = search.Next
+				}
+			}
+			if !slices.Equal(results[0], results[1]) {
+				t.Fatalf("query %q, limit %d: indexed %q, unindexed %q", query, limit, results[0], results[1])
+			}
+		}
 	}
 }

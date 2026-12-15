@@ -1378,10 +1378,12 @@ the droid's Store without taking its mutation lock and changes no history.
 
 `SearchMemory` returns messages containing every query term, ignoring case,
 newest first, each with a snippet and a `MemoryRef` of its sequence and message
-ID. One call examines at most 2,000 messages and 16 MiB of text; `Next`
+ID. One call examines at most 2,000 messages and 16 MiB of text, or one
+larger message; `Next`
 continues a search that stopped at `limit` or `scan_budget`. `ReadMemory`
 returns the exact text of up to 10 messages on each side of a reference,
-within 24 KiB, and continues a long message from `Offset`. Requests outside
+within 24 KiB, and continues a long message from an `Offset` it returned,
+which must fall on a character boundary. Requests outside
 these bounds return `ErrInvalidMemoryRequest`; a reference that names no
 message, or whose message ID does not match, returns `ErrMemoryNotFound`.
 

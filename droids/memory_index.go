@@ -150,14 +150,13 @@ func (rt *sdkRuntime) catchUpMemoryIndex(ctx context.Context, index MemoryIndex,
 		batchBytes = 0
 		return nil
 	}
-	for batch.Through < newest && messages < maxMemoryCatchUpMessages && size < maxMemoryCatchUpBytes {
+	for stopped := false; batch.Through < newest && !stopped; {
 		page, err := ReadHistory(ctx, rt.store, rt.conversation, HistoryQuery{After: batch.Through, Before: newest + 1, Limit: memoryHistoryPage})
 		if err != nil {
 			return through, err
 		}
-		stopped := false
 		for _, envelope := range page.Messages {
-			if messages == maxMemoryCatchUpMessages || size >= maxMemoryCatchUpBytes {
+			if messages == maxMemoryCatchUpMessages {
 				stopped = true
 				break
 			}
@@ -165,8 +164,23 @@ func (rt *sdkRuntime) catchUpMemoryIndex(ctx context.Context, index MemoryIndex,
 				return through, fmt.Errorf("droids: memory history pagination did not advance")
 			}
 			message := view.remember(envelope.Message)
-			if !message.omitted && message.text != "" {
-				text := strings.ToLower(message.text)
+			var text string
+			if !message.omitted {
+				text = strings.ToLower(message.text)
+			}
+			// Each bound stops before a message that would cross it, so one
+			// search indexes at most its budget, or a single larger message,
+			// and one batch holds at most its bound, or a single larger message.
+			if messages > 0 && size+len(text) > maxMemoryCatchUpBytes {
+				stopped = true
+				break
+			}
+			if batchBytes > 0 && batchBytes+len(text) > maxMemoryIndexBatchBytes {
+				if err := flush(); err != nil {
+					return rt.memoryIndexAfterConflict(ctx, index, through, err)
+				}
+			}
+			if text != "" {
 				batch.Entries = append(batch.Entries, MemoryIndexEntry{Sequence: envelope.Sequence, Text: text})
 				batchBytes += len(text)
 				size += len(text)
@@ -178,11 +192,6 @@ func (rt *sdkRuntime) catchUpMemoryIndex(ctx context.Context, index MemoryIndex,
 			batch.Through = newest
 		} else if len(page.Messages) == 0 {
 			return through, fmt.Errorf("droids: memory history pagination did not advance")
-		}
-		if batchBytes >= maxMemoryIndexBatchBytes || batch.Through >= newest {
-			if err := flush(); err != nil {
-				return rt.memoryIndexAfterConflict(ctx, index, through, err)
-			}
 		}
 		if err := ctx.Err(); err != nil {
 			return through, err

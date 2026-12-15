@@ -275,7 +275,7 @@ func TestMemoryRecallsExactToolOutputAfterCompactionAndRestart(t *testing.T) {
 	}
 	hit := search.Hits[0]
 	if hit.Role != droids.RoleToolResult || hit.ToolName != "load_fixture" || hit.Matches != 1 ||
-		!strings.Contains(hit.Snippet, "the build failed with "+memorySentinel+" in pkg/ünïcode") || len(hit.Snippet) > 300+2*len("…") {
+		!strings.Contains(hit.Snippet, "the build failed with "+memorySentinel+" in pkg/ünïcode") || len(hit.Snippet) > 300 {
 		t.Fatalf("hit = %+v", hit)
 	}
 	whole, reads := readWhole(t, droid, hit.Ref)
@@ -544,5 +544,64 @@ func TestMemoryRejectsRequestsOutsideItsBounds(t *testing.T) {
 	}
 	if _, err := droid.SearchMemory(t.Context(), droids.MemoryQuery{Text: "remember"}); !errors.Is(err, droids.ErrClosed) {
 		t.Fatalf("SearchMemory after Close error = %v, want ErrClosed", err)
+	}
+}
+
+// unindexedStore hides a Store's MemoryIndex, so searches read every message.
+type unindexedStore struct{ droids.Store }
+
+// The SQLite index returns a superset of candidates; searches through it find
+// exactly what a search of every message finds.
+func TestSQLiteIndexedSearchFindsWhatAScanFinds(t *testing.T) {
+	corpus := []string{
+		"The build FAILED with SENTINEL-7f3a in pkg/ünïcode",
+		"failed again, without a sentinel",
+		`say "hello" twice`,
+		"Straße ÜBER Brücke",
+		"ab ab ab",
+		"Ⱥⱥ mixed-width letters ⱥȺ",
+		"tabs\tand\nnewlines inside",
+		"needle in a haystack of needles",
+		"lien deed (needle split across words)",
+	}
+	queries := []string{
+		"failed", "sentinel failed", `"failed with"`, "SENTINEL-7F3A", `"hello"`, "über brücke", "straße",
+		"ab", "ⱥⱥ", "needle haystack", `"needles"`, "absent", "in", "pkg/ü", "needle", `"and newlines"`,
+	}
+	store, err := sqlitestore.Open(t.Context(), sqlitestore.Options{Path: filepath.Join(t.TempDir(), "indexed.sqlite")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	providers := &memoryProviders{}
+	indexed := spawnMemoryDroid(t, "conversation_indexed", store, providers, nil)
+	unindexed := spawnMemoryDroid(t, "conversation_unindexed", unindexedStore{droids.NewMemoryStore()}, providers, nil)
+	for _, text := range corpus {
+		waitForCompleted(t, indexed, text)
+		waitForCompleted(t, unindexed, text)
+	}
+	for _, query := range queries {
+		for _, limit := range []int{1, 3, 20} {
+			var results [2][]string
+			for side, droid := range []*droids.Droid{indexed, unindexed} {
+				request := droids.MemoryQuery{Text: query, Limit: limit}
+				for {
+					search := searchMemory(t, droid, request)
+					for _, hit := range search.Hits {
+						results[side] = append(results[side], fmt.Sprintf("%d %s %s %d", hit.Ref.Sequence, hit.Role, hit.Snippet, hit.Matches))
+					}
+					if search.Stopped == droids.MemoryStopExhausted {
+						break
+					}
+					request.Before = search.Next
+				}
+			}
+			if strings.Join(results[0], "|") != strings.Join(results[1], "|") {
+				t.Fatalf("query %q, limit %d: indexed %q, scanned %q", query, limit, results[0], results[1])
+			}
+		}
+	}
+	if state, err := store.MemoryIndexState(t.Context()); err != nil || state.IndexedThrough == 0 {
+		t.Fatalf("index state = %+v, %v; want searches to have used the index", state, err)
 	}
 }

@@ -114,7 +114,8 @@ type MemoryHit struct {
 	ToolName  string
 	IsError   bool
 	CreatedAt time.Time
-	// Snippet is at most 300 bytes of the message around its first match.
+	// Snippet is at most 300 bytes of the message around its first match,
+	// with ellipses where it is cut.
 	Snippet string
 	// Matches counts the occurrences of every term, at most 999.
 	Matches int
@@ -155,7 +156,8 @@ type MemoryEntry struct {
 
 // SearchMemory finds this droid's own earlier messages that contain every
 // term of the query, newest first. One call examines at most 2,000 messages
-// and 16 MiB of remembered text; Next continues a search that stops early.
+// and 16 MiB of remembered text, or one message larger than that; Next
+// continues a search that stops early.
 // When the droid's Store is a MemoryIndex, the search first extends the index
 // over at most 5,000 newly remembered messages, then reads only the messages
 // the index names as candidates.
@@ -419,6 +421,7 @@ func (rt *sdkRuntime) searchMemory(ctx context.Context, query MemoryQuery) (Memo
 	}
 	// Messages the index does not cover yet are read one by one, newest first;
 	// the index finds candidates among the rest.
+	covered := search.cursor > 1
 	if done, err := search.scan(ctx, indexed); done || err != nil {
 		return search.result, err
 	}
@@ -427,7 +430,9 @@ func (rt *sdkRuntime) searchMemory(ctx context.Context, query MemoryQuery) (Memo
 			return search.result, err
 		}
 	}
-	search.result.ScannedThrough = 1
+	if covered {
+		search.result.ScannedThrough = 1
+	}
 	search.result.Stopped = MemoryStopExhausted
 	return search.result, nil
 }
@@ -515,19 +520,27 @@ func (s *memorySearch) candidates(ctx context.Context, index MemoryIndex) (bool,
 // search stops: at its limit, before a message its budget cannot cover, or on
 // an error.
 func (s *memorySearch) examine(ctx context.Context, envelope MessageEnvelope) (bool, error) {
-	if s.examined == maxMemoryScanMessages || s.examinedBytes >= maxMemoryScanBytes {
+	stop := func() (bool, error) {
 		s.result.Next, s.result.ScannedThrough, s.result.Stopped = s.cursor, s.cursor, MemoryStopScanBudget
 		return true, nil
 	}
-	s.examined++
-	s.cursor = envelope.Sequence
-	s.result.ScannedThrough = envelope.Sequence
+	if s.examined == maxMemoryScanMessages {
+		return stop()
+	}
 	s.view.noteResult(envelope.Message)
 	if err := s.view.resolveCalls(ctx, s.rt, envelope); err != nil {
 		return true, err
 	}
 	message := s.view.remember(envelope.Message)
+	// The byte budget stops before a message that would cross it, so one call
+	// examines at most the budget, or a single larger message.
+	if s.examined > 0 && s.examinedBytes+len(message.text) > maxMemoryScanBytes {
+		return stop()
+	}
+	s.examined++
 	s.examinedBytes += len(message.text)
+	s.cursor = envelope.Sequence
+	s.result.ScannedThrough = envelope.Sequence
 	if message.omitted || !roleIncluded(s.roles, message.role) ||
 		(s.tool != "" && (message.role != RoleToolResult || message.toolName != s.tool)) {
 		return false, nil
@@ -657,12 +670,18 @@ func originalOffset(text string, lowered int) int {
 	return len(text)
 }
 
+// memorySnippet returns at most maxMemorySnippetBytes of text around at,
+// including the ellipses that mark text cut on either side.
 func memorySnippet(text string, at int) string {
+	if len(text) <= maxMemorySnippetBytes {
+		return strings.Join(strings.Fields(text), " ")
+	}
+	const marker = len("…")
 	start := max(0, at-memorySnippetLead)
 	for start > 0 && !utf8.RuneStart(text[start]) {
 		start--
 	}
-	end := min(len(text), start+maxMemorySnippetBytes)
+	end := min(len(text), start+maxMemorySnippetBytes-2*marker)
 	for end < len(text) && end > start && !utf8.RuneStart(text[end]) {
 		end--
 	}
@@ -751,8 +770,8 @@ func (rt *sdkRuntime) readMemory(ctx context.Context, request MemoryRead) (Memor
 			if start > len(message.text) {
 				return MemoryWindow{}, fmt.Errorf("%w: offset %d is past the end of message %d", ErrInvalidMemoryRequest, start, envelope.Sequence)
 			}
-			for start < len(message.text) && !utf8.RuneStart(message.text[start]) {
-				start++
+			if start < len(message.text) && !utf8.RuneStart(message.text[start]) {
+				return MemoryWindow{}, fmt.Errorf("%w: offset %d is inside a character of message %d", ErrInvalidMemoryRequest, start, envelope.Sequence)
 			}
 			end := min(len(message.text), start+budget)
 			for end < len(message.text) && end > start && !utf8.RuneStart(message.text[end]) {
