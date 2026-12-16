@@ -36,22 +36,57 @@ struct MermaidBlock: View {
         }
     }
 
+    /// A state diagram, laid out off the main thread to fit the card
+    /// (ADR 0092). It's laid out once the card's width is known, so it's
+    /// laid out to fit it from the start.
     @ViewBuilder private func stateCard(_ chart: StateDiagram) -> some View {
-        let cache = MermaidGraphicCache.shared
-        switch cache.state(chart, source: diagram.source, fonts: .app, fitting: width.map { $0 - Self.inset * 2 }) {
-        case .success(let graphic):
-            // Opened alone, it keeps the layout its source asks for.
-            let natural = (try? cache.state(chart, source: diagram.source, fonts: .app).get()) ?? graphic
-            card(.graphic(natural)) {
-                MermaidGraphicPicture(graphic: graphic, fonts: .app, colors: MermaidPicture.colors(scheme),
-                                      dark: scheme == .dark)
-                    .accessibilityValue(diagram.source)
-                    .accessibilityIdentifier("mermaid-diagram")
+        if let width {
+            let cache = MermaidGraphicCache.shared
+            let source = diagram.source
+            let fitting = width - Self.inset * 2
+            let diagramID = "\(MermaidGraphic.Fonts.app.key)\n\(source)"
+            MermaidGraphicLoader(diagram: diagramID, request: "\(fitting) \(diagramID)") {
+                cache.cachedState(source: source, fonts: .app, fitting: fitting)
+            } load: {
+                let fitted = cache.layOutState(chart, source: source, fonts: .app, fitting: fitting)
+                // The layout its source asks for, to open it alone, is laid
+                // out in fitting it.
+                _ = cache.state(chart, source: source, fonts: .app, fitting: nil)
+                return fitted
+            } drawn: { graphic in
+                // Opened alone, it keeps the layout its source asks for.
+                let natural = (try? cache.cachedState(source: source, fonts: .app, fitting: nil)?.result.get()) ?? graphic
+                card(.graphic(natural)) {
+                    MermaidGraphicPicture(graphic: graphic, fonts: .app, colors: MermaidPicture.colors(scheme),
+                                          dark: scheme == .dark)
+                        .accessibilityValue(source)
+                        .accessibilityIdentifier("mermaid-diagram")
+                }
+            } failed: { notDrawn in
+                notDrawnSource(notDrawn)
+            } pending: {
+                pendingCard
             }
-        case .failure(let notDrawn):
-            notDrawnSource(notDrawn)
+        } else {
+            pendingCard
         }
     }
+
+    /// The card a diagram is drawn in while it's laid out. It is as wide as
+    /// any card, so the width a diagram fits is known when it's laid out.
+    private var pendingCard: some View {
+        FenceCard(label: "mermaid", copy: diagram.source) {
+            EmptyView()
+        } content: {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: Self.pendingHeight)
+                .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width = $0 }
+                .accessibilityLabel("Laying out the diagram")
+        }
+    }
+
+    /// The height of a card whose diagram is being laid out.
+    static let pendingHeight: CGFloat = 60
 
     private func card<Picture: View>(_ content: MermaidContent, @ViewBuilder _ picture: () -> Picture) -> some View {
         let drawn = picture()

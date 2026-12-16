@@ -57,8 +57,12 @@ shared with the terminal; how it is *placed* is each client's own.
   points, so both apps can always draw it whole as an image. Its size holds
   everything drawn, loops and arrowheads included.
   Graphics are cached by source, fonts and direction, apart from the theme,
-  and the cache is safe to use from any thread. A fence that hasn't closed
-  isn't laid out.
+  and the cache is safe to use from any thread. A transcript card draws a
+  graphic already laid out at once; otherwise it lays the diagram out off
+  the main thread, showing a small placeholder in the card until it's
+  drawn, keeps the diagram's previous graphic drawn while it fits a new
+  width, and lays a diagram that ran out of time out again when it may.
+  A fence that hasn't closed isn't laid out.
 - **Narrow columns.** The iPhone's transcript card lays a sideways diagram
   out flowing down when it is too wide for the column, keeping its text full
   size. One still too wide is laid out compact when that fits: text the same

@@ -254,7 +254,7 @@ extension MermaidGraphic {
         }
 
         /// What tells two sets of fonts apart, for caching layouts.
-        var key: String {
+        public var key: String {
             [node, label, title].map { "\(CTFontCopyPostScriptName($0) as String)@\(CTFontGetSize($0))" }
                 .joined(separator: ",")
         }

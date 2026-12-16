@@ -178,9 +178,23 @@ struct MermaidBlock: View {
 
     var body: some View {
         if let state = diagram.state {
-            // State diagrams are drawn only as graphics (ADR 0092).
-            switch state.flatMap({ MermaidGraphicCache.shared.state($0, source: diagram.source, fonts: .app()) }) {
-            case .success(let graphic): graphicCard(graphic, fonts: .app())
+            // State diagrams are drawn only as graphics, laid out off the
+            // main thread (ADR 0092).
+            switch state {
+            case .success(let chart):
+                let fonts = MermaidGraphic.Fonts.app()
+                let source = diagram.source
+                MermaidGraphicLoader(diagram: "\(fonts.key)\n\(source)", request: "\(fonts.key)\n\(source)") {
+                    MermaidGraphicCache.shared.cachedState(source: source, fonts: fonts, fitting: nil)
+                } load: {
+                    MermaidGraphicCache.shared.layOutState(chart, source: source, fonts: fonts, fitting: nil)
+                } drawn: { graphic in
+                    graphicCard(graphic, fonts: fonts)
+                } failed: { notDrawn in
+                    notDrawnSource(notDrawn)
+                } pending: {
+                    pendingCard
+                }
             case .failure(let notDrawn): notDrawnSource(notDrawn)
             }
         } else {
@@ -232,6 +246,21 @@ struct MermaidBlock: View {
             }
         }
     }
+
+    /// The card a diagram is drawn in while it's laid out.
+    @ViewBuilder private var pendingCard: some View {
+        let progress = ProgressView().controlSize(.small)
+            .frame(maxWidth: .infinity, minHeight: Self.pendingHeight)
+            .accessibilityLabel("Laying out the diagram")
+        if compact {
+            progress.compactFence()
+        } else {
+            card { progress }
+        }
+    }
+
+    /// The height of a card whose diagram is being laid out.
+    static let pendingHeight: CGFloat = 60
 
     /// The source, with why it isn't drawn.
     private func notDrawnSource(_ notDrawn: KitMermaid.NotDrawn) -> some View {

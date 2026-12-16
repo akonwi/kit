@@ -88,6 +88,59 @@ struct StateGraphicTests {
         #expect(try cache.state(diagram, source: source, fonts: Self.fonts, fitting: natural.size.width + 1).get() == natural)
     }
 
+    /// A layout is found without laying it out only once it has been laid
+    /// out for the same width, so a card can draw it at once or lay it out
+    /// in the background.
+    @Test func findsALayoutOnlyOnceLaidOut() throws {
+        let source = try StateDiagramTests.fixture("state-issue-281-flat")
+        let diagram = try StateDiagramTests.read(source)
+        let cache = MermaidGraphicCache()
+        #expect(cache.cachedState(source: source, fonts: Self.fonts, fitting: 300) == nil)
+        let fitted = cache.state(diagram, source: source, fonts: Self.fonts, fitting: 300)
+        let found = try #require(cache.cachedState(source: source, fonts: Self.fonts, fitting: 300))
+        #expect(found.result == fitted)
+        #expect(found.retry == nil)
+        #expect(cache.cachedState(source: source, fonts: Self.fonts, fitting: 301) == nil)
+        #expect(cache.cachedState(source: source, fonts: Self.fonts, fitting: nil) == nil)
+        let natural = cache.state(diagram, source: source, fonts: Self.fonts, fitting: nil)
+        #expect(natural == cache.state(diagram, source: source, fonts: Self.fonts))
+        #expect(cache.cachedState(source: source, fonts: Self.fonts, fitting: nil)?.result == natural)
+    }
+
+    /// A layout that ran out of time is shown as not drawn, and says when it
+    /// may be laid out again, so a card can try it again then.
+    @Test func aLayoutThatRanOutOfTimeSaysWhenToTryAgain() throws {
+        let source = try StateDiagramTests.fixture("state-issue-281-flat")
+        let diagram = try StateDiagramTests.read(source)
+        let cache = MermaidGraphicCache()
+        let before = ContinuousClock.now
+        let laidOut = cache.state(diagram, source: source, fonts: Self.fonts, budget: LayoutBudget(.zero))
+        #expect(laidOut.result == .failure(LayoutBudget.overrun))
+        #expect(laidOut.retry != nil)
+        let found = try #require(cache.cachedState(source: source, fonts: Self.fonts, fitting: nil))
+        #expect(found.result == .failure(LayoutBudget.overrun))
+        let retry = try #require(found.retry)
+        #expect(retry >= before + MermaidGraphicCache.overrunRetry)
+        #expect(retry <= ContinuousClock.now + MermaidGraphicCache.overrunRetry)
+    }
+
+    /// A fitted layout that stands in for one that ran out of time is tried
+    /// again when that one may be.
+    @Test func aStandInForALayoutThatRanOutOfTimeIsTriedAgain() throws {
+        let source = try StateDiagramTests.fixture("state-issue-281-flat")
+        let diagram = try StateDiagramTests.read(source)
+        let cache = MermaidGraphicCache()
+        // Laid out as its source asks, in time; then fitting a column, the
+        // turned and compact layouts run out of time.
+        let natural = try cache.state(diagram, source: source, fonts: Self.fonts).get()
+        let fitted = cache.state(diagram, source: source, fonts: Self.fonts, fitting: natural.size.width / 2,
+                                 budget: LayoutBudget(.zero))
+        #expect(fitted.result == .success(natural))
+        #expect(fitted.retry != nil)
+        let found = try #require(cache.cachedState(source: source, fonts: Self.fonts, fitting: natural.size.width / 2))
+        #expect(found.retry != nil)
+    }
+
     /// The width an iPhone's card leaves a diagram on a screen so wide: the
     /// transcript's row insets and the card's own taken off both sides.
     static func column(_ screen: CGFloat) -> CGFloat { screen - 2 * 20 - 2 * 14 }
