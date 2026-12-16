@@ -284,7 +284,11 @@ enum LayeredLayout {
         }
         let left = (0..<count).map { x[$0] - across[$0] / 2 }.min() ?? 0
         for vertex in 0..<count { x[vertex] -= left }
-        let width = (0..<count).map { x[$0] + across[$0] / 2 + beside[$0] }.max() ?? 0
+        // Typed: Xcode 26's compiler can't check it in reasonable time untyped.
+        let rightEdges: [CGFloat] = (0..<count).map { vertex -> CGFloat in
+            x[vertex] + across[vertex] / 2 + beside[vertex]
+        }
+        let width = rightEdges.max() ?? 0
 
         // Positions along.
         var thickness = [CGFloat](repeating: 0, count: top + 1)
