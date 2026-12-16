@@ -428,12 +428,12 @@ public struct MermaidDiagram: Equatable, Sendable {
         MermaidDrawings.shared.drawing(for: source)
     }
 
-    /// The state diagram the source holds, or why it isn't drawn; nil when
-    /// it isn't a state diagram. State diagrams are drawn only as graphics,
-    /// not in cells (ADR 0092). Reading one is cheap and bounded by the
-    /// parser's limits; laying it out is the cache's job.
-    public var state: Result<StateDiagram, KitMermaid.NotDrawn>? {
-        MermaidDrawings.shared.state(for: source)
+    /// The diagram the source holds when the apps lay it out as a graphic,
+    /// or why it isn't drawn; nil when it's drawn from cells (ADR 0092).
+    /// Reading one is cheap and bounded by the parser's limits; laying it
+    /// out is the cache's job.
+    public var graph: Result<GraphDiagram, KitMermaid.NotDrawn>? {
+        MermaidDrawings.shared.graph(for: source)
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool { lhs.source == rhs.source }
@@ -453,24 +453,25 @@ public final class MermaidDrawings: Sendable {
     private init() {
         entries.countLimit = 64
         entries.totalCostLimit = 16 * 1024 * 1024
-        states.countLimit = 64
+        graphs.countLimit = 64
     }
 
-    private final class StateEntry: NSObject, Sendable {
-        let state: Result<StateDiagram, KitMermaid.NotDrawn>?
-        init(_ state: Result<StateDiagram, KitMermaid.NotDrawn>?) { self.state = state }
+    private final class GraphEntry: NSObject, Sendable {
+        let graph: Result<GraphDiagram, KitMermaid.NotDrawn>?
+        init(_ graph: Result<GraphDiagram, KitMermaid.NotDrawn>?) { self.graph = graph }
     }
     // NSCache is thread-safe.
-    nonisolated(unsafe) private let states = NSCache<NSString, StateEntry>()
+    nonisolated(unsafe) private let graphs = NSCache<NSString, GraphEntry>()
 
-    /// The state diagram source holds, why it isn't drawn, or nil when it
-    /// isn't one, kept by source like drawings.
-    public func state(for source: String) -> Result<StateDiagram, KitMermaid.NotDrawn>? {
+    /// The diagram source holds when it's laid out as a graphic, why it
+    /// isn't drawn, or nil when it's drawn from cells, kept by source like
+    /// drawings.
+    public func graph(for source: String) -> Result<GraphDiagram, KitMermaid.NotDrawn>? {
         let key = source as NSString
-        if let entry = states.object(forKey: key) { return entry.state }
-        let state = StateDiagram.read(source)
-        states.setObject(StateEntry(state), forKey: key, cost: source.utf8.count)
-        return state
+        if let entry = graphs.object(forKey: key) { return entry.graph }
+        let graph = GraphDiagram.read(source)
+        graphs.setObject(GraphEntry(graph), forKey: key, cost: source.utf8.count)
+        return graph
     }
 
     public func drawing(for source: String) -> Result<Canvas, KitMermaid.NotDrawn> {

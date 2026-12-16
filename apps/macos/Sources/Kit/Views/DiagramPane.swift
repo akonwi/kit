@@ -118,9 +118,9 @@ enum DiagramContent: Equatable, Sendable {
 
     /// What diagram draws, or why it isn't drawn.
     @MainActor static func of(_ diagram: MermaidDiagram) -> Result<DiagramContent, KitMermaid.NotDrawn> {
-        if let state = diagram.state {
+        if let graph = diagram.graph {
             let fonts = MermaidGraphic.Fonts.app()
-            return state.flatMap { MermaidGraphicCache.shared.state($0, source: diagram.source, fonts: fonts) }
+            return graph.flatMap { MermaidGraphicCache.shared.graphic($0, source: diagram.source, fonts: fonts) }
                 .map { .graphic($0, fonts) }
         }
         return diagram.drawing.map { .cells($0) }
@@ -174,7 +174,7 @@ struct DiagramPicture: Equatable {
     var description: String {
         let kind = switch content {
         case .cells(let drawing): drawing.kind == .flowchart ? "flowchart" : "sequence diagram"
-        case .graphic: "state diagram"
+        case .graphic: if case .success(.flowchart) = diagram.graph { "flowchart" } else { "state diagram" }
         }
         return "\(kind) · \(Int(size.width.rounded())) × \(Int(size.height.rounded()))"
     }

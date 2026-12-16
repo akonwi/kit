@@ -32,15 +32,22 @@ enum Flowchart {
         /// The subgraph a node's id names, or -1. Such a node stands for the
         /// subgraph in edges and is not drawn itself.
         var alias: [Int]
+        /// Each node's and each edge's text as the source writes it, uncut,
+        /// for a client that wraps text rather than cutting it.
+        var texts: [String]
+        var labels: [String]
     }
 
     static func clean(_ value: String) -> String { cut(value, to: maxText) }
 
     /// Link text as one line, without the quotes it may be written in.
-    private static func labelText(_ value: String) -> String {
+    private static func labelText(_ value: String) -> String { clean(unquoted(value)) }
+
+    /// Text without the spaces around it or the quotes it may be written in.
+    private static func unquoted(_ value: String) -> String {
         let text = Go.trimSpace(value)
         let quoted = text.size >= 2 && Go.hasPrefix(text, "\"") && Go.hasSuffix(text, "\"")
-        return quoted ? clean(text.slice(start: 1, end: text.size - 1) ?? "") : clean(text)
+        return quoted ? text.slice(start: 1, end: text.size - 1) ?? "" : text
     }
 
     private static func hasEdge(_ edges: [Layers.Edge], _ edge: Layers.Edge) -> Bool {
@@ -133,6 +140,8 @@ enum Flowchart {
         var stroke = Layers.Stroke.solid
         var head = Layers.Head.none
         var label = ""
+        /// The label uncut.
+        var text = ""
     }
 
     /// Where the scanner is after reading part of a statement.
@@ -170,6 +179,9 @@ enum Flowchart {
         var nodes: [Layers.Node] = []
         var indexes: [[UInt8]: Int] = [:]
         var edges: [Layers.Edge] = []
+        /// Each node's and edge's text uncut.
+        var texts: [String] = []
+        var labels: [String] = []
         /// Statements read so far, counting each one between `;`s.
         var statements = 0
         var groups: [Group] = []
@@ -190,6 +202,7 @@ enum Flowchart {
             } else {
                 index = nodes.count
                 nodes.append(Layers.Node(id: id, text: clean(id), shape: .box))
+                texts.append(id)
                 indexes[id.bytes] = index
                 member.append(-1)
                 explicit.append(false)
@@ -201,6 +214,7 @@ enum Flowchart {
             if let text {
                 explicit[index] = true
                 nodes[index] = Layers.Node(id: id, text: clean(text), shape: shape)
+                texts[index] = text
             }
             return index
         }
@@ -328,6 +342,7 @@ enum Flowchart {
                 let closeEnd = line.linkEnd(closeStart)
                 var link = try classify(run + (line.slice(closeStart, closeEnd) ?? ""))
                 link.label = labelText(label)
+                link.text = unquoted(label)
                 return Scan(next: closeEnd, link: link)
             }
             let end = line.linkEnd(start)
@@ -337,7 +352,8 @@ enum Flowchart {
             guard line.isByte(bar, "|") else { return Scan(next: end, link: link) }
             let close = Go.index(line.slice(bar + 1) ?? "", "|")
             if close < 0 { throw NotDrawn("unclosed `|` in `\(line.text)`") }
-            link.label = labelText(line.slice(bar + 1, bar + 1 + close) ?? "")
+            link.text = unquoted(line.slice(bar + 1, bar + 1 + close) ?? "")
+            link.label = clean(link.text)
             return Scan(next: bar + 1 + close + 1, link: link)
         }
 
@@ -361,7 +377,10 @@ enum Flowchart {
                         let edge = Layers.Edge(from: from, to: to, stroke: link.link.stroke, head: link.link.head,
                                                label: link.link.label)
                         // A repeated edge is drawn once.
-                        if !hasEdge(edges, edge) { edges.append(edge) }
+                        if !hasEdge(edges, edge) {
+                            edges.append(edge)
+                            labels.append(link.link.text)
+                        }
                     }
                 }
                 previous = next.nodes
@@ -484,7 +503,7 @@ enum Flowchart {
         if parser.nodes.count - aliases > maxNodes { throw NotDrawn("more than \(maxNodes) nodes") }
         if parser.edges.count > maxEdges { throw NotDrawn("more than \(maxEdges) edges") }
         return Chart(nodes: parser.nodes, edges: parser.edges, flow: headerFlow, groups: parser.groups,
-                     member: parser.member, alias: alias)
+                     member: parser.member, alias: alias, texts: parser.texts, labels: parser.labels)
     }
 
     /// Draws the statements after a flowchart header.

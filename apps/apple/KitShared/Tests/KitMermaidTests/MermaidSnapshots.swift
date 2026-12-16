@@ -6,7 +6,8 @@ import KitMermaid
 import SwiftUI
 import Testing
 
-/// Draws each state fixture to PNG files for review by eye, as the Mac
+/// Draws each state and flowchart fixture to PNG files for review by eye,
+/// as the Mac
 /// draws them: at the width the source asks for, and fitted to the cards
 /// of iPhones 320 (Display Zoom), 375, 390 and 402 points wide, the width
 /// checks behind the iPhone card's layout. They are Mac renderings, not an
@@ -62,6 +63,8 @@ import Testing
         try StateGraphicTests.names.map { ($0, try StateDiagramTests.fixture($0)) }
             + [("state-at-the-limits", StateGraphicTests.atTheLimits),
                ("state-stacked-loops", StateGraphicTests.stackedLoops)]
+            + FlowchartDiagramTests.drawn.map { ($0, try FlowchartDiagramTests.fixture($0)) }
+            + [("flowchart-every-shape", FlowchartGraphicTests.everyShape)]
     }
 
     @Test func drawsEachFixture() throws {
@@ -69,20 +72,21 @@ import Testing
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let cache = MermaidGraphicCache()
         for (name, source) in try Self.sources() {
-            let diagram = try StateDiagramTests.read(source)
+            let diagram = try #require(try GraphDiagram.read(source)?.get())
             for width in Self.widths {
                 // A debug build can take longer than the app's budget on the
                 // largest diagram; that one is laid out as its source asks,
                 // without the budget, and its file says so.
                 var unbudgeted = false
                 let graphic: MermaidGraphic
-                switch cache.state(diagram, source: source, fonts: Self.fonts, fitting: width.map { $0 - Self.inset * 2 }) {
+                switch cache.graphic(diagram, source: source, fonts: Self.fonts, fitting: width.map { $0 - Self.inset * 2 }) {
                 case .success(let fitted): graphic = fitted
                 case .failure(let notDrawn):
                     #expect(notDrawn == LayoutBudget.overrun)
                     unbudgeted = true
-                    graphic = try StateGraphic.make(diagram, fonts: Self.fonts, direction: diagram.direction,
-                                                    budget: LayoutBudget(.seconds(5)))
+                    graphic = try LayeredGraphic.make(LayeredGraphic.graph(diagram), fonts: Self.fonts,
+                                                      direction: LayeredGraphic.Direction(diagram.direction),
+                                                      budget: LayoutBudget(.seconds(5)))
                 }
                 for palette in [Palette.light, Palette.dark] {
                     let picture = MermaidGraphicPicture(graphic: graphic, fonts: Self.fonts, colors: palette.inks,

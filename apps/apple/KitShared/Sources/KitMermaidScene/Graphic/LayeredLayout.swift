@@ -49,8 +49,69 @@ enum LayeredLayout {
         /// The extent along the flow of what is kept beside it, centered on
         /// it, when that is more than its own: its rank is made that thick.
         var besideAlong: CGFloat = 0
-        /// Whether its edges meet a round outline, as a start or end dot's.
-        var round = false
+        /// The outline its edges meet.
+        var outline = Outline.box
+    }
+
+    /// A node's outline in layout's terms, which edges leave and enter it
+    /// on: its near and far sides face along the flow, its other two sides
+    /// across it.
+    enum Outline: Equatable {
+        case box
+        /// An ellipse filling the node, or a circle.
+        case ellipse
+        /// A rhombus with its corners at the middle of each side.
+        case diamond
+        /// A box with half circles for ends: its near and far sides
+        /// (`alongEnds`), or its sides across the flow.
+        case capsule(alongEnds: Bool)
+        /// A cylinder whose ends are half ellipses depth deep: its near and
+        /// far sides (`alongEnds`), or its sides across the flow.
+        case cylinder(depth: CGFloat, alongEnds: Bool)
+
+        /// How far along the flow from the node's center its near or far
+        /// side is, offset across the flow from its center. half is half the
+        /// node's extent: along the flow, then across it.
+        func reachAlong(_ offset: CGFloat, half: CGSize) -> CGFloat {
+            let along = half.width, across = half.height, o = abs(offset)
+            switch self {
+            case .box: return along
+            case .ellipse:
+                // A circle's reach is found without scaling, so it is exact.
+                return along == across ? max(0, along * along - o * o).squareRoot()
+                    : along * max(0, 1 - (o / across) * (o / across)).squareRoot()
+            case .diamond: return along * max(0, 1 - o / across)
+            case .capsule(let alongEnds):
+                if alongEnds { return along - across + max(0, across * across - o * o).squareRoot() }
+                let flat = across - along
+                return o <= flat ? along : max(0, along * along - (o - flat) * (o - flat)).squareRoot()
+            case .cylinder(let depth, let alongEnds):
+                guard alongEnds else { return along }
+                return along - depth + depth * max(0, 1 - (o / across) * (o / across)).squareRoot()
+            }
+        }
+
+        /// How far across the flow from the node's center its far side
+        /// across is, offset along the flow from its center.
+        func reachAcross(_ offset: CGFloat, half: CGSize) -> CGFloat {
+            let turned: Outline = switch self {
+            case .capsule(let alongEnds): .capsule(alongEnds: !alongEnds)
+            case .cylinder(let depth, let alongEnds): .cylinder(depth: depth, alongEnds: !alongEnds)
+            default: self
+            }
+            return turned.reachAlong(offset, half: CGSize(width: half.height, height: half.width))
+        }
+
+        /// How far apart across the flow the ports on a side may spread,
+        /// keeping clear of where the outline turns away.
+        func portSpan(along: CGFloat, across: CGFloat) -> CGFloat {
+            switch self {
+            case .box, .cylinder: max(0, across - 2 * LayeredLayout.portInset)
+            case .ellipse: min(along, across) * 0.6
+            case .diamond: across * 0.3
+            case .capsule(let alongEnds): alongEnds ? across * 0.5 : max(0, across - along)
+            }
+        }
     }
 
     struct Edge {
@@ -308,11 +369,8 @@ enum LayeredLayout {
         // Ports: a node's edges leave its far side and enter its near side
         // apart, in the order of their other ends.
         func port(_ vertex: Int, _ offset: CGFloat, far: Bool) -> CGPoint {
-            let half = along[vertex] / 2
-            var reach = half
-            if nodes[vertex].round {
-                reach = (max(0, half * half - offset * offset)).squareRoot()
-            }
+            let reach = nodes[vertex].outline.reachAlong(offset, half: CGSize(width: along[vertex] / 2,
+                                                                             height: across[vertex] / 2))
             return CGPoint(x: x[vertex] + offset, y: y[vertex] + (far ? reach : -reach))
         }
         // Edges between the same two vertices share their other end, so
@@ -332,7 +390,7 @@ enum LayeredLayout {
                     let na = isOut ? ca[1] : ca[ca.count - 2], nb = isOut ? cb[1] : cb[cb.count - 2]
                     return (x[na], a) < (x[nb], b)
                 }
-                let usable = nodes[node].round ? along[node] * 0.6 : max(0, across[node] - 2 * portInset)
+                let usable = nodes[node].outline.portSpan(along: along[node], across: across[node])
                 let step = sorted.count > 1 ? min(portStep, usable / CGFloat(sorted.count - 1)) : 0
                 for (index, edge) in sorted.enumerated() {
                     let offset = (CGFloat(index) - CGFloat(sorted.count - 1) / 2) * step
@@ -344,18 +402,70 @@ enum LayeredLayout {
         var routes: [[CGPoint]] = []
         var labels: [CGPoint?] = []
         for (index, chain) in chains.enumerated() {
-            var points = [port(chain[0], outPort[index], far: true)]
-            for vertex in chain.dropFirst().dropLast() {
+            let start = port(chain[0], outPort[index], far: true)
+            let end = port(chain[chain.count - 1], inPort[index], far: false)
+            let inner = Array(chain.dropFirst().dropLast())
+            // A long edge runs through its placeholders only where it must
+            // turn: one that the curve between its neighbors' waypoints
+            // passes within half the spacing between placeholders of, all
+            // the way through its rank, is passed by, so the edge doesn't
+            // wobble at every layer. Its text's placeholder is always kept.
+            var kept = Set<Int>()
+            func keep(_ from: Int, _ to: Int, _ a: CGPoint, _ b: CGPoint) {
+                guard from < to else { return }
+                var farthest = -1
+                var most: CGFloat = 0
+                for at in from..<to {
+                    let vertex = inner[at]
+                    var off = CGFloat.infinity
+                    if vertex != labelVertex[index] {
+                        let r = rank[vertex]
+                        off = 0
+                        for along in [rankTop[r], rankTop[r] + thickness[r] / 2, rankTop[r] + thickness[r]] {
+                            off = max(off, abs(Self.curveX(from: a, to: b, at: along) - x[vertex]))
+                        }
+                    }
+                    if off > most {
+                        most = off
+                        farthest = at
+                    }
+                }
+                guard farthest >= 0, most > style.placeholderGap / 2 else { return }
+                let vertex = inner[farthest], r = rank[vertex]
+                kept.insert(vertex)
+                keep(from, farthest, a, CGPoint(x: x[vertex], y: rankTop[r]))
+                keep(farthest + 1, to, CGPoint(x: x[vertex], y: rankTop[r] + thickness[r]), b)
+            }
+            keep(0, inner.count, start, end)
+            var points = [start]
+            for vertex in inner where kept.contains(vertex) {
                 let r = rank[vertex]
                 points.append(CGPoint(x: x[vertex], y: rankTop[r]))
                 if thickness[r] > 0 { points.append(CGPoint(x: x[vertex], y: rankTop[r] + thickness[r])) }
             }
-            points.append(port(chain[chain.count - 1], inPort[index], far: false))
+            points.append(end)
             routes.append(reversed[index] ? points.reversed() : points)
             labels.append(labelVertex[index].map { CGPoint(x: x[$0], y: y[$0]) })
         }
         return Placed(centers: (0..<n).map { CGPoint(x: x[$0], y: y[$0]) }, routes: routes, labels: labels,
                       size: CGSize(width: width, height: height), crossings: fewest)
+    }
+
+    /// Where across the flow the curve from a to b that leaves and arrives
+    /// along the flow, as edges are drawn, is when it's along at y.
+    static func curveX(from a: CGPoint, to b: CGPoint, at y: CGFloat) -> CGFloat {
+        let h = b.y - a.y
+        guard h > 0 else { return a.x }
+        // Its controls are half way along, above and below its ends, so
+        // along it runs a + h(1.5t - 1.5t² + t³), which only increases.
+        let target = min(1, max(0, (y - a.y) / h))
+        var low: CGFloat = 0, high: CGFloat = 1
+        for _ in 0..<24 {
+            let t = (low + high) / 2
+            if 1.5 * t - 1.5 * t * t + t * t * t < target { low = t } else { high = t }
+        }
+        let t = (low + high) / 2
+        return a.x + (b.x - a.x) * (3 * t * t - 2 * t * t * t)
     }
 
     /// The edges a depth-first walk from each node in order finds returning

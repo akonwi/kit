@@ -21,9 +21,13 @@ final class FiguresUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 15), "No session named \(title)")
         row.tap()
 
-        // The first diagram, brought into view from the end of the transcript.
+        // The session is open once its composer shows. Its main button
+        // depends on the draft (the mic when empty), so wait for the field.
+        XCTAssertTrue(app.descendants(matching: .any)["composer"].firstMatch.waitForExistence(timeout: 15))
+        // The first diagram, brought into view from the end of the transcript
+        // once the transcript holds it.
         let open = app.buttons.matching(identifier: "mermaid-open").element(boundBy: 0)
-        XCTAssertTrue(app.buttons["composer-action"].waitForExistence(timeout: 15))
+        XCTAssertTrue(open.waitForExistence(timeout: 15), "No Mermaid diagram in \(title)")
         attach(app, "End of the transcript")
         for _ in 0..<20 where !(open.exists && open.isHittable) {
             app.swipeDown(velocity: .slow)

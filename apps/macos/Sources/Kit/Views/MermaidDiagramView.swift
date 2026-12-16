@@ -177,17 +177,17 @@ struct MermaidBlock: View {
     @State private var annotator = DiagramAnnotator()
 
     var body: some View {
-        if let state = diagram.state {
-            // State diagrams are drawn only as graphics, laid out off the
-            // main thread (ADR 0092).
-            switch state {
+        if let graph = diagram.graph {
+            // State diagrams and flowcharts without subgraphs are drawn as
+            // graphics, laid out off the main thread (ADR 0092).
+            switch graph {
             case .success(let chart):
                 let fonts = MermaidGraphic.Fonts.app()
                 let source = diagram.source
                 MermaidGraphicLoader(diagram: "\(fonts.key)\n\(source)", request: "\(fonts.key)\n\(source)") {
-                    MermaidGraphicCache.shared.cachedState(source: source, fonts: fonts, fitting: nil)
+                    MermaidGraphicCache.shared.cached(source: source, fonts: fonts, fitting: nil)
                 } load: {
-                    MermaidGraphicCache.shared.layOutState(chart, source: source, fonts: fonts, fitting: nil)
+                    MermaidGraphicCache.shared.layOut(chart, source: source, fonts: fonts, fitting: nil)
                 } drawn: { graphic in
                     graphicCard(graphic, fonts: fonts)
                 } failed: { notDrawn in

@@ -24,14 +24,31 @@ public struct MermaidGraphic: Equatable, Sendable {
         public let end: CGPoint
     }
 
-    /// An edge: a run of curves from start, ending in an arrowhead.
+    /// How an edge's line is drawn.
+    public enum Stroke: Equatable, Sendable { case solid, dotted, thick }
+
+    /// What an edge ends in at its target.
+    public enum Ending: Equatable, Sendable { case arrow, cross, circle, none }
+
+    /// An edge: a run of curves from start, in its stroke, with its ending
+    /// at the last curve's end.
     public struct Edge: Equatable, Sendable {
         public let start: CGPoint
         public let curves: [Curve]
         public let part: Part
+        public let stroke: Stroke
+        public let ending: Ending
 
-        /// Where the arrowhead's tip is and the way it points, as a unit
-        /// vector.
+        public init(start: CGPoint, curves: [Curve], part: Part, stroke: Stroke = .solid, ending: Ending = .arrow) {
+            self.start = start
+            self.curves = curves
+            self.part = part
+            self.stroke = stroke
+            self.ending = ending
+        }
+
+        /// Where the edge ends, at its arrowhead's tip, and the way it points
+        /// there, as a unit vector.
         public var head: (tip: CGPoint, direction: CGVector) {
             guard let last = curves.last else { return (start, CGVector(dx: 0, dy: 1)) }
             let before = curves.count > 1 ? curves[curves.count - 2].end : start
@@ -107,6 +124,15 @@ public struct MermaidGraphic: Equatable, Sendable {
     public enum NodeShape: Equatable, Sendable {
         /// A rectangle with rounded corners, lifted from the card.
         case box(radius: CGFloat)
+        /// A rectangle whose short sides are half circles.
+        case stadium
+        /// A circle filling a square.
+        case circle
+        /// A cylinder standing upright, its top and bottom curving `depth`
+        /// past where its sides end, as half ellipses.
+        case cylinder(depth: CGFloat)
+        /// A rhombus with its corners at the middle of each side.
+        case diamond
         /// A filled dot, as a state diagram's start.
         case dot
         /// A ring around a dot, as a state diagram's end.
@@ -153,6 +179,8 @@ public struct MermaidGraphic: Equatable, Sendable {
     /// The length and width of an arrowhead.
     public static let headLength: CGFloat = 8
     public static let headWidth: CGFloat = 7
+    /// The radius of a cross or a circle ending an edge.
+    public static let endingRadius: CGFloat = 4
 
     /// The part drawn under a point: the smallest box over it, or else the
     /// one part whose line runs nearest it within reach. Where two parts'
@@ -340,7 +368,7 @@ extension MermaidGraphic.Element {
             .edge(MermaidGraphic.Edge(start: edge.start.moved(by: offset), curves: edge.curves.map {
                 MermaidGraphic.Curve(control1: $0.control1.moved(by: offset), control2: $0.control2.moved(by: offset),
                                      end: $0.end.moved(by: offset))
-            }, part: edge.part))
+            }, part: edge.part, stroke: edge.stroke, ending: edge.ending))
         case .plate(let rect): .plate(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .node(let shape, let rect): .node(shape, rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .text(let text, let point, let role): .text(text, at: point.moved(by: offset), role)

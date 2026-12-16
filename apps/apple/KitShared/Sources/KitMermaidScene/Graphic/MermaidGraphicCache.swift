@@ -5,7 +5,7 @@ import KitMermaid
 /// Graphics of recently shown diagrams, by source, fonts and direction
 /// (ADR 0092). Layout is bounded by a `LayoutBudget`, and the cache is safe
 /// to use from any thread: a view draws a graphic already laid out at once,
-/// found with `cachedState`, and lays out the rest off the main thread, as
+/// found with `cached`, and lays out the rest off the main thread, as
 /// `MermaidGraphicLoader` does.
 public final class MermaidGraphicCache: Sendable {
     public static let shared = MermaidGraphicCache()
@@ -30,41 +30,45 @@ public final class MermaidGraphicCache: Sendable {
         entries.totalCostLimit = 200_000
     }
 
-    /// The state diagram source holds as a graphic in fonts, flowing its
-    /// own way, or why it isn't drawn. diagram must be what
-    /// `StateDiagram.read(source)` gave: graphics are kept by source.
-    public func state(_ diagram: StateDiagram, source: String, fonts: MermaidGraphic.Fonts,
-                      direction: StateDiagram.Direction? = nil) -> Result<MermaidGraphic, NotDrawn> {
-        layered(kind: "state", source: source, fonts: fonts,
+    /// The diagram source holds as a graphic in fonts, flowing its own way
+    /// or direction, or why it isn't drawn. diagram must be what
+    /// `GraphDiagram.read(source)` gave: graphics are kept by source.
+    public func graphic(_ diagram: GraphDiagram, source: String, fonts: MermaidGraphic.Fonts,
+                        direction: DiagramDirection? = nil) -> Result<MermaidGraphic, NotDrawn> {
+        layered(kind: Self.kind, source: source, fonts: fonts,
                 flow: LayeredGraphic.Direction(direction ?? diagram.direction), compact: false,
-                budget: LayoutBudget()) { StateGraphic.graph(diagram) }.graphic
+                budget: LayoutBudget()) { LayeredGraphic.graph(diagram) }.graphic
     }
 
-    /// The state diagram as a graphic no wider than width where it can be,
-    /// its text kept full size. A diagram too wide flowing sideways flows
-    /// down instead, or up when it flowed left; one still too wide is laid
-    /// out compact when that fits. One that doesn't fit even so keeps the
+    /// The diagram as a graphic no wider than width where it can be, its
+    /// text kept full size. A diagram too wide flowing sideways flows down
+    /// instead, or up when it flowed left; one still too wide is laid out
+    /// compact when that fits. One that doesn't fit even so keeps the
     /// narrower of its uncompact layouts, to scroll. The layouts tried
     /// share one budget, so fitting takes no longer than laying out once.
-    public func state(_ diagram: StateDiagram, source: String, fonts: MermaidGraphic.Fonts,
-                      fitting width: CGFloat?) -> Result<MermaidGraphic, NotDrawn> {
-        layOutState(diagram, source: source, fonts: fonts, fitting: width).result
+    public func graphic(_ diagram: GraphDiagram, source: String, fonts: MermaidGraphic.Fonts,
+                        fitting width: CGFloat?) -> Result<MermaidGraphic, NotDrawn> {
+        layOut(diagram, source: source, fonts: fonts, fitting: width).result
     }
 
-    /// What `state(_:source:fonts:fitting:)` gives, and when it may be laid
-    /// out again, if it ran out of time or stands in for a layout that did.
-    public func layOutState(_ diagram: StateDiagram, source: String, fonts: MermaidGraphic.Fonts,
-                            fitting width: CGFloat?) -> Cached {
-        state(diagram, source: source, fonts: fonts, fitting: width, budget: LayoutBudget())
+    /// What `graphic(_:source:fonts:fitting:)` gives, and when it may be
+    /// laid out again, if it ran out of time or stands in for a layout that
+    /// did.
+    public func layOut(_ diagram: GraphDiagram, source: String, fonts: MermaidGraphic.Fonts,
+                       fitting width: CGFloat?) -> Cached {
+        graphic(diagram, source: source, fonts: fonts, fitting: width, budget: LayoutBudget())
     }
 
-    func state(_ diagram: StateDiagram, source: String, fonts: MermaidGraphic.Fonts, fitting width: CGFloat? = nil,
-               budget: LayoutBudget) -> Cached {
-        let key = Self.fittedKey(kind: "state", source: source, fonts: fonts, width: width)
+    /// What graphics are kept under: a source names its diagram's type.
+    private static let kind = "graph"
+
+    func graphic(_ diagram: GraphDiagram, source: String, fonts: MermaidGraphic.Fonts, fitting width: CGFloat? = nil,
+                 budget: LayoutBudget) -> Cached {
+        let key = Self.fittedKey(kind: Self.kind, source: source, fonts: fonts, width: width)
         if let found = entry(key) { return Cached(result: found.graphic, retry: found.retry) }
-        let fitted = layered(kind: "state", source: source, fonts: fonts,
+        let fitted = layered(kind: Self.kind, source: source, fonts: fonts,
                              natural: LayeredGraphic.Direction(diagram.direction), fitting: width, budget: budget) {
-            StateGraphic.graph(diagram)
+            LayeredGraphic.graph(diagram)
         }
         // A layout tried in fitting that ran out of time may have left a
         // wider one standing in; the fitted graphic is tried again when it
@@ -80,11 +84,11 @@ public final class MermaidGraphicCache: Sendable {
         public let retry: ContinuousClock.Instant?
     }
 
-    /// What `state(_:source:fonts:fitting:)` gives for the same arguments
+    /// What `graphic(_:source:fonts:fitting:)` gives for the same arguments
     /// when it has already laid the diagram out, without laying it out; nil
     /// when it hasn't, or when one that ran out of time may be tried again.
-    public func cachedState(source: String, fonts: MermaidGraphic.Fonts, fitting width: CGFloat?) -> Cached? {
-        entry(Self.fittedKey(kind: "state", source: source, fonts: fonts, width: width)).map {
+    public func cached(source: String, fonts: MermaidGraphic.Fonts, fitting width: CGFloat?) -> Cached? {
+        entry(Self.fittedKey(kind: Self.kind, source: source, fonts: fonts, width: width)).map {
             Cached(result: $0.graphic, retry: $0.retry)
         }
     }
@@ -108,7 +112,7 @@ public final class MermaidGraphicCache: Sendable {
     }
 
     /// A graph-shaped diagram as a graphic no wider than width where it can
-    /// be, as `state(_:source:fonts:fitting:)` describes, and the soonest
+    /// be, as `graphic(_:source:fonts:fitting:)` describes, and the soonest
     /// any layout it tried that ran out of time may be tried again. kind and
     /// source identify the graph that graph makes.
     private func layered(kind: String, source: String, fonts: MermaidGraphic.Fonts,

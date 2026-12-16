@@ -79,7 +79,8 @@ shared with the terminal; how it is *placed* is each client's own.
 
 Diagram types move to the graphical layout one at a time, each a reviewed
 change. State diagrams come first and are drawn only by the Apple clients
-until the terminal draws them.
+until the terminal draws them. Flowcharts without subgraphs follow; a
+flowchart with subgraphs is drawn from cells until the graphic frames them.
 
 ### State diagrams
 
@@ -103,6 +104,28 @@ Parts are `state` and `transition`, numbered in the order the parser meets
 them, `[*]` included. Their annotation blocks follow the format every client
 writes, so a sent message reads the same in the terminal.
 
+### Flowcharts
+
+The Apple clients draw a flowchart without subgraphs as a graphic, read by
+the parser that draws it in cells, so it accepts the syntax ADR 0046 lists
+and refuses the rest for the same reasons. The parser keeps each node's and
+link's text as the source writes it, without the terminal's cut, and the
+graphic wraps it; `<br/>` breaks a line, as in a state diagram, and the
+title is the frontmatter's whole.
+
+Each node is drawn in the shape its brackets name: `[text]` a box with
+slightly rounded corners, `(text)` a rounded box, `([text])` a stadium,
+`((text))` a circle, `[(text)]` a cylinder and `{text}` a diamond. Each
+shape has its own size around its text, and edges meet it on its outline,
+at ports spread across the side that faces them and kept clear of where the
+outline turns away; a loop leaves and enters the side beside the flow.
+Circles and diamonds wrap their text sooner, since they grow both ways with
+it. Links are solid, dotted or thick, and end in an arrowhead, a cross, a
+circle or nothing at their target.
+
+Parts are `node` and `edge`, numbered as the terminal numbers them, a
+repeated edge once, so annotations read the same everywhere.
+
 ### Layered layout
 
 Graph-shaped diagrams share a layered layout in points. Edges that close a
@@ -115,7 +138,10 @@ the fewest. Positions across a layer are placed repeatedly as near their
 neighbors as spacing allows, by a weighted least-squares fit, with long edges
 weighted to run straight. A node's edges leave and enter it at separate
 ports in the order of their other ends, and run as curves that leave and
-arrive along the flow. Layout works top-down and is mapped onto the
+arrive along the flow. A long edge bends only at the placeholders it must:
+one that sits within half the spacing between placeholders of the line
+between its neighbors is passed by, so the edge doesn't wobble at every
+layer. Layout works top-down and is mapped onto the
 diagram's direction; text always reads left to right.
 
 ## Consequences
@@ -129,5 +155,6 @@ diagram's direction; text always reads left to right.
   checking drawings as a reader would: every part can be pointed at, nothing
   is drawn over a node or another label, every edge runs between its ends,
   and no text is cut.
-- Until flowcharts and sequence diagrams move to the graphical layout, the
-  Apple clients keep drawing them from cells as ADR 0046 describes.
+- Until flowcharts with subgraphs and sequence diagrams move to the
+  graphical layout, the Apple clients keep drawing them from cells as
+  ADR 0046 describes.

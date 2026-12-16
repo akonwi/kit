@@ -41,7 +41,7 @@ enum StateGraphic {
 }
 
 extension LayeredGraphic.Direction {
-    init(_ direction: StateDiagram.Direction) {
+    init(_ direction: DiagramDirection) {
         self = switch direction {
         case .down: .down
         case .up: .up

@@ -5,14 +5,15 @@ import SwiftUI
 import UIKit
 
 /// A fenced Mermaid diagram: drawn at full size in the fence card, where it
-/// scrolls sideways when it's wider, with ⤢ to open it alone. A state
-/// diagram is laid out to fit the column where it can, turning a sideways
-/// diagram downward with its text kept full size (ADR 0092). A diagram that
-/// can't be drawn shows its source with the reason.
+/// scrolls sideways when it's wider, with ⤢ to open it alone. A diagram
+/// drawn as a graphic, a state diagram or a flowchart without subgraphs, is
+/// laid out to fit the column where it can, turning a sideways diagram
+/// downward with its text kept full size (ADR 0092). A diagram that can't be
+/// drawn shows its source with the reason.
 struct MermaidBlock: View {
     let diagram: MermaidDiagram
     @State private var opened = false
-    /// The card's width, once laid out, which a state diagram fits.
+    /// The card's width, once laid out, which a graphic fits.
     @State private var width: CGFloat?
     @Environment(\.diagramAnnotations) private var annotations
     @Environment(\.colorScheme) private var scheme
@@ -21,9 +22,9 @@ struct MermaidBlock: View {
     static let inset: CGFloat = 14
 
     var body: some View {
-        if let state = diagram.state {
-            switch state {
-            case .success(let chart): stateCard(chart)
+        if let graph = diagram.graph {
+            switch graph {
+            case .success(let chart): graphicCard(chart)
             case .failure(let notDrawn): notDrawnSource(notDrawn)
             }
         } else {
@@ -36,26 +37,26 @@ struct MermaidBlock: View {
         }
     }
 
-    /// A state diagram, laid out off the main thread to fit the card
-    /// (ADR 0092). It's laid out once the card's width is known, so it's
-    /// laid out to fit it from the start.
-    @ViewBuilder private func stateCard(_ chart: StateDiagram) -> some View {
+    /// A diagram drawn as a graphic, laid out off the main thread to fit
+    /// the card (ADR 0092). It's laid out once the card's width is known, so
+    /// it's laid out to fit it from the start.
+    @ViewBuilder private func graphicCard(_ chart: GraphDiagram) -> some View {
         if let width {
             let cache = MermaidGraphicCache.shared
             let source = diagram.source
             let fitting = width - Self.inset * 2
             let diagramID = "\(MermaidGraphic.Fonts.app.key)\n\(source)"
             MermaidGraphicLoader(diagram: diagramID, request: "\(fitting) \(diagramID)") {
-                cache.cachedState(source: source, fonts: .app, fitting: fitting)
+                cache.cached(source: source, fonts: .app, fitting: fitting)
             } load: {
-                let fitted = cache.layOutState(chart, source: source, fonts: .app, fitting: fitting)
+                let fitted = cache.layOut(chart, source: source, fonts: .app, fitting: fitting)
                 // The layout its source asks for, to open it alone, is laid
                 // out in fitting it.
-                _ = cache.state(chart, source: source, fonts: .app, fitting: nil)
+                _ = cache.graphic(chart, source: source, fonts: .app, fitting: nil)
                 return fitted
             } drawn: { graphic in
                 // Opened alone, it keeps the layout its source asks for.
-                let natural = (try? cache.cachedState(source: source, fonts: .app, fitting: nil)?.result.get()) ?? graphic
+                let natural = (try? cache.cached(source: source, fonts: .app, fitting: nil)?.result.get()) ?? graphic
                 card(.graphic(natural)) {
                     MermaidGraphicPicture(graphic: graphic, fonts: .app, colors: MermaidPicture.colors(scheme),
                                           dark: scheme == .dark)

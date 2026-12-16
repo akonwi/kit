@@ -35,23 +35,59 @@ enum GraphicChecks {
         }
     }
 
-    /// A node's outline as drawn: its rectangle and whether it is round.
+    /// A node's outline as drawn: its shape in its rectangle.
     struct Outline: CustomStringConvertible {
+        let shape: MermaidGraphic.NodeShape
         let rect: CGRect
-        let round: Bool
 
         /// Whether point lies on the outline, within the width of a line.
         func isOn(_ point: CGPoint, within reach: CGFloat = 1.5) -> Bool {
-            if round {
-                let distance = hypot(point.x - rect.midX, point.y - rect.midY)
-                return abs(distance - rect.width / 2) <= reach
-            }
             guard rect.insetBy(dx: -reach, dy: -reach).contains(point) else { return false }
-            let inside = min(point.x - rect.minX, rect.maxX - point.x, point.y - rect.minY, rect.maxY - point.y)
-            return inside <= reach
+            let dx = point.x - rect.midX, dy = point.y - rect.midY
+            let a = rect.width / 2, b = rect.height / 2
+            switch shape {
+            case .box:
+                let inside = min(point.x - rect.minX, rect.maxX - point.x, point.y - rect.minY, rect.maxY - point.y)
+                return inside <= reach
+            case .dot, .ring, .circle:
+                return abs(hypot(dx, dy) - a) <= reach
+            case .stadium:
+                // Its distance from the segment between its ends' centers is
+                // its radius.
+                let flat = a - b
+                let along = max(-flat, min(flat, dx))
+                return abs(hypot(dx - along, dy) - b) <= reach
+            case .diamond:
+                // Scaled from how far |x|/a + |y|/b is from one to a distance
+                // across the side.
+                return abs(abs(dx) / a + abs(dy) / b - 1) * a * b / hypot(a, b) <= reach
+            case .cylinder(let depth):
+                if abs(abs(dx) - a) <= reach && abs(dy) <= b - depth + reach { return true }
+                guard abs(dx) <= a else { return false }
+                let rise = depth * max(0, 1 - (dx / a) * (dx / a)).squareRoot()
+                return abs(point.y - (rect.minY + depth - rise)) <= reach
+                    || abs(point.y - (rect.maxY - depth + rise)) <= reach
+            }
         }
 
-        var description: String { "\(round ? "circle" : "box") \(rect)" }
+        /// Whether point lies inside the outline, further than margin from it.
+        func contains(_ point: CGPoint, margin: CGFloat = 1) -> Bool {
+            let dx = abs(point.x - rect.midX), dy = abs(point.y - rect.midY)
+            let a = rect.width / 2, b = rect.height / 2
+            guard dx < a - margin, dy < b - margin else { return false }
+            switch shape {
+            case .box: return true
+            case .dot, .ring, .circle: return hypot(dx, dy) < a - margin
+            case .stadium: return hypot(dx - min(dx, a - b), dy) < b - margin
+            case .diamond: return (dx / a + dy / b - 1) * a * b / hypot(a, b) < -margin
+            case .cylinder(let depth):
+                // Below its top's far half and above its bottom's near half.
+                let rise = depth * max(0, 1 - (dx / a) * (dx / a)).squareRoot()
+                return dy < b - depth + rise - margin
+            }
+        }
+
+        var description: String { "\(shape) \(rect)" }
     }
 
     /// Each node's outline, in the graph's order, which is the order nodes
@@ -59,10 +95,7 @@ enum GraphicChecks {
     static func outlines(_ graphic: MermaidGraphic) -> [Outline] {
         graphic.elements.compactMap { element -> Outline? in
             guard case .node(let shape, let rect) = element else { return nil }
-            return switch shape {
-            case .box: Outline(rect: rect, round: false)
-            case .dot, .ring: Outline(rect: rect, round: true)
-            }
+            return Outline(shape: shape, rect: rect)
         }
     }
 
@@ -124,12 +157,12 @@ enum GraphicChecks {
                         "\(label): \(edge.part) ends at \(line.head.tip), not on \(to)", sourceLocation: sourceLocation)
             }
 
-            // On its way it passes over no other node and no other edge's
-            // text; its own text's plate sits on it.
+            // On its way it passes over no other node, nor back over its
+            // own ends, and over no other edge's text; its own text's plate
+            // sits on it.
             let points = line.points(steps: 24)
-            for (index, outline) in outlines.enumerated() where index != edge.from && index != edge.to {
-                let inner = outline.rect.insetBy(dx: 1, dy: 1)
-                if let point = points.first(where: inner.contains) {
+            for (index, outline) in outlines.enumerated() {
+                if let point = points.first(where: { outline.contains($0) }) {
                     Issue.record("\(label): \(edge.part) crosses \(graph.nodes[index].part) at \(point)",
                                  sourceLocation: sourceLocation)
                 }

@@ -81,11 +81,11 @@ struct StateGraphicTests {
         let source = try StateDiagramTests.fixture("state-issue-281-flat")
         let diagram = try StateDiagramTests.read(source)
         let cache = MermaidGraphicCache()
-        let natural = try cache.state(diagram, source: source, fonts: Self.fonts).get()
-        let down = try cache.state(diagram, source: source, fonts: Self.fonts, direction: .down).get()
+        let natural = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts).get()
+        let down = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, direction: .down).get()
         #expect(natural.size.width > down.size.width)
-        #expect(try cache.state(diagram, source: source, fonts: Self.fonts, fitting: down.size.width).get() == down)
-        #expect(try cache.state(diagram, source: source, fonts: Self.fonts, fitting: natural.size.width + 1).get() == natural)
+        #expect(try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: down.size.width).get() == down)
+        #expect(try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: natural.size.width + 1).get() == natural)
     }
 
     /// A layout is found without laying it out only once it has been laid
@@ -95,16 +95,16 @@ struct StateGraphicTests {
         let source = try StateDiagramTests.fixture("state-issue-281-flat")
         let diagram = try StateDiagramTests.read(source)
         let cache = MermaidGraphicCache()
-        #expect(cache.cachedState(source: source, fonts: Self.fonts, fitting: 300) == nil)
-        let fitted = cache.state(diagram, source: source, fonts: Self.fonts, fitting: 300)
-        let found = try #require(cache.cachedState(source: source, fonts: Self.fonts, fitting: 300))
+        #expect(cache.cached(source: source, fonts: Self.fonts, fitting: 300) == nil)
+        let fitted = cache.graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: 300)
+        let found = try #require(cache.cached(source: source, fonts: Self.fonts, fitting: 300))
         #expect(found.result == fitted)
         #expect(found.retry == nil)
-        #expect(cache.cachedState(source: source, fonts: Self.fonts, fitting: 301) == nil)
-        #expect(cache.cachedState(source: source, fonts: Self.fonts, fitting: nil) == nil)
-        let natural = cache.state(diagram, source: source, fonts: Self.fonts, fitting: nil)
-        #expect(natural == cache.state(diagram, source: source, fonts: Self.fonts))
-        #expect(cache.cachedState(source: source, fonts: Self.fonts, fitting: nil)?.result == natural)
+        #expect(cache.cached(source: source, fonts: Self.fonts, fitting: 301) == nil)
+        #expect(cache.cached(source: source, fonts: Self.fonts, fitting: nil) == nil)
+        let natural = cache.graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: nil)
+        #expect(natural == cache.graphic(.state(diagram), source: source, fonts: Self.fonts))
+        #expect(cache.cached(source: source, fonts: Self.fonts, fitting: nil)?.result == natural)
     }
 
     /// A layout that ran out of time is shown as not drawn, and says when it
@@ -114,10 +114,10 @@ struct StateGraphicTests {
         let diagram = try StateDiagramTests.read(source)
         let cache = MermaidGraphicCache()
         let before = ContinuousClock.now
-        let laidOut = cache.state(diagram, source: source, fonts: Self.fonts, budget: LayoutBudget(.zero))
+        let laidOut = cache.graphic(.state(diagram), source: source, fonts: Self.fonts, budget: LayoutBudget(.zero))
         #expect(laidOut.result == .failure(LayoutBudget.overrun))
         #expect(laidOut.retry != nil)
-        let found = try #require(cache.cachedState(source: source, fonts: Self.fonts, fitting: nil))
+        let found = try #require(cache.cached(source: source, fonts: Self.fonts, fitting: nil))
         #expect(found.result == .failure(LayoutBudget.overrun))
         let retry = try #require(found.retry)
         #expect(retry >= before + MermaidGraphicCache.overrunRetry)
@@ -132,12 +132,12 @@ struct StateGraphicTests {
         let cache = MermaidGraphicCache()
         // Laid out as its source asks, in time; then fitting a column, the
         // turned and compact layouts run out of time.
-        let natural = try cache.state(diagram, source: source, fonts: Self.fonts).get()
-        let fitted = cache.state(diagram, source: source, fonts: Self.fonts, fitting: natural.size.width / 2,
+        let natural = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts).get()
+        let fitted = cache.graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: natural.size.width / 2,
                                  budget: LayoutBudget(.zero))
         #expect(fitted.result == .success(natural))
         #expect(fitted.retry != nil)
-        let found = try #require(cache.cachedState(source: source, fonts: Self.fonts, fitting: natural.size.width / 2))
+        let found = try #require(cache.cached(source: source, fonts: Self.fonts, fitting: natural.size.width / 2))
         #expect(found.retry != nil)
     }
 
@@ -155,7 +155,7 @@ struct StateGraphicTests {
     func theIssueDiagramFitsAnIPhoneColumn(_ width: CGFloat) throws {
         let source = try StateDiagramTests.fixture("state-issue-281-flat")
         let diagram = try StateDiagramTests.read(source)
-        let fitted = try MermaidGraphicCache().state(diagram, source: source, fonts: Self.fonts, fitting: width).get()
+        let fitted = try MermaidGraphicCache().graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: width).get()
         let compact = try StateGraphic.make(diagram, fonts: Self.fonts, direction: .down, compact: true,
                                             budget: LayoutBudget(.seconds(5)))
         #expect(fitted.size.width <= width, "fitted \(fitted.size), compact \(compact.size), column \(width)")
@@ -170,10 +170,10 @@ struct StateGraphicTests {
         let source = try StateDiagramTests.fixture("state-issue-281-flat")
         let diagram = try StateDiagramTests.read(source)
         let cache = MermaidGraphicCache()
-        let down = try cache.state(diagram, source: source, fonts: Self.fonts, direction: .down).get()
+        let down = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, direction: .down).get()
         #expect(Self.column(320) == 252)
         for width: CGFloat in [Self.column(320), 200, 1] {
-            let fitted = try cache.state(diagram, source: source, fonts: Self.fonts, fitting: width).get()
+            let fitted = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: width).get()
             #expect(fitted == down, "\(width): \(fitted.size)")
             #expect(fitted.size.width > width)
         }

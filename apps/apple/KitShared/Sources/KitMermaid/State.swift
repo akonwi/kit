@@ -14,12 +14,7 @@ import Foundation
 /// A state diagram: its states and the transitions between them.
 public struct StateDiagram: Equatable, Sendable {
     /// The way transitions flow, from the diagram's `direction`.
-    public enum Direction: Equatable, Sendable {
-        case down, up, right, left
-
-        /// Whether layers stack sideways.
-        public var sideways: Bool { self == .right || self == .left }
-    }
+    public typealias Direction = DiagramDirection
 
     public enum Kind: Equatable, Sendable {
         case state

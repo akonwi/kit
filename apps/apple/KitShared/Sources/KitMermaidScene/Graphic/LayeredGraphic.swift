@@ -4,9 +4,9 @@ import Foundation
 import KitMermaid
 
 /// A graph-shaped diagram laid out with the layered layout as a graphic
-/// (ADR 0092): nodes in their shapes, curved edges with an arrowhead each,
-/// edge text on plates, wrapped rather than cut, loops beside their node,
-/// and a title above. Each diagram type that is a graph describes itself as
+/// (ADR 0092): nodes in their shapes, curved edges in their strokes with
+/// their own ending each, edge text on plates, wrapped rather than cut,
+/// loops beside their node, and a title above. Each diagram type that is a graph describes itself as
 /// a `Graph` and is drawn by it.
 enum LayeredGraphic {
     /// The way edges flow.
@@ -31,6 +31,8 @@ enum LayeredGraphic {
         /// Its text, a line each, wrapped to fit, or none.
         var lines: [String]
         var part: Part
+        var stroke = MermaidGraphic.Stroke.solid
+        var ending = MermaidGraphic.Ending.arrow
     }
 
     struct Graph {
@@ -46,6 +48,18 @@ enum LayeredGraphic {
     static let nodeTextLimit: CGFloat = 180
     static let labelTextLimit: CGFloat = 200
     static let compactTextLimit: CGFloat = 150
+    /// The widest a circle's or a diamond's text runs before it wraps,
+    /// since they grow both ways with it.
+    static let roundTextLimit: CGFloat = 120
+    /// Space around a diamond's text, inside the box the diamond is drawn
+    /// around; a diamond is twice that box's width, and at least a third
+    /// as tall as it is wide.
+    static let diamondPadding = CGSize(width: 10, height: 4)
+    static let diamondAspect: CGFloat = 0.3
+    /// The depth of a cylinder's elliptical top and bottom.
+    static let cylinderDepth: CGFloat = 5
+    /// The smallest circle.
+    static let minimumDiameter: CGFloat = 44
     /// Space around a node's text, and in a compact graphic, and a box's
     /// narrowest width.
     static let padding = CGSize(width: 16, height: 9)
@@ -88,19 +102,41 @@ enum LayeredGraphic {
         var texts: [[GraphicText.Line]] = []
         var sizes: [CGSize] = []
         for node in graph.nodes {
+            let round = switch node.shape {
+            case .circle, .diamond: true
+            default: false
+            }
+            let lines = GraphicText.wrap(node.lines, fonts.node, limit: round ? min(nodeTextLimit, roundTextLimit)
+                                                                                : nodeTextLimit)
+            let widest = lines.map(\.width).max() ?? 0
+            let tall = CGFloat(max(lines.count, 1)) * nodeLine
+            texts.append(lines)
             switch node.shape {
             case .dot:
-                texts.append([])
+                texts[texts.count - 1] = []
                 sizes.append(CGSize(width: dotRadius * 2, height: dotRadius * 2))
             case .ring:
-                texts.append([])
+                texts[texts.count - 1] = []
                 sizes.append(CGSize(width: ringRadius * 2, height: ringRadius * 2))
             case .box:
-                let lines = GraphicText.wrap(node.lines, fonts.node, limit: nodeTextLimit)
-                let widest = lines.map(\.width).max() ?? 0
-                texts.append(lines)
                 sizes.append(CGSize(width: max(minimumWidth, (widest + padding.width * 2).rounded(.up)),
-                                    height: (CGFloat(max(lines.count, 1)) * nodeLine + padding.height * 2).rounded(.up)))
+                                    height: (tall + padding.height * 2).rounded(.up)))
+            case .stadium:
+                let height = (tall + padding.height * 2).rounded(.up)
+                sizes.append(CGSize(width: max(minimumWidth, (widest + padding.width * 2 + height / 2).rounded(.up)),
+                                    height: height))
+            case .circle:
+                let diameter = max(minimumDiameter, ((widest * widest + tall * tall).squareRoot()
+                                                     + padding.height * 2).rounded(.up))
+                sizes.append(CGSize(width: diameter, height: diameter))
+            case .cylinder(let depth):
+                sizes.append(CGSize(width: max(minimumWidth, (widest + padding.width * 2).rounded(.up)),
+                                    height: (tall + padding.height * 2 + depth * 3).rounded(.up)))
+            case .diamond:
+                // The text's box, padded, fits a rhombus twice its size.
+                let inner = CGSize(width: widest + diamondPadding.width * 2, height: tall + diamondPadding.height * 2)
+                sizes.append(CGSize(width: (inner.width * 2).rounded(.up),
+                                    height: (max(inner.height, inner.width * diamondAspect) * 2).rounded(.up)))
             }
         }
         try budget.check()
@@ -118,6 +154,19 @@ enum LayeredGraphic {
 
         /// A size on the drawing in layout's terms: across, then along.
         func turned(_ size: CGSize) -> CGSize { sideways ? CGSize(width: size.height, height: size.width) : size }
+
+        /// A node's outline in layout's terms.
+        func outline(_ shape: MermaidGraphic.NodeShape) -> LayeredLayout.Outline {
+            switch shape {
+            case .box: .box
+            case .dot, .ring, .circle: .ellipse
+            case .diamond: .diamond
+            // A stadium's ends are its left and right sides.
+            case .stadium: .capsule(alongEnds: sideways)
+            // A cylinder's ends are its top and bottom.
+            case .cylinder(let depth): .cylinder(depth: depth, alongEnds: !sideways)
+            }
+        }
 
         // Loops on a node are drawn beside it, in room layout keeps there.
         var loops: [Int: [Int]] = [:]
@@ -145,12 +194,8 @@ enum LayeredGraphic {
                 room = max(room, outer * 0.75 + (plate.map { $0.width + 10 } ?? 0) + 4)
                 if let plate { stack += (stack > 0 ? loopPlateGap : 0) + plate.height }
             }
-            let round = switch node.shape {
-            case .dot, .ring: true
-            case .box: false
-            }
             nodes.append(LayeredLayout.Node(along: size.height, across: size.width, beside: room, besideAlong: stack,
-                                            round: round))
+                                            outline: outline(node.shape)))
         }
         let placed = try LayeredLayout.place(nodes, edges, style: compact ? .compact : .standard, budget: budget)
         try budget.check()
@@ -216,7 +261,8 @@ enum LayeredGraphic {
 
         for (order, index) in routed.enumerated() {
             let (start, pieces) = curves(placed.routes[order])
-            let edge = MermaidGraphic.Edge(start: start, curves: pieces, part: graph.edges[index].part)
+            let edge = MermaidGraphic.Edge(start: start, curves: pieces, part: graph.edges[index].part,
+                                           stroke: graph.edges[index].stroke, ending: graph.edges[index].ending)
             lines.append(.edge(edge))
             hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
             if let center = placed.labels[order] { addPlate(map(center), index) }
@@ -227,15 +273,22 @@ enum LayeredGraphic {
             let outer = loopReach + CGFloat(list.count - 1) * loopStep
             let stack = list.compactMap { plates[$0].map(turned)?.height }
             var plateTop = center.y - (stack.reduce(0, +) + CGFloat(max(0, stack.count - 1)) * loopPlateGap) / 2
+            // A loop leaves and enters the node's outline a third of its
+            // way to either end, or a quarter on a diamond, whose sides
+            // slope away from its corner.
+            let shape = outline(graph.nodes[node].shape)
+            let half = CGSize(width: size.height / 2, height: size.width / 2)
+            let apart = shape == .diamond ? size.height / 4 : size.height / 3
             for (order, index) in list.enumerated() {
                 let reach = loopReach + CGFloat(order) * loopStep
                 let side = center.x + size.width / 2
-                let leave = CGPoint(x: side, y: center.y - size.height / 3)
-                let enter = CGPoint(x: side, y: center.y + size.height / 3)
+                let leave = CGPoint(x: center.x + shape.reachAcross(-apart, half: half), y: center.y - apart)
+                let enter = CGPoint(x: center.x + shape.reachAcross(apart, half: half), y: center.y + apart)
                 let edge = MermaidGraphic.Edge(start: map(leave), curves: [MermaidGraphic.Curve(
                     control1: map(CGPoint(x: side + reach, y: leave.y - reach * 0.4)),
                     control2: map(CGPoint(x: side + reach, y: enter.y + reach * 0.4)), end: map(enter))],
-                                               part: graph.edges[index].part)
+                                               part: graph.edges[index].part, stroke: graph.edges[index].stroke,
+                                               ending: graph.edges[index].ending)
                 lines.append(.edge(edge))
                 hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
                 if let plate = plates[index].map(turned) {
@@ -254,8 +307,11 @@ enum LayeredGraphic {
             switch node.shape {
             case .dot, .ring:
                 hits.append(MermaidGraphic.Hit(part: node.part, shape: .box(rect.insetBy(dx: -3, dy: -3))))
-            case .box:
-                let top = center.y - CGFloat(texts[index].count) * nodeLine / 2
+            case .box, .stadium, .circle, .cylinder, .diamond:
+                // A cylinder's text sits in its body, below its top.
+                var middle = center.y
+                if case .cylinder(let depth) = node.shape { middle += depth / 2 }
+                let top = middle - CGFloat(texts[index].count) * nodeLine / 2
                 for (row, line) in texts[index].enumerated() {
                     shapes.append(.text(line.text, at: CGPoint(x: center.x, y: top + nodeLine * (CGFloat(row) + 0.5)),
                                         .node))
