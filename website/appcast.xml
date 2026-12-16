@@ -4,6 +4,45 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Kit for Mac</title>
     <item>
+      <title>Kit 0.32.0-beta.1</title>
+      <sparkle:version>1671.1</sparkle:version>
+      <sparkle:shortVersionString>0.32.0-beta.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <pubDate>Wed, 16 Dec 2026 04:13:49 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.32.0-beta.1
+
+- **Background tasks.** With Kit Server 0.76.0-rc.1, the agent can run a `bash` command in the background and keep working or end its turn; the outcome arrives in the session when the command ends. A background call shows as a task row in the transcript with **Stop** while it runs. Its name opens the task's Log tab, which shows the command, how long it has run, **Stop**, and its output, following the end until you scroll away. The tab's icon shows whether the task is running, failed, timed out or was stopped. Deleting a session with running tasks asks first, names the tasks, and stops them.
+- **The agent can reload its own session.** With Kit Server 0.76.0-rc.1, every top-level session has a `reload_session` tool, so the agent picks up `AGENTS.md` guidance, skills, prompt commands, subagents, plugins and MCP servers it has just created or changed, as **reload** in the command palette does.
+- **Mermaid state diagrams are drawn.** `stateDiagram-v2` diagrams in the transcript and opened on their own are drawn as laid-out graphics: states, start and end, labeled transitions, descriptions and direction. Composite states and other forms Kit doesn't draw yet show their source with the reason. Several loops on one state stack their texts instead of overlapping, and large loops are no longer clipped. A diagram is laid out without holding up the transcript; a large one shows a small placeholder until it's ready.
+
+## Compatibility
+
+Requires Apple Silicon and macOS 15 or newer. This beta includes Kit Server **0.76.0-rc.1**, a release candidate, and uses session protocol **53**, the same as Kit for Mac 0.31.0 and Kit 0.74.0 and 0.75.0, which it works with. With a server older than 0.76.0-rc.1, background tasks and `reload_session` aren't available. Kit for Mac does not update remote servers.
+
+Copies of Kit for Mac with **Get beta updates** on may already have installed Kit Server 0.76.0-rc.1 from the server feed. Otherwise, when it starts, the beta installs Kit Server 0.76.0-rc.1 in your Kit home to start at the next server restart (**Restart to update server**, or Settings › Servers). Until then it keeps using the server already running. Restarting stops work running there.
+
+**Kit Server 0.76.0-rc.1 applies database migration `0019`; Kit 0.75.0 and older can't open a Kit home it has migrated.** Going back needs a backup of the whole Kit home taken, with its server stopped, before the upgrade; changes made since then won't be in it.
+
+Source commit: `94e9de8aac5be0a734a0047461cd4446b1e9a5ed` · Build `1671.1`.
+
+## Install or upgrade
+
+Download `kit_macos-v0.32.0-beta.1_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. At publication, the in-app updater doesn't offer this beta yet; once the update feed does, Kit for Mac 0.31.0 offers it to copies with **Settings › Updates › Get beta updates** on. The Homebrew cask stays on the stable release.
+
+If **Set up Kit** appears, it asks before restarting the local server onto the included version or replacing Homebrew's `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
+
+## Known issues
+
+- A reload stops every plugin instance; until a plugin registers its tool-call interceptor again, later tool calls run without it. This applies to reloads from the palette and from `reload_session`.
+- Each reload of a session that has connected to MCP servers leaves the replaced MCP connections, including the processes of local MCP servers, running until Kit Server stops. This applies to reloads from the palette and from `reload_session`.
+
+## Validation scope
+
+This beta was published without its full validation. The full macOS test suite and the Release staging build were not run on this commit. Generated API, packaging-script and feed-tooling checks passed on its parent commits, before a small fix to state-diagram layout. The app was built with Xcode 27.3. The signed app's notarization, Gatekeeper assessment and included Kit Server 0.76.0-rc.1, including the session protocol it serves, were checked before release. The beta wasn't tested against live compatible and incompatible servers or recovery from an incompatible one, for keeping settings, drafts and windows across the upgrade, for the update from 0.31.0, or through the Set up Kit and Homebrew migration.]]></description>
+      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.32.0-beta.1/kit_macos-v0.32.0-beta.1_darwin_arm64.zip" length="51613992" type="application/octet-stream" sparkle:edSignature="v/FNAq7F3UzpTCY46z1cZn3qj9AN1lhOD717t48xwbo1Gzss8l4xUtwSAOOOXUsVK1TZsnixRFwgj/6juYnKAQ=="></enclosure>
+    </item>
+    <item>
       <title>Kit 0.31.0</title>
       <sparkle:version>1654</sparkle:version>
       <sparkle:shortVersionString>0.31.0</sparkle:shortVersionString>
@@ -46,6 +85,6 @@ The signed app's notarization, Gatekeeper assessment and included Kit Server 0.7
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: gdOo+a/LJwXaoB7NM6fQpfIGCXkNgm/wdBqvrziuegV6BXSiu1jz9uebwa9C/Sc6Lx7z+B0jUi9kQHsPn7nMCw==
-length: 5721
+edSignature: /fI+bRZmCxWQMVfq+JCnUFjeQ//P3Kkmrs9ZL3ci87neBp2QOLtgKODy8fhb84sWC7aRoybE+L3SzrPwQ+NyCw==
+length: 10869
 -->
