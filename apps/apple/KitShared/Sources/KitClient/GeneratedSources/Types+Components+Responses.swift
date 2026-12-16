@@ -11,5 +11,6624 @@ public import struct Foundation.Date
 #endif
 extension Components {
     /// Types generated from the `#/components/responses` section of the OpenAPI document.
-    public enum Responses {}
+    public enum Responses {
+        public struct AnnotationsRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/AnnotationsRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/AnnotationsRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/AnnotationsRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/AnnotationsRateLimited/content/json/error/AnnotationsRateLimitedError`.
+                        case rateLimited(Components.Schemas.AnnotationsRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/AnnotationsRateLimited/content/json/error`.
+                    public var error: Components.Responses.AnnotationsRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.AnnotationsRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.AnnotationsRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/AnnotationsRateLimited/content/application\/json`.
+                case json(Components.Responses.AnnotationsRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.AnnotationsRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.AnnotationsRateLimited.Body
+            /// Creates a new `AnnotationsRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.AnnotationsRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct AttachmentsRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/AttachmentsRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/AttachmentsRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/AttachmentsRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/AttachmentsRateLimited/content/json/error/AttachmentsRateLimitedError`.
+                        case rateLimited(Components.Schemas.AttachmentsRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/AttachmentsRateLimited/content/json/error`.
+                    public var error: Components.Responses.AttachmentsRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.AttachmentsRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.AttachmentsRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/AttachmentsRateLimited/content/application\/json`.
+                case json(Components.Responses.AttachmentsRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.AttachmentsRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.AttachmentsRateLimited.Body
+            /// Creates a new `AttachmentsRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.AttachmentsRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct BashRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/BashRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/BashRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/BashRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/BashRateLimited/content/json/error/BashRateLimitedError`.
+                        case rateLimited(Components.Schemas.BashRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/BashRateLimited/content/json/error`.
+                    public var error: Components.Responses.BashRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.BashRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.BashRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/BashRateLimited/content/application\/json`.
+                case json(Components.Responses.BashRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.BashRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.BashRateLimited.Body
+            /// Creates a new `BashRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.BashRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct CapacityExceededOrPluginRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/CapacityExceededOrPluginRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/CapacityExceededOrPluginRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/CapacityExceededOrPluginRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/CapacityExceededOrPluginRateLimited/content/json/error/CapacityExceededError`.
+                        case capacityExceeded(Components.Schemas.CapacityExceededError)
+                        /// - Remark: Generated from `#/components/responses/CapacityExceededOrPluginRateLimited/content/json/error/PluginRateLimitedError`.
+                        case rateLimited(Components.Schemas.PluginRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "capacity_exceeded":
+                                self = .capacityExceeded(try .init(from: decoder))
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .capacityExceeded(value):
+                                try value.encode(to: encoder)
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/CapacityExceededOrPluginRateLimited/content/json/error`.
+                    public var error: Components.Responses.CapacityExceededOrPluginRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.CapacityExceededOrPluginRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.CapacityExceededOrPluginRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/CapacityExceededOrPluginRateLimited/content/application\/json`.
+                case json(Components.Responses.CapacityExceededOrPluginRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.CapacityExceededOrPluginRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.CapacityExceededOrPluginRateLimited.Body
+            /// Creates a new `CapacityExceededOrPluginRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.CapacityExceededOrPluginRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct CapacityExceededOrServerRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/CapacityExceededOrServerRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/CapacityExceededOrServerRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/CapacityExceededOrServerRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/CapacityExceededOrServerRateLimited/content/json/error/CapacityExceededError`.
+                        case capacityExceeded(Components.Schemas.CapacityExceededError)
+                        /// - Remark: Generated from `#/components/responses/CapacityExceededOrServerRateLimited/content/json/error/ServerRateLimitedError`.
+                        case rateLimited(Components.Schemas.ServerRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "capacity_exceeded":
+                                self = .capacityExceeded(try .init(from: decoder))
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .capacityExceeded(value):
+                                try value.encode(to: encoder)
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/CapacityExceededOrServerRateLimited/content/json/error`.
+                    public var error: Components.Responses.CapacityExceededOrServerRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.CapacityExceededOrServerRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.CapacityExceededOrServerRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/CapacityExceededOrServerRateLimited/content/application\/json`.
+                case json(Components.Responses.CapacityExceededOrServerRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.CapacityExceededOrServerRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.CapacityExceededOrServerRateLimited.Body
+            /// Creates a new `CapacityExceededOrServerRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.CapacityExceededOrServerRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct CapacityExceededOrSubagentsRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/CapacityExceededOrSubagentsRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/CapacityExceededOrSubagentsRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/CapacityExceededOrSubagentsRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/CapacityExceededOrSubagentsRateLimited/content/json/error/CapacityExceededError`.
+                        case capacityExceeded(Components.Schemas.CapacityExceededError)
+                        /// - Remark: Generated from `#/components/responses/CapacityExceededOrSubagentsRateLimited/content/json/error/SubagentsRateLimitedError`.
+                        case rateLimited(Components.Schemas.SubagentsRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "capacity_exceeded":
+                                self = .capacityExceeded(try .init(from: decoder))
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .capacityExceeded(value):
+                                try value.encode(to: encoder)
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/CapacityExceededOrSubagentsRateLimited/content/json/error`.
+                    public var error: Components.Responses.CapacityExceededOrSubagentsRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.CapacityExceededOrSubagentsRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.CapacityExceededOrSubagentsRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/CapacityExceededOrSubagentsRateLimited/content/application\/json`.
+                case json(Components.Responses.CapacityExceededOrSubagentsRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.CapacityExceededOrSubagentsRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.CapacityExceededOrSubagentsRateLimited.Body
+            /// Creates a new `CapacityExceededOrSubagentsRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.CapacityExceededOrSubagentsRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct CapacityExceededOrVcsRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/CapacityExceededOrVcsRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/CapacityExceededOrVcsRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/CapacityExceededOrVcsRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/CapacityExceededOrVcsRateLimited/content/json/error/CapacityExceededError`.
+                        case capacityExceeded(Components.Schemas.CapacityExceededError)
+                        /// - Remark: Generated from `#/components/responses/CapacityExceededOrVcsRateLimited/content/json/error/VcsRateLimitedError`.
+                        case rateLimited(Components.Schemas.VcsRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "capacity_exceeded":
+                                self = .capacityExceeded(try .init(from: decoder))
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .capacityExceeded(value):
+                                try value.encode(to: encoder)
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/CapacityExceededOrVcsRateLimited/content/json/error`.
+                    public var error: Components.Responses.CapacityExceededOrVcsRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.CapacityExceededOrVcsRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.CapacityExceededOrVcsRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/CapacityExceededOrVcsRateLimited/content/application\/json`.
+                case json(Components.Responses.CapacityExceededOrVcsRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.CapacityExceededOrVcsRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.CapacityExceededOrVcsRateLimited.Body
+            /// Creates a new `CapacityExceededOrVcsRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.CapacityExceededOrVcsRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct CapacityExceededOrWorkspaceRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/CapacityExceededOrWorkspaceRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/CapacityExceededOrWorkspaceRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/CapacityExceededOrWorkspaceRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/CapacityExceededOrWorkspaceRateLimited/content/json/error/CapacityExceededError`.
+                        case capacityExceeded(Components.Schemas.CapacityExceededError)
+                        /// - Remark: Generated from `#/components/responses/CapacityExceededOrWorkspaceRateLimited/content/json/error/WorkspaceRateLimitedError`.
+                        case rateLimited(Components.Schemas.WorkspaceRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "capacity_exceeded":
+                                self = .capacityExceeded(try .init(from: decoder))
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .capacityExceeded(value):
+                                try value.encode(to: encoder)
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/CapacityExceededOrWorkspaceRateLimited/content/json/error`.
+                    public var error: Components.Responses.CapacityExceededOrWorkspaceRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.CapacityExceededOrWorkspaceRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.CapacityExceededOrWorkspaceRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/CapacityExceededOrWorkspaceRateLimited/content/application\/json`.
+                case json(Components.Responses.CapacityExceededOrWorkspaceRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.CapacityExceededOrWorkspaceRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.CapacityExceededOrWorkspaceRateLimited.Body
+            /// Creates a new `CapacityExceededOrWorkspaceRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.CapacityExceededOrWorkspaceRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch/content/json/error/ConflictError`.
+                        case conflict(Components.Schemas.ConflictError)
+                        /// - Remark: Generated from `#/components/responses/ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        /// - Remark: Generated from `#/components/responses/ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch/content/json/error/AnnotationsStaleFileError`.
+                        case staleFile(Components.Schemas.AnnotationsStaleFileError)
+                        /// - Remark: Generated from `#/components/responses/ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch/content/json/error/AnnotationsStaleTargetError`.
+                        case staleTarget(Components.Schemas.AnnotationsStaleTargetError)
+                        /// - Remark: Generated from `#/components/responses/ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch/content/json/error/AnnotationsStaleWorkspaceError`.
+                        case staleWorkspace(Components.Schemas.AnnotationsStaleWorkspaceError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "conflict":
+                                self = .conflict(try .init(from: decoder))
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            case "stale_file":
+                                self = .staleFile(try .init(from: decoder))
+                            case "stale_target":
+                                self = .staleTarget(try .init(from: decoder))
+                            case "stale_workspace":
+                                self = .staleWorkspace(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .conflict(value):
+                                try value.encode(to: encoder)
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            case let .staleFile(value):
+                                try value.encode(to: encoder)
+                            case let .staleTarget(value):
+                                try value.encode(to: encoder)
+                            case let .staleWorkspace(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch/content/application\/json`.
+                case json(Components.Responses.ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch.Body
+            /// Creates a new `ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct ConflictOrInstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ConflictOrInstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ConflictOrInstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ConflictOrInstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ConflictOrInstanceMismatch/content/json/error/ConflictError`.
+                        case conflict(Components.Schemas.ConflictError)
+                        /// - Remark: Generated from `#/components/responses/ConflictOrInstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "conflict":
+                                self = .conflict(try .init(from: decoder))
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .conflict(value):
+                                try value.encode(to: encoder)
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ConflictOrInstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.ConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ConflictOrInstanceMismatch/content/application\/json`.
+                case json(Components.Responses.ConflictOrInstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ConflictOrInstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ConflictOrInstanceMismatch.Body
+            /// Creates a new `ConflictOrInstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ConflictOrInstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct ConflictOrPluginCommandUnavailableOrInstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ConflictOrPluginCommandUnavailableOrInstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ConflictOrPluginCommandUnavailableOrInstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ConflictOrPluginCommandUnavailableOrInstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ConflictOrPluginCommandUnavailableOrInstanceMismatch/content/json/error/ConflictError`.
+                        case conflict(Components.Schemas.ConflictError)
+                        /// - Remark: Generated from `#/components/responses/ConflictOrPluginCommandUnavailableOrInstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        /// - Remark: Generated from `#/components/responses/ConflictOrPluginCommandUnavailableOrInstanceMismatch/content/json/error/PluginCommandUnavailableError`.
+                        case pluginCommandUnavailable(Components.Schemas.PluginCommandUnavailableError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "conflict":
+                                self = .conflict(try .init(from: decoder))
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            case "plugin_command_unavailable":
+                                self = .pluginCommandUnavailable(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .conflict(value):
+                                try value.encode(to: encoder)
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            case let .pluginCommandUnavailable(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ConflictOrPluginCommandUnavailableOrInstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.ConflictOrPluginCommandUnavailableOrInstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ConflictOrPluginCommandUnavailableOrInstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ConflictOrPluginCommandUnavailableOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ConflictOrPluginCommandUnavailableOrInstanceMismatch/content/application\/json`.
+                case json(Components.Responses.ConflictOrPluginCommandUnavailableOrInstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ConflictOrPluginCommandUnavailableOrInstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ConflictOrPluginCommandUnavailableOrInstanceMismatch.Body
+            /// Creates a new `ConflictOrPluginCommandUnavailableOrInstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ConflictOrPluginCommandUnavailableOrInstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct DiffCapacityExceededOrDiffRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/DiffCapacityExceededOrDiffRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/DiffCapacityExceededOrDiffRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/DiffCapacityExceededOrDiffRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/DiffCapacityExceededOrDiffRateLimited/content/json/error/DiffCapacityExceededError`.
+                        case capacityExceeded(Components.Schemas.DiffCapacityExceededError)
+                        /// - Remark: Generated from `#/components/responses/DiffCapacityExceededOrDiffRateLimited/content/json/error/DiffRateLimitedError`.
+                        case rateLimited(Components.Schemas.DiffRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "capacity_exceeded":
+                                self = .capacityExceeded(try .init(from: decoder))
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .capacityExceeded(value):
+                                try value.encode(to: encoder)
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/DiffCapacityExceededOrDiffRateLimited/content/json/error`.
+                    public var error: Components.Responses.DiffCapacityExceededOrDiffRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.DiffCapacityExceededOrDiffRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.DiffCapacityExceededOrDiffRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/DiffCapacityExceededOrDiffRateLimited/content/application\/json`.
+                case json(Components.Responses.DiffCapacityExceededOrDiffRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.DiffCapacityExceededOrDiffRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.DiffCapacityExceededOrDiffRateLimited.Body
+            /// Creates a new `DiffCapacityExceededOrDiffRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.DiffCapacityExceededOrDiffRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct DiffLimitExceeded: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/DiffLimitExceeded/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/DiffLimitExceeded/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/DiffLimitExceeded/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/DiffLimitExceeded/content/json/error/DiffLimitExceededError`.
+                        case limitExceeded(Components.Schemas.DiffLimitExceededError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "limit_exceeded":
+                                self = .limitExceeded(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .limitExceeded(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/DiffLimitExceeded/content/json/error`.
+                    public var error: Components.Responses.DiffLimitExceeded.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.DiffLimitExceeded.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.DiffLimitExceeded.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/DiffLimitExceeded/content/application\/json`.
+                case json(Components.Responses.DiffLimitExceeded.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.DiffLimitExceeded.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.DiffLimitExceeded.Body
+            /// Creates a new `DiffLimitExceeded`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.DiffLimitExceeded.Body) {
+                self.body = body
+            }
+        }
+        public struct DiffPermissionDeniedOrForbidden: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/DiffPermissionDeniedOrForbidden/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/DiffPermissionDeniedOrForbidden/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/DiffPermissionDeniedOrForbidden/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/DiffPermissionDeniedOrForbidden/content/json/error/ForbiddenError`.
+                        case forbidden(Components.Schemas.ForbiddenError)
+                        /// - Remark: Generated from `#/components/responses/DiffPermissionDeniedOrForbidden/content/json/error/DiffPermissionDeniedError`.
+                        case permissionDenied(Components.Schemas.DiffPermissionDeniedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "forbidden":
+                                self = .forbidden(try .init(from: decoder))
+                            case "permission_denied":
+                                self = .permissionDenied(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .forbidden(value):
+                                try value.encode(to: encoder)
+                            case let .permissionDenied(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/DiffPermissionDeniedOrForbidden/content/json/error`.
+                    public var error: Components.Responses.DiffPermissionDeniedOrForbidden.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.DiffPermissionDeniedOrForbidden.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.DiffPermissionDeniedOrForbidden.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/DiffPermissionDeniedOrForbidden/content/application\/json`.
+                case json(Components.Responses.DiffPermissionDeniedOrForbidden.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.DiffPermissionDeniedOrForbidden.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.DiffPermissionDeniedOrForbidden.Body
+            /// Creates a new `DiffPermissionDeniedOrForbidden`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.DiffPermissionDeniedOrForbidden.Body) {
+                self.body = body
+            }
+        }
+        public struct DiffRepositoryUnavailableOrUnavailable: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/DiffRepositoryUnavailableOrUnavailable/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/DiffRepositoryUnavailableOrUnavailable/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/DiffRepositoryUnavailableOrUnavailable/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/DiffRepositoryUnavailableOrUnavailable/content/json/error/DiffRepositoryUnavailableError`.
+                        case repositoryUnavailable(Components.Schemas.DiffRepositoryUnavailableError)
+                        /// - Remark: Generated from `#/components/responses/DiffRepositoryUnavailableOrUnavailable/content/json/error/UnavailableError`.
+                        case unavailable(Components.Schemas.UnavailableError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "repository_unavailable":
+                                self = .repositoryUnavailable(try .init(from: decoder))
+                            case "unavailable":
+                                self = .unavailable(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .repositoryUnavailable(value):
+                                try value.encode(to: encoder)
+                            case let .unavailable(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/DiffRepositoryUnavailableOrUnavailable/content/json/error`.
+                    public var error: Components.Responses.DiffRepositoryUnavailableOrUnavailable.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.DiffRepositoryUnavailableOrUnavailable.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.DiffRepositoryUnavailableOrUnavailable.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/DiffRepositoryUnavailableOrUnavailable/content/application\/json`.
+                case json(Components.Responses.DiffRepositoryUnavailableOrUnavailable.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.DiffRepositoryUnavailableOrUnavailable.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.DiffRepositoryUnavailableOrUnavailable.Body
+            /// Creates a new `DiffRepositoryUnavailableOrUnavailable`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.DiffRepositoryUnavailableOrUnavailable.Body) {
+                self.body = body
+            }
+        }
+        public struct DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch/content/json/error/DiffStaleCursorError`.
+                        case staleCursor(Components.Schemas.DiffStaleCursorError)
+                        /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch/content/json/error/DiffStaleFileError`.
+                        case staleFile(Components.Schemas.DiffStaleFileError)
+                        /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch/content/json/error/DiffStaleTargetError`.
+                        case staleTarget(Components.Schemas.DiffStaleTargetError)
+                        /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch/content/json/error/DiffStaleWorkspaceError`.
+                        case staleWorkspace(Components.Schemas.DiffStaleWorkspaceError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            case "stale_cursor":
+                                self = .staleCursor(try .init(from: decoder))
+                            case "stale_file":
+                                self = .staleFile(try .init(from: decoder))
+                            case "stale_target":
+                                self = .staleTarget(try .init(from: decoder))
+                            case "stale_workspace":
+                                self = .staleWorkspace(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            case let .staleCursor(value):
+                                try value.encode(to: encoder)
+                            case let .staleFile(value):
+                                try value.encode(to: encoder)
+                            case let .staleTarget(value):
+                                try value.encode(to: encoder)
+                            case let .staleWorkspace(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch/content/application\/json`.
+                case json(Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch.Body
+            /// Creates a new `DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch/content/json/error/DiffStaleTargetError`.
+                        case staleTarget(Components.Schemas.DiffStaleTargetError)
+                        /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch/content/json/error/DiffStaleWorkspaceError`.
+                        case staleWorkspace(Components.Schemas.DiffStaleWorkspaceError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            case "stale_target":
+                                self = .staleTarget(try .init(from: decoder))
+                            case "stale_workspace":
+                                self = .staleWorkspace(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            case let .staleTarget(value):
+                                try value.encode(to: encoder)
+                            case let .staleWorkspace(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch/content/application\/json`.
+                case json(Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch.Body
+            /// Creates a new `DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct DiffUnsupportedRepository: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/DiffUnsupportedRepository/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/DiffUnsupportedRepository/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/DiffUnsupportedRepository/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/DiffUnsupportedRepository/content/json/error/DiffUnsupportedRepositoryError`.
+                        case unsupportedRepository(Components.Schemas.DiffUnsupportedRepositoryError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "unsupported_repository":
+                                self = .unsupportedRepository(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .unsupportedRepository(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/DiffUnsupportedRepository/content/json/error`.
+                    public var error: Components.Responses.DiffUnsupportedRepository.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.DiffUnsupportedRepository.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.DiffUnsupportedRepository.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/DiffUnsupportedRepository/content/application\/json`.
+                case json(Components.Responses.DiffUnsupportedRepository.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.DiffUnsupportedRepository.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.DiffUnsupportedRepository.Body
+            /// Creates a new `DiffUnsupportedRepository`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.DiffUnsupportedRepository.Body) {
+                self.body = body
+            }
+        }
+        public struct EventsRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/EventsRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/EventsRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/EventsRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/EventsRateLimited/content/json/error/EventsRateLimitedError`.
+                        case rateLimited(Components.Schemas.EventsRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/EventsRateLimited/content/json/error`.
+                    public var error: Components.Responses.EventsRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.EventsRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.EventsRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/EventsRateLimited/content/application\/json`.
+                case json(Components.Responses.EventsRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.EventsRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.EventsRateLimited.Body
+            /// Creates a new `EventsRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.EventsRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct Forbidden: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/Forbidden/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/Forbidden/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/Forbidden/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/Forbidden/content/json/error/ForbiddenError`.
+                        case forbidden(Components.Schemas.ForbiddenError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "forbidden":
+                                self = .forbidden(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .forbidden(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/Forbidden/content/json/error`.
+                    public var error: Components.Responses.Forbidden.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.Forbidden.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.Forbidden.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/Forbidden/content/application\/json`.
+                case json(Components.Responses.Forbidden.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.Forbidden.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.Forbidden.Body
+            /// Creates a new `Forbidden`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.Forbidden.Body) {
+                self.body = body
+            }
+        }
+        public struct InstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/InstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/InstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/InstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/InstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/InstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.InstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.InstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.InstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/InstanceMismatch/content/application\/json`.
+                case json(Components.Responses.InstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.InstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.InstanceMismatch.Body
+            /// Creates a new `InstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.InstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct Internal: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/Internal/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/Internal/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/Internal/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/Internal/content/json/error/InternalError`.
+                        case _internal(Components.Schemas.InternalError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "internal":
+                                self = ._internal(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let ._internal(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/Internal/content/json/error`.
+                    public var error: Components.Responses.Internal.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.Internal.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.Internal.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/Internal/content/application\/json`.
+                case json(Components.Responses.Internal.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.Internal.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.Internal.Body
+            /// Creates a new `Internal`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.Internal.Body) {
+                self.body = body
+            }
+        }
+        public struct InvalidHost: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/InvalidHost/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/InvalidHost/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/InvalidHost/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/InvalidHost/content/json/error/InvalidHostError`.
+                        case invalidHost(Components.Schemas.InvalidHostError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "invalid_host":
+                                self = .invalidHost(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .invalidHost(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/InvalidHost/content/json/error`.
+                    public var error: Components.Responses.InvalidHost.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.InvalidHost.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.InvalidHost.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/InvalidHost/content/application\/json`.
+                case json(Components.Responses.InvalidHost.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.InvalidHost.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.InvalidHost.Body
+            /// Creates a new `InvalidHost`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.InvalidHost.Body) {
+                self.body = body
+            }
+        }
+        public struct InvalidRequest: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/InvalidRequest/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/InvalidRequest/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/InvalidRequest/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/InvalidRequest/content/json/error/InvalidRequestError`.
+                        case invalidRequest(Components.Schemas.InvalidRequestError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "invalid_request":
+                                self = .invalidRequest(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .invalidRequest(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/InvalidRequest/content/json/error`.
+                    public var error: Components.Responses.InvalidRequest.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.InvalidRequest.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.InvalidRequest.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/InvalidRequest/content/application\/json`.
+                case json(Components.Responses.InvalidRequest.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.InvalidRequest.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.InvalidRequest.Body
+            /// Creates a new `InvalidRequest`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.InvalidRequest.Body) {
+                self.body = body
+            }
+        }
+        public struct InvalidRequestOrAnnotationsInvalidEvidence: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/InvalidRequestOrAnnotationsInvalidEvidence/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/InvalidRequestOrAnnotationsInvalidEvidence/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/InvalidRequestOrAnnotationsInvalidEvidence/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrAnnotationsInvalidEvidence/content/json/error/AnnotationsInvalidEvidenceError`.
+                        case invalidEvidence(Components.Schemas.AnnotationsInvalidEvidenceError)
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrAnnotationsInvalidEvidence/content/json/error/InvalidRequestError`.
+                        case invalidRequest(Components.Schemas.InvalidRequestError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "invalid_evidence":
+                                self = .invalidEvidence(try .init(from: decoder))
+                            case "invalid_request":
+                                self = .invalidRequest(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .invalidEvidence(value):
+                                try value.encode(to: encoder)
+                            case let .invalidRequest(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/InvalidRequestOrAnnotationsInvalidEvidence/content/json/error`.
+                    public var error: Components.Responses.InvalidRequestOrAnnotationsInvalidEvidence.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.InvalidRequestOrAnnotationsInvalidEvidence.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.InvalidRequestOrAnnotationsInvalidEvidence.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/InvalidRequestOrAnnotationsInvalidEvidence/content/application\/json`.
+                case json(Components.Responses.InvalidRequestOrAnnotationsInvalidEvidence.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.InvalidRequestOrAnnotationsInvalidEvidence.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.InvalidRequestOrAnnotationsInvalidEvidence.Body
+            /// Creates a new `InvalidRequestOrAnnotationsInvalidEvidence`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.InvalidRequestOrAnnotationsInvalidEvidence.Body) {
+                self.body = body
+            }
+        }
+        public struct InvalidRequestOrDiffInvalidPath: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/InvalidRequestOrDiffInvalidPath/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/InvalidRequestOrDiffInvalidPath/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/InvalidRequestOrDiffInvalidPath/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrDiffInvalidPath/content/json/error/DiffInvalidPathError`.
+                        case invalidPath(Components.Schemas.DiffInvalidPathError)
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrDiffInvalidPath/content/json/error/InvalidRequestError`.
+                        case invalidRequest(Components.Schemas.InvalidRequestError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "invalid_path":
+                                self = .invalidPath(try .init(from: decoder))
+                            case "invalid_request":
+                                self = .invalidRequest(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .invalidPath(value):
+                                try value.encode(to: encoder)
+                            case let .invalidRequest(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/InvalidRequestOrDiffInvalidPath/content/json/error`.
+                    public var error: Components.Responses.InvalidRequestOrDiffInvalidPath.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.InvalidRequestOrDiffInvalidPath.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.InvalidRequestOrDiffInvalidPath.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/InvalidRequestOrDiffInvalidPath/content/application\/json`.
+                case json(Components.Responses.InvalidRequestOrDiffInvalidPath.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.InvalidRequestOrDiffInvalidPath.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.InvalidRequestOrDiffInvalidPath.Body
+            /// Creates a new `InvalidRequestOrDiffInvalidPath`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.InvalidRequestOrDiffInvalidPath.Body) {
+                self.body = body
+            }
+        }
+        public struct InvalidRequestOrScratchpadInvalidContent: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/InvalidRequestOrScratchpadInvalidContent/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/InvalidRequestOrScratchpadInvalidContent/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/InvalidRequestOrScratchpadInvalidContent/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrScratchpadInvalidContent/content/json/error/InvalidRequestError`.
+                        case invalidRequest(Components.Schemas.InvalidRequestError)
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrScratchpadInvalidContent/content/json/error/ScratchpadInvalidContentError`.
+                        case scratchpadInvalidContent(Components.Schemas.ScratchpadInvalidContentError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "invalid_request":
+                                self = .invalidRequest(try .init(from: decoder))
+                            case "scratchpad_invalid_content":
+                                self = .scratchpadInvalidContent(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .invalidRequest(value):
+                                try value.encode(to: encoder)
+                            case let .scratchpadInvalidContent(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/InvalidRequestOrScratchpadInvalidContent/content/json/error`.
+                    public var error: Components.Responses.InvalidRequestOrScratchpadInvalidContent.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.InvalidRequestOrScratchpadInvalidContent.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.InvalidRequestOrScratchpadInvalidContent.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/InvalidRequestOrScratchpadInvalidContent/content/application\/json`.
+                case json(Components.Responses.InvalidRequestOrScratchpadInvalidContent.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.InvalidRequestOrScratchpadInvalidContent.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.InvalidRequestOrScratchpadInvalidContent.Body
+            /// Creates a new `InvalidRequestOrScratchpadInvalidContent`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.InvalidRequestOrScratchpadInvalidContent.Body) {
+                self.body = body
+            }
+        }
+        public struct InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error/WorkspaceInvalidPathError`.
+                        case invalidPath(Components.Schemas.WorkspaceInvalidPathError)
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error/InvalidRequestError`.
+                        case invalidRequest(Components.Schemas.InvalidRequestError)
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error/WorkspaceNotDirectoryError`.
+                        case notDirectory(Components.Schemas.WorkspaceNotDirectoryError)
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error/WorkspaceNotFileError`.
+                        case notFile(Components.Schemas.WorkspaceNotFileError)
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error/WorkspaceSymlinkTraversalError`.
+                        case symlinkTraversal(Components.Schemas.WorkspaceSymlinkTraversalError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "invalid_path":
+                                self = .invalidPath(try .init(from: decoder))
+                            case "invalid_request":
+                                self = .invalidRequest(try .init(from: decoder))
+                            case "not_directory":
+                                self = .notDirectory(try .init(from: decoder))
+                            case "not_file":
+                                self = .notFile(try .init(from: decoder))
+                            case "symlink_traversal":
+                                self = .symlinkTraversal(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .invalidPath(value):
+                                try value.encode(to: encoder)
+                            case let .invalidRequest(value):
+                                try value.encode(to: encoder)
+                            case let .notDirectory(value):
+                                try value.encode(to: encoder)
+                            case let .notFile(value):
+                                try value.encode(to: encoder)
+                            case let .symlinkTraversal(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error`.
+                    public var error: Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/application\/json`.
+                case json(Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body
+            /// Creates a new `InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body) {
+                self.body = body
+            }
+        }
+        public struct InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error/WorkspaceInvalidPathError`.
+                        case invalidPath(Components.Schemas.WorkspaceInvalidPathError)
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error/InvalidRequestError`.
+                        case invalidRequest(Components.Schemas.InvalidRequestError)
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error/WorkspaceNotFileError`.
+                        case notFile(Components.Schemas.WorkspaceNotFileError)
+                        /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error/WorkspaceSymlinkTraversalError`.
+                        case symlinkTraversal(Components.Schemas.WorkspaceSymlinkTraversalError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "invalid_path":
+                                self = .invalidPath(try .init(from: decoder))
+                            case "invalid_request":
+                                self = .invalidRequest(try .init(from: decoder))
+                            case "not_file":
+                                self = .notFile(try .init(from: decoder))
+                            case "symlink_traversal":
+                                self = .symlinkTraversal(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .invalidPath(value):
+                                try value.encode(to: encoder)
+                            case let .invalidRequest(value):
+                                try value.encode(to: encoder)
+                            case let .notFile(value):
+                                try value.encode(to: encoder)
+                            case let .symlinkTraversal(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/json/error`.
+                    public var error: Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/application\/json`.
+                case json(Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body
+            /// Creates a new `InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body) {
+                self.body = body
+            }
+        }
+        public struct LimitExceeded: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/LimitExceeded/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/LimitExceeded/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/LimitExceeded/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/LimitExceeded/content/json/error/LimitExceededError`.
+                        case limitExceeded(Components.Schemas.LimitExceededError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "limit_exceeded":
+                                self = .limitExceeded(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .limitExceeded(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/LimitExceeded/content/json/error`.
+                    public var error: Components.Responses.LimitExceeded.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.LimitExceeded.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.LimitExceeded.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/LimitExceeded/content/application\/json`.
+                case json(Components.Responses.LimitExceeded.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.LimitExceeded.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.LimitExceeded.Body
+            /// Creates a new `LimitExceeded`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.LimitExceeded.Body) {
+                self.body = body
+            }
+        }
+        public struct NotFound: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/NotFound/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/NotFound/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/NotFound/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/NotFound/content/json/error/NotFoundError`.
+                        case notFound(Components.Schemas.NotFoundError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "not_found":
+                                self = .notFound(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .notFound(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/NotFound/content/json/error`.
+                    public var error: Components.Responses.NotFound.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.NotFound.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.NotFound.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/NotFound/content/application\/json`.
+                case json(Components.Responses.NotFound.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.NotFound.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.NotFound.Body
+            /// Creates a new `NotFound`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.NotFound.Body) {
+                self.body = body
+            }
+        }
+        public struct NotFoundOrDiffNotRepository: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/NotFoundOrDiffNotRepository/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/NotFoundOrDiffNotRepository/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/NotFoundOrDiffNotRepository/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/NotFoundOrDiffNotRepository/content/json/error/NotFoundError`.
+                        case notFound(Components.Schemas.NotFoundError)
+                        /// - Remark: Generated from `#/components/responses/NotFoundOrDiffNotRepository/content/json/error/DiffNotRepositoryError`.
+                        case notRepository(Components.Schemas.DiffNotRepositoryError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "not_found":
+                                self = .notFound(try .init(from: decoder))
+                            case "not_repository":
+                                self = .notRepository(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .notFound(value):
+                                try value.encode(to: encoder)
+                            case let .notRepository(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/NotFoundOrDiffNotRepository/content/json/error`.
+                    public var error: Components.Responses.NotFoundOrDiffNotRepository.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.NotFoundOrDiffNotRepository.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.NotFoundOrDiffNotRepository.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/NotFoundOrDiffNotRepository/content/application\/json`.
+                case json(Components.Responses.NotFoundOrDiffNotRepository.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.NotFoundOrDiffNotRepository.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.NotFoundOrDiffNotRepository.Body
+            /// Creates a new `NotFoundOrDiffNotRepository`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.NotFoundOrDiffNotRepository.Body) {
+                self.body = body
+            }
+        }
+        public struct PluginCommandFailed: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/PluginCommandFailed/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/PluginCommandFailed/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/PluginCommandFailed/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/PluginCommandFailed/content/json/error/PluginCommandFailedError`.
+                        case pluginCommandFailed(Components.Schemas.PluginCommandFailedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "plugin_command_failed":
+                                self = .pluginCommandFailed(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .pluginCommandFailed(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/PluginCommandFailed/content/json/error`.
+                    public var error: Components.Responses.PluginCommandFailed.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.PluginCommandFailed.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.PluginCommandFailed.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/PluginCommandFailed/content/application\/json`.
+                case json(Components.Responses.PluginCommandFailed.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.PluginCommandFailed.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.PluginCommandFailed.Body
+            /// Creates a new `PluginCommandFailed`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.PluginCommandFailed.Body) {
+                self.body = body
+            }
+        }
+        public struct PluginRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/PluginRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/PluginRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/PluginRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/PluginRateLimited/content/json/error/PluginRateLimitedError`.
+                        case rateLimited(Components.Schemas.PluginRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/PluginRateLimited/content/json/error`.
+                    public var error: Components.Responses.PluginRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.PluginRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.PluginRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/PluginRateLimited/content/application\/json`.
+                case json(Components.Responses.PluginRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.PluginRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.PluginRateLimited.Body
+            /// Creates a new `PluginRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.PluginRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct ProtocolMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ProtocolMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ProtocolMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ProtocolMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ProtocolMismatch/content/json/error/ProtocolMismatchError`.
+                        case protocolMismatch(Components.Schemas.ProtocolMismatchError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "protocol_mismatch":
+                                self = .protocolMismatch(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .protocolMismatch(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ProtocolMismatch/content/json/error`.
+                    public var error: Components.Responses.ProtocolMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ProtocolMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ProtocolMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ProtocolMismatch/content/application\/json`.
+                case json(Components.Responses.ProtocolMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ProtocolMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ProtocolMismatch.Body
+            /// Creates a new `ProtocolMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ProtocolMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        /// - Remark: Generated from `#/components/responses/ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error/ScratchpadMigrationRequiredError`.
+                        case scratchpadMigrationRequired(Components.Schemas.ScratchpadMigrationRequiredError)
+                        /// - Remark: Generated from `#/components/responses/ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error/ScratchpadUnsupportedError`.
+                        case scratchpadUnsupported(Components.Schemas.ScratchpadUnsupportedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            case "scratchpad_migration_required":
+                                self = .scratchpadMigrationRequired(try .init(from: decoder))
+                            case "scratchpad_unsupported":
+                                self = .scratchpadUnsupported(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            case let .scratchpadMigrationRequired(value):
+                                try value.encode(to: encoder)
+                            case let .scratchpadUnsupported(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/application\/json`.
+                case json(Components.Responses.ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body
+            /// Creates a new `ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct ScratchpadRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ScratchpadRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ScratchpadRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ScratchpadRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ScratchpadRateLimited/content/json/error/ScratchpadRateLimitedError`.
+                        case rateLimited(Components.Schemas.ScratchpadRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ScratchpadRateLimited/content/json/error`.
+                    public var error: Components.Responses.ScratchpadRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ScratchpadRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ScratchpadRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ScratchpadRateLimited/content/application\/json`.
+                case json(Components.Responses.ScratchpadRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ScratchpadRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ScratchpadRateLimited.Body
+            /// Creates a new `ScratchpadRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ScratchpadRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        /// - Remark: Generated from `#/components/responses/ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error/ScratchpadMigrationRequiredError`.
+                        case scratchpadMigrationRequired(Components.Schemas.ScratchpadMigrationRequiredError)
+                        /// - Remark: Generated from `#/components/responses/ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error/ScratchpadRevisionConflictError`.
+                        case scratchpadRevisionConflict(Components.Schemas.ScratchpadRevisionConflictError)
+                        /// - Remark: Generated from `#/components/responses/ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error/ScratchpadRevisionExhaustedError`.
+                        case scratchpadRevisionExhausted(Components.Schemas.ScratchpadRevisionExhaustedError)
+                        /// - Remark: Generated from `#/components/responses/ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error/ScratchpadUnsupportedError`.
+                        case scratchpadUnsupported(Components.Schemas.ScratchpadUnsupportedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            case "scratchpad_migration_required":
+                                self = .scratchpadMigrationRequired(try .init(from: decoder))
+                            case "scratchpad_revision_conflict":
+                                self = .scratchpadRevisionConflict(try .init(from: decoder))
+                            case "scratchpad_revision_exhausted":
+                                self = .scratchpadRevisionExhausted(try .init(from: decoder))
+                            case "scratchpad_unsupported":
+                                self = .scratchpadUnsupported(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            case let .scratchpadMigrationRequired(value):
+                                try value.encode(to: encoder)
+                            case let .scratchpadRevisionConflict(value):
+                                try value.encode(to: encoder)
+                            case let .scratchpadRevisionExhausted(value):
+                                try value.encode(to: encoder)
+                            case let .scratchpadUnsupported(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/application\/json`.
+                case json(Components.Responses.ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body
+            /// Creates a new `ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct ScratchpadTooLargeOrLimitExceeded: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ScratchpadTooLargeOrLimitExceeded/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ScratchpadTooLargeOrLimitExceeded/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ScratchpadTooLargeOrLimitExceeded/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ScratchpadTooLargeOrLimitExceeded/content/json/error/LimitExceededError`.
+                        case limitExceeded(Components.Schemas.LimitExceededError)
+                        /// - Remark: Generated from `#/components/responses/ScratchpadTooLargeOrLimitExceeded/content/json/error/ScratchpadTooLargeError`.
+                        case scratchpadTooLarge(Components.Schemas.ScratchpadTooLargeError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "limit_exceeded":
+                                self = .limitExceeded(try .init(from: decoder))
+                            case "scratchpad_too_large":
+                                self = .scratchpadTooLarge(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .limitExceeded(value):
+                                try value.encode(to: encoder)
+                            case let .scratchpadTooLarge(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ScratchpadTooLargeOrLimitExceeded/content/json/error`.
+                    public var error: Components.Responses.ScratchpadTooLargeOrLimitExceeded.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ScratchpadTooLargeOrLimitExceeded.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ScratchpadTooLargeOrLimitExceeded.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ScratchpadTooLargeOrLimitExceeded/content/application\/json`.
+                case json(Components.Responses.ScratchpadTooLargeOrLimitExceeded.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ScratchpadTooLargeOrLimitExceeded.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ScratchpadTooLargeOrLimitExceeded.Body
+            /// Creates a new `ScratchpadTooLargeOrLimitExceeded`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ScratchpadTooLargeOrLimitExceeded.Body) {
+                self.body = body
+            }
+        }
+        public struct ScratchpadUnavailable: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ScratchpadUnavailable/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ScratchpadUnavailable/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ScratchpadUnavailable/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ScratchpadUnavailable/content/json/error/ScratchpadUnavailableError`.
+                        case scratchpadUnavailable(Components.Schemas.ScratchpadUnavailableError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "scratchpad_unavailable":
+                                self = .scratchpadUnavailable(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .scratchpadUnavailable(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ScratchpadUnavailable/content/json/error`.
+                    public var error: Components.Responses.ScratchpadUnavailable.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ScratchpadUnavailable.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ScratchpadUnavailable.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ScratchpadUnavailable/content/application\/json`.
+                case json(Components.Responses.ScratchpadUnavailable.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ScratchpadUnavailable.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ScratchpadUnavailable.Body
+            /// Creates a new `ScratchpadUnavailable`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ScratchpadUnavailable.Body) {
+                self.body = body
+            }
+        }
+        public struct ServerConflictOrInstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ServerConflictOrInstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ServerConflictOrInstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ServerConflictOrInstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ServerConflictOrInstanceMismatch/content/json/error/ServerConflictError`.
+                        case conflict(Components.Schemas.ServerConflictError)
+                        /// - Remark: Generated from `#/components/responses/ServerConflictOrInstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "conflict":
+                                self = .conflict(try .init(from: decoder))
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .conflict(value):
+                                try value.encode(to: encoder)
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ServerConflictOrInstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.ServerConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ServerConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ServerConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ServerConflictOrInstanceMismatch/content/application\/json`.
+                case json(Components.Responses.ServerConflictOrInstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ServerConflictOrInstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ServerConflictOrInstanceMismatch.Body
+            /// Creates a new `ServerConflictOrInstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ServerConflictOrInstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct ServerRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ServerRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ServerRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ServerRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ServerRateLimited/content/json/error/ServerRateLimitedError`.
+                        case rateLimited(Components.Schemas.ServerRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ServerRateLimited/content/json/error`.
+                    public var error: Components.Responses.ServerRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ServerRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ServerRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ServerRateLimited/content/application\/json`.
+                case json(Components.Responses.ServerRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ServerRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ServerRateLimited.Body
+            /// Creates a new `ServerRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ServerRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct ServerRateLimitedOrCapacityExceeded: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/ServerRateLimitedOrCapacityExceeded/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/ServerRateLimitedOrCapacityExceeded/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/ServerRateLimitedOrCapacityExceeded/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/ServerRateLimitedOrCapacityExceeded/content/json/error/CapacityExceededError`.
+                        case capacityExceeded(Components.Schemas.CapacityExceededError)
+                        /// - Remark: Generated from `#/components/responses/ServerRateLimitedOrCapacityExceeded/content/json/error/ServerRateLimitedError`.
+                        case rateLimited(Components.Schemas.ServerRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "capacity_exceeded":
+                                self = .capacityExceeded(try .init(from: decoder))
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .capacityExceeded(value):
+                                try value.encode(to: encoder)
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/ServerRateLimitedOrCapacityExceeded/content/json/error`.
+                    public var error: Components.Responses.ServerRateLimitedOrCapacityExceeded.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.ServerRateLimitedOrCapacityExceeded.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.ServerRateLimitedOrCapacityExceeded.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/ServerRateLimitedOrCapacityExceeded/content/application\/json`.
+                case json(Components.Responses.ServerRateLimitedOrCapacityExceeded.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.ServerRateLimitedOrCapacityExceeded.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.ServerRateLimitedOrCapacityExceeded.Body
+            /// Creates a new `ServerRateLimitedOrCapacityExceeded`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.ServerRateLimitedOrCapacityExceeded.Body) {
+                self.body = body
+            }
+        }
+        public struct SessionsCompactionFailed: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/SessionsCompactionFailed/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/SessionsCompactionFailed/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/SessionsCompactionFailed/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/SessionsCompactionFailed/content/json/error/SessionsCompactionFailedError`.
+                        case compactionFailed(Components.Schemas.SessionsCompactionFailedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "compaction_failed":
+                                self = .compactionFailed(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .compactionFailed(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/SessionsCompactionFailed/content/json/error`.
+                    public var error: Components.Responses.SessionsCompactionFailed.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.SessionsCompactionFailed.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.SessionsCompactionFailed.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/SessionsCompactionFailed/content/application\/json`.
+                case json(Components.Responses.SessionsCompactionFailed.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.SessionsCompactionFailed.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.SessionsCompactionFailed.Body
+            /// Creates a new `SessionsCompactionFailed`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.SessionsCompactionFailed.Body) {
+                self.body = body
+            }
+        }
+        public struct SessionsRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/SessionsRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/SessionsRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/SessionsRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/SessionsRateLimited/content/json/error/SessionsRateLimitedError`.
+                        case rateLimited(Components.Schemas.SessionsRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/SessionsRateLimited/content/json/error`.
+                    public var error: Components.Responses.SessionsRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.SessionsRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.SessionsRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/SessionsRateLimited/content/application\/json`.
+                case json(Components.Responses.SessionsRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.SessionsRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.SessionsRateLimited.Body
+            /// Creates a new `SessionsRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.SessionsRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct TasksRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/TasksRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/TasksRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/TasksRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/TasksRateLimited/content/json/error/TasksRateLimitedError`.
+                        case rateLimited(Components.Schemas.TasksRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/TasksRateLimited/content/json/error`.
+                    public var error: Components.Responses.TasksRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.TasksRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.TasksRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/TasksRateLimited/content/application\/json`.
+                case json(Components.Responses.TasksRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.TasksRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.TasksRateLimited.Body
+            /// Creates a new `TasksRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.TasksRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct TranscriptCursorUnavailableOrConflictOrInstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/TranscriptCursorUnavailableOrConflictOrInstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/TranscriptCursorUnavailableOrConflictOrInstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/TranscriptCursorUnavailableOrConflictOrInstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/TranscriptCursorUnavailableOrConflictOrInstanceMismatch/content/json/error/ConflictError`.
+                        case conflict(Components.Schemas.ConflictError)
+                        /// - Remark: Generated from `#/components/responses/TranscriptCursorUnavailableOrConflictOrInstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        /// - Remark: Generated from `#/components/responses/TranscriptCursorUnavailableOrConflictOrInstanceMismatch/content/json/error/TranscriptCursorUnavailableError`.
+                        case transcriptCursorUnavailable(Components.Schemas.TranscriptCursorUnavailableError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "conflict":
+                                self = .conflict(try .init(from: decoder))
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            case "transcript_cursor_unavailable":
+                                self = .transcriptCursorUnavailable(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .conflict(value):
+                                try value.encode(to: encoder)
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            case let .transcriptCursorUnavailable(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/TranscriptCursorUnavailableOrConflictOrInstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.TranscriptCursorUnavailableOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.TranscriptCursorUnavailableOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.TranscriptCursorUnavailableOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/TranscriptCursorUnavailableOrConflictOrInstanceMismatch/content/application\/json`.
+                case json(Components.Responses.TranscriptCursorUnavailableOrConflictOrInstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.TranscriptCursorUnavailableOrConflictOrInstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.TranscriptCursorUnavailableOrConflictOrInstanceMismatch.Body
+            /// Creates a new `TranscriptCursorUnavailableOrConflictOrInstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.TranscriptCursorUnavailableOrConflictOrInstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct TranscriptRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/TranscriptRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/TranscriptRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/TranscriptRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/TranscriptRateLimited/content/json/error/TranscriptRateLimitedError`.
+                        case rateLimited(Components.Schemas.TranscriptRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/TranscriptRateLimited/content/json/error`.
+                    public var error: Components.Responses.TranscriptRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.TranscriptRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.TranscriptRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/TranscriptRateLimited/content/application\/json`.
+                case json(Components.Responses.TranscriptRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.TranscriptRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.TranscriptRateLimited.Body
+            /// Creates a new `TranscriptRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.TranscriptRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct TurnsRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/TurnsRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/TurnsRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/TurnsRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/TurnsRateLimited/content/json/error/TurnsRateLimitedError`.
+                        case rateLimited(Components.Schemas.TurnsRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/TurnsRateLimited/content/json/error`.
+                    public var error: Components.Responses.TurnsRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.TurnsRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.TurnsRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/TurnsRateLimited/content/application\/json`.
+                case json(Components.Responses.TurnsRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.TurnsRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.TurnsRateLimited.Body
+            /// Creates a new `TurnsRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.TurnsRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrAnnotationsCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrAnnotationsCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrAnnotationsCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrAnnotationsCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrAnnotationsCredentialExpired/content/json/error/AnnotationsCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.AnnotationsCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrAnnotationsCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrAnnotationsCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrAnnotationsCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrAnnotationsCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrAnnotationsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrAnnotationsCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrAnnotationsCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrAnnotationsCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrAnnotationsCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrAnnotationsCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrAnnotationsCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrAttachmentsCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrAttachmentsCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrAttachmentsCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrAttachmentsCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrAttachmentsCredentialExpired/content/json/error/AttachmentsCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.AttachmentsCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrAttachmentsCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrAttachmentsCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrAttachmentsCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrAttachmentsCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrAttachmentsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrAttachmentsCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrAttachmentsCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrAttachmentsCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrAttachmentsCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrAttachmentsCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrAttachmentsCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrBashCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrBashCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrBashCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrBashCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrBashCredentialExpired/content/json/error/BashCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.BashCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrBashCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrBashCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrBashCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrBashCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrBashCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrBashCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrBashCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrBashCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrBashCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrBashCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrBashCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrDiffCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrDiffCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrDiffCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrDiffCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrDiffCredentialExpired/content/json/error/DiffCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.DiffCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrDiffCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrDiffCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrDiffCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrDiffCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrDiffCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrDiffCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrDiffCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrDiffCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrDiffCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrDiffCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrDiffCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrEventsCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrEventsCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrEventsCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrEventsCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrEventsCredentialExpired/content/json/error/EventsCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.EventsCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrEventsCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrEventsCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrEventsCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrEventsCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrEventsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrEventsCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrEventsCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrEventsCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrEventsCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrEventsCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrEventsCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrPluginCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrPluginCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrPluginCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrPluginCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrPluginCredentialExpired/content/json/error/PluginCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.PluginCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrPluginCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrPluginCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrPluginCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrPluginCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrPluginCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrPluginCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrPluginCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrPluginCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrPluginCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrPluginCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrPluginCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrScratchpadCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrScratchpadCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrScratchpadCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrScratchpadCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrScratchpadCredentialExpired/content/json/error/ScratchpadCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.ScratchpadCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrScratchpadCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrScratchpadCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrScratchpadCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrScratchpadCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrScratchpadCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrScratchpadCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrScratchpadCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrScratchpadCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrScratchpadCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrScratchpadCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrScratchpadCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrServerCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrServerCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrServerCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrServerCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrServerCredentialExpired/content/json/error/ServerCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.ServerCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrServerCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrServerCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrServerCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrServerCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrServerCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrServerCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrServerCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrServerCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrServerCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrServerCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrServerCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrSessionsCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrSessionsCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrSessionsCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrSessionsCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrSessionsCredentialExpired/content/json/error/SessionsCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.SessionsCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrSessionsCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrSessionsCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrSessionsCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrSessionsCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrSessionsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrSessionsCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrSessionsCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrSessionsCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrSessionsCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrSessionsCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrSessionsCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrSubagentsCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrSubagentsCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrSubagentsCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrSubagentsCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrSubagentsCredentialExpired/content/json/error/SubagentsCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.SubagentsCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrSubagentsCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrSubagentsCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrSubagentsCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrSubagentsCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrSubagentsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrSubagentsCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrSubagentsCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrSubagentsCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrSubagentsCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrSubagentsCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrSubagentsCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrTasksCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrTasksCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrTasksCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrTasksCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrTasksCredentialExpired/content/json/error/TasksCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.TasksCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrTasksCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrTasksCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrTasksCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrTasksCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrTasksCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrTasksCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrTasksCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrTasksCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrTasksCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrTasksCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrTasksCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrTranscriptCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrTranscriptCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrTranscriptCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrTranscriptCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrTranscriptCredentialExpired/content/json/error/TranscriptCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.TranscriptCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrTranscriptCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrTranscriptCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrTranscriptCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrTranscriptCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrTranscriptCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrTranscriptCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrTranscriptCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrTranscriptCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrTranscriptCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrTranscriptCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrTranscriptCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrTurnsCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrTurnsCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrTurnsCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrTurnsCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrTurnsCredentialExpired/content/json/error/TurnsCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.TurnsCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrTurnsCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrTurnsCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrTurnsCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrTurnsCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrTurnsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrTurnsCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrTurnsCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrTurnsCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrTurnsCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrTurnsCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrTurnsCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrVcsCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrVcsCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrVcsCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrVcsCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrVcsCredentialExpired/content/json/error/VcsCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.VcsCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrVcsCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrVcsCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrVcsCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrVcsCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrVcsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrVcsCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrVcsCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrVcsCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrVcsCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrVcsCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrVcsCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrWorkspaceCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrWorkspaceCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrWorkspaceCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrWorkspaceCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrWorkspaceCredentialExpired/content/json/error/WorkspaceCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.WorkspaceCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrWorkspaceCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrWorkspaceCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrWorkspaceCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrWorkspaceCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.UnauthorizedOrWorkspaceCredentialExpired.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrWorkspaceCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrWorkspaceCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrWorkspaceCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrWorkspaceCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrWorkspaceCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrWorkspaceCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct Unavailable: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/Unavailable/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/Unavailable/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/Unavailable/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/Unavailable/content/json/error/UnavailableError`.
+                        case unavailable(Components.Schemas.UnavailableError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "unavailable":
+                                self = .unavailable(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .unavailable(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/Unavailable/content/json/error`.
+                    public var error: Components.Responses.Unavailable.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.Unavailable.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.Unavailable.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/Unavailable/content/application\/json`.
+                case json(Components.Responses.Unavailable.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.Unavailable.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.Unavailable.Body
+            /// Creates a new `Unavailable`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.Unavailable.Body) {
+                self.body = body
+            }
+        }
+        public struct Unprocessable: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/Unprocessable/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/Unprocessable/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/Unprocessable/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/Unprocessable/content/json/error/UnprocessableError`.
+                        case unprocessable(Components.Schemas.UnprocessableError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "unprocessable":
+                                self = .unprocessable(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .unprocessable(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/Unprocessable/content/json/error`.
+                    public var error: Components.Responses.Unprocessable.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.Unprocessable.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.Unprocessable.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/Unprocessable/content/application\/json`.
+                case json(Components.Responses.Unprocessable.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.Unprocessable.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.Unprocessable.Body
+            /// Creates a new `Unprocessable`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.Unprocessable.Body) {
+                self.body = body
+            }
+        }
+        public struct VcsRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/VcsRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/VcsRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/VcsRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/VcsRateLimited/content/json/error/VcsRateLimitedError`.
+                        case rateLimited(Components.Schemas.VcsRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/VcsRateLimited/content/json/error`.
+                    public var error: Components.Responses.VcsRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.VcsRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.VcsRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/VcsRateLimited/content/application\/json`.
+                case json(Components.Responses.VcsRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.VcsRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.VcsRateLimited.Body
+            /// Creates a new `VcsRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.VcsRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct WorkspaceBinaryFile: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/WorkspaceBinaryFile/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/WorkspaceBinaryFile/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/WorkspaceBinaryFile/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/WorkspaceBinaryFile/content/json/error/WorkspaceBinaryFileError`.
+                        case binaryFile(Components.Schemas.WorkspaceBinaryFileError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "binary_file":
+                                self = .binaryFile(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .binaryFile(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/WorkspaceBinaryFile/content/json/error`.
+                    public var error: Components.Responses.WorkspaceBinaryFile.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.WorkspaceBinaryFile.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.WorkspaceBinaryFile.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/WorkspaceBinaryFile/content/application\/json`.
+                case json(Components.Responses.WorkspaceBinaryFile.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.WorkspaceBinaryFile.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.WorkspaceBinaryFile.Body
+            /// Creates a new `WorkspaceBinaryFile`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.WorkspaceBinaryFile.Body) {
+                self.body = body
+            }
+        }
+        public struct WorkspaceCapacityExceededOrWorkspaceRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/WorkspaceCapacityExceededOrWorkspaceRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/WorkspaceCapacityExceededOrWorkspaceRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/WorkspaceCapacityExceededOrWorkspaceRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/WorkspaceCapacityExceededOrWorkspaceRateLimited/content/json/error/WorkspaceCapacityExceededError`.
+                        case capacityExceeded(Components.Schemas.WorkspaceCapacityExceededError)
+                        /// - Remark: Generated from `#/components/responses/WorkspaceCapacityExceededOrWorkspaceRateLimited/content/json/error/WorkspaceRateLimitedError`.
+                        case rateLimited(Components.Schemas.WorkspaceRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "capacity_exceeded":
+                                self = .capacityExceeded(try .init(from: decoder))
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .capacityExceeded(value):
+                                try value.encode(to: encoder)
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/WorkspaceCapacityExceededOrWorkspaceRateLimited/content/json/error`.
+                    public var error: Components.Responses.WorkspaceCapacityExceededOrWorkspaceRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.WorkspaceCapacityExceededOrWorkspaceRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.WorkspaceCapacityExceededOrWorkspaceRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/WorkspaceCapacityExceededOrWorkspaceRateLimited/content/application\/json`.
+                case json(Components.Responses.WorkspaceCapacityExceededOrWorkspaceRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.WorkspaceCapacityExceededOrWorkspaceRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.WorkspaceCapacityExceededOrWorkspaceRateLimited.Body
+            /// Creates a new `WorkspaceCapacityExceededOrWorkspaceRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.WorkspaceCapacityExceededOrWorkspaceRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct WorkspaceLimitExceeded: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/WorkspaceLimitExceeded/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/WorkspaceLimitExceeded/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/WorkspaceLimitExceeded/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/WorkspaceLimitExceeded/content/json/error/WorkspaceLimitExceededError`.
+                        case limitExceeded(Components.Schemas.WorkspaceLimitExceededError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "limit_exceeded":
+                                self = .limitExceeded(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .limitExceeded(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/WorkspaceLimitExceeded/content/json/error`.
+                    public var error: Components.Responses.WorkspaceLimitExceeded.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.WorkspaceLimitExceeded.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.WorkspaceLimitExceeded.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/WorkspaceLimitExceeded/content/application\/json`.
+                case json(Components.Responses.WorkspaceLimitExceeded.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.WorkspaceLimitExceeded.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.WorkspaceLimitExceeded.Body
+            /// Creates a new `WorkspaceLimitExceeded`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.WorkspaceLimitExceeded.Body) {
+                self.body = body
+            }
+        }
+        public struct WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden/content/json/error/ForbiddenError`.
+                        case forbidden(Components.Schemas.ForbiddenError)
+                        /// - Remark: Generated from `#/components/responses/WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden/content/json/error/WorkspaceOutsideWorkspaceError`.
+                        case outsideWorkspace(Components.Schemas.WorkspaceOutsideWorkspaceError)
+                        /// - Remark: Generated from `#/components/responses/WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden/content/json/error/WorkspacePermissionDeniedError`.
+                        case permissionDenied(Components.Schemas.WorkspacePermissionDeniedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "forbidden":
+                                self = .forbidden(try .init(from: decoder))
+                            case "outside_workspace":
+                                self = .outsideWorkspace(try .init(from: decoder))
+                            case "permission_denied":
+                                self = .permissionDenied(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .forbidden(value):
+                                try value.encode(to: encoder)
+                            case let .outsideWorkspace(value):
+                                try value.encode(to: encoder)
+                            case let .permissionDenied(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden/content/json/error`.
+                    public var error: Components.Responses.WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden/content/application\/json`.
+                case json(Components.Responses.WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden.Body
+            /// Creates a new `WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden.Body) {
+                self.body = body
+            }
+        }
+        public struct WorkspaceRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/WorkspaceRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/WorkspaceRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/WorkspaceRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/WorkspaceRateLimited/content/json/error/WorkspaceRateLimitedError`.
+                        case rateLimited(Components.Schemas.WorkspaceRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/WorkspaceRateLimited/content/json/error`.
+                    public var error: Components.Responses.WorkspaceRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.WorkspaceRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.WorkspaceRateLimited.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/WorkspaceRateLimited/content/application\/json`.
+                case json(Components.Responses.WorkspaceRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.WorkspaceRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.WorkspaceRateLimited.Body
+            /// Creates a new `WorkspaceRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.WorkspaceRateLimited.Body) {
+                self.body = body
+            }
+        }
+        public struct WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch/content/json/error/ConflictError`.
+                        case conflict(Components.Schemas.ConflictError)
+                        /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch/content/json/error/WorkspaceStaleWorkspaceError`.
+                        case staleWorkspace(Components.Schemas.WorkspaceStaleWorkspaceError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "conflict":
+                                self = .conflict(try .init(from: decoder))
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            case "stale_workspace":
+                                self = .staleWorkspace(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .conflict(value):
+                                try value.encode(to: encoder)
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            case let .staleWorkspace(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch/content/application\/json`.
+                case json(Components.Responses.WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch.Body
+            /// Creates a new `WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+        public struct WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch/content/json/error/ConflictError`.
+                        case conflict(Components.Schemas.ConflictError)
+                        /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch/content/json/error/InstanceMismatchError`.
+                        case instanceMismatch(Components.Schemas.InstanceMismatchError)
+                        /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch/content/json/error/WorkspaceStaleCursorError`.
+                        case staleCursor(Components.Schemas.WorkspaceStaleCursorError)
+                        /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch/content/json/error/WorkspaceStaleFileError`.
+                        case staleFile(Components.Schemas.WorkspaceStaleFileError)
+                        /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch/content/json/error/WorkspaceStaleWorkspaceError`.
+                        case staleWorkspace(Components.Schemas.WorkspaceStaleWorkspaceError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "conflict":
+                                self = .conflict(try .init(from: decoder))
+                            case "instance_mismatch":
+                                self = .instanceMismatch(try .init(from: decoder))
+                            case "stale_cursor":
+                                self = .staleCursor(try .init(from: decoder))
+                            case "stale_file":
+                                self = .staleFile(try .init(from: decoder))
+                            case "stale_workspace":
+                                self = .staleWorkspace(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .conflict(value):
+                                try value.encode(to: encoder)
+                            case let .instanceMismatch(value):
+                                try value.encode(to: encoder)
+                            case let .staleCursor(value):
+                                try value.encode(to: encoder)
+                            case let .staleFile(value):
+                                try value.encode(to: encoder)
+                            case let .staleWorkspace(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch/content/json/error`.
+                    public var error: Components.Responses.WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                    public init(from decoder: any Swift.Decoder) throws {
+                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                        self.error = try container.decode(
+                            Components.Responses.WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
+                            forKey: .error
+                        )
+                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                            "error"
+                        ])
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch/content/application\/json`.
+                case json(Components.Responses.WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch.Body
+            /// Creates a new `WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch.Body) {
+                self.body = body
+            }
+        }
+    }
 }
