@@ -173,21 +173,28 @@ public final class EventStreamBody: @unchecked Sendable {
     private let task: URLSessionDataTask
     private let bounds: OpenAPITransport.StreamBounds
     private let lock = NSLock()
-    private var lastBoundary = ContinuousClock.now
+    private let now: @Sendable () -> ContinuousClock.Instant
+    private var lastBoundary: ContinuousClock.Instant
     private var timedOut = false
     private var finished = false
     private var claimed = false
     private var recordBytes = 0
     private var watchdog: Task<Void, Never>?
 
-    public init(bytes: URLSession.AsyncBytes, bounds: OpenAPITransport.StreamBounds) {
+    /// `now` and `sleep` measure the idle bound; tests pass their own to
+    /// move time by hand.
+    public init(bytes: URLSession.AsyncBytes, bounds: OpenAPITransport.StreamBounds,
+                now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
+                sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         iterator = bytes.makeAsyncIterator()
         task = bytes.task
         self.bounds = bounds
+        self.now = now
+        lastBoundary = now()
         let interval = bounds.idleTimeout / 4
         watchdog = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: interval)
+                try? await sleep(interval)
                 guard let self, self.expireIfIdle() else { continue }
                 return
             }
@@ -222,7 +229,7 @@ public final class EventStreamBody: @unchecked Sendable {
 
     private func expireIfIdle() -> Bool {
         let expired = lock.withLock {
-            guard !finished, ContinuousClock.now - lastBoundary > bounds.idleTimeout else { return false }
+            guard !finished, now() - lastBoundary > bounds.idleTimeout else { return false }
             timedOut = true
             return true
         }
@@ -239,7 +246,7 @@ public final class EventStreamBody: @unchecked Sendable {
                 if byte == 10, line == [10] || line == [13, 10] {
                     // A blank line dispatches a record or ends a heartbeat.
                     recordBytes = 0
-                    lock.withLock { lastBoundary = .now }
+                    lock.withLock { lastBoundary = now() }
                     return ArraySlice(line)
                 }
                 guard recordBytes + line.count <= bounds.maxRecordBytes else { throw ClientError.oversized }

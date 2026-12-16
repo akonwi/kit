@@ -1,6 +1,7 @@
 import Foundation
 import HTTPTypes
 import OpenAPIRuntime
+import Synchronization
 import Testing
 @testable import Kit
 
@@ -42,7 +43,9 @@ private func vcsScript(_ port: Int) -> VCSScript {
     case 19610: return VCSScript(chunks: Array(repeating: (0, paddedRecord(size: 60 * 1024)), count: 12))
     case 19611, 19613: return VCSScript(chunks: [(0, ": connected\n\n")], finish: false)
     case 19612:
-        return VCSScript(chunks: [(0, ": connected\n\n")] + Array(repeating: (100, ": heartbeat\n\n"), count: 60) + [(100, vcsRecord(vcsFrame))])
+        // Delivered at once; the test paces it by when it reads each line.
+        return VCSScript(chunks: [(0, ": connected\n\n")] + Array(repeating: (0, ": heartbeat\n\n"), count: 3) + [(0, vcsRecord(vcsFrame))],
+                         finish: false)
     case 19614: return VCSScript(chunks: [(0, "event: vcs.status\ndata: {\"sessionId\":\"session_one\",\ndata: \"cwd\":\"/repo\"}\n\n")])
     case 19615: return VCSScript(chunks: [(0, "event: vcs.other\ndata: " + vcsFrame + "\n\n")])
     case 19617: return VCSScript(status: 404, contentType: "text/plain", chunks: [(0, "404 page not found\n")])
@@ -109,6 +112,65 @@ private final class PortCounts: @unchecked Sendable {
     private var counts: [Int: Int] = [:]
     func record(_ port: Int) { lock.withLock { counts[port, default: 0] += 1 } }
     func value(_ port: Int) -> Int { lock.withLock { counts[port] ?? 0 } }
+}
+
+/// A clock a test moves by hand.
+private final class StreamClock: Sendable {
+    private let instant = Mutex(ContinuousClock.now)
+    var now: ContinuousClock.Instant { instant.withLock { $0 } }
+    func advance(_ by: Duration) { instant.withLock { $0 = $0.advanced(by: by) } }
+}
+
+/// Sleeps that end only on `elapse()`. Each sleep reports its start on
+/// `begins`, so after ending one a test knows the work that followed it is
+/// done once the next begins. Cancellation ends a sleep as `Task.sleep`'s does.
+private final class SteppedSleeper: Sendable {
+    private struct State {
+        var sleeping: CheckedContinuation<Void, any Error>?
+        var cancelled = false
+    }
+
+    let begins: AsyncStream<Void>
+    private let began: AsyncStream<Void>.Continuation
+    private let state = Mutex(State())
+
+    init() {
+        let (begins, began) = AsyncStream<Void>.makeStream()
+        self.begins = begins
+        self.began = began
+    }
+
+    @Sendable func sleep(for duration: Duration) async throws {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                let cancelled = state.withLock { state -> Bool in
+                    guard !state.cancelled else { return true }
+                    state.sleeping = continuation
+                    return false
+                }
+                if cancelled { continuation.resume(throwing: CancellationError()) } else { began.yield() }
+            }
+        } onCancel: {
+            let sleeping = state.withLock { state -> CheckedContinuation<Void, any Error>? in
+                state.cancelled = true
+                defer { state.sleeping = nil }
+                return state.sleeping
+            }
+            sleeping?.resume(throwing: CancellationError())
+        }
+    }
+
+    /// Ends the current sleep, as though its time passed.
+    func elapse() {
+        let sleeping = state.withLock { state -> CheckedContinuation<Void, any Error>? in
+            defer { state.sleeping = nil }
+            return state.sleeping
+        }
+        sleeping?.resume()
+    }
+
+    /// Ends `begins`, so a wait for another sleep returns.
+    func finish() { began.finish() }
 }
 
 private actor VCSCollector {
@@ -231,7 +293,7 @@ struct VCSStreamTests {
         #expect(await many.count == 12)
     }
 
-    @Test func idleBoundEndsSilentStreamsAndHeartbeatsResetIt() async throws {
+    @Test func idleBoundEndsASilentStream() async throws {
         let started = ContinuousClock.now
         do {
             _ = try await transportRecords(19611, idle: .seconds(1))
@@ -239,11 +301,67 @@ struct VCSStreamTests {
         } catch Kit.ClientError.disconnected {
             #expect(ContinuousClock.now - started >= .seconds(1))
         }
-        // Heartbeats every 100 ms keep a 5 s idle bound open for about 6 s.
-        // The fiftyfold margin tolerates the seconds-long stalls of a loaded
-        // CI runner's thread pool.
-        let events = try await transportRecords(19612, idle: .seconds(5))
-        #expect(events.filter { $0.event == "vcs.status" }.count == 1)
+    }
+
+    /// Each heartbeat restarts the idle bound, so a stream that only beats
+    /// stays open long past it. Time moves only when the test moves it: the
+    /// watchdog checks after each step, and the test reads the next
+    /// heartbeat only once the watchdog has gone back to sleep.
+    @Test func heartbeatsResetTheIdleBound() async throws {
+        let clock = StreamClock(), sleeper = SteppedSleeper()
+        let session = URLSession(configuration: configuration())
+        defer { session.invalidateAndCancel() }
+        // Ends a wait for a step that never comes, rather than hanging.
+        let limit = Task {
+            guard (try? await Task.sleep(for: eventuallyLimit)) != nil else { return }
+            sleeper.finish()
+            session.invalidateAndCancel()
+        }
+        defer { limit.cancel() }
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:19612/v1/sessions/session_one/vcs/events")!)
+        request.setValue("Bearer test", forHTTPHeaderField: "Authorization")
+        request.setValue("server", forHTTPHeaderField: "X-Kit-Instance-ID")
+        request.setValue(String(kitWireVersion), forHTTPHeaderField: "X-Kit-Protocol-Version")
+        let (bytes, _) = try await session.bytes(for: request)
+        let idle = Duration.seconds(4)
+        let body = EventStreamBody(bytes: bytes, bounds: .init(maxRecordBytes: 64 * 1024, idleTimeout: idle),
+                                   now: { clock.now }, sleep: sleeper.sleep)
+        var sleeps = sleeper.begins.makeAsyncIterator()
+        var lines = body.chunks().makeAsyncIterator()
+        /// Reads lines through the next boundary.
+        func record() async throws -> [String] {
+            var record: [String] = []
+            while let line = try await lines.next() {
+                record.append(String(decoding: line, as: UTF8.self))
+                if line.first == 10 || line.first == 13 { break }
+            }
+            return record
+        }
+
+        var slept = await sleeps.next() != nil
+        #expect(slept)
+        var got = try await record()
+        #expect(got == [": connected\n", "\n"])
+        for beat in 1...3 {
+            // Three quarters of the bound pass since the last boundary; the
+            // watchdog checks, finds the stream live, and sleeps again.
+            clock.advance(idle * 3 / 4)
+            sleeper.elapse()
+            slept = await sleeps.next() != nil
+            #expect(slept, "the watchdog ended the stream before heartbeat \(beat)")
+            got = try await record()
+            #expect(got == [": heartbeat\n", "\n"])
+        }
+        // More than twice the bound after the stream opened, its record arrives.
+        got = try await record()
+        #expect(got == ["event: vcs.status\n", "data: \(vcsFrame)\n", "\n"])
+        // Then it falls silent past the bound, and the watchdog ends it.
+        clock.advance(idle + .seconds(1))
+        sleeper.elapse()
+        do {
+            _ = try await lines.next()
+            Issue.record("a stream silent past its bound stayed open")
+        } catch Kit.ClientError.disconnected {}
     }
 
     @Test func streamBodyAdmitsOnlyOneConsumer() async throws {
