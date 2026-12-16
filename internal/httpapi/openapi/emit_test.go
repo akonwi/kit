@@ -6,6 +6,7 @@ import (
 	"os"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	protocol "github.com/akonwi/kit/api/contract"
@@ -149,48 +150,128 @@ func TestErrorStatusesAreUnionsOfSharedVariants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	type errorUnion struct {
+		OneOf         []map[string]string `json:"oneOf"`
+		Discriminator struct {
+			PropertyName string            `json:"propertyName"`
+			Mapping      map[string]string `json:"mapping"`
+		} `json:"discriminator"`
+	}
 	var document struct {
 		Paths map[string]map[string]struct {
 			Responses map[string]struct {
-				Content map[string]struct {
+				Ref string `json:"$ref"`
+			} `json:"responses"`
+		} `json:"paths"`
+		Components struct {
+			Responses map[string]struct {
+				Description string `json:"description"`
+				Content     map[string]struct {
 					Schema struct {
 						Properties struct {
-							Error struct {
-								OneOf         []map[string]string `json:"oneOf"`
-								Discriminator struct {
-									PropertyName string            `json:"propertyName"`
-									Mapping      map[string]string `json:"mapping"`
-								} `json:"discriminator"`
-							} `json:"error"`
+							Error errorUnion `json:"error"`
 						} `json:"properties"`
 					} `json:"schema"`
 				} `json:"content"`
 			} `json:"responses"`
-		} `json:"paths"`
+		} `json:"components"`
 	}
 	if err := json.Unmarshal(encoded, &document); err != nil {
 		t.Fatal(err)
 	}
 	scratchpad := document.Paths["/v1/sessions/{sessionID}/scratchpad"]
-	errorUnion := func(method, status string) (map[string]string, []map[string]string, string) {
-		union := scratchpad[method].Responses[status].Content["application/json"].Schema.Properties.Error
+	unionOf := func(method, status string) (map[string]string, []map[string]string, string) {
+		name, ok := strings.CutPrefix(scratchpad[method].Responses[status].Ref, "#/components/responses/")
+		if !ok {
+			t.Fatalf("%s %s = %q, want a shared error response", method, status, scratchpad[method].Responses[status].Ref)
+		}
+		union := document.Components.Responses[name].Content["application/json"].Schema.Properties.Error
 		return union.Discriminator.Mapping, union.OneOf, union.Discriminator.PropertyName
 	}
 	ref := func(name string) string { return "#/components/schemas/" + name }
 	for _, method := range []string{"get", "put"} {
-		mapping, oneOf, property := errorUnion(method, "404")
+		mapping, oneOf, property := unionOf(method, "404")
 		if property != "code" || !reflect.DeepEqual(mapping, map[string]string{"not_found": ref("NotFoundError")}) ||
 			!reflect.DeepEqual(oneOf, []map[string]string{{"$ref": ref("NotFoundError")}}) {
 			t.Fatalf("%s 404 union = %v %v %q", method, mapping, oneOf, property)
 		}
 	}
-	mapping, _, _ := errorUnion("put", "400")
+	mapping, _, _ := unionOf("put", "400")
 	if want := map[string]string{"invalid_request": ref("InvalidRequestError"), "scratchpad_invalid_content": ref("ScratchpadInvalidContentError")}; !reflect.DeepEqual(mapping, want) {
 		t.Fatalf("put 400 mapping = %v, want %v", mapping, want)
 	}
-	mapping, _, _ = errorUnion("get", "409")
+	mapping, _, _ = unionOf("get", "409")
 	if want := map[string]string{"instance_mismatch": ref("InstanceMismatchError"), "scratchpad_migration_required": ref("ScratchpadMigrationRequiredError"), "scratchpad_unsupported": ref("ScratchpadUnsupportedError")}; !reflect.DeepEqual(mapping, want) {
 		t.Fatalf("get 409 mapping = %v, want %v", mapping, want)
+	}
+	// Every operation answers 421 the same way, so all of them share one
+	// declaration of it.
+	for path, item := range document.Paths {
+		for method, operation := range item {
+			if got := operation.Responses["421"].Ref; got != "#/components/responses/InvalidHost" {
+				t.Fatalf("%s %s 421 = %q, want the shared InvalidHost response", method, path, got)
+			}
+		}
+	}
+	if description := document.Components.Responses["InvalidHost"].Description; description != "Misdirected Request" {
+		t.Fatalf("InvalidHost description = %q, want the status text", description)
+	}
+}
+
+func TestErrorResponsesAreSharedByVariants(t *testing.T) {
+	components, errorResponses := map[string]any{}, map[string]any{}
+	conflict := httpapi.ErrorResponse{Status: http.StatusConflict, Codes: []httpapi.ErrorCode{httpapi.ErrorConflict, "stale_workspace", httpapi.ErrorInstanceMismatch}}
+	first, err := errorResponseRef("diff", conflict, components, errorResponses)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := errorResponseRef("diff", conflict, components, errorResponses)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"$ref": "#/components/responses/ConflictOrDiffStaleWorkspaceOrInstanceMismatch"}
+	if !reflect.DeepEqual(first, want) || !reflect.DeepEqual(second, want) || len(errorResponses) != 1 {
+		t.Fatalf("refs = %v %v, responses = %v; want both %v and one declaration", first, second, errorResponses, want)
+	}
+	// Another tag's code with the same name is another variant, and so another
+	// response.
+	if ref, err := errorResponseRef("workspace", conflict, components, errorResponses); err != nil ||
+		!reflect.DeepEqual(ref, map[string]any{"$ref": "#/components/responses/ConflictOrWorkspaceStaleWorkspaceOrInstanceMismatch"}) {
+		t.Fatalf("workspace ref = %v, %v", ref, err)
+	}
+	if len(errorResponses) != 2 {
+		t.Fatalf("responses = %v, want two declarations", errorResponses)
+	}
+}
+
+func TestErrorResponseWithRepeatedCodeListsItOnce(t *testing.T) {
+	components, errorResponses := map[string]any{}, map[string]any{}
+	repeated := httpapi.ErrorResponse{Status: http.StatusServiceUnavailable, Codes: []httpapi.ErrorCode{httpapi.ErrorUnavailable, httpapi.ErrorUnavailable}}
+	ref, err := errorResponseRef("annotations", repeated, components, errorResponses)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(ref, map[string]any{"$ref": "#/components/responses/Unavailable"}) {
+		t.Fatalf("ref = %v, want the Unavailable response", ref)
+	}
+	schema := errorResponses["Unavailable"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+	union := schema["properties"].(map[string]any)["error"].(map[string]any)
+	if want := []any{map[string]any{"$ref": "#/components/schemas/UnavailableError"}}; !reflect.DeepEqual(union["oneOf"], want) {
+		t.Fatalf("oneOf = %v, want %v", union["oneOf"], want)
+	}
+}
+
+func TestConflictingErrorResponseIsRejected(t *testing.T) {
+	components, errorResponses := map[string]any{}, map[string]any{}
+	if _, err := errorResponseRef("sessions", httpapi.ErrorResponse{Status: http.StatusConflict, Codes: []httpapi.ErrorCode{httpapi.ErrorConflict}}, components, errorResponses); err != nil {
+		t.Fatal(err)
+	}
+	_, err := errorResponseRef("sessions", httpapi.ErrorResponse{Status: http.StatusUnprocessableEntity, Codes: []httpapi.ErrorCode{httpapi.ErrorConflict}}, components, errorResponses)
+	if err == nil || err.Error() != "error response Conflict is declared with conflicting schemas" {
+		t.Fatalf("conflicting declaration error = %v", err)
+	}
+	if _, err := errorResponseRef("sessions", httpapi.ErrorResponse{Status: http.StatusConflict}, components, errorResponses); err == nil || err.Error() != "error response declares no codes" {
+		t.Fatalf("codeless declaration error = %v", err)
 	}
 }
 
@@ -219,13 +300,19 @@ func TestStreamOperationPublishesPayloadAndStreamExtension(t *testing.T) {
 			Tags        []string        `json:"tags"`
 			Stream      json.RawMessage `json:"x-kit-stream"`
 			Responses   map[string]struct {
+				Ref     string `json:"$ref"`
 				Content map[string]struct {
 					Schema map[string]any `json:"schema"`
 				} `json:"content"`
 			} `json:"responses"`
 		} `json:"paths"`
 		Components struct {
-			Schemas map[string]json.RawMessage `json:"schemas"`
+			Schemas   map[string]json.RawMessage `json:"schemas"`
+			Responses map[string]struct {
+				Content map[string]struct {
+					Schema map[string]any `json:"schema"`
+				} `json:"content"`
+			} `json:"responses"`
 		} `json:"components"`
 	}
 	if err := json.Unmarshal(encoded, &document); err != nil {
@@ -248,8 +335,12 @@ func TestStreamOperationPublishesPayloadAndStreamExtension(t *testing.T) {
 	statuses := make([]string, 0, len(stream.Responses))
 	for status, response := range stream.Responses {
 		statuses = append(statuses, status)
-		if status != "200" && response.Content["application/json"].Schema == nil {
-			t.Fatalf("%s is not a JSON error body", status)
+		if status == "200" {
+			continue
+		}
+		name, shared := strings.CutPrefix(response.Ref, "#/components/responses/")
+		if !shared || document.Components.Responses[name].Content["application/json"].Schema == nil {
+			t.Fatalf("%s = %q, want a shared JSON error response", status, response.Ref)
 		}
 	}
 	sort.Strings(statuses)

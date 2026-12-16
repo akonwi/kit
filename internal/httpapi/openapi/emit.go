@@ -3,9 +3,11 @@ package openapi
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 
 	protocol "github.com/akonwi/kit/api/contract"
@@ -73,8 +75,9 @@ func emit(descriptors []httpapi.Descriptor) ([]byte, error) {
 		components[name] = normalizeSchema(schema)
 	}
 	paths := map[string]any{}
+	errorResponses := map[string]any{}
 	for _, descriptor := range descriptors {
-		responses, err := operationResponses(descriptor, components)
+		responses, err := operationResponses(descriptor, components, errorResponses)
 		if err != nil {
 			return nil, err
 		}
@@ -115,6 +118,7 @@ func emit(descriptors []httpapi.Descriptor) ([]byte, error) {
 		"components": map[string]any{
 			"securitySchemes": map[string]any{"daemonBearer": map[string]any{"type": "http", "scheme": "bearer"}},
 			"schemas":         components,
+			"responses":       errorResponses,
 		},
 	}
 	encoded, err := json.MarshalIndent(document, "", "  ")
@@ -184,7 +188,10 @@ func parameterSchema(typ reflect.Type) map[string]any {
 	}
 }
 
-func operationResponses(descriptor httpapi.Descriptor, components map[string]any) (map[string]any, error) {
+// operationResponses describes an operation's responses. Its error responses
+// refer to shared entries of errorResponses, so operations that answer a status
+// with the same codes share one declaration.
+func operationResponses(descriptor httpapi.Descriptor, components, errorResponses map[string]any) (map[string]any, error) {
 	mediaTypes := append([]string(nil), descriptor.ResponseMediaTypes...)
 	if len(mediaTypes) == 0 {
 		mediaType := descriptor.ResponseMediaType
@@ -222,13 +229,58 @@ func operationResponses(descriptor httpapi.Descriptor, components map[string]any
 		responses[fmt.Sprint(empty.Status)] = response
 	}
 	for _, response := range descriptor.Errors {
-		schema, err := errorEnvelopeSchema(descriptor.Tag, response, components)
+		ref, err := errorResponseRef(descriptor.Tag, response, components, errorResponses)
 		if err != nil {
 			return nil, fmt.Errorf("operation %s status %d: %w", descriptor.ID, response.Status, err)
 		}
-		responses[fmt.Sprint(response.Status)] = map[string]any{"description": http.StatusText(response.Status), "content": jsonContent(schema)}
+		responses[fmt.Sprint(response.Status)] = ref
 	}
 	return responses, nil
+}
+
+// errorResponseRef declares an error status's response once in
+// errorResponses, named for the variants it carries, and returns a reference
+// to it.
+func errorResponseRef(tag string, response httpapi.ErrorResponse, components, errorResponses map[string]any) (map[string]any, error) {
+	if len(response.Codes) == 0 {
+		return nil, errors.New("error response declares no codes")
+	}
+	schema, err := errorEnvelopeSchema(tag, response, components)
+	if err != nil {
+		return nil, err
+	}
+	declared := map[string]any{"description": http.StatusText(response.Status), "content": jsonContent(schema)}
+	name := errorResponseName(tag, response)
+	if existing, ok := errorResponses[name]; ok {
+		if !reflect.DeepEqual(existing, declared) {
+			return nil, fmt.Errorf("error response %s is declared with conflicting schemas", name)
+		}
+	} else {
+		errorResponses[name] = declared
+	}
+	return map[string]any{"$ref": "#/components/responses/" + name}, nil
+}
+
+// errorResponseName joins the names of a response's error variants, in the
+// order it declares them, without their Error suffix.
+func errorResponseName(tag string, response httpapi.ErrorResponse) string {
+	names := make([]string, 0, len(response.Codes))
+	for _, code := range uniqueCodes(response.Codes) {
+		_, hasDetails := response.Details[code]
+		names = append(names, strings.TrimSuffix(errorVariantName(tag, code, hasDetails), "Error"))
+	}
+	return strings.Join(names, "Or")
+}
+
+// uniqueCodes returns codes without repeats, in their first order.
+func uniqueCodes(codes []httpapi.ErrorCode) []httpapi.ErrorCode {
+	unique := make([]httpapi.ErrorCode, 0, len(codes))
+	for _, code := range codes {
+		if !slices.Contains(unique, code) {
+			unique = append(unique, code)
+		}
+	}
+	return unique
 }
 
 // responseHeaders projects declared headers onto OpenAPI header objects, or
@@ -264,9 +316,10 @@ func mediaContent(mediaType string, schema any) map[string]any {
 // errorEnvelopeSchema publishes every error status as a union of shared,
 // per-code variant schemas discriminated by code (ADR 0034).
 func errorEnvelopeSchema(tag string, response httpapi.ErrorResponse, components map[string]any) (map[string]any, error) {
-	variants := make([]any, 0, len(response.Codes))
-	mapping := make(map[string]any, len(response.Codes))
-	for _, code := range response.Codes {
+	codes := uniqueCodes(response.Codes)
+	variants := make([]any, 0, len(codes))
+	mapping := make(map[string]any, len(codes))
+	for _, code := range codes {
 		details, hasDetails := response.Details[code]
 		if hasDetails {
 			if _, err := addTypeSchema(components, details); err != nil {
