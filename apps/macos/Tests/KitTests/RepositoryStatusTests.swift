@@ -70,8 +70,7 @@ private actor RepositoryClient: SessionVCSClient {
         await client.change(.init(pullRequest: nil, root: "/tmp/repo", head: .init(kind: .value1, name: nil, oid: "abcdef0123456789"), dirty: true))
         update.messages[0].tools = [.init(id: "edit", name: "edit", summary: "file", output: "done", failed: false, status: "Completed")]
         await client.emit(update)
-        try await settle()
-        #expect(WorkspaceLocation.repositoryLabel(replica.snapshot) == "detached abcdef01*")
+        try await eventually { WorkspaceLocation.repositoryLabel(replica.snapshot) == "detached abcdef01*" }
         let count = await client.calls
         update.messages[0].text = "Streaming prose does not invalidate Git state"
         await client.emit(update)
@@ -80,15 +79,18 @@ private actor RepositoryClient: SessionVCSClient {
         await client.change(nil)
         update.watchGeneration = "resynchronized"
         await client.emit(update)
+        try await eventually { replica.snapshot?.gitHead == nil }
+        // Settling gives an unwanted resubscription time to show.
         try await settle()
-        #expect(replica.snapshot?.gitHead == nil)
         #expect(await client.calls == count)
         replica.attach()
+        try await eventually { replica.connectionState == .connected }
         try await settle()
         #expect(replica.snapshot?.gitHead == nil)
         #expect(replica.connectionState == .connected)
         await client.change(nil, fail: true)
         replica.attach()
+        try await eventually { replica.connectionState == .connected }
         try await settle()
         #expect(replica.snapshot?.gitDirty == nil)
         #expect(replica.connectionState == .connected)
