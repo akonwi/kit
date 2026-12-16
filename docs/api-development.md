@@ -122,6 +122,12 @@ Commit `api/kit-session.openapi.json` with the source changes. Review its diff,
 not merely the generator result. CI compares it with the released contract and
 requires a protocol bump for breaking changes.
 
+The document declares each error response once under `components/responses`,
+named for the error variants it carries, such as `ConflictOrInstanceMismatch`.
+Operations that answer a status with the same codes refer to the same entry.
+Inlining an envelope in every operation multiplies the generated Swift client,
+which every Apple build compiles.
+
 Check compatibility locally with the oasdiff version CI installs:
 
 ```sh
