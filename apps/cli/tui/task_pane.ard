@@ -66,6 +66,8 @@ struct Pane {
   // Advances when reading stops or the task changes, so reads begun
   // before then are dropped.
   epoch: Int,
+  // The log's height in rows when it was last laid out, or 0 before then.
+  viewport: Int,
 }
 
 fn view(props: Props) cui::View {
@@ -86,6 +88,7 @@ private fn new(props: &mut Props) &mut Pane {
     failure: "",
     reading: Maybe::new<cancellation::Cancellation>(),
     epoch: 0,
+    viewport: 0,
   }
 }
 
@@ -376,7 +379,7 @@ impl Pane {
     )
   }
 
-  private fn log_view() cui::View {
+  private fn mut log_view() cui::View {
     let colors = self.props.themes.current()
     let rows = &mut List::new<LogLine>()
     if self.clipped {
@@ -451,7 +454,16 @@ impl Pane {
       overscan: 20,
       row_height: 1,
       key: "log",
-      sticky_scroll: cui::ScrollEdge::end,
+      // A log that fits starts at the top; one that doesn't follows its end
+      // until scrolled away from. Following the end would hold a short log
+      // to the bottom.
+      sticky_scroll: match self.viewport > 0 and rows.size() > self.viewport {
+        true => Maybe::new(cui::ScrollEdge::end),
+        false => Maybe::new<cui::ScrollEdge>(),
+      },
+      on_update: fn(update: cui::VirtualListUpdate, context: cui::Context) {
+        self.viewport = update.state.viewport_height
+      },
       styles: ui::style(
         flex_grow: 1.0,
         flex_basis: ui::cells(0),

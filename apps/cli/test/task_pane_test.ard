@@ -85,6 +85,55 @@ fn shows(terminal: headless::TestApp, text: Str) Bool {
   strings::Contains(terminal.frame().text(), text)
 }
 
+// The frame's rows, without trailing spaces or the log's scrollbar.
+fn rows(terminal: headless::TestApp) [Str] {
+  let trimmed = &mut List::new<Str>()
+  for row in strings::Split(terminal.frame().text(), "\n") {
+    trimmed.push(strings::TrimRight(row, " │┃"))
+  }
+  trimmed.*
+}
+
+// The rows of the log, which is under the header and its divider.
+fn log_rows(terminal: headless::TestApp) [Str] {
+  let log = &mut List::new<Str>()
+  for row, index in rows(terminal) {
+    if index >= 2 {
+      log.push(row)
+    }
+  }
+  log.*
+}
+
+// Checks the rows of the log.
+fn expect_log(terminal: headless::TestApp, expected: [Str]) Void!Str {
+  let actual = rows(terminal)
+  let shown = strings::Join(actual, "|\n")
+  try testing::assert(actual.size() == expected.size() + 2, "row count {actual.size()}:\n{shown}|")
+  for want, index in expected {
+    let got = actual.at(index + 2).or("")
+    try testing::assert(got == want, "log row {index}: got {got}|, want {want}|\n{shown}|")
+  }
+  testing::pass()
+}
+
+// "line N" for each N from first to last, a line each.
+fn numbered(first: Int, last: Int) Str {
+  mut text = ""
+  mut n = first
+  while n <= last {
+    text = "{text}line {n}\n"
+    n =+ 1
+  }
+  text
+}
+
+// Whether a log read in a test may return more, and whether one has.
+struct Gate {
+  open: Bool,
+  served: Bool,
+}
+
 test fn a_log_is_followed_until_its_task_settles_and_it_is_read_to_the_end() Void!Str {
   let reads = &mut Reads{offsets: []}
   let shown = show(reads, fn(offset: Int64) protocol::BackgroundTaskLog!Error {
@@ -141,4 +190,87 @@ test fn a_failed_read_is_shown_and_reading_stops() Void!Str {
   time::Sleep(time::Millisecond * 700)
   let offsets = strings::Join(&mut reads.offsets, ",")
   testing::assert(offsets == "task_1@0", "reads: {offsets}")
+}
+
+test fn a_short_log_starts_under_the_header() Void!Str {
+  let reads = &mut Reads{offsets: []}
+  let shown = show(reads, fn(offset: Int64) protocol::BackgroundTaskLog!Error {
+    Result::ok(chunk("one\ntwo\n", 0, 8, true))
+  })
+  defer shown.renderer.destroy()
+  wait_for(shown.terminal, "two")
+  expect_log(shown.terminal, [" one", " two", "", "", "", ""])
+}
+
+test fn a_log_that_grows_past_the_tab_follows_its_end() Void!Str {
+  let reads = &mut Reads{offsets: []}
+  let gate = &mut Gate{open: false, served: false}
+  let early = numbered(1, 2)
+  let later = numbered(3, 20)
+  let shown = show(reads, fn(offset: Int64) protocol::BackgroundTaskLog!Error {
+    match offset == Int64::from(0) {
+      true => Result::ok(chunk(early, 0, early.size(), false)),
+      false => {
+        match gate.open {
+          true => Result::ok(chunk(later, early.size(), early.size() + later.size(), true)),
+          false => Result::ok(chunk("", early.size(), early.size(), false)),
+        }
+      },
+    }
+  })
+  defer shown.renderer.destroy()
+  wait_for(shown.terminal, "line 2")
+  try expect_log(shown.terminal, [" line 1", " line 2", "", "", "", ""])
+  gate.open = true
+  wait_for(shown.terminal, "line 20")
+  expect_log(
+    shown.terminal,
+    [" line 15", " line 16", " line 17", " line 18", " line 19", " line 20"],
+  )
+}
+
+test fn a_log_scrolled_back_stays_where_it_is_read_as_it_grows() Void!Str {
+  let reads = &mut Reads{offsets: []}
+  let gate = &mut Gate{open: false, served: false}
+  let early = numbered(1, 20)
+  let later = numbered(21, 30)
+  let shown = show(reads, fn(offset: Int64) protocol::BackgroundTaskLog!Error {
+    match offset == Int64::from(0) {
+      true => Result::ok(chunk(early, 0, early.size(), false)),
+      false => {
+        match gate.open {
+          true => {
+            gate.served = true
+            Result::ok(chunk(later, early.size(), early.size() + later.size(), true))
+          },
+          false => Result::ok(chunk("", early.size(), early.size(), false)),
+        }
+      },
+    }
+  })
+  defer shown.renderer.destroy()
+  wait_for(shown.terminal, "line 20")
+  try expect_log(shown.terminal, [" line 15", " line 16", " line 17", " line 18", " line 19", " line 20"])
+  shown.terminal.scroll(10, 4, -1)
+  shown.terminal.flush()
+  let scrolled = log_rows(shown.terminal)
+  try testing::assert(
+    scrolled.at(5).or("") != " line 20",
+    "the wheel scrolls back:\n{strings::Join(scrolled, "|\n")}|",
+  )
+  gate.open = true
+  mut attempts = 0
+  while attempts < 600 and not gate.served {
+    time::Sleep(time::Millisecond * 5)
+    attempts =+ 1
+  }
+  try testing::assert(gate.served, "the rest of the log was read")
+  // Flushes for a while, so the rest is applied.
+  attempts = 0
+  while attempts < 20 {
+    shown.terminal.flush()
+    time::Sleep(time::Millisecond * 5)
+    attempts =+ 1
+  }
+  expect_log(shown.terminal, scrolled)
 }

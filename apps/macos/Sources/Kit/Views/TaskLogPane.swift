@@ -85,6 +85,7 @@ struct TaskLogPane: View {
             }
             .textSelection(.enabled)
             .padding(12)
+            .fillingScrollViewHeight()
         }
         .defaultScrollAnchor(.bottomLeading)
         .defaultScrollAnchor(.bottomLeading, for: .sizeChanges)
@@ -93,5 +94,17 @@ struct TaskLogPane: View {
 
     private func note(_ text: String) -> some View {
         Text(text).font(.kit(size: 12)).foregroundStyle(theme.muted)
+    }
+}
+
+private extension View {
+    /// Lays the view out from the top and at least as tall as the scroll
+    /// view it's in, so content shorter than the scroll view starts at its
+    /// top even where the scroll view is anchored to its end.
+    func fillingScrollViewHeight() -> some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear.frame(width: 0).containerRelativeFrame(.vertical)
+            self
+        }
     }
 }
