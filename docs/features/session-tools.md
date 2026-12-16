@@ -1,7 +1,9 @@
 # Session tools
 
 Persistent top-level sessions can discover and message peers through
-`peer_session` and create new peers through `create_session`.
+`peer_session` and create new peers through `create_session`. Every
+top-level session can reload its own configuration with `reload_session`; see
+[Reloading a session](session-reload.md).
 
 ## Messaging a session
 

@@ -31,7 +31,7 @@ Changing cwd is filesystem navigation. It does not rebuild the droid, replace th
 - project skills under `.agents/skills/`; or
 - project prompt commands under `.agents/prompts/`.
 
-Run **reload** from the command palette after moving when those agent-configuration snapshots should be refreshed from the new cwd. Moving away from a working directory that no longer exists is the exception: it reloads them automatically (see below). Reload may run during an active turn: a provider request already in flight keeps its captured configuration, and the next provider request uses the refreshed prompt and tools. `change_cwd` remains safe as an in-run sequential tool because it changes only the synchronized filesystem scope.
+Run **reload** from the command palette, or have the model call `reload_session`, after moving when those agent-configuration snapshots should be refreshed from the new cwd ([Reloading a session](./session-reload.md)). Moving away from a working directory that no longer exists is the exception: it reloads them automatically (see below). Reload may run during an active turn: a provider request already in flight keeps its captured configuration, and the next provider request uses the refreshed prompt and tools. `change_cwd` remains safe as an in-run sequential tool because it changes only the synchronized filesystem scope.
 
 ## When the working directory is missing
 

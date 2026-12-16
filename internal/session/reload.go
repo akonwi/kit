@@ -71,10 +71,15 @@ func (m *Manager) reloadTransitioning(ctx context.Context, sessionID string, loa
 		return ReloadResult{}, fmt.Errorf("%w: session cwd changed during reload", ErrReloadBusy)
 	}
 
-	loaded.mu.Lock()
+	if err := lockRuntimeContext(ctx, loaded); err != nil {
+		return ReloadResult{}, err
+	}
 	defer loaded.mu.Unlock()
 	loaded.workspace.mutationMu.Lock()
 	defer loaded.workspace.mutationMu.Unlock()
+	if m.isClosed() {
+		return ReloadResult{}, ErrClosed
+	}
 	if m.sessionDeleting(sessionID) {
 		return ReloadResult{}, ErrDeleteBusy
 	}
@@ -108,6 +113,31 @@ func (m *Manager) reloadTransitioning(ctx context.Context, sessionID string, loa
 		Diagnostics:   append([]systemprompt.Diagnostic(nil), loaded.bundle.Prompt.Diagnostics...),
 		EventStreamID: loaded.events.identity(),
 	}, nil
+}
+
+// lockRuntimeContext acquires loaded.mu unless ctx ends first. A reload can
+// run inside one of the session's own turns, from reload_session or
+// change_cwd. Shutdown holds loaded.mu while it waits for that turn to stop,
+// and stops it by cancelling the turn's context, so the reload must give up
+// its wait when that context ends rather than block on the mutex. It doesn't
+// return holding the lock once ctx has ended.
+func lockRuntimeContext(ctx context.Context, loaded *runtime) error {
+	delay := time.Millisecond
+	for !loaded.mu.TryLock() {
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+		delay = min(delay*2, 25*time.Millisecond)
+	}
+	if err := ctx.Err(); err != nil {
+		loaded.mu.Unlock()
+		return err
+	}
+	return nil
 }
 
 func boundedReloadWarning(message string) string {

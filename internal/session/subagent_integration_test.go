@@ -155,6 +155,11 @@ func TestConcurrentSubagentVerticalSlice(t *testing.T) {
 	if !providers.parentHadSubagentTool || providers.childHadSubagentTool || !providers.parentSawMailbox || !providers.parentSawModelFallback || !providers.childSawSteering || providers.parentSawOpaqueID {
 		t.Fatalf("tool isolation/mailbox/fallback/steering/opaque IDs = parent tool:%v child tool:%v mailbox:%v fallback:%v steering:%v opaque IDs:%v", providers.parentHadSubagentTool, providers.childHadSubagentTool, providers.parentSawMailbox, providers.parentSawModelFallback, providers.childSawSteering, providers.parentSawOpaqueID)
 	}
+	// reload_session reloads only the calling session's own runtime, so a
+	// child, which has no reload, never receives it to reload its parent.
+	if !providers.parentHadReloadTool || providers.childHadReloadTool {
+		t.Fatalf("reload_session offered to parent:%v child:%v", providers.parentHadReloadTool, providers.childHadReloadTool)
+	}
 	conversation, err := supervisor.Conversation(t.Context(), conversations[0].ID)
 	if err != nil {
 		t.Fatal(err)
@@ -190,6 +195,8 @@ type subagentIntegrationProviders struct {
 	releaseChild           chan struct{}
 	parentHadSubagentTool  bool
 	childHadSubagentTool   bool
+	parentHadReloadTool    bool
+	childHadReloadTool     bool
 	parentSawMailbox       bool
 	parentSawModelFallback bool
 	parentSawOpaqueID      bool
@@ -212,15 +219,19 @@ func (*subagentIntegrationProviders) ValidateReplay(context.Context, droids.Mode
 }
 func (p *subagentIntegrationProviders) Stream(ctx context.Context, _ droids.Model, request droids.Request) droids.Stream {
 	child := strings.Contains(request.SystemPrompt, "You are the scout subagent.")
-	hasSubagentTool := false
+	hasSubagentTool, hasReloadTool := false, false
 	for _, tool := range request.Tools {
 		if tool.Name == "subagent" {
 			hasSubagentTool = true
+		}
+		if tool.Name == session.ReloadSessionToolName {
+			hasReloadTool = true
 		}
 	}
 	if child {
 		p.mu.Lock()
 		p.childHadSubagentTool = hasSubagentTool
+		p.childHadReloadTool = hasReloadTool
 		for _, message := range request.Messages {
 			if user, ok := message.(droids.UserMessage); ok {
 				for _, content := range user.Content {
@@ -249,6 +260,7 @@ func (p *subagentIntegrationProviders) Stream(ctx context.Context, _ droids.Mode
 	p.parentCalls++
 	call := p.parentCalls
 	p.parentHadSubagentTool = p.parentHadSubagentTool || hasSubagentTool
+	p.parentHadReloadTool = p.parentHadReloadTool || hasReloadTool
 	for _, message := range request.Messages {
 		if contextMessage, ok := message.(droids.ContextMessage); ok && contextMessage.Kind == "subagent_result" {
 			p.parentSawMailbox = true

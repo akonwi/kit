@@ -29,7 +29,7 @@ Set `readClaudeConfigs` to `false` in the server's `$KIT_HOME/settings.json`, or
 
 The setting defaults to `true`. A non-boolean value produces a settings warning and keeps the default. A change applies when a session runtime next discovers prompt commands, when it loads or reloads. Kit never reads `CLAUDE.md`, whatever the setting.
 
-Discovery belongs to the session runtime on the server. Remote clients receive only bounded command metadata and do not read server-side files themselves. Add, change, or remove files and run **reload** to replace the command snapshot atomically; reload remains available during an active turn. Changing the session cwd retargets relative filesystem tools but does not implicitly replace project prompt commands; reload after moving when commands from the destination should apply.
+Discovery belongs to the session runtime on the server. Remote clients receive only bounded command metadata and do not read server-side files themselves. Add, change, or remove files and run **reload**, or have the model call `reload_session`, to replace the command snapshot atomically ([Reloading a session](./session-reload.md)); reload remains available during an active turn. Changing the session cwd retargets relative filesystem tools but does not implicitly replace project prompt commands; reload after moving when commands from the destination should apply.
 
 ## Template format
 

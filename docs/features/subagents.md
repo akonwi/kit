@@ -35,8 +35,8 @@ Inspect only. Cite exact file paths.
 
 Malformed and duplicate definitions produce non-fatal diagnostics. Native
 clients show each newly encountered diagnostic as a persistent warning toast;
-the roster also retains the current warning count. Reload the session context
-to apply changed definitions to an already loaded parent.
+the roster also retains the current warning count. [Reload](session-reload.md)
+the parent session to apply changed definitions to it.
 
 Once a durable child conversation exists, its effective model and thinking level
 can be changed independently of its definition and parent. Thinking changes may

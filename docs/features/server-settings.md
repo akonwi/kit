@@ -15,10 +15,11 @@ server's settings, not its own.
 
 The server reads its settings each time it uses one, so a change needs no
 restart. The default model applies to the next new session,
-and prompt cache retention to the next request. Model overrides and the
-compaction model apply to newly opened session runtimes or after `/reload`,
-and `readClaudeConfigs` when a runtime next loads or reloads. Editing the file
-by hand works the same way.
+and prompt cache retention to the next request. Model overrides apply to
+newly opened session runtimes or after a [reload](session-reload.md), and
+`readClaudeConfigs` when a runtime next loads or reloads. The compaction model
+applies when a session runtime next opens, such as after a server restart or a
+model change. Editing the file by hand works the same way.
 
 Client preferences in the same file, such as `theme`, `diffWrapLines`,
 `diffLayout` (`unified` or `split`), and `workspacePanes` (`rex` or `tabs`;

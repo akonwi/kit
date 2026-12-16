@@ -40,7 +40,9 @@ type scratchpadToolDetails struct {
 func (m *Manager) boundSessionTools(record SessionRecord, scope *workspaceScope) []droids.AnyTool {
 	// open_url is a primary-agent tool: its request is observed by clients
 	// attached to this session, which subagent conversations do not reach.
-	tools := append([]droids.AnyTool{m.changeCWDTool(record.ID, scope), openurl.New()}, memoryTools()...)
+	// reload_session reloads only this session's runtime; subagent runtimes
+	// have no reload of their own and never reload their parent.
+	tools := append([]droids.AnyTool{m.changeCWDTool(record.ID, scope), m.reloadSessionTool(record.ID), openurl.New()}, memoryTools()...)
 	if record.Persistent && m.scratchpads != nil {
 		tools = append(tools, m.scratchpadTools(record.ID)...)
 	}

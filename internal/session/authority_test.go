@@ -1067,7 +1067,7 @@ func TestManagerIncludesCurrentSkillCatalogAndActivationTool(t *testing.T) {
 	for _, tool := range request.Tools {
 		toolNames = append(toolNames, tool.Name)
 	}
-	wantTools := []string{"bash", "read", "write", "edit", "ls", "grep", "find", skills.ActivateToolName, session.ConfirmInteractionToolName, session.InputInteractionToolName, session.SelectInteractionToolName, session.GuidedInteractionToolName, session.ChangeCWDToolName, openurl.ToolName, session.SearchMemoryToolName, session.ReadMemoryToolName}
+	wantTools := []string{"bash", "read", "write", "edit", "ls", "grep", "find", skills.ActivateToolName, session.ConfirmInteractionToolName, session.InputInteractionToolName, session.SelectInteractionToolName, session.GuidedInteractionToolName, session.ChangeCWDToolName, session.ReloadSessionToolName, openurl.ToolName, session.SearchMemoryToolName, session.ReadMemoryToolName}
 	if !reflect.DeepEqual(toolNames, wantTools) {
 		t.Fatalf("provider tools = %#v, want %#v", toolNames, wantTools)
 	}

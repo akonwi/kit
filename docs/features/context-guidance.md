@@ -28,7 +28,7 @@ Unreadable, non-regular, invalid UTF-8, oversized, and over-budget candidates pr
 
 Kit reads context when an authoritative session runtime is first loaded, including after daemon restart. Attaching another client to an already loaded runtime does not reread files, and Kit does not watch context files.
 
-To apply edits to a loaded session, open the command palette with `Ctrl+P` or `/` from an empty composer and run **reload**. Reload remains available while a turn or direct bash command is active.
+To apply edits to a loaded session, open the command palette with `Ctrl+P` or `/` from an empty composer and run **reload**. The model can do the same by calling `reload_session` after it edits this guidance. Reload remains available while a turn or direct bash command is active. [Reloading a session](./session-reload.md) describes everything a reload applies and keeps.
 
 Reload atomically refreshes the system prompt, tool contributions, skills, and prompt commands while preserving conversation history, pending boundaries, and the current event stream. A provider request already in flight keeps the configuration it captured; the next provider request uses the refreshed configuration, whether it belongs to the current turn or the next one. If reload cannot build or validate the replacement configuration, the prior runtime remains active.
 
