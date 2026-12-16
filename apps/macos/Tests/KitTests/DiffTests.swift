@@ -59,6 +59,18 @@ actor DiffTestClient: DiffClient, AnnotationClient {
     /// Observations wait while held, so a switch can be watched mid-way.
     var holdObserve = false
     func setHoldObserve(_ hold: Bool) { holdObserve = hold }
+    /// Waits while `held` is true, and fails a test that never releases it
+    /// rather than hanging the suite.
+    private func wait(while held: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + eventuallyLimit
+        while held() {
+            guard ContinuousClock.now < deadline else {
+                Issue.record("A held request was still held after \(eventuallyLimit)")
+                throw ClientError.http(504)
+            }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
     func sessions() async throws -> [SessionExcerpt] { [] }
     func snapshot(_ id: String) async throws -> SessionExcerpt { throw ClientError.missingSession }
     func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {}
@@ -77,7 +89,7 @@ actor DiffTestClient: DiffClient, AnnotationClient {
     }
     func observeDiff(_ session: String, input: WireObserveDiffInput) async throws -> WireWorkingTreePage {
         observations.append(input)
-        while holdObserve { try await Task.sleep(for: .milliseconds(5)) }
+        try await wait { holdObserve }
         let page = try page()
         if tallFiles {
             return .init(observation: page.observation, files: try (0..<20).map { try self.page(path: "Sources/File\($0).swift").file }, nextCursor: nil)
@@ -87,7 +99,7 @@ actor DiffTestClient: DiffClient, AnnotationClient {
     func readDiff(_ session: String, input: WireReadFileDiffInput) async throws -> WireFileDiffPage {
         reads.append(input)
         if slow { try await Task.sleep(for: .milliseconds(150)) }
-        while heldPath == input.path { try await Task.sleep(for: .milliseconds(5)) }
+        try await wait { heldPath == input.path }
         let page = try page(path: input.path)
         return .init(observation: page.observation, file: page.file, computation: page.computation,
             hunks: page.hunks, nextCursor: repeatCursor ? "repeated" : nil)
@@ -292,7 +304,8 @@ struct DiffTests {
     }
 
     @MainActor @Test func switchingBackToTheWorkingTreeShowsItAtOnce() async throws {
-        let client = DiffTestClient(), model = DiffState()
+        let client = DiffTestClient(), model = DiffState(), clock = TestClock()
+        model.now = { clock.instant }
         await client.setCatalog(Self.workingTreeFirst)
         await model.refresh(client: client, session: "session_test")
         let tree = try #require(model.target)
@@ -374,7 +387,8 @@ struct DiffTests {
     }
 
     @MainActor @Test func aFileStillLoadingWhenSwitchingAwayLoadsAgainOnReturn() async throws {
-        let client = DiffTestClient(), model = DiffState()
+        let client = DiffTestClient(), model = DiffState(), clock = TestClock()
+        model.now = { clock.instant }
         await client.setMultipleFiles()
         await client.setCatalog(Self.workingTreeFirst)
         await model.refresh(client: client, session: "session_test")
@@ -389,6 +403,7 @@ struct DiffTests {
         await loading.value
         #expect(model.warm?.fileStates["greeting.swift"] == nil)
         await model.select(tree, client: client, session: "session_test")
+        #expect(await client.observations.map(\.expectedTargetId) == ["wt", "br_main"])
         #expect(model.target?.targetId == "wt")
         await model.loadFile(greeting, client: client, session: "session_test")
         #expect(await client.reads.filter { $0.path == "greeting.swift" }.count == 2)
