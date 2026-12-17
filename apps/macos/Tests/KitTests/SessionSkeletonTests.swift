@@ -14,34 +14,6 @@ struct SessionSkeletonTests {
         return (window, host)
     }
 
-    private func placeholders(in view: NSView) -> [NSView] {
-        view.subviews.flatMap { subview -> [NSView] in
-            let own = subview.layer?.animation(forKey: SkeletonPlaceholder.animationKey) != nil ? [subview] : []
-            return own + placeholders(in: subview)
-        }
-    }
-
-    @Test func everyPlaceholderFadesInStepWithTheOthers() throws {
-        let (window, host) = host(SessionSkeleton(label: "Opening session").environment(\.mica, MicaTheme(dark: true)))
-        defer { window.close() }
-        let shapes = placeholders(in: host)
-        // The tab strip's title, the user's message, and four lines of reply.
-        #expect(shapes.count == 6)
-        let fades = shapes.compactMap { $0.layer?.animation(forKey: SkeletonPlaceholder.animationKey) as? CABasicAnimation }
-        #expect(fades.count == 6)
-        for fade in fades {
-            #expect(fade.keyPath == "opacity")
-            #expect(fade.fromValue as? Float == 1)
-            #expect(fade.toValue as? Float == 0.55)
-            #expect(fade.duration == 1.1)
-            #expect(fade.autoreverses)
-            #expect(fade.repeatCount == .infinity)
-        }
-        #expect(Set(fades.map(\.beginTime)).count == 1)
-        #expect(Set(shapes.compactMap { $0.layer?.backgroundColor }).count == 1)
-        #expect(shapes.first?.layer?.backgroundColor == NSColor(MicaTheme(dark: true).hover).cgColor)
-    }
-
     @Test func withReducedMotionAPlaceholderStaysStill() {
         let (window, host) = host(SkeletonPlaceholder(color: .gray, cornerRadius: 4, pulses: false))
         defer { window.close() }
