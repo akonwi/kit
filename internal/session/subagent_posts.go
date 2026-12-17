@@ -29,7 +29,7 @@ func (m *Manager) PostToSubagentParent(ctx context.Context, child subagent.Conve
 	if err != nil {
 		return subagent.PostResult{}, err
 	}
-	started, err := m.startPeerMessageTurn(ctx, loaded, owner, boundary)
+	started, err := m.startReactionTurn(ctx, loaded, owner, boundary, nil)
 	if err != nil {
 		return subagent.PostResult{}, err
 	}

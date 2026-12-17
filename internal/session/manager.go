@@ -377,6 +377,13 @@ type runtime struct {
 	// written under mu and read without it, so hooks that run while other
 	// operations try for mu don't contend for it.
 	peerMessagesPending atomic.Bool
+	// published is set, under Manager.mu, once the runtime serves its
+	// session.
+	published atomic.Bool
+	// pullRequestReaction is the latest actionable pull-request boundary,
+	// written under mu, that a wake worker starts a turn for while it is
+	// pending and still holds. It isn't kept across a restart.
+	pullRequestReaction *pendingPullRequestReaction
 	// taskOutcomesPending reports that the session may have settled
 	// background tasks whose outcomes its droid doesn't hold yet. It is set
 	// when a task settles or the runtime loads with such tasks, and a wake
@@ -2637,6 +2644,7 @@ func (m *Manager) runtime(ctx context.Context, sessionID string) (*runtime, erro
 		}
 	} else if err == nil {
 		m.runtimes[sessionID] = loaded
+		loaded.published.Store(true)
 		if pending.pluginName != nil && loaded.plugins != nil {
 			loaded.plugins.Rename(*pending.pluginName)
 		}
@@ -2873,7 +2881,21 @@ func (m *Manager) newDroid(ctx context.Context, record SessionRecord) (*runtime,
 			})
 		}
 		if host, ok := loaded.plugins.(PullRequestStatusHost); ok {
-			if err := startPullRequestInformer(record.ID, loaded, host); err != nil {
+			// An unpublished runtime may be closed under m.mu, which waits for
+			// this informer, so only a published one reacts at once. Loading
+			// wakes the session for a reaction recorded before that.
+			sessionID := record.ID
+			react := &pullRequestReactor{
+				start: func(ctx context.Context, boundary droids.BoundaryMessage, admit func() bool) bool {
+					return loaded.published.Load() && m.reactToPullRequestStatus(ctx, loaded, sessionID, boundary, admit)
+				},
+				wake: func() {
+					if loaded.published.Load() {
+						m.wakePeerMessages(sessionID)
+					}
+				},
+			}
+			if err := startPullRequestInformer(sessionID, loaded, host, react); err != nil {
 				_ = loaded.close(context.Background())
 				return nil, fmt.Errorf("subscribe to pull request status: %w", err)
 			}

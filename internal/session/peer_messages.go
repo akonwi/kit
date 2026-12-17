@@ -77,7 +77,7 @@ func (m *Manager) SendPeerMessage(ctx context.Context, sender string, call droid
 	if err != nil {
 		return peer.Message{}, fmt.Errorf("%w: %v", peer.ErrInvalid, err)
 	}
-	started, err := m.startPeerMessageTurn(ctx, loaded, recipient, boundary)
+	started, err := m.startReactionTurn(ctx, loaded, recipient, boundary, nil)
 	if err != nil {
 		return peer.Message{}, err
 	}
@@ -90,6 +90,19 @@ func (m *Manager) SendPeerMessage(ctx context.Context, sender string, call droid
 	}
 	message.Delivery = peer.DeliveryPending
 	return message, nil
+}
+
+// reactToPullRequestStatus starts a turn for an actionable pull-request
+// status boundary the way SendPeerMessage does for a message. It reports
+// false, having recorded nothing, when it can't, and the informer then
+// informs the boundary like any other.
+func (m *Manager) reactToPullRequestStatus(ctx context.Context, loaded *runtime, sessionID string, boundary droids.BoundaryMessage, admit func() bool) bool {
+	if err := m.beginAdmission(); err != nil {
+		return false
+	}
+	defer m.endAdmission()
+	started, err := m.startReactionTurn(ctx, loaded, sessionID, boundary, admit)
+	return err == nil && started
 }
 
 func validatePeerMessage(sender, recipient, text, inReplyTo string) error {
@@ -140,10 +153,10 @@ func peerMessageBoundary(id string, sender SessionRecord, text, inReplyTo string
 	}, nil
 }
 
-// startPeerMessageTurn records boundary and starts the turn that reads it in
-// one droids operation, when loaded can start a turn now. It reports false,
-// having recorded nothing, when it can't.
-func (m *Manager) startPeerMessageTurn(ctx context.Context, loaded *runtime, sessionID string, boundary droids.BoundaryMessage) (bool, error) {
+// startReactionTurn records boundary and starts the turn that reads it in
+// one droids operation, when loaded can start a turn now and admit, if not
+// nil, still holds. It reports false, having recorded nothing, when it can't.
+func (m *Manager) startReactionTurn(ctx context.Context, loaded *runtime, sessionID string, boundary droids.BoundaryMessage, admit func() bool) (bool, error) {
 	if !loaded.transitionMu.TryRLock() {
 		return false, nil
 	}
@@ -160,7 +173,7 @@ func (m *Manager) startPeerMessageTurn(ctx context.Context, loaded *runtime, ses
 		release()
 		return false, peer.ErrDeleting
 	}
-	if loaded.activeRun != "" || loaded.followUps.Count > 0 {
+	if loaded.activeRun != "" || loaded.followUps.Count > 0 || admit != nil && !admit() {
 		release()
 		return false, nil
 	}
@@ -268,7 +281,7 @@ func (m *Manager) wakePeerMessagesIfPending(loaded *runtime, sessionID string) {
 // peer messages left pending across a restart, and wakes it if so.
 func (m *Manager) notePendingPeerMessages(loaded *runtime, sessionID string) {
 	loaded.mu.Lock()
-	id, err := pendingPeerMessage(context.Background(), loaded.droid)
+	id, err := pendingPeerMessage(context.Background(), loaded.droid, loaded.pullRequestReaction)
 	if err == nil && id != "" {
 		loaded.peerMessagesPending.Store(true)
 	}
@@ -333,7 +346,7 @@ func (m *Manager) reactToPeerMessages(ctx context.Context, sessionID string) boo
 	var pending string
 	var err error
 	if !busy {
-		pending, err = pendingPeerMessage(ctx, loaded.droid)
+		pending, err = pendingPeerMessage(ctx, loaded.droid, loaded.pullRequestReaction)
 		if err == nil && pending == "" {
 			loaded.peerMessagesPending.Store(false)
 		}
@@ -377,6 +390,11 @@ func (m *Manager) reactToPeerMessages(ctx context.Context, sessionID string) boo
 		release()
 		return true
 	}
+	// A pull-request transition is revalidated at admission.
+	if reaction := loaded.pullRequestReaction; reaction != nil && reaction.id == pending && !reaction.admit() {
+		release()
+		return false
+	}
 	subscription, err := loaded.droid.Subscribe(context.Background(), droids.SubscribeOptions{
 		After: loaded.eventCursor, IncludeTransient: true, Buffer: 256,
 	})
@@ -404,14 +422,16 @@ func (m *Manager) reactToPeerMessages(ctx context.Context, sessionID string) boo
 }
 
 // pendingPeerMessage returns the ID of the first peer message pending in
-// droid, or "" when none is.
-func pendingPeerMessage(ctx context.Context, droid *droids.Droid) (string, error) {
+// droid, or "" when none is. reaction's boundary counts as one while it still
+// holds.
+func pendingPeerMessage(ctx context.Context, droid *droids.Droid, reaction *pendingPullRequestReaction) (string, error) {
 	snapshot, err := droid.Snapshot(ctx, droids.SnapshotOptions{RecentMessageLimit: 1})
 	if err != nil {
 		return "", err
 	}
 	for _, pending := range snapshot.Pending.Boundaries {
-		if pending.Message.Kind == peer.BoundaryKind || pending.Message.Kind == subagent.PostKind || pending.Message.Kind == bgtask.BoundaryKind {
+		if pending.Message.Kind == peer.BoundaryKind || pending.Message.Kind == subagent.PostKind || pending.Message.Kind == bgtask.BoundaryKind ||
+			reaction != nil && pending.Message.ID == reaction.id && reaction.admit() {
 			return pending.Message.ID, nil
 		}
 	}
