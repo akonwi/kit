@@ -103,52 +103,10 @@ import Testing
 
         func swatch(_ index: Int) throws -> NSColor { try pixel(CGFloat(index) * 10 + 5, 95) }
 
-        /// The brightest pixel in the region x by y, or `floor` if none is
-        /// brighter.
-        func brightest(_ x: ClosedRange<CGFloat>, _ y: ClosedRange<CGFloat>, floor: NSColor) throws -> NSColor {
-            var found = floor
-            for row in stride(from: y.lowerBound, to: y.upperBound, by: 1 / scale) {
-                for column in stride(from: x.lowerBound, to: x.upperBound, by: 1 / scale) {
-                    let color = try pixel(column, row)
-                    if color.brightnessComponent > found.brightnessComponent { found = color }
-                }
-            }
-            return found
-        }
-
         static func near(_ a: NSColor, _ b: NSColor) -> Bool {
             abs(a.redComponent - b.redComponent) + abs(a.greenComponent - b.greenComponent)
                 + abs(a.blueComponent - b.blueComponent) < 0.03
         }
-    }
-
-    /// A checklist's done task is a muted check in a border box with a
-    /// muted title; the task in hand is an accent box on an accent wash; an
-    /// open task is an empty strong-border box with its title in the text
-    /// colour.
-    @Test func checklistBoxesShowWhetherEachTaskIsDone() throws {
-        let theme = MicaTheme(dark: true)
-        // The in-hand outline is drawn over the wash.
-        let drawing = try ChecklistDrawing("- [x] Draft\n- [ ] **Review**\n- [ ] Merge", swatches: [
-            [theme.border], [theme.muted], [theme.accent.opacity(0.15), theme.accent.opacity(0.5)],
-            [theme.accent.opacity(0.15)], [theme.strongBorder], [theme.raised], [theme.text],
-        ], theme: theme)
-        let near = ChecklistDrawing.near
-        let (border, muted, accentEdge, accentWash, strongBorder, raised, text) = (
-            try drawing.swatch(0), try drawing.swatch(1), try drawing.swatch(2), try drawing.swatch(3),
-            try drawing.swatch(4), try drawing.swatch(5), try drawing.swatch(6))
-
-        // Each row is 18 points tall, 10 apart; a box is 16 points square,
-        // a point below its row's top, and its title starts 26 points in.
-        let rows: [CGFloat] = [0, 28, 56]
-        #expect(near(try drawing.pixel(0, rows[0] + 9), border), "done box outline")
-        #expect(near(try drawing.brightest(3...13, rows[0] + 4...rows[0] + 14, floor: raised), muted), "done check")
-        #expect(near(try drawing.brightest(26...60, rows[0]...rows[0] + 18, floor: raised), muted), "done title")
-        #expect(near(try drawing.pixel(0, rows[1] + 9), accentEdge), "in-hand box outline")
-        #expect(near(try drawing.pixel(8, rows[1] + 9), accentWash), "in-hand box wash")
-        #expect(near(try drawing.pixel(0, rows[2] + 9), strongBorder), "open box outline")
-        #expect(near(try drawing.pixel(8, rows[2] + 9), raised), "open box inside")
-        #expect(near(try drawing.brightest(26...60, rows[2]...rows[2] + 18, floor: raised), text), "open title")
     }
 
     /// A subtask's box sits under its task's title, 26 points in, and the

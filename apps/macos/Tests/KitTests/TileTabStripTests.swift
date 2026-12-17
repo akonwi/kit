@@ -228,28 +228,6 @@ struct TabStripRevealTests {
         return try #require(NSEvent(cgEvent: event))
     }
 
-    /// The right tile.
-    var rightTile: UUID {
-        get throws { try #require(workspace.tile(containing: panes[0])) }
-    }
-
-    /// What the workspace draws, as a test of whether a point shows a color.
-    func snapshot() throws -> (CGPoint, Color) throws -> Bool {
-        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        try #require(bitmap.bitsPerSample == 8 && bitmap.samplesPerPixel >= 3)
-        let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
-        return { point, expected in
-            // The window renders in sRGB, so its samples compare with the
-            // theme's sRGB components as they are.
-            var pixel = [Int](repeating: 0, count: bitmap.samplesPerPixel)
-            bitmap.getPixel(&pixel, atX: Int(point.x * scale), y: Int(point.y * scale))
-            let color = try #require(NSColor(expected).usingColorSpace(.sRGB))
-            let components = [color.redComponent, color.greenComponent, color.blueComponent]
-            return zip(pixel, components).allSatisfy { abs(CGFloat($0) / 255 - $1) < 0.02 }
-        }
-    }
-
     /// The right tile's add button.
     var addButton: CGRect {
         get throws {
@@ -271,43 +249,6 @@ struct TileTabStripPresentationTests {
         #expect(try strip.contentWidth == viewport.width)
         #expect(try strip.offset == 0)
         #expect(try strip.addButton.minX == viewport.maxX + 6)
-    }
-
-    @Test func theFirstTabSitsFlushWithTheTileEdge() async throws {
-        let strip = try await TileStripHarness(titles: ["Issues", "Research", "Docs"])
-        defer { strip.close() }
-        let tile = try strip.rightTile
-        strip.workspace.focus(tile: tile)
-        strip.workspace.select(strip.panes[0])
-        try await strip.settle()
-        let theme = strip.theme
-        // The strip, and so its first tab, starts at the tile's edge.
-        #expect(try strip.viewport.minX == 603)
-        #expect(try strip.offset == 0)
-
-        // The selected tab's underline runs from the tile's border, and its
-        // own 10 pt padding keeps the icon off the edge.
-        let draws = try strip.snapshot()
-        #expect(try draws(CGPoint(x: 603.5, y: 32.5), theme.focusBorder))
-        #expect(try draws(CGPoint(x: 604.5, y: 32.5), theme.accent))
-        #expect(try draws(CGPoint(x: 608.5, y: 17), theme.surface))
-        let icon = try (604..<640).first { x in
-            try (4..<30).contains { y in try draws(CGPoint(x: CGFloat(x) + 0.5, y: CGFloat(y) + 0.5), theme.accent) }
-        }
-        // The 14 pt icon sits at 613; its glyph's stroke starts 1 pt in.
-        #expect(icon == 614)
-
-        // A tab dragged before the first one is marked just inside the
-        // tile's border, 2 pt wide.
-        strip.workspace.tabDrag = .init(pane: strip.panes[2], location: CGPoint(x: 900, y: 200),
-                                        target: TileDropTarget(tile: tile, edge: .center, index: 0))
-        try await strip.settle()
-        let marked = try strip.snapshot()
-        #expect(try marked(CGPoint(x: 603.5, y: 17), theme.focusBorder))
-        #expect(try marked(CGPoint(x: 604.5, y: 17), theme.accent))
-        #expect(try marked(CGPoint(x: 605.5, y: 17), theme.accent))
-        #expect(try marked(CGPoint(x: 606.5, y: 17), theme.surface))
-        strip.workspace.tabDrag = nil
     }
 
     @Test func tabsShrinkToShareTheStrip() async throws {

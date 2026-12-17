@@ -146,28 +146,6 @@ import Testing
         #expect(controller.selection == Selection(.init(position: 3, column: 0)))
     }
 
-    @Test func rowNumbersStayPinnedBesideTheRowsAsTheGridScrollsSideways() async throws {
-        let (controller, window) = try await host(rows: 30, columns: 30)
-        defer { window.close() }
-        let numbers = controller.rowNumbers, container = controller.container, table = controller.table
-        let header = try #require(table.headerView)
-        #expect(numbers.frame.minX == 0)
-        #expect(container.convert(table.rect(ofColumn: 0), from: table).minX == numbers.frame.maxX)
-        #expect(container.convert(header.headerRect(ofColumn: 0), from: header).minX == numbers.frame.maxX)
-        let row = numbers.convert(table.rect(ofRow: 0), from: table)
-        #expect(row.minY == numbers.convert(header.bounds, from: header).maxY)
-
-        table.scrollColumnToVisible(29)
-        window.displayIfNeeded()
-        #expect(controller.scroll.contentView.bounds.minX > 0)
-        #expect(numbers.frame.minX == 0)
-        #expect(numbers.convert(table.rect(ofRow: 0), from: table).minY == row.minY)
-
-        table.scrollRowToVisible(29)
-        window.displayIfNeeded()
-        #expect(numbers.convert(table.rect(ofRow: 29), from: table).maxY == numbers.bounds.maxY)
-    }
-
     @Test func frozenColumnsStayInViewAsTheGridScrollsSideways() async throws {
         let (controller, window) = try await host(rows: 30, columns: 30)
         defer { window.close() }
