@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -13,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/akonwi/kit/droids"
@@ -234,17 +236,7 @@ type testTransport struct {
 
 var elicitationTransports = []testTransport{{
 	name: "in memory", revision: "2026-07-28",
-	connect: func(t *testing.T, server *sdkmcp.Server) TransportFactory {
-		return func(ctx context.Context) (sdkmcp.Transport, error) {
-			client, served := sdkmcp.NewInMemoryTransports()
-			session, err := server.Connect(ctx, served, nil)
-			if err != nil {
-				return nil, err
-			}
-			t.Cleanup(func() { _ = session.Close() })
-			return client, nil
-		}
-	},
+	connect: inMemoryTransport,
 }, {
 	name: "stateless HTTP", revision: "2026-07-28",
 	connect: func(t *testing.T, server *sdkmcp.Server) TransportFactory {
@@ -256,6 +248,58 @@ var elicitationTransports = []testTransport{{
 		return httpTransport(t, server, false)
 	},
 }}
+
+// inMemoryTransport serves each connection its factory makes from server
+// over an in-process pipe. Callers make the factory before their manager,
+// so its cleanup runs after the manager's and closes server sessions only
+// once their clients have hung up. That order matters: go-sdk v1.9.0's
+// ServerSession.Close waits forever on a subscriptions/listen that arrives
+// while it closes (modelcontextprotocol/go-sdk#1568), and the client
+// hanging up is what cancels that listen.
+func inMemoryTransport(t *testing.T, server *sdkmcp.Server) TransportFactory {
+	type connection struct {
+		client  *recordingPipe
+		session *sdkmcp.ServerSession
+	}
+	var (
+		mu          sync.Mutex
+		connections []connection
+	)
+	t.Cleanup(func() {
+		mu.Lock()
+		defer mu.Unlock()
+		for index, connection := range connections {
+			if !connection.client.closed.Load() {
+				t.Errorf("MCP client %d was still connected when its server session closed", index)
+				_ = connection.client.Close()
+			}
+			_ = connection.session.Close()
+		}
+	})
+	return func(ctx context.Context) (sdkmcp.Transport, error) {
+		clientEnd, serverEnd := net.Pipe()
+		session, err := server.Connect(ctx, &sdkmcp.IOTransport{Reader: serverEnd, Writer: serverEnd}, nil)
+		if err != nil {
+			return nil, err
+		}
+		client := &recordingPipe{Conn: clientEnd}
+		mu.Lock()
+		connections = append(connections, connection{client: client, session: session})
+		mu.Unlock()
+		return &sdkmcp.IOTransport{Reader: client, Writer: client}, nil
+	}
+}
+
+// recordingPipe is one end of an in-process pipe that records being closed.
+type recordingPipe struct {
+	net.Conn
+	closed atomic.Bool
+}
+
+func (p *recordingPipe) Close() error {
+	p.closed.Store(true)
+	return p.Conn.Close()
+}
 
 func httpTransport(t *testing.T, server *sdkmcp.Server, stateless bool) TransportFactory {
 	endpoint := httptest.NewServer(sdkmcp.NewStreamableHTTPHandler(func(*http.Request) *sdkmcp.Server { return server }, &sdkmcp.StreamableHTTPOptions{Stateless: stateless}))
