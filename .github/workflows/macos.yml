@@ -18,8 +18,21 @@ jobs:
           test -s apps/macos/dist/Kit.app/Contents/Resources/KitDev.icns
           test ! -e apps/macos/dist/Kit.app/Contents/Resources/Kit.icns
       - name: Test
+        id: test
         working-directory: apps/macos
-        run: xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath .build/xcode -skipPackagePluginValidation test
+        run: >-
+          xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath .build/xcode -skipPackagePluginValidation
+          -resultBundlePath "$RUNNER_TEMP/KitTests.xcresult" test
+      # The result bundle keeps each failure, its output, and every test's
+      # duration, for a failure that only CI's runner shows.
+      - name: Upload test results
+        if: failure() && steps.test.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-test-results
+          path: ${{ runner.temp }}/KitTests.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Validate app packaging scripts
         run: |
           for script in build_and_run build_ghosttykit check_included_kit check_release_order check_server_archive \
