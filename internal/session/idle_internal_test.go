@@ -53,7 +53,7 @@ func TestStopIfIdleCountsAnAdmissionInProgressAsWorking(t *testing.T) {
 // that is itself waiting on its user.
 func TestStopIfIdleCountsUnreadPeerMessagesAsWorking(t *testing.T) {
 	loaded := &runtime{}
-	loaded.peerMessagesPending.Store(true)
+	loaded.reactionsPending.Store(true)
 	manager := &Manager{runtimes: map[string]*runtime{"session_a": loaded}}
 	count, err := manager.busy(t.Context())
 	if err != nil || count != (ActivityCount{Working: 1}) {

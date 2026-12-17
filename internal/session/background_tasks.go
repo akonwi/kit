@@ -389,7 +389,7 @@ func (m *Manager) noteTaskOutcome(sessionID string) {
 		return
 	}
 	loaded.taskOutcomesPending.Store(true)
-	m.wakePeerMessages(sessionID)
+	m.wakeReactions(sessionID)
 }
 
 // noteUndeliveredTaskOutcomes records whether a runtime that just loaded has
@@ -403,7 +403,7 @@ func (m *Manager) noteUndeliveredTaskOutcomes(loaded *runtime, sessionID string)
 		return
 	}
 	loaded.taskOutcomesPending.Store(true)
-	m.wakePeerMessages(sessionID)
+	m.wakeReactions(sessionID)
 }
 
 // flushTaskOutcomes records the outcomes of sessionID's settled, undelivered
@@ -423,7 +423,7 @@ func (m *Manager) flushTaskOutcomes(ctx context.Context, sessionID string) bool 
 		return false
 	}
 	// A delivery in progress keeps the session from being deleted.
-	m.peerDeliveries[sessionID]++
+	m.boundaryDeliveries[sessionID]++
 	m.mu.Unlock()
 	defer m.endTaskDelivery(sessionID)
 	if !loaded.taskOutcomesPending.Swap(false) {
@@ -466,7 +466,7 @@ func (m *Manager) flushTaskOutcomes(ctx context.Context, sessionID string) bool 
 		informErr := informBoundary(ctx, loaded.droid, loaded.events, sessionID, boundary)
 		received := informErr == nil || boundaryReceived(context.WithoutCancel(ctx), loaded.droid, boundary)
 		if received {
-			loaded.peerMessagesPending.Store(true)
+			loaded.reactionsPending.Store(true)
 		}
 		loaded.mu.Unlock()
 		if !received {
@@ -486,8 +486,8 @@ func (m *Manager) flushTaskOutcomes(ctx context.Context, sessionID string) bool 
 func (m *Manager) endTaskDelivery(sessionID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.peerDeliveries[sessionID]--; m.peerDeliveries[sessionID] <= 0 {
-		delete(m.peerDeliveries, sessionID)
+	if m.boundaryDeliveries[sessionID]--; m.boundaryDeliveries[sessionID] <= 0 {
+		delete(m.boundaryDeliveries, sessionID)
 	}
 }
 

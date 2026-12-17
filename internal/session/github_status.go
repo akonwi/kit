@@ -177,7 +177,7 @@ func informPullRequestBoundary(ctx context.Context, sessionID string, loaded *ru
 		}
 		if err == nil && reaction != nil {
 			loaded.pullRequestReaction = reaction
-			loaded.peerMessagesPending.Store(true)
+			loaded.reactionsPending.Store(true)
 		}
 		loaded.mu.Unlock()
 		loaded.transitionMu.RUnlock()
@@ -282,4 +282,17 @@ func pullRequestStatusSummary(status *pullrequest.Status) string {
 		status.Number, counts[pullrequest.CheckPassed], counts[pullrequest.CheckPending], counts[pullrequest.CheckFailed], counts[pullrequest.CheckSkipped], counts[pullrequest.CheckCanceled], counts[pullrequest.CheckUnknown],
 		status.ReviewDecision, status.RequiredChecks, status.RequiredApprovals, status.Readiness,
 	)
+}
+
+// reactToPullRequestStatus starts a turn for an actionable pull-request
+// status boundary the way SendPeerMessage does for a message. It reports
+// false, having recorded nothing, when it can't, and the informer then
+// informs the boundary like any other.
+func (m *Manager) reactToPullRequestStatus(ctx context.Context, loaded *runtime, sessionID string, boundary droids.BoundaryMessage, admit func() bool) bool {
+	if err := m.beginAdmission(); err != nil {
+		return false
+	}
+	defer m.endAdmission()
+	started, err := m.startReactionTurn(ctx, loaded, sessionID, boundary, admit)
+	return err == nil && started
 }
