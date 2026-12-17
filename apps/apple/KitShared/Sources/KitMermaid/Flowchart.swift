@@ -18,6 +18,9 @@ enum Flowchart {
     struct Group {
         var id: String
         var title: String
+        /// Its title as the source writes it, uncut, for a client that wraps
+        /// text rather than cutting it.
+        var text: String
         var parent: Int
         var flow: Layers.Flow?
     }
@@ -433,14 +436,17 @@ enum Flowchart {
             let bracket = Go.index(rest, "[")
             var id = rest
             var title = rest
+            var text = rest
             var failure = ""
             if quoted {
                 id = labelText(rest)
                 title = id
+                text = unquoted(rest)
             } else if bracket >= 0 {
                 if Go.hasSuffix(rest, "]") {
                     id = Go.trimSpace(rest.slice(end: bracket) ?? "")
-                    title = labelText(rest.slice(start: bracket + 1, end: rest.size - 1) ?? "")
+                    text = unquoted(rest.slice(start: bracket + 1, end: rest.size - 1) ?? "")
+                    title = clean(text)
                 } else {
                     failure = "unclosed `[` in `subgraph \(rest)`"
                 }
@@ -453,7 +459,7 @@ enum Flowchart {
             if groups.count >= maxGroups { throw NotDrawn("more than \(maxGroups) subgraphs") }
             open.append(groups.count)
             mentions.append([])
-            groups.append(Group(id: id, title: clean(title), parent: open.at(open.count - 2) ?? -1, flow: nil))
+            groups.append(Group(id: id, title: clean(title), text: text, parent: open.at(open.count - 2) ?? -1, flow: nil))
         }
     }
 

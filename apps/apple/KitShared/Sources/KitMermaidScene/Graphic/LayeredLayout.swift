@@ -70,8 +70,8 @@ enum LayeredLayout {
         /// Space between its frame and what it holds.
         var padding: CGFloat
         /// Its title's extent, across the flow then along it, kept first in
-        /// its first rank or, `titleAtEnd`, its last; none for no title, or
-        /// for one drawn in a band.
+        /// the rank after its first or, `titleAtEnd`, before its last; none
+        /// for no title, or for one drawn in a band.
         var title: CGSize?
         var titleAtEnd = false
         /// Room kept inside its frame's near side across the flow, for a
@@ -206,8 +206,11 @@ enum LayeredLayout {
     static let orderStarts = 4
     static let restartLimit = 2_000
     static let placementPasses = 16
-    /// How strongly a cluster's border is kept straight from rank to rank.
-    static let borderWeight: CGFloat = 8
+    /// How strongly a cluster's border is kept straight from rank to rank
+    /// while positions across are placed: hardly, so a border gives way to
+    /// what it holds rather than pressing it out of line. Borders are lined
+    /// up afterwards, around what they hold.
+    static let borderWeight: CGFloat = 0.1
 
     private enum Kind { case node, placeholder, border }
 
@@ -439,9 +442,11 @@ enum LayeredLayout {
         var borderOf = [Int: (cluster: Int, left: Bool)]()
         for (index, cluster) in clusters.enumerated() {
             if let title = cluster.title {
-                // Its padding is kept above and below it, inside its rank.
-                titles[index] = add(cluster.titleAtEnd ? spanBottom[index] : spanTop[index],
-                                    CGSize(width: title.width, height: title.height + 2 * cluster.padding), .node, index)
+                // In the rank after its first, or before its last, so it
+                // sits just past where edges into the cluster come in, the
+                // frame's padding kept on its outer side.
+                titles[index] = add(cluster.titleAtEnd ? spanBottom[index] - 1 : spanTop[index] + 1,
+                                    CGSize(width: title.width, height: title.height + cluster.padding), .node, index)
             }
             for r in spanTop[index]...spanBottom[index] {
                 let left = add(r, .zero, .border, index), right = add(r, .zero, .border, index)
@@ -732,12 +737,45 @@ enum LayeredLayout {
                     waiting[blockOf[b]] += 1
                 }
             }
+            // A cluster pushed aside carries what it holds with it, so what
+            // lines up inside it stays lined up: the blocks inside it, its
+            // right border's included, move as far as its left border is
+            // pushed past where it is wanted. Nothing inside a cluster is
+            // placed before its left border, since each rank's first thing
+            // inside it follows it.
+            var inside = [[Int]](repeating: [], count: clusterCount)
+            for vertex in 0..<count where borderOf[vertex] == nil {
+                var at = member[vertex]
+                while let cluster = at {
+                    inside[cluster].append(vertex)
+                    at = clusters[cluster].parent
+                }
+            }
+            for cluster in 0..<clusterCount {
+                inside[cluster].append(count + 2 * cluster + 1)
+                var at = clusters[cluster].parent
+                while let outer = at {
+                    inside[outer] += [count + 2 * cluster, count + 2 * cluster + 1]
+                    at = clusters[outer].parent
+                }
+            }
             var placed = want
+            var base = want
             var queue = (0..<blocks).filter { waiting[$0] == 0 }
             var head = 0
             while head < queue.count {
                 let block = queue[head]
                 head += 1
+                if block >= count && (block - count) % 2 == 0 {
+                    let cluster = (block - count) / 2
+                    let pushed = placed[block] - base[block]
+                    if pushed > 0 {
+                        for moved in inside[cluster] {
+                            placed[moved] += pushed
+                            base[moved] += pushed
+                        }
+                    }
+                }
                 for next in after[block] {
                     placed[next.block] = max(placed[next.block], placed[block] + next.space)
                     waiting[next.block] -= 1
@@ -911,8 +949,40 @@ enum LayeredLayout {
             routes.append(reversed[index] ? points.reversed() : points)
             labels.append(labelVertex[index].map { CGPoint(x: x[$0], y: y[$0]) })
         }
-        return Placed(centers: (0..<n).map { CGPoint(x: x[$0], y: y[$0]) }, routes: routes, labels: labels,
-                      size: CGSize(width: width, height: height), crossings: fewest, frames: frames)
+        var placed = Placed(centers: (0..<n).map { CGPoint(x: x[$0], y: y[$0]) }, routes: routes, labels: labels,
+                            size: CGSize(width: width, height: height), crossings: fewest, frames: frames)
+        if grouped {
+            // A cluster's first and last ranks may hold nothing drawn, its
+            // title being past them; the drawing ends where what is drawn
+            // does.
+            var low = CGFloat.infinity, high = -CGFloat.infinity
+            for node in 0..<n {
+                let half = max(along[node], nodes[node].besideAlong) / 2
+                low = min(low, y[node] - half)
+                high = max(high, y[node] + half)
+            }
+            for frame in frames {
+                low = min(low, frame.minY)
+                high = max(high, frame.maxY)
+            }
+            for (index, label) in labelVertex.enumerated() {
+                guard let vertex = label, let size = edges[index].label else { continue }
+                low = min(low, y[vertex] - size.height / 2)
+                high = max(high, y[vertex] + size.height / 2)
+            }
+            for point in routes.joined() {
+                low = min(low, point.y)
+                high = max(high, point.y)
+            }
+            if low.isFinite && (low != 0 || high != height) {
+                placed.centers = placed.centers.map { CGPoint(x: $0.x, y: $0.y - low) }
+                placed.routes = placed.routes.map { $0.map { CGPoint(x: $0.x, y: $0.y - low) } }
+                placed.labels = placed.labels.map { $0.map { CGPoint(x: $0.x, y: $0.y - low) } }
+                placed.frames = placed.frames.map { $0.offsetBy(dx: 0, dy: -low) }
+                placed.size.height = high - low
+            }
+        }
+        return placed
     }
 
     /// Where across the flow the curve from a to b that leaves and arrives

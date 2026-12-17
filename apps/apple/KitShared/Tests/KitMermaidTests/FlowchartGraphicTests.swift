@@ -87,6 +87,105 @@ struct FlowchartGraphicTests {
         }
     }
 
+    /// Each subgraph is a frame under its title, around what it holds. A
+    /// node named for a subgraph isn't drawn: edges naming it end on the
+    /// subgraph's frame, and the subgraph is the part they point at.
+    @Test(arguments: [DiagramDirection.down, .right])
+    func subgraphsAreFramesEdgesMayEndOn(_ direction: DiagramDirection) throws {
+        let (diagram, graphic) = try Self.make(FlowchartDiagramTests.fixture("flowchart-edges-may-name-subgraphs"),
+                                               direction: direction)
+        #expect(diagram.nodes.map(\.id) == ["A", "one", "B", "C", "D", "two"])
+        #expect(Set(graphic.parts) == Set([0, 2, 3, 4].map { Part(.node, $0) } + (0..<3).map { Part(.edge, $0) }
+            + (0..<2).map { Part(.subgraph, $0) }))
+        #expect(graphic.summary == "Flowchart, 4 nodes, 3 edges, 2 subgraphs")
+        #expect(GraphicChecks.words(graphic, .group) == ["one", "two"])
+        #expect(GraphicChecks.words(graphic, .node) == ["A", "B", "C", "D"])
+
+        let graph = FlowchartGraphic.graph(diagram)
+        let frames = try GraphicChecks.frames(graph, graphic).map { try #require($0) }
+        let boxes = GraphicChecks.nodeBoxes(graph, graphic)
+        #expect(frames[0].contains(boxes[Part(.node, 2)]!) && frames[0].contains(boxes[Part(.node, 3)]!))
+        #expect(frames[1].contains(boxes[Part(.node, 4)]!))
+        /// Whether point is on rect's outline.
+        func isOn(_ point: CGPoint, _ rect: CGRect) -> Bool {
+            rect.insetBy(dx: -1.5, dy: -1.5).contains(point) && !rect.insetBy(dx: 1.5, dy: 1.5).contains(point)
+        }
+        let edges = GraphicChecks.edges(graphic)
+        let into = try #require(edges.first { $0.part == Part(.edge, 0) })
+        let between = try #require(edges.first { $0.part == Part(.edge, 2) })
+        #expect(isOn(into.head.tip, frames[0]), "A --> one ends at \(into.head.tip), on \(frames[0])")
+        #expect(isOn(between.start, frames[0]) && isOn(between.head.tip, frames[1]),
+                "one --> two runs \(between.start) to \(between.head.tip), between \(frames)")
+    }
+
+    /// Nested subgraphs are framed one inside another, each under its own
+    /// title, whole.
+    @Test func nestedSubgraphsAreFramedInsideEachOther() throws {
+        let (diagram, graphic) = try Self.make(
+            FlowchartDiagramTests.fixture("flowchart-subgraphs-nest-and-flow-their-own-way"))
+        let graph = FlowchartGraphic.graph(diagram)
+        let frames = try GraphicChecks.frames(graph, graphic).map { try #require($0) }
+        #expect(frames[0].contains(frames[1]))
+        let boxes = GraphicChecks.nodeBoxes(graph, graphic)
+        // Pages and State in Web; Keys in Edge cache; User, API and
+        // Postgres outside both.
+        for node in [2, 3] { #expect(frames[0].contains(boxes[Part(.node, node)]!) && !frames[1].contains(boxes[Part(.node, node)]!)) }
+        #expect(frames[1].contains(boxes[Part(.node, 4)]!))
+        for node in [0, 5, 6] { #expect(!frames[0].intersects(boxes[Part(.node, node)]!)) }
+        #expect(GraphicChecks.words(graphic, .group) == ["Web", "app", "Edge", "cache"])
+    }
+
+    /// Flowing down or up, a frame's title sits one layer's gap from what
+    /// the frame holds, and the drawing starts and ends where its frames
+    /// do, with nothing kept beyond them.
+    @Test(arguments: [DiagramDirection.down, .up])
+    func titlesSitCloseToWhatTheirFramesHold(_ direction: DiagramDirection) throws {
+        let (diagram, graphic) = try Self.make(FlowchartDiagramTests.fixture("flowchart-edges-may-name-subgraphs"),
+                                               direction: direction)
+        let graph = FlowchartGraphic.graph(diagram)
+        let frames = try GraphicChecks.frames(graph, graphic).map { try #require($0) }
+        let titles = GraphicChecks.titles(graph, graphic)
+        let boxes = GraphicChecks.nodeBoxes(graph, graphic)
+        // two holds D alone.
+        let title = try #require(titles.first { $0.part == Part(.subgraph, 1) }).rect
+        let d = try #require(boxes[Part(.node, 4)])
+        #expect(abs(d.minY - title.maxY - LayeredLayout.layerGap) < 0.5, "\(direction): \(title), \(d)")
+        let drawn = frames.reduce(boxes.values.reduce(CGRect.null) { $0.union($1) }) { $0.union($1) }
+        #expect(abs(drawn.minY - LayeredGraphic.margin) < 0.5 && abs(graphic.size.height - drawn.maxY - LayeredGraphic.margin) < 1,
+                "\(direction): \(drawn) in \(graphic.size)")
+    }
+
+    /// A subgraph pushed aside to make room for another carries what it
+    /// holds with it: a chain inside it stays in a straight line.
+    @Test(arguments: [DiagramDirection.down, .up, .right, .left])
+    func aChainInAFramePushedAsideStaysStraight(_ direction: DiagramDirection) throws {
+        let source = try FlowchartDiagramTests.fixture("flowchart-subgraphs-are-drawn-on-their-own-beneath-the-flowchart")
+        for compact in direction.sideways ? [false] : [false, true] {
+            let diagram = try FlowchartDiagramTests.read(source)
+            let graph = FlowchartGraphic.graph(diagram)
+            let graphic = try LayeredGraphic.make(graph, fonts: Self.fonts, direction: LayeredGraphic.Direction(direction),
+                                                  compact: compact, budget: LayoutBudget(.seconds(5)))
+            let boxes = GraphicChecks.nodeBoxes(graph, graphic)
+            // UI --> Session client in Client; API --> SQLite in Server.
+            for (a, b) in [(0, 1), (2, 3)] {
+                let from = try #require(boxes[Part(.node, a)]), to = try #require(boxes[Part(.node, b)])
+                let across = direction.sideways ? (from.midY, to.midY) : (from.midX, to.midX)
+                #expect(abs(across.0 - across.1) < 0.5, "\(direction)\(compact ? " compact" : ""): \(from), \(to)")
+            }
+        }
+    }
+
+    /// An edge between a subgraph and what it holds isn't drawn as a
+    /// graphic, though the terminal draws it in the subgraph's section.
+    @Test func anEdgeIntoItsOwnSubgraphIsNotDrawn() throws {
+        let source = "flowchart TD\n  subgraph one\n    B\n  end\n  one --> B\n"
+        let diagram = try FlowchartDiagramTests.read(source)
+        #expect(throws: NotDrawn(reason: "an edge joins a group to what it holds")) {
+            try LayeredGraphic.make(FlowchartGraphic.graph(diagram), fonts: Self.fonts, direction: .down,
+                                    budget: LayoutBudget(.seconds(5)))
+        }
+    }
+
     /// Text the terminal cuts is drawn whole, wrapped.
     @Test func wrapsTextRatherThanCuttingIt() throws {
         let (_, graphic) = try Self.make(FlowchartDiagramTests.fixture("flowchart-long-text-is-cut-short"))

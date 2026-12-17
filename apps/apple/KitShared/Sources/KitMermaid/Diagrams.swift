@@ -11,11 +11,11 @@ public enum DiagramDirection: Equatable, Sendable {
     public var sideways: Bool { self == .right || self == .left }
 }
 
-/// A flowchart without subgraphs: its nodes and the edges between them,
-/// numbered as its parts are, with their text as the source writes it,
-/// uncut, for a client that wraps text rather than cutting it. Parsed by
-/// the same parser as the terminal's drawing, so it accepts the same syntax
-/// and refuses it for the same reasons.
+/// A flowchart: its nodes, the edges between them and the subgraphs that
+/// hold them, numbered as their parts are, with their text as the source
+/// writes it, uncut, for a client that wraps text rather than cutting it.
+/// Parsed by the same parser as the terminal's drawing, so it accepts the
+/// same syntax and refuses it for the same reasons.
 public struct FlowchartDiagram: Equatable, Sendable {
     public enum Shape: Equatable, Sendable {
         /// `[text]`, `(text)`, `([text])`, `((text))`, `[(text)]`, `{text}`.
@@ -33,10 +33,29 @@ public struct FlowchartDiagram: Equatable, Sendable {
         /// The text drawn in it, a line for each `<br/>`.
         public let lines: [String]
         public let shape: Shape
+        /// The innermost subgraph it is in, if any.
+        public let subgraph: Int?
+        /// The subgraph its id names, if any. Such a node stands for the
+        /// subgraph in edges, which end on the subgraph's frame, and is not
+        /// drawn itself, nor a part of its own.
+        public let standsFor: Int?
+    }
+
+    /// A subgraph: a frame around the nodes and subgraphs it holds.
+    public struct Subgraph: Equatable, Sendable {
+        /// The name the source uses for it.
+        public let id: String
+        /// Its title, a line for each `<br/>`, or none.
+        public let lines: [String]
+        /// The subgraph it is in, which comes before it, if any.
+        public let parent: Int?
+        /// The way it flows, when it names one with `direction`.
+        public let direction: DiagramDirection?
     }
 
     public struct Edge: Equatable, Sendable {
-        /// Indexes of the nodes it leaves and enters.
+        /// Indexes of the nodes it leaves and enters, either of which may
+        /// stand for a subgraph.
         public let from: Int
         public let to: Int
         public let stroke: Stroke
@@ -55,16 +74,14 @@ public struct FlowchartDiagram: Equatable, Sendable {
     /// Edges in source order, each drawn once however often it's written.
     /// An edge's index is its part's index.
     public let edges: [Edge]
+    /// Subgraphs in the order the source declares them, each after the one
+    /// it is in. A subgraph's index is its part's index.
+    public let subgraphs: [Subgraph]
 
     init(_ chart: Flowchart.Chart, header: String, title: String) {
         self.header = header
         self.title = Self.lines(title).joined(separator: " ")
-        direction = switch chart.flow {
-        case .down: .down
-        case .up: .up
-        case .right: .right
-        case .left: .left
-        }
+        direction = Self.direction(chart.flow)
         nodes = chart.nodes.indices.map { index in
             let node = chart.nodes[index]
             let shape: Shape = switch node.shape {
@@ -75,7 +92,9 @@ public struct FlowchartDiagram: Equatable, Sendable {
             case .database: .database
             case .decision: .decision
             }
-            return Node(id: node.id, lines: Self.lines(chart.texts[index]), shape: shape)
+            let group = chart.member.at(index) ?? -1, alias = chart.alias.at(index) ?? -1
+            return Node(id: node.id, lines: Self.lines(chart.texts[index]), shape: shape,
+                        subgraph: group < 0 ? nil : group, standsFor: alias < 0 ? nil : alias)
         }
         edges = chart.edges.indices.map { index in
             let edge = chart.edges[index]
@@ -91,6 +110,19 @@ public struct FlowchartDiagram: Equatable, Sendable {
             case .none: .none
             }
             return Edge(from: edge.from, to: edge.to, stroke: stroke, head: head, lines: Self.lines(chart.labels[index]))
+        }
+        subgraphs = chart.groups.map { group in
+            Subgraph(id: group.id, lines: Self.lines(group.text), parent: group.parent < 0 ? nil : group.parent,
+                     direction: group.flow.map(Self.direction))
+        }
+    }
+
+    static func direction(_ flow: Layers.Flow) -> DiagramDirection {
+        switch flow {
+        case .down: .down
+        case .up: .up
+        case .right: .right
+        case .left: .left
         }
     }
 
@@ -110,8 +142,8 @@ public enum GraphDiagram: Equatable, Sendable {
     case flowchart(FlowchartDiagram)
 
     /// The diagram source holds, why it can't be drawn, or nil when the
-    /// clients draw it from Kit's cell layout: a sequence diagram, a
-    /// flowchart with subgraphs, or a source no diagram type claims.
+    /// clients draw it from Kit's cell layout: a sequence diagram, or a
+    /// source no diagram type claims.
     public static func read(_ source: String) -> Result<GraphDiagram, NotDrawn>? {
         if let state = StateDiagram.read(source) { return state.map { GraphDiagram.state($0) } }
         // A source this large isn't read far enough to know its type; the
@@ -122,9 +154,6 @@ public enum GraphDiagram: Equatable, Sendable {
         guard parts.failure == "", kind == "flowchart" || kind == "graph" else { return nil }
         do {
             let chart = try Flowchart.parse(header: parts.header, lines: parts.body)
-            // Subgraphs are drawn as sections of cells until the graphic
-            // frames them.
-            guard chart.groups.isEmpty else { return nil }
             return .success(.flowchart(FlowchartDiagram(chart, header: parts.header, title: parts.title)))
         } catch let notDrawn as NotDrawn {
             return .failure(notDrawn)

@@ -20,7 +20,7 @@ struct FlowchartDiagramTests {
         return files.filter { $0.hasPrefix("flowchart-") && $0.hasSuffix(".mmd") }.map { String($0.dropLast(4)) }.sorted()
     }()
 
-    /// The flowchart fixtures drawn as graphics: those without subgraphs.
+    /// The flowchart fixtures drawn as graphics: every one the parser reads.
     static let drawn: [String] = names.filter { name in
         guard let source = try? fixture(name), case .success(.flowchart) = GraphDiagram.read(source) else { return false }
         return true
@@ -39,20 +39,30 @@ struct FlowchartDiagramTests {
     }
 
     /// Each fixture reads as the terminal's parser reads it: refused for its
-    /// reason, drawn from cells when it has subgraphs, and otherwise with
-    /// its nodes and edges numbered as annotations number them, each node
-    /// in the shape they name.
+    /// reason, or with its nodes, edges and subgraphs numbered as
+    /// annotations number them, each node in the shape they name and each
+    /// in the subgraph they name. A node standing for a subgraph isn't a
+    /// part.
     @Test(arguments: names) func readsAsTheTerminalNumbersIt(_ name: String) throws {
         let source = try Self.fixture(name)
         switch GraphDiagram.read(source) {
         case nil:
-            #expect(source.contains("subgraph"), "\(name) isn't read")
+            Issue.record("\(name) isn't read")
         case .failure(let notDrawn):
             #expect(Mermaid.render(source) == .failure(notDrawn), "\(name)")
         case .success(.state):
             Issue.record("\(name) read as a state diagram")
         case .success(.flowchart(let diagram)):
+            /// The name an edge's end goes by in its summary.
+            func end(_ node: Int) -> String {
+                diagram.nodes[node].standsFor.map { "subgraph \(diagram.subgraphs[$0].id)" } ?? diagram.nodes[node].id
+            }
             for (index, node) in diagram.nodes.enumerated() {
+                if let subgraph = node.standsFor {
+                    #expect(diagram.subgraphs[subgraph].id == node.id, "\(name): \(node.id)")
+                    #expect(throws: NotDrawn.self) { try DiagramAnnotationText.summary(source, Part(.node, index)) }
+                    continue
+                }
                 let summary = try DiagramAnnotationText.summary(source, Part(.node, index))
                 let shape = switch node.shape {
                 case .box: "box"
@@ -63,11 +73,28 @@ struct FlowchartDiagramTests {
                 case .decision: "decision"
                 }
                 #expect(summary.hasPrefix("node \(node.id)") && summary.hasSuffix("(\(shape))"), "\(name): \(summary)")
+                let text = try DiagramAnnotationText.describe(source, Part(.node, index)).joined(separator: "\n")
+                let inside = node.subgraph.map { "In subgraph: \(diagram.subgraphs[$0].id)" }
+                #expect(inside.map(text.contains) ?? !text.contains("In subgraph:"), "\(name): \(text)")
+            }
+            for (index, subgraph) in diagram.subgraphs.enumerated() {
+                let summary = try DiagramAnnotationText.summary(source, Part(.subgraph, index))
+                #expect(summary.hasPrefix("subgraph \(subgraph.id)"), "\(name): \(summary)")
+                let text = try DiagramAnnotationText.describe(source, Part(.subgraph, index)).joined(separator: "\n")
+                let inside = subgraph.parent.map { "In subgraph: \(diagram.subgraphs[$0].id)" }
+                #expect(inside.map(text.contains) ?? !text.contains("In subgraph:"), "\(name): \(text)")
+                if let parent = subgraph.parent { #expect(parent < index, "\(name)") }
             }
             for (index, edge) in diagram.edges.enumerated() {
                 let summary = try DiagramAnnotationText.summary(source, Part(.edge, index))
                 #expect(summary.hasPrefix("edge \(diagram.nodes[edge.from].id) ")
                     && summary.contains(" \(diagram.nodes[edge.to].id)"), "\(name): \(summary)")
+                let text = try DiagramAnnotationText.describe(source, Part(.edge, index)).joined(separator: "\n")
+                #expect(text.contains("From: \(end(edge.from))") && text.contains("To: \(end(edge.to))"),
+                        "\(name): \(text)")
+            }
+            #expect(throws: NotDrawn.self) {
+                try DiagramAnnotationText.summary(source, Part(.subgraph, diagram.subgraphs.count))
             }
             #expect(throws: NotDrawn.self) { try DiagramAnnotationText.summary(source, Part(.edge, diagram.edges.count)) }
             #expect(throws: NotDrawn.self) { try DiagramAnnotationText.summary(source, Part(.node, diagram.nodes.count)) }
@@ -113,8 +140,41 @@ struct FlowchartDiagramTests {
         #expect(diagram.edges.map(\.lines) == [["x", "y"]])
     }
 
+    /// Subgraphs nest, each after the one it is in, with their titles
+    /// uncut and their own directions; nodes are in the innermost subgraph
+    /// whose statements mention them, and a node named for a subgraph
+    /// stands for it.
+    @Test func readsSubgraphs() throws {
+        let nested = try Self.read(Self.fixture("flowchart-subgraphs-nest-and-flow-their-own-way"))
+        #expect(nested.subgraphs.map(\.id) == ["Web", "Cache"])
+        #expect(nested.subgraphs.map(\.lines) == [["Web app"], ["Edge cache"]])
+        #expect(nested.subgraphs.map(\.parent) == [nil, 0])
+        #expect(nested.subgraphs.map(\.direction) == [.down, nil])
+        #expect(nested.nodes.map(\.id) == ["U", "Web", "P", "S", "K", "API", "DB"])
+        #expect(nested.nodes.map(\.subgraph) == [nil, nil, 0, 0, 1, nil, nil])
+        #expect(nested.nodes.map(\.standsFor) == [nil, 0, nil, nil, nil, nil, nil])
+
+        let taken = try Self.read(Self.fixture("flowchart-subgraphs-take-the-nodes-they-mention-when-they-end"))
+        #expect(taken.nodes.map(\.id) == ["c1", "a2", "a1", "b1", "b2", "c2"])
+        #expect(taken.nodes.map(\.subgraph) == [2, 0, 0, 1, 1, 2])
+
+        let long = Array(repeating: "title", count: 10).joined(separator: " ")
+        let titled = try Self.read("""
+            flowchart TD
+              subgraph one["\(long)"]
+                A
+              end
+              subgraph "Two <br/> lines"
+                B
+              end
+              subgraph three
+                C
+              end
+            """)
+        #expect(titled.subgraphs.map(\.lines) == [[long], ["Two", "lines"], ["three"]])
+    }
+
     @Test func readsOnlyWhatIsDrawnAsAGraphic() throws {
-        #expect(GraphDiagram.read(try Self.fixture("flowchart-docs-subgraph-example")) == nil)
         #expect(GraphDiagram.read("sequenceDiagram\n  A->>B: hi") == nil)
         #expect(GraphDiagram.read("classDiagram\n  A <|-- B") == nil)
         #expect(GraphDiagram.read("") == nil)

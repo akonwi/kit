@@ -420,8 +420,8 @@ enum LayeredGraphic {
                                                         : groups[group].parent.flatMap { clusterIndex[$0] },
                                                     padding: framePadding)
                 // A title sits at its frame's top left: kept first in the
-                // rank drawn on top, or flowing sideways, in a band above
-                // what the frame holds.
+                // rank of placeholders just inside the layer drawn on top,
+                // or flowing sideways, in a band above what the frame holds.
                 if !groupTitles[group].isEmpty {
                     if sideways {
                         cluster.band = title.height + frameTitleGap

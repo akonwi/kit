@@ -178,8 +178,8 @@ struct MermaidBlock: View {
 
     var body: some View {
         if let graph = diagram.graph {
-            // State diagrams and flowcharts without subgraphs are drawn as
-            // graphics, laid out off the main thread (ADR 0092).
+            // State diagrams and flowcharts are drawn as graphics, laid out
+            // off the main thread (ADR 0092).
             switch graph {
             case .success(let chart):
                 let fonts = MermaidGraphic.Fonts.app()
