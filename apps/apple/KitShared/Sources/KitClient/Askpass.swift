@@ -105,14 +105,21 @@ public final class AskpassBridge: @unchecked Sendable {
         defer { close(connection) }
         guard let line = await Self.readLine(connection),
               let request = try? JSONDecoder().decode(Askpass.Request.self, from: line) else { return }
-        let handler = handlers.withLock { handlers in
-            handlers.first { Self.equal($0.key, request.nonce) }?.value
-        }
-        let answer: String? = if let handler { await handler(SSHPrompt(request.prompt, kind: request.kind)) } else { nil }
-        let response = Askpass.Response(answer: answer)
+        let response = Askpass.Response(answer: await answer(request))
         guard var data = try? JSONEncoder().encode(response) else { return }
         data.append(0x0A)
         Self.write(data, to: connection)
+    }
+
+    /// Answers `request` as a question read from the socket is answered: by
+    /// the attempt registered under its nonce, or nil when none is. Tests
+    /// ask through it to check what an attempt answers without the socket.
+    @_spi(Testing) public func answer(_ request: Askpass.Request) async -> String? {
+        let handler = handlers.withLock { handlers in
+            handlers.first { Self.equal($0.key, request.nonce) }?.value
+        }
+        guard let handler else { return nil }
+        return await handler(SSHPrompt(request.prompt, kind: request.kind))
     }
 
     /// Compares nonces in time independent of where they differ.
