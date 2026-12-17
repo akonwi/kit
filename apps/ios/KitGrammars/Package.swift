@@ -12,7 +12,8 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../apple/KitShared"),
-        .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter.git", exact: "0.25.0"),
+        // Its 0.25.0 tag was deleted upstream; pinned to the commit it named.
+        .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter.git", revision: "08ef81eb8620617b55b08868126707ad72bf754f"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-bash.git", exact: "0.25.1"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-go.git", exact: "0.25.0"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-json.git", exact: "0.24.8"),

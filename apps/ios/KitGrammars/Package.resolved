@@ -1,5 +1,5 @@
 {
-  "originHash" : "a9bcc5ff1541d8f312b18586a83be26c81ffeb2232305bc2f44430012a64b461",
+  "originHash" : "eaa99d971b168c93d212f1f20fefa20a465b4ef5fad4db2d1c6f073b5f6409dd",
   "pins" : [
     {
       "identity" : "swift-cmark",
@@ -42,8 +42,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ChimeHQ/SwiftTreeSitter.git",
       "state" : {
-        "revision" : "08ef81eb8620617b55b08868126707ad72bf754f",
-        "version" : "0.25.0"
+        "revision" : "08ef81eb8620617b55b08868126707ad72bf754f"
       }
     },
     {
