@@ -1,3 +1,4 @@
+import AppKit
 import KitPresentation
 import KitTranscript
 import SwiftUI
@@ -307,6 +308,9 @@ private struct DiffRows: View {
     }
 }
 
+/// One changed or context line on its fill, its marker in the inset. A long
+/// line wraps under its indentation, on the fill, with the marker on its
+/// first row only.
 private struct DiffLineRow: View {
     @Environment(\.mica) private var theme
     let kind: ToolDiffLine.Kind
@@ -314,17 +318,15 @@ private struct DiffLineRow: View {
     var fontSize: CGFloat = 11
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: 0) {
             Text(kind == .added ? "+" : kind == .removed ? "−" : "")
                 .foregroundStyle(kind == .added ? theme.success : theme.danger)
-                .frame(width: ToolCallDetail.inset)
+                .frame(width: ToolCallDetail.inset, height: UnifiedDiffView.rowHeight)
                 .accessibilityLabel(kind == .added ? "Added" : kind == .removed ? "Removed" : "")
-            Text(text.isEmpty ? " " : text)
-                .foregroundStyle(foreground).lineLimit(1).textSelection(.enabled)
-            Spacer(minLength: 12)
+            UnifiedDiffView.wrapping(text.isEmpty ? " " : text, fontSize: fontSize, color: foreground)
+                .padding(.trailing, 12)
         }
         .font(.kit(size: fontSize, design: .monospaced))
-        .frame(height: 18)
         .background(background)
     }
 
@@ -477,11 +479,17 @@ struct UnifiedDiff: Equatable {
 }
 
 /// A unified diff's rows: file names, muted hunks, and changed lines on the
-/// diff fills with their marker in the inset.
+/// diff fills with their marker in the inset. Long lines wrap at the width
+/// it's given, each continuing two columns past its own indentation.
 struct UnifiedDiffView: View {
     @Environment(\.mica) private var theme
     let diff: UnifiedDiff
     var fontSize: CGFloat = 11
+
+    /// The height of each row a line lays out on.
+    static let rowHeight: CGFloat = 18
+    /// Columns past a wrapped line's indentation that its rest starts at.
+    static let continuationIndent = 2
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -489,15 +497,23 @@ struct UnifiedDiffView: View {
                 switch line {
                 case .header(let name):
                     Text(name).font(.kit(size: 12, weight: .medium))
-                        .padding(.leading, ToolCallDetail.inset).padding(.top, 6).padding(.bottom, 2)
+                        .padding(.leading, ToolCallDetail.inset).padding(.trailing, 12).padding(.top, 6).padding(.bottom, 2)
                 case .hunk(let text):
-                    Text(text).font(.kit(size: fontSize, design: .monospaced)).foregroundStyle(theme.muted)
-                        .lineLimit(1).padding(.leading, ToolCallDetail.inset).frame(height: 18)
+                    Self.wrapping(text, fontSize: fontSize, color: theme.muted)
+                        .padding(.leading, ToolCallDetail.inset).padding(.trailing, 12)
                 case .line(let kind, let text):
                     DiffLineRow(kind: kind, text: text, fontSize: fontSize)
                 }
             }
         }
+    }
+
+    /// Selectable monospaced text that wraps at the width it's given, a
+    /// row's height a line, continuing under its indentation.
+    static func wrapping(_ text: String, fontSize: CGFloat, color: Color) -> some View {
+        CodeTextView(source: text, font: Typography.shared.font(size: fontSize, mono: true), color: NSColor(color),
+                     continuationIndent: continuationIndent, lineHeight: rowHeight)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

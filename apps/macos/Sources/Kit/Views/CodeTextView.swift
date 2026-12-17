@@ -19,6 +19,9 @@ import SwiftUI
 /// With a `continuationIndent`, a wrapped line continues under its own
 /// leading indentation plus that many columns, so the rest of a line
 /// doesn't read as a line of its own. The text itself is unchanged.
+///
+/// With a `lineHeight`, each laid-out line is that tall, at least as tall
+/// as the font's own line, with its text centred in it.
 struct CodeTextView: NSViewRepresentable {
     /// One range's colours, drawn over the laid-out code.
     struct Overlay: Equatable {
@@ -36,11 +39,13 @@ struct CodeTextView: NSViewRepresentable {
     /// Columns past a line's indentation that its wrapped rest starts at;
     /// nil wraps it at the leading edge, as `Text` does.
     var continuationIndent: Int? = nil
+    /// The height of each laid-out line; nil for the font's own.
+    var lineHeight: CGFloat? = nil
 
     func makeNSView(context: Context) -> CodeNSTextView { CodeNSTextView() }
 
     func updateNSView(_ view: CodeNSTextView, context: Context) {
-        view.show(source, font: font, continuationIndent: continuationIndent)
+        view.show(source, font: font, continuationIndent: continuationIndent, lineHeight: lineHeight)
         view.paint(color: color, overlays: overlays)
     }
 
@@ -51,7 +56,7 @@ struct CodeTextView: NSViewRepresentable {
 
 /// The text view behind `CodeTextView`.
 final class CodeNSTextView: NSTextView {
-    private var shown: (source: String, font: NSFont, continuationIndent: Int?)?
+    private var shown: (source: String, font: NSFont, continuationIndent: Int?, lineHeight: CGFloat?)?
     private var painted: (color: NSColor, overlays: [CodeTextView.Overlay])?
     /// The width the text is laid out at; unbounded for unwrapped lines.
     private var layoutWidth = CGFloat.greatestFiniteMagnitude
@@ -100,18 +105,29 @@ final class CodeNSTextView: NSTextView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// Shows `source` in `font`, laying it out again only when it, the font
-    /// or the continuation indent changed.
-    func show(_ source: String, font: NSFont, continuationIndent: Int? = nil) {
-        if let shown, shown.source == source, shown.font == font, shown.continuationIndent == continuationIndent { return }
+    /// Shows `source` in `font`, laying it out again only when it, the font,
+    /// the continuation indent or the line height changed.
+    func show(_ source: String, font: NSFont, continuationIndent: Int? = nil, lineHeight: CGFloat? = nil) {
+        if let shown, shown.source == source, shown.font == font, shown.continuationIndent == continuationIndent,
+           shown.lineHeight == lineHeight { return }
         let sameSource = shown?.source == source
         let selection = selectedRange()
-        shown = (source, font, continuationIndent)
+        shown = (source, font, continuationIndent, lineHeight)
         sizes = [:]
         (textContainer as? HangingTextContainer)?.hang(source, font: font, extraColumns: continuationIndent)
+        var attributes: [NSAttributedString.Key: Any] = [.font: font]
+        if let lineHeight, let natural = layoutManager?.defaultLineHeight(for: font) {
+            let height = max(lineHeight, ceil(natural))
+            let style = NSMutableParagraphStyle()
+            style.minimumLineHeight = height
+            style.maximumLineHeight = height
+            attributes[.paragraphStyle] = style
+            // The extra height goes above the text; raise it to the middle.
+            attributes[.baselineOffset] = (height - natural) / 2
+        }
         // The line after a final line break takes its height from the typing attributes.
-        typingAttributes = [.font: font]
-        textStorage?.setAttributedString(NSAttributedString(string: source, attributes: [.font: font]))
+        typingAttributes = attributes
+        textStorage?.setAttributedString(NSAttributedString(string: source, attributes: attributes))
         // The new text needs its colours again.
         painted = nil
         // New code's selection starts before it, where VoiceOver's cursor
@@ -243,7 +259,7 @@ final class CodeNSTextView: NSTextView {
 /// The text container behind `CodeNSTextView`. When the code hangs, it
 /// starts each wrapped line's continuation under the line's leading
 /// indentation plus a few columns, moving the line fragment rather than
-/// changing the text, so the text keeps only its font.
+/// adding a paragraph style to the text.
 final class HangingTextContainer: NSTextContainer {
     /// Where each line starts, in UTF-16 offsets, ascending, and how far its
     /// continuation lines are indented.
