@@ -193,9 +193,10 @@ type Manager struct {
 	videos                attachment.Store
 	annotations           *kitannotation.Service
 	mailbox               subagent.Repository
-	// peerDeliveries counts the peer messages being delivered to or from
-	// each session, which can't be deleted meanwhile.
-	peerDeliveries        map[string]int
+	// boundaryDeliveries counts the peer messages being delivered to or from
+	// each session, and the task outcomes being delivered to it, which can't
+	// be deleted meanwhile.
+	boundaryDeliveries    map[string]int
 	subagentOwnerDeletion interface {
 		BeginOwnerDeletion(string) error
 		EndOwnerDeletion(string)
@@ -235,9 +236,9 @@ type Manager struct {
 	mailboxWorkers    map[string]*mailboxReactionWorker
 	mailboxSlots      chan struct{}
 	mailboxStarted    bool
-	// peerWakers holds the session whose pending peer messages a worker is
+	// reactionWakers holds the sessions whose pending reactions a worker is
 	// making sure a turn reads.
-	peerWakers map[string]*mailboxReactionWorker
+	reactionWakers map[string]*mailboxReactionWorker
 
 	// stopping refuses new work once StopIfIdle found the server idle.
 	stopping bool
@@ -372,11 +373,11 @@ type runtime struct {
 	admissionMu  admissionLock
 	mu           sync.Mutex
 	activeRun    string
-	// peerMessagesPending reports that the droid may hold peer messages no
-	// turn has read yet; a wake worker clears it once none is pending. It is
+	// reactionsPending reports that the droid may hold reactions no turn
+	// has read yet; a wake worker clears it once none is pending. It is
 	// written under mu and read without it, so hooks that run while other
 	// operations try for mu don't contend for it.
-	peerMessagesPending atomic.Bool
+	reactionsPending atomic.Bool
 	// published is set, under Manager.mu, once the runtime serves its
 	// session.
 	published atomic.Bool
@@ -670,7 +671,7 @@ func NewManager(store Repository, providers droids.Providers, bundleBuilder Runt
 		mailboxContext: mailboxContext, cancelMailbox: cancelMailbox,
 		runtimes: make(map[string]*runtime), loading: make(map[string]*runtimeLoad), deleting: make(map[string]bool), creating: make(map[string]*sessionCreation), temporary: make(map[string]SessionRecord), disposals: make(map[string]*temporaryDisposal), disposedTemporary: make(map[string]struct{}),
 		shutdownDone: make(chan struct{}), deletions: newDeletionLog(), mailboxWorkers: make(map[string]*mailboxReactionWorker), mailboxSlots: make(chan struct{}, maxConcurrentReactions),
-		peerDeliveries: make(map[string]int), peerWakers: make(map[string]*mailboxReactionWorker),
+		boundaryDeliveries: make(map[string]int), reactionWakers: make(map[string]*mailboxReactionWorker),
 		bashActive: make(map[string]*activeBashExecution), bashHistory: make(map[string]map[string]BashExecution),
 		bashNextSequence: make(map[string]int64),
 		bashSlots:        make(chan struct{}, maxConcurrentDirectBash),
@@ -1329,7 +1330,7 @@ func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool, optio
 		m.mu.Unlock()
 		return ErrDeleteBusy
 	}
-	if m.peerDeliveries[sessionID] > 0 {
+	if m.boundaryDeliveries[sessionID] > 0 {
 		m.mu.Unlock()
 		return ErrDeleteBusy
 	}
@@ -2372,9 +2373,9 @@ func (m *Manager) executePrompt(loaded *runtime, run *liveRun, handle droids.Exe
 	// spuriously report ErrConfigureBusy.
 	loaded.transitionMu.Unlock()
 	close(run.done)
-	// A peer message that arrived after the turn's last model call, or
+	// A reaction that arrived after the turn's last model call, or
 	// while it was ending, is read by a turn of its own.
-	m.wakePeerMessagesIfPending(loaded, sessionID)
+	m.wakeReactionsIfPending(loaded, sessionID)
 }
 
 func promptResultFromOutcome(sessionID, turnID string, outcome droids.Outcome, waitErr error) PromptResult {
@@ -2664,7 +2665,7 @@ func (m *Manager) runtime(ctx context.Context, sessionID string) (*runtime, erro
 		m.scheduleAutoName(sessionID)
 		// Peer messages left pending across a restart are read now, or once
 		// the resumed turn or restored queue ends.
-		m.notePendingPeerMessages(loaded, sessionID)
+		m.notePendingReactions(loaded, sessionID)
 		// Outcomes of tasks that settled while no runtime was loaded, or
 		// before a restart, are delivered now.
 		m.noteUndeliveredTaskOutcomes(loaded, sessionID)
@@ -2891,7 +2892,7 @@ func (m *Manager) newDroid(ctx context.Context, record SessionRecord) (*runtime,
 				},
 				wake: func() {
 					if loaded.published.Load() {
-						m.wakePeerMessages(sessionID)
+						m.wakeReactions(sessionID)
 					}
 				},
 			}
@@ -3019,7 +3020,7 @@ func (m *Manager) resumeRuntime(loaded *runtime, sessionID string) {
 		loaded.mu.Unlock()
 		loaded.admissionMu.Unlock()
 		m.startRestoredQueue(loaded, sessionID)
-		m.wakePeerMessagesIfPending(loaded, sessionID)
+		m.wakeReactionsIfPending(loaded, sessionID)
 		return
 	}
 	drainDone := make(chan error, 1)
@@ -3047,7 +3048,7 @@ func (m *Manager) resumeRuntime(loaded *runtime, sessionID string) {
 	loaded.admissionMu.Unlock()
 	// Prompts queued behind the resumed turn start once it has settled.
 	m.startRestoredQueue(loaded, sessionID)
-	m.wakePeerMessagesIfPending(loaded, sessionID)
+	m.wakeReactionsIfPending(loaded, sessionID)
 }
 
 func (r *runtime) close(ctx context.Context) error {
@@ -3198,9 +3199,9 @@ func (m *Manager) endTransition(sessionID string) {
 	}
 	loaded := m.runtimes[sessionID]
 	m.mu.Unlock()
-	// A peer message that arrived during the transition waits on no turn.
-	if loaded != nil && (loaded.peerMessagesPending.Load() || loaded.taskOutcomesPending.Load()) {
-		m.wakePeerMessages(sessionID)
+	// A reaction that arrived during the transition waits on no turn.
+	if loaded != nil && (loaded.reactionsPending.Load() || loaded.taskOutcomesPending.Load()) {
+		m.wakeReactions(sessionID)
 	}
 	m.ops.Done()
 }
