@@ -2,6 +2,7 @@ import Foundation
 import Synchronization
 import Testing
 @testable import Kit
+@_spi(Testing) import KitClient
 
 /// An ssh stand-in. Commands run to completion are answered by `respond`;
 /// a master connection runs `master`, which may ask questions through the
@@ -11,6 +12,7 @@ final class FakeSSH: SSHRunner, @unchecked Sendable {
     typealias Master = @Sendable (_ process: FakeSSHProcess, _ environment: [String: String]) async -> Void
 
     private let lock = Mutex<(runs: [[String]], starts: [[String]])>(([], []))
+    private let askpass = Mutex<AskpassBridge?>(nil)
     let respond: Respond
     let master: Master
 
@@ -22,6 +24,9 @@ final class FakeSSH: SSHRunner, @unchecked Sendable {
     var runs: [[String]] { lock.withLock { $0.runs } }
     var starts: [[String]] { lock.withLock { $0.starts } }
 
+    /// Makes the masters started from now on ask through `bridge`.
+    func ask(through bridge: AskpassBridge) { askpass.withLock { $0 = bridge } }
+
     func run(_ arguments: [String], environment: [String: String], timeout: Duration) async throws -> SSHOutput {
         lock.withLock { $0.runs.append(arguments) }
         return respond(arguments)
@@ -29,7 +34,7 @@ final class FakeSSH: SSHRunner, @unchecked Sendable {
 
     func start(_ arguments: [String], environment: [String: String]) throws -> any SSHProcess {
         lock.withLock { $0.starts.append(arguments) }
-        let process = FakeSSHProcess()
+        let process = FakeSSHProcess(askpass: askpass.withLock { $0 })
         let master = master
         Task { await master(process, environment) }
         return process
@@ -92,10 +97,12 @@ final class FakeSSH: SSHRunner, @unchecked Sendable {
 /// A fake long-lived ssh.
 final class FakeSSHProcess: SSHProcess, @unchecked Sendable {
     private let state = Mutex<(status: Int32?, diagnostics: String, waiters: [CheckedContinuation<Int32, Never>])>((nil, "", []))
+    private let askpass: AskpassBridge?
     let lines: AsyncStream<String>
     private let continuation: AsyncStream<String>.Continuation
 
-    init() {
+    init(askpass: AskpassBridge? = nil) {
+        self.askpass = askpass
         (lines, continuation) = AsyncStream.makeStream(of: String.self)
     }
 
@@ -104,10 +111,9 @@ final class FakeSSHProcess: SSHProcess, @unchecked Sendable {
 
     func emit(_ line: String) { continuation.yield(line) }
 
-    /// Asks through the askpass helper's protocol, as ssh's helper does.
+    /// Asks as ssh's helper does, through the bridge `environment` names.
     func ask(_ prompt: String, kind: String?, environment: [String: String]) async -> String? {
-        guard let socket = environment[Askpass.socketVariable], let nonce = environment[Askpass.nonceVariable] else { return nil }
-        return await askOffThePool(socket: socket, request: .init(nonce: nonce, prompt: prompt, kind: kind))
+        await askpass?.ask(prompt, kind: kind, environment: environment)
     }
 
     func exit(_ status: Int32, diagnostics: String = "") {
@@ -154,6 +160,7 @@ struct FakeSSHHosts {
         let directory = "/tmp/kt-" + UUID().uuidString.prefix(8)
         try SSHHosts.privateDirectory(directory)
         let bridge = try AskpassBridge(path: directory + "/a")
+        ssh.ask(through: bridge)
         let passwords = MemorySSHPasswords(passwords)
         let added = Recorded<String>()
         self.ssh = ssh
@@ -168,10 +175,8 @@ struct FakeSSHHosts {
             addKey: { key, environment in
                 // ssh-add asks for the passphrase through the same bridge.
                 for ask in 0..<keyAsks {
-                    let answer = await askOffThePool(socket: environment[Askpass.socketVariable] ?? "",
-                                                     request: .init(nonce: environment[Askpass.nonceVariable] ?? "",
-                                                                    prompt: ask == 0 ? "Enter passphrase for \(key): " : "Bad passphrase, try again for \(key): ",
-                                                                    kind: nil))
+                    let answer = await bridge.ask(ask == 0 ? "Enter passphrase for \(key): " : "Bad passphrase, try again for \(key): ",
+                                                  kind: nil, environment: environment)
                     added.append(key + "=" + (answer ?? ""))
                 }
             }))
@@ -193,5 +198,16 @@ final class Recorded<Value: Sendable>: Sendable {
 func askOffThePool(socket: String, request: Askpass.Request) async -> String? {
     await withCheckedContinuation { continuation in
         DispatchQueue.global().async { continuation.resume(returning: Askpass.ask(socket: socket, request: request)) }
+    }
+}
+
+extension AskpassBridge {
+    /// Asks as ssh's helper would with `environment`, which must name this
+    /// bridge's socket and an attempt's nonce, but hands the question over in
+    /// process. AskpassBridgeTests cover the socket; going through it here
+    /// would tie every host test to threads a busy test runner can starve.
+    func ask(_ prompt: String, kind: String?, environment: [String: String]) async -> String? {
+        guard environment[Askpass.socketVariable] == path, let nonce = environment[Askpass.nonceVariable] else { return nil }
+        return await answer(.init(nonce: nonce, prompt: prompt, kind: kind))
     }
 }
