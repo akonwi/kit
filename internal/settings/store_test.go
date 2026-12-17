@@ -670,6 +670,43 @@ func TestLoadReadClaudeConfigs(t *testing.T) {
 	}
 }
 
+func TestLoadMCPCodeMode(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name     string
+		document string
+		want     bool
+		warning  string
+	}{
+		{name: "default", document: `{}`, want: false},
+		{name: "no code mode field", document: `{"mcp":{}}`, want: false},
+		{name: "enabled", document: `{"mcp":{"codeMode":true}}`, want: true},
+		{name: "disabled", document: `{"mcp":{"codeMode":false}}`, want: false},
+		{name: "wrong type", document: `{"mcp":{"codeMode":"yes"}}`, want: false, warning: `settings field "mcp.codeMode": must be a boolean; using false`},
+		{name: "not an object", document: `{"mcp":true}`, want: false, warning: `settings field "mcp": must be an object; ignoring`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), "settings.json")
+			if err := os.WriteFile(path, []byte(test.document), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			settings, warnings, err := newTestStore(t, path).Load()
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			var gotWarning string
+			if len(warnings) == 1 {
+				gotWarning = warnings[0].Error()
+			}
+			if settings.MCPCodeMode != test.want || gotWarning != test.warning || len(warnings) > 1 {
+				t.Fatalf("Load() MCPCodeMode = %v, warnings = %v; want %v, %q", settings.MCPCodeMode, warnings, test.want, test.warning)
+			}
+		})
+	}
+}
+
 func TestLoadMissingSettingsReadsClaudeConfigs(t *testing.T) {
 	t.Parallel()
 

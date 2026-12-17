@@ -53,6 +53,9 @@ type caller struct {
 	// notes collects what the call's result should say about questions
 	// that couldn't be asked.
 	notes *callNotes
+	// waiting, when set, is told when the call starts and stops waiting for
+	// its user's answer.
+	waiting func(bool)
 }
 
 // maxCallNotes bounds the notes one call's result carries.
@@ -132,13 +135,22 @@ func (m *Manager) canAsk() bool {
 // callContext carries a namespace tool call's progress updates and its
 // asker, bound to the call until done closes, to the namespace's transport.
 func (m *Manager) callContext(ctx context.Context, call droids.ToolContext, update droids.ToolUpdate, done <-chan struct{}) context.Context {
+	return withCaller(ctx, m.newCaller(call, done), update)
+}
+
+// newCaller makes the caller of a tool call that returns when done closes.
+func (m *Manager) newCaller(call droids.ToolContext, done <-chan struct{}) caller {
 	m.mu.Lock()
 	owner, asker := m.owner, m.asker
 	m.mu.Unlock()
+	return caller{call: call, owner: owner, asker: asker, done: done, asking: make(chan struct{}, 1), notes: &callNotes{}}
+}
+
+// withCaller carries c and where its progress shows to the namespace's
+// transport.
+func withCaller(ctx context.Context, c caller, update droids.ToolUpdate) context.Context {
 	ctx = context.WithValue(ctx, progressContextKey{}, update)
-	return context.WithValue(ctx, callerContextKey{}, caller{
-		call: call, owner: owner, asker: asker, done: done, asking: make(chan struct{}, 1), notes: &callNotes{},
-	})
+	return context.WithValue(ctx, callerContextKey{}, c)
 }
 
 // callerIn returns the namespace tool call running in ctx, if any, whether
@@ -195,6 +207,10 @@ func (c caller) ask(ctx context.Context, question droids.Question) (droids.Settl
 	}
 	if err := ctx.Err(); err != nil {
 		return droids.Settlement{}, err
+	}
+	if c.waiting != nil {
+		c.waiting(true)
+		defer c.waiting(false)
 	}
 	return c.asker(ctx, c.call, question)
 }

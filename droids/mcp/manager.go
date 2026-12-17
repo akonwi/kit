@@ -433,18 +433,22 @@ func namespaceToolName(name string) (string, error) {
 	return toolName, nil
 }
 
+// noteFailure records err as the namespace's error when an operation failed
+// because the namespace could not connect.
+func (ns *namespace) noteFailure(err error) {
+	if err == nil {
+		return
+	}
+	ns.mu.Lock()
+	connectionFailed := ns.session == nil && (ns.state == "connecting" || ns.state == "authorizing" || ns.state == "connected")
+	ns.mu.Unlock()
+	if connectionFailed {
+		ns.setStatus("error", err)
+	}
+}
+
 func (ns *namespace) execute(ctx context.Context, req namespaceRequest) (result droids.ToolResult, resultErr error) {
-	defer func() {
-		if resultErr == nil {
-			return
-		}
-		ns.mu.Lock()
-		connectionFailed := ns.session == nil && (ns.state == "connecting" || ns.state == "authorizing" || ns.state == "connected")
-		ns.mu.Unlock()
-		if connectionFailed {
-			ns.setStatus("error", resultErr)
-		}
-	}()
+	defer func() { ns.noteFailure(resultErr) }()
 	if req.Action == "logout" {
 		if ns.config.Logout == nil {
 			return droids.ToolResult{}, fmt.Errorf("MCP namespace %q does not use managed authentication", ns.config.Name)
@@ -731,7 +735,11 @@ func (ns *namespace) describe(ctx context.Context, name string) (droids.ToolResu
 	if tool.Description != "" {
 		lines = append(lines, cleanMetadata(tool.Description, 2000))
 	}
-	lines = append(lines, "", "Input schema:", string(input))
+	readOnly := "Read-only: no"
+	if readOnlyTool(tool) {
+		readOnly = "Read-only: yes"
+	}
+	lines = append(lines, "", readOnly, "", "Input schema:", string(input))
 	if tool.OutputSchema != nil {
 		output, err := json.MarshalIndent(tool.OutputSchema, "", "  ")
 		if err != nil {
@@ -746,16 +754,33 @@ func (ns *namespace) describe(ctx context.Context, name string) (droids.ToolResu
 }
 
 func (ns *namespace) call(ctx context.Context, name string, arguments map[string]any) (droids.ToolResult, error) {
-	tools, err := ns.loadTools(ctx)
+	result, notes, err := ns.callRemote(ctx, name, arguments)
 	if err != nil {
 		return droids.ToolResult{}, err
 	}
+	converted, err := convertCallResult(ns.config.Name, name, result)
+	if err != nil {
+		return droids.ToolResult{}, err
+	}
+	for _, note := range notes {
+		converted.Content = append(converted.Content, droids.TextContent{Text: note})
+	}
+	return converted, nil
+}
+
+// callRemote calls one remote tool and returns its result as the server
+// sent it, with the notes its result should end with.
+func (ns *namespace) callRemote(ctx context.Context, name string, arguments map[string]any) (*sdkmcp.CallToolResult, []string, error) {
+	tools, err := ns.loadTools(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	if _, ok := tools[name]; !ok {
-		return droids.ToolResult{}, fmt.Errorf("tool %q was not found in MCP namespace %q", name, ns.config.Name)
+		return nil, nil, fmt.Errorf("tool %q was not found in MCP namespace %q", name, ns.config.Name)
 	}
 	session, err := ns.connect(ctx)
 	if err != nil {
-		return droids.ToolResult{}, err
+		return nil, nil, err
 	}
 	if arguments == nil {
 		arguments = map[string]any{}
@@ -773,17 +798,12 @@ func (ns *namespace) call(ctx context.Context, name string, arguments map[string
 		if isConnectionError(err) && ns.invalidateSession(session) && errors.Is(err, ErrAuthenticationChanged) {
 			_ = closeSessionBounded(context.Background(), session)
 		}
-		return droids.ToolResult{}, fmt.Errorf("call MCP tool %s.%s: %w", ns.config.Name, name, err)
+		return nil, nil, fmt.Errorf("call MCP tool %s.%s: %w", ns.config.Name, name, err)
 	}
-	notes := finish()
-	converted, err := convertCallResult(ns.config.Name, name, result)
-	if err != nil {
-		return droids.ToolResult{}, err
+	if result == nil {
+		return nil, nil, fmt.Errorf("MCP tool %s.%s returned no result", ns.config.Name, name)
 	}
-	for _, note := range notes {
-		converted.Content = append(converted.Content, droids.TextContent{Text: note})
-	}
-	return converted, nil
+	return result, finish(), nil
 }
 
 func (ns *namespace) logout(ctx context.Context) error {

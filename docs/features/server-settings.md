@@ -25,7 +25,8 @@ Client preferences in the same file, such as `theme`, `diffWrapLines`,
 `diffLayout` (`unified` or `split`), and `workspacePanes` (`rex` or `tabs`;
 see [workspace views in panes](workspace-views.md)), stay with each client. The server's
 access settings under `server` are changed with `kit server expose` or by
-editing the file, not through the API.
+editing the file, not through the API. So is `mcp.codeMode`, which offers the
+`mcp_run` tool to sessions with MCP servers; see [MCP code mode](mcp-code-mode.md).
 
 ## New sessions
 

@@ -321,6 +321,21 @@ func Run(ctx context.Context, options RunOptions) error {
 		Context:             &systemprompt.ContextBuilderOptions{Paths: paths},
 		MCPLoader:           mcpLoader,
 		MCPLauncher:         mcpLauncher,
+		// Code mode follows the setting each time a runtime loads or reloads
+		// its MCP namespaces.
+		MCPCodeMode: func() bool {
+			current, warnings, loadErr := settingsStore.Load()
+			if loadErr != nil {
+				logger.Warn("load MCP code mode setting", "error", loadErr)
+				return false
+			}
+			for _, warning := range warnings {
+				if warning.Field == "mcp" || warning.Field == "mcp.codeMode" {
+					logger.Warn("ignoring invalid MCP code mode setting", "error", warning)
+				}
+			}
+			return current.MCPCodeMode
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("create runtime bundle builder: %w", err)

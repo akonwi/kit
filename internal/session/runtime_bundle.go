@@ -15,6 +15,7 @@ import (
 	"github.com/akonwi/kit/droids"
 	"github.com/akonwi/kit/droids/mcp"
 	"github.com/akonwi/kit/internal/attachment"
+	"github.com/akonwi/kit/internal/codemode"
 	"github.com/akonwi/kit/internal/codingtools"
 	"github.com/akonwi/kit/internal/inspectimage"
 	"github.com/akonwi/kit/internal/mcpconfig"
@@ -59,6 +60,10 @@ type RuntimeBundle struct {
 	// configured. The owning session runtime closes it; subagents of that session
 	// borrow its tools and must not close it.
 	MCP *mcp.Manager
+	// MCPRun is the mcp_run tool over MCP's namespaces when code mode is on,
+	// and otherwise nil. It is in Tools too, and subagents borrow it with
+	// the namespace tools.
+	MCPRun droids.AnyTool
 }
 
 // RuntimeBundleBuilder resolves the prompt and tools applicable to a session
@@ -109,6 +114,10 @@ type RuntimeBundleOptions struct {
 	// namespaces instead of starting duplicate server processes.
 	MCPLoader   MCPConfigLoader
 	MCPLauncher MCPLauncher
+	// MCPCodeMode reports the mcp.codeMode setting when a bundle is built.
+	// When it is on and the session has MCP namespaces, the bundle offers
+	// the mcp_run tool. Nil means off.
+	MCPCodeMode func() bool
 }
 
 // MCPConfigLoader resolves the MCP servers applicable to one session cwd.
@@ -140,6 +149,7 @@ type defaultRuntimeBundleBuilder struct {
 	attachmentProtected []string
 	mcpLoader           MCPConfigLoader
 	mcpLauncher         MCPLauncher
+	mcpCodeMode         func() bool
 }
 
 // NewRuntimeBundleBuilder constructs Kit's standard atomic prompt/tool builder.
@@ -176,6 +186,7 @@ func NewRuntimeBundleBuilder(options RuntimeBundleOptions) (RuntimeBundleBuilder
 		attachmentProtected: append([]string(nil), options.AttachmentProtected...),
 		mcpLoader:           options.MCPLoader,
 		mcpLauncher:         options.MCPLauncher,
+		mcpCodeMode:         options.MCPCodeMode,
 	}
 	if options.Context != nil {
 		builder.context, err = systemprompt.NewContextBuilder(composer, *options.Context)
@@ -318,8 +329,14 @@ func (b *defaultRuntimeBundleBuilder) Build(ctx context.Context, record SessionR
 	if err != nil {
 		return RuntimeBundle{}, err
 	}
+	var mcpRun droids.AnyTool
 	if manager != nil {
 		tools = append(tools, manager.Tools()...)
+		if b.mcpCodeMode != nil && b.mcpCodeMode() {
+			if mcpRun = codemode.New(manager, codemode.DefaultLimits()); mcpRun != nil {
+				tools = append(tools, mcpRun)
+			}
+		}
 	}
 	return RuntimeBundle{
 		Prompt: systemprompt.Result{
@@ -327,7 +344,7 @@ func (b *defaultRuntimeBundleBuilder) Build(ctx context.Context, record SessionR
 			Sources:     append([]systemprompt.Source(nil), result.Sources...),
 			Diagnostics: append(append([]systemprompt.Diagnostic(nil), result.Diagnostics...), diagnostics...),
 		},
-		Tools: tools, PromptCommands: commands, Subagents: subagents, Skills: offering, MCP: manager,
+		Tools: tools, PromptCommands: commands, Subagents: subagents, Skills: offering, MCP: manager, MCPRun: mcpRun,
 		MCPServers: mcpServers, MCPWarnings: mcpWarnings, ProjectUnavailable: projectUnavailable,
 	}, nil
 }

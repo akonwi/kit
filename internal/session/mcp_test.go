@@ -31,6 +31,11 @@ func mcpProject(t *testing.T, contents string) string {
 
 func mcpBundleBuilder(t *testing.T, cwd string) RuntimeBundleBuilder {
 	t.Helper()
+	return mcpBundleBuilderWith(t, nil)
+}
+
+func mcpBundleBuilderWith(t *testing.T, codeMode func() bool) RuntimeBundleBuilder {
+	t.Helper()
 	registry, err := skills.NewRegistry()
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +53,7 @@ func mcpBundleBuilder(t *testing.T, cwd string) RuntimeBundleBuilder {
 		Registry:    registry,
 		MCPLoader:   loader,
 		MCPLauncher: launcher,
+		MCPCodeMode: codeMode,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +63,12 @@ func mcpBundleBuilder(t *testing.T, cwd string) RuntimeBundleBuilder {
 
 func buildMCPBundle(t *testing.T, cwd string) RuntimeBundle {
 	t.Helper()
-	builder := mcpBundleBuilder(t, cwd)
+	return buildMCPBundleWith(t, cwd, nil)
+}
+
+func buildMCPBundleWith(t *testing.T, cwd string, codeMode func() bool) RuntimeBundle {
+	t.Helper()
+	builder := mcpBundleBuilderWith(t, codeMode)
 	bundle, err := builder.Build(t.Context(), SessionRecord{ID: "session_1", CWD: cwd}, func() string { return cwd })
 	if err != nil {
 		t.Fatalf("build bundle: %v", err)
@@ -108,6 +119,41 @@ func TestRuntimeBundleExposesConfiguredMCPNamespaceAsATool(t *testing.T) {
 	baseline := baselineToolCount(t, cwd)
 	if got := len(bundle.Tools); got != baseline+1 {
 		t.Fatalf("bundle tools = %d, want %d including the docs namespace", got, baseline+1)
+	}
+}
+
+// With code mode on, a session with MCP namespaces also gets mcp_run, after
+// the namespace tools; with it off, it doesn't. The setting is read when the
+// bundle is built.
+func TestRuntimeBundleOffersMCPRunWithCodeMode(t *testing.T) {
+	cwd := mcpProject(t, `{"mcpServers":{"docs":{"command":"docs-server"},"team-directory":{"command":"teams-server"}}}`)
+	codeMode := false
+	setting := func() bool { return codeMode }
+
+	off := buildMCPBundleWith(t, cwd, setting)
+	if off.MCPRun != nil {
+		t.Fatal("code mode off offered mcp_run")
+	}
+	codeMode = true
+	on := buildMCPBundleWith(t, cwd, setting)
+	if on.MCPRun == nil || on.MCPRun.Name() != "mcp_run" {
+		t.Fatalf("code mode on offered %v", on.MCPRun)
+	}
+	names := make([]string, 0, 3)
+	for _, tool := range on.Tools[len(on.Tools)-3:] {
+		names = append(names, tool.Name())
+	}
+	if strings.Join(names, ",") != "docs,team-directory,mcp_run" {
+		t.Fatalf("last tools = %v, want the namespaces then mcp_run", names)
+	}
+	if got := len(on.Tools); got != len(off.Tools)+1 {
+		t.Fatalf("tools with code mode = %d, want %d", got, len(off.Tools)+1)
+	}
+
+	// A session without namespaces gets no mcp_run, whatever the setting.
+	none := buildMCPBundleWith(t, mcpProject(t, `{"mcpServers":{}}`), setting)
+	if none.MCPRun != nil {
+		t.Fatal("a session without MCP namespaces offered mcp_run")
 	}
 }
 

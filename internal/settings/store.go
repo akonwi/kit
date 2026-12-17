@@ -48,6 +48,10 @@ type Settings struct {
 	// ServerAllowedOrigins are canonical origins from server.allowedOrigins
 	// that the daemon accepts in Origin headers in addition to its own host.
 	ServerAllowedOrigins []string
+	// MCPCodeMode is mcp.codeMode: whether conversations with MCP namespaces
+	// get the mcp_run tool, which runs JavaScript programs across them. It
+	// defaults to false.
+	MCPCodeMode bool
 
 	fields map[string]json.RawMessage
 }
@@ -561,6 +565,17 @@ func (s *Store) load() (Settings, []Warning, error) {
 			warnings = append(warnings, listWarnings...)
 		}
 	}
+	if raw, ok := fields["mcp"]; ok {
+		var mcp map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &mcp); err != nil || mcp == nil {
+			warnings = append(warnings, Warning{Field: "mcp", Err: errors.New("must be an object; ignoring")})
+		} else if encoded, ok := mcp["codeMode"]; ok {
+			if err := json.Unmarshal(encoded, &result.MCPCodeMode); err != nil {
+				warnings = append(warnings, Warning{Field: "mcp.codeMode", Err: errors.New("must be a boolean; using false")})
+				result.MCPCodeMode = false
+			}
+		}
+	}
 	if raw, ok := fields["modelOverrides"]; ok {
 		var overrides map[string]json.RawMessage
 		if err := json.Unmarshal(raw, &overrides); err != nil {
@@ -684,7 +699,8 @@ func cloneSettings(source Settings) Settings {
 	result := Settings{Theme: source.Theme, DefaultModel: source.DefaultModel, CompactionModel: source.CompactionModel, DiffWrapLines: source.DiffWrapLines, DiffLayout: source.DiffLayout,
 		WorkspacePanes:       source.WorkspacePanes,
 		PromptCacheRetention: source.PromptCacheRetention, ReadClaudeConfigs: source.ReadClaudeConfigs, ServerListen: source.ServerListen,
-		ServerAllowedHosts: slices.Clone(source.ServerAllowedHosts), ServerAllowedOrigins: slices.Clone(source.ServerAllowedOrigins), fields: make(map[string]json.RawMessage, len(source.fields))}
+		ServerAllowedHosts: slices.Clone(source.ServerAllowedHosts), ServerAllowedOrigins: slices.Clone(source.ServerAllowedOrigins),
+		MCPCodeMode: source.MCPCodeMode, fields: make(map[string]json.RawMessage, len(source.fields))}
 	if source.ModelOverrides != nil {
 		result.ModelOverrides = make(map[string]ModelOverride, len(source.ModelOverrides))
 		for selector, override := range source.ModelOverrides {

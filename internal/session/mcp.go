@@ -33,5 +33,9 @@ func (m *Manager) MCPTools(ctx context.Context, sessionID string) ([]droids.AnyT
 	if runtime.bundle.MCP == nil {
 		return nil, nil
 	}
-	return runtime.bundle.MCP.Tools(), nil
+	tools := runtime.bundle.MCP.Tools()
+	if runtime.bundle.MCPRun != nil {
+		tools = append(tools, runtime.bundle.MCPRun)
+	}
+	return tools, nil
 }
