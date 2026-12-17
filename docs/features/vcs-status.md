@@ -133,10 +133,21 @@ revalidated immediately before delivery so queued stale results cannot cross a
 workspace or revision change. Delivery retries reuse the transition's boundary
 ID, while separate transitions receive separate IDs.
 
-Information boundaries never start an idle turn. During active work they become
-available at the next safe model boundary; while idle they remain pending until
-a later user turn or an explicit harness reaction. Rich-only changes do not
-produce duplicate native VCS records. The
+During active work a boundary becomes available at the next safe model
+boundary; while idle it remains pending until a later turn. Three transitions
+of the same pull request are actionable: a required check newly fails at the
+current head, changes are newly requested, and merge readiness becomes ready.
+Kit reacts to these as it does to a peer message
+([ADR 0080](../adrs/0080-exchange-plain-messages-between-peer-sessions.md)):
+an idle session starts a turn that reads the boundary, a running turn reads it
+at its next model boundary, and one left unread when a turn or transition ends
+starts a turn then. Kit admits that turn only if the latest status is still for
+the same pull request and head revision and the transition still holds;
+otherwise the boundary only informs. A session's first observation of a pull
+request is never actionable, and a restart forgets which pending boundaries
+were actionable, so they then only inform. The turn keeps the session's model,
+tools, interceptors and approvals, and its summary names the transition without
+remote text. Rich-only changes do not produce duplicate native VCS records. The
 observer and Droid both impose hard bounds; a rich-status subscription that
 cannot retain every transition terminates explicitly instead of silently
 coalescing or replacing an observed state.
