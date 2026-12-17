@@ -9,7 +9,8 @@ let package = Package(
         .package(path: "../apple/KitShared"),
         .package(path: "Vendor/CodeEditTextView"),
         .package(url: "https://github.com/swiftlang/swift-markdown.git", exact: "0.8.0"),
-        .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter.git", exact: "0.25.0"),
+        // Its 0.25.0 tag was deleted upstream; pinned to the commit it named.
+        .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter.git", revision: "08ef81eb8620617b55b08868126707ad72bf754f"),
         .package(path: "Vendor/CodeEditSourceEditor"),
         .package(url: "https://github.com/CodeEditApp/CodeEditLanguages.git", exact: "0.1.20"),
         .package(url: "https://github.com/apple/swift-openapi-runtime.git", exact: "1.12.1"),
