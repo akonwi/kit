@@ -352,18 +352,48 @@ func TestPeerMessageStartsATurnInAnIdleRecipient(t *testing.T) {
 func TestPeerMessagesBetweenTwoBusySessions(t *testing.T) {
 	h := newPeerHarness(t)
 	left, right := h.create("Left"), h.create("Right")
-	var barrier sync.WaitGroup
-	barrier.Add(2)
-	h.providers.setResponder(func(_ context.Context, sessionID string, call int, request droids.Request) droids.AssistantMessage {
+	// meet returns once both turns have reached m, or false if a turn's
+	// model call is canceled first.
+	type meeting struct {
+		mu      sync.Mutex
+		arrived int
+		all     chan struct{}
+	}
+	started, sent := &meeting{all: make(chan struct{})}, &meeting{all: make(chan struct{})}
+	meet := func(ctx context.Context, m *meeting) bool {
+		m.mu.Lock()
+		if m.arrived++; m.arrived == 2 {
+			close(m.all)
+		}
+		m.mu.Unlock()
+		select {
+		case <-m.all:
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	}
+	h.providers.setResponder(func(ctx context.Context, sessionID string, call int, request droids.Request) droids.AssistantMessage {
 		other := right.ID
 		if sessionID == right.ID {
 			other = left.ID
 		}
-		if call == 1 {
+		switch call {
+		case 1:
 			// Both turns are running before either sends.
-			barrier.Done()
-			barrier.Wait()
+			if !meet(ctx, started) {
+				return text("canceled")
+			}
 			return sendTo("call_send", other, "Hello from "+sessionID, "")
+		case 2:
+			// A turn makes its second call only after its send returned, so
+			// once both are here, each message waits in a turn still running.
+			// One more call reads it there.
+			if !meet(ctx, sent) {
+				return text("canceled")
+			}
+			return droids.AssistantMessage{Provider: "test", Model: "echo", StopReason: droids.StopReasonToolUse,
+				Content: []droids.AssistantContent{droids.ToolCall{ID: "call_discover", Name: "peer_session", Arguments: []byte(`{"action":"discover"}`)}}}
 		}
 		return text("done")
 	})
