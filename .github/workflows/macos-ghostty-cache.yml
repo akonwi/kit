@@ -2,10 +2,14 @@ name: macOS libghostty cache
 # Pull requests read caches saved on their base branch, and no other
 # workflow runs on main. This one builds the pinned libghostty on main, so
 # a new pull request's macOS jobs restore it instead of each building it.
+# GitHub evicts a cache unused for 7 days; the schedule restores it twice a
+# week, which keeps it, or rebuilds it once evicted.
 on:
   push:
     branches: [main]
     paths: ['apps/macos/script/build_ghosttykit.sh', 'apps/macos/ThirdParty/Ghostty/**', '.github/actions/setup-ghostty/**', '.github/workflows/macos-ghostty-cache.yml']
+  schedule:
+    - cron: '17 6 * * 1,4'
   workflow_dispatch:
 jobs:
   libghostty:
