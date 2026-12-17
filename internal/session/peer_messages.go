@@ -77,7 +77,7 @@ func (m *Manager) SendPeerMessage(ctx context.Context, sender string, call droid
 	if err != nil {
 		return peer.Message{}, fmt.Errorf("%w: %v", peer.ErrInvalid, err)
 	}
-	started, err := m.startPeerMessageTurn(ctx, loaded, recipient, boundary, nil)
+	started, err := m.startReactionTurn(ctx, loaded, recipient, boundary, nil)
 	if err != nil {
 		return peer.Message{}, err
 	}
@@ -101,7 +101,7 @@ func (m *Manager) reactToPullRequestStatus(ctx context.Context, loaded *runtime,
 		return false
 	}
 	defer m.endAdmission()
-	started, err := m.startPeerMessageTurn(ctx, loaded, sessionID, boundary, admit)
+	started, err := m.startReactionTurn(ctx, loaded, sessionID, boundary, admit)
 	return err == nil && started
 }
 
@@ -153,10 +153,10 @@ func peerMessageBoundary(id string, sender SessionRecord, text, inReplyTo string
 	}, nil
 }
 
-// startPeerMessageTurn records boundary and starts the turn that reads it in
+// startReactionTurn records boundary and starts the turn that reads it in
 // one droids operation, when loaded can start a turn now and admit, if not
 // nil, still holds. It reports false, having recorded nothing, when it can't.
-func (m *Manager) startPeerMessageTurn(ctx context.Context, loaded *runtime, sessionID string, boundary droids.BoundaryMessage, admit func() bool) (bool, error) {
+func (m *Manager) startReactionTurn(ctx context.Context, loaded *runtime, sessionID string, boundary droids.BoundaryMessage, admit func() bool) (bool, error) {
 	if !loaded.transitionMu.TryRLock() {
 		return false, nil
 	}
