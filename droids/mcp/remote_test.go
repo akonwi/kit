@@ -164,3 +164,32 @@ func TestRemoteCallsAskTheCallsUser(t *testing.T) {
 		t.Fatalf("after release: events %v, result %#v", events, result)
 	}
 }
+
+// A call without arguments to a tool that requires some says how to pass
+// them, without calling the server.
+func TestACallWithoutRequiredArgumentsSaysHowToPassThem(t *testing.T) {
+	server := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "storage", Version: "1"}, nil)
+	var calls int
+	sdkmcp.AddTool(server, &sdkmcp.Tool{Name: "delete_bucket"},
+		func(_ context.Context, _ *sdkmcp.CallToolRequest, _ struct {
+			Name string `json:"name"`
+		}) (*sdkmcp.CallToolResult, any, error) {
+			calls++
+			return &sdkmcp.CallToolResult{Content: []sdkmcp.Content{&sdkmcp.TextContent{Text: "deleted"}}}, nil, nil
+		})
+	manager, err := NewManager(Server{Name: "storage", Transport: inMemoryTransport(t, server)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Close()
+	ns := manager.namespaces[0]
+	_, err = ns.execute(t.Context(), namespaceRequest{Action: "call", Tool: "delete_bucket"})
+	want := `storage.delete_bucket requires the arguments name, but the call has none. Pass them in the arguments field: {"action": "call", "tool": "delete_bucket", "arguments": {"name": ...}}`
+	if err == nil || err.Error() != want || calls != 0 {
+		t.Fatalf("error = %v, server calls = %d\nwant %s", err, calls, want)
+	}
+	result, err := ns.execute(t.Context(), namespaceRequest{Action: "call", Tool: "delete_bucket", Arguments: map[string]any{"name": "logs"}})
+	if err != nil || result.Content[0].(droids.TextContent).Text != "deleted" {
+		t.Fatalf("call with arguments = %#v, %v", result, err)
+	}
+}

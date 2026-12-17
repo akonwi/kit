@@ -14,12 +14,15 @@ import (
 )
 
 const (
-	defaultMaxParallelTools   = 8
-	defaultSubscriptionBuffer = 128
-	maxSubscriptionBuffer     = 4096
-	maxSubscriptionReplay     = 1000
-	maxPendingSteering        = 64
-	maxPendingBoundaries      = 64
+	defaultMaxParallelTools = 8
+	// defaultMaxRepeatedToolFailures is ExecutionPolicy.MaxRepeatedToolFailures
+	// when it is zero.
+	defaultMaxRepeatedToolFailures = 5
+	defaultSubscriptionBuffer      = 128
+	maxSubscriptionBuffer          = 4096
+	maxSubscriptionReplay          = 1000
+	maxPendingSteering             = 64
+	maxPendingBoundaries           = 64
 )
 
 type sdkRuntime struct {
@@ -194,6 +197,9 @@ func Spawn(ctx context.Context, id ConversationID, config Config) (*Droid, error
 		if execution.MaxParallelTools == 0 {
 			execution.MaxParallelTools = defaultMaxParallelTools
 		}
+	}
+	if execution.MaxRepeatedToolFailures == 0 {
+		execution.MaxRepeatedToolFailures = defaultMaxRepeatedToolFailures
 	}
 	if execution.MaxParallelTools < 1 {
 		return nil, fmt.Errorf("droids: MaxParallelTools must be positive")

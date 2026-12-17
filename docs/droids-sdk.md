@@ -864,9 +864,10 @@ type ExecutionBudget struct {
 }
 
 type ExecutionPolicy struct {
-    Budget           ExecutionBudget
-    ToolExecution    ExecutionMode
-    MaxParallelTools int
+    Budget                  ExecutionBudget
+    ToolExecution           ExecutionMode
+    MaxParallelTools        int
+    MaxRepeatedToolFailures int
 }
 ```
 
@@ -875,12 +876,20 @@ Defaults:
 - `MaxModelCycles == 0`: unbounded
 - `ToolExecution`: parallel
 - `MaxParallelTools`: 8
+- `MaxRepeatedToolFailures`: 5 (a negative value is unbounded)
 
 The droid serializes its model cycles. Parallelism applies only inside an
 eligible tool batch.
 
 When a finite cycle budget is exhausted at a safe boundary, droids persists a
 checkpoint and pauses before issuing another provider request.
+
+When one turn makes the same tool call, with the same arguments up to spacing
+and member order, and it fails `MaxRepeatedToolFailures` times in a row, the
+turn fails with a `DroidErrorRepeatedToolFailure` error that names the tool. A
+success of that call starts its count again. The count is read from the
+turn's durable context, so it survives recovery. It stops a model that keeps
+repeating a call it can't fix from spending without end.
 
 ## Retry policy
 

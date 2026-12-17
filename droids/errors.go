@@ -66,6 +66,8 @@ func safeRuntimeError(kind DroidErrorKind, err error) string {
 		return "Droid continuation is unsafe"
 	case DroidErrorInternal:
 		return "Droid execution was interrupted"
+	case DroidErrorRepeatedToolFailure:
+		return boundedErrorText(err)
 	default:
 		return boundedErrorText(err)
 	}

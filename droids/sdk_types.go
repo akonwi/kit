@@ -184,6 +184,13 @@ type ExecutionPolicy struct {
 	Budget           ExecutionBudget
 	ToolExecution    ExecutionMode
 	MaxParallelTools int
+	// MaxRepeatedToolFailures is how many times in a row one turn may make
+	// the same tool call, with the same arguments, and have it fail. The
+	// turn fails, with DroidErrorRepeatedToolFailure, when a call reaches
+	// it, so a model that keeps repeating a call it can't fix doesn't spend
+	// without end. Zero means the default of 5; a negative value is
+	// unbounded.
+	MaxRepeatedToolFailures int
 }
 
 // CompactionConfig contains the only public automatic-compaction overrides.
@@ -297,6 +304,10 @@ const (
 	DroidErrorCompaction  DroidErrorKind = "compaction"
 	DroidErrorUnsafe      DroidErrorKind = "unsafe_continuation"
 	DroidErrorInternal    DroidErrorKind = "internal"
+	// DroidErrorRepeatedToolFailure is a turn stopped because the model made
+	// the same failing tool call ExecutionPolicy.MaxRepeatedToolFailures
+	// times in a row.
+	DroidErrorRepeatedToolFailure DroidErrorKind = "repeated_tool_failure"
 )
 
 // DroidError is safe, bounded terminal diagnostic information.

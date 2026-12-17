@@ -80,6 +80,10 @@ func (rt *sdkRuntime) run(ctx context.Context, turnID TurnID, generation uint64)
 			if terminate && rt.tryFinishRunSuccess(turnID, nil, results) {
 				return
 			}
+			if err := rt.repeatedToolFailure(turnID); err != nil {
+				rt.finishRunFailure(turnID, DroidErrorRepeatedToolFailure, err)
+				return
+			}
 			continue
 		}
 		recovered, err := rt.recoverPersistedCycle(ctx, turnID)

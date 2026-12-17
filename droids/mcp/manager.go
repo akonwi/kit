@@ -754,6 +754,16 @@ func (ns *namespace) describe(ctx context.Context, name string) (droids.ToolResu
 }
 
 func (ns *namespace) call(ctx context.Context, name string, arguments map[string]any) (droids.ToolResult, error) {
+	if len(arguments) == 0 {
+		tools, err := ns.loadTools(ctx)
+		if err != nil {
+			return droids.ToolResult{}, err
+		}
+		if required := requiredArguments(tools[name]); len(required) > 0 {
+			return droids.ToolResult{}, fmt.Errorf("%s.%s requires the arguments %s, but the call has none. Pass them in the arguments field: {\"action\": \"call\", \"tool\": %q, \"arguments\": {%q: ...}}",
+				ns.config.Name, name, strings.Join(required, ", "), name, required[0])
+		}
+	}
 	result, notes, err := ns.callRemote(ctx, name, arguments)
 	if err != nil {
 		return droids.ToolResult{}, err
@@ -971,4 +981,22 @@ func discoveryResult(namespace, action, tool, text string, count int) droids.Too
 		Content: []droids.ResultContent{droids.TextContent{Text: text}},
 		Details: details,
 	}
+}
+
+// requiredArguments returns the properties tool's input schema requires.
+func requiredArguments(tool *sdkmcp.Tool) []string {
+	if tool == nil || tool.InputSchema == nil {
+		return nil
+	}
+	encoded, err := json.Marshal(tool.InputSchema)
+	if err != nil {
+		return nil
+	}
+	var schema struct {
+		Required []string `json:"required"`
+	}
+	if json.Unmarshal(encoded, &schema) != nil {
+		return nil
+	}
+	return schema.Required
 }
