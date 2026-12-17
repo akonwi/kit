@@ -6,8 +6,9 @@ import KitMermaid
 /// A graph-shaped diagram laid out with the layered layout as a graphic
 /// (ADR 0092): nodes in their shapes, curved edges in their strokes with
 /// their own ending each, edge text on plates, wrapped rather than cut,
-/// loops beside their node, and a title above. Each diagram type that is a graph describes itself as
-/// a `Graph` and is drawn by it.
+/// loops beside their node, groups framed with their title, and a title
+/// above. Each diagram type that is a graph describes itself as a `Graph`
+/// and is drawn by it.
 enum LayeredGraphic {
     /// The way edges flow.
     enum Direction: Equatable {
@@ -22,10 +23,14 @@ enum LayeredGraphic {
         /// or a ring.
         var lines: [String]
         var part: Part
+        /// The innermost group it is in, if any.
+        var group: Int?
     }
 
     struct Edge {
-        /// Indexes of the nodes it leaves and enters.
+        /// What it leaves and enters: the index of a node, or of a group
+        /// past the nodes (the node count plus the group's index), whose
+        /// frame it then ends on.
         var from: Int
         var to: Int
         /// Its text, a line each, wrapped to fit, or none.
@@ -35,9 +40,25 @@ enum LayeredGraphic {
         var ending = MermaidGraphic.Ending.arrow
     }
 
+    /// Nodes and groups framed together under a title. A group no edge
+    /// crosses is laid out on its own, flowing its own direction, and
+    /// placed as one node; one an edge crosses, to or from something inside
+    /// it, is laid out with what holds it, flowing as that does, as Mermaid
+    /// lays it out.
+    struct Group {
+        /// Its title, a line each, wrapped to fit; none for no title.
+        var lines: [String]
+        var part: Part
+        /// The group it is in, which comes before it, if any.
+        var parent: Int?
+        /// The way its edges flow, or nil to flow as its parent does.
+        var direction: Direction?
+    }
+
     struct Graph {
         var nodes: [Node]
         var edges: [Edge]
+        var groups: [Group] = []
         var title: String
         /// What the diagram is, for VoiceOver.
         var summary: String
@@ -70,12 +91,18 @@ enum LayeredGraphic {
     static let ringRadius: CGFloat = 9
     /// Space around an edge's text on its plate.
     static let platePadding = CGSize(width: 6, height: 3)
-    /// How far a loop on a node reaches past it, and how much further each
-    /// later loop on the same node reaches.
+    /// How far a loop on a node reaches past it.
     static let loopReach: CGFloat = 26
-    static let loopStep: CGFloat = 16
     /// Space between the texts of loops on one node, stacked beside it.
     static let loopPlateGap: CGFloat = 4
+    /// The room a loop with no text keeps among several on one node.
+    static let loopBand: CGFloat = 12
+    /// Space between a group's frame and what it holds, and between its
+    /// title and what it holds below the title.
+    static let framePadding: CGFloat = 12
+    static let frameTitleGap: CGFloat = 6
+    /// The radius of a frame's corners.
+    static let frameRadius: CGFloat = 6
     /// Space around the drawing, and between the title and the drawing.
     static let margin: CGFloat = 6
     static let titleGap: CGFloat = 12
@@ -85,18 +112,40 @@ enum LayeredGraphic {
     static let maxSide: CGFloat = 8_000
     static let maxArea: CGFloat = 15_000_000
 
+    /// What is laid out together drawn: the whole diagram, or a group no
+    /// edge crosses, in its own points from its top left. A group's is its
+    /// frame and what it holds.
+    private struct Drawing {
+        var size: CGSize
+        var frames: [MermaidGraphic.Element] = []
+        var lines: [MermaidGraphic.Element] = []
+        var plates: [MermaidGraphic.Element] = []
+        var shapes: [MermaidGraphic.Element] = []
+        var hits: [MermaidGraphic.Hit] = []
+
+        mutating func add(_ child: Drawing, at origin: CGPoint) {
+            let offset = CGVector(dx: origin.x, dy: origin.y)
+            frames += child.frames.map { $0.moved(by: offset) }
+            lines += child.lines.map { $0.moved(by: offset) }
+            plates += child.plates.map { $0.moved(by: offset) }
+            shapes += child.shapes.map { $0.moved(by: offset) }
+            hits += child.hits.map { $0.moved(by: offset) }
+        }
+    }
+
     /// The graph drawn flowing direction. A compact graphic is for a narrow
     /// column: text the same size, wrapped sooner, with edge texts between
     /// the same layers staggered along the flow rather than set side by
     /// side, and closer spacing.
     static func make(_ graph: Graph, fonts: MermaidGraphic.Fonts, direction: Direction,
                      compact: Bool = false, budget: LayoutBudget) throws -> MermaidGraphic {
-        let sideways = direction.sideways
         let padding = compact ? Self.compactPadding : Self.padding
         let nodeTextLimit = compact ? Self.compactTextLimit : Self.nodeTextLimit
         let labelTextLimit = compact ? Self.compactTextLimit : Self.labelTextLimit
         let nodeLine = GraphicText.lineHeight(fonts.node)
         let labelLine = GraphicText.lineHeight(fonts.label)
+        let nodeCount = graph.nodes.count
+        let groups = graph.groups
 
         // Each node's text and size on the drawing.
         var texts: [[GraphicText.Line]] = []
@@ -152,172 +201,424 @@ enum LayeredGraphic {
                 height: (CGFloat(lines.count) * labelLine + platePadding.height * 2).rounded(.up)))
         }
 
-        /// A size on the drawing in layout's terms: across, then along.
-        func turned(_ size: CGSize) -> CGSize { sideways ? CGSize(width: size.height, height: size.width) : size }
-
-        /// A node's outline in layout's terms.
-        func outline(_ shape: MermaidGraphic.NodeShape) -> LayeredLayout.Outline {
-            switch shape {
-            case .box: .box
-            case .dot, .ring, .circle: .ellipse
-            case .diamond: .diamond
-            // A stadium's ends are its left and right sides.
-            case .stadium: .capsule(alongEnds: sideways)
-            // A cylinder's ends are its top and bottom.
-            case .cylinder(let depth): .cylinder(depth: depth, alongEnds: !sideways)
+        // Groups nest, each after the group it's in, and hold the nodes and
+        // groups that name them.
+        let groupLine = GraphicText.lineHeight(fonts.node)
+        var groupTitles: [[GraphicText.Line]] = []
+        for (index, group) in groups.enumerated() {
+            if let parent = group.parent, !(0..<index).contains(parent) {
+                throw NotDrawn(reason: "the diagram's groups don't nest")
+            }
+            groupTitles.append(GraphicText.wrap(group.lines, fonts.node, limit: nodeTextLimit))
+        }
+        for node in graph.nodes {
+            if let group = node.group, !groups.indices.contains(group) {
+                throw NotDrawn(reason: "the diagram's groups don't nest")
             }
         }
+        /// The group a node or group is directly in.
+        func parent(of vertex: Int) -> Int? {
+            vertex < nodeCount ? graph.nodes[vertex].group : groups[vertex - nodeCount].parent
+        }
+        /// The groups a node or group is in, outermost first.
+        func path(_ vertex: Int) -> [Int] {
+            var result: [Int] = []
+            var at = parent(of: vertex)
+            while let group = at {
+                result.append(group)
+                at = groups[group].parent
+            }
+            return result.reversed()
+        }
 
-        // Loops on a node are drawn beside it, in room layout keeps there.
-        var loops: [Int: [Int]] = [:]
-        var edges: [LayeredLayout.Edge] = []
-        var routed: [Int] = []
-        for (index, edge) in graph.edges.enumerated() {
-            if edge.from == edge.to {
-                loops[edge.from, default: []].append(index)
+        // The groups edges cross, to or from something inside them.
+        var crossed = Set<Int>()
+        for edge in graph.edges {
+            let vertices = nodeCount + groups.count
+            guard (0..<vertices).contains(edge.from), (0..<vertices).contains(edge.to) else {
+                throw NotDrawn(reason: "an edge joins nothing drawn")
+            }
+            if edge.from == edge.to { continue }
+            let from = path(edge.from), to = path(edge.to)
+            if edge.from >= nodeCount && to.contains(edge.from - nodeCount)
+                || edge.to >= nodeCount && from.contains(edge.to - nodeCount) {
+                throw NotDrawn(reason: "an edge joins a group to what it holds")
+            }
+            var common = 0
+            while common < min(from.count, to.count) && from[common] == to[common] { common += 1 }
+            crossed.formUnion(from[common...])
+            crossed.formUnion(to[common...])
+        }
+
+        // Each group flows its own direction, or its parent's when an edge
+        // crosses it.
+        var directions: [Direction] = []
+        for (index, group) in groups.enumerated() {
+            let inherited = group.parent.map { directions[$0] } ?? direction
+            directions.append(crossed.contains(index) ? inherited : group.direction ?? inherited)
+        }
+
+        // Where each node and group is laid out: with the nearest group
+        // holding it that no edge crosses, or with the diagram. A group an
+        // edge crosses is laid out with what holds it; one none crosses is
+        // laid out on its own and placed as one node.
+        func unit(_ vertex: Int) -> Int? {
+            var at = parent(of: vertex)
+            while let group = at, crossed.contains(group) { at = groups[group].parent }
+            return at
+        }
+        func slot(_ unit: Int?) -> Int { unit.map { $0 + 1 } ?? 0 }
+        var unitVertices = [[Int]](repeating: [], count: groups.count + 1)
+        var unitClusters = [[Int]](repeating: [], count: groups.count + 1)
+        var unitEdges = [[Int]](repeating: [], count: groups.count + 1)
+        var unitLoops = [[Int]](repeating: [], count: groups.count + 1)
+        for node in 0..<nodeCount { unitVertices[slot(unit(node))].append(node) }
+        for group in groups.indices {
+            if crossed.contains(group) {
+                unitClusters[slot(unit(nodeCount + group))].append(group)
             } else {
-                edges.append(LayeredLayout.Edge(from: edge.from, to: edge.to, label: plates[index].map(turned)))
-                routed.append(index)
+                unitVertices[slot(unit(nodeCount + group))].append(nodeCount + group)
             }
         }
-        var nodes: [LayeredLayout.Node] = []
-        for (index, node) in graph.nodes.enumerated() {
-            let size = turned(sizes[index])
-            // A node's loops nest, each reaching further; their texts are
-            // stacked beyond the outermost, in the loops' order.
-            let list = loops[index] ?? []
-            let outer = loopReach + CGFloat(max(0, list.count - 1)) * loopStep
-            var room: CGFloat = 0
-            var stack: CGFloat = 0
-            for edge in list {
-                let plate = plates[edge].map(turned)
-                room = max(room, outer * 0.75 + (plate.map { $0.width + 10 } ?? 0) + 4)
-                if let plate { stack += (stack > 0 ? loopPlateGap : 0) + plate.height }
+        for (index, edge) in graph.edges.enumerated() {
+            let at = unit(edge.from)
+            if edge.from == edge.to {
+                unitLoops[slot(at)].append(index)
+            } else {
+                guard unit(edge.to) == at else { throw NotDrawn(reason: "the diagram's groups don't nest") }
+                unitEdges[slot(at)].append(index)
             }
-            nodes.append(LayeredLayout.Node(along: size.height, across: size.width, beside: room, besideAlong: stack,
-                                            outline: outline(node.shape)))
         }
-        let placed = try LayeredLayout.place(nodes, edges, style: compact ? .compact : .standard, budget: budget)
         try budget.check()
 
-        // The title, above the drawing.
-        let layoutSize = turned(placed.size)
-        let titleLines = graph.title.isEmpty ? [] :
-            GraphicText.wrap([graph.title], fonts.title, limit: max(240, layoutSize.width))
+        // The diagram's title, above the drawing, wrapped to its width.
         let titleLine = GraphicText.lineHeight(fonts.title)
-        let titleWidth = titleLines.map(\.width).max() ?? 0
-        let titleHeight = titleLines.isEmpty ? 0 : CGFloat(titleLines.count) * titleLine + titleGap
-        let width = max(layoutSize.width, titleWidth) + margin * 2
-        let height = layoutSize.height + titleHeight + margin * 2
+        func heading(_ layoutSize: CGSize) -> (lines: [GraphicText.Line], size: CGSize, origin: CGPoint) {
+            let lines = graph.title.isEmpty ? [] :
+                GraphicText.wrap([graph.title], fonts.title, limit: max(240, layoutSize.width))
+            let titleWidth = lines.map(\.width).max() ?? 0
+            let titleHeight = lines.isEmpty ? 0 : CGFloat(lines.count) * titleLine + titleGap
+            let width = max(layoutSize.width, titleWidth) + margin * 2
+            let height = layoutSize.height + titleHeight + margin * 2
+            return (lines, CGSize(width: width, height: height),
+                    CGPoint(x: margin + (width - margin * 2 - layoutSize.width) / 2, y: margin + titleHeight))
+        }
+        /// A group's title's size on the drawing.
+        func titleSize(_ group: Int) -> CGSize {
+            CGSize(width: groupTitles[group].map(\.width).max() ?? 0,
+                   height: CGFloat(groupTitles[group].count) * groupLine)
+        }
+
+        /// Draws a group's frame and its title at its top left. A frame is
+        /// pointed at by its title and along its outline, so what it holds
+        /// can still be pointed at.
+        func addFrame(_ drawing: inout Drawing, _ group: Int, _ frame: CGRect) {
+            drawing.frames.append(.frame(frame))
+            if !groupTitles[group].isEmpty {
+                let title = CGRect(origin: CGPoint(x: frame.minX + framePadding, y: frame.minY + framePadding),
+                                   size: titleSize(group))
+                drawing.hits.append(MermaidGraphic.Hit(part: groups[group].part, shape: .box(title)))
+                for (row, line) in groupTitles[group].enumerated() {
+                    drawing.shapes.append(.text(line.text, at: CGPoint(
+                        x: title.minX + line.width / 2, y: title.minY + groupLine * (CGFloat(row) + 0.5)), .group))
+                }
+            }
+            drawing.hits.append(MermaidGraphic.Hit(part: groups[group].part, shape: .line([
+                CGPoint(x: frame.minX, y: frame.minY), CGPoint(x: frame.maxX, y: frame.minY),
+                CGPoint(x: frame.maxX, y: frame.maxY), CGPoint(x: frame.minX, y: frame.maxY),
+                CGPoint(x: frame.minX, y: frame.minY),
+            ])))
+        }
+        /// Draws what is laid out with a group no edge crosses, within its
+        /// frame, or with the diagram: the groups it holds that no edge
+        /// crosses drawn first.
+        func draw(_ unit: Int?) throws -> Drawing {
+            try budget.check()
+            let way = unit.map { directions[$0] } ?? direction
+            let sideways = way.sideways
+            let vertices = unitVertices[slot(unit)]
+            var children: [Int: Drawing] = [:]
+            for vertex in vertices where vertex >= nodeCount {
+                children[vertex - nodeCount] = try draw(vertex - nodeCount)
+            }
+
+            // A group with nothing in it is its frame around its title.
+            if vertices.isEmpty {
+                var drawing = Drawing(size: .zero)
+                guard let group = unit else { return drawing }
+                let title = titleSize(group)
+                drawing.size = CGSize(width: title.width + framePadding * 2, height: title.height + framePadding * 2)
+                addFrame(&drawing, group, CGRect(origin: .zero, size: drawing.size))
+                return drawing
+            }
+
+            /// A size on the drawing in layout's terms: across, then along.
+            func turned(_ size: CGSize) -> CGSize { sideways ? CGSize(width: size.height, height: size.width) : size }
+
+            /// A node's outline in layout's terms.
+            func outline(_ shape: MermaidGraphic.NodeShape) -> LayeredLayout.Outline {
+                switch shape {
+                case .box: .box
+                case .dot, .ring, .circle: .ellipse
+                case .diamond: .diamond
+                // A stadium's ends are its left and right sides.
+                case .stadium: .capsule(alongEnds: sideways)
+                // A cylinder's ends are its top and bottom.
+                case .cylinder(let depth): .cylinder(depth: depth, alongEnds: !sideways)
+                }
+            }
+            /// A vertex's size on the drawing and its outline in layout's
+            /// terms.
+            func extent(_ vertex: Int) -> (CGSize, LayeredLayout.Outline) {
+                vertex < nodeCount ? (sizes[vertex], outline(graph.nodes[vertex].shape))
+                    : (children[vertex - nodeCount]!.size, .box)
+            }
+
+            // The clusters: the group itself, holding everything, then the
+            // groups edges cross laid out with it.
+            let clusterGroups = (unit.map { [$0] } ?? []) + unitClusters[slot(unit)]
+            var clusterIndex: [Int: Int] = [:]
+            for (index, group) in clusterGroups.enumerated() { clusterIndex[group] = index }
+            var localIndex: [Int: Int] = [:]
+            for (index, vertex) in vertices.enumerated() { localIndex[vertex] = index }
+            let n = vertices.count
+            /// Where an edge's end is laid out: a vertex, or a cluster's frame.
+            func end(_ vertex: Int) -> Int { localIndex[vertex] ?? n + clusterIndex[vertex - nodeCount]! }
+
+            // Loops on a node, a group placed as one, or a frame are drawn
+            // beside it, in room layout keeps there.
+            var loops: [Int: [Int]] = [:]
+            for edge in unitLoops[slot(unit)] { loops[end(graph.edges[edge].from), default: []].append(edge) }
+            /// The room loops keep beside what they are on, across the flow,
+            /// and their texts' stack along it. Several loops on one node
+            /// each keep a band of the stack, with or without text.
+            func loopRoom(_ list: [Int]) -> (room: CGFloat, stack: CGFloat) {
+                var room: CGFloat = 0
+                for edge in list {
+                    let plate = plates[edge].map(turned)
+                    room = max(room, loopReach * 0.75 + (plate.map { $0.width + 10 } ?? 0) + 4)
+                }
+                guard list.count > 1 else {
+                    return (room, list.first.flatMap { plates[$0].map(turned)?.height } ?? 0)
+                }
+                let bands = list.map { plates[$0].map(turned)?.height ?? loopBand }
+                return (room, bands.reduce(0, +) + CGFloat(bands.count - 1) * loopPlateGap)
+            }
+
+            var nodes: [LayeredLayout.Node] = []
+            for (index, vertex) in vertices.enumerated() {
+                let (drawn, shape) = extent(vertex)
+                let size = turned(drawn)
+                let (room, stack) = loopRoom(loops[index] ?? [])
+                nodes.append(LayeredLayout.Node(along: size.height, across: size.width, beside: room, besideAlong: stack,
+                                                outline: shape, cluster: parent(of: vertex).flatMap { clusterIndex[$0] }))
+            }
+            var clusters: [LayeredLayout.Cluster] = []
+            for (index, group) in clusterGroups.enumerated() {
+                let title = titleSize(group)
+                var cluster = LayeredLayout.Cluster(parent: index == 0 && unit != nil ? nil
+                                                        : groups[group].parent.flatMap { clusterIndex[$0] },
+                                                    padding: framePadding)
+                // A title sits at its frame's top left: kept first in the
+                // rank drawn on top, or flowing sideways, in a band above
+                // what the frame holds.
+                if !groupTitles[group].isEmpty {
+                    if sideways {
+                        cluster.band = title.height + frameTitleGap
+                        cluster.length = title.width + framePadding * 2
+                    } else {
+                        cluster.title = title
+                        cluster.titleAtEnd = way == .up
+                    }
+                }
+                cluster.beside = loopRoom(loops[n + index] ?? []).room
+                clusters.append(cluster)
+            }
+            let list = unitEdges[slot(unit)]
+            let edges = list.map { edge in
+                LayeredLayout.Edge(from: end(graph.edges[edge].from), to: end(graph.edges[edge].to),
+                                   label: plates[edge].map(turned))
+            }
+            let placed = try LayeredLayout.place(nodes, edges, clusters: clusters,
+                                                 style: compact ? .compact : .standard, budget: budget)
+            try budget.check()
+
+            /// A point in layout's terms on the drawing, from origin.
+            var origin = CGPoint.zero
+            func map(_ point: CGPoint) -> CGPoint {
+                let along = placed.size.height
+                let local: CGPoint
+                switch way {
+                case .down: local = point
+                case .up: local = CGPoint(x: point.x, y: along - point.y)
+                case .right: local = CGPoint(x: point.y, y: point.x)
+                case .left: local = CGPoint(x: along - point.y, y: point.x)
+                }
+                return CGPoint(x: origin.x + local.x, y: origin.y + local.y)
+            }
+            /// A rect in layout's terms on the drawing.
+            func map(_ rect: CGRect) -> CGRect {
+                let a = map(CGPoint(x: rect.minX, y: rect.minY)), b = map(CGPoint(x: rect.maxX, y: rect.maxY))
+                return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
+            }
+            // A group's drawing is its frame and what it holds; the
+            // diagram's is all it lays out.
+            var size = turned(placed.size)
+            if unit != nil {
+                let frame = map(placed.frames[0])
+                size = frame.size
+                origin = CGPoint(x: -frame.minX, y: -frame.minY)
+            } else {
+                origin = heading(size).origin
+            }
+            /// Curves through waypoints in layout's terms, leaving and
+            /// arriving along the flow.
+            func curves(_ points: [CGPoint]) -> (CGPoint, [MermaidGraphic.Curve]) {
+                var kept: [CGPoint] = []
+                for point in points where kept.last.map({ abs($0.x - point.x) > 0.01 || abs($0.y - point.y) > 0.01 }) ?? true {
+                    kept.append(point)
+                }
+                var result: [MermaidGraphic.Curve] = []
+                for (from, to) in zip(kept, kept.dropFirst()) {
+                    let half = (to.y - from.y) / 2
+                    result.append(MermaidGraphic.Curve(control1: map(CGPoint(x: from.x, y: from.y + half)),
+                                                       control2: map(CGPoint(x: to.x, y: to.y - half)), end: map(to)))
+                }
+                return (map(kept.first ?? .zero), result)
+            }
+
+            var drawing = Drawing(size: size)
+            // Frames, outer ones first, behind everything.
+            for (index, group) in clusterGroups.enumerated() {
+                addFrame(&drawing, group, map(placed.frames[index]))
+            }
+
+            func addPlate(_ center: CGPoint, _ index: Int) {
+                guard let plate = plates[index] else { return }
+                let rect = CGRect(x: center.x - plate.width / 2, y: center.y - plate.height / 2,
+                                  width: plate.width, height: plate.height)
+                drawing.plates.append(.plate(rect))
+                for (row, line) in labels[index].enumerated() {
+                    drawing.plates.append(.text(line.text, at: CGPoint(x: rect.midX, y: rect.minY + platePadding.height
+                                                                           + labelLine * (CGFloat(row) + 0.5)), .label))
+                }
+                drawing.hits.append(MermaidGraphic.Hit(part: graph.edges[index].part, shape: .box(rect)))
+            }
+
+            for (order, index) in list.enumerated() {
+                let (start, pieces) = curves(placed.routes[order])
+                let edge = MermaidGraphic.Edge(start: start, curves: pieces, part: graph.edges[index].part,
+                                               stroke: graph.edges[index].stroke, ending: graph.edges[index].ending)
+                drawing.lines.append(.edge(edge))
+                drawing.hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
+                if let center = placed.labels[order] { addPlate(map(center), index) }
+            }
+            for (at, list) in loops.sorted(by: { $0.key < $1.key }) {
+                // What the loops are on: a vertex, or a frame, in layout's
+                // terms.
+                let center: CGPoint, size: CGSize, shape: LayeredLayout.Outline
+                if at < n {
+                    center = placed.centers[at]
+                    let (drawn, found) = extent(vertices[at])
+                    size = turned(drawn)
+                    shape = found
+                } else {
+                    let frame = placed.frames[at - n]
+                    center = CGPoint(x: frame.midX, y: frame.midY)
+                    size = frame.size
+                    shape = .box
+                }
+                // A loop leaves and enters the outline a third of its way
+                // to either end, or a quarter on a diamond, whose sides
+                // slope away from its corner, and its text sits beyond it.
+                let half = CGSize(width: size.height / 2, height: size.width / 2)
+                let apart = shape == .diamond ? size.height / 4 : size.height / 3
+                let side = center.x + size.width / 2
+                let reach = loopReach
+                func add(_ index: Int, leave: CGPoint, enter: CGPoint, control1: CGPoint, control2: CGPoint) {
+                    let edge = MermaidGraphic.Edge(start: map(leave), curves: [MermaidGraphic.Curve(
+                        control1: map(control1), control2: map(control2), end: map(enter))],
+                                                   part: graph.edges[index].part, stroke: graph.edges[index].stroke,
+                                                   ending: graph.edges[index].ending)
+                    drawing.lines.append(.edge(edge))
+                    drawing.hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
+                }
+                func point(_ offset: CGFloat) -> CGPoint {
+                    CGPoint(x: center.x + shape.reachAcross(offset, half: half), y: center.y + offset)
+                }
+                if list.count == 1 {
+                    let index = list[0]
+                    let leave = point(-apart), enter = point(apart)
+                    add(index, leave: leave, enter: enter, control1: CGPoint(x: side + reach, y: leave.y - reach * 0.4),
+                        control2: CGPoint(x: side + reach, y: enter.y + reach * 0.4))
+                    if let plate = plates[index].map(turned) {
+                        // Found as a stack of one, as several are.
+                        let top = center.y - plate.height / 2
+                        addPlate(map(CGPoint(x: side + reach * 0.75 + 6 + plate.width / 2, y: top + plate.height / 2)), index)
+                    }
+                    continue
+                }
+                // Several loops on one node are drawn one after another
+                // along its side, in their order: each leaves and enters
+                // at its own points, so their arrowheads land apart, and
+                // reaches out to its own band of the stack beside the node,
+                // its text there.
+                let bands = list.map { plates[$0].map(turned)?.height ?? loopBand }
+                var bandTop = center.y - (bands.reduce(0, +) + CGFloat(bands.count - 1) * loopPlateGap) / 2
+                let step = 2 * apart / CGFloat(2 * list.count - 1)
+                for (order, index) in list.enumerated() {
+                    let middle = bandTop + bands[order] / 2
+                    bandTop += bands[order] + loopPlateGap
+                    let leave = point(-apart + CGFloat(2 * order) * step)
+                    let enter = point(-apart + CGFloat(2 * order + 1) * step)
+                    // The curve is furthest out, three quarters of its
+                    // reach, level with its band's middle.
+                    let level = (8 * middle - leave.y - enter.y) / 6
+                    let bend = min(reach * 0.4, max(2, bands[order] / 2 - 1))
+                    add(index, leave: leave, enter: enter, control1: CGPoint(x: side + reach, y: level - bend),
+                        control2: CGPoint(x: side + reach, y: level + bend))
+                    if let plate = plates[index].map(turned) {
+                        addPlate(map(CGPoint(x: side + reach * 0.75 + 6 + plate.width / 2, y: middle)), index)
+                    }
+                }
+            }
+            for (index, vertex) in vertices.enumerated() {
+                let center = map(placed.centers[index])
+                if vertex >= nodeCount {
+                    let child = children[vertex - nodeCount]!
+                    drawing.add(child, at: CGPoint(x: center.x - child.size.width / 2, y: center.y - child.size.height / 2))
+                    continue
+                }
+                let size = sizes[vertex]
+                let rect = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2,
+                                  width: size.width, height: size.height)
+                let part = graph.nodes[vertex].part
+                let shape = graph.nodes[vertex].shape
+                drawing.shapes.append(.node(shape, rect))
+                switch shape {
+                case .dot, .ring:
+                    drawing.hits.append(MermaidGraphic.Hit(part: part, shape: .box(rect.insetBy(dx: -3, dy: -3))))
+                case .box, .stadium, .circle, .cylinder, .diamond:
+                    // A cylinder's text sits in its body, below its top.
+                    var middle = center.y
+                    if case .cylinder(let depth) = shape { middle += depth / 2 }
+                    let top = middle - CGFloat(texts[vertex].count) * nodeLine / 2
+                    for (row, line) in texts[vertex].enumerated() {
+                        drawing.shapes.append(.text(line.text, at: CGPoint(
+                            x: center.x, y: top + nodeLine * (CGFloat(row) + 0.5)), .node))
+                    }
+                    drawing.hits.append(MermaidGraphic.Hit(part: part, shape: .box(rect)))
+                }
+            }
+            return drawing
+        }
+        let drawing = try draw(nil)
+
+        // The title, above the drawing.
+        let (titleLines, whole, _) = heading(drawing.size)
+        let width = whole.width, height = whole.height
         if width > maxSide || height > maxSide || width * height > maxArea {
             throw NotDrawn(reason: "the diagram is too large to draw")
-        }
-        let origin = CGPoint(x: margin + (width - margin * 2 - layoutSize.width) / 2, y: margin + titleHeight)
-
-        /// A point in layout's terms on the drawing.
-        func map(_ point: CGPoint) -> CGPoint {
-            let along = placed.size.height
-            let local: CGPoint
-            switch direction {
-            case .down: local = point
-            case .up: local = CGPoint(x: point.x, y: along - point.y)
-            case .right: local = CGPoint(x: point.y, y: point.x)
-            case .left: local = CGPoint(x: along - point.y, y: point.x)
-            }
-            return CGPoint(x: origin.x + local.x, y: origin.y + local.y)
-        }
-        /// Curves through waypoints in layout's terms, leaving and arriving
-        /// along the flow.
-        func curves(_ points: [CGPoint]) -> (CGPoint, [MermaidGraphic.Curve]) {
-            var kept: [CGPoint] = []
-            for point in points where kept.last.map({ abs($0.x - point.x) > 0.01 || abs($0.y - point.y) > 0.01 }) ?? true {
-                kept.append(point)
-            }
-            var result: [MermaidGraphic.Curve] = []
-            for (from, to) in zip(kept, kept.dropFirst()) {
-                let half = (to.y - from.y) / 2
-                result.append(MermaidGraphic.Curve(control1: map(CGPoint(x: from.x, y: from.y + half)),
-                                                   control2: map(CGPoint(x: to.x, y: to.y - half)), end: map(to)))
-            }
-            return (map(kept.first ?? .zero), result)
-        }
-
-        var lines: [MermaidGraphic.Element] = []
-        var platesDrawn: [MermaidGraphic.Element] = []
-        var shapes: [MermaidGraphic.Element] = []
-        var hits: [MermaidGraphic.Hit] = []
-
-        func addPlate(_ center: CGPoint, _ index: Int) {
-            guard let plate = plates[index] else { return }
-            let rect = CGRect(x: center.x - plate.width / 2, y: center.y - plate.height / 2,
-                              width: plate.width, height: plate.height)
-            platesDrawn.append(.plate(rect))
-            for (row, line) in labels[index].enumerated() {
-                platesDrawn.append(.text(line.text, at: CGPoint(x: rect.midX, y: rect.minY + platePadding.height
-                                                                     + labelLine * (CGFloat(row) + 0.5)), .label))
-            }
-            hits.append(MermaidGraphic.Hit(part: graph.edges[index].part, shape: .box(rect)))
-        }
-
-        for (order, index) in routed.enumerated() {
-            let (start, pieces) = curves(placed.routes[order])
-            let edge = MermaidGraphic.Edge(start: start, curves: pieces, part: graph.edges[index].part,
-                                           stroke: graph.edges[index].stroke, ending: graph.edges[index].ending)
-            lines.append(.edge(edge))
-            hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
-            if let center = placed.labels[order] { addPlate(map(center), index) }
-        }
-        for (node, list) in loops.sorted(by: { $0.key < $1.key }) {
-            let center = placed.centers[node]
-            let size = turned(sizes[node])
-            let outer = loopReach + CGFloat(list.count - 1) * loopStep
-            let stack = list.compactMap { plates[$0].map(turned)?.height }
-            var plateTop = center.y - (stack.reduce(0, +) + CGFloat(max(0, stack.count - 1)) * loopPlateGap) / 2
-            // A loop leaves and enters the node's outline a third of its
-            // way to either end, or a quarter on a diamond, whose sides
-            // slope away from its corner.
-            let shape = outline(graph.nodes[node].shape)
-            let half = CGSize(width: size.height / 2, height: size.width / 2)
-            let apart = shape == .diamond ? size.height / 4 : size.height / 3
-            for (order, index) in list.enumerated() {
-                let reach = loopReach + CGFloat(order) * loopStep
-                let side = center.x + size.width / 2
-                let leave = CGPoint(x: center.x + shape.reachAcross(-apart, half: half), y: center.y - apart)
-                let enter = CGPoint(x: center.x + shape.reachAcross(apart, half: half), y: center.y + apart)
-                let edge = MermaidGraphic.Edge(start: map(leave), curves: [MermaidGraphic.Curve(
-                    control1: map(CGPoint(x: side + reach, y: leave.y - reach * 0.4)),
-                    control2: map(CGPoint(x: side + reach, y: enter.y + reach * 0.4)), end: map(enter))],
-                                               part: graph.edges[index].part, stroke: graph.edges[index].stroke,
-                                               ending: graph.edges[index].ending)
-                lines.append(.edge(edge))
-                hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
-                if let plate = plates[index].map(turned) {
-                    addPlate(map(CGPoint(x: side + outer * 0.75 + 6 + plate.width / 2, y: plateTop + plate.height / 2)),
-                             index)
-                    plateTop += plate.height + loopPlateGap
-                }
-            }
-        }
-        for (index, node) in graph.nodes.enumerated() {
-            let center = map(placed.centers[index])
-            let size = sizes[index]
-            let rect = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2,
-                              width: size.width, height: size.height)
-            shapes.append(.node(node.shape, rect))
-            switch node.shape {
-            case .dot, .ring:
-                hits.append(MermaidGraphic.Hit(part: node.part, shape: .box(rect.insetBy(dx: -3, dy: -3))))
-            case .box, .stadium, .circle, .cylinder, .diamond:
-                // A cylinder's text sits in its body, below its top.
-                var middle = center.y
-                if case .cylinder(let depth) = node.shape { middle += depth / 2 }
-                let top = middle - CGFloat(texts[index].count) * nodeLine / 2
-                for (row, line) in texts[index].enumerated() {
-                    shapes.append(.text(line.text, at: CGPoint(x: center.x, y: top + nodeLine * (CGFloat(row) + 0.5)),
-                                        .node))
-                }
-                hits.append(MermaidGraphic.Hit(part: node.part, shape: .box(rect)))
-            }
         }
         var titles: [MermaidGraphic.Element] = []
         for (row, line) in titleLines.enumerated() {
@@ -326,7 +627,7 @@ enum LayeredGraphic {
 
         // Loops and curves can bulge past the room layout kept for them;
         // the drawing grows to hold everything drawn, a margin around it.
-        let elements = lines + platesDrawn + shapes + titles
+        let elements = drawing.frames + drawing.lines + drawing.plates + drawing.shapes + titles
         let drawn = elements.reduce(CGRect(x: margin, y: margin, width: width - margin * 2, height: height - margin * 2)) {
             $0.union($1.extent)
         }
@@ -337,6 +638,6 @@ enum LayeredGraphic {
             throw NotDrawn(reason: "the diagram is too large to draw")
         }
         return MermaidGraphic(size: size, elements: elements.map { $0.moved(by: shift) },
-                              hits: hits.map { $0.moved(by: shift) }, summary: graph.summary)
+                              hits: drawing.hits.map { $0.moved(by: shift) }, summary: graph.summary)
     }
 }

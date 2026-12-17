@@ -97,7 +97,10 @@ source with the reason it gives for any type it doesn't draw.
 A state is a rounded rectangle, the start a filled dot and the end a ring
 around a dot. Each transition is a curve with its own arrowhead, so a merge
 shows one head per transition, and a transition from a state to itself loops
-beside it. Transition text sits on a plate in the card's color that layout
+beside it. Several loops on one state are drawn one after another along its
+side, in their order, each leaving and entering it at its own points, so
+their arrowheads land apart, and reaching out level with its own text,
+which sits just beyond it. Transition text sits on a plate in the card's color that layout
 sized, so nothing is drawn over it.
 
 Parts are `state` and `transition`, numbered in the order the parser meets
@@ -134,7 +137,9 @@ with a source moved down beside its nearest successor. Node layers alternate
 with layers of placeholders only, so each edge passes through a placeholder
 between its ends, and its text is a placeholder of the text's size. Crossings
 are reduced by sweeping neighbors' mean positions, keeping the order with
-the fewest. Positions across a layer are placed repeatedly as near their
+the fewest; the sweeps start from several orders of ties, so they don't
+settle where one start leaves a crossing another avoids, except in a
+drawing without groups too large to spend the time on. Positions across a layer are placed repeatedly as near their
 neighbors as spacing allows, by a weighted least-squares fit, with long edges
 weighted to run straight. A node's edges leave and enter it at separate
 ports in the order of their other ends, and run as curves that leave and
@@ -143,6 +148,31 @@ one that sits within half the spacing between placeholders of the line
 between its neighbors is passed by, so the edge doesn't wobble at every
 layer. Layout works top-down and is mapped onto the
 diagram's direction; text always reads left to right.
+
+A group frames the nodes and groups it holds, under its title, and groups
+nest. A group no edge crosses is laid out on its own, inside out, flowing
+its own direction if it gives one, and placed in the layout holding it
+as one node of its frame's size; edges to it end on its frame like edges
+to a node. A group an edge crosses, to or from something inside it, is
+laid out with what holds it, as Mermaid lays it out: in the same layers,
+flowing the same way, so edges are laid out and their crossings reduced
+across the whole diagram, each as one line. It spans from a layer of its
+own above everything it holds to one below, and an edge from outside
+reaches into it from above its first layer, or leaves below its last,
+wherever the order of the edge's ends allows; otherwise it crosses the
+frame's side. In every rank the group spans, what it holds is kept
+together between a border on either side, groups beside each other keep
+one order in every rank, and the borders line up, everything beside them
+making room, so the frame is the rectangle between them, along the flow
+around what the group holds, padded. An edge's text sits outside every
+frame the edge crosses, where it can. An edge ending on the frame of a
+group edges cross ends where it meets the frame, on the side it comes
+to.
+A frame's title sits at its top left. Flowing down or up, it is kept
+room first in whichever of the group's own layers is drawn on top;
+flowing sideways, in a band above what the frame holds.
+A group is pointed at by its title and along its frame, so what it holds
+can still be pointed at.
 
 ## Consequences
 
@@ -154,7 +184,7 @@ diagram's direction; text always reads left to right.
 - Layout quality for the Apple clients is Kit's responsibility, tested by
   checking drawings as a reader would: every part can be pointed at, nothing
   is drawn over a node or another label, every edge runs between its ends,
-  and no text is cut.
+  frames hold what they hold and nothing else, and no text is cut.
 - Until flowcharts with subgraphs and sequence diagrams move to the
   graphical layout, the Apple clients keep drawing them from cells as
   ADR 0046 describes.
