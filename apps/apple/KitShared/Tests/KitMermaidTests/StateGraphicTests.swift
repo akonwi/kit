@@ -203,8 +203,11 @@ struct StateGraphicTests {
         }
     }
 
-    /// The texts of loops on one state are stacked beside it, in the loops'
-    /// order, beyond the outermost loop, rather than drawn over each other.
+    /// Loops on one state are drawn one after another along its side, in
+    /// their order: each leaves and enters it at its own points, so their
+    /// arrowheads land apart, and reaches out level with its own text,
+    /// which sits just beyond it. The texts are stacked, not drawn over
+    /// each other.
     @Test(arguments: [StateDiagram.Direction.down, .up, .right, .left])
     func theTextsOfLoopsOnOneStateAreStacked(_ direction: StateDiagram.Direction) throws {
         let (_, graphic) = try Self.make(Self.stackedLoops, direction: direction)
@@ -213,19 +216,29 @@ struct StateGraphicTests {
         for (i, a) in plates.enumerated() {
             for b in plates[(i + 1)...] { #expect(!a.intersects(b), "\(direction): \(a) and \(b)") }
         }
+        let loops = (1...3).compactMap { index in Self.edges(graphic).first { $0.part == Part(.transition, index) } }
+        #expect(loops.count == 3)
+        for (i, a) in loops.enumerated() {
+            for b in loops[(i + 1)...] {
+                let apart = hypot(a.head.tip.x - b.head.tip.x, a.head.tip.y - b.head.tip.y)
+                #expect(apart >= MermaidGraphic.headWidth, "\(direction): \(a.part) and \(b.part) land \(apart) apart")
+            }
+        }
         guard direction == .down else { return }
-        let retrying = try #require(Self.boxes(graphic)[Part(.state, 1)])
-        let loops = graphic.hits.compactMap { hit -> CGRect? in
+        let texts = graphic.hits.compactMap { hit -> CGRect? in
             guard [1, 2].contains(hit.part.index), hit.part.target == .transition, case .box(let rect) = hit.shape
             else { return nil }
             return rect
         }
-        #expect(loops.count == 2)
-        #expect(loops[0].maxY < loops[1].minY)
-        #expect(abs(loops[0].minX - loops[1].minX) < 0.01)
-        let outermost = try #require(Self.edges(graphic).first { $0.part == Part(.transition, 3) })
-        #expect(loops[0].minX > outermost.bounds.maxX)
-        #expect(abs((loops[0].minY + loops[1].maxY) / 2 - retrying.midY) < 0.5)
+        #expect(texts.count == 2)
+        #expect(texts[0].maxY < texts[1].minY)
+        #expect(abs(texts[0].minX - texts[1].minX) < 0.01)
+        for (text, loop) in zip(texts, loops) {
+            let furthest = try #require(loop.points(steps: 40).max { $0.x < $1.x })
+            #expect(abs(furthest.y - text.midY) < 1, "\(loop.part) reaches out at \(furthest), its text at \(text)")
+            #expect(text.minX > furthest.x && text.minX - furthest.x < 10, "\(loop.part): \(furthest), \(text)")
+        }
+        #expect(loops[0].head.tip.y < loops[1].head.tip.y && loops[1].head.tip.y < loops[2].head.tip.y)
     }
 
     /// Loops stacked on one state reach far beside it; even the widest stays

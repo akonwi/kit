@@ -91,12 +91,12 @@ enum LayeredGraphic {
     static let ringRadius: CGFloat = 9
     /// Space around an edge's text on its plate.
     static let platePadding = CGSize(width: 6, height: 3)
-    /// How far a loop on a node reaches past it, and how much further each
-    /// later loop on the same node reaches.
+    /// How far a loop on a node reaches past it.
     static let loopReach: CGFloat = 26
-    static let loopStep: CGFloat = 16
     /// Space between the texts of loops on one node, stacked beside it.
     static let loopPlateGap: CGFloat = 4
+    /// The room a loop with no text keeps among several on one node.
+    static let loopBand: CGFloat = 12
     /// Space between a group's frame and what it holds, and between its
     /// title and what it holds below the title.
     static let framePadding: CGFloat = 12
@@ -390,17 +390,19 @@ enum LayeredGraphic {
             var loops: [Int: [Int]] = [:]
             for edge in unitLoops[slot(unit)] { loops[end(graph.edges[edge].from), default: []].append(edge) }
             /// The room loops keep beside what they are on, across the flow,
-            /// and their texts' stack along it.
+            /// and their texts' stack along it. Several loops on one node
+            /// each keep a band of the stack, with or without text.
             func loopRoom(_ list: [Int]) -> (room: CGFloat, stack: CGFloat) {
-                let outer = loopReach + CGFloat(max(0, list.count - 1)) * loopStep
                 var room: CGFloat = 0
-                var stack: CGFloat = 0
                 for edge in list {
                     let plate = plates[edge].map(turned)
-                    room = max(room, outer * 0.75 + (plate.map { $0.width + 10 } ?? 0) + 4)
-                    if let plate { stack += (stack > 0 ? loopPlateGap : 0) + plate.height }
+                    room = max(room, loopReach * 0.75 + (plate.map { $0.width + 10 } ?? 0) + 4)
                 }
-                return (room, stack)
+                guard list.count > 1 else {
+                    return (room, list.first.flatMap { plates[$0].map(turned)?.height } ?? 0)
+                }
+                let bands = list.map { plates[$0].map(turned)?.height ?? loopBand }
+                return (room, bands.reduce(0, +) + CGFloat(bands.count - 1) * loopPlateGap)
             }
 
             var nodes: [LayeredLayout.Node] = []
@@ -526,30 +528,57 @@ enum LayeredGraphic {
                     size = frame.size
                     shape = .box
                 }
-                let outer = loopReach + CGFloat(list.count - 1) * loopStep
-                let stack = list.compactMap { plates[$0].map(turned)?.height }
-                var plateTop = center.y - (stack.reduce(0, +) + CGFloat(max(0, stack.count - 1)) * loopPlateGap) / 2
                 // A loop leaves and enters the outline a third of its way
                 // to either end, or a quarter on a diamond, whose sides
-                // slope away from its corner.
+                // slope away from its corner, and its text sits beyond it.
                 let half = CGSize(width: size.height / 2, height: size.width / 2)
                 let apart = shape == .diamond ? size.height / 4 : size.height / 3
-                for (order, index) in list.enumerated() {
-                    let reach = loopReach + CGFloat(order) * loopStep
-                    let side = center.x + size.width / 2
-                    let leave = CGPoint(x: center.x + shape.reachAcross(-apart, half: half), y: center.y - apart)
-                    let enter = CGPoint(x: center.x + shape.reachAcross(apart, half: half), y: center.y + apart)
+                let side = center.x + size.width / 2
+                let reach = loopReach
+                func add(_ index: Int, leave: CGPoint, enter: CGPoint, control1: CGPoint, control2: CGPoint) {
                     let edge = MermaidGraphic.Edge(start: map(leave), curves: [MermaidGraphic.Curve(
-                        control1: map(CGPoint(x: side + reach, y: leave.y - reach * 0.4)),
-                        control2: map(CGPoint(x: side + reach, y: enter.y + reach * 0.4)), end: map(enter))],
+                        control1: map(control1), control2: map(control2), end: map(enter))],
                                                    part: graph.edges[index].part, stroke: graph.edges[index].stroke,
                                                    ending: graph.edges[index].ending)
                     drawing.lines.append(.edge(edge))
                     drawing.hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
+                }
+                func point(_ offset: CGFloat) -> CGPoint {
+                    CGPoint(x: center.x + shape.reachAcross(offset, half: half), y: center.y + offset)
+                }
+                if list.count == 1 {
+                    let index = list[0]
+                    let leave = point(-apart), enter = point(apart)
+                    add(index, leave: leave, enter: enter, control1: CGPoint(x: side + reach, y: leave.y - reach * 0.4),
+                        control2: CGPoint(x: side + reach, y: enter.y + reach * 0.4))
                     if let plate = plates[index].map(turned) {
-                        addPlate(map(CGPoint(x: side + outer * 0.75 + 6 + plate.width / 2,
-                                             y: plateTop + plate.height / 2)), index)
-                        plateTop += plate.height + loopPlateGap
+                        // Found as a stack of one, as several are.
+                        let top = center.y - plate.height / 2
+                        addPlate(map(CGPoint(x: side + reach * 0.75 + 6 + plate.width / 2, y: top + plate.height / 2)), index)
+                    }
+                    continue
+                }
+                // Several loops on one node are drawn one after another
+                // along its side, in their order: each leaves and enters
+                // at its own points, so their arrowheads land apart, and
+                // reaches out to its own band of the stack beside the node,
+                // its text there.
+                let bands = list.map { plates[$0].map(turned)?.height ?? loopBand }
+                var bandTop = center.y - (bands.reduce(0, +) + CGFloat(bands.count - 1) * loopPlateGap) / 2
+                let step = 2 * apart / CGFloat(2 * list.count - 1)
+                for (order, index) in list.enumerated() {
+                    let middle = bandTop + bands[order] / 2
+                    bandTop += bands[order] + loopPlateGap
+                    let leave = point(-apart + CGFloat(2 * order) * step)
+                    let enter = point(-apart + CGFloat(2 * order + 1) * step)
+                    // The curve is furthest out, three quarters of its
+                    // reach, level with its band's middle.
+                    let level = (8 * middle - leave.y - enter.y) / 6
+                    let bend = min(reach * 0.4, max(2, bands[order] / 2 - 1))
+                    add(index, leave: leave, enter: enter, control1: CGPoint(x: side + reach, y: level - bend),
+                        control2: CGPoint(x: side + reach, y: level + bend))
+                    if let plate = plates[index].map(turned) {
+                        addPlate(map(CGPoint(x: side + reach * 0.75 + 6 + plate.width / 2, y: middle)), index)
                     }
                 }
             }

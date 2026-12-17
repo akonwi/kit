@@ -97,7 +97,10 @@ source with the reason it gives for any type it doesn't draw.
 A state is a rounded rectangle, the start a filled dot and the end a ring
 around a dot. Each transition is a curve with its own arrowhead, so a merge
 shows one head per transition, and a transition from a state to itself loops
-beside it. Transition text sits on a plate in the card's color that layout
+beside it. Several loops on one state are drawn one after another along its
+side, in their order, each leaving and entering it at its own points, so
+their arrowheads land apart, and reaching out level with its own text,
+which sits just beyond it. Transition text sits on a plate in the card's color that layout
 sized, so nothing is drawn over it.
 
 Parts are `state` and `transition`, numbered in the order the parser meets
@@ -134,7 +137,9 @@ with a source moved down beside its nearest successor. Node layers alternate
 with layers of placeholders only, so each edge passes through a placeholder
 between its ends, and its text is a placeholder of the text's size. Crossings
 are reduced by sweeping neighbors' mean positions, keeping the order with
-the fewest. Positions across a layer are placed repeatedly as near their
+the fewest; the sweeps start from several orders of ties, so they don't
+settle where one start leaves a crossing another avoids, except in a
+drawing without groups too large to spend the time on. Positions across a layer are placed repeatedly as near their
 neighbors as spacing allows, by a weighted least-squares fit, with long edges
 weighted to run straight. A node's edges leave and enter it at separate
 ports in the order of their other ends, and run as curves that leave and

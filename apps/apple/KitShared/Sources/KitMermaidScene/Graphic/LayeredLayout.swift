@@ -199,8 +199,12 @@ enum LayeredLayout {
     static let portInset: CGFloat = 12
     static let portStep: CGFloat = 16
     static let orderSweeps = 8
-    /// How many orders of ties ordering with clusters starts from.
-    static let groupedStarts = 4
+    /// How many orders of ties ordering starts from, keeping the one that
+    /// crosses least. A drawing with clusters always starts from them all;
+    /// one without starts once if it has more than `restartLimit` vertices,
+    /// so its time stays within the budget.
+    static let orderStarts = 4
+    static let restartLimit = 2_000
     static let placementPasses = 16
     /// How strongly a cluster's border is kept straight from rank to rank.
     static let borderWeight: CGFloat = 8
@@ -536,14 +540,13 @@ enum LayeredLayout {
         // vertex's neighbors above, ties kept in the order vertices were
         // made, then sweeps that keep the order with fewest crossings.
         // With clusters, the first order is found twice, the second time
-        // with clusters beside each other in their order from the first,
-        // and the whole is tried again from other orders of ties, keeping
-        // whichever crosses least: kept together, edges into and out of
-        // clusters can settle where a crossing is left that another start
-        // avoids.
+        // with clusters beside each other in their order from the first.
+        // The whole is tried again from other orders of ties, keeping
+        // whichever crosses least: sweeps settle where the first order
+        // leads them, and can leave a crossing another start avoids.
         var best = ranks
         var fewest = Int.max
-        for start in 0..<(grouped ? groupedStarts : 1) where fewest > 0 {
+        for start in 0..<(grouped || count <= restartLimit ? orderStarts : 1) where fewest > 0 {
             siblings = children
             let tieOrder = { (vertex: Int) -> Double in
                 guard start > 0 else { return Double(vertex) }
@@ -564,8 +567,9 @@ enum LayeredLayout {
                         order = try arrange(r, members, Dictionary(uniqueKeysWithValues: zip(members, keys)),
                                             Dictionary(uniqueKeysWithValues: members.map { ($0, tieOrder($0)) }))
                     } else {
-                        order = members.indices.sorted { (keys[$0], members[$0]) < (keys[$1], members[$1]) }
-                            .map { members[$0] }
+                        order = members.indices.sorted {
+                            (keys[$0], tieOrder(members[$0])) < (keys[$1], tieOrder(members[$1]))
+                        }.map { members[$0] }
                     }
                     ranks[r] = order
                     for (index, vertex) in order.enumerated() { pos[vertex] = index }
