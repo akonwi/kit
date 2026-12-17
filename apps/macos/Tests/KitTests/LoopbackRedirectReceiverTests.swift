@@ -19,40 +19,48 @@ enum LoopbackPort {
     }
 
     /// Binds 127.0.0.1:`port` as the terminal client's Go listener does,
-    /// retrying briefly while a stopped listener lets go of it. Keeps the
-    /// listener when asked; otherwise releases it.
+    /// retrying while a stopped listener lets go of it. Keeps the listener
+    /// when asked; otherwise releases it.
     @discardableResult
     static func bind(_ port: UInt16, keep: Bool = false) async throws -> NWListener? {
-        var failure: Error?
-        for _ in 0..<50 {
-            do {
-                let listener = try await listen(.init(rawValue: port)!, reuse: true)
-                if keep { return listener }
-                listener.cancel()
-                return nil
-            } catch {
-                failure = error
-                try await Task.sleep(for: .milliseconds(20))
-            }
+        try await retrying(while: { _ in true }) {
+            let listener = try await listen(.init(rawValue: port)!, reuse: true)
+            if keep { return listener }
+            listener.cancel()
+            return nil
         }
-        throw failure!
     }
 
     /// GETs `url`, retrying while nothing listens there yet.
     static func get(_ url: String) async throws -> (Int, String) {
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }
-        var failure: Error?
-        for _ in 0..<100 {
+        return try await retrying(while: refused) {
+            let (data, response) = try await session.data(from: URL(string: url)!)
+            return ((response as? HTTPURLResponse)?.statusCode ?? 0, String(decoding: data, as: UTF8.self))
+        }
+    }
+
+    /// Whether `error` means nothing listened at the address.
+    static func refused(_ error: any Error) -> Bool {
+        (error as? URLError)?.code == .cannotConnectToHost
+    }
+
+    /// Runs `operation` until it returns, retrying every 20ms while `retry`
+    /// holds for its error, then throws its last error. What listens is often
+    /// started on the main actor, which a CI runner can keep busy for
+    /// seconds, so this retries for as long as `eventually` waits.
+    static func retrying<T>(while retry: (any Error) -> Bool,
+                            sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+                            _ operation: () async throws -> T) async throws -> T {
+        let deadline = ContinuousClock.now + eventuallyLimit
+        while true {
             do {
-                let (data, response) = try await session.data(from: URL(string: url)!)
-                return ((response as? HTTPURLResponse)?.statusCode ?? 0, String(decoding: data, as: UTF8.self))
-            } catch let error as URLError where error.code == .cannotConnectToHost {
-                failure = error
-                try await Task.sleep(for: .milliseconds(20))
+                return try await operation()
+            } catch where retry(error) && ContinuousClock.now < deadline {
+                try await sleep(.milliseconds(20))
             }
         }
-        throw failure!
     }
 
     private static func listen(_ port: NWEndpoint.Port, reuse: Bool) async throws -> NWListener {
@@ -73,6 +81,37 @@ enum LoopbackPort {
             listener.start(queue: .global())
         }
         return listener
+    }
+}
+
+struct LoopbackPortTests {
+    /// A request outlasts a listener that starts late, as one started on a
+    /// busy main actor can: refused on every attempt the helper once allowed,
+    /// it is answered on the next.
+    @Test func aRefusedRequestIsRetriedUntilItIsAnswered() async throws {
+        var attempts = 0
+        let answer = try await LoopbackPort.retrying(while: LoopbackPort.refused, sleep: { _ in }) {
+            attempts += 1
+            guard attempts > 100 else { throw URLError(.cannotConnectToHost) }
+            return "answered"
+        }
+        #expect(answer == "answered")
+        #expect(attempts == 101)
+    }
+
+    /// Any other failure ends the request at once.
+    @Test func anotherFailureIsNotRetried() async {
+        var attempts = 0
+        do {
+            _ = try await LoopbackPort.retrying(while: LoopbackPort.refused, sleep: { _ in }) { () async throws -> Int in
+                attempts += 1
+                throw URLError(.timedOut)
+            }
+            Issue.record("The request succeeded")
+        } catch {
+            #expect((error as? URLError)?.code == .timedOut)
+        }
+        #expect(attempts == 1)
     }
 }
 
