@@ -79,7 +79,7 @@ struct FlowchartGraphicTests {
     @Test(arguments: [DiagramDirection.down, .right])
     func loopsRunOutsideEveryShape(_ direction: DiagramDirection) throws {
         let (diagram, graphic) = try Self.make(Self.everyShape, direction: direction)
-        let outlines = GraphicChecks.outlines(graphic)
+        let outlines = GraphicChecks.outlines(FlowchartGraphic.graph(diagram), graphic)
         for edge in GraphicChecks.edges(graphic) where diagram.edges[edge.part.index].from == diagram.edges[edge.part.index].to {
             let outline = outlines[diagram.edges[edge.part.index].from]
             #expect(outline.isOn(edge.start) && outline.isOn(edge.head.tip), "\(edge.part) on \(outline)")

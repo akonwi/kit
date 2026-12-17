@@ -11,7 +11,8 @@ import Testing
 /// draws them: at the width the source asks for, and fitted to the cards
 /// of iPhones 320 (Display Zoom), 375, 390 and 402 points wide, the width
 /// checks behind the iPhone card's layout. They are Mac renderings, not an
-/// iPhone's. It asserts only that each one is written;
+/// iPhone's. It draws the group test graphs too, at their own size. It
+/// asserts only that each one is written;
 /// run it with `KIT_MERMAID_SNAPSHOTS=<dir> swift test --filter MermaidSnapshots`.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["KIT_MERMAID_SNAPSHOTS"] != nil))
 @MainActor struct MermaidSnapshots {
@@ -100,6 +101,34 @@ import Testing
                     let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
                     let suffix = (width.map { "mac-card-\(Int($0))pt" } ?? "natural") + (unbudgeted ? "-unbudgeted" : "")
                     let file = directory.appendingPathComponent("\(name)-\(suffix)-\(palette.dark ? "dark" : "light").png")
+                    try png.write(to: file)
+                    #expect(FileManager.default.fileExists(atPath: file.path))
+                }
+            }
+        }
+    }
+
+    /// The group test graphs, at their own size, flowing down and right.
+    @Test func drawsEachGroupGraph() throws {
+        let directory = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["KIT_MERMAID_SNAPSHOTS"]))
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let graphs = [("crossing", GroupGraphicTests.crossing), ("own-direction", GroupGraphicTests.ownDirection),
+                      ("loops", GroupGraphicTests.loops), ("mixed", GroupGraphicTests.mixed)]
+        for (name, graph) in graphs {
+            for direction in [LayeredGraphic.Direction.down, .right] {
+                let graphic = try LayeredGraphic.make(graph, fonts: Self.fonts, direction: direction,
+                                                      budget: LayoutBudget(.seconds(5)))
+                for palette in [Palette.light, Palette.dark] {
+                    let picture = MermaidGraphicPicture(graphic: graphic, fonts: Self.fonts, colors: palette.inks,
+                                                        dark: palette.dark)
+                        .padding(Self.inset)
+                        .background(palette.card)
+                    let renderer = ImageRenderer(content: picture)
+                    renderer.scale = 2
+                    let image = try #require(renderer.cgImage)
+                    let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+                    let file = directory.appendingPathComponent(
+                        "group-\(name)-\(direction)-\(palette.dark ? "dark" : "light").png")
                     try png.write(to: file)
                     #expect(FileManager.default.fileExists(atPath: file.path))
                 }

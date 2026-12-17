@@ -65,6 +65,9 @@ public struct MermaidGraphicPicture: View {
                 }
             case .plate(let rect):
                 context.fill(Path(roundedRect: rect, cornerRadius: 4, style: .continuous), with: .color(ink(.card)))
+            case .frame(let rect):
+                context.stroke(Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: LayeredGraphic.frameRadius,
+                                    style: .continuous), with: .color(ink(.blockStroke)), lineWidth: 1)
             case .node(.box(let radius), let rect):
                 lifted(Path(roundedRect: rect, cornerRadius: radius, style: .continuous))
             case .node(.stadium, let rect):
@@ -96,7 +99,7 @@ public struct MermaidGraphicPicture: View {
                 context.stroke(Path(ellipseIn: circle(center, radius - 0.75)), with: .color(ink(.text)), lineWidth: 1.5)
                 context.fill(Path(ellipseIn: circle(center, radius * 0.55)), with: .color(ink(.text)))
             case .text(let text, let point, let role):
-                let color = role == .label ? ink(.secondary) : ink(.text)
+                let color = role == .label || role == .group ? ink(.secondary) : ink(.text)
                 let resolved = context.resolve(Text(text).font(Font(fonts.font(role))).foregroundColor(color))
                 context.draw(resolved, at: point, anchor: .center)
             }

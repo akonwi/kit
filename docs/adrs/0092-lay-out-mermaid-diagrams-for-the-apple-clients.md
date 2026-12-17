@@ -144,6 +144,31 @@ between its neighbors is passed by, so the edge doesn't wobble at every
 layer. Layout works top-down and is mapped onto the
 diagram's direction; text always reads left to right.
 
+A group frames the nodes and groups it holds, under its title, and groups
+nest. A group no edge crosses is laid out on its own, inside out, flowing
+its own direction if it gives one, and placed in the layout holding it
+as one node of its frame's size; edges to it end on its frame like edges
+to a node. A group an edge crosses, to or from something inside it, is
+laid out with what holds it, as Mermaid lays it out: in the same layers,
+flowing the same way, so edges are laid out and their crossings reduced
+across the whole diagram, each as one line. It spans from a layer of its
+own above everything it holds to one below, and an edge from outside
+reaches into it from above its first layer, or leaves below its last,
+wherever the order of the edge's ends allows; otherwise it crosses the
+frame's side. In every rank the group spans, what it holds is kept
+together between a border on either side, groups beside each other keep
+one order in every rank, and the borders line up, everything beside them
+making room, so the frame is the rectangle between them, along the flow
+around what the group holds, padded. An edge's text sits outside every
+frame the edge crosses, where it can. An edge ending on the frame of a
+group edges cross ends where it meets the frame, on the side it comes
+to.
+A frame's title sits at its top left. Flowing down or up, it is kept
+room first in whichever of the group's own layers is drawn on top;
+flowing sideways, in a band above what the frame holds.
+A group is pointed at by its title and along its frame, so what it holds
+can still be pointed at.
+
 ## Consequences
 
 - Diagrams on the Mac and iPhone look like drawings rather than terminal
@@ -154,7 +179,7 @@ diagram's direction; text always reads left to right.
 - Layout quality for the Apple clients is Kit's responsibility, tested by
   checking drawings as a reader would: every part can be pointed at, nothing
   is drawn over a node or another label, every edge runs between its ends,
-  and no text is cut.
+  frames hold what they hold and nothing else, and no text is cut.
 - Until flowcharts with subgraphs and sequence diagrams move to the
   graphical layout, the Apple clients keep drawing them from cells as
   ADR 0046 describes.

@@ -38,6 +38,14 @@ public struct LayoutBudget: Sendable {
 /// neighbors' mean positions; positions across come from repeatedly placing
 /// each layer as near its neighbors as spacing allows, weighting long edges
 /// so they run straight.
+///
+/// Nodes may be held in clusters, which nest: each is laid out in the same
+/// ranks as everything else, its members side by side in every rank it
+/// spans, between a border on either side, and a frame drawn around them.
+/// A cluster spans from a first rank above everything it holds to a last
+/// below, and an edge reaching into it from outside comes from above its
+/// first rank, or leaves below its last, wherever the order of its ends
+/// allows.
 enum LayeredLayout {
     struct Node {
         /// The node's extent along the flow and across it.
@@ -51,6 +59,28 @@ enum LayeredLayout {
         var besideAlong: CGFloat = 0
         /// The outline its edges meet.
         var outline = Outline.box
+        /// The innermost cluster holding it, if any.
+        var cluster: Int?
+    }
+
+    /// Nodes and clusters framed together.
+    struct Cluster {
+        /// The cluster holding it, which comes before it, if any.
+        var parent: Int?
+        /// Space between its frame and what it holds.
+        var padding: CGFloat
+        /// Its title's extent, across the flow then along it, kept first in
+        /// its first rank or, `titleAtEnd`, its last; none for no title, or
+        /// for one drawn in a band.
+        var title: CGSize?
+        var titleAtEnd = false
+        /// Room kept inside its frame's near side across the flow, for a
+        /// title drawn there, and the least its frame runs along the flow.
+        var band: CGFloat = 0
+        var length: CGFloat = 0
+        /// Room kept past its frame's far side across the flow, such as for
+        /// a loop on it.
+        var beside: CGFloat = 0
     }
 
     /// A node's outline in layout's terms, which edges leave and enter it
@@ -115,6 +145,9 @@ enum LayeredLayout {
     }
 
     struct Edge {
+        /// What it leaves and enters: a node, or a cluster past the nodes
+        /// (the node count plus the cluster's index), whose frame it then
+        /// ends on.
         var from: Int
         var to: Int
         /// Its text's plate: `width` across the flow, `height` along it.
@@ -133,6 +166,8 @@ enum LayeredLayout {
         var size: CGSize
         /// How many pairs of edges cross between neighboring ranks.
         var crossings: Int
+        /// Each cluster's frame.
+        var frames: [CGRect] = []
     }
 
     /// How a drawing is spaced.
@@ -164,29 +199,145 @@ enum LayeredLayout {
     static let portInset: CGFloat = 12
     static let portStep: CGFloat = 16
     static let orderSweeps = 8
+    /// How many orders of ties ordering with clusters starts from.
+    static let groupedStarts = 4
     static let placementPasses = 16
+    /// How strongly a cluster's border is kept straight from rank to rank.
+    static let borderWeight: CGFloat = 8
 
-    private enum Kind { case node, placeholder }
+    private enum Kind { case node, placeholder, border }
 
-    static func place(_ nodes: [Node], _ edges: [Edge], style: Style = .standard,
+    static func place(_ nodes: [Node], _ edges: [Edge], clusters: [Cluster] = [], style: Style = .standard,
                       budget: LayoutBudget) throws -> Placed {
         let n = nodes.count
         guard n > 0 else { return Placed(centers: [], routes: [], labels: [], size: .zero, crossings: 0) }
-        let reversed = backEdges(n, edges)
+        let grouped = !clusters.isEmpty
+        let clusterCount = clusters.count
+        for (index, cluster) in clusters.enumerated() {
+            if let parent = cluster.parent, !(0..<index).contains(parent) {
+                throw NotDrawn(reason: "the diagram's groups don't nest")
+            }
+        }
+        for node in nodes {
+            if let cluster = node.cluster, !clusters.indices.contains(cluster) {
+                throw NotDrawn(reason: "the diagram's groups don't nest")
+            }
+        }
+        for edge in edges where !(0..<(n + clusterCount)).contains(edge.from) || !(0..<(n + clusterCount)).contains(edge.to) {
+            throw NotDrawn(reason: "an edge joins nothing drawn")
+        }
+        /// The clusters holding an edge's end, innermost first: a node's, or
+        /// a cluster's frame's, itself first.
+        func holding(_ end: Int) -> [Int] {
+            var result: [Int] = []
+            var at = end < n ? nodes[end].cluster : end - n
+            while let cluster = at {
+                result.append(cluster)
+                at = clusters[cluster].parent
+            }
+            return result
+        }
+        var directNodes = [[Int]](repeating: [], count: clusterCount)
+        var children = [[Int]](repeating: [], count: clusterCount + 1)
+        for node in 0..<n { if let cluster = nodes[node].cluster { directNodes[cluster].append(node) } }
+        for cluster in 0..<clusterCount { children[clusters[cluster].parent.map { $0 + 1 } ?? 0].append(cluster) }
+
+        // Edges that close a loop are turned around. With clusters, each
+        // edge is looked at where it runs: between what holds each of its
+        // ends in the innermost cluster holding both, so turned around,
+        // edges into and out of a cluster agree with those around it.
+        let reversed: [Bool]
+        if grouped {
+            var items = [[Int]](repeating: [], count: clusterCount + 1)
+            for node in 0..<n { items[nodes[node].cluster.map { $0 + 1 } ?? 0].append(node) }
+            for cluster in 0..<clusterCount { items[clusters[cluster].parent.map { $0 + 1 } ?? 0].append(n + cluster) }
+            var between = [[(edge: Int, from: Int, to: Int)]](repeating: [], count: clusterCount + 1)
+            for (index, edge) in edges.enumerated() {
+                let a = Array(holding(edge.from).reversed()), b = Array(holding(edge.to).reversed())
+                let pathA = edge.from < n ? a : Array(a.dropLast()), pathB = edge.to < n ? b : Array(b.dropLast())
+                var common = 0
+                while common < min(pathA.count, pathB.count) && pathA[common] == pathB[common] { common += 1 }
+                let from = pathA.count > common ? n + pathA[common] : edge.from
+                let to = pathB.count > common ? n + pathB[common] : edge.to
+                if from == to { throw NotDrawn(reason: "an edge joins a group to what it holds") }
+                between[common > 0 ? pathA[common - 1] + 1 : 0].append((index, from, to))
+            }
+            var back = [Bool](repeating: false, count: edges.count)
+            for level in 0...clusterCount where !between[level].isEmpty {
+                var local: [Int: Int] = [:]
+                for (index, item) in items[level].enumerated() { local[item] = index }
+                let found = backEdges(items[level].count, between[level].map { Edge(from: local[$0.from]!, to: local[$0.to]!) })
+                for (index, item) in between[level].enumerated() where found[index] { back[item.edge] = true }
+            }
+            reversed = back
+        } else {
+            reversed = backEdges(n, edges)
+        }
         // Each edge with its ends in the order layout runs it.
         let ends = edges.indices.map { reversed[$0] ? (edges[$0].to, edges[$0].from) : (edges[$0].from, edges[$0].to) }
-        let layer = layers(n, ends)
+
+        // Layers. With clusters, each has a layer of its own above all it
+        // holds and one below, and an edge into it from outside comes from
+        // above its first layer, one out of it goes below its last: an edge
+        // ending on its frame ends on those layers.
+        func top(_ cluster: Int) -> Int { n + 2 * cluster }
+        func bottom(_ cluster: Int) -> Int { n + 2 * cluster + 1 }
+        /// Each edge's ends among layers, and the clusters holding each end.
+        let layerEnds = ends.map { (from, to) in (from < n ? from : bottom(from - n), to < n ? to : top(to - n)) }
+        let held = ends.map { (from, to) in (from: holding(from), to: holding(to)) }
+        var layer: [Int]
+        if grouped {
+            var links = layerEnds
+            for (index, (from, to)) in layerEnds.enumerated() {
+                let fromSet = Set(held[index].from), toSet = Set(held[index].to)
+                for cluster in held[index].to where !fromSet.contains(cluster) && top(cluster) != to {
+                    links.append((from, top(cluster)))
+                }
+                for cluster in held[index].from where !toSet.contains(cluster) && bottom(cluster) != from {
+                    links.append((bottom(cluster), to))
+                }
+            }
+            for cluster in 0..<clusterCount {
+                links.append((top(cluster), bottom(cluster)))
+                for node in directNodes[cluster] { links += [(top(cluster), node), (node, bottom(cluster))] }
+                if let parent = clusters[cluster].parent {
+                    links += [(top(parent), top(cluster)), (bottom(cluster), bottom(parent))]
+                }
+            }
+            let total = n + 2 * clusterCount
+            guard acyclic(total, links) else { throw NotDrawn(reason: "the diagram's groups don't nest") }
+            layer = layers(total, links, kept: (0..<total).map { $0 >= n })
+            // Each cluster's first and last layers close around what it holds.
+            for cluster in (0..<clusterCount).reversed() {
+                let firsts = directNodes[cluster].map { layer[$0] } + children[cluster + 1].map { layer[top($0)] }
+                let lasts = directNodes[cluster].map { layer[$0] } + children[cluster + 1].map { layer[bottom($0)] }
+                if let low = firsts.min() { layer[top(cluster)] = low - 1 }
+                if let high = lasts.max() { layer[bottom(cluster)] = high + 1 }
+            }
+            let lowest = layer.min() ?? 0
+            layer = layer.map { $0 - lowest }
+        } else {
+            layer = layers(n, ends)
+        }
         try budget.check()
 
         // Each edge's text sits in the middle gap between its layers: in
         // that gap's one rank of placeholders, or staggered, each text in
-        // a rank of its own there.
+        // a rank of its own there. With clusters, it sits outside every
+        // frame the edge crosses, where it can.
         let layerCount = (layer.max() ?? 0) + 1
         var slots = [Int](repeating: 0, count: layerCount)
         var slot = [Int](repeating: 0, count: edges.count)
         var labelGap = [Int?](repeating: nil, count: edges.count)
-        for (index, (from, to)) in ends.enumerated() where edges[index].label != nil && layer[to] > layer[from] {
-            let gap = layer[from] + (layer[to] - layer[from] - 1) / 2
+        for (index, (from, to)) in layerEnds.enumerated() where edges[index].label != nil && layer[to] > layer[from] {
+            var low = layer[from], high = layer[to]
+            if grouped {
+                let fromSet = Set(held[index].from), toSet = Set(held[index].to)
+                for cluster in held[index].from where !toSet.contains(cluster) { low = max(low, layer[bottom(cluster)]) }
+                for cluster in held[index].to where !fromSet.contains(cluster) { high = min(high, layer[top(cluster)]) }
+                if high <= low { (low, high) = (layer[from], layer[to]) }
+            }
+            let gap = low + (high - low - 1) / 2
             labelGap[index] = gap
             if style.stagger {
                 slot[index] = slots[gap]
@@ -197,37 +348,105 @@ enum LayeredLayout {
         for index in layerRank.indices.dropFirst() {
             layerRank[index] = layerRank[index - 1] + max(1, slots[index - 1]) + 1
         }
+        /// The ranks each cluster spans.
+        let spanTop = (0..<clusterCount).map { layerRank[layer[top($0)]] }
+        let spanBottom = (0..<clusterCount).map { layerRank[layer[bottom($0)]] }
 
         // Vertices: the nodes, then each edge's placeholders. Nodes sit on
-        // their layers' ranks; ranks between hold placeholders only.
-        var rank = layer.map { layerRank[$0] }
+        // their layers' ranks; ranks between hold placeholders only. With
+        // clusters, each vertex is held by one or none, and each cluster
+        // has a border on either side in each rank it spans, its title, if
+        // kept as a vertex, and a port where each edge ends on its frame.
+        var rank = (0..<n).map { layerRank[layer[$0]] }
         var along = nodes.map(\.along)
         var across = nodes.map(\.across)
         var beside = nodes.map(\.beside)
         var kind = [Kind](repeating: .node, count: n)
+        var member: [Int?] = nodes.map(\.cluster)
         var chains: [[Int]] = []
         var labelVertex = [Int?](repeating: nil, count: edges.count)
+        /// For each port, its cluster and whether it is on the frame's near
+        /// side.
+        var ports: [Int: (cluster: Int, near: Bool)] = [:]
+        func add(_ r: Int, _ size: CGSize, _ type: Kind, _ cluster: Int?) -> Int {
+            rank.append(r)
+            along.append(size.height)
+            across.append(size.width)
+            beside.append(0)
+            kind.append(type)
+            member.append(cluster)
+            return rank.count - 1
+        }
+        /// Whether outer is inner or holds it; no cluster holds them all.
+        func holds(_ outer: Int?, _ inner: Int?) -> Bool {
+            guard let outer else { return true }
+            var at = inner
+            while let cluster = at {
+                if cluster == outer { return true }
+                at = clusters[cluster].parent
+            }
+            return false
+        }
         for (index, (from, to)) in ends.enumerated() {
-            var chain = [from]
-            let first = rank[from] + 1, last = rank[to] - 1
-            if rank.count + max(0, last - first + 1) > maxVertices {
+            var first = from, last = to
+            if from >= n {
+                first = add(spanBottom[from - n], .zero, .placeholder, from - n)
+                ports[first] = (from - n, false)
+            }
+            if to >= n {
+                last = add(spanTop[to - n], .zero, .placeholder, to - n)
+                ports[last] = (to - n, true)
+            }
+            var chain = [first]
+            let low = rank[first] + 1, high = rank[last] - 1
+            if rank.count + max(0, high - low + 1) > maxVertices {
                 throw NotDrawn(reason: "the diagram is too large to draw")
             }
             let labelRank = labelGap[index].map { layerRank[$0] + 1 + slot[index] }
-            if first <= last {
-                for r in first...last {
+            if low <= high {
+                for r in low...high {
                     let label = r == labelRank ? edges[index].label : nil
-                    rank.append(r)
-                    along.append(label?.height ?? 0)
-                    across.append(label?.width ?? 0)
-                    beside.append(0)
-                    kind.append(.placeholder)
-                    if label != nil { labelVertex[index] = rank.count - 1 }
-                    chain.append(rank.count - 1)
+                    // In the innermost cluster spanning the rank that holds
+                    // an end, the nearer end's if each end's is apart.
+                    var cluster: Int?
+                    if grouped {
+                        let source = held[index].from.first { spanTop[$0] <= r && r <= spanBottom[$0] }
+                        let target = held[index].to.first { spanTop[$0] <= r && r <= spanBottom[$0] }
+                        if holds(source, target) {
+                            cluster = target
+                        } else if holds(target, source) {
+                            cluster = source
+                        } else {
+                            cluster = r - rank[first] <= rank[last] - r ? source : target
+                        }
+                    }
+                    let vertex = add(r, label.map { CGSize(width: $0.width, height: $0.height) } ?? .zero, .placeholder,
+                                     cluster)
+                    if label != nil { labelVertex[index] = vertex }
+                    chain.append(vertex)
                 }
             }
-            chain.append(to)
+            chain.append(last)
             chains.append(chain)
+        }
+        var titles = [Int?](repeating: nil, count: clusterCount)
+        var lefts = [[Int: Int]](repeating: [:], count: clusterCount)
+        var rights = [[Int: Int]](repeating: [:], count: clusterCount)
+        var borderOf = [Int: (cluster: Int, left: Bool)]()
+        for (index, cluster) in clusters.enumerated() {
+            if let title = cluster.title {
+                // Its padding is kept above and below it, inside its rank.
+                titles[index] = add(cluster.titleAtEnd ? spanBottom[index] : spanTop[index],
+                                    CGSize(width: title.width, height: title.height + 2 * cluster.padding), .node, index)
+            }
+            for r in spanTop[index]...spanBottom[index] {
+                let left = add(r, .zero, .border, index), right = add(r, .zero, .border, index)
+                lefts[index][r] = left
+                rights[index][r] = right
+                beside[right] = cluster.beside
+                borderOf[left] = (index, true)
+                borderOf[right] = (index, false)
+            }
         }
         let count = rank.count
         if count > maxVertices { throw NotDrawn(reason: "the diagram is too large to draw") }
@@ -239,46 +458,152 @@ enum LayeredLayout {
                 up[b].append(a)
             }
         }
+        // A cluster's borders run from rank to rank like an edge's, so an
+        // edge passing it on the other side crosses them.
+        for cluster in 0..<clusterCount where spanTop[cluster] < spanBottom[cluster] {
+            for side in [lefts[cluster], rights[cluster]] {
+                for r in spanTop[cluster]..<spanBottom[cluster] {
+                    down[side[r]!].append(side[r + 1]!)
+                    up[side[r + 1]!].append(side[r]!)
+                }
+            }
+        }
 
         try budget.check()
 
-        // Order within ranks.
+        // Order within ranks. With clusters, each cluster's members are
+        // kept together between its borders, its title first, and
+        // clusters side by side keep one order in every rank.
         let top = rank.max() ?? 0
         var ranks = [[Int]](repeating: [], count: top + 1)
         var pos = [Int](repeating: 0, count: count)
         var byRank = [[Int]](repeating: [], count: top + 1)
         for vertex in 0..<count { byRank[rank[vertex]].append(vertex) }
-        for r in 0...top {
-            let members = byRank[r]
-            let keys = members.map { vertex -> Double in
-                let above = up[vertex]
-                return above.isEmpty ? Double(vertex) : above.map { Double(pos[$0]) }.reduce(0, +) / Double(above.count)
+        var siblings = children
+        /// A rank's members in order of their keys, then of their ties,
+        /// kept in their clusters.
+        func arrange(_ r: Int, _ members: [Int], _ key: [Int: Double], _ tie: [Int: Double]) throws -> [Int] {
+            var direct = [[Int]](repeating: [], count: clusterCount + 1)
+            for vertex in members where kind[vertex] != .border && !titles.contains(vertex) {
+                direct[member[vertex].map { $0 + 1 } ?? 0].append(vertex)
             }
-            let order = members.indices.sorted { (keys[$0], members[$0]) < (keys[$1], members[$1]) }.map { members[$0] }
-            ranks[r] = order
-            for (index, vertex) in order.enumerated() { pos[vertex] = index }
-        }
-        var best = ranks
-        var fewest = crossings(ranks, pos, down)
-        for sweep in 0..<orderSweeps where fewest > 0 {
-            try budget.check()
-            let downward = sweep % 2 == 0
-            let order = downward ? Array(stride(from: 1, through: top, by: 1)) : Array(stride(from: top - 1, through: 0, by: -1))
-            for r in order {
-                let members = ranks[r]
-                let keys = members.map { vertex -> Double in
-                    let near = downward ? up[vertex] : down[vertex]
-                    return near.isEmpty ? Double(pos[vertex]) : near.map { Double(pos[$0]) }.reduce(0, +) / Double(near.count)
+            func build(_ level: Int) -> (order: [Int], sum: Double, count: Int) {
+                var entries: [(order: [Int], key: Double, tie: Double, cluster: Int?)] = []
+                var sum = 0.0, total = 0
+                for vertex in direct[level] {
+                    entries.append(([vertex], key[vertex]!, tie[vertex]!, nil))
+                    sum += key[vertex]!
+                    total += 1
                 }
-                let sorted = members.indices.sorted { (keys[$0], pos[members[$0]]) < (keys[$1], pos[members[$1]]) }
-                    .map { members[$0] }
-                ranks[r] = sorted
-                for (index, vertex) in sorted.enumerated() { pos[vertex] = index }
+                for cluster in children[level] {
+                    guard let left = lefts[cluster][r], let right = rights[cluster][r] else { continue }
+                    let inner = build(cluster + 1)
+                    let mean = inner.count > 0 ? inner.sum / Double(inner.count) : key[left]!
+                    var order = [left]
+                    if let title = titles[cluster], rank[title] == r { order.append(title) }
+                    entries.append((order + inner.order + [right], mean, tie[left]!, cluster))
+                    sum += inner.count > 0 ? inner.sum : mean
+                    total += max(1, inner.count)
+                }
+                let sorted = entries.sorted { ($0.key, $0.tie) < ($1.key, $1.tie) }
+                // Clusters fill the places clusters took, in their order.
+                var result = sorted
+                let places = sorted.indices.filter { sorted[$0].cluster != nil }
+                let ordered = siblings[level].compactMap { cluster in sorted.first { $0.cluster == cluster } }
+                for (place, entry) in zip(places, ordered) { result[place] = entry }
+                return (result.flatMap(\.order), sum, total)
             }
-            let found = crossings(ranks, pos, down)
+            let order = build(0).order
+            guard order.count == members.count else { throw NotDrawn(reason: "the diagram's groups don't nest") }
+            return order
+        }
+        /// Each cluster's place among those beside it: its mean place in
+        /// the ranks it spans.
+        func orderSiblings() {
+            var place = [Double](repeating: 0, count: clusterCount)
+            for cluster in 0..<clusterCount {
+                let found = lefts[cluster].map { r, vertex in Double(pos[vertex]) / Double(max(1, ranks[r].count)) }
+                place[cluster] = found.reduce(0, +) / Double(max(1, found.count))
+            }
+            for level in siblings.indices {
+                let previous = siblings[level]
+                siblings[level] = previous.enumerated().sorted { a, b in
+                    (place[a.element], a.offset) < (place[b.element], b.offset)
+                }.map(\.element)
+            }
+        }
+        // The first order, rank by rank down, by the mean place of each
+        // vertex's neighbors above, ties kept in the order vertices were
+        // made, then sweeps that keep the order with fewest crossings.
+        // With clusters, the first order is found twice, the second time
+        // with clusters beside each other in their order from the first,
+        // and the whole is tried again from other orders of ties, keeping
+        // whichever crosses least: kept together, edges into and out of
+        // clusters can settle where a crossing is left that another start
+        // avoids.
+        var best = ranks
+        var fewest = Int.max
+        for start in 0..<(grouped ? groupedStarts : 1) where fewest > 0 {
+            siblings = children
+            let tieOrder = { (vertex: Int) -> Double in
+                guard start > 0 else { return Double(vertex) }
+                let mixed: UInt64 = (UInt64(vertex) &+ UInt64(start) &* 0x632B_E59B_D9B4_E019) &* 0x9E37_79B9_7F4A_7C15
+                return Double(mixed >> 11)
+            }
+            for round in 0..<(grouped ? 2 : 1) {
+                if round > 0 { orderSiblings() }
+                for r in 0...top {
+                    let members = byRank[r]
+                    let keys = members.map { vertex -> Double in
+                        let above = up[vertex]
+                        return above.isEmpty ? tieOrder(vertex)
+                            : above.map { Double(pos[$0]) }.reduce(0, +) / Double(above.count)
+                    }
+                    let order: [Int]
+                    if grouped {
+                        order = try arrange(r, members, Dictionary(uniqueKeysWithValues: zip(members, keys)),
+                                            Dictionary(uniqueKeysWithValues: members.map { ($0, tieOrder($0)) }))
+                    } else {
+                        order = members.indices.sorted { (keys[$0], members[$0]) < (keys[$1], members[$1]) }
+                            .map { members[$0] }
+                    }
+                    ranks[r] = order
+                    for (index, vertex) in order.enumerated() { pos[vertex] = index }
+                }
+            }
+            var found = crossings(ranks, pos, down)
             if found < fewest {
                 fewest = found
                 best = ranks
+            }
+            for sweep in 0..<orderSweeps where fewest > 0 {
+                try budget.check()
+                let downward = sweep % 2 == 0
+                let order = downward ? Array(stride(from: 1, through: top, by: 1))
+                    : Array(stride(from: top - 1, through: 0, by: -1))
+                for r in order {
+                    let members = ranks[r]
+                    let keys = members.map { vertex -> Double in
+                        let near = downward ? up[vertex] : down[vertex]
+                        return near.isEmpty ? Double(pos[vertex])
+                            : near.map { Double(pos[$0]) }.reduce(0, +) / Double(near.count)
+                    }
+                    let sorted: [Int]
+                    if grouped {
+                        sorted = try arrange(r, members, Dictionary(uniqueKeysWithValues: zip(members, keys)),
+                                             Dictionary(uniqueKeysWithValues: members.map { ($0, Double(pos[$0])) }))
+                    } else {
+                        sorted = members.indices.sorted { (keys[$0], pos[members[$0]]) < (keys[$1], pos[members[$1]]) }
+                            .map { members[$0] }
+                    }
+                    ranks[r] = sorted
+                    for (index, vertex) in sorted.enumerated() { pos[vertex] = index }
+                }
+                found = crossings(ranks, pos, down)
+                if found < fewest {
+                    fewest = found
+                    best = ranks
+                }
             }
         }
         ranks = best
@@ -288,22 +613,36 @@ enum LayeredLayout {
 
         // Positions across.
         func gap(_ a: Int, _ b: Int) -> CGFloat {
-            switch (kind[a], kind[b]) {
+            let ka: Kind = kind[a] == .border ? .node : kind[a], kb: Kind = kind[b] == .border ? .node : kind[b]
+            return switch (ka, kb) {
             case (.node, .node): style.nodeGap
             case (.placeholder, .placeholder): style.placeholderGap
             default: style.mixedGap
             }
         }
         func separation(_ a: Int, _ b: Int) -> CGFloat {
-            across[a] / 2 + beside[a] + gap(a, b) + across[b] / 2
+            var space = gap(a, b)
+            // Inside a frame, its padding keeps what it holds from it.
+            if let border = borderOf[a], border.left {
+                let cluster = clusters[border.cluster]
+                let closing = borderOf[b].map { $0.cluster == border.cluster && !$0.left } ?? false
+                space = cluster.padding + cluster.band + (closing ? cluster.padding : 0)
+            } else if let border = borderOf[b], !border.left {
+                space = clusters[border.cluster].padding
+            }
+            return across[a] / 2 + beside[a] + space + across[b] / 2
         }
         func weight(_ a: Int, _ b: Int) -> CGFloat {
             switch (kind[a], kind[b]) {
             case (.placeholder, .placeholder): style.straightness
+            case (.border, .border): borderWeight
             case (.node, .node): 1
             default: 2
             }
         }
+        /// Each title's cluster, which keeps it against its near border.
+        var titleOf: [Int: Int] = [:]
+        for (cluster, title) in titles.enumerated() { if let title { titleOf[title] = cluster } }
         var x = [CGFloat](repeating: 0, count: count)
         for members in ranks {
             var at: CGFloat = 0
@@ -330,6 +669,10 @@ enum LayeredLayout {
                         total += w
                         sum += w * x[other]
                     }
+                    if let cluster = titleOf[vertex], let left = lefts[cluster][r] {
+                        total += 1
+                        sum += x[left] + separation(left, vertex)
+                    }
                     if total > 0 {
                         desired.append(sum / total)
                         weights.append(total)
@@ -342,6 +685,63 @@ enum LayeredLayout {
                 let settled = settle(desired, weights, gaps)
                 for (index, vertex) in members.enumerated() { x[vertex] = settled[index] }
             }
+        }
+        if grouped {
+            // Each cluster's borders line up, just clear of what it holds in
+            // every rank, and everything beside them makes room.
+            var blockOf = Array(0..<count)
+            for cluster in 0..<clusterCount {
+                for vertex in lefts[cluster].values { blockOf[vertex] = count + 2 * cluster }
+                for vertex in rights[cluster].values { blockOf[vertex] = count + 2 * cluster + 1 }
+            }
+            let blocks = count + 2 * clusterCount
+            // A border's place is found from what it holds: the left as far
+            // left as the first thing it holds in any rank allows, the right
+            // as far right as the last. Its own place, which only follows
+            // the borders above and below, may have drifted.
+            var want = [CGFloat](repeating: -.infinity, count: blocks)
+            for vertex in 0..<count where borderOf[vertex] == nil { want[vertex] = x[vertex] }
+            /// Where a vertex is wanted: a border of a cluster inside, found
+            /// first, where its cluster's are.
+            func wanted(_ vertex: Int) -> CGFloat { want[blockOf[vertex]] }
+            for cluster in (0..<clusterCount).reversed() {
+                var low = CGFloat.infinity, high = -CGFloat.infinity
+                for (r, left) in lefts[cluster] {
+                    let right = rights[cluster][r]!
+                    let first = pos[left] + 1, last = pos[right] - 1
+                    guard first <= last else { continue }
+                    low = min(low, wanted(ranks[r][first]) - separation(left, ranks[r][first]))
+                    high = max(high, wanted(ranks[r][last]) + separation(ranks[r][last], right))
+                }
+                if low == .infinity {
+                    low = lefts[cluster].values.map { x[$0] }.min() ?? 0
+                    high = rights[cluster].values.map { x[$0] }.max() ?? 0
+                }
+                want[count + 2 * cluster] = low
+                want[count + 2 * cluster + 1] = high
+            }
+            var after = [[(block: Int, space: CGFloat)]](repeating: [], count: blocks)
+            var waiting = [Int](repeating: 0, count: blocks)
+            for members in ranks {
+                for (a, b) in zip(members, members.dropFirst()) {
+                    after[blockOf[a]].append((blockOf[b], separation(a, b)))
+                    waiting[blockOf[b]] += 1
+                }
+            }
+            var placed = want
+            var queue = (0..<blocks).filter { waiting[$0] == 0 }
+            var head = 0
+            while head < queue.count {
+                let block = queue[head]
+                head += 1
+                for next in after[block] {
+                    placed[next.block] = max(placed[next.block], placed[block] + next.space)
+                    waiting[next.block] -= 1
+                    if waiting[next.block] == 0 { queue.append(next.block) }
+                }
+            }
+            guard queue.count == blocks else { throw NotDrawn(reason: "the diagram's groups overlap") }
+            for vertex in 0..<count { x[vertex] = placed[blockOf[vertex]] }
         }
         let left = (0..<count).map { x[$0] - across[$0] / 2 }.min() ?? 0
         for vertex in 0..<count { x[vertex] -= left }
@@ -356,19 +756,79 @@ enum LayeredLayout {
         for vertex in 0..<count { thickness[rank[vertex]] = max(thickness[rank[vertex]], along[vertex]) }
         for node in 0..<n { thickness[rank[node]] = max(thickness[rank[node]], nodes[node].besideAlong) }
         var rankTop = [CGFloat](repeating: 0, count: top + 1)
-        for r in 0..<top {
-            var travel: CGFloat = 0
-            for a in ranks[r] {
-                for b in down[a] { travel = max(travel, abs(x[a] - x[b])) }
+        var y = [CGFloat](repeating: 0, count: count)
+        func stack() {
+            for r in 0..<top {
+                var travel: CGFloat = 0
+                for a in ranks[r] {
+                    for b in down[a] { travel = max(travel, abs(x[a] - x[b])) }
+                }
+                rankTop[r + 1] = rankTop[r] + thickness[r] + min(maxLayerGap, max(layerGap, travel * 0.3))
             }
-            rankTop[r + 1] = rankTop[r] + thickness[r] + min(maxLayerGap, max(layerGap, travel * 0.3))
+            y = (0..<count).map { rankTop[rank[$0]] + thickness[rank[$0]] / 2 }
+        }
+        stack()
+
+        // Each cluster's frame along the flow: around the nodes and texts it
+        // holds and the frames of the clusters it holds, padded, and its
+        // title, which carries its padding; at least its length; and within
+        // the ranks it spans, so an edge passing beside it bends clear of
+        // its corners. A frame that won't fit its length in the ranks it
+        // spans has its last rank made thicker.
+        var spans = [(low: CGFloat, high: CGFloat)](repeating: (0, 0), count: clusterCount)
+        func frame() -> Bool {
+            var short = false
+            for cluster in (0..<clusterCount).reversed() {
+                let padding = clusters[cluster].padding
+                var low = CGFloat.infinity, high = -CGFloat.infinity
+                for vertex in 0..<count where member[vertex] == cluster
+                    && (kind[vertex] == .node || kind[vertex] == .placeholder && along[vertex] > 0) {
+                    let half = max(along[vertex], vertex < n ? nodes[vertex].besideAlong : 0) / 2
+                    let pad = titleOf[vertex] == nil ? padding : 0
+                    low = min(low, y[vertex] - half - pad)
+                    high = max(high, y[vertex] + half + pad)
+                }
+                for child in children[cluster + 1] {
+                    low = min(low, spans[child].low - padding)
+                    high = max(high, spans[child].high + padding)
+                }
+                let first = rankTop[spanTop[cluster]]
+                let room = rankTop[spanBottom[cluster]] + thickness[spanBottom[cluster]]
+                if low > high {
+                    low = first
+                    high = room
+                }
+                low = max(low, first)
+                high = max(min(high, room), low + clusters[cluster].length)
+                if high > room + 0.01 {
+                    thickness[spanBottom[cluster]] += high - room
+                    short = true
+                }
+                spans[cluster] = (low, high)
+            }
+            return short
+        }
+        var rounds = 0
+        while frame(), rounds <= clusterCount {
+            stack()
+            rounds += 1
         }
         let height = rankTop[top] + thickness[top]
-        let y = (0..<count).map { rankTop[rank[$0]] + thickness[rank[$0]] / 2 }
+        var frames: [CGRect] = []
+        for cluster in 0..<clusterCount {
+            let low = x[lefts[cluster][spanTop[cluster]]!], high = x[rights[cluster][spanTop[cluster]]!]
+            frames.append(CGRect(x: low, y: spans[cluster].low, width: high - low,
+                                 height: spans[cluster].high - spans[cluster].low))
+        }
 
         // Ports: a node's edges leave its far side and enter its near side
-        // apart, in the order of their other ends.
+        // apart, in the order of their other ends. An edge ending on a
+        // cluster's frame ends where it meets the frame.
         func port(_ vertex: Int, _ offset: CGFloat, far: Bool) -> CGPoint {
+            if let found = ports[vertex] {
+                let frame = frames[found.cluster]
+                return CGPoint(x: x[vertex], y: found.near ? frame.minY : frame.maxY)
+            }
             let reach = nodes[vertex].outline.reachAlong(offset, half: CGSize(width: along[vertex] / 2,
                                                                              height: across[vertex] / 2))
             return CGPoint(x: x[vertex] + offset, y: y[vertex] + (far ? reach : -reach))
@@ -380,8 +840,8 @@ enum LayeredLayout {
         var leaving = [[Int]](repeating: [], count: n)
         var entering = [[Int]](repeating: [], count: n)
         for (index, chain) in chains.enumerated() {
-            leaving[chain[0]].append(index)
-            entering[chain[chain.count - 1]].append(index)
+            if chain[0] < n { leaving[chain[0]].append(index) }
+            if chain[chain.count - 1] < n { entering[chain[chain.count - 1]].append(index) }
         }
         for node in 0..<n {
             for (list, isOut) in [(leaving[node], true), (entering[node], false)] where !list.isEmpty {
@@ -448,7 +908,7 @@ enum LayeredLayout {
             labels.append(labelVertex[index].map { CGPoint(x: x[$0], y: y[$0]) })
         }
         return Placed(centers: (0..<n).map { CGPoint(x: x[$0], y: y[$0]) }, routes: routes, labels: labels,
-                      size: CGSize(width: width, height: height), crossings: fewest)
+                      size: CGSize(width: width, height: height), crossings: fewest, frames: frames)
     }
 
     /// Where across the flow the curve from a to b that leaves and arrives
@@ -498,9 +958,30 @@ enum LayeredLayout {
         return back
     }
 
+    /// Whether following ends from node to node never comes back.
+    static func acyclic(_ count: Int, _ ends: [(Int, Int)]) -> Bool {
+        var successors = [[Int]](repeating: [], count: count)
+        var waiting = [Int](repeating: 0, count: count)
+        for (from, to) in ends {
+            successors[from].append(to)
+            waiting[to] += 1
+        }
+        var queue = (0..<count).filter { waiting[$0] == 0 }
+        var head = 0
+        while head < queue.count {
+            for next in successors[queue[head]] {
+                waiting[next] -= 1
+                if waiting[next] == 0 { queue.append(next) }
+            }
+            head += 1
+        }
+        return queue.count == count
+    }
+
     /// Each node's layer: one past its deepest predecessor, with a source
-    /// moved down to sit just above its nearest successor.
-    static func layers(_ count: Int, _ ends: [(Int, Int)]) -> [Int] {
+    /// that isn't kept where it is moved down to sit just above its nearest
+    /// successor.
+    static func layers(_ count: Int, _ ends: [(Int, Int)], kept: [Bool]? = nil) -> [Int] {
         var successors = [[Int]](repeating: [], count: count)
         var predecessors = [[Int]](repeating: [], count: count)
         var waiting = [Int](repeating: 0, count: count)
@@ -521,7 +1002,7 @@ enum LayeredLayout {
                 if waiting[next] == 0 { queue.append(next) }
             }
         }
-        for node in 0..<count where predecessors[node].isEmpty && !successors[node].isEmpty {
+        for node in 0..<count where predecessors[node].isEmpty && !successors[node].isEmpty && kept?[node] != true {
             layer[node] = (successors[node].map { layer[$0] }.min() ?? 1) - 1
         }
         return layer

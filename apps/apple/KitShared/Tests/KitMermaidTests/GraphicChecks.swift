@@ -90,13 +90,43 @@ enum GraphicChecks {
         var description: String { "\(shape) \(rect)" }
     }
 
-    /// Each node's outline, in the graph's order, which is the order nodes
-    /// are drawn in.
-    static func outlines(_ graphic: MermaidGraphic) -> [Outline] {
-        graphic.elements.compactMap { element -> Outline? in
+    /// Each node's outline, in the graph's order: the shape drawn where its
+    /// part is pointed at.
+    static func outlines(_ graph: LayeredGraphic.Graph, _ graphic: MermaidGraphic) -> [Outline] {
+        let boxes = nodeBoxes(graph, graphic)
+        let drawn = graphic.elements.compactMap { element -> Outline? in
             guard case .node(let shape, let rect) = element else { return nil }
             return Outline(shape: shape, rect: rect)
         }
+        return graph.nodes.compactMap { node in
+            guard let box = boxes[node.part] else { return nil }
+            return drawn.first { abs($0.rect.midX - box.midX) < 0.01 && abs($0.rect.midY - box.midY) < 0.01 }
+        }
+    }
+
+    /// Each group's frame, in the graph's order, from the outline its part
+    /// is pointed at along.
+    static func frames(_ graph: LayeredGraphic.Graph, _ graphic: MermaidGraphic) -> [CGRect?] {
+        graph.groups.map { group in
+            for hit in graphic.hits where hit.part == group.part {
+                if case .line(let points) = hit.shape, points.count == 5 {
+                    return CGRect(x: points[0].x, y: points[0].y, width: points[2].x - points[0].x,
+                                  height: points[2].y - points[0].y)
+                }
+            }
+            return nil
+        }
+    }
+
+    /// What a node or group is in: every group holding it, innermost first.
+    static func holders(_ graph: LayeredGraphic.Graph, _ vertex: Int) -> [Int] {
+        var result: [Int] = []
+        var at = vertex < graph.nodes.count ? graph.nodes[vertex].group : graph.groups[vertex - graph.nodes.count].parent
+        while let group = at {
+            result.append(group)
+            at = graph.groups[group].parent
+        }
+        return result
     }
 
     /// The words of the text drawn in a role, in drawing order.
@@ -115,9 +145,15 @@ enum GraphicChecks {
         let boxes = nodeBoxes(graph, graphic)
         let plates = plates(graphic)
         let edges = edges(graphic)
-        let outlines = outlines(graphic)
+        let outlines = outlines(graph, graphic)
+        let frames = frames(graph, graphic)
         #expect(outlines.count == graph.nodes.count, "\(label): \(outlines.count) nodes drawn",
                 sourceLocation: sourceLocation)
+        /// The outline an edge's end meets: a node's, or a group's frame.
+        func outline(_ vertex: Int) -> Outline? {
+            if vertex < graph.nodes.count { return outlines.indices.contains(vertex) ? outlines[vertex] : nil }
+            return frames[vertex - graph.nodes.count].map { Outline(shape: .box(radius: 0), rect: $0) }
+        }
         let edgeParts = Set(graph.edges.map(\.part))
         let platesByPart = graphic.hits.compactMap { hit -> (Part, CGRect)? in
             guard edgeParts.contains(hit.part), case .box(let rect) = hit.shape else { return nil }
@@ -126,7 +162,7 @@ enum GraphicChecks {
 
         // Every part is drawn, once in the list of parts, and can be
         // pointed at.
-        #expect(Set(graphic.parts) == Set(graph.nodes.map(\.part) + graph.edges.map(\.part)),
+        #expect(Set(graphic.parts) == Set(graph.nodes.map(\.part) + graph.edges.map(\.part) + graph.groups.map(\.part)),
                 "\(label): parts", sourceLocation: sourceLocation)
         for node in graph.nodes {
             guard let box = boxes[node.part] else {
@@ -149,8 +185,7 @@ enum GraphicChecks {
             #expect(reached, "\(label): \(edge.part) can't be pointed at", sourceLocation: sourceLocation)
 
             // It runs from its source's outline to its target's.
-            if outlines.indices.contains(edge.from), outlines.indices.contains(edge.to) {
-                let from = outlines[edge.from], to = outlines[edge.to]
+            if let from = outline(edge.from), let to = outline(edge.to) {
                 #expect(from.isOn(line.start),
                         "\(label): \(edge.part) starts at \(line.start), not on \(from)", sourceLocation: sourceLocation)
                 #expect(to.isOn(line.head.tip),
@@ -172,6 +207,110 @@ enum GraphicChecks {
                 if let point = points.first(where: inner.contains) {
                     Issue.record("\(label): \(edge.part) runs under \(part)'s text at \(point)",
                                  sourceLocation: sourceLocation)
+                }
+            }
+
+            // It stays inside every frame holding both its ends, keeps out
+            // of every frame holding neither, crosses once each frame
+            // holding one end, out of it from its source or into it to its
+            // target, and runs under no group's title. Its text sits as its
+            // line does: inside the frames holding both its ends, out of
+            // the rest.
+            let fromHolders = Set(holders(graph, edge.from)), toHolders = Set(holders(graph, edge.to))
+            let ownPlates = platesByPart.filter { $0.0 == edge.part }.map(\.1)
+            for (index, frame) in frames.enumerated() {
+                guard let frame else { continue }
+                let group = graph.groups[index]
+                let holdsFrom = fromHolders.contains(index), holdsTo = toHolders.contains(index)
+                if holdsFrom && holdsTo {
+                    if let point = points.first(where: { !frame.insetBy(dx: 1, dy: 1).contains($0) }) {
+                        Issue.record("\(label): \(edge.part) leaves \(group.part) at \(point)",
+                                     sourceLocation: sourceLocation)
+                    }
+                } else if !holdsFrom && !holdsTo {
+                    if let point = points.first(where: frame.insetBy(dx: 1, dy: 1).contains) {
+                        Issue.record("\(label): \(edge.part) enters \(group.part) at \(point)",
+                                     sourceLocation: sourceLocation)
+                    }
+                } else {
+                    // Which side of the frame each point is on, those on it
+                    // left out.
+                    let sides = points.compactMap { point -> Bool? in
+                        if frame.insetBy(dx: 0.5, dy: 0.5).contains(point) { return true }
+                        if !frame.insetBy(dx: -0.5, dy: -0.5).contains(point) { return false }
+                        return nil
+                    }
+                    let crossings = zip(sides, sides.dropFirst()).filter { $0 != $1 }.count
+                    #expect(crossings == 1 && sides.first == holdsFrom && sides.last == holdsTo,
+                            "\(label): \(edge.part) crosses \(group.part) \(crossings) times",
+                            sourceLocation: sourceLocation)
+                }
+                for plate in ownPlates {
+                    if holdsFrom && holdsTo {
+                        #expect(frame.insetBy(dx: 1, dy: 1).contains(plate),
+                                "\(label): \(edge.part)'s text outside \(group.part)", sourceLocation: sourceLocation)
+                    } else {
+                        #expect(!frame.intersects(plate),
+                                "\(label): \(edge.part)'s text inside \(group.part)", sourceLocation: sourceLocation)
+                    }
+                }
+            }
+            for title in Self.titles(graph, graphic) {
+                if let point = points.first(where: title.rect.insetBy(dx: 1, dy: 1).contains) {
+                    Issue.record("\(label): \(edge.part) runs under \(title.part)'s title at \(point)",
+                                 sourceLocation: sourceLocation)
+                }
+            }
+        }
+
+        // Each group can be pointed at, by its title and along its frame;
+        // its frame holds what it holds and nothing else, and no frame
+        // overlaps another it doesn't hold or isn't held by.
+        let groupTitles = Self.titles(graph, graphic)
+        for (index, group) in graph.groups.enumerated() {
+            guard let frame = frames[index] else {
+                Issue.record("\(label): \(group.part) has no frame", sourceLocation: sourceLocation)
+                continue
+            }
+            let drawnFrame = graphic.elements.contains { element in
+                guard case .frame(let rect) = element else { return false }
+                return abs(rect.minX - frame.minX) < 0.01 && abs(rect.minY - frame.minY) < 0.01
+                    && abs(rect.maxX - frame.maxX) < 0.01 && abs(rect.maxY - frame.maxY) < 0.01
+            }
+            #expect(drawnFrame, "\(label): \(group.part) drawn", sourceLocation: sourceLocation)
+            #expect(graphic.part(at: CGPoint(x: frame.minX, y: frame.minY)) == group.part,
+                    "\(label): \(group.part) at its frame", sourceLocation: sourceLocation)
+            if let title = groupTitles.first(where: { $0.part == group.part }) {
+                #expect(frame.contains(title.rect), "\(label): \(group.part)'s title outside", sourceLocation: sourceLocation)
+                #expect(graphic.part(at: CGPoint(x: title.rect.midX, y: title.rect.midY)) == group.part,
+                        "\(label): \(group.part) at its title", sourceLocation: sourceLocation)
+                for (part, box) in boxes where box.intersects(title.rect) {
+                    Issue.record("\(label): \(part) over \(group.part)'s title", sourceLocation: sourceLocation)
+                }
+                for plate in plates where plate.intersects(title.rect) {
+                    Issue.record("\(label): \(plate) over \(group.part)'s title", sourceLocation: sourceLocation)
+                }
+            }
+            for (node, drawn) in graph.nodes.enumerated() {
+                guard let box = boxes[drawn.part] else { continue }
+                if holders(graph, node).contains(index) {
+                    #expect(frame.insetBy(dx: 4, dy: 4).contains(box), "\(label): \(drawn.part) not inside \(group.part)",
+                            sourceLocation: sourceLocation)
+                } else {
+                    #expect(!frame.intersects(box), "\(label): \(drawn.part) inside \(group.part)",
+                            sourceLocation: sourceLocation)
+                }
+            }
+            for (other, otherFrame) in frames.enumerated() where other != index {
+                guard let otherFrame else { continue }
+                let nested = holders(graph, graph.nodes.count + other).contains(index)
+                    || holders(graph, graph.nodes.count + index).contains(other)
+                if holders(graph, graph.nodes.count + other).contains(index) {
+                    #expect(frame.insetBy(dx: 4, dy: 4).contains(otherFrame),
+                            "\(label): \(graph.groups[other].part) not inside \(group.part)", sourceLocation: sourceLocation)
+                } else if !nested {
+                    #expect(!frame.intersects(otherFrame),
+                            "\(label): \(graph.groups[other].part) overlaps \(group.part)", sourceLocation: sourceLocation)
                 }
             }
         }
@@ -222,6 +361,18 @@ enum GraphicChecks {
                 "\(label): edge text", sourceLocation: sourceLocation)
         let title = graph.title.split(separator: " ").map(String.init)
         #expect(words(graphic, .title) == title, "\(label): title", sourceLocation: sourceLocation)
+        #expect(words(graphic, .group).sorted() == written(graph.groups.map(\.lines)),
+                "\(label): group titles", sourceLocation: sourceLocation)
+    }
+
+    /// Where each group's title is drawn, from the box its part is pointed
+    /// at by.
+    static func titles(_ graph: LayeredGraphic.Graph, _ graphic: MermaidGraphic) -> [(part: Part, rect: CGRect)] {
+        let parts = Set(graph.groups.map(\.part))
+        return graphic.hits.compactMap { hit in
+            guard parts.contains(hit.part), case .box(let rect) = hit.shape else { return nil }
+            return (hit.part, rect)
+        }
     }
 
     /// Lays graph out every way the apps can, flowing each of directions:
