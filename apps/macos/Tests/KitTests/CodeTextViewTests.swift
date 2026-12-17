@@ -172,4 +172,75 @@ import Testing
         #expect(color(.accessibilityForegroundColor, at: 4) == NSColor.labelColor.cgColor)
         #expect(color(.accessibilityBackgroundColor, at: 4) == nil)
     }
+
+    // MARK: Hanging continuations
+
+    /// The width of a column in the test font.
+    static let column = NSAttributedString(string: " ", attributes: [.font: font]).size().width
+
+    /// The code's line fragments when shown at `width`: where each starts,
+    /// in columns, and the text it holds.
+    func fragments(_ source: String, width: CGFloat, continuationIndent: Int? = 2) throws -> [(column: CGFloat, text: String)] {
+        let view = CodeNSTextView()
+        view.show(source, font: Self.font, continuationIndent: continuationIndent)
+        view.setFrameSize(NSSize(width: width, height: view.size(fitting: width).height))
+        let manager = try #require(view.layoutManager)
+        let container = try #require(view.textContainer)
+        manager.ensureLayout(for: container)
+        var result: [(CGFloat, String)] = []
+        manager.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: manager.numberOfGlyphs)) { _, used, _, glyphs, _ in
+            let characters = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            result.append((used.minX / Self.column, (source as NSString).substring(with: characters)))
+        }
+        return result
+    }
+
+    /// A wrapped line continues two columns past its own indentation, so
+    /// its rest doesn't read as a line of its own; the next line starts at
+    /// its indentation as written.
+    @Test func wrappedLinesContinueUnderTheirIndentation() throws {
+        let source = "func f() {\n    let total = first + second + third + fourth + fifth\n    return total\n}"
+        let lines = try fragments(source, width: 30 * Self.column)
+        #expect(lines.map(\.column) == [0, 0, 6, 0, 0])
+        #expect(lines.map(\.text) == ["func f() {\n", "    let total = first + second ", "+ third + fourth + fifth\n",
+                                       "    return total\n", "}"])
+    }
+
+    /// A line indented past half the width continues at half the width, so
+    /// deep code keeps room for its text.
+    @Test func deepIndentationContinuesAtHalfTheWidth() throws {
+        let source = String(repeating: " ", count: 16) + "alpha beta gamma delta"
+        let lines = try fragments(source, width: 30 * Self.column)
+        #expect(lines.map(\.column) == [0, 15])
+        #expect(lines.map(\.text) == [String(repeating: " ", count: 16) + "alpha beta ", "gamma delta"])
+    }
+
+    /// A token longer than a line, such as a URL or a hash, breaks where the
+    /// line runs out, and its continuations hang as other lines' do.
+    @Test func aLongTokenBreaksWhereTheLineEnds() throws {
+        let token = String(repeating: "0123456789", count: 5)
+        let lines = try fragments(token, width: 20 * Self.column)
+        #expect(lines.map(\.column) == [0, 2, 2])
+        #expect(lines.map(\.text) == ["01234567890123456789", "012345678901234567", "890123456789"])
+    }
+
+    /// A tab-indented line continues past the tab stop it reaches.
+    @Test func tabIndentationHangsFromItsTabStop() throws {
+        let source = "\tvalue = alpha + beta + gamma + delta"
+        let tab = (NSParagraphStyle.default.tabStops.first?.location ?? 28) / Self.column
+        let lines = try fragments(source, width: 30 * Self.column)
+        #expect(lines.map(\.column) == [0, tab + 2])
+    }
+
+    /// Hung code is the source as written: the text holds only the font,
+    /// and it takes the whole width it wraps at.
+    @Test func hangingLeavesTheTextAsWritten() throws {
+        let view = CodeNSTextView()
+        let source = "    let total = first + second + third + fourth + fifth"
+        view.show(source, font: Self.font, continuationIndent: 2)
+        #expect(view.string == source)
+        #expect(view.textStorage?.attributes(at: 4, effectiveRange: nil).keys.sorted { $0.rawValue < $1.rawValue } == [.font])
+        #expect(view.size(fitting: 30 * Self.column) == CGSize(width: 30 * Self.column, height: 30))
+        #expect(view.size(fitting: nil).height == 15)
+    }
 }

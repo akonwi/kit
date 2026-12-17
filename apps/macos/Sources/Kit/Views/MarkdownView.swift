@@ -910,11 +910,26 @@ struct CodeBlock: View {
             DiffFence(language: language, source: source)
         } else {
             FenceCard(label: language.isEmpty ? "CODE" : language.uppercased(), copy: source) {
-                KitScrollView(.horizontal) {
-                    HighlightedCodeText(language: language, source: source).padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                if Self.keepsColumns(source) {
+                    KitScrollView(.horizontal) {
+                        HighlightedCodeText(language: language, source: source).padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                } else {
+                    HighlightedCodeText(language: language, source: source, continuationIndent: Self.continuationIndent)
+                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
+    }
+
+    /// Columns past a wrapped line's indentation that its rest starts at.
+    static let continuationIndent = 2
+
+    /// Whether `source` draws with box-drawing characters, as a tree or an
+    /// ASCII diagram does, whose columns wrapping would break: it scrolls
+    /// sideways instead of wrapping.
+    static func keepsColumns(_ source: String) -> Bool {
+        source.unicodeScalars.contains { (0x2500...0x257F).contains($0.value) }
     }
 }
 
@@ -989,6 +1004,9 @@ struct HighlightedCodeText: View {
     let language: String
     let source: String
     var fontSize: CGFloat = 12
+    /// Columns past a wrapped line's indentation that its rest starts at;
+    /// see `CodeTextView`.
+    var continuationIndent: Int? = nil
     @State private var spans: [SyntaxSpan] = []
     @State private var highlightRequest: CodeHighlightRequest?
     private var request: CodeHighlightRequest { .init(source: source, language: language) }
@@ -1021,7 +1039,8 @@ struct HighlightedCodeText: View {
     var body: some View {
         // A text view, not `Text`: see `CodeTextView`.
         CodeTextView(source: source, font: Typography.shared.font(size: fontSize, mono: true),
-                     color: NSColor(theme.syntax("text", fallback: theme.text)), overlays: overlays)
+                     color: NSColor(theme.syntax("text", fallback: theme.text)), overlays: overlays,
+                     continuationIndent: continuationIndent)
             .task(id: request) {
                 let current = request
                 do {

@@ -15,6 +15,10 @@ import SwiftUI
 /// horizontal scroll view, and wrapped at the width it's offered otherwise.
 /// It reads to accessibility as `Text` does, as static text with the same
 /// text-range attributes, and isn't a stop in the key view loop.
+///
+/// With a `continuationIndent`, a wrapped line continues under its own
+/// leading indentation plus that many columns, so the rest of a line
+/// doesn't read as a line of its own. The text itself is unchanged.
 struct CodeTextView: NSViewRepresentable {
     /// One range's colours, drawn over the laid-out code.
     struct Overlay: Equatable {
@@ -29,11 +33,14 @@ struct CodeTextView: NSViewRepresentable {
     let color: NSColor
     /// Later overlays draw over earlier ones.
     var overlays: [Overlay] = []
+    /// Columns past a line's indentation that its wrapped rest starts at;
+    /// nil wraps it at the leading edge, as `Text` does.
+    var continuationIndent: Int? = nil
 
     func makeNSView(context: Context) -> CodeNSTextView { CodeNSTextView() }
 
     func updateNSView(_ view: CodeNSTextView, context: Context) {
-        view.show(source, font: font)
+        view.show(source, font: font, continuationIndent: continuationIndent)
         view.paint(color: color, overlays: overlays)
     }
 
@@ -44,7 +51,7 @@ struct CodeTextView: NSViewRepresentable {
 
 /// The text view behind `CodeTextView`.
 final class CodeNSTextView: NSTextView {
-    private var shown: (source: String, font: NSFont)?
+    private var shown: (source: String, font: NSFont, continuationIndent: Int?)?
     private var painted: (color: NSColor, overlays: [CodeTextView.Overlay])?
     /// The width the text is laid out at; unbounded for unwrapped lines.
     private var layoutWidth = CGFloat.greatestFiniteMagnitude
@@ -60,8 +67,8 @@ final class CodeNSTextView: NSTextView {
         let manager = NSLayoutManager()
         manager.allowsNonContiguousLayout = false
         manager.backgroundLayoutEnabled = false
-        let container = NSTextContainer(size: NSSize(width: CGFloat.greatestFiniteMagnitude,
-                                                     height: CGFloat.greatestFiniteMagnitude))
+        let container = HangingTextContainer(size: NSSize(width: CGFloat.greatestFiniteMagnitude,
+                                                          height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = false
         container.heightTracksTextView = false
         container.lineFragmentPadding = 0
@@ -93,13 +100,15 @@ final class CodeNSTextView: NSTextView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// Shows `source` in `font`, laying it out again only when either changed.
-    func show(_ source: String, font: NSFont) {
-        if let shown, shown.source == source, shown.font == font { return }
+    /// Shows `source` in `font`, laying it out again only when it, the font
+    /// or the continuation indent changed.
+    func show(_ source: String, font: NSFont, continuationIndent: Int? = nil) {
+        if let shown, shown.source == source, shown.font == font, shown.continuationIndent == continuationIndent { return }
         let sameSource = shown?.source == source
         let selection = selectedRange()
-        shown = (source, font)
+        shown = (source, font, continuationIndent)
         sizes = [:]
+        (textContainer as? HangingTextContainer)?.hang(source, font: font, extraColumns: continuationIndent)
         // The line after a final line break takes its height from the typing attributes.
         typingAttributes = [.font: font]
         textStorage?.setAttributedString(NSAttributedString(string: source, attributes: [.font: font]))
@@ -157,10 +166,14 @@ final class CodeNSTextView: NSTextView {
         // as wide as the container; only the lines' widths count.
         var widest: CGFloat = 0
         manager.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: manager.numberOfGlyphs)) { _, used, _, _, _ in
-            widest = max(widest, used.width)
+            // A continuation line starts at its indent.
+            widest = max(widest, used.maxX)
         }
         let rect = manager.usedRect(for: container)
-        let size = CGSize(width: ceil(widest), height: ceil(rect.height))
+        // Hung code takes the whole width it wraps at: at a narrower one its
+        // continuations, at most half the width in, could wrap differently.
+        let hangs = (textContainer as? HangingTextContainer)?.hangs == true
+        let size = CGSize(width: hangs && width < .greatestFiniteMagnitude ? width : ceil(widest), height: ceil(rect.height))
         if sizes.count > Self.sizeLimit {
             sizes = sizes.filter { $0.key == .greatestFiniteMagnitude }
         }
@@ -224,5 +237,84 @@ final class CodeNSTextView: NSTextView {
             index = max(NSMaxRange(run), index + 1)
         }
         return result
+    }
+}
+
+/// The text container behind `CodeNSTextView`. When the code hangs, it
+/// starts each wrapped line's continuation under the line's leading
+/// indentation plus a few columns, moving the line fragment rather than
+/// changing the text, so the text keeps only its font.
+final class HangingTextContainer: NSTextContainer {
+    /// Where each line starts, in UTF-16 offsets, ascending, and how far its
+    /// continuation lines are indented.
+    private var lines: [(start: Int, indent: CGFloat)] = []
+    /// The code's length, past which no fragment continues a line.
+    private var length = 0
+    /// The width of a column in the code's font.
+    private var column: CGFloat = 0
+
+    /// Hangs the continuation lines of `source`, shown in `font`, under each
+    /// line's indentation plus `extraColumns`; nil doesn't hang them.
+    func hang(_ source: String, font: NSFont, extraColumns: Int?) {
+        lines = []
+        length = (source as NSString).length
+        guard let extraColumns else { return }
+        column = NSAttributedString(string: " ", attributes: [.font: font]).size().width
+        // Tabs reach the default paragraph style's stops, as the text view
+        // draws them.
+        let tabInterval = NSParagraphStyle.default.tabStops.first?.location ?? 28
+        let text = source as NSString
+        text.enumerateSubstrings(in: NSRange(location: 0, length: length), options: [.byParagraphs, .substringNotRequired]) { _, range, _, _ in
+            var indent: CGFloat = 0
+            var index = range.location
+            while index < NSMaxRange(range) {
+                let character = text.character(at: index)
+                if character == 0x20 {
+                    indent += self.column
+                } else if character == 0x09 {
+                    indent = (floor(indent / tabInterval) + 1) * tabInterval
+                } else {
+                    break
+                }
+                index += 1
+            }
+            self.lines.append((range.location, indent + CGFloat(extraColumns) * self.column))
+        }
+    }
+
+    /// How far the line fragment starting at `index` is indented, at most
+    /// half of `width` so deep code keeps room for its text; nil for a
+    /// line's first fragment.
+    func continuationIndent(at index: Int, width: CGFloat) -> CGFloat? {
+        guard index < length, let line = line(containing: index), line.start < index else { return nil }
+        let limit = max(0, floor(width / 2 / column)) * column
+        return min(line.indent, limit)
+    }
+
+    /// The line holding the character at `index`, found by bisection.
+    private func line(containing index: Int) -> (start: Int, indent: CGFloat)? {
+        var low = 0, high = lines.count
+        while low < high {
+            let middle = (low + high) / 2
+            if lines[middle].start <= index { low = middle + 1 } else { high = middle }
+        }
+        return low > 0 ? lines[low - 1] : nil
+    }
+
+    override var isSimpleRectangularTextContainer: Bool { !hangs && super.isSimpleRectangularTextContainer }
+
+    /// Whether wrapped lines continue under their indentation.
+    var hangs: Bool { !lines.isEmpty }
+
+    override func lineFragmentRect(forProposedRect proposedRect: NSRect, at characterIndex: Int,
+                                   writingDirection baseWritingDirection: NSWritingDirection,
+                                   remaining remainingRect: UnsafeMutablePointer<NSRect>?) -> NSRect {
+        var rect = super.lineFragmentRect(forProposedRect: proposedRect, at: characterIndex,
+                                          writingDirection: baseWritingDirection, remaining: remainingRect)
+        if let indent = continuationIndent(at: characterIndex, width: size.width), indent > 0 {
+            rect.origin.x += indent
+            rect.size.width = max(0, rect.size.width - indent)
+        }
+        return rect
     }
 }
