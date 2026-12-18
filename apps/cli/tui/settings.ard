@@ -200,9 +200,7 @@ private fn description(key: Str) Str {
     "compaction_model" => "Summarizes context when compacting. Sessions use it after /reload.",
     "prompt_cache" => "Long asks providers to keep prompt caches for an hour or more.",
     "claude_commands" => "Offers a project's .claude/commands. Sessions read it after /reload.",
-    "code_mode" => {
-      "Lets sessions run one JavaScript program across MCP tools. Sessions use it after /reload."
-    },
+    "code_mode" => "Enables models running multiple tools as a script",
     "diff_layout" => "Split shows old and new lines side by side where there's room.",
     "diff_wrap" => "Wraps long diff lines instead of scrolling them sideways.",
     "rex_panes" => "Opens Diff, File, and other views beside Kit instead of as tabs.",

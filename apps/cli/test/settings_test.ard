@@ -454,8 +454,8 @@ test fn code_mode_is_a_server_toggle() Void!Str {
     [dialog(terminal).at(8).or(""), dialog(terminal).at(17).or(""), dialog(terminal).at(18).or("")],
     [
       "        │▌  Code mode              ██ On                               │",
-      "        │ Lets sessions run one JavaScript program across MCP tools.   │",
-      "        │ Sessions use it after /reload.                               │",
+      "        ├──────────────────────────────────────────────────────────────┤",
+      "        │ Enables models running multiple tools as a script            │",
     ],
   )
   press(terminal, "space")
