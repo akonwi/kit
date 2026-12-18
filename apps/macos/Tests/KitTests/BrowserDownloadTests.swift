@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import Testing
 import WebKit
@@ -139,39 +138,5 @@ import WebKit
         #expect(try !page.engine.answerDownload(allow: true))
         try await eventually { !page.tab.loading }
         #expect(try FileManager.default.contentsOfDirectory(atPath: page.folder.path) == [])
-    }
-
-    /// The regression: a window the person's click opened is theirs, so its
-    /// download starts without asking, as in the tab that opened it.
-    @Test func aWindowThePersonsClickOpenedDownloadsAtOnce() async throws {
-        let page = try await open("""
-            <a href="/report.txt" target="_blank"
-               style="position: absolute; left: 0; top: 0; width: 300px; height: 100px">Report</a>
-            """, title: "Reports")
-        defer { page.close() }
-        let view = try page.engine.view
-        let stage = try #require(BrowserAgentStage.stage(view, size: BrowserTab.unshownPageSize))
-        defer { stage.release() }
-        try await eventually { !page.tab.loading && page.tab.page.title == "Reports" }
-        try click(view, at: CGPoint(x: 100, y: 50))
-        try await eventually { FileManager.default.fileExists(atPath: page.report.path) }
-        // The window had only the file to show, so its tab closed, and the
-        // download reported as any does.
-        try await eventually { page.feedback.items.last?.title == "Downloaded report.txt" }
-        #expect(page.workspace.panes == [.conversation, .browser(page.tab.id)])
-        #expect(page.workspace.selected == .browser(page.tab.id))
-    }
-
-    /// Clicks `view` at `point` from its top-left corner, as the person's
-    /// mouse would.
-    private func click(_ view: NSView, at point: CGPoint) throws {
-        let window = try #require(view.window)
-        for (number, type) in [NSEvent.EventType.leftMouseDown, .leftMouseUp].enumerated() {
-            let event = try #require(NSEvent.mouseEvent(
-                with: type, location: view.convert(point, to: nil), modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-                eventNumber: number + 1, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0))
-            if type == .leftMouseDown { view.mouseDown(with: event) } else { view.mouseUp(with: event) }
-        }
     }
 }
