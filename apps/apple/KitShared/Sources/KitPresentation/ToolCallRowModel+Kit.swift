@@ -21,9 +21,10 @@ extension ToolCallRowModel {
     }
 
     /// The icon of a finished call: its MCP server's or plugin's, a shell
-    /// command's, or its tool's.
+    /// command's, or its tool's. A program run across MCP servers has the
+    /// servers' icon.
     public static func icon(for tool: ToolActivity, presentation: ToolPresentation) -> ConversationIcon {
-        if presentation.server != nil { return .plugsConnected }
+        if presentation.server != nil || presentation.programRun != nil { return .plugsConnected }
         if presentation.pluginTool != nil { return .plug }
         if tool.bashCommand != nil { return .terminalWindow }
         switch tool.name.lowercased() {

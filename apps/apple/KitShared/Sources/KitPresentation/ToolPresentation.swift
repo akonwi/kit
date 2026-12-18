@@ -49,12 +49,15 @@ public struct ToolPresentation {
     private let detailValues: [String: Any]
     /// The MCP server whose tool this call is, if any.
     public let server: String?
+    /// The session's MCP servers, which name a program run's calls.
+    private let servers: [String]
 
     public init(_ tool: ToolActivity, servers: [String] = []) {
         self.tool = tool
         args = Self.object(tool.arguments)
         detailValues = Self.object(tool.details)
         server = servers.first { Self.mcpToolName($0) == tool.name }
+        self.servers = servers
     }
     private static func object(_ text: String?) -> [String: Any] {
         text.flatMap { $0.data(using: .utf8) }
@@ -163,6 +166,7 @@ public struct ToolPresentation {
         case "show_image": return "Show image"
         case "open_url": return "Open URL"
         case "inspect_image": return "Inspect image"
+        case ProgramRunPresentation.toolName: return "Codemode"
         case "subagent_inbox": return "Check inbox"
         case "subagent_send": return "Message sibling"
         case "subagent_post": return "Message agent"
@@ -220,6 +224,7 @@ public struct ToolPresentation {
         case "show_image": return text("path") ?? text("caption")
         case "open_url": return text("url")
         case "inspect_image": return text("path")
+        case ProgramRunPresentation.toolName: return programRun?.chip(servers: servers)
         default:
             if Self.interactionTools.contains(kind) { return text("title").map(Self.oneLine) }
             if let plugin = pluginTool { return plugin.plugin }
@@ -262,6 +267,9 @@ public struct ToolPresentation {
             if let code = integer("exitCode"), code != 0 { return [ToolFact(text: "exit \(code)", tone: .danger)] }
             return []
         }
+        if let run = programRun {
+            return run.stop.map { [ToolFact(text: $0, tone: .danger, monospaced: false)] } ?? []
+        }
         if tool.failed { return [] }
         switch kind {
         case "edit", "edit_scratchpad":
@@ -292,6 +300,11 @@ public struct ToolPresentation {
         }
     }
 
+    /// The program run the call is, if it is one.
+    public var programRun: ProgramRunPresentation? {
+        kind == ProgramRunPresentation.toolName ? ProgramRunPresentation(tool) : nil
+    }
+
     /// Whether the call sent a plain message to the parent or a subagent,
     /// whose output is only its delivery.
     public var isSubagentPost: Bool { kind == "subagent_post" || (kind == "subagent" && string("action") == "post") }
@@ -310,7 +323,8 @@ public struct ToolPresentation {
 
     /// Whether the row shows how long the call ran: slow, external work.
     public var showsDuration: Bool {
-        tool.bashCommand != nil || server != nil || pluginTool != nil || (kind == "subagent" && !isSubagentPost)
+        tool.bashCommand != nil || server != nil || pluginTool != nil || programRun != nil
+            || (kind == "subagent" && !isSubagentPost)
             || (kind == "peer_session" && string("action") == "wait")
     }
 

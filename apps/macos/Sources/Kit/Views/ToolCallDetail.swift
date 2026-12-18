@@ -48,6 +48,8 @@ struct ToolCallDetail: View {
             command
         } else if value.server != nil {
             padded { structured(tool.output) }
+        } else if let run = value.programRun {
+            programRun(run)
         } else if tool.failed && !["create_session", "delete_session", "peer_session"].contains(tool.name) {
             padded { mono(output, color: theme.danger) }
         } else {
@@ -215,6 +217,25 @@ struct ToolCallDetail: View {
                 VStack(alignment: .leading, spacing: 3) {
                     caption("Result")
                     MarkdownView(source: tool.output)
+                }
+            }
+        }
+    }
+
+    // MARK: Programs
+
+    /// A program run: the program, then a rule across the well and its
+    /// answer, or the error that stopped it. While it runs, its output is the
+    /// calls it has begun, which the well leaves out.
+    @ViewBuilder private func programRun(_ run: ProgramRunPresentation) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if run.length != nil {
+                padded { numbered(run.program, from: 1, language: "javascript") }
+            }
+            if !tool.running {
+                if run.length != nil { Rule().frame(height: 18) }
+                padded {
+                    if tool.failed { mono(output, color: theme.danger) } else { structured(tool.output) }
                 }
             }
         }
