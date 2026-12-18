@@ -1,12 +1,11 @@
 import Foundation
-import Synchronization
 import Testing
 @testable import Kit
 
 /// A session whose turn has just started. Its live user message has only
 /// its text, as the server sends it; the stored message, read beside the
 /// stream, also has its attachments or comments. Each port is a scenario.
-private final class LiveUserMessageResponse: URLProtocol, @unchecked Sendable {
+private final class LiveUserMessageResponse: FakeURLProtocol, @unchecked Sendable {
     struct Scenario: Sendable {
         /// The live event's text.
         var text: String
@@ -26,7 +25,7 @@ private final class LiveUserMessageResponse: URLProtocol, @unchecked Sendable {
         /// Message reads answered, by port.
         var answered: [Int: Int] = [:]
     }
-    static let state = Mutex(State())
+    static let state = FakeServerState(State())
     static func reads(_ port: Int) -> [String]? { state.withLock { $0.reads[port] } }
 
     static let image = #"{"kind":"image","attachmentId":"attachment_0123456789abcdef0123456789abcdef","filename":"shot.png","mediaType":"image/png"}"#
@@ -77,7 +76,10 @@ private final class LiveUserMessageResponse: URLProtocol, @unchecked Sendable {
         }
     }
 
-    override func stopLoading() {}
+    override func stopLoading() {
+        super.stopLoading()
+        Self.state.cancel(self)
+    }
 
     /// Starts the turn and adds its message, and stays open. Once the read
     /// is answered, a page request follows, marking that the stream went on.
@@ -105,9 +107,8 @@ private final class LiveUserMessageResponse: URLProtocol, @unchecked Sendable {
         let port = url.port!
         let later = Self.frame([Self.event(last + 1, #""kind":"url.open.requested","url":"https://example.com/after""#)],
                                first: last + 1, last: last + 1)
-        DispatchQueue.global().async { [self] in
-            while Self.state.withLock({ ($0.answered[port] ?? 0) == 0 }) { usleep(5_000) }
-            client?.urlProtocol(self, didLoad: Data(later.utf8))
+        Self.state.when({ ($0.answered[port] ?? 0) > 0 }, for: self) { [self] in
+            deliver { client?.urlProtocol(self, didLoad: Data(later.utf8)) }
         }
     }
 
@@ -116,19 +117,21 @@ private final class LiveUserMessageResponse: URLProtocol, @unchecked Sendable {
         let limit = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems?
             .first { $0.name == "limit" }?.value ?? ""
         Self.state.withLock { $0.reads[port, default: []].append(limit) }
-        DispatchQueue.global().async { [self] in
-            if scenario.lateAfterRefresh {
-                while Self.state.withLock({ ($0.snapshots[port] ?? 0) < 2 }) { usleep(5_000) }
+        let answer: @Sendable () -> Void = { [self] in
+            let sent = deliver {
+                if let stored = scenario.stored {
+                    respond(url, status: 200, type: "application/json",
+                            body: #"{"SessionID":"s","HasMore":false,"Messages":[\#(Self.message(stored))]}"#)
+                } else {
+                    respond(url, status: 500, type: "application/json",
+                            body: #"{"error":{"code":"internal","message":"no"}}"#)
+                }
             }
-            if let stored = scenario.stored {
-                respond(url, status: 200, type: "application/json",
-                        body: #"{"SessionID":"s","HasMore":false,"Messages":[\#(Self.message(stored))]}"#)
-            } else {
-                respond(url, status: 500, type: "application/json",
-                        body: #"{"error":{"code":"internal","message":"no"}}"#)
-            }
+            guard sent else { return }
             Self.state.withLock { $0.answered[port, default: 0] += 1 }
         }
+        guard scenario.lateAfterRefresh else { return answer() }
+        Self.state.when({ ($0.snapshots[port] ?? 0) >= 2 }, for: self, reply: answer)
     }
 
     private func respond(_ url: URL, status: Int, type: String, body: String) {
