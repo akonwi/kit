@@ -4,7 +4,7 @@ import Testing
 @testable import Kit
 
 /// Runs Kit's browser agent page script in WebKit against a local page.
-@MainActor struct BrowserAgentScriptTests {
+@MainActor @Suite(.serialized) struct BrowserAgentScriptTests {
     static let page = """
         <!doctype html><html><head><title>Sign in</title></head><body>
         <h1>Welcome</h1>

@@ -6,7 +6,7 @@ import WebKit
 
 /// Downloads in a real WebKit page served from a loopback server: those
 /// the person asked for start at once, and others wait for the person.
-@MainActor struct BrowserDownloadTests {
+@MainActor @Suite(.serialized) struct BrowserDownloadTests {
     /// A file the server sends as an attachment at `/report.txt`, and at
     /// `/export` for a form.
     static let attachment = LoopbackHTTPServer.Response(
