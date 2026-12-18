@@ -58,7 +58,7 @@ struct ModelSettingsView: View {
                         toggleRow("Claude Code commands", "Offers a project’s .claude/commands as prompt commands. Sessions read them after Reload.",
                                   field: .readClaudeConfigs,
                                   isOn: Binding(get: { settings.readClaudeConfigs }, set: { save(.readClaudeConfigs($0)) }))
-                        toggleRow("Code mode", "Lets sessions with MCP servers run one JavaScript program across their tools. Sessions use it after Reload.",
+                        toggleRow("Code mode", "Enables models running multiple tools as a script",
                                   field: .mcpCodeMode,
                                   isOn: Binding(get: { settings.mcpCodeMode }, set: { save(.mcpCodeMode($0)) }))
                     }
