@@ -1,0 +1,53 @@
+drawn 60 26
+Connection
+
+           ╭───╮
+           │ ● │
+           ╰─┬─╯
+             │ ┌────────────┐
+             │ │ ┌──────────┼─────────────────────┐
+             ▼ ▼ ▼          │                     │
+╭────────────────────────╮  │ retry               │
+│ Waiting for the server │  │                     │
+╰────────────┬───────────╯  │                     │
+             ├──────────────┘                     │
+             │                                    │
+             │                                    │ dropped
+         handshake                                │
+             │                                    │
+             │ ┌─────────────────────┐            │
+             ▼ ▼                     │            │
+╭─────────────────────────╮          │ heartbeat  │
+│ Online streaming events │          │            │
+╰────────────┬────────────╯          │            │
+             ├───────────────────────┴────────────┘
+             ▼
+           ╭───╮
+           │ ◉ │
+           ╰───╯
+TTTTTTTTTT
+
+           fffff
+           f l f
+           ffaff
+             a aaaaaaaaaaaaaa
+             a a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+             a a a          a                     a
+ffffffffffffffffffffffffff  a lllll               a
+f lllllll lll lll llllll f  a                     a
+fffffffffffffaffffffffffff  a                     a
+             aaaaaaaaaaaaaaaa                     a
+             a                                    a
+             a                                    a lllllll
+         lllllllll                                a
+             a                                    a
+             a aaaaaaaaaaaaaaaaaaaaaaa            a
+             a a                     a            a
+fffffffffffffffffffffffffff          a lllllllll  a
+f llllll lllllllll llllll f          a            a
+fffffffffffffafffffffffffff          a            a
+             aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+             a
+           fffff
+           f l f
+           fffff

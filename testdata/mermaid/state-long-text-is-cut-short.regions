@@ -1,0 +1,5 @@
+0 6 43 8 box state 0 state Long "A state whose text runs on well past forty columns of the terminal"
+1 4 42 4 box transition 0 transition [*] --> Long: a transition whose text also runs on well past forty columns
+20 0 24 2 box state 1 state [*] (start)
+22 2 22 5 line transition 0 transition [*] --> Long: a transition whose text also runs on well past forty columns
+22 5 22 5 line transition 0 transition [*] --> Long: a transition whose text also runs on well past forty columns

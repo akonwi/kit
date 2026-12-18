@@ -1,0 +1,77 @@
+annotate state-descriptions-and-loops.mmd state 0 n0201
+Why does this retry forever?
+annotate state-descriptions-and-loops.mmd transition 4 n0202
+Should this back off?
+annotate state-docs-example.mmd state 0 n0203
+Name the first state.
+annotate state-docs-example.mmd state 4 n0204
+Can Crash recover?
+===
+<diagram-annotation n="1">
+Comment: Why does this retry forever?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0201]
+Diagram: stateDiagram
+Title: Connection
+Target: state Waiting "Waiting for the server"
+Transitions in: [*] --> Waiting; Waiting --> Waiting: retry; Connected --> Waiting: dropped
+Transitions out: Waiting --> Waiting: retry; Waiting --> Connected: handshake
+Neighbors: [*] (start); Connected "Online streaming events"
+Source:
+---
+title: Connection
+---
+stateDiagram
+    %% A state's text can differ from its name.
+    state "Waiting for the server" as Waiting
+    Connected : Online<br/>streaming events
+    [*] --> Waiting
+    Waiting --> Waiting : retry
+    Waiting --> Connected : handshake
+    Connected --> Connected : heartbeat
+    Connected --> Waiting : dropped
+    Connected --> [*]
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0201]
+</diagram-annotation>
+
+<diagram-annotation n="2">
+Comment: Should this back off?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0202]
+Diagram: stateDiagram
+Title: Connection
+Target: transition Connected --> Waiting: dropped
+From: Connected "Online streaming events"
+To: Waiting "Waiting for the server"
+Source: as in annotation 1
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0202]
+</diagram-annotation>
+
+<diagram-annotation n="3">
+Comment: Name the first state.
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0203]
+Diagram: stateDiagram-v2
+Target: state [*] (start)
+Transitions in: none
+Transitions out: [*] --> Still
+Neighbors: Still
+Source:
+stateDiagram-v2
+    [*] --> Still
+    Still --> [*]
+    Still --> Moving
+    Moving --> Still
+    Moving --> Crash
+    Crash --> [*]
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0203]
+</diagram-annotation>
+
+<diagram-annotation n="4">
+Comment: Can Crash recover?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0204]
+Diagram: stateDiagram-v2
+Target: state Crash
+Transitions in: Moving --> Crash
+Transitions out: Crash --> [*]
+Neighbors: Moving; [*] (end)
+Source: as in annotation 3
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0204]
+</diagram-annotation>

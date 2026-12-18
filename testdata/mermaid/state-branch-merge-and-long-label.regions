@@ -1,0 +1,61 @@
+1 15 13 15 box transition 3 transition Validating --> Rejected: checks fail
+1 17 12 19 box state 4 state Rejected
+10 44 14 46 box state 8 state [*] (end)
+11 37 11 38 line transition 8 transition Rejected --> Done
+11 38 11 38 line transition 8 transition Rejected --> Done
+12 41 12 43 line transition 9 transition Done --> [*]
+12 43 12 43 line transition 9 transition Done --> [*]
+12 5 19 7 box state 1 state Idle
+12 9 19 9 box transition 1 transition Idle --> Validating: submit
+13 37 13 38 line transition 5 transition Running --> Done: finished
+13 37 25 37 line transition 5 transition Running --> Done: finished
+13 38 13 38 line transition 5 transition Running --> Done: finished
+14 0 18 2 box state 0 state [*] (start)
+15 26 34 26 box transition 4 transition Queued --> Running: worker picks it up
+16 10 16 10 line transition 1 transition Idle --> Validating: submit
+16 13 16 14 line transition 2 transition Validating --> Queued: checks pass
+16 13 16 14 line transition 3 transition Validating --> Rejected: checks fail
+16 14 25 14 line transition 2 transition Validating --> Queued: checks pass
+16 2 16 4 line transition 0 transition [*] --> Idle
+16 4 16 4 line transition 0 transition [*] --> Idle
+16 7 16 10 line transition 1 transition Idle --> Validating: submit
+19 18 31 18 box transition 2 transition Validating --> Queued: checks pass
+20 22 29 24 box state 3 state Queued
+20 28 30 30 box state 5 state Running
+20 35 29 35 box transition 5 transition Running --> Done: finished
+25 14 25 17 line transition 2 transition Validating --> Queued: checks pass
+25 17 25 19 line transition 2 transition Validating --> Queued: checks pass
+25 19 25 21 line transition 2 transition Validating --> Queued: checks pass
+25 21 25 21 line transition 2 transition Validating --> Queued: checks pass
+25 24 25 27 line transition 4 transition Queued --> Running: worker picks it up
+25 27 25 27 line transition 4 transition Queued --> Running: worker picks it up
+25 30 25 31 line transition 5 transition Running --> Done: finished
+25 30 25 31 line transition 6 transition Running --> Failed: error
+25 31 25 34 line transition 5 transition Running --> Done: finished
+25 31 39 31 line transition 6 transition Running --> Failed: error
+25 34 25 36 line transition 5 transition Running --> Done: finished
+25 36 25 37 line transition 5 transition Running --> Done: finished
+27 20 27 21 line transition 7 transition Failed --> Queued: retry after a backoff, at most three attempts per request
+27 20 45 20 line transition 7 transition Failed --> Queued: retry after a backoff, at most three attempts per request
+27 21 27 21 line transition 7 transition Failed --> Queued: retry after a backoff, at most three attempts per request
+34 34 43 36 box state 7 state Failed
+36 32 42 32 box transition 6 transition Running --> Failed: error
+39 31 39 33 line transition 6 transition Running --> Failed: error
+39 33 39 33 line transition 6 transition Running --> Failed: error
+39 36 39 37 line transition 7 transition Failed --> Queued: retry after a backoff, at most three attempts per request
+39 37 45 37 line transition 7 transition Failed --> Queued: retry after a backoff, at most three attempts per request
+45 20 45 37 line transition 7 transition Failed --> Queued: retry after a backoff, at most three attempts per request
+46 28 87 28 box transition 7 transition Failed --> Queued: retry after a backoff, at most three attempts per request
+7 14 16 14 line transition 3 transition Validating --> Rejected: checks fail
+7 14 7 16 line transition 3 transition Validating --> Rejected: checks fail
+7 16 7 16 line transition 3 transition Validating --> Rejected: checks fail
+7 19 7 22 line transition 8 transition Rejected --> Done
+7 22 7 24 line transition 8 transition Rejected --> Done
+7 24 7 28 line transition 8 transition Rejected --> Done
+7 28 7 30 line transition 8 transition Rejected --> Done
+7 30 7 34 line transition 8 transition Rejected --> Done
+7 34 7 36 line transition 8 transition Rejected --> Done
+7 36 7 37 line transition 8 transition Rejected --> Done
+7 37 11 37 line transition 8 transition Rejected --> Done
+8 39 15 41 box state 6 state Done
+9 11 22 13 box state 2 state Validating

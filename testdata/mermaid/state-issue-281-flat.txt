@@ -1,0 +1,35 @@
+drawn 225 17
+                                                                                                                                                                                  ╭──────────╮
+                                                                                                                                                                               ┌─►│ accepted ├── becomes a Sent message ─┐
+                                                                                   ╭───────────╮                                                                               │  ╰──────────╯                           │
+                                     ┌─ PUT scheduledFor (must pass send checks) ─►│ Scheduled ├──┬─── its time comes (promoted by the schedul… ──┐  ╭────────╮                │                                         │
+                                     │                                             ╰───────────╯  │                                               └─►│        │    ╭─────────╮ │  ╭────────╮                             │
+                         ╭─────────╮ │                                                            │                                                  │ queued ├───►│ sending ├─┼─►│ failed │                             │  ╭───╮
+╭───╮                 ┌─►│         │ │                                             ╭──────╮       │                                               ┌─►│        │    ╰─────────╯ │  ╰────────╯                             └─►│   │
+│ ● ├─ POST /drafts ──┘  │         │ ├─ POST /submissions + draftId (draft dele… ─►│ held ├──────┬┼───────────────── 5s hold ends ────────────────┘  ╰────────╯                │                                            │ ◉ │
+╰───╯                ┌──►│ Editing ├─┤                                             ╰──────╯      ││                                                                            │  ╭───────────╮                          ┌─►│   │
+                     │   │         │ │                                                           ││                                                                            └─►│ uncertain │                          │  ╰───╯
+                     │┌─►│         │ │                                                           ││                                                                               ╰───────────╯                          │
+                     ││  ╰─────────╯ │                                                           ││                                                                                                                      │
+                     ││              └─────────────────────────────────────────────── DELETE ────┼┼──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+                     ││                                                                          ││
+                     └┼────────────────────────── unschedule / Cancel ───────────────────────────┼┘
+                      │                                                                          │
+                      └──────────────────── Undo (draft made from the send) ─────────────────────┘
+                                                                                                                                                                                  ffffffffffff
+                                                                                                                                                                               aaaf llllllll aaa lllllll l llll lllllll aa
+                                                                                   fffffffffffff                                                                               a  ffffffffffff                           a
+                                     aa lll llllllllllll lllll llll llll lllllll aaf lllllllll aaaaaaa lll llll lllll lllllllll ll lll llllllll aaa  ffffffffff                a                                         a
+                                     a                                             fffffffffffff  a                                               aaaf        f    fffffffffff a  ffffffffff                             a
+                         fffffffffff a                                                            a                                                  f llllll aaaaaf lllllll aaaaaf llllll f                             a  fffff
+fffff                 aaaf         f a                                             ffffffff       a                                               aaaf        f    fffffffffff a  ffffffffff                             aaaf   f
+f l aa llll lllllll aaa  f         f aa llll llllllllllll l lllllll llllll lllll aaf llll aaaaaaaaaaaaaaaaaaaaaaaaaa ll llll llll aaaaaaaaaaaaaaaaa  ffffffffff                a                                            f l f
+fffff                aaaaf lllllll aaa                                             ffffffff      aa                                                                            a  fffffffffffff                          aaaf   f
+                     a   f         f a                                                           aa                                                                            aaaf lllllllll f                          a  fffff
+                     aaaaf         f a                                                           aa                                                                               fffffffffffff                          a
+                     aa  fffffffffff a                                                           aa                                                                                                                      a
+                     aa              aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa llllll aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                     aa                                                                          aa
+                     aaaaaaaaaaaaaaaaaaaaaaaaaaaa llllllllll l llllll aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                      a                                                                          a
+                      aaaaaaaaaaaaaaaaaaaaa llll llllll llll llll lll lllll aaaaaaaaaaaaaaaaaaaaaa

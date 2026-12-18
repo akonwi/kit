@@ -1,0 +1,19 @@
+drawn 44 9
+                    ╭───╮
+                    │ ● │
+                    ╰─┬─╯
+                      │
+  a transition whose text also runs on we…
+                      ▼
+╭──────────────────────────────────────────╮
+│ A state whose text runs on well past fo… │
+╰──────────────────────────────────────────╯
+                    fffff
+                    f l f
+                    ffaff
+                      a
+  l llllllllll lllll llll llll llll ll lll
+                      a
+ffffffffffffffffffffffffffffffffffffffffffff
+f l lllll lllll llll llll ll llll llll lll f
+ffffffffffffffffffffffffffffffffffffffffffff

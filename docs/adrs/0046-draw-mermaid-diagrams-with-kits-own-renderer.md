@@ -227,6 +227,21 @@ square of its nodes and edges, since layout grows faster than a graph's
 size, and together they may cost no more than the largest flowchart without
 subgraphs.
 
+### State diagrams
+
+State diagrams are a flat subset of `stateDiagram` and `stateDiagram-v2`,
+parsed in `apps/cli/tui/mermaid/state.ard`: states, `[*]` as the diagram's
+one start and one end, transitions `A --> B` with optional text after a
+`:` (`<br/>` breaks a line), `state Id`, `state "Text" as Id`, `Id : text`,
+`direction`, and `%%` comments, within 60 states, 120 transitions, 200
+statements, and 200 characters of text each. Composite states, notes,
+choice, fork and join states, concurrent regions and styling are refused.
+
+They are drawn with the layered layout. Each state is a rounded box with
+its text, cut as a flowchart node's is; the start is a rounded box around
+`●` and the end one around `◉`. Each transition is a solid arrow with its
+text, and repeated transitions are each drawn.
+
 ### Annotating a diagram
 
 A person can point at a part of a drawn diagram and comment on it, as on a
@@ -235,7 +250,8 @@ followed by what Kit read from the diagram about that part.
 
 - **Regions.** As it draws, the renderer records the cells where each part
   a person can point at was drawn: flowchart nodes, edges, and subgraphs,
-  and sequence participants, messages, notes, and blocks. Each part is named
+  state diagram states and transitions, and sequence participants,
+  messages, notes, and blocks. Each part is named
   by its kind and its index in the parsed source. A box (a node, a
   subgraph's box or section heading, a participant, a message with its
   text, a note, a block's legend, or an edge's text) is recorded as a box.

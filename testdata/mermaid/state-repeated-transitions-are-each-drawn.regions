@@ -1,0 +1,36 @@
+1 11 7 11 box transition 1 transition A --> B: first
+13 11 19 11 box transition 2 transition A --> B: first
+16 10 16 12 line transition 2 transition A --> B: first
+16 12 16 13 line transition 2 transition A --> B: first
+16 8 16 10 line transition 2 transition A --> B: first
+2 0 6 2 box state 0 state [*] (start)
+2 16 8 18 box state 2 state B
+2 21 6 23 box state 3 state [*] (end)
+2 5 6 7 box state 1 state A
+25 11 32 11 box transition 3 transition A --> B: second
+29 10 29 12 line transition 3 transition A --> B: second
+29 12 29 14 line transition 3 transition A --> B: second
+29 8 29 10 line transition 3 transition A --> B: second
+3 14 3 15 line transition 1 transition A --> B: first
+3 14 4 14 line transition 1 transition A --> B: first
+3 15 3 15 line transition 1 transition A --> B: first
+4 10 4 12 line transition 1 transition A --> B: first
+4 12 4 14 line transition 1 transition A --> B: first
+4 19 4 20 line transition 4 transition B --> [*]
+4 19 5 19 line transition 4 transition B --> [*]
+4 2 4 4 line transition 0 transition [*] --> A
+4 20 4 20 line transition 4 transition B --> [*]
+4 4 4 4 line transition 0 transition [*] --> A
+4 7 4 8 line transition 1 transition A --> B: first
+4 7 4 8 line transition 2 transition A --> B: first
+4 7 4 8 line transition 3 transition A --> B: second
+4 8 16 8 line transition 2 transition A --> B: first
+4 8 29 8 line transition 3 transition A --> B: second
+4 8 4 10 line transition 1 transition A --> B: first
+5 13 16 13 line transition 2 transition A --> B: first
+5 13 5 15 line transition 2 transition A --> B: first
+5 15 5 15 line transition 2 transition A --> B: first
+5 18 5 19 line transition 4 transition B --> [*]
+7 14 29 14 line transition 3 transition A --> B: second
+7 14 7 15 line transition 3 transition A --> B: second
+7 15 7 15 line transition 3 transition A --> B: second

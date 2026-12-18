@@ -1,0 +1,1 @@
+not drawn: one transition per line: `[*] --> A --> B`

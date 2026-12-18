@@ -1,0 +1,34 @@
+0 10 9 12 box state 3 state Moving
+1 15 9 17 box state 4 state Crash
+10 18 10 19 line transition 1 transition Still --> [*]
+10 18 12 18 line transition 1 transition Still --> [*]
+10 19 10 19 line transition 1 transition Still --> [*]
+11 3 11 4 line transition 3 transition Moving --> Still
+11 3 15 3 line transition 3 transition Moving --> Still
+11 4 11 4 line transition 3 transition Moving --> Still
+12 10 12 12 line transition 1 transition Still --> [*]
+12 12 12 15 line transition 1 transition Still --> [*]
+12 15 12 17 line transition 1 transition Still --> [*]
+12 17 12 18 line transition 1 transition Still --> [*]
+12 8 12 10 line transition 1 transition Still --> [*]
+15 3 15 13 line transition 3 transition Moving --> Still
+5 12 5 13 line transition 3 transition Moving --> Still
+5 12 5 13 line transition 4 transition Moving --> Crash
+5 13 15 13 line transition 3 transition Moving --> Still
+5 13 5 14 line transition 4 transition Moving --> Crash
+5 14 5 14 line transition 4 transition Moving --> Crash
+5 17 5 18 line transition 5 transition Crash --> [*]
+5 18 8 18 line transition 5 transition Crash --> [*]
+5 5 13 7 box state 1 state Still
+5 8 5 9 line transition 2 transition Still --> Moving
+5 8 9 8 line transition 2 transition Still --> Moving
+5 9 5 9 line transition 2 transition Still --> Moving
+7 0 11 2 box state 0 state [*] (start)
+7 20 11 22 box state 2 state [*] (end)
+8 18 8 19 line transition 5 transition Crash --> [*]
+8 19 8 19 line transition 5 transition Crash --> [*]
+9 2 9 4 line transition 0 transition [*] --> Still
+9 4 9 4 line transition 0 transition [*] --> Still
+9 7 9 8 line transition 1 transition Still --> [*]
+9 7 9 8 line transition 2 transition Still --> Moving
+9 8 12 8 line transition 1 transition Still --> [*]

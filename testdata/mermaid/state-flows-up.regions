@@ -1,0 +1,11 @@
+0 5 7 7 box state 2 state High
+1 11 7 13 box state 1 state Low
+1 9 7 9 box transition 1 transition Low --> High: climb
+2 0 6 2 box state 3 state [*] (end)
+2 16 6 18 box state 0 state [*] (start)
+4 14 4 14 line transition 0 transition [*] --> Low
+4 14 4 16 line transition 0 transition [*] --> Low
+4 3 4 3 line transition 2 transition High --> [*]
+4 3 4 5 line transition 2 transition High --> [*]
+4 8 4 11 line transition 1 transition Low --> High: climb
+4 8 4 8 line transition 1 transition Low --> High: climb

@@ -9,7 +9,8 @@ import Testing
 /// diagrams and to fitting a column.
 struct StateGraphicTests {
     static let fonts = MermaidGraphic.Fonts.system(size: 13)
-    static let names = ["state-branch-merge-and-long-label", "state-descriptions-and-loops", "state-issue-281-flat"]
+    /// Every state diagram fixture drawn.
+    static let names = StateDiagramTests.drawn
 
     static func make(_ source: String, direction: StateDiagram.Direction? = nil,
                      budget: LayoutBudget = LayoutBudget(.seconds(5))) throws -> (StateDiagram, MermaidGraphic) {

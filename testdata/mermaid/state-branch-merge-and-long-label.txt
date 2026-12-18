@@ -1,0 +1,95 @@
+drawn 88 47
+              ╭───╮
+              │ ● │
+              ╰─┬─╯
+                │
+                ▼
+            ╭──────╮
+            │ Idle │
+            ╰───┬──╯
+                │
+             submit
+                ▼
+         ╭────────────╮
+         │ Validating │
+         ╰──────┬─────╯
+       ┌────────┴────────┐
+  checks fail            │
+       ▼                 │
+ ╭──────────╮            │
+ │ Rejected │       checks pass
+ ╰─────┬────╯            │
+       │                 │ ┌─────────────────┐
+       │                 ▼ ▼                 │
+       │            ╭────────╮               │
+       │            │ Queued │               │
+       │            ╰────┬───╯               │
+       │                 │                   │
+       │        worker picks it up           │
+       │                 ▼                   │
+       │            ╭─────────╮              │ retry after a backoff, at most three at…
+       │            │ Running │              │
+       │            ╰────┬────╯              │
+       │                 ├─────────────┐     │
+       │                 │           error   │
+       │                 │             ▼     │
+       │                 │        ╭────────╮ │
+       │             finished     │ Failed │ │
+       │                 │        ╰────┬───╯ │
+       └───┐ ┌───────────┘             └─────┘
+           ▼ ▼
+        ╭──────╮
+        │ Done │
+        ╰───┬──╯
+            │
+            ▼
+          ╭───╮
+          │ ◉ │
+          ╰───╯
+              fffff
+              f l f
+              ffaff
+                a
+                a
+            ffffffff
+            f llll f
+            ffffafff
+                a
+             llllll
+                a
+         ffffffffffffff
+         f llllllllll f
+         fffffffaffffff
+       aaaaaaaaaaaaaaaaaaa
+  llllll llll            a
+       a                 a
+ ffffffffffff            a
+ f llllllll f       llllll llll
+ ffffffafffff            a
+       a                 a aaaaaaaaaaaaaaaaaaa
+       a                 a a                 a
+       a            ffffffffff               a
+       a            f llllll f               a
+       a            fffffaffff               a
+       a                 a                   a
+       a        llllll lllll ll ll           a
+       a                 a                   a
+       a            fffffffffff              a lllll lllll l llllllll ll llll lllll lll
+       a            f lllllll f              a
+       a            fffffafffff              a
+       a                 aaaaaaaaaaaaaaa     a
+       a                 a           lllll   a
+       a                 a             a     a
+       a                 a        ffffffffff a
+       a             llllllll     f llllll f a
+       a                 a        fffffaffff a
+       aaaaa aaaaaaaaaaaaa             aaaaaaa
+           a a
+        ffffffff
+        f llll f
+        ffffafff
+            a
+            a
+          fffff
+          f l f
+          fffff

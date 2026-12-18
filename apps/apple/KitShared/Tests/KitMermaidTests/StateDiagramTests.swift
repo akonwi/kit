@@ -6,10 +6,48 @@ import Testing
 /// whole, and anything else is refused with the reason it isn't drawn
 /// (ADR 0092).
 struct StateDiagramTests {
-    static let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures")
+    /// `testdata/mermaid` at the repository root, the terminal's fixtures.
+    static let fixtures = FlowchartDiagramTests.shared
 
     static func fixture(_ name: String) throws -> String {
         try String(contentsOf: fixtures.appendingPathComponent("\(name).mmd"), encoding: .utf8)
+    }
+
+    /// Every state diagram fixture, by name.
+    static let names: [String] = {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: fixtures.path)) ?? []
+        return files.filter { $0.hasPrefix("state-") && $0.hasSuffix(".mmd") }.map { String($0.dropLast(4)) }.sorted()
+    }()
+
+    /// The state diagram fixtures drawn: those the parser reads.
+    static let drawn: [String] = names.filter { name in
+        guard let source = try? fixture(name), case .success = StateDiagram.read(source) else { return false }
+        return true
+    }
+
+    /// Each fixture reads as the terminal reads it: refused for the reason
+    /// the terminal gives, or with its states and transitions numbered as
+    /// the terminal's annotations number them.
+    @Test(arguments: names) func readsAsTheTerminalNumbersIt(_ name: String) throws {
+        let source = try Self.fixture(name)
+        switch StateDiagram.read(source) {
+        case nil:
+            Issue.record("\(name) isn't read as a state diagram")
+        case .failure(let notDrawn):
+            #expect(Mermaid.render(source) == .failure(notDrawn), "\(name)")
+        case .success(let diagram):
+            #expect(diagram.states.count > 0 && (try? Mermaid.render(source).get()) != nil, "\(name)")
+            for index in diagram.states.indices {
+                let summary = try DiagramAnnotationText.summary(source, Part(.state, index))
+                let state = diagram.states[index]
+                #expect(summary.hasPrefix(state.kind == .state ? "state \(state.id)" : "state [*] ("), "\(name): \(summary)")
+            }
+            for (index, transition) in diagram.transitions.enumerated() {
+                let summary = try DiagramAnnotationText.summary(source, Part(.transition, index))
+                #expect(summary.hasPrefix("transition \(diagram.states[transition.from].id) --> "
+                    + diagram.states[transition.to].id), "\(name): \(summary)")
+            }
+        }
     }
 
     static func read(_ source: String) throws -> StateDiagram {
@@ -88,11 +126,16 @@ struct StateDiagramTests {
         #expect(try Self.read(wide).transitions.first?.lines == [String(repeating: "é", count: 200)])
     }
 
-    /// The terminal's renderer, and the Swift port held to it, still refuse
-    /// state diagrams; only the graphical path draws them.
-    @Test func theCellRendererStillRefusesThem() throws {
-        let source = try Self.fixture("state-branch-merge-and-long-label")
-        #expect(Mermaid.render(source) == .failure(NotDrawn(reason: "`stateDiagram-v2` diagrams aren't drawn yet")))
+    /// The cell drawing, as the terminal draws it, points at states and
+    /// transitions: the start and end as rounded boxes around their glyphs.
+    @Test func cellsPointAtStatesAndTransitions() throws {
+        let drawing = try Mermaid.render("stateDiagram-v2\n  [*] --> Idle : go\n  Idle --> [*]").get()
+        #expect(drawing.lines() == [
+            "  ╭───╮", "  │ ● │", "  ╰─┬─╯", "    │", "   go", "    ▼", "╭──────╮", "│ Idle │", "╰───┬──╯", "    │",
+            "    ▼", "  ╭───╮", "  │ ◉ │", "  ╰───╯",
+        ])
+        #expect(Set(drawing.regions.map { Part($0.target, $0.index) })
+            == Set((0..<3).map { Part(.state, $0) } + (0..<2).map { Part(.transition, $0) }))
     }
 }
 
