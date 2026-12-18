@@ -130,14 +130,25 @@ private actor TabMenuClient: SessionNamingClient, SessionDeletionClient, Session
     }
 
     /// The context menu a right-click on the sidebar's row `index` opens.
-    /// The sidebar lists notices, such as one for a server that can't be
-    /// reached, above its 32 pt rows, so the first row is found as the
-    /// first point below the 44 pt header that offers a menu.
+    /// Below the 44 pt header, the sidebar groups its 32 pt rows under
+    /// each server's header, which offers no menu, so the rows are found
+    /// as the runs of points that offer one, each run a server's rows.
     func menu(onSideRow index: Int) throws -> NSMenu {
-        let top = try #require((44..<200).lazy.map { CGFloat($0) }.first { y in
-            rightClick(at: CGPoint(x: 100, y: y)) != nil
-        })
-        return try menu(at: CGPoint(x: 100, y: top + CGFloat(index) * 32 + 16))
+        var rows: [CGFloat] = []
+        var run: CGFloat?
+        var y: CGFloat = 44
+        while rows.count <= index, y <= window.frame.height {
+            let offers = y < window.frame.height && rightClick(at: CGPoint(x: 100, y: y)) != nil
+            if offers, run == nil { run = y }
+            if !offers, let start = run {
+                let count = Int(((y - start) / 32).rounded())
+                rows += (0..<count).map { start + CGFloat($0) * 32 + 16 }
+                run = nil
+            }
+            y += 1
+        }
+        let center = try #require(rows.indices.contains(index) ? rows[index] : nil, "The sidebar shows no row \(index)")
+        return try menu(at: CGPoint(x: 100, y: center))
     }
 
     func close() { window.close() }
