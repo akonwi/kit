@@ -159,11 +159,20 @@ settle where one start leaves a crossing another avoids, except in a
 drawing without groups too large to spend the time on. Positions across a layer are placed repeatedly as near their
 neighbors as spacing allows, by a weighted least-squares fit, with long edges
 weighted to run straight. A node's edges leave and enter it at separate
-ports in the order of their other ends, and run as curves that leave and
-arrive along the flow. A long edge bends only at the placeholders it must:
-one that sits within half the spacing between placeholders of the line
-between its neighbors is passed by, so the edge doesn't wobble at every
-layer. Layout works top-down and is mapped onto the
+ports in the order of their other ends. Then each edge's placeholders, its
+text's among them, line up with one of its ends where every layer they're in
+has room for them there, so the edge runs straight from that end and turns
+once, near the other; else as near that end as they all have room. That is
+the end with fewer edges beside it on its node. Placeholders in different
+groups that have no room in common line up apart. Nothing changes order or
+widens the drawing, so crossings and frames are kept. Edges run as curves
+that leave and arrive along the flow, whose controls reach half way between
+two points, or less for a curve running far across, which then crosses in a
+straighter line. A long edge bends only at the placeholders it must: one
+whose curve between its neighbors stays in its room is passed by, so the
+edge doesn't wobble at every layer. Its room reaches as near what's beside
+it as it could be placed, and half way to a placeholder beside it, whose
+edge may pass it by too. Layout works top-down and is mapped onto the
 diagram's direction; text always reads left to right.
 
 A group frames the nodes and groups it holds, under its title, and groups

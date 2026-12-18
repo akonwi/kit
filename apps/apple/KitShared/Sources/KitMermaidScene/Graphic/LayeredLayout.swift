@@ -797,6 +797,100 @@ enum LayeredLayout {
             guard queue.count == blocks else { throw NotDrawn(reason: "the diagram's groups overlap") }
             for vertex in 0..<count { x[vertex] = placed[blockOf[vertex]] }
         }
+        // Ports: a node's edges leave its far side and enter its near side
+        // apart, in the order of their other ends. Edges between the same
+        // two vertices share their other end, so ports are kept per edge.
+        var leaving = [[Int]](repeating: [], count: n)
+        var entering = [[Int]](repeating: [], count: n)
+        for (index, chain) in chains.enumerated() {
+            if chain[0] < n { leaving[chain[0]].append(index) }
+            if chain[chain.count - 1] < n { entering[chain[chain.count - 1]].append(index) }
+        }
+        /// Each edge's offset across its node where it leaves and where it
+        /// enters.
+        func spreadPorts() -> (out: [CGFloat], in: [CGFloat]) {
+            var outPort = [CGFloat](repeating: 0, count: edges.count)
+            var inPort = [CGFloat](repeating: 0, count: edges.count)
+            for node in 0..<n {
+                for (list, isOut) in [(leaving[node], true), (entering[node], false)] where !list.isEmpty {
+                    let sorted = list.sorted { a, b in
+                        let ca = chains[a], cb = chains[b]
+                        let na = isOut ? ca[1] : ca[ca.count - 2], nb = isOut ? cb[1] : cb[cb.count - 2]
+                        return (x[na], a) < (x[nb], b)
+                    }
+                    let usable = nodes[node].outline.portSpan(along: along[node], across: across[node])
+                    let step = sorted.count > 1 ? min(portStep, usable / CGFloat(sorted.count - 1)) : 0
+                    for (index, edge) in sorted.enumerated() {
+                        let offset = (CGFloat(index) - CGFloat(sorted.count - 1) / 2) * step
+                        if isOut { outPort[edge] = offset } else { inPort[edge] = offset }
+                    }
+                }
+            }
+            return (outPort, inPort)
+        }
+
+        // Each edge's text and bends line up, so the edge runs straight
+        // between them and turns only near its ends: with one of its ends
+        // where every rank they're in has room for them there, so it turns
+        // once, near the other; else as near one as they all have room.
+        // That is the end with fewer edges beside it on its node, else the
+        // other. Nothing changes order or widens the drawing, so crossings,
+        // frames and the space between neighbors are kept. Edges lined up
+        // make room for others, so it's done until none move.
+        do {
+            let (outPort, inPort) = spreadPorts()
+            let lowest = (0..<count).map { x[$0] - across[$0] / 2 }.min() ?? 0
+            let highest = (0..<count).map { x[$0] + across[$0] / 2 + beside[$0] }.max() ?? 0
+            /// Where an edge meets an end: a node's port, or a frame's.
+            func meets(_ vertex: Int, _ offset: CGFloat) -> CGFloat {
+                vertex < n ? x[vertex] + offset : x[vertex]
+            }
+            /// Where vertex has room, between its neighbors and in the drawing.
+            func room(_ vertex: Int) -> ClosedRange<CGFloat>? {
+                var low = lowest + across[vertex] / 2, high = highest - across[vertex] / 2 - beside[vertex]
+                let members = ranks[rank[vertex]], at = pos[vertex]
+                if at > 0 { low = max(low, x[members[at - 1]] + separation(members[at - 1], vertex)) }
+                if at + 1 < members.count { high = min(high, x[members[at + 1]] - separation(vertex, members[at + 1])) }
+                return low <= high ? low...high : nil
+            }
+            for _ in 0..<4 {
+                var moved = false
+                for (index, chain) in chains.enumerated() where chain.count > 2 {
+                    let first = chain[0], last = chain[chain.count - 1]
+                    let start = meets(first, outPort[index]), end = meets(last, inPort[index])
+                    let besideStart = first < n ? leaving[first].count : 1
+                    let besideEnd = last < n ? entering[last].count : 1
+                    let targets = besideEnd < besideStart ? [end, start] : [start, end]
+                    /// Lines up a run of the edge's bends, returning whether
+                    /// they all had room to.
+                    func line(_ run: ArraySlice<Int>) -> Bool {
+                        let rooms = run.compactMap(room)
+                        guard rooms.count == run.count else { return false }
+                        let low = rooms.map(\.lowerBound).max()!, high = rooms.map(\.upperBound).min()!
+                        guard low <= high + 0.01 else { return false }
+                        let target = targets.first(where: { $0 >= low - 0.01 && $0 <= high + 0.01 })
+                            ?? min(max(targets[0], low), max(low, high))
+                        for vertex in run where abs(x[vertex] - target) > 0.01 {
+                            x[vertex] = target
+                            moved = true
+                        }
+                        return true
+                    }
+                    let inner = chain[1..<(chain.count - 1)]
+                    if line(inner) { continue }
+                    // Bends in different frames may have no room in common;
+                    // those in each line up apart, turning where it crosses
+                    // a frame's border.
+                    var from = inner.startIndex
+                    for at in inner.indices where at + 1 == inner.endIndex || member[inner[at + 1]] != member[inner[from]] {
+                        _ = line(inner[from...at])
+                        from = at + 1
+                    }
+                }
+                if !moved { break }
+            }
+        }
+
         let left = (0..<count).map { x[$0] - across[$0] / 2 }.min() ?? 0
         for vertex in 0..<count { x[vertex] -= left }
         // Typed: Xcode 26's compiler can't check it in reasonable time untyped.
@@ -887,32 +981,24 @@ enum LayeredLayout {
                                                                              height: across[vertex] / 2))
             return CGPoint(x: x[vertex] + offset, y: y[vertex] + (far ? reach : -reach))
         }
-        // Edges between the same two vertices share their other end, so
-        // ports are kept per edge.
-        var outPort = [CGFloat](repeating: 0, count: edges.count)
-        var inPort = [CGFloat](repeating: 0, count: edges.count)
-        var leaving = [[Int]](repeating: [], count: n)
-        var entering = [[Int]](repeating: [], count: n)
-        for (index, chain) in chains.enumerated() {
-            if chain[0] < n { leaving[chain[0]].append(index) }
-            if chain[chain.count - 1] < n { entering[chain[chain.count - 1]].append(index) }
-        }
-        for node in 0..<n {
-            for (list, isOut) in [(leaving[node], true), (entering[node], false)] where !list.isEmpty {
-                let sorted = list.sorted { a, b in
-                    let ca = chains[a], cb = chains[b]
-                    let na = isOut ? ca[1] : ca[ca.count - 2], nb = isOut ? cb[1] : cb[cb.count - 2]
-                    return (x[na], a) < (x[nb], b)
-                }
-                let usable = nodes[node].outline.portSpan(along: along[node], across: across[node])
-                let step = sorted.count > 1 ? min(portStep, usable / CGFloat(sorted.count - 1)) : 0
-                for (index, edge) in sorted.enumerated() {
-                    let offset = (CGFloat(index) - CGFloat(sorted.count - 1) / 2) * step
-                    if isOut { outPort[edge] = offset } else { inPort[edge] = offset }
-                }
-            }
-        }
+        let (outPort, inPort) = spreadPorts()
 
+        /// Where an edge may pass a placeholder in its rank.
+        func passing(_ vertex: Int) -> ClosedRange<CGFloat> {
+            var low: CGFloat = 0, high = width
+            let members = ranks[rank[vertex]], at = pos[vertex]
+            if at > 0 {
+                let other = members[at - 1]
+                low = kind[other] == .placeholder && along[other] == 0
+                    ? (x[other] + x[vertex]) / 2 : x[other] + separation(other, vertex)
+            }
+            if at + 1 < members.count {
+                let other = members[at + 1]
+                high = kind[other] == .placeholder && along[other] == 0
+                    ? (x[other] + x[vertex]) / 2 : x[other] - separation(vertex, other)
+            }
+            return min(low, x[vertex])...max(high, x[vertex])
+        }
         var routes: [[CGPoint]] = []
         var labels: [CGPoint?] = []
         for (index, chain) in chains.enumerated() {
@@ -921,9 +1007,11 @@ enum LayeredLayout {
             let inner = Array(chain.dropFirst().dropLast())
             // A long edge runs through its placeholders only where it must
             // turn: one that the curve between its neighbors' waypoints
-            // passes within half the spacing between placeholders of, all
-            // the way through its rank, is passed by, so the edge doesn't
-            // wobble at every layer. Its text's placeholder is always kept.
+            // passes within its room of, all the way through its rank, is
+            // passed by, so the edge doesn't wobble at every layer. Its
+            // room reaches as near what's beside it as it could be placed,
+            // and half way to a placeholder beside it, whose edge may pass
+            // it by too. Its text's placeholder is always kept.
             var kept = Set<Int>()
             func keep(_ from: Int, _ to: Int, _ a: CGPoint, _ b: CGPoint) {
                 guard from < to else { return }
@@ -933,10 +1021,11 @@ enum LayeredLayout {
                     let vertex = inner[at]
                     var off = CGFloat.infinity
                     if vertex != labelVertex[index] {
-                        let r = rank[vertex]
+                        let r = rank[vertex], room = passing(vertex)
                         off = 0
                         for along in [rankTop[r], rankTop[r] + thickness[r] / 2, rankTop[r] + thickness[r]] {
-                            off = max(off, abs(Self.curveX(from: a, to: b, at: along) - x[vertex]))
+                            let curve = Self.curveX(from: a, to: b, at: along)
+                            off = max(off, room.lowerBound - curve, curve - room.upperBound)
                         }
                     }
                     if off > most {
@@ -944,7 +1033,7 @@ enum LayeredLayout {
                         farthest = at
                     }
                 }
-                guard farthest >= 0, most > style.placeholderGap / 2 else { return }
+                guard farthest >= 0, most > 0.5 else { return }
                 let vertex = inner[farthest], r = rank[vertex]
                 kept.insert(vertex)
                 keep(from, farthest, a, CGPoint(x: x[vertex], y: rankTop[r]))
@@ -997,18 +1086,31 @@ enum LayeredLayout {
         return placed
     }
 
+    /// How far along the flow the controls of the curve an edge is drawn
+    /// with between two points reach, as a share of the way between them
+    /// along it. Half gives an even S. One running more than eight times as
+    /// far across as along turns sooner and crosses in a straighter line,
+    /// down to a quarter at sixteen times.
+    static func ease(across: CGFloat, along: CGFloat) -> CGFloat {
+        let across = abs(across), along = abs(along)
+        return across > 0 ? max(0.25, min(0.5, 4 * along / across)) : 0.5
+    }
+
     /// Where across the flow the curve from a to b that leaves and arrives
     /// along the flow, as edges are drawn, is when it's along at y.
     static func curveX(from a: CGPoint, to b: CGPoint, at y: CGFloat) -> CGFloat {
         let h = b.y - a.y
         guard h > 0 else { return a.x }
-        // Its controls are half way along, above and below its ends, so
-        // along it runs a + h(1.5t - 1.5t² + t³), which only increases.
+        // Its controls are k of the way along, after a and before b, so
+        // along it runs a + h(3k t(1-t)² + 3(1-k) t²(1-t) + t³), which only
+        // increases.
+        let k = ease(across: b.x - a.x, along: h)
         let target = min(1, max(0, (y - a.y) / h))
         var low: CGFloat = 0, high: CGFloat = 1
         for _ in 0..<24 {
             let t = (low + high) / 2
-            if 1.5 * t - 1.5 * t * t + t * t * t < target { low = t } else { high = t }
+            let s = 1 - t
+            if 3 * k * t * s * s + 3 * (1 - k) * t * t * s + t * t * t < target { low = t } else { high = t }
         }
         let t = (low + high) / 2
         return a.x + (b.x - a.x) * (3 * t * t - 2 * t * t * t)
