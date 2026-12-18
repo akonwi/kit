@@ -282,7 +282,8 @@ fn document_gap(document: parser::Document, index: Int) Bool {
 // items it shares with its neighbours. `fence_open` says whether the source
 // ends inside a code fence, so a last diagram whose fence was cut off shows
 // its source. `marks` draws find matches over the texts `block_texts`
-// lists, `marks[i]` over its `i`th.
+// lists, `marks[i]` over its `i`th. `annotate` lets a drawn diagram take
+// comments on its parts.
 fn document_block(
   themes: theme::Context,
   id: Str,
@@ -291,6 +292,7 @@ fn document_block(
   index: Int,
   fence_open: Bool,
   marks: [[file_find::Mark]]?,
+  annotate: mermaid::Annotate?,
 ) cui::View {
   let colors = themes.current()
   let children = &mut List::new<cui::View>()
@@ -307,7 +309,9 @@ fn document_block(
         }
       }
       let complete = (not fence_open) or index + 1 < document.blocks.size()
-      children.push(render_block(themes, id, index, base, true, block, complete, marks.or([])))
+      children.push(
+        render_block(themes, id, index, base, true, block, complete, marks.or([]), annotate),
+      )
     },
     _ => (),
   }

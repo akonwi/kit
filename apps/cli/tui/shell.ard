@@ -816,6 +816,11 @@ impl Shell {
     let reader = self.attached.file_reader()
     let host_reader = self.attached.host_reader()
     let annotate = self.attached.annotation_service()
+    // A single view has no composer for diagram comments to wait in.
+    let diagrams = match self.viewing() {
+      true => Maybe::new<mermaid::Annotate>(),
+      false => Maybe::new(self.diagram_annotate()),
+    }
     for tab in self.workspace.open {
       if workspace::is_file(tab.kind) {
         let shown = tab.id == self.workspace.selected
@@ -843,6 +848,7 @@ impl Shell {
                       self.attached.remove_annotation(id)
                     })
                   },
+                  diagrams: diagrams,
                   release_focus: fn() {
                     self.dispatch(fn() {
                       self.focus_composer()
@@ -1382,18 +1388,7 @@ impl Shell {
               self.attached.toggle_sent_annotations(id)
             })
           },
-          annotate: Maybe::new(
-            mermaid::Annotate{
-              marked: fn(source: Str) [diagram_notes::Part] {
-                diagram_notes::marked(self.attached.pending_diagram_notes(), source)
-              },
-              pick: fn(source: Str, part: diagram_notes::Part, at: ui::Point) {
-                self.dispatch(fn() {
-                  self.open_diagram_comment(source, part, at)
-                })
-              },
-            },
-          ),
+          annotate: Maybe::new(self.diagram_annotate()),
         },
         plugins: transcript_pane::Plugins{
           expanded: self.attached.expanded_plugins,
@@ -1539,6 +1534,21 @@ impl Shell {
 
   // Opens the comment box for a part of a drawn diagram, unless a dialog is
   // open or the part can't be annotated.
+  // What lets a drawn diagram take comments on its parts, which wait for
+  // the next message.
+  fn mut diagram_annotate() mermaid::Annotate {
+    mermaid::Annotate{
+      marked: fn(source: Str) [diagram_notes::Part] {
+        diagram_notes::marked(self.attached.pending_diagram_notes(), source)
+      },
+      pick: fn(source: Str, part: diagram_notes::Part, at: ui::Point) {
+        self.dispatch(fn() {
+          self.open_diagram_comment(source, part, at)
+        })
+      },
+    }
+  }
+
   fn mut open_diagram_comment(source: Str, part: diagram_notes::Part, at: ui::Point) {
     if self.modal_closed() {
       match annotation::summary(source, part.target, part.index) {

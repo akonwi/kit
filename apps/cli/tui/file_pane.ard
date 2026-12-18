@@ -23,6 +23,7 @@ use kit/tui/host_file
 use kit/tui/layout
 use kit/tui/markdown
 use kit/tui/markdown/parser
+use kit/tui/mermaid
 use kit/tui/selection_menu
 use kit/tui/session_annotations
 use kit/tui/theme
@@ -55,7 +56,8 @@ use go:strings
 // preview shows in place. Annotations anchor to source lines; the preview
 // works on whole blocks. Hovering a block offers a + in its gutter that
 // annotates the block's source lines, and dragging down the gutter takes in
-// the blocks it crosses. A saved note sits under the block holding its last
+// the blocks it crosses. A Mermaid diagram offers no +: given `diagrams`,
+// a drawn one takes comments on its parts, as the transcript's do. A saved note sits under the block holding its last
 // line, and annotated blocks' gutters are filled. The toggle is hidden while
 // a note is being written. A file past the parser's budget for files shows
 // its source. Links show their labels; web links open as transcript links
@@ -228,6 +230,8 @@ struct Props {
   annotations: [session_annotations::Annotation],
   annotate: annotations::Service?,
   remove_annotation: fn(Uint64),
+  // Lets drawn diagrams in the preview take comments on their parts.
+  diagrams: mermaid::Annotate?,
   // Hands the keyboard back once the note editor or find closes.
   release_focus: fn(),
   // Counts requests to open find on this tab; a new nonzero count opens
@@ -1273,9 +1277,11 @@ impl Pane {
   }
 
   // Whether a block can be annotated whole: it has source lines, no more
-  // than one note may cover.
+  // than one note may cover, and isn't a Mermaid diagram, whose parts take
+  // comments instead.
   private fn annotatable(block: parser::Block) Bool {
-    block.start_line > 0 and block.end_line - block.start_line < annotations::max_lines
+    let diagram = block.kind == parser::BlockKind::code and mermaid::is_mermaid(block.language)
+    block.start_line > 0 and block.end_line - block.start_line < annotations::max_lines and (not diagram)
   }
 
   // The source lines from block `from` through block `to`, either way.
@@ -1569,6 +1575,7 @@ impl Pane {
                 true => Maybe::new<[[file_find::Mark]]>(),
                 false => Maybe::new(block_marks.*),
               },
+              annotate: self.props.diagrams,
             ),
           ],
           styles: ui::style(
