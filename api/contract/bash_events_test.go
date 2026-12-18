@@ -2,6 +2,7 @@ package contract
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -59,11 +60,9 @@ func TestBashEventsRejectInconsistentExecutions(t *testing.T) {
 			t.Errorf("%s: Validate() = nil; want error", name)
 		}
 	}
-	var decoded SessionEvent
-	err := json.Unmarshal([]byte(`{"streamId":"stream_1","sequence":1,"sessionId":"session_1","kind":"follow_ups.changed","followUps":{"previews":[]},"bashExecution":{}}`), &decoded)
-	if err == nil || !strings.Contains(err.Error(), "does not carry bashExecution") {
-		t.Fatalf("known kind with a bash execution: Unmarshal() = %v", err)
-	}
+	// A kind that doesn't carry a bash execution ignores one (ADR 0095).
+	assertDecodedEvent(t, `{"streamId":"stream_1","sequence":1,"sessionId":"session_1","kind":"follow_ups.changed","followUps":{"previews":[]},"bashExecution":{}}`,
+		SessionEvent{StreamID: "stream_1", Sequence: 1, SessionID: "session_1", Payload: FollowUpsChangedEvent{FollowUps: &FollowUpQueue{Previews: []string{}}}})
 }
 
 func TestSessionEventsOfUnknownKindsAreSkippable(t *testing.T) {
@@ -131,7 +130,7 @@ func TestSessionEventsOfUnknownKindsStillNeedCommonMembers(t *testing.T) {
 	}
 }
 
-func TestSessionSnapshotSkipsUnknownTopLevelMembers(t *testing.T) {
+func TestSessionSnapshotIgnoresUnknownMembers(t *testing.T) {
 	t.Parallel()
 	snapshot := validTranscriptSnapshot()
 	encoded, err := json.Marshal(snapshot)
@@ -147,8 +146,12 @@ func TestSessionSnapshotSkipsUnknownTopLevelMembers(t *testing.T) {
 		t.Fatalf("decoded snapshot = %#v", decoded)
 	}
 	nested := strings.Replace(string(encoded), `"session":{`, `"session":{"widget":1,`, 1)
-	if err := json.Unmarshal([]byte(nested), &decoded); err == nil || !strings.Contains(err.Error(), "unknown field") {
-		t.Fatalf("unknown member inside a known member: Unmarshal() = %v; want an unknown field error", err)
+	var nestedDecoded SessionSnapshot
+	if err := json.Unmarshal([]byte(nested), &nestedDecoded); err != nil {
+		t.Fatalf("unknown member inside a known member: Unmarshal() = %v", err)
+	}
+	if !reflect.DeepEqual(nestedDecoded, decoded) {
+		t.Fatalf("decoded snapshot = %#v; want %#v", nestedDecoded, decoded)
 	}
 }
 

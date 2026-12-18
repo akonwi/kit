@@ -224,3 +224,35 @@ test fn long_lines_keep_their_shape_and_scroll_sideways() Void!Str {
     ["ort", "e quick brown fox j", "──━━━━━━━━━━━──────"],
   )
 }
+
+test fn a_program_run_shows_its_program_and_answer() Void!Str {
+  let shown = show(
+    50,
+    8,
+    call(
+      "mcp_run",
+      "{{\"code\":\"const page = await storage.list_buckets({{}})\\nreturn page.items[0].name\"}}",
+    ),
+    result(
+      "logs",
+      "{{\"outcome\":\"answered\",\"calls\":[{{\"namespace\":\"storage\",\"tool\":\"list_buckets\",\"args\":{{}},\"ok\":true,\"bytes\":3621}}],\"remote_bytes\":3621}}",
+    ),
+  )
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  try expect_rows(
+    rows(shown.terminal),
+    [
+      " const page = await storage.list_buckets({{}})",
+      " return page.items[0].name",
+      "",
+      " logs",
+      "",
+      "",
+      "",
+      "",
+    ],
+  )
+  let keyword = colors().syntax(kittheme::SyntaxKeyword)
+  testing::assert(wait_for_color(shown.terminal, 1, 0, keyword), "const is a JavaScript keyword")
+}

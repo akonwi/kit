@@ -14,15 +14,16 @@ import (
 // maxPayloadDepth bounds nesting in stream payloads before decoding.
 const maxPayloadDepth = 32
 
-// decodeStrictPayload decodes one JSON object into target, rejecting unknown
-// fields, duplicate keys at any depth, trailing data, and missing or null
-// required fields. Required fields are those the contract marks required:
-// struct fields without omitempty; slices and maps may be null.
-func decodeStrictPayload(data []byte, target any) error {
+// decodePayload decodes one JSON object into target, rejecting duplicate keys
+// at any depth, trailing data, and missing or null required fields, and
+// ignoring members target doesn't declare (ADR 0095). Required fields are
+// those the contract marks required: struct fields without omitempty; slices
+// and maps may be null.
+func decodePayload(data []byte, target any) error {
 	if err := rejectDuplicateJSONKeys(data); err != nil {
 		return err
 	}
-	if err := decodeStrictJSONObject(data, target); err != nil {
+	if err := decodeJSONObject(data, target); err != nil {
 		return err
 	}
 	return checkRequiredFields(data, reflect.TypeOf(target).Elem())
@@ -95,7 +96,7 @@ var (
 	textUnmarshalerType = reflect.TypeOf((*encoding.TextUnmarshaler)(nil)).Elem()
 )
 
-// checkRequiredFields walks already strictly decoded JSON against typ.
+// checkRequiredFields walks already decoded JSON against typ.
 func checkRequiredFields(data []byte, typ reflect.Type) error {
 	for typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()

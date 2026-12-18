@@ -155,6 +155,12 @@ fn services(fake: &mut Server) settings::Services {
         fake.settings.ReadClaudeConfigs = enabled
       })
     },
+    set_code_mode: fn(ctx: context::Context, enabled: Bool) protocol::ServerSettings!Error {
+      update("code mode {enabled}", fn() {
+        mut value = enabled
+        fake.settings.MCPCodeMode = &mut value
+      })
+    },
     save_diff_layout: fn(layout: Str) Void!Error {
       fake.finish("diff layout {layout}")
     },
@@ -388,12 +394,12 @@ test fn the_dialog_shows_the_servers_settings_and_this_terminals() Void!Str {
       "        │   Compaction model     Session's own model                 › │",
       "        │   Prompt cache         ‹ Short ›                             │",
       "        │   Claude Code commands   ██ On                               │",
+      "        │   Code mode              ██ On                               │",
       "        │                                                              │",
       "        │ This terminal                                                │",
       "        │   Diff layout          ‹ Unified ›                           │",
       "        │   Wrap diff lines      ██   Off                              │",
       "        │   Theme                solarized                           › │",
-      "        │                                                              │",
       "        │                                                              │",
       "        │                                                              │",
       "        │                                                              │",
@@ -435,6 +441,27 @@ test fn a_toggle_saves_at_once_and_shows_the_servers_answer() Void!Str {
     ],
   )
   testing::assert(saves(fake) == "claude commands false", "saves: {saves(fake)}")
+}
+
+test fn code_mode_is_a_server_toggle() Void!Str {
+  let terminal = headless::new(80, 30)
+  defer terminal.destroy()
+  let fake = server()
+  let renderer = mount_at(terminal, fake, "", "code_mode")
+  defer renderer.destroy()
+  try testing::assert(wait_for(terminal, "Automatic · Claude Sonnet 4.6"), "the settings load")
+  try expect_rows(
+    [dialog(terminal).at(8).or(""), dialog(terminal).at(17).or(""), dialog(terminal).at(18).or("")],
+    [
+      "        │▌  Code mode              ██ On                               │",
+      "        ├──────────────────────────────────────────────────────────────┤",
+      "        │ Enables models running multiple tools as a script            │",
+    ],
+  )
+  press(terminal, "space")
+  try testing::assert(wait_for(terminal, "Code mode            ██   Off"), "the toggle turns off")
+  try testing::assert(not fake.settings.CodeModeOn(), "the server saves it")
+  testing::assert(saves(fake) == "code mode false", "saves: {saves(fake)}")
 }
 
 test fn a_failed_save_keeps_the_confirmed_value_and_explains_why() Void!Str {
@@ -614,13 +641,13 @@ test fn in_rex_a_toggle_chooses_whether_views_open_in_panes() Void!Str {
       "        │   Compaction model        Session's own model              › │",
       "        │   Prompt cache            ‹ Short ›                          │",
       "        │   Claude Code commands      ██ On                            │",
+      "        │   Code mode                 ██ On                            │",
       "        │                                                              │",
       "        │ This terminal                                                │",
       "        │   Diff layout             ‹ Unified ›                        │",
       "        │   Wrap diff lines         ██   Off                           │",
       "        │▌  Open views in Rex panes   ██ On                            │",
       "        │   Theme                   solarized                        › │",
-      "        │                                                              │",
       "        │                                                              │",
       "        ├──────────────────────────────────────────────────────────────┤",
       "        │ Opens Diff, File, and other views beside Kit instead of as   │",
@@ -656,5 +683,7 @@ test fn each_settings_update_carries_only_its_field() Void!Str {
   let cache = wire(settings::prompt_cache_update("long"))
   try testing::assert(cache == `{{"promptCacheRetention":"long"}}`, cache)
   let claude = wire(settings::claude_configs_update(false))
-  testing::assert(claude == `{{"readClaudeConfigs":false}}`, claude)
+  try testing::assert(claude == `{{"readClaudeConfigs":false}}`, claude)
+  let code_mode = wire(settings::code_mode_update(true))
+  testing::assert(code_mode == `{{"mcpCodeMode":true}}`, code_mode)
 }

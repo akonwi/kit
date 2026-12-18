@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -67,7 +68,6 @@ func TestStreamReaderRejectsViolations(t *testing.T) {
 		"malformed JSON":          "event: test.value\ndata: {\"value\":\n\n",
 		"trailing garbage":        "event: test.value\ndata: " + validPayload + " {}\n\n",
 		"non-object payload":      "event: test.value\ndata: [1]\n\n",
-		"unknown payload field":   "event: test.value\ndata: {\"value\":\"a\",\"flag\":true,\"items\":null,\"extra\":1}\n\n",
 		"duplicate key":           "event: test.value\ndata: {\"value\":\"a\",\"value\":\"b\",\"flag\":true,\"items\":null}\n\n",
 		"missing required field":  "event: test.value\ndata: {\"value\":\"a\",\"items\":null}\n\n",
 		"null required boolean":   "event: test.value\ndata: {\"value\":\"a\",\"flag\":null,\"items\":null}\n\n",
@@ -84,6 +84,15 @@ func TestStreamReaderRejectsViolations(t *testing.T) {
 				t.Fatalf("records=%+v err=%v, want *StreamError", records, err)
 			}
 		})
+	}
+}
+
+// TestStreamReaderIgnoresUnknownPayloadMembers keeps a stream readable when a
+// later server adds members to its records (ADR 0095).
+func TestStreamReaderIgnoresUnknownPayloadMembers(t *testing.T) {
+	records, err := readTestStream(t, testStream, "event: test.value\ndata: {\"value\":\"a\",\"flag\":true,\"items\":null,\"extra\":{\"nested\":1}}\n\n")
+	if err != nil || len(records) != 1 || !reflect.DeepEqual(records[0].Payload, streamPayload{Value: "a", Flag: true}) {
+		t.Fatalf("records=%+v err=%v", records, err)
 	}
 }
 

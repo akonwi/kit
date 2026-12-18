@@ -38,6 +38,7 @@ struct Services {
   set_compaction_model: fn(context::Context, Str) protocol::ServerSettings!Error,
   set_prompt_cache: fn(context::Context, Str) protocol::ServerSettings!Error,
   set_claude_commands: fn(context::Context, Bool) protocol::ServerSettings!Error,
+  set_code_mode: fn(context::Context, Bool) protocol::ServerSettings!Error,
   save_diff_layout: fn(Str) Void!Error,
   save_diff_wrap: fn(Bool) Void!Error,
   save_workspace_panes: fn(Str) Void!Error,
@@ -71,6 +72,9 @@ fn services(options: launch::Options) Services {
     },
     set_claude_commands: fn(ctx: context::Context, enabled: Bool) protocol::ServerSettings!Error {
       client.UpdateServerSettings(ctx, claude_configs_update(enabled))
+    },
+    set_code_mode: fn(ctx: context::Context, enabled: Bool) protocol::ServerSettings!Error {
+      client.UpdateServerSettings(ctx, code_mode_update(enabled))
     },
     save_diff_layout: fn(layout: Str) Void!Error {
       match preferences {
@@ -123,6 +127,13 @@ fn claude_configs_update(enabled: Bool) protocol::UpdateServerSettingsInput {
   protocol::UpdateServerSettingsInput{ReadClaudeConfigs: &mut value}
 }
 
+// Sets whether conversations with MCP namespaces are offered mcp_run, which
+// runs a JavaScript program across them.
+fn code_mode_update(enabled: Bool) protocol::UpdateServerSettingsInput {
+  mut value = enabled
+  protocol::UpdateServerSettingsInput{MCPCodeMode: &mut value}
+}
+
 // layout_name is the saved name of a diff layout.
 fn layout_name(split: Bool) Str {
   match split {
@@ -156,7 +167,13 @@ struct Props {
 }
 
 // The rows, in order.
-let server_rows = ["default_model", "compaction_model", "prompt_cache", "claude_commands"]
+let server_rows = [
+  "default_model",
+  "compaction_model",
+  "prompt_cache",
+  "claude_commands",
+  "code_mode",
+]
 let terminal_rows = ["diff_layout", "diff_wrap", "rex_panes", "theme"]
 
 // The model picker's row for no model: the server's choice or the session's.
@@ -168,6 +185,7 @@ private fn label(key: Str) Str {
     "compaction_model" => "Compaction model",
     "prompt_cache" => "Prompt cache",
     "claude_commands" => "Claude Code commands",
+    "code_mode" => "Code mode",
     "diff_layout" => "Diff layout",
     "diff_wrap" => "Wrap diff lines",
     "rex_panes" => "Open views in Rex panes",
@@ -182,6 +200,7 @@ private fn description(key: Str) Str {
     "compaction_model" => "Summarizes context when compacting. Sessions use it after /reload.",
     "prompt_cache" => "Long asks providers to keep prompt caches for an hour or more.",
     "claude_commands" => "Offers a project's .claude/commands. Sessions read it after /reload.",
+    "code_mode" => "Enables models running multiple tools as a script",
     "diff_layout" => "Split shows old and new lines side by side where there's room.",
     "diff_wrap" => "Wraps long diff lines instead of scrolling them sideways.",
     "rex_panes" => "Opens Diff, File, and other views beside Kit instead of as tabs.",
@@ -194,7 +213,7 @@ private fn is_choice(key: Str) Bool {
 }
 
 private fn is_toggle(key: Str) Bool {
-  key == "claude_commands" or key == "diff_wrap" or key == "rex_panes"
+  key == "claude_commands" or key == "code_mode" or key == "diff_wrap" or key == "rex_panes"
 }
 
 private fn is_link(key: Str) Bool {
@@ -469,6 +488,12 @@ impl Dialog {
             services.set_claude_commands(ctx, next)
           })
         },
+        "code_mode" => {
+          let services = self.props.services
+          self.save_server(key, fn(ctx: context::Context) protocol::ServerSettings!Error {
+            services.set_code_mode(ctx, next)
+          })
+        },
         "rex_panes" => {
           let services = self.props.services
           let saved = self.props.rex_panes_saved
@@ -649,6 +674,12 @@ impl Dialog {
           false => "Off",
         }
       },
+      "code_mode" => {
+        match self.settings.CodeModeOn() {
+          true => "On",
+          false => "Off",
+        }
+      },
       "diff_layout" => {
         match self.props.diff_split {
           true => "‹ Split ›",
@@ -674,6 +705,7 @@ impl Dialog {
   private fn toggle_state(key: Str) Bool {
     match key {
       "claude_commands" => self.settings.ReadClaudeConfigs,
+      "code_mode" => self.settings.CodeModeOn(),
       "rex_panes" => self.props.rex_panes,
       _ => self.props.diff_wrap,
     }

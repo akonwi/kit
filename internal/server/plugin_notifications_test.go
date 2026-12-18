@@ -35,7 +35,6 @@ func TestPluginToastWireReaderRejectsInvalidRecordsAsProtocolViolations(t *testi
 		"unknown variant":  pluginToastRecord(`{"pluginId":"demo","instance":"owner:1","title":"Notice","variant":"loud"}`),
 		"trailing value":   pluginToastRecord(string(valid) + ` {}`),
 		"invalid UTF-8":    pluginToastRecord(strings.Replace(string(valid), "Notice", "\xff", 1)),
-		"unknown field":    pluginToastRecord(strings.Replace(string(valid), `{`, `{"unknown":true,`, 1)),
 		"duplicate member": pluginToastRecord(strings.Replace(string(valid), `{`, `{"title":"Other",`, 1)),
 		"wrong record":     "event: vcs.status\ndata: " + string(valid) + "\n\n",
 		"record id":        "id: 1\n" + pluginToastRecord(string(valid)),
@@ -52,6 +51,22 @@ func TestPluginToastWireReaderRejectsInvalidRecordsAsProtocolViolations(t *testi
 				t.Fatalf("err = %v, want protocol violation", err)
 			}
 		})
+	}
+}
+
+// TestPluginToastWireReaderIgnoresUnknownMembers keeps toasts readable when a
+// later server adds members to them (ADR 0095).
+func TestPluginToastWireReaderIgnoresUnknownMembers(t *testing.T) {
+	t.Parallel()
+	expected := protocol.PluginToast{PluginID: "demo", Instance: "owner:1", Title: "Notice", Variant: protocol.PluginToastInfo}
+	valid, _ := json.Marshal(expected)
+	var received []protocol.PluginToast
+	body := pluginToastRecord(strings.Replace(string(valid), `{`, `{"unknown":{"nested":true},`, 1))
+	if err := ReadPluginToasts(strings.NewReader(body), func(toast protocol.PluginToast) error { received = append(received, toast); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if len(received) != 1 || received[0] != expected {
+		t.Fatalf("decoded = %#v", received)
 	}
 }
 

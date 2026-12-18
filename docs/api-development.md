@@ -70,10 +70,19 @@ variant. The `SessionEvent` union is open (ADR 0072): clients skip an event
 whose kind they don't know, and the gate accepts a variant added to a union
 the released contract declares open (`x-kit-open-union`). A new session event
 kind is therefore additive. It still needs a case in each client that shows
-it. Clients also
-ignore top-level snapshot members they don't know, so a new optional snapshot
-member is additive. Changing the fields of an existing event kind or snapshot
-member is still breaking. Session routes require an exact protocol match.
+it.
+
+Clients ignore members they don't know in everything the server sends,
+at any depth, including members a union variant doesn't declare (ADR 0095).
+The contract allows additional properties in every schema a response, error,
+or stream record reaches; schemas only requests reach stay closed, and the
+server rejects unknown request members. A new optional member of a record the
+server sends is therefore additive. Clients released before ADR 0095 still
+reject it, so on routes that don't check the protocol, such as
+`/v1/settings`, send a new member only when its value differs from the
+default those clients assume. Removing a member, making one required, or
+changing its type or meaning is still breaking. Session routes require an
+exact protocol match.
 
 `SessionProtocolVersion` identifies a released compatibility boundary, not each
 individual wire-changing commit. Multiple breaking changes merged after the

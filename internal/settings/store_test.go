@@ -2,8 +2,10 @@ package settings
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -670,6 +672,43 @@ func TestLoadReadClaudeConfigs(t *testing.T) {
 	}
 }
 
+func TestLoadMCPCodeMode(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name     string
+		document string
+		want     bool
+		warning  string
+	}{
+		{name: "default", document: `{}`, want: true},
+		{name: "no code mode field", document: `{"mcp":{}}`, want: true},
+		{name: "enabled", document: `{"mcp":{"codeMode":true}}`, want: true},
+		{name: "disabled", document: `{"mcp":{"codeMode":false}}`, want: false},
+		{name: "wrong type", document: `{"mcp":{"codeMode":"no"}}`, want: true, warning: `settings field "mcp.codeMode": must be a boolean; using true`},
+		{name: "not an object", document: `{"mcp":false}`, want: true, warning: `settings field "mcp": must be an object; ignoring`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), "settings.json")
+			if err := os.WriteFile(path, []byte(test.document), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			settings, warnings, err := newTestStore(t, path).Load()
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			var gotWarning string
+			if len(warnings) == 1 {
+				gotWarning = warnings[0].Error()
+			}
+			if settings.MCPCodeMode != test.want || gotWarning != test.warning || len(warnings) > 1 {
+				t.Fatalf("Load() MCPCodeMode = %v, warnings = %v; want %v, %q", settings.MCPCodeMode, warnings, test.want, test.warning)
+			}
+		})
+	}
+}
+
 func TestLoadMissingSettingsReadsClaudeConfigs(t *testing.T) {
 	t.Parallel()
 
@@ -844,6 +883,64 @@ func TestUpdateServerAccessRefusesAMalformedHostList(t *testing.T) {
 	_, err := newTestStore(t, path).UpdateServerAccess(ServerAccessChange{AddHosts: []string{"studio.tail3f2a.ts.net"}})
 	if err == nil || err.Error() != `update server access: settings field "server.allowedHosts" is not an array` {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestUpdateMCPCodeModeKeepsTheRestOfTheMCPObject(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"theme":"cozy","mcp":{"future":1}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := newTestStore(t, path)
+	on, off := true, false
+	for _, test := range []struct {
+		patch *bool
+		file  string
+	}{
+		{&off, `{"mcp":{"codeMode":false,"future":1},"theme":"cozy"}`},
+		{&on, `{"mcp":{"future":1},"theme":"cozy"}`},
+	} {
+		updated, err := store.Update(Patch{MCPCodeMode: test.patch})
+		if err != nil || updated.MCPCodeMode != *test.patch {
+			t.Fatalf("Update(%t) = %+v, %v", *test.patch, updated, err)
+		}
+		raw, _ := os.ReadFile(path)
+		var got, want any
+		if json.Unmarshal(raw, &got) != nil || json.Unmarshal([]byte(test.file), &want) != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("file after Update(%t) = %s; want %s", *test.patch, raw, test.file)
+		}
+	}
+}
+
+func TestUpdateMCPCodeModeRemovesAnEmptiedMCPObject(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"mcp":{"codeMode":false}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	on := true
+	if _, err := newTestStore(t, path).Update(Patch{MCPCodeMode: &on}); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(path); strings.TrimSpace(string(raw)) != "{}" {
+		t.Fatalf("file = %s; want {}", raw)
+	}
+}
+
+func TestUpdateMCPCodeModeRefusesAMalformedMCPObject(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"mcp":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	on := true
+	_, err := newTestStore(t, path).Update(Patch{MCPCodeMode: &on})
+	if !errors.Is(err, ErrMalformed) || err.Error() != `update settings: settings field "mcp" is not an object` {
+		t.Fatalf("error = %v", err)
+	}
+	if raw, _ := os.ReadFile(path); string(raw) != `{"mcp":true}` {
+		t.Fatalf("file = %s; want it unchanged", raw)
 	}
 }
 

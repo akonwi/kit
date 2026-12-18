@@ -49,12 +49,23 @@ type ServerSettings struct {
 	// ReadClaudeConfigs enables discovering Claude Code configuration, such
 	// as a project's .claude/commands.
 	ReadClaudeConfigs bool `json:"readClaudeConfigs"`
+	// MCPCodeMode is false while conversations with MCP namespaces aren't
+	// offered the mcp_run tool (ADR 0094), and absent while they are, the
+	// default, so clients that reject members they don't know can read
+	// settings unless it's turned off (ADR 0095). CodeModeOn reads it.
+	MCPCodeMode *bool `json:"mcpCodeMode,omitempty"`
 	// NewSessionModel and NewSessionThinkingLevel are what a new session
 	// whose request names neither would start with now: the server's choice
 	// of model at that model's default thinking level. Both are empty when
 	// no model is available.
 	NewSessionModel         string        `json:"newSessionModel,omitempty"`
 	NewSessionThinkingLevel ThinkingLevel `json:"newSessionThinkingLevel,omitempty"`
+}
+
+// CodeModeOn reports whether conversations with MCP namespaces are offered
+// the mcp_run tool.
+func (settings ServerSettings) CodeModeOn() bool {
+	return settings.MCPCodeMode == nil || *settings.MCPCodeMode
 }
 
 // UpdateServerSettingsInput changes server settings. Absent fields are left
@@ -66,6 +77,7 @@ type UpdateServerSettingsInput struct {
 	ModelOverrides       []ModelOverride       `json:"modelOverrides,omitempty"`
 	PromptCacheRetention *PromptCacheRetention `json:"promptCacheRetention,omitempty"`
 	ReadClaudeConfigs    *bool                 `json:"readClaudeConfigs,omitempty"`
+	MCPCodeMode          *bool                 `json:"mcpCodeMode,omitempty"`
 }
 
 // Validate checks server settings.

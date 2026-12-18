@@ -79,6 +79,7 @@ fn blocks(list: [tool_blocks::Block]) tool_blocks::Output {
 
 test fn show_output() Void!Str {
   let code = tool_blocks::BlockKind::code
+  let program = "{{\"code\":\"\\nconst page = await storage.list_buckets({{}})\\nreturn page.items[0].name\\n\"}}"
   let truncated_write = tool_presentation::Call{
     name: "write",
     arguments: "",
@@ -207,6 +208,69 @@ test fn show_output() Void!Str {
           b(tool_blocks::BlockKind::removed, "", "old", "-"),
           b(tool_blocks::BlockKind::added, "", "new\nmore", "+"),
           b(code, "", "tail", " "),
+        ],
+      ),
+    },
+    Case{
+      name: "a running program shows only its program",
+      call: read("mcp_run", program),
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "storage.list_buckets()\n",
+        details: "",
+      },
+      running: true,
+      want: blocks(
+        [
+          b(
+            code,
+            "program.js",
+            "const page = await storage.list_buckets({{}})\nreturn page.items[0].name",
+            "",
+          ),
+        ],
+      ),
+    },
+    Case{
+      name: "a finished program shows its answer",
+      call: read("mcp_run", program),
+      result: finished(
+        "logs",
+        "{{\"outcome\":\"answered\",\"calls\":[{{\"namespace\":\"storage\",\"tool\":\"list_buckets\",\"args\":{{}},\"ok\":true,\"bytes\":3621}},{{\"namespace\":\"team-directory\",\"tool\":\"get_team\",\"args\":{{\"id\":\"t1\"}},\"ok\":false,\"bytes\":0}},{{\"namespace\":\"storage\",\"tool\":\"list_buckets\",\"args\":null,\"args_bytes\":5025,\"ok\":true,\"bytes\":512}}],\"remote_bytes\":4133}}",
+      ),
+      running: false,
+      want: blocks(
+        [
+          b(
+            code,
+            "program.js",
+            "const page = await storage.list_buckets({{}})\nreturn page.items[0].name",
+            "",
+          ),
+          b(tool_blocks::BlockKind::gap, "", "", ""),
+          b(code, "", "logs", ""),
+        ],
+      ),
+    },
+    Case{
+      name: "a program that failed to compile shows its error",
+      call: read("mcp_run", program),
+      result: tool_presentation::Result{
+        succeeded: false,
+        text: "SyntaxError: unexpected token at program.js:2:8\nNothing ran.",
+        details: "{{\"outcome\":\"syntax_error\",\"calls\":[],\"remote_bytes\":0}}",
+      },
+      running: false,
+      want: blocks(
+        [
+          b(
+            code,
+            "program.js",
+            "const page = await storage.list_buckets({{}})\nreturn page.items[0].name",
+            "",
+          ),
+          b(tool_blocks::BlockKind::gap, "", "", ""),
+          b(code, "", "SyntaxError: unexpected token at program.js:2:8\nNothing ran.", ""),
         ],
       ),
     },

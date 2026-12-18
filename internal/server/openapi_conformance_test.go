@@ -231,7 +231,7 @@ func TestScratchpadConformanceRejectsDriftedErrorBody(t *testing.T) {
 	var validationErr error
 	handler := contractConformanceMiddleware(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]any{"error": map[string]any{
-			"code": "scratchpad_revision_exhausted", "message": "scratchpad revision is exhausted", "details": map[string]any{},
+			"code": "scratchpad_revision_conflict", "message": "scratchpad revision conflict", "details": map[string]any{},
 		}})
 	}), func(err error) { validationErr = err })
 	request := httptest.NewRequest(http.MethodPut, "/v1/sessions/session_test/scratchpad", strings.NewReader(`{"expectedRevision":"1","content":"current"}`))

@@ -947,26 +947,6 @@ func DecodeAPIError(statusCode int, body []byte) error {
 	return httpapi.DecodeError(statusCode, body)
 }
 
-// DecodeStrictJSONObject decodes exactly one strict JSON object.
-func DecodeStrictJSONObject(data []byte, target any) error {
-	trimmed := bytes.TrimSpace(data)
-	if len(trimmed) < 2 || trimmed[0] != '{' || trimmed[len(trimmed)-1] != '}' {
-		return fmt.Errorf("expected one JSON object")
-	}
-	decoder := json.NewDecoder(bytes.NewReader(trimmed))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil {
-		return err
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		if err == nil {
-			return fmt.Errorf("multiple JSON values")
-		}
-		return err
-	}
-	return nil
-}
-
 // SubmitPrompt starts an idle prompt or queues it behind active work.
 func (c *Client) SubmitPrompt(ctx context.Context, sessionID, text string) (protocol.PromptSubmission, error) {
 	return c.SubmitPromptInput(ctx, sessionID, protocol.PromptInput{Text: text})

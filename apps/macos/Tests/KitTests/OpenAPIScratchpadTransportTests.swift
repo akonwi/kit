@@ -118,8 +118,10 @@ struct OpenAPIScratchpadTransportTests {
         catch ClientError.http(413) { /* Oversized requests keep their status-based presentation. */ }
     }
 
-    @Test func generatedClientRejectsDriftAndOversizedResponses() async throws {
-        await #expect(throws: (any Error).self) { try await client(19204).scratchpad(session: "s") }
+    @Test func generatedClientIgnoresUnknownMembersAndRejectsOversizedResponses() async throws {
+        // A member the record doesn't declare is ignored (ADR 0095).
+        let extended = try await client(19204).scratchpad(session: "s")
+        #expect(extended == ScratchpadRecord(owner: "root", content: "shared", revision: 1, updatedAt: "2026-03-23T12:34:56Z"))
         await #expect(throws: (any Error).self) { try await client(19206).scratchpad(session: "s") }
     }
 }

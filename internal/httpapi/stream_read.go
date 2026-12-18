@@ -51,8 +51,9 @@ func OpenStream[Params, Payload any](ctx context.Context, transport Transport, o
 
 // ReadStream parses op's records from body in wire order. It ignores
 // comments, enforces the record bound, rejects undeclared record names,
-// fields, and multi-line data, strictly decodes each payload (unknown fields,
-// duplicate keys, missing required fields, trailing data), applies
+// fields, and multi-line data, decodes each payload (rejecting duplicate
+// keys, missing required fields, and trailing data, and ignoring members it
+// doesn't declare, ADR 0095), applies
 // op.Validate, and then invokes receive. Violations return *StreamError;
 // receive errors are returned unchanged. A clean end of stream returns nil
 // and a truncated record is a violation.
@@ -143,7 +144,7 @@ func decodeStreamRecord[Params, Payload any](op StreamOperation[Params, Payload]
 	if !hasData {
 		return record, streamErrorf("record %q has no data", name)
 	}
-	if err := decodeStrictPayload(data, &record.Payload); err != nil {
+	if err := decodePayload(data, &record.Payload); err != nil {
 		return record, &StreamError{Err: fmt.Errorf("record %q: %w", name, err)}
 	}
 	if op.Validate != nil {

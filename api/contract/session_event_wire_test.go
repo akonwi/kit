@@ -168,8 +168,10 @@ func TestSessionEventUnionCodecPreservesFlatWire(t *testing.T) {
 	if _, err := decodeSessionEventUnion([]byte(`{"streamId":"s","sequence":1,"sessionId":"s","turnId":"t","kind":"usage.changed"}`)); err == nil {
 		t.Fatal("missing required payload was accepted")
 	}
-	if _, err := decodeSessionEventUnion([]byte(`{"streamId":"s","sequence":1,"sessionId":"s","turnId":"t","runId":"t","kind":"turn.started","status":"running"}`)); err == nil {
-		t.Fatal("legacy run identity was accepted")
+	// A member no kind declares is ignored (ADR 0095).
+	decoded, err := decodeSessionEventUnion([]byte(`{"streamId":"s","sequence":1,"sessionId":"s","turnId":"t","runId":"t","kind":"turn.started","status":"running"}`))
+	if want := (SessionEvent{StreamID: "s", Sequence: 1, SessionID: "s", TurnID: "t", Payload: TurnStartedEvent{Status: "running"}}); err != nil || !reflect.DeepEqual(decoded, want) {
+		t.Fatalf("decode = %#v, %v; want %#v", decoded, err, want)
 	}
 }
 
@@ -268,5 +270,21 @@ func TestRetiredPeerQueryEventIsSkippable(t *testing.T) {
 	}
 	if err := event.Validate(); err != nil {
 		t.Fatalf("Validate() = %v", err)
+	}
+}
+
+// assertDecodedEvent decodes data and requires exactly want, which must also
+// pass validation.
+func assertDecodedEvent(t *testing.T, data string, want SessionEvent) {
+	t.Helper()
+	var decoded SessionEvent
+	if err := json.Unmarshal([]byte(data), &decoded); err != nil {
+		t.Fatalf("Unmarshal(%s) = %v", data, err)
+	}
+	if !reflect.DeepEqual(decoded, want) {
+		t.Fatalf("Unmarshal(%s) = %#v; want %#v", data, decoded, want)
+	}
+	if err := decoded.Validate(); err != nil {
+		t.Fatalf("Validate(%#v) = %v", decoded, err)
 	}
 }

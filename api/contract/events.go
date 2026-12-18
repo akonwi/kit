@@ -90,7 +90,8 @@ func (event SessionEvent) Kind() SessionEventKind {
 // MarshalJSON preserves the established flat event transport shape.
 func (event SessionEvent) MarshalJSON() ([]byte, error) { return encodeSessionEventUnion(event) }
 
-// UnmarshalJSON strictly decodes the established flat event transport shape.
+// UnmarshalJSON decodes the established flat event transport shape, ignoring
+// members the event's kind doesn't declare (ADR 0095).
 func (event *SessionEvent) UnmarshalJSON(data []byte) error {
 	decoded, err := decodeSessionEventUnion(data)
 	if err != nil {

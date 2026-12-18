@@ -5,7 +5,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -34,7 +33,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -63,7 +61,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -92,7 +89,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -125,7 +121,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -158,7 +153,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -191,7 +185,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -224,7 +217,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -257,7 +249,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -302,7 +293,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -335,7 +325,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -372,7 +361,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -405,7 +393,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -434,7 +421,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -467,7 +453,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -500,7 +485,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -545,7 +529,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -582,7 +565,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -611,7 +593,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -640,7 +621,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -669,7 +649,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -698,7 +677,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -727,7 +705,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -756,7 +733,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -785,7 +761,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -818,7 +793,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -851,7 +825,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -884,7 +857,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -929,7 +901,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -970,7 +941,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -999,7 +969,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1028,7 +997,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1061,7 +1029,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1090,7 +1057,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1119,7 +1085,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1148,7 +1113,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1185,7 +1149,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1214,7 +1177,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1259,7 +1221,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1292,7 +1253,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1321,7 +1281,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1354,7 +1313,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1383,7 +1341,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1416,7 +1373,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1445,7 +1401,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1474,7 +1429,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1503,7 +1457,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1540,7 +1493,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1569,7 +1521,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1598,7 +1549,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1631,7 +1581,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1664,7 +1613,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1697,7 +1645,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1730,7 +1677,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1763,7 +1709,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1796,7 +1741,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1829,7 +1773,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1862,7 +1805,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1895,7 +1837,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1928,7 +1869,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1961,7 +1901,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -1994,7 +1933,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2027,7 +1965,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2060,7 +1997,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2093,7 +2029,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2122,7 +2057,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2151,7 +2085,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2180,7 +2113,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2209,7 +2141,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2242,7 +2173,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2271,7 +2201,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2308,7 +2237,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2337,7 +2265,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2374,7 +2301,6 @@
         "content": {
           "application/json": {
             "schema": {
-              "additionalProperties": false,
               "properties": {
                 "error": {
                   "discriminator": {
@@ -2418,7 +2344,6 @@
     },
     "schemas": {
       "ActiveCompaction": {
-        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -2434,7 +2359,6 @@
         "type": "object"
       },
       "Annotation": {
-        "additionalProperties": false,
         "properties": {
           "anchor": {
             "$ref": "#/components/schemas/AnnotationAnchor"
@@ -2476,7 +2400,6 @@
         "type": "object"
       },
       "AnnotationAnchor": {
-        "additionalProperties": false,
         "properties": {
           "hostFile": {
             "$ref": "#/components/schemas/HostFileAnnotationAnchor"
@@ -2497,7 +2420,6 @@
         "type": "object"
       },
       "AnnotationCreatedEvent": {
-        "additionalProperties": false,
         "properties": {
           "annotation": {
             "$ref": "#/components/schemas/Annotation"
@@ -2538,7 +2460,6 @@
         "type": "object"
       },
       "AnnotationDeletedEvent": {
-        "additionalProperties": false,
         "properties": {
           "annotationId": {
             "format": "uint64",
@@ -2575,7 +2496,6 @@
         "type": "object"
       },
       "AnnotationPage": {
-        "additionalProperties": false,
         "properties": {
           "entries": {
             "items": {
@@ -2597,7 +2517,6 @@
         "type": "object"
       },
       "AnnotationPreview": {
-        "additionalProperties": false,
         "properties": {
           "endLine": {
             "type": "integer"
@@ -2620,7 +2539,6 @@
         "type": "object"
       },
       "AnnotationSubmittedEvent": {
-        "additionalProperties": false,
         "properties": {
           "acceptedMessageId": {
             "type": "string"
@@ -2662,7 +2580,6 @@
         "type": "object"
       },
       "AnnotationSummary": {
-        "additionalProperties": false,
         "properties": {
           "anchor": {
             "$ref": "#/components/schemas/AnnotationAnchor"
@@ -2698,7 +2615,6 @@
         "type": "object"
       },
       "AnnotationUpdatedEvent": {
-        "additionalProperties": false,
         "properties": {
           "annotation": {
             "$ref": "#/components/schemas/Annotation"
@@ -2739,7 +2655,6 @@
         "type": "object"
       },
       "AnnotationsContent": {
-        "additionalProperties": false,
         "properties": {
           "annotations": {
             "items": {
@@ -2761,7 +2676,6 @@
         "type": "object"
       },
       "AnnotationsCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -2782,7 +2696,6 @@
         "type": "object"
       },
       "AnnotationsInvalidEvidenceError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -2803,7 +2716,6 @@
         "type": "object"
       },
       "AnnotationsRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -2824,7 +2736,6 @@
         "type": "object"
       },
       "AnnotationsStaleFileError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -2845,7 +2756,6 @@
         "type": "object"
       },
       "AnnotationsStaleTargetError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -2866,7 +2776,6 @@
         "type": "object"
       },
       "AnnotationsStaleWorkspaceError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -2887,7 +2796,6 @@
         "type": "object"
       },
       "AssistantCompletedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -2928,7 +2836,6 @@
         "type": "object"
       },
       "AssistantStartedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -2969,7 +2876,6 @@
         "type": "object"
       },
       "AssistantTextDeltaEvent": {
-        "additionalProperties": false,
         "properties": {
           "contentIndex": {
             "type": "integer"
@@ -3034,7 +2940,6 @@
         "type": "string"
       },
       "AttachmentInfo": {
-        "additionalProperties": false,
         "properties": {
           "createdAt": {
             "type": "string"
@@ -3076,7 +2981,6 @@
         "type": "object"
       },
       "AttachmentResolution": {
-        "additionalProperties": false,
         "properties": {
           "attachments": {
             "items": {
@@ -3125,7 +3029,6 @@
         "type": "object"
       },
       "AttachmentsCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -3146,7 +3049,6 @@
         "type": "object"
       },
       "AttachmentsRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -3167,7 +3069,6 @@
         "type": "object"
       },
       "BackgroundTask": {
-        "additionalProperties": false,
         "properties": {
           "cancelledBy": {
             "type": "string"
@@ -3232,7 +3133,6 @@
         "type": "object"
       },
       "BackgroundTaskLog": {
-        "additionalProperties": false,
         "properties": {
           "data": {
             "format": "byte",
@@ -3264,7 +3164,6 @@
         "type": "object"
       },
       "BackgroundTaskPage": {
-        "additionalProperties": false,
         "properties": {
           "nextCursor": {
             "type": "string"
@@ -3339,7 +3238,6 @@
         "type": "object"
       },
       "BashAbortResult": {
-        "additionalProperties": false,
         "properties": {
           "aborting": {
             "type": "boolean"
@@ -3351,7 +3249,6 @@
         "type": "object"
       },
       "BashCompletedEvent": {
-        "additionalProperties": false,
         "properties": {
           "bashExecution": {
             "$ref": "#/components/schemas/BashExecution"
@@ -3386,7 +3283,6 @@
         "type": "object"
       },
       "BashCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -3407,7 +3303,6 @@
         "type": "object"
       },
       "BashExecution": {
-        "additionalProperties": false,
         "properties": {
           "command": {
             "type": "string"
@@ -3480,7 +3375,6 @@
         "type": "object"
       },
       "BashHistoryEntry": {
-        "additionalProperties": false,
         "properties": {
           "command": {
             "type": "string"
@@ -3514,7 +3408,6 @@
         "type": "object"
       },
       "BashHistoryPage": {
-        "additionalProperties": false,
         "properties": {
           "entries": {
             "items": {
@@ -3540,7 +3433,6 @@
         "type": "object"
       },
       "BashRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -3561,7 +3453,6 @@
         "type": "object"
       },
       "BashStartedEvent": {
-        "additionalProperties": false,
         "properties": {
           "bashExecution": {
             "$ref": "#/components/schemas/BashExecution"
@@ -3596,7 +3487,6 @@
         "type": "object"
       },
       "BoundaryCreatedEvent": {
-        "additionalProperties": false,
         "properties": {
           "boundaryId": {
             "type": "string"
@@ -3652,7 +3542,6 @@
         "type": "object"
       },
       "BrowserLoginInstructions": {
-        "additionalProperties": false,
         "properties": {
           "authorizationUrl": {
             "type": "string"
@@ -3668,7 +3557,6 @@
         "type": "object"
       },
       "CapacityExceededError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -3705,7 +3593,6 @@
         "type": "object"
       },
       "ChangeWorkspaceCWDResult": {
-        "additionalProperties": false,
         "properties": {
           "session": {
             "$ref": "#/components/schemas/SessionInfo"
@@ -3721,7 +3608,6 @@
         "type": "object"
       },
       "ClientPluginCall": {
-        "additionalProperties": false,
         "properties": {
           "input": {},
           "pluginId": {
@@ -3749,7 +3635,6 @@
         "type": "object"
       },
       "ClientPluginCallRequestedEvent": {
-        "additionalProperties": false,
         "properties": {
           "clientPluginCall": {
             "$ref": "#/components/schemas/ClientPluginCall"
@@ -3791,7 +3676,6 @@
         "type": "object"
       },
       "ClientPluginCallResolvedEvent": {
-        "additionalProperties": false,
         "properties": {
           "clientPluginCallId": {
             "type": "string"
@@ -3907,7 +3791,6 @@
         "type": "object"
       },
       "CompactSessionResult": {
-        "additionalProperties": false,
         "properties": {
           "checkpointId": {
             "type": "string"
@@ -3930,7 +3813,6 @@
         "type": "object"
       },
       "CompactionCompletedEvent": {
-        "additionalProperties": false,
         "properties": {
           "compactionFailureReason": {
             "enum": [
@@ -3978,7 +3860,6 @@
         "type": "object"
       },
       "CompactionFailedErrorDetails": {
-        "additionalProperties": false,
         "properties": {
           "reason": {
             "enum": [
@@ -4000,7 +3881,6 @@
         "type": "object"
       },
       "CompactionStartedEvent": {
-        "additionalProperties": false,
         "properties": {
           "compactionId": {
             "type": "string"
@@ -4072,7 +3952,6 @@
         "type": "object"
       },
       "ConfigureSessionResult": {
-        "additionalProperties": false,
         "properties": {
           "checkpointId": {
             "type": "string"
@@ -4120,7 +3999,6 @@
         "type": "object"
       },
       "ConfigureSubagentResult": {
-        "additionalProperties": false,
         "properties": {
           "checkpointId": {
             "type": "string"
@@ -4144,7 +4022,6 @@
         "type": "object"
       },
       "ConflictError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4165,7 +4042,6 @@
         "type": "object"
       },
       "ContextChangedEvent": {
-        "additionalProperties": false,
         "properties": {
           "contextTokens": {
             "type": "integer"
@@ -4266,7 +4142,6 @@
         "type": "object"
       },
       "DeviceInfo": {
-        "additionalProperties": false,
         "properties": {
           "createdAt": {
             "type": "string"
@@ -4301,7 +4176,6 @@
         "type": "object"
       },
       "DeviceList": {
-        "additionalProperties": false,
         "properties": {
           "devices": {
             "items": {
@@ -4316,7 +4190,6 @@
         "type": "object"
       },
       "DeviceLoginInstructions": {
-        "additionalProperties": false,
         "properties": {
           "expiresAt": {
             "type": "string"
@@ -4336,7 +4209,6 @@
         "type": "object"
       },
       "DiffCapacityExceededError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4361,7 +4233,6 @@
         "type": "object"
       },
       "DiffComputation": {
-        "additionalProperties": false,
         "properties": {
           "reason": {
             "type": "string"
@@ -4376,7 +4247,6 @@
         "type": "object"
       },
       "DiffCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4397,7 +4267,6 @@
         "type": "object"
       },
       "DiffEndpoint": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "type": "string"
@@ -4412,7 +4281,6 @@
         "type": "object"
       },
       "DiffFileSummary": {
-        "additionalProperties": false,
         "properties": {
           "additions": {
             "type": "integer"
@@ -4452,7 +4320,6 @@
         "type": "object"
       },
       "DiffHead": {
-        "additionalProperties": false,
         "properties": {
           "oid": {
             "type": "string"
@@ -4467,7 +4334,6 @@
         "type": "object"
       },
       "DiffHunk": {
-        "additionalProperties": false,
         "properties": {
           "continuedAfter": {
             "type": "boolean"
@@ -4506,7 +4372,6 @@
         "type": "object"
       },
       "DiffInvalidPathError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4527,7 +4392,6 @@
         "type": "object"
       },
       "DiffLimitExceededError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4552,7 +4416,6 @@
         "type": "object"
       },
       "DiffLine": {
-        "additionalProperties": false,
         "properties": {
           "content": {
             "type": "string"
@@ -4578,7 +4441,6 @@
         "type": "object"
       },
       "DiffNotRepositoryError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4599,7 +4461,6 @@
         "type": "object"
       },
       "DiffObservation": {
-        "additionalProperties": false,
         "properties": {
           "complete": {
             "type": "boolean"
@@ -4641,7 +4502,6 @@
         "type": "object"
       },
       "DiffOmission": {
-        "additionalProperties": false,
         "properties": {
           "count": {
             "type": "integer"
@@ -4657,7 +4517,6 @@
         "type": "object"
       },
       "DiffPermissionDeniedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4678,7 +4537,6 @@
         "type": "object"
       },
       "DiffRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4699,7 +4557,6 @@
         "type": "object"
       },
       "DiffRepositoryUnavailableError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4720,7 +4577,6 @@
         "type": "object"
       },
       "DiffSide": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "type": "string"
@@ -4738,7 +4594,6 @@
         "type": "object"
       },
       "DiffStaleCursorError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4759,7 +4614,6 @@
         "type": "object"
       },
       "DiffStaleFileError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4780,7 +4634,6 @@
         "type": "object"
       },
       "DiffStaleTargetError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4801,7 +4654,6 @@
         "type": "object"
       },
       "DiffStaleWorkspaceError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -4822,7 +4674,6 @@
         "type": "object"
       },
       "DiffTarget": {
-        "additionalProperties": false,
         "properties": {
           "base": {
             "$ref": "#/components/schemas/DiffEndpoint"
@@ -4852,7 +4703,6 @@
         "type": "object"
       },
       "DiffTargetCatalog": {
-        "additionalProperties": false,
         "properties": {
           "diagnostics": {
             "items": {
@@ -4882,7 +4732,6 @@
         "type": "object"
       },
       "DiffTargetDiagnostic": {
-        "additionalProperties": false,
         "properties": {
           "count": {
             "type": "integer"
@@ -4898,7 +4747,6 @@
         "type": "object"
       },
       "DiffTargetEntry": {
-        "additionalProperties": false,
         "properties": {
           "annotationCount": {
             "type": "integer"
@@ -4933,7 +4781,6 @@
         "type": "object"
       },
       "DiffTargetMetadata": {
-        "additionalProperties": false,
         "properties": {
           "abbreviatedOid": {
             "type": "string"
@@ -4960,7 +4807,6 @@
         "type": "object"
       },
       "DiffTruncation": {
-        "additionalProperties": false,
         "properties": {
           "count": {
             "type": "integer"
@@ -4976,7 +4822,6 @@
         "type": "object"
       },
       "DiffUnsupportedRepositoryError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -5001,7 +4846,6 @@
         "type": "object"
       },
       "DirectoryPage": {
-        "additionalProperties": false,
         "properties": {
           "entries": {
             "items": {
@@ -5053,7 +4897,6 @@
         "type": "string"
       },
       "EventsCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -5074,7 +4917,6 @@
         "type": "object"
       },
       "EventsRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -5095,7 +4937,6 @@
         "type": "object"
       },
       "FileContent": {
-        "additionalProperties": false,
         "properties": {
           "attachmentId": {
             "type": "string"
@@ -5121,7 +4962,6 @@
         "type": "object"
       },
       "FileDiffHighlight": {
-        "additionalProperties": false,
         "properties": {
           "new": {
             "$ref": "#/components/schemas/Highlight"
@@ -5133,7 +4973,6 @@
         "type": "object"
       },
       "FileDiffPage": {
-        "additionalProperties": false,
         "properties": {
           "computation": {
             "$ref": "#/components/schemas/DiffComputation"
@@ -5166,7 +5005,6 @@
         "type": "object"
       },
       "FileIndexEntry": {
-        "additionalProperties": false,
         "properties": {
           "isDir": {
             "type": "boolean"
@@ -5181,7 +5019,6 @@
         "type": "object"
       },
       "FirstTurnError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -5204,7 +5041,6 @@
         "type": "object"
       },
       "FollowUpAdmissionFailure": {
-        "additionalProperties": false,
         "properties": {
           "message": {
             "type": "string"
@@ -5216,7 +5052,6 @@
         "type": "object"
       },
       "FollowUpQueue": {
-        "additionalProperties": false,
         "properties": {
           "admissionFailure": {
             "$ref": "#/components/schemas/FollowUpAdmissionFailure"
@@ -5243,7 +5078,6 @@
         "type": "object"
       },
       "FollowUpsChangedEvent": {
-        "additionalProperties": false,
         "properties": {
           "followUps": {
             "$ref": "#/components/schemas/FollowUpQueue"
@@ -5278,7 +5112,6 @@
         "type": "object"
       },
       "ForbiddenError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -5311,7 +5144,6 @@
         "type": "object"
       },
       "ForkSessionResult": {
-        "additionalProperties": false,
         "properties": {
           "firstTurnError": {
             "$ref": "#/components/schemas/FirstTurnError"
@@ -5326,7 +5158,6 @@
         "type": "object"
       },
       "GitHubPullRequest": {
-        "additionalProperties": false,
         "properties": {
           "number": {
             "type": "integer"
@@ -5342,7 +5173,6 @@
         "type": "object"
       },
       "Health": {
-        "additionalProperties": false,
         "properties": {
           "activity": {
             "$ref": "#/components/schemas/ServerActivity"
@@ -5395,7 +5225,6 @@
         "type": "object"
       },
       "Highlight": {
-        "additionalProperties": false,
         "properties": {
           "language": {
             "type": "string"
@@ -5424,7 +5253,6 @@
         "type": "object"
       },
       "HostFileAnnotationAnchor": {
-        "additionalProperties": false,
         "properties": {
           "endLine": {
             "type": "integer"
@@ -5448,7 +5276,6 @@
         "type": "object"
       },
       "ImageContent": {
-        "additionalProperties": false,
         "properties": {
           "attachmentId": {
             "type": "string"
@@ -5473,7 +5300,6 @@
         "type": "object"
       },
       "InstanceMismatchError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -5515,7 +5341,6 @@
         "type": "object"
       },
       "InteractionOption": {
-        "additionalProperties": false,
         "properties": {
           "detail": {
             "type": "string"
@@ -5534,7 +5359,6 @@
         "type": "object"
       },
       "InteractionQuestion": {
-        "additionalProperties": false,
         "properties": {
           "detail": {
             "type": "string"
@@ -5567,7 +5391,6 @@
         "type": "object"
       },
       "InteractionRequest": {
-        "additionalProperties": false,
         "properties": {
           "cancelLabel": {
             "type": "string"
@@ -5643,7 +5466,6 @@
         "type": "object"
       },
       "InteractionRequestedEvent": {
-        "additionalProperties": false,
         "properties": {
           "interaction": {
             "$ref": "#/components/schemas/InteractionRequest"
@@ -5678,7 +5500,6 @@
         "type": "object"
       },
       "InteractionResolvedEvent": {
-        "additionalProperties": false,
         "properties": {
           "interactionId": {
             "type": "string"
@@ -5747,7 +5568,6 @@
         "type": "object"
       },
       "InteractionResponseResult": {
-        "additionalProperties": false,
         "properties": {
           "settled": {
             "type": "boolean"
@@ -5759,7 +5579,6 @@
         "type": "object"
       },
       "InternalError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -5780,7 +5599,6 @@
         "type": "object"
       },
       "InvalidHostError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -5801,7 +5619,6 @@
         "type": "object"
       },
       "InvalidRequestError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -5822,7 +5639,6 @@
         "type": "object"
       },
       "LimitExceededError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -5889,7 +5705,6 @@
         "type": "object"
       },
       "MCPServerStatus": {
-        "additionalProperties": false,
         "properties": {
           "configPath": {
             "type": "string"
@@ -5930,7 +5745,6 @@
         "type": "object"
       },
       "MessagePage": {
-        "additionalProperties": false,
         "properties": {
           "HasMore": {
             "type": "boolean"
@@ -5956,7 +5770,6 @@
         "type": "object"
       },
       "ModelCapability": {
-        "additionalProperties": false,
         "properties": {
           "api": {
             "pattern": "^[a-z][a-z0-9-]{0,63}$",
@@ -6009,7 +5822,6 @@
         "type": "object"
       },
       "ModelCatalog": {
-        "additionalProperties": false,
         "properties": {
           "models": {
             "items": {
@@ -6024,7 +5836,6 @@
         "type": "object"
       },
       "ModelOverride": {
-        "additionalProperties": false,
         "properties": {
           "contextWindow": {
             "type": "integer"
@@ -6040,7 +5851,6 @@
         "type": "object"
       },
       "NotFoundError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -6108,7 +5918,6 @@
         "type": "object"
       },
       "PairingCode": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "type": "string"
@@ -6130,7 +5939,6 @@
         "type": "object"
       },
       "PinnedDiffTarget": {
-        "additionalProperties": false,
         "properties": {
           "base": {
             "$ref": "#/components/schemas/DiffEndpoint"
@@ -6154,7 +5962,6 @@
         "type": "object"
       },
       "PluginCommand": {
-        "additionalProperties": false,
         "properties": {
           "argName": {
             "type": "string"
@@ -6188,7 +5995,6 @@
         "type": "object"
       },
       "PluginCommandFailedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -6229,7 +6035,6 @@
         "type": "object"
       },
       "PluginCommandUnavailableError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -6250,7 +6055,6 @@
         "type": "object"
       },
       "PluginCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -6271,7 +6075,6 @@
         "type": "object"
       },
       "PluginFooter": {
-        "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
@@ -6290,7 +6093,6 @@
         "type": "object"
       },
       "PluginFooterItem": {
-        "additionalProperties": false,
         "properties": {
           "content": {
             "items": {
@@ -6317,7 +6119,6 @@
         "type": "object"
       },
       "PluginFooterSegment": {
-        "additionalProperties": false,
         "properties": {
           "style": {
             "$ref": "#/components/schemas/PluginFooterStyle"
@@ -6333,7 +6134,6 @@
         "type": "object"
       },
       "PluginFooterStyle": {
-        "additionalProperties": false,
         "properties": {
           "bg": {
             "type": "string"
@@ -6360,7 +6160,6 @@
         "type": "object"
       },
       "PluginInteractionOwner": {
-        "additionalProperties": false,
         "properties": {
           "instance": {
             "type": "string"
@@ -6376,7 +6175,6 @@
         "type": "object"
       },
       "PluginMessageAddedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -6415,7 +6213,6 @@
         "type": "object"
       },
       "PluginRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -6436,7 +6233,6 @@
         "type": "object"
       },
       "PluginToast": {
-        "additionalProperties": false,
         "properties": {
           "instance": {
             "type": "string"
@@ -6471,7 +6267,6 @@
         "type": "object"
       },
       "PromoteFollowUpsResult": {
-        "additionalProperties": false,
         "properties": {
           "promoted": {
             "type": "integer"
@@ -6487,7 +6282,6 @@
         "type": "object"
       },
       "PromptCommand": {
-        "additionalProperties": false,
         "properties": {
           "argumentHint": {
             "type": "string"
@@ -6514,7 +6308,6 @@
         "type": "object"
       },
       "PromptCommandContent": {
-        "additionalProperties": false,
         "properties": {
           "arguments": {
             "type": "string"
@@ -6559,7 +6352,6 @@
         "type": "object"
       },
       "PromptDiagnostic": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "type": "string"
@@ -6583,7 +6375,6 @@
         "type": "object"
       },
       "PromptInput": {
-        "additionalProperties": false,
         "properties": {
           "annotationIds": {
             "items": {
@@ -6607,7 +6398,6 @@
         "type": "object"
       },
       "PromptOutcome": {
-        "additionalProperties": false,
         "properties": {
           "compactionFailureReason": {
             "enum": [
@@ -6654,7 +6444,6 @@
         "type": "object"
       },
       "PromptSource": {
-        "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
@@ -6677,7 +6466,6 @@
         "type": "object"
       },
       "PromptSubmission": {
-        "additionalProperties": false,
         "properties": {
           "queue": {
             "$ref": "#/components/schemas/FollowUpQueue"
@@ -6696,7 +6484,6 @@
         "type": "object"
       },
       "ProtocolMismatchError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -6729,7 +6516,6 @@
         "type": "object"
       },
       "ProviderInfo": {
-        "additionalProperties": false,
         "properties": {
           "configured": {
             "type": "boolean"
@@ -6760,7 +6546,6 @@
         "type": "object"
       },
       "ProviderList": {
-        "additionalProperties": false,
         "properties": {
           "providers": {
             "items": {
@@ -6775,7 +6560,6 @@
         "type": "object"
       },
       "ProviderLogin": {
-        "additionalProperties": false,
         "properties": {
           "browser": {
             "$ref": "#/components/schemas/BrowserLoginInstructions"
@@ -6825,7 +6609,6 @@
         "type": "object"
       },
       "ProviderRetry": {
-        "additionalProperties": false,
         "properties": {
           "count": {
             "type": "integer"
@@ -6840,7 +6623,6 @@
         "type": "object"
       },
       "ProviderRetryScheduledEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -6875,7 +6657,6 @@
         "type": "object"
       },
       "ProviderRetryStartedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -6910,7 +6691,6 @@
         "type": "object"
       },
       "PullRequestCheck": {
-        "additionalProperties": false,
         "properties": {
           "name": {
             "type": "string"
@@ -6933,7 +6713,6 @@
         "type": "object"
       },
       "PullRequestCheckCounts": {
-        "additionalProperties": false,
         "properties": {
           "canceled": {
             "type": "integer"
@@ -6965,7 +6744,6 @@
         "type": "object"
       },
       "PullRequestChecks": {
-        "additionalProperties": false,
         "properties": {
           "counts": {
             "$ref": "#/components/schemas/PullRequestCheckCounts"
@@ -7008,7 +6786,6 @@
         "type": "object"
       },
       "PullRequestStatus": {
-        "additionalProperties": false,
         "properties": {
           "checks": {
             "$ref": "#/components/schemas/PullRequestChecks"
@@ -7097,7 +6874,6 @@
         "type": "object"
       },
       "RedeemPairingResult": {
-        "additionalProperties": false,
         "properties": {
           "device": {
             "$ref": "#/components/schemas/DeviceInfo"
@@ -7113,7 +6889,6 @@
         "type": "object"
       },
       "ReloadSessionResult": {
-        "additionalProperties": false,
         "properties": {
           "diagnostics": {
             "items": {
@@ -7160,7 +6935,6 @@
         "type": "object"
       },
       "RestoreFollowUpsResult": {
-        "additionalProperties": false,
         "properties": {
           "messages": {
             "items": {
@@ -7179,7 +6953,6 @@
         "type": "object"
       },
       "Scratchpad": {
-        "additionalProperties": false,
         "properties": {
           "content": {
             "type": "string"
@@ -7204,7 +6977,6 @@
         "type": "object"
       },
       "ScratchpadChangedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -7239,7 +7011,6 @@
         "type": "object"
       },
       "ScratchpadCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7260,7 +7031,6 @@
         "type": "object"
       },
       "ScratchpadErrorDetails": {
-        "additionalProperties": false,
         "properties": {
           "scratchpad": {
             "$ref": "#/components/schemas/Scratchpad"
@@ -7272,7 +7042,6 @@
         "type": "object"
       },
       "ScratchpadInvalidContentError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7293,7 +7062,6 @@
         "type": "object"
       },
       "ScratchpadMigrationRequiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7314,7 +7082,6 @@
         "type": "object"
       },
       "ScratchpadRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7335,7 +7102,6 @@
         "type": "object"
       },
       "ScratchpadRevisionConflictError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7360,7 +7126,6 @@
         "type": "object"
       },
       "ScratchpadRevisionExhaustedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7381,7 +7146,6 @@
         "type": "object"
       },
       "ScratchpadTooLargeError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7402,7 +7166,6 @@
         "type": "object"
       },
       "ScratchpadUnavailableError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7423,7 +7186,6 @@
         "type": "object"
       },
       "ScratchpadUnsupportedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7444,7 +7206,6 @@
         "type": "object"
       },
       "ServerActivity": {
-        "additionalProperties": false,
         "properties": {
           "waiting": {
             "type": "integer"
@@ -7460,7 +7221,6 @@
         "type": "object"
       },
       "ServerConflictError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7485,7 +7245,6 @@
         "type": "object"
       },
       "ServerCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7506,7 +7265,6 @@
         "type": "object"
       },
       "ServerRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -7527,13 +7285,15 @@
         "type": "object"
       },
       "ServerSettings": {
-        "additionalProperties": false,
         "properties": {
           "compactionModel": {
             "type": "string"
           },
           "defaultModel": {
             "type": "string"
+          },
+          "mcpCodeMode": {
+            "type": "boolean"
           },
           "modelOverrides": {
             "items": {
@@ -7566,7 +7326,6 @@
         "type": "object"
       },
       "SessionActivityEntry": {
-        "additionalProperties": false,
         "properties": {
           "sessionId": {
             "type": "string"
@@ -7582,7 +7341,6 @@
         "type": "object"
       },
       "SessionActivityList": {
-        "additionalProperties": false,
         "properties": {
           "sessions": {
             "items": {
@@ -7597,7 +7355,6 @@
         "type": "object"
       },
       "SessionCWDChangedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -7632,7 +7389,6 @@
         "type": "object"
       },
       "SessionConfiguration": {
-        "additionalProperties": false,
         "properties": {
           "configurationRevision": {
             "format": "uint64",
@@ -7660,7 +7416,6 @@
         "type": "object"
       },
       "SessionConfigurationChangedEvent": {
-        "additionalProperties": false,
         "properties": {
           "configuration": {
             "$ref": "#/components/schemas/SessionConfiguration"
@@ -7695,7 +7450,6 @@
         "type": "object"
       },
       "SessionDeleted": {
-        "additionalProperties": false,
         "properties": {
           "sessionId": {
             "type": "string"
@@ -7722,7 +7476,6 @@
         "type": "object"
       },
       "SessionDeletionLookupResult": {
-        "additionalProperties": false,
         "properties": {
           "deleted": {
             "items": {
@@ -7899,7 +7652,6 @@
         "x-kit-open-union": true
       },
       "SessionEventBatch": {
-        "additionalProperties": false,
         "properties": {
           "events": {
             "items": {
@@ -7931,7 +7683,6 @@
         "type": "object"
       },
       "SessionFileIndex": {
-        "additionalProperties": false,
         "properties": {
           "cwd": {
             "type": "string"
@@ -7958,7 +7709,6 @@
         "type": "object"
       },
       "SessionInfo": {
-        "additionalProperties": false,
         "properties": {
           "activity": {
             "$ref": "#/components/schemas/SessionInfoActivity"
@@ -8017,7 +7767,6 @@
         "type": "object"
       },
       "SessionInfoActivity": {
-        "additionalProperties": false,
         "properties": {
           "since": {
             "type": "string"
@@ -8036,7 +7785,6 @@
         "type": "object"
       },
       "SessionList": {
-        "additionalProperties": false,
         "properties": {
           "order": {
             "enum": [
@@ -8057,7 +7805,6 @@
         "type": "object"
       },
       "SessionNameChangedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -8092,7 +7839,6 @@
         "type": "object"
       },
       "SessionPullRequestStatus": {
-        "additionalProperties": false,
         "properties": {
           "branch": {
             "type": "string"
@@ -8268,7 +8014,6 @@
         "type": "object"
       },
       "SessionUsage": {
-        "additionalProperties": false,
         "properties": {
           "cacheRead": {
             "type": "integer"
@@ -8304,7 +8049,6 @@
         "type": "object"
       },
       "SessionUsageCost": {
-        "additionalProperties": false,
         "properties": {
           "cacheRead": {
             "type": "number"
@@ -8332,7 +8076,6 @@
         "type": "object"
       },
       "SessionVCSStatus": {
-        "additionalProperties": false,
         "properties": {
           "cwd": {
             "type": "string"
@@ -8351,7 +8094,6 @@
         "type": "object"
       },
       "SessionsCompactionFailedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -8376,7 +8118,6 @@
         "type": "object"
       },
       "SessionsCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -8397,7 +8138,6 @@
         "type": "object"
       },
       "SessionsRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -8418,7 +8158,6 @@
         "type": "object"
       },
       "ShutdownResult": {
-        "additionalProperties": false,
         "properties": {
           "stopping": {
             "type": "boolean"
@@ -8451,7 +8190,6 @@
         "type": "object"
       },
       "SubagentBoundaryCreatedEvent": {
-        "additionalProperties": false,
         "properties": {
           "boundaryId": {
             "type": "string"
@@ -8490,7 +8228,6 @@
         "type": "object"
       },
       "SubagentChangedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -8528,7 +8265,6 @@
         "type": "object"
       },
       "SubagentConversation": {
-        "additionalProperties": false,
         "properties": {
           "activeTaskId": {
             "type": "string"
@@ -8585,7 +8321,6 @@
         "type": "object"
       },
       "SubagentDefinition": {
-        "additionalProperties": false,
         "properties": {
           "description": {
             "type": "string"
@@ -8608,7 +8343,6 @@
         "type": "object"
       },
       "SubagentDiagnostic": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "type": "string"
@@ -8681,7 +8415,6 @@
         ]
       },
       "SubagentLiveEventPage": {
-        "additionalProperties": false,
         "properties": {
           "events": {
             "items": {
@@ -8710,7 +8443,6 @@
         "type": "object"
       },
       "SubagentMailboxItem": {
-        "additionalProperties": false,
         "properties": {
           "agentName": {
             "type": "string"
@@ -8748,7 +8480,6 @@
         "type": "object"
       },
       "SubagentMessageCompletedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -8774,7 +8505,6 @@
         "type": "object"
       },
       "SubagentMessageTextDeltaEvent": {
-        "additionalProperties": false,
         "properties": {
           "contentIndex": {
             "type": "integer"
@@ -8808,7 +8538,6 @@
         "type": "object"
       },
       "SubagentMessageThinkingDeltaEvent": {
-        "additionalProperties": false,
         "properties": {
           "contentIndex": {
             "type": "integer"
@@ -8875,7 +8604,6 @@
         "type": "object"
       },
       "SubagentOperationResult": {
-        "additionalProperties": false,
         "properties": {
           "conversation": {
             "$ref": "#/components/schemas/SubagentConversation"
@@ -8920,7 +8648,6 @@
         "type": "object"
       },
       "SubagentSource": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "type": "string"
@@ -8939,7 +8666,6 @@
         "type": "object"
       },
       "SubagentTask": {
-        "additionalProperties": false,
         "properties": {
           "cancellationGeneration": {
             "format": "uint64",
@@ -8983,7 +8709,6 @@
         "type": "object"
       },
       "SubagentToolCompletedEvent": {
-        "additionalProperties": false,
         "properties": {
           "isError": {
             "type": "boolean"
@@ -9020,7 +8745,6 @@
         "type": "object"
       },
       "SubagentToolOutputDeltaEvent": {
-        "additionalProperties": false,
         "properties": {
           "isError": {
             "type": "boolean"
@@ -9057,7 +8781,6 @@
         "type": "object"
       },
       "SubagentToolPlannedEvent": {
-        "additionalProperties": false,
         "properties": {
           "contentIndex": {
             "type": "integer"
@@ -9091,7 +8814,6 @@
         "type": "object"
       },
       "SubagentToolStartedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -9122,7 +8844,6 @@
         "type": "object"
       },
       "SubagentTranscript": {
-        "additionalProperties": false,
         "properties": {
           "conversationId": {
             "type": "string"
@@ -9147,7 +8868,6 @@
         "type": "object"
       },
       "SubagentTurnSettledEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -9170,7 +8890,6 @@
         "type": "object"
       },
       "SubagentTurnStartedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -9193,7 +8912,6 @@
         "type": "object"
       },
       "SubagentsCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -9214,7 +8932,6 @@
         "type": "object"
       },
       "SubagentsRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -9235,7 +8952,6 @@
         "type": "object"
       },
       "SubmittedAnnotation": {
-        "additionalProperties": false,
         "properties": {
           "anchor": {
             "$ref": "#/components/schemas/AnnotationAnchor"
@@ -9262,7 +8978,6 @@
         "type": "object"
       },
       "TaskCompletedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -9297,7 +9012,6 @@
         "type": "object"
       },
       "TaskStartedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -9332,7 +9046,6 @@
         "type": "object"
       },
       "TasksCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -9353,7 +9066,6 @@
         "type": "object"
       },
       "TasksRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -9374,7 +9086,6 @@
         "type": "object"
       },
       "TextContent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -9393,7 +9104,6 @@
         "type": "object"
       },
       "ThinkingContent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -9412,7 +9122,6 @@
         "type": "object"
       },
       "ThinkingDeltaEvent": {
-        "additionalProperties": false,
         "properties": {
           "contentIndex": {
             "type": "integer"
@@ -9454,7 +9163,6 @@
         "type": "object"
       },
       "ToolCallContent": {
-        "additionalProperties": false,
         "properties": {
           "arguments": {
             "type": "string"
@@ -9483,7 +9191,6 @@
         "type": "object"
       },
       "ToolCompletedEvent": {
-        "additionalProperties": false,
         "properties": {
           "content": {
             "$ref": "#/components/schemas/ToolResultContent"
@@ -9535,7 +9242,6 @@
         "type": "object"
       },
       "ToolOutputDeltaEvent": {
-        "additionalProperties": false,
         "properties": {
           "content": {
             "$ref": "#/components/schemas/ToolResultContent"
@@ -9581,7 +9287,6 @@
         "type": "object"
       },
       "ToolPlannedEvent": {
-        "additionalProperties": false,
         "properties": {
           "arguments": {
             "type": "string"
@@ -9639,7 +9344,6 @@
         "type": "array"
       },
       "ToolStartedEvent": {
-        "additionalProperties": false,
         "properties": {
           "arguments": {
             "type": "string"
@@ -9721,7 +9425,6 @@
         ]
       },
       "TranscriptCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -9742,7 +9445,6 @@
         "type": "object"
       },
       "TranscriptCursorUnavailableError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -9763,7 +9465,6 @@
         "type": "object"
       },
       "TranscriptMessage": {
-        "additionalProperties": false,
         "properties": {
           "boundaryId": {
             "type": "string"
@@ -9823,7 +9524,6 @@
         "type": "object"
       },
       "TranscriptPage": {
-        "additionalProperties": false,
         "properties": {
           "hasMoreMessages": {
             "type": "boolean"
@@ -9848,7 +9548,6 @@
         "type": "object"
       },
       "TranscriptRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -9869,7 +9568,6 @@
         "type": "object"
       },
       "TurnAbortResult": {
-        "additionalProperties": false,
         "properties": {
           "aborting": {
             "type": "boolean"
@@ -9881,7 +9579,6 @@
         "type": "object"
       },
       "TurnCompletedEvent": {
-        "additionalProperties": false,
         "properties": {
           "compactionFailureReason": {
             "enum": [
@@ -9935,7 +9632,6 @@
         "type": "object"
       },
       "TurnInfo": {
-        "additionalProperties": false,
         "properties": {
           "compactionFailureReason": {
             "enum": [
@@ -9971,7 +9667,6 @@
         "type": "object"
       },
       "TurnReservation": {
-        "additionalProperties": false,
         "properties": {
           "sessionId": {
             "type": "string"
@@ -9987,7 +9682,6 @@
         "type": "object"
       },
       "TurnStartedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -10022,7 +9716,6 @@
         "type": "object"
       },
       "TurnsCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10043,7 +9736,6 @@
         "type": "object"
       },
       "TurnsRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10064,7 +9756,6 @@
         "type": "object"
       },
       "URLOpenRequestedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -10098,7 +9789,6 @@
         "type": "object"
       },
       "UnauthorizedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10119,7 +9809,6 @@
         "type": "object"
       },
       "UnavailableError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10140,7 +9829,6 @@
         "type": "object"
       },
       "UnprocessableError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10204,6 +9892,9 @@
           "defaultModel": {
             "type": "string"
           },
+          "mcpCodeMode": {
+            "type": "boolean"
+          },
           "modelOverrides": {
             "items": {
               "$ref": "#/components/schemas/ModelOverride"
@@ -10224,7 +9915,6 @@
         "type": "object"
       },
       "UsageChangedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -10259,7 +9949,6 @@
         "type": "object"
       },
       "UserMessageAddedEvent": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -10294,7 +9983,6 @@
         "type": "object"
       },
       "VCSHead": {
-        "additionalProperties": false,
         "properties": {
           "kind": {
             "enum": [
@@ -10317,7 +10005,6 @@
         "type": "object"
       },
       "VCSStatus": {
-        "additionalProperties": false,
         "properties": {
           "dirty": {
             "type": "boolean"
@@ -10340,7 +10027,6 @@
         "type": "object"
       },
       "VcsCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10361,7 +10047,6 @@
         "type": "object"
       },
       "VcsRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10382,7 +10067,6 @@
         "type": "object"
       },
       "VideoInfo": {
-        "additionalProperties": false,
         "properties": {
           "createdAt": {
             "type": "string"
@@ -10425,7 +10109,6 @@
         "type": "object"
       },
       "ViewReveal": {
-        "additionalProperties": false,
         "properties": {
           "annotation": {
             "format": "uint64",
@@ -10463,7 +10146,6 @@
         "type": "object"
       },
       "ViewRevealResult": {
-        "additionalProperties": false,
         "properties": {
           "delivered": {
             "type": "boolean"
@@ -10475,7 +10157,6 @@
         "type": "object"
       },
       "WorkingTreeDiffAnnotationAnchor": {
-        "additionalProperties": false,
         "properties": {
           "endLine": {
             "type": "integer"
@@ -10511,7 +10192,6 @@
         "type": "object"
       },
       "WorkingTreePage": {
-        "additionalProperties": false,
         "properties": {
           "files": {
             "items": {
@@ -10533,7 +10213,6 @@
         "type": "object"
       },
       "WorkspaceBinaryFileError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10554,7 +10233,6 @@
         "type": "object"
       },
       "WorkspaceCapacityExceededError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10579,7 +10257,6 @@
         "type": "object"
       },
       "WorkspaceCredentialExpiredError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10600,7 +10277,6 @@
         "type": "object"
       },
       "WorkspaceDirectoryEntry": {
-        "additionalProperties": false,
         "properties": {
           "fileRevision": {
             "type": "string"
@@ -10635,7 +10311,6 @@
         "type": "object"
       },
       "WorkspaceFileAnnotationAnchor": {
-        "additionalProperties": false,
         "properties": {
           "endLine": {
             "type": "integer"
@@ -10663,7 +10338,6 @@
         "type": "object"
       },
       "WorkspaceInvalidPathError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10684,7 +10358,6 @@
         "type": "object"
       },
       "WorkspaceLimitExceededError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10709,7 +10382,6 @@
         "type": "object"
       },
       "WorkspaceLimits": {
-        "additionalProperties": false,
         "properties": {
           "defaultDirectoryPageSize": {
             "type": "integer"
@@ -10761,7 +10433,6 @@
         "type": "object"
       },
       "WorkspaceNotDirectoryError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10782,7 +10453,6 @@
         "type": "object"
       },
       "WorkspaceNotFileError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10803,7 +10473,6 @@
         "type": "object"
       },
       "WorkspaceOmission": {
-        "additionalProperties": false,
         "properties": {
           "count": {
             "type": "integer"
@@ -10819,7 +10488,6 @@
         "type": "object"
       },
       "WorkspaceOutsideWorkspaceError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10840,7 +10508,6 @@
         "type": "object"
       },
       "WorkspacePermissionDeniedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10861,7 +10528,6 @@
         "type": "object"
       },
       "WorkspaceRateLimitedError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10882,7 +10548,6 @@
         "type": "object"
       },
       "WorkspaceRef": {
-        "additionalProperties": false,
         "properties": {
           "cwd": {
             "type": "string"
@@ -10910,7 +10575,6 @@
         "type": "object"
       },
       "WorkspaceStaleCursorError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10931,7 +10595,6 @@
         "type": "object"
       },
       "WorkspaceStaleFileError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10956,7 +10619,6 @@
         "type": "object"
       },
       "WorkspaceStaleWorkspaceError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -10981,7 +10643,6 @@
         "type": "object"
       },
       "WorkspaceSymlinkTraversalError": {
-        "additionalProperties": false,
         "properties": {
           "code": {
             "enum": [
@@ -11002,7 +10663,6 @@
         "type": "object"
       },
       "diffCapacityDetails": {
-        "additionalProperties": false,
         "properties": {
           "scope": {
             "type": "string"
@@ -11014,7 +10674,6 @@
         "type": "object"
       },
       "diffLimitDetails": {
-        "additionalProperties": false,
         "properties": {
           "limit": {
             "type": "string"
@@ -11026,7 +10685,6 @@
         "type": "object"
       },
       "diffUnsupportedRepositoryDetails": {
-        "additionalProperties": false,
         "properties": {
           "reason": {
             "type": "string"

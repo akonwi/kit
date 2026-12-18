@@ -24,7 +24,3 @@ func validateFileDiffResponse(sessionID string, input protocol.ReadFileDiffInput
 func decodeAPIError(statusCode int, body []byte) error {
 	return clienttransport.DecodeAPIError(statusCode, body)
 }
-
-func decodeStrictJSONObject(data []byte, target any) error {
-	return clienttransport.DecodeStrictJSONObject(data, target)
-}

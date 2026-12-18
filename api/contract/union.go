@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
-	"sort"
 	"strings"
 )
 
@@ -32,9 +31,9 @@ type unionVariant struct {
 }
 
 // unionCodec encodes a discriminated union through a flat wire struct so that
-// the bytes match the pre-union record exactly, and decodes strictly: the kind
-// must be known, every member must belong to the common fields or that kind's
-// payload, and required members must be present.
+// the bytes match the pre-union record exactly. Decoding requires a known kind
+// and that kind's required members, and ignores members that neither the
+// common fields nor that kind's payload declare (ADR 0095).
 type unionCodec struct {
 	name     string
 	wire     reflect.Type
@@ -150,7 +149,7 @@ func (c *unionCodec) marshal(union any, payload any) ([]byte, error) {
 	return json.Marshal(wire.Interface())
 }
 
-// unmarshal strictly decodes data into union (a pointer) and returns the payload.
+// unmarshal decodes data into union (a pointer) and returns the payload.
 func (c *unionCodec) unmarshal(data []byte, union any) (any, error) {
 	var members map[string]json.RawMessage
 	if err := json.Unmarshal(data, &members); err != nil {
@@ -167,22 +166,10 @@ func (c *unionCodec) unmarshal(data []byte, union any) (any, error) {
 	if !ok {
 		return nil, fmt.Errorf("decode %s: unknown kind %q", c.name, kind)
 	}
-	allowed := map[string]bool{"kind": true}
 	for _, member := range append(append([]unionMember(nil), c.common...), variant.members...) {
-		allowed[member.name] = true
 		if _, present := members[member.name]; member.required && !present {
 			return nil, fmt.Errorf("decode %s: kind %q requires %s", c.name, kind, member.name)
 		}
-	}
-	var unexpected []string
-	for name := range members {
-		if !allowed[name] {
-			unexpected = append(unexpected, name)
-		}
-	}
-	if len(unexpected) > 0 {
-		sort.Strings(unexpected)
-		return nil, fmt.Errorf("decode %s: kind %q does not carry %s", c.name, kind, strings.Join(unexpected, ", "))
 	}
 	wire := reflect.New(c.wire)
 	if err := json.Unmarshal(data, wire.Interface()); err != nil {

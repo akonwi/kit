@@ -166,8 +166,8 @@ func (c TranscriptContent) MarshalJSON() ([]byte, error) {
 	return transcriptContentCodec.marshal(c, c.Payload)
 }
 
-// UnmarshalJSON strictly decodes one block, rejecting unknown kinds and
-// members that the kind does not carry.
+// UnmarshalJSON decodes one block, rejecting unknown kinds and missing
+// required members, and ignoring members the kind doesn't declare (ADR 0095).
 func (c *TranscriptContent) UnmarshalJSON(data []byte) error {
 	var decoded TranscriptContent
 	payload, err := transcriptContentCodec.unmarshal(data, &decoded)

@@ -9,7 +9,7 @@ import Observation
 final class ServerSettingsEditor {
     /// A field whose change is saving or failed.
     enum Field: Hashable {
-        case defaultModel, compactionModel, promptCacheRetention, readClaudeConfigs
+        case defaultModel, compactionModel, promptCacheRetention, readClaudeConfigs, mcpCodeMode
         /// One model's context-window override.
         case contextWindow(String)
         /// The form that adds an override.
@@ -89,6 +89,7 @@ final class ServerSettingsEditor {
         case .contextWindow(let model, _): .contextWindow(model)
         case .promptCacheRetention: .promptCacheRetention
         case .readClaudeConfigs: .readClaudeConfigs
+        case .mcpCodeMode: .mcpCodeMode
         }
     }
 }

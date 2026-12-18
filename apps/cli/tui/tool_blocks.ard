@@ -152,8 +152,31 @@ fn show_output(call: tool_presentation::Call, result: tool_presentation::Result,
       }
       shown(blocks.*)
     },
+    "mcp_run" => shown(run_blocks(fields, result)),
     _ => plain,
   }
+}
+
+// A program run's well: the program, highlighted as JavaScript, then its
+// answer, or the error that stopped it. While it runs, its text is the
+// calls it has begun, which the well leaves out.
+private fn run_blocks(fields: [Str: json::RawMessage], result: tool_presentation::Result) [Block] {
+  let blocks = &mut List::new<Block>()
+  let program = strings::Trim(tool_presentation::text_field(fields, "code").or(""), "\n")
+  if strings::TrimSpace(program) != "" {
+    blocks.push(code("program.js", program))
+  }
+  let answer = match tool_presentation::run_details(result.details).is_some() {
+    true => strings::TrimRight(result.text, "\n"),
+    false => "",
+  }
+  if answer != "" {
+    if blocks.size() > 0 {
+      blocks.push(block(BlockKind::gap, "", "", ""))
+    }
+    blocks.push(code("", answer))
+  }
+  blocks.*
 }
 
 private struct PathDetails {

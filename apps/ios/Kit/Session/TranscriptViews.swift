@@ -205,7 +205,9 @@ private struct ToolDetail: View {
             }
             let name = tool.name.lowercased()
             let edits = presentation.edits
-            if failure {
+            if let run = presentation.programRun {
+                program(run)
+            } else if failure {
                 CodeBlock(language: "", source: tool.output.isEmpty ? "No text output recorded." : tool.output,
                           tone: Theme.danger)
             } else if ["edit", "edit_scratchpad"].contains(name), !edits.isEmpty {
@@ -222,6 +224,21 @@ private struct ToolDetail: View {
             }
             // A shown image sits under its batch instead.
             TranscriptAttachments(attachments: (tool.attachments ?? []).filter { tool.name != "show_image" || !$0.isImage })
+        }
+    }
+
+    /// A program run, as on the Mac: the program, then its answer, or the
+    /// error that stopped it. While it runs, its output is the calls it has
+    /// begun, which this leaves out.
+    @ViewBuilder private func program(_ run: ProgramRunPresentation) -> some View {
+        if run.length != nil {
+            CodeBlock(language: "javascript", source: run.program)
+        }
+        if tool.failed {
+            CodeBlock(language: "", source: tool.output.isEmpty ? "No text output recorded." : tool.output,
+                      tone: Theme.danger)
+        } else if !tool.running, !tool.output.isEmpty {
+            output(tool.output, syntax: nil)
         }
     }
 

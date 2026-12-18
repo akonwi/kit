@@ -41,6 +41,10 @@ func (a settingsAccess) project(ctx context.Context, current settings.Settings) 
 		ModelOverrides:       []protocol.ModelOverride{},
 		PromptCacheRetention: protocol.PromptCacheShort, ReadClaudeConfigs: current.ReadClaudeConfigs,
 	}
+	if !current.MCPCodeMode {
+		off := false
+		result.MCPCodeMode = &off
+	}
 	if current.PromptCacheRetention == settings.PromptCacheLong {
 		result.PromptCacheRetention = protocol.PromptCacheLong
 	}
@@ -102,6 +106,7 @@ func (a settingsAccess) patch(input protocol.UpdateServerSettingsInput, current 
 		patch.PromptCacheRetention = &value
 	}
 	patch.ReadClaudeConfigs = input.ReadClaudeConfigs
+	patch.MCPCodeMode = input.MCPCodeMode
 	if len(input.ModelOverrides) > 0 {
 		patch.ContextWindows = make(map[string]int, len(input.ModelOverrides))
 		named := make(map[string]bool, len(input.ModelOverrides))

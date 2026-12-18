@@ -72,8 +72,8 @@ func Call[Params, In, Out any](ctx context.Context, transport Transport, op Oper
 		}
 		return zero, nil
 	}
+	// A response may carry members this client doesn't know (ADR 0095).
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
-	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&zero); err != nil {
 		return zero, responseProtocolError("decode daemon session response: %w", err)
 	}

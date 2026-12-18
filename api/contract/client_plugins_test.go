@@ -102,12 +102,7 @@ func TestClientPluginCallEventsAreSessionScoped(t *testing.T) {
 			t.Errorf("%s: Validate() accepted %+v", name, event)
 		}
 	}
-	var decoded SessionEvent
-	err := json.Unmarshal([]byte(`{"streamId":"stream_test","sequence":1,"sessionId":"session_test","kind":"session.name.changed","sessionName":"Renamed","clientPluginCallId":"`+testClientCallID+`"}`), &decoded)
-	if err == nil {
-		err = decoded.Validate()
-	}
-	if err == nil {
-		t.Fatal("rename accepted a client plugin call id")
-	}
+	// A rename that carries a client plugin call id decodes without it (ADR 0095).
+	assertDecodedEvent(t, `{"streamId":"stream_test","sequence":1,"sessionId":"session_test","kind":"session.name.changed","sessionName":"Renamed","clientPluginCallId":"`+testClientCallID+`"}`,
+		SessionEvent{StreamID: "stream_test", Sequence: 1, SessionID: "session_test", Payload: SessionNameChangedEvent{SessionName: "Renamed"}})
 }

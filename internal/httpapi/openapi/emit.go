@@ -24,10 +24,6 @@ type unionVariants interface {
 // openUnion is a union whose clients skip kinds they don't know (ADR 0072).
 type openUnion interface{ OpenUnion() bool }
 
-// openMembers is a record whose clients ignore top-level members they don't
-// know (ADR 0072).
-type openMembers interface{ OpenMembers() bool }
-
 // Emit returns the deterministic OpenAPI 3.1 session contract.
 func Emit() ([]byte, error) {
 	return emit(httpapi.Catalog())
@@ -62,15 +58,7 @@ func emit(descriptors []httpapi.Descriptor) ([]byte, error) {
 			return nil, err
 		}
 	}
-	// Records with open members don't forbid additional properties, so
-	// generated clients ignore members a later server adds.
-	for _, typ := range []reflect.Type{reflect.TypeFor[protocol.SessionSnapshot]()} {
-		if open, ok := reflect.New(typ).Elem().Interface().(openMembers); ok && open.OpenMembers() {
-			if schema, ok := components[schemaName(typ)].(map[string]any); ok {
-				delete(schema, "additionalProperties")
-			}
-		}
-	}
+	openResponseSchemas(components, descriptors)
 	for name, schema := range components {
 		components[name] = normalizeSchema(schema)
 	}
@@ -340,7 +328,7 @@ func errorEnvelopeSchema(tag string, response httpapi.ErrorResponse, components 
 		mapping[string(code)] = ref
 	}
 	errorSchema := map[string]any{"oneOf": variants, "discriminator": map[string]any{"propertyName": "code", "mapping": mapping}}
-	return map[string]any{"type": "object", "additionalProperties": false, "required": []string{"error"},
+	return map[string]any{"type": "object", "required": []string{"error"},
 		"properties": map[string]any{"error": errorSchema}}, nil
 }
 
@@ -354,7 +342,7 @@ func errorVariantSchema(code httpapi.ErrorCode, details reflect.Type, hasDetails
 		required = append(required, "details")
 		properties["details"] = schemaRef(details)
 	}
-	return map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": properties}
+	return map[string]any{"type": "object", "required": required, "properties": properties}
 }
 
 // errorVariantName names generic codes without a prefix and always prefixes
@@ -386,6 +374,76 @@ func schemaName(typ reflect.Type) string {
 		typ = typ.Elem()
 	}
 	return typ.Name()
+}
+
+// openResponseSchemas lets clients ignore members they don't know in anything
+// the server sends (ADR 0095): every schema a response, error, or stream record
+// reaches stops forbidding additional properties. A schema only requests reach
+// keeps forbidding them, because the server rejects unknown request members.
+func openResponseSchemas(components map[string]any, descriptors []httpapi.Descriptor) {
+	// Only the server sends transcript content and session events.
+	roots := []string{schemaName(reflect.TypeFor[protocol.TranscriptContent]()), schemaName(reflect.TypeFor[protocol.SessionEvent]())}
+	for _, descriptor := range descriptors {
+		if descriptor.Output != reflect.TypeOf(httpapi.NoBody{}) {
+			roots = append(roots, schemaName(descriptor.Output))
+		}
+		for _, response := range descriptor.Errors {
+			for _, typ := range response.Details {
+				roots = append(roots, schemaName(typ))
+			}
+		}
+	}
+	reached := map[string]bool{}
+	for len(roots) > 0 {
+		name := roots[len(roots)-1]
+		roots = roots[:len(roots)-1]
+		if reached[name] {
+			continue
+		}
+		reached[name] = true
+		roots = append(roots, schemaRefs(components[name])...)
+	}
+	for name := range reached {
+		allowAdditionalProperties(components[name])
+	}
+}
+
+// schemaRefs lists the component schemas a schema refers to.
+func schemaRefs(value any) []string {
+	var names []string
+	switch value := value.(type) {
+	case map[string]any:
+		for key, child := range value {
+			if ref, ok := child.(string); ok && key == "$ref" {
+				names = append(names, strings.TrimPrefix(ref, "#/components/schemas/"))
+			} else {
+				names = append(names, schemaRefs(child)...)
+			}
+		}
+	case []any:
+		for _, child := range value {
+			names = append(names, schemaRefs(child)...)
+		}
+	}
+	return names
+}
+
+// allowAdditionalProperties removes every additionalProperties: false from a
+// schema and the schemas nested in it.
+func allowAdditionalProperties(value any) {
+	switch value := value.(type) {
+	case map[string]any:
+		if forbidden, ok := value["additionalProperties"].(bool); ok && !forbidden {
+			delete(value, "additionalProperties")
+		}
+		for _, child := range value {
+			allowAdditionalProperties(child)
+		}
+	case []any:
+		for _, child := range value {
+			allowAdditionalProperties(child)
+		}
+	}
 }
 
 // normalizeSchema replaces boolean JSON Schema nodes with object equivalents.

@@ -4,8 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"testing"
-
-	protocol "github.com/akonwi/kit/api/contract"
 )
 
 func TestDecodeAnnotationEvidenceErrorPreservesUserMessage(t *testing.T) {
@@ -16,13 +14,6 @@ func TestDecodeAnnotationEvidenceErrorPreservesUserMessage(t *testing.T) {
 	}
 	if got := apiError.UserMessage(); got != "the diff changed; refresh it and try again" {
 		t.Fatalf("user message = %q", got)
-	}
-}
-
-func TestDecodeStrictJSONObjectRejectsTrailingJSON(t *testing.T) {
-	var details protocol.ScratchpadErrorDetails
-	if err := decodeStrictJSONObject([]byte(`{} {}`), &details); err == nil {
-		t.Fatal("trailing JSON was accepted")
 	}
 }
 

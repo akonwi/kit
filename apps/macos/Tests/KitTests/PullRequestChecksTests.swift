@@ -89,7 +89,7 @@ struct PullRequestStatusRecordsTests {
         #expect(try PullRequestStatusRecords.decode(ServerSentEvent(), session: session) == nil)
     }
 
-    @Test func rejectsPayloadsOutsideTheContract() {
+    @Test func rejectsPayloadsOutsideTheContract() throws {
         let invalid = [
             failingFrame.replacingOccurrences(of: "session_one", with: "session_other"),
             failingFrame.replacingOccurrences(of: "\"cwd\":\"/repo\"", with: "\"cwd\":\"repo\""),
@@ -103,7 +103,6 @@ struct PullRequestStatusRecordsTests {
             failingFrame.replacingOccurrences(of: "\"name\":\"test\"", with: "\"name\":\"\""),
             failingFrame.replacingOccurrences(of: "\"name\":\"test\"", with: "\"name\":\"te\\u202est\""),
             failingFrame.replacingOccurrences(of: "\"name\":\"test\"", with: "\"name\":\"" + String(repeating: "n", count: 257) + "\""),
-            failingFrame.replacingOccurrences(of: "\"draft\":false", with: "\"draft\":false,\"extra\":true"),
             failingFrame.replacingOccurrences(of: "\"omitted\":0", with: "\"omitted\":0,\"omitted\":0"),
             "{", "[]",
         ]
@@ -112,6 +111,10 @@ struct PullRequestStatusRecordsTests {
                 try PullRequestStatusRecords.decode(ServerSentEvent(event: "pullRequest.status", data: data), session: session)
             }
         }
+        // A member the record doesn't declare is ignored (ADR 0095).
+        let extended = failingFrame.replacingOccurrences(of: "\"draft\":false", with: "\"draft\":false,\"extra\":true")
+        let plain = try PullRequestStatusRecords.decode(ServerSentEvent(event: "pullRequest.status", data: failingFrame), session: session)
+        #expect(try PullRequestStatusRecords.decode(ServerSentEvent(event: "pullRequest.status", data: extended), session: session) == plain)
         for event in [ServerSentEvent(event: "vcs.status", data: failingFrame), ServerSentEvent(event: "pullRequest.status"),
                       ServerSentEvent(id: "1", event: "pullRequest.status", data: failingFrame)] {
             #expect(throws: Kit.ClientError.self) { try PullRequestStatusRecords.decode(event, session: session) }

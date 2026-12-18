@@ -48,6 +48,10 @@ type Settings struct {
 	// ServerAllowedOrigins are canonical origins from server.allowedOrigins
 	// that the daemon accepts in Origin headers in addition to its own host.
 	ServerAllowedOrigins []string
+	// MCPCodeMode is mcp.codeMode: whether conversations with MCP namespaces
+	// get the mcp_run tool, which runs JavaScript programs across them. It
+	// defaults to true.
+	MCPCodeMode bool
 
 	fields map[string]json.RawMessage
 }
@@ -140,6 +144,8 @@ type Patch struct {
 	// PromptCacheRetention is PromptCacheShort or PromptCacheLong.
 	PromptCacheRetention *string
 	ReadClaudeConfigs    *bool
+	// MCPCodeMode sets mcp.codeMode, keeping the mcp object's other members.
+	MCPCodeMode *bool
 	// ContextWindows sets each model selector's context-window override; zero
 	// removes it.
 	ContextWindows map[string]int
@@ -147,7 +153,7 @@ type Patch struct {
 
 func (patch Patch) empty() bool {
 	return patch.DefaultModel == nil && patch.CompactionModel == nil &&
-		patch.PromptCacheRetention == nil && patch.ReadClaudeConfigs == nil && len(patch.ContextWindows) == 0
+		patch.PromptCacheRetention == nil && patch.ReadClaudeConfigs == nil && patch.MCPCodeMode == nil && len(patch.ContextWindows) == 0
 }
 
 // Update applies patch after re-reading the latest settings and writes them
@@ -193,6 +199,25 @@ func (s *Store) Update(patch Patch) (Settings, error) {
 	setString("promptCacheRetention", patch.PromptCacheRetention)
 	if patch.ReadClaudeConfigs != nil {
 		current.fields["readClaudeConfigs"], _ = json.Marshal(*patch.ReadClaudeConfigs)
+	}
+	if patch.MCPCodeMode != nil {
+		mcp := map[string]json.RawMessage{}
+		if raw, ok := current.fields["mcp"]; ok {
+			if err := json.Unmarshal(raw, &mcp); err != nil || mcp == nil {
+				return Settings{}, malformed(fmt.Errorf("update settings: settings field %q is not an object", "mcp"))
+			}
+		}
+		// On is the default, so turning code mode on removes it.
+		if *patch.MCPCodeMode {
+			delete(mcp, "codeMode")
+		} else {
+			mcp["codeMode"] = json.RawMessage("false")
+		}
+		if len(mcp) == 0 {
+			delete(current.fields, "mcp")
+		} else {
+			current.fields["mcp"], _ = json.Marshal(mcp)
+		}
 	}
 	if len(patch.ContextWindows) > 0 {
 		overrides := map[string]json.RawMessage{}
@@ -475,7 +500,7 @@ func (s *Store) load() (Settings, []Warning, error) {
 	if err != nil {
 		return Settings{}, nil, malformed(fmt.Errorf("decode settings %q: %w", s.path, err))
 	}
-	result := Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, WorkspacePanes: WorkspacePanesRex, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, fields: fields}
+	result := Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, WorkspacePanes: WorkspacePanesRex, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, MCPCodeMode: true, fields: fields}
 	var warnings []Warning
 	if raw, ok := fields["theme"]; ok {
 		var name string
@@ -559,6 +584,17 @@ func (s *Store) load() (Settings, []Warning, error) {
 			warnings = append(warnings, listWarnings...)
 			result.ServerAllowedOrigins, listWarnings = loadStringList(server, "allowedOrigins", serveraccess.ParseOrigin)
 			warnings = append(warnings, listWarnings...)
+		}
+	}
+	if raw, ok := fields["mcp"]; ok {
+		var mcp map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &mcp); err != nil || mcp == nil {
+			warnings = append(warnings, Warning{Field: "mcp", Err: errors.New("must be an object; ignoring")})
+		} else if encoded, ok := mcp["codeMode"]; ok {
+			if err := json.Unmarshal(encoded, &result.MCPCodeMode); err != nil {
+				warnings = append(warnings, Warning{Field: "mcp.codeMode", Err: errors.New("must be a boolean; using true")})
+				result.MCPCodeMode = true
+			}
 		}
 	}
 	if raw, ok := fields["modelOverrides"]; ok {
@@ -677,14 +713,15 @@ func loadStringList(server map[string]json.RawMessage, name string, parse func(s
 }
 
 func defaultSettings() Settings {
-	return Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, fields: make(map[string]json.RawMessage)}
+	return Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, MCPCodeMode: true, fields: make(map[string]json.RawMessage)}
 }
 
 func cloneSettings(source Settings) Settings {
 	result := Settings{Theme: source.Theme, DefaultModel: source.DefaultModel, CompactionModel: source.CompactionModel, DiffWrapLines: source.DiffWrapLines, DiffLayout: source.DiffLayout,
 		WorkspacePanes:       source.WorkspacePanes,
 		PromptCacheRetention: source.PromptCacheRetention, ReadClaudeConfigs: source.ReadClaudeConfigs, ServerListen: source.ServerListen,
-		ServerAllowedHosts: slices.Clone(source.ServerAllowedHosts), ServerAllowedOrigins: slices.Clone(source.ServerAllowedOrigins), fields: make(map[string]json.RawMessage, len(source.fields))}
+		ServerAllowedHosts: slices.Clone(source.ServerAllowedHosts), ServerAllowedOrigins: slices.Clone(source.ServerAllowedOrigins),
+		MCPCodeMode: source.MCPCodeMode, fields: make(map[string]json.RawMessage, len(source.fields))}
 	if source.ModelOverrides != nil {
 		result.ModelOverrides = make(map[string]ModelOverride, len(source.ModelOverrides))
 		for selector, override := range source.ModelOverrides {

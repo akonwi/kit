@@ -24,6 +24,7 @@ private final class SettingsResponse: URLProtocol, @unchecked Sendable {
         case 19571, 19572: (200, settings)
         case 19573: (409, #"{"error":{"code":"conflict","message":"the server's settings.json needs fixing; its log says why"}}"#)
         case 19574: (200, #"{"defaultModel":"no-slash","modelOverrides":[],"promptCacheRetention":"short","readClaudeConfigs":true}"#)
+        case 19575: (200, #"{"modelOverrides":[],"promptCacheRetention":"short","readClaudeConfigs":true,"mcpCodeMode":false,"futureSetting":{"on":true}}"#)
         default: (500, "")
         }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
@@ -46,6 +47,20 @@ struct ServerSettingsTransportTests {
                                            contextWindows: ["anthropic/claude-sonnet-4-6": 1_000_000],
                                            promptCacheRetention: .long, readClaudeConfigs: false,
                                            newSessionModel: "anthropic/claude-opus-4-6"))
+    }
+
+    @Test func codeModeIsOnUnlessTheServerReportsItOff() async throws {
+        #expect(try await client(19571).serverSettings().mcpCodeMode == true)
+        // A setting this client doesn't know is ignored (ADR 0095).
+        #expect(try await client(19575).serverSettings() == ServerSettings(mcpCodeMode: false))
+    }
+
+    @Test func aCodeModeUpdateCarriesOnlyItsChange() async throws {
+        _ = try await client(19575).updateServerSettings(.mcpCodeMode(false))
+        let body = try #require(SettingsResponse.lock.withLock { SettingsResponse.bodies[19575] })
+        let object = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(object.keys.sorted() == ["mcpCodeMode"])
+        #expect(object["mcpCodeMode"] as? Bool == false)
     }
 
     @Test func anUpdateCarriesOnlyItsChange() async throws {
@@ -91,6 +106,7 @@ private actor FakeSettings: ServerSettingsClient {
         case .contextWindow(let model, let tokens): settings.contextWindows[model] = tokens
         case .promptCacheRetention(let retention): settings.promptCacheRetention = retention
         case .readClaudeConfigs(let enabled): settings.readClaudeConfigs = enabled
+        case .mcpCodeMode(let enabled): settings.mcpCodeMode = enabled
         }
         return settings
     }

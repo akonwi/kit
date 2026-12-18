@@ -15,6 +15,9 @@ let middle_dot = "·"
 
 let ellipsis = "…"
 
+// The tool that runs a JavaScript program across the session's MCP servers.
+let mcp_run = "mcp_run"
+
 let max_argument_summary_length = 80
 
 let max_bash_command_summary_length = 72
@@ -241,9 +244,10 @@ fn present(call: Call, result: Result, servers: [Str]) Presentation {
   let arguments = arguments_of(call.arguments)
   let path = text(arguments, "path")
   let server = mcp_server(call.name, servers)
-  match server == "" {
-    false => present_mcp(call, arguments, server),
-    true => {
+  match {
+    server != "" => present_mcp(call, arguments, server),
+    call.name == mcp_run => present_mcp_run(arguments, result, servers),
+    _ => {
       mut presentation = present_tool(call, arguments, path, result)
       presentation.path = path
       presentation.path_first = path_first(call.name)
@@ -442,6 +446,107 @@ private fn present_mcp(call: Call, arguments: Arguments, server: Str) Presentati
     "logout" => titled("Log out of {server}", ""),
     _ => titled(server, fallback_arguments(call)),
   }
+}
+
+// What a row needs of what a program run records in its details
+// (ADR 0094).
+struct Run {
+  outcome: Str,
+  // The bound a run with outcome "limit" reached.
+  limit: Str,
+  calls: [RunCall],
+}
+
+// One remote call a program made.
+struct RunCall {
+  namespace: Str,
+  tool: Str,
+}
+
+// The run that details record, if they record one.
+fn run_details(details: Str) Run? {
+  let decoded = &mut Run{
+    outcome: "",
+    limit: "",
+    calls: [],
+  }
+  match strings::TrimSpace(details) != "" and json::Unmarshal(details.bytes(), decoded).is_ok() and decoded.outcome != "" {
+    true => Maybe::new(decoded.*),
+    false => Maybe::new<Run>(),
+  }
+}
+
+// What a bound is called in a row.
+private fn limit_name(limit: Str) Str {
+  match limit {
+    "calls" => "call limit",
+    "time" => "time limit",
+    "memory" => "memory limit",
+    "results" => "result size limit",
+    "depth" => "call depth limit",
+    "answer" => "answer size limit",
+    "source" => "program size limit",
+    _ => "a limit",
+  }
+}
+
+// present_mcp_run presents a program run across MCP servers. While it runs,
+// the summary is the program's length; once it has finished, the servers
+// it called and how many calls, or how it stopped.
+private fn present_mcp_run(arguments: Arguments, result: Result, servers: [Str]) Presentation {
+  let code = text(arguments, "code")
+  let lines = strings::Count(strings::Trim(code, "\n"), "\n") + 1
+  let program = match strings::TrimSpace(code) == "" {
+    true => "",
+    false => line_count(lines),
+  }
+  match run_details(result.details) {
+    run => {
+      let calls = match run.calls.size() {
+        1 => "1 call",
+        count => "{count} calls",
+      }
+      let called = run_servers(run, servers)
+      let summary = match run.outcome {
+        "answered" => {
+          match called == "" {
+            true => "no calls",
+            false => "{called} {middle_dot} {calls}",
+          }
+        },
+        "syntax_error" => "syntax error",
+        "limit" => "stopped at the {limit_name(run.limit)} {middle_dot} {calls}",
+        _ => {
+          match run.calls.size() == 0 {
+            true => "failed",
+            false => "failed after {calls}",
+          }
+        },
+      }
+      titled("Codemode", summary)
+    },
+    _ => titled("Codemode", program),
+  }
+}
+
+// The servers a run called, in the order it first called them, by the
+// names the session gives them.
+private fn run_servers(run: Run, servers: [Str]) Str {
+  let named = &mut List::new<Str>()
+  for made in run.calls {
+    let server = match mcp_server(made.namespace, servers) {
+      "" => made.namespace,
+      found => found,
+    }
+    mut seen = false
+    for existing in named.* {
+      seen = seen or existing == server
+    }
+    if not seen {
+      named.push(server)
+    }
+  }
+  strings::Join(named.*, ", ")
 }
 
 // The MCP server among servers whose tool is name, or empty.
