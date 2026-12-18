@@ -422,26 +422,40 @@ struct LiveKitServerCommandsTests {
     @Test func aCommandCancelledBeforeKitRunsNeverRunsIt() async throws {
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent("LiveKitServerCommandsTests-\(UUID().uuidString)")
         let server = try server("touch '\(marker.path)'\nsleep 30")
-        let commands = LiveKitServerCommands(server: server, timeouts: .init(status: 60, start: 60, restart: 60, grace: 0.3))
+        let commands = LiveKitServerCommands(server: server, timeouts: .init(status: 300, start: 300, restart: 300, grace: 0.3))
         let started = ContinuousClock.now
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
             return try await commands.status()
         }
         await #expect(throws: CancellationError.self) { try await task.value }
-        #expect(ContinuousClock.now - started < .seconds(5))
+        // Waiting out the timeout would take 300s. The bound leaves room for
+        // a machine busy running the rest of the suite.
+        #expect(ContinuousClock.now - started < .seconds(120))
         #expect(!FileManager.default.fileExists(atPath: marker.path))
     }
 
     @Test func aKitThatIgnoresStoppingAndLeavesItsPipesOpenStillEnds() async throws {
         // It ignores SIGTERM, and a child keeps its pipes open after SIGKILL.
-        let server = try server("trap '' TERM\nsleep 30 &\nwhile true; do sleep 1; done")
+        let held = FileManager.default.temporaryDirectory.appendingPathComponent("LiveKitServerCommandsTests-held-\(UUID().uuidString)")
+        try Data().write(to: held)
+        defer { try? FileManager.default.removeItem(at: held) }
+        let server = try server("trap '' TERM\n\(childHoldingItsOutput(while: held))\nwhile true; do sleep 1; done")
         // The deadline leaves the shell time to start and ignore SIGTERM.
         let commands = LiveKitServerCommands(server: server, timeouts: .init(status: 1.5, start: 1.5, restart: 1.5, grace: 0.3))
         let started = ContinuousClock.now
         await #expect(throws: KitServerCommandError(message: "kit didn’t finish in time")) { try await commands.status() }
-        #expect(ContinuousClock.now - started < .seconds(6))
+        // Waiting for the child's pipes to close would take about 300s. The
+        // bound leaves room for a machine busy running the rest of the suite.
+        #expect(ContinuousClock.now - started < .seconds(150))
     }
+}
+
+/// A shell command that starts a child that keeps the shell's output open
+/// while `flag` exists, for at most about 300 seconds, so it ends soon after
+/// a test removes `flag` and doesn't outlive the test for long.
+func childHoldingItsOutput(while flag: URL) -> String {
+    "(i=0; while [ -e '\(flag.path)' ] && [ $i -lt 300 ]; do sleep 1; i=$((i + 1)); done) &"
 }
 
 struct IncludedKitServerTests {
