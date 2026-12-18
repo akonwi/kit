@@ -56,7 +56,6 @@ private final class LiveUserMessageResponse: FakeURLProtocol, @unchecked Sendabl
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        startedLoading()
         let url = request.url!
         let port = url.port!
         let scenario = Self.scenarios[port]!
@@ -109,7 +108,7 @@ private final class LiveUserMessageResponse: FakeURLProtocol, @unchecked Sendabl
         let later = Self.frame([Self.event(last + 1, #""kind":"url.open.requested","url":"https://example.com/after""#)],
                                first: last + 1, last: last + 1)
         Self.state.when({ ($0.answered[port] ?? 0) > 0 }, for: self) { [self] in
-            onClientThread { [self] in client?.urlProtocol(self, didLoad: Data(later.utf8)) }
+            deliver { client?.urlProtocol(self, didLoad: Data(later.utf8)) }
         }
     }
 
@@ -119,17 +118,20 @@ private final class LiveUserMessageResponse: FakeURLProtocol, @unchecked Sendabl
             .first { $0.name == "limit" }?.value ?? ""
         Self.state.withLock { $0.reads[port, default: []].append(limit) }
         let answer: @Sendable () -> Void = { [self] in
-            if let stored = scenario.stored {
-                respond(url, status: 200, type: "application/json",
-                        body: #"{"SessionID":"s","HasMore":false,"Messages":[\#(Self.message(stored))]}"#)
-            } else {
-                respond(url, status: 500, type: "application/json",
-                        body: #"{"error":{"code":"internal","message":"no"}}"#)
+            let sent = deliver {
+                if let stored = scenario.stored {
+                    respond(url, status: 200, type: "application/json",
+                            body: #"{"SessionID":"s","HasMore":false,"Messages":[\#(Self.message(stored))]}"#)
+                } else {
+                    respond(url, status: 500, type: "application/json",
+                            body: #"{"error":{"code":"internal","message":"no"}}"#)
+                }
             }
+            guard sent else { return }
             Self.state.withLock { $0.answered[port, default: 0] += 1 }
         }
         guard scenario.lateAfterRefresh else { return answer() }
-        Self.state.when({ ($0.snapshots[port] ?? 0) >= 2 }, for: self) { [self] in onClientThread(answer) }
+        Self.state.when({ ($0.snapshots[port] ?? 0) >= 2 }, for: self, reply: answer)
     }
 
     private func respond(_ url: URL, status: Int, type: String, body: String) {

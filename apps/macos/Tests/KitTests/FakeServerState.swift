@@ -51,36 +51,19 @@ final class FakeServerState<State: Sendable>: Sendable {
     }
 }
 
-/// A fake response that answers its client on the thread that started
-/// loading it, as URLProtocol's client expects, and stops answering once
-/// loading stops. URLProtocol starts and stops loading on that thread, and a
-/// delivery runs there too, so a stop and a delivery never overlap.
+/// A fake response that starts no reply once loading stops. A reply already
+/// under way may finish; no lock is held while it calls the client.
 class FakeURLProtocol: URLProtocol, @unchecked Sendable {
-    private final class Reply: NSObject {
-        let run: @Sendable () -> Void
-        init(_ run: @escaping @Sendable () -> Void) { self.run = run }
-    }
-
-    /// The client's thread and run loop mode, once loading starts. Replies
-    /// made on other threads read them.
-    private let clientLoop = Mutex<(thread: Thread, modes: [String])?>(nil)
     private let stopped = Mutex(false)
 
-    /// Notes the client's thread. Subclasses call it first in `startLoading`.
-    func startedLoading() {
-        let mode = RunLoop.current.currentMode ?? .default
-        clientLoop.withLock { $0 = (.current, [mode.rawValue]) }
-    }
-
-    /// Runs `reply` on the client's thread, unless loading has stopped.
-    func onClientThread(_ reply: @escaping @Sendable () -> Void) {
-        guard let loop = clientLoop.withLock({ $0 }) else { return }
-        perform(#selector(run(_:)), on: loop.thread, with: Reply(reply), waitUntilDone: false, modes: loop.modes)
-    }
-
-    @objc private func run(_ reply: Reply) {
-        guard !stopped.withLock({ $0 }) else { return }
-        reply.run()
+    /// Delivers `reply` to the client now, unless loading has stopped, and
+    /// says whether it did, so a fake changes its state only for a reply
+    /// that was sent.
+    @discardableResult
+    func deliver(_ reply: () -> Void) -> Bool {
+        guard !stopped.withLock({ $0 }) else { return false }
+        reply()
+        return true
     }
 
     override func stopLoading() { stopped.withLock { $0 = true } }

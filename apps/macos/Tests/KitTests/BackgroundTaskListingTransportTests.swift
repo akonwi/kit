@@ -42,13 +42,12 @@ private final class UnlistedTasksResponse: FakeURLProtocol, @unchecked Sendable 
         #"{"streamId":"stream","sequence":\#(sequence),"sessionId":"s",\#(fields)}"#
     }
 
-    /// Runs `then` on the client's thread once the state is `ready`.
+    /// Runs `then` once the state is `ready`.
     private func after(_ ready: @escaping @Sendable (State) -> Bool, _ then: @escaping @Sendable () -> Void) {
-        Self.state.when(ready, for: self) { [self] in onClientThread(then) }
+        Self.state.when(ready, for: self, reply: then)
     }
 
     override func startLoading() {
-        startedLoading()
         let url = request.url!
         let port = url.port!
         if url.path.hasSuffix("/events/stream") {
@@ -63,7 +62,7 @@ private final class UnlistedTasksResponse: FakeURLProtocol, @unchecked Sendable 
             // went on past everything read before it.
             let later = Self.frame([Self.event(3, #""kind":"url.open.requested","url":"https://example.com/after""#)], first: 3, last: 3)
             after({ $0.refreshed }) { [self] in
-                client?.urlProtocol(self, didLoad: Data(later.utf8))
+                deliver { client?.urlProtocol(self, didLoad: Data(later.utf8)) }
             }
         } else if url.path.hasSuffix("/background-tasks/query") {
             let query = (try? JSONSerialization.jsonObject(with: Self.bodyData(request) ?? Data())) as? [String: Any] ?? [:]
@@ -79,7 +78,7 @@ private final class UnlistedTasksResponse: FakeURLProtocol, @unchecked Sendable 
                     return
                 }
                 after({ ($0.snapshots[port] ?? 0) >= 2 }) { [self] in
-                    respond(url, body: #"{"tasks":[\#(Self.task(5, running: true))]}"#)
+                    deliver { respond(url, body: #"{"tasks":[\#(Self.task(5, running: true))]}"#) }
                 }
                 return
             }
@@ -100,7 +99,7 @@ private final class UnlistedTasksResponse: FakeURLProtocol, @unchecked Sendable 
             }
             let settled = Self.task(1, running: false)
             after({ $0.staleListingWentOn }) { [self] in
-                respond(url, body: Self.snapshot(cursor: 2, tasks: settled, more: false))
+                guard deliver({ respond(url, body: Self.snapshot(cursor: 2, tasks: settled, more: false)) }) else { return }
                 Self.state.withLock { $0.refreshed = true }
             }
         }
