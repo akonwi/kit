@@ -33,6 +33,37 @@ func subscribableServer(changes chan<- string) *sdkmcp.Server {
 	return server
 }
 
+// acknowledgedListens reports each resource the server acknowledges a
+// subscriptions/listen for. The server registers a listen's subscription only
+// after its SubscribeHandler returns and acknowledges the listen once it has,
+// so an update sent before the acknowledgement can reach no subscriber. It
+// never holds up the server: what doesn't fit in the channel is dropped.
+func acknowledgedListens(server *sdkmcp.Server) <-chan string {
+	acknowledged := make(chan string, 8)
+	server.AddSendingMiddleware(func(next sdkmcp.MethodHandler) sdkmcp.MethodHandler {
+		return func(ctx context.Context, method string, request sdkmcp.Request) (sdkmcp.Result, error) {
+			result, err := next(ctx, method, request)
+			if params, ok := request.GetParams().(*sdkmcp.SubscriptionsAcknowledgedParams); ok && err == nil {
+				for _, uri := range params.Notifications.ResourceSubscriptions {
+					select {
+					case acknowledged <- uri:
+					default:
+					}
+				}
+			}
+			return result, err
+		}
+	})
+	return acknowledged
+}
+
+// awaitAcknowledged waits until the server has acknowledged a listen for uri.
+func awaitAcknowledged(t *testing.T, acknowledged <-chan string, uri string) {
+	t.Helper()
+	for receive(t, acknowledged) != uri {
+	}
+}
+
 func receive[T any](t *testing.T, from <-chan T) T {
 	t.Helper()
 	select {
@@ -51,6 +82,7 @@ func TestSubscribedResourceUpdatesReachTheReceiver(t *testing.T) {
 		t.Run(transport.name, func(t *testing.T) {
 			changes := make(chan string, 8)
 			server := subscribableServer(changes)
+			acknowledged := acknowledgedListens(server)
 			manager, err := NewManager(Server{Name: "notes", Transport: transport.connect(t, server)})
 			if err != nil {
 				t.Fatal(err)
@@ -66,6 +98,11 @@ func TestSubscribedResourceUpdatesReachTheReceiver(t *testing.T) {
 			}
 			if got := receive(t, changes); got != "subscribe notes://today" {
 				t.Fatalf("server saw %q", got)
+			}
+			// Revisions after 2025-11-25 subscribe through a listen, which
+			// Subscribe doesn't wait for the server to register.
+			if transport.revision != "2025-11-25" {
+				awaitAcknowledged(t, acknowledged, "notes://today")
 			}
 			for _, uri := range []string{"notes://today", "notes://today"} {
 				if err := server.ResourceUpdated(t.Context(), &sdkmcp.ResourceUpdatedNotificationParams{URI: uri}); err != nil {

@@ -166,13 +166,19 @@ extension KitCommandFindingTests {
         let mac = try FakeMac()
         defer { mac.remove() }
         let shell = mac.root.appendingPathComponent("fake-shell")
-        try FakeMac.executable(shell, "#!/bin/sh\n(sleep 4) &\nPATH=/fake/bin; export PATH\neval \"$4\"\n")
+        let held = mac.root.appendingPathComponent("held")
+        try Data().write(to: held)
+        defer { try? FileManager.default.removeItem(at: held) }
+        try FakeMac.executable(shell, "#!/bin/sh\n\(childHoldingItsOutput(while: held))\nPATH=/fake/bin; export PATH\neval \"$4\"\n")
         let started = Date()
 
-        let environment = try await LoginShell(shell: shell, directory: mac.userHome, environment: [:], timeout: 10).read()
+        let environment = try await LoginShell(shell: shell, directory: mac.userHome, environment: [:], timeout: 300).read()
 
         #expect(environment["PATH"] == "/fake/bin")
-        #expect(Date().timeIntervalSince(started) < 3)
+        // Waiting for the child to close what it was given would take about
+        // 300s. The bound leaves room for a machine busy running the rest of
+        // the suite.
+        #expect(Date().timeIntervalSince(started) < 60)
     }
 
     @Test func aShellThatFailsSaysHowWithTheLastLineItPrinted() async throws {
