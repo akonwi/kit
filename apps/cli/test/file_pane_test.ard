@@ -7,9 +7,12 @@ use cooper/event
 use cooper/testing as headless
 use cooper/ui
 use kit/tui/annotations
+use kit/tui/diagram_notes
 use kit/tui/file_download
 use kit/tui/file_pane
 use kit/tui/host_file
+use kit/tui/mermaid
+use kit/tui/mermaid/canvas
 use kit/tui/pixels
 use kit/tui/session_annotations
 use kit/tui/theme
@@ -170,7 +173,7 @@ fn annotated(
 }
 
 // Mounts an annotated File pane as `annotated` does, for the file at
-// file_path.
+// file_path, its drawn diagrams taking comments through `diagrams`.
 fn annotated_file(
   width: Int,
   height: Int,
@@ -179,6 +182,7 @@ fn annotated_file(
   notes: [session_annotations::Annotation],
   calls: &mut Calls,
   full_body: Str,
+  diagrams: mermaid::Annotate?,
 ) Shown {
   annotated_tab(
     width,
@@ -188,6 +192,7 @@ fn annotated_file(
     notes,
     calls,
     full_body,
+    diagrams: diagrams,
   )
 }
 
@@ -200,6 +205,7 @@ fn annotated_tab(
   notes: [session_annotations::Annotation],
   calls: &mut Calls,
   full_body: Str,
+  diagrams: mermaid::Annotate?,
 ) Shown {
   let terminal = headless::new(width, height)
   let tabs = workspace::tabs()
@@ -244,6 +250,7 @@ fn annotated_tab(
         remove_annotation: fn(id: Uint64) {
           calls.removed.push(id)
         },
+        diagrams: diagrams,
         release_focus: fn() {
           calls.released =+ 1
         },
@@ -947,6 +954,71 @@ test fn the_preview_annotates_a_hovered_block() Void!Str {
 }
 
 let planned = "---\ntitle: Plan\ntags: [one, two]\n---\n# Plan\n\nShip it.\n"
+
+let flow = "# Flow\n\n```mermaid\nstateDiagram-v2\n[*] --> Idle\n```\n"
+
+test fn a_previewed_diagram_takes_comments_on_its_parts_not_whole() Void!Str {
+  let recorded = calls()
+  let picked = &mut List::new<Str>()
+  let diagrams = mermaid::Annotate{
+    marked: fn(source: Str) [diagram_notes::Part] {
+      []
+    },
+    pick: fn(source: Str, part: diagram_notes::Part, at: ui::Point) {
+      let target = match part.target == canvas::Target::state {
+        true => "state",
+        false => "another part",
+      }
+      picked.push("{target} {part.index}")
+    },
+  }
+  let shown = annotated_file(
+    48,
+    16,
+    "FLOW.md",
+    flow,
+    [],
+    recorded,
+    "",
+    diagrams: Maybe::new(diagrams),
+  )
+  defer shown.terminal.destroy()
+  defer shown.renderer.destroy()
+  shown.terminal.mouse_move(5, 6)
+  shown.terminal.flush()
+  // The hovered diagram offers no + in its gutter, and an Annotate toggle
+  // under the drawing instead; pressing the gutter opens no editor.
+  let hovered = [
+    " FLOW.md              6 lines · 52 B   Preview",
+    "────────────────────────────────────────────────",
+    "",
+    "   Flow",
+    "",
+    "     ╭───╮",
+    "     │ ● │",
+    "     ╰─┬─╯",
+    "       │",
+    "       ▼",
+    "   ╭──────╮",
+    "   │ Idle │",
+    "   ╰──────╯",
+    "    Annotate",
+    "",
+    "",
+  ]
+  try expect_rows(rows(shown.terminal), hovered)
+  shown.terminal.click(1, 6)
+  shown.terminal.flush()
+  try expect_rows(rows(shown.terminal), hovered)
+  shown.terminal.click(6, 13)
+  shown.terminal.flush()
+  shown.terminal.click(6, 11)
+  shown.terminal.flush()
+  testing::assert(
+    picked.size() == 1 and picked.at(0).or("") == "state 1",
+    "a click on Idle picks it: {strings::Join(picked.*, ",")}",
+  )
+}
 
 test fn a_markdown_file_shows_its_front_matter_as_properties() Void!Str {
   let shown = show_file(48, 9, "PLAN.md", planned, 0)

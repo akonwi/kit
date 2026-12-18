@@ -1,0 +1,15 @@
+drawn 44 7
+          ╭─────╮
+╭───╮  ┌─►│     │            ╭────╮    ╭───╮
+│ ● ├──┘  │ Off ├─── press ─►│ On ├─┬─►│ ◉ │
+╰───╯ ┌──►│     │            ╰────╯ │  ╰───╯
+      │   ╰─────╯                   │
+      │                             │
+      └─────────── press ───────────┘
+          fffffff
+fffff  aaaf     f            ffffff    fffff
+f l aaaa  f lll aaaa lllll aaf ll aaaaaf l f
+fffff aaaaf     f            ffffff a  fffff
+      a   fffffff                   a
+      a                             a
+      aaaaaaaaaaaa lllll aaaaaaaaaaaa

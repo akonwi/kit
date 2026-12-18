@@ -12,6 +12,7 @@ use kit/tui/mermaid/canvas
 use kit/tui/mermaid/flowchart
 use kit/tui/mermaid/sequence
 use kit/tui/mermaid/source
+use kit/tui/mermaid/state
 use kit/tui/theme
 use go:strings
 
@@ -48,6 +49,7 @@ private fn render_lines(text: Str) canvas::Canvas!Str {
     kind == "sequenceDiagram" and header == kind => sequence::render(body, title),
     kind == "sequenceDiagram" => Result::err("unexpected text after `sequenceDiagram`"),
     kind == "flowchart" or kind == "graph" => flowchart::render(header, body, title),
+    state::names(header) => state::render(header, body, title),
     _ => Result::err("`{kind}` diagrams aren't drawn yet"),
   }
 }
@@ -156,6 +158,8 @@ private fn part_key(part: diagram_notes::Part) Str {
     canvas::Target::note => "note",
     canvas::Target::block => "block",
     canvas::Target::heading => "heading",
+    canvas::Target::state => "state",
+    canvas::Target::transition => "transition",
   }
   "{name} {part.index}"
 }

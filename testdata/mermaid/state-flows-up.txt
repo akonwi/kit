@@ -1,0 +1,39 @@
+drawn 9 19
+  ╭───╮
+  │ ◉ │
+  ╰───╯
+    ▲
+    │
+╭───┴──╮
+│ High │
+╰──────╯
+    ▲
+  climb
+    │
+ ╭──┴──╮
+ │ Low │
+ ╰─────╯
+    ▲
+    │
+  ╭─┴─╮
+  │ ● │
+  ╰───╯
+  fffff
+  f l f
+  fffff
+    a
+    a
+ffffafff
+f llll f
+ffffffff
+    a
+  lllll
+    a
+ fffafff
+ f lll f
+ fffffff
+    a
+    a
+  ffaff
+  f l f
+  fffff

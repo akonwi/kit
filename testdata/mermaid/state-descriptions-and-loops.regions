@@ -1,0 +1,36 @@
+0 18 26 20 box state 1 state Connected "Online streaming events"
+0 8 25 10 box state 0 state Waiting "Waiting for the server"
+11 2 15 4 box state 2 state [*] (start)
+11 23 15 25 box state 3 state [*] (end)
+13 10 13 11 line transition 1 transition Waiting --> Waiting: retry
+13 10 13 11 line transition 2 transition Waiting --> Connected: handshake
+13 11 13 13 line transition 2 transition Waiting --> Connected: handshake
+13 11 28 11 line transition 1 transition Waiting --> Waiting: retry
+13 13 13 15 line transition 2 transition Waiting --> Connected: handshake
+13 15 13 17 line transition 2 transition Waiting --> Connected: handshake
+13 17 13 17 line transition 2 transition Waiting --> Connected: handshake
+13 20 13 21 line transition 3 transition Connected --> Connected: heartbeat
+13 20 13 21 line transition 4 transition Connected --> Waiting: dropped
+13 20 13 21 line transition 5 transition Connected --> [*]
+13 21 13 22 line transition 5 transition Connected --> [*]
+13 21 37 21 line transition 3 transition Connected --> Connected: heartbeat
+13 21 50 21 line transition 4 transition Connected --> Waiting: dropped
+13 22 13 22 line transition 5 transition Connected --> [*]
+13 4 13 7 line transition 0 transition [*] --> Waiting
+13 7 13 7 line transition 0 transition [*] --> Waiting
+15 16 15 17 line transition 3 transition Connected --> Connected: heartbeat
+15 16 37 16 line transition 3 transition Connected --> Connected: heartbeat
+15 17 15 17 line transition 3 transition Connected --> Connected: heartbeat
+15 5 15 7 line transition 1 transition Waiting --> Waiting: retry
+15 5 28 5 line transition 1 transition Waiting --> Waiting: retry
+15 7 15 7 line transition 1 transition Waiting --> Waiting: retry
+17 6 17 7 line transition 4 transition Connected --> Waiting: dropped
+17 6 50 6 line transition 4 transition Connected --> Waiting: dropped
+17 7 17 7 line transition 4 transition Connected --> Waiting: dropped
+28 5 28 11 line transition 1 transition Waiting --> Waiting: retry
+29 8 35 8 box transition 1 transition Waiting --> Waiting: retry
+37 16 37 21 line transition 3 transition Connected --> Connected: heartbeat
+38 18 48 18 box transition 3 transition Connected --> Connected: heartbeat
+50 6 50 21 line transition 4 transition Connected --> Waiting: dropped
+51 13 59 13 box transition 4 transition Connected --> Waiting: dropped
+8 14 18 14 box transition 2 transition Waiting --> Connected: handshake

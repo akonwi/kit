@@ -1,0 +1,47 @@
+drawn 16 23
+       ╭───╮
+       │ ● │
+       ╰─┬─╯
+         │ ┌───┐
+         ▼ ▼   │
+     ╭───────╮ │
+     │ Still │ │
+     ╰───┬───╯ │
+     ┌───┴──┐  │
+     ▼      │  │
+╭────────╮  │  │
+│ Moving │  │  │
+╰────┬───╯  │  │
+     ├──────┼──┘
+     ▼      │
+ ╭───────╮  │
+ │ Crash │  │
+ ╰───┬───╯  │
+     └──┐ ┌─┘
+        ▼ ▼
+       ╭───╮
+       │ ◉ │
+       ╰───╯
+       fffff
+       f l f
+       ffaff
+         a aaaaa
+         a a   a
+     fffffffff a
+     f lllll f a
+     ffffaffff a
+     aaaaaaaa  a
+     a      a  a
+ffffffffff  a  a
+f llllll f  a  a
+fffffaffff  a  a
+     aaaaaaaaaaa
+     a      a
+ fffffffff  a
+ f lllll f  a
+ ffffaffff  a
+     aaaa aaa
+        a a
+       fffff
+       f l f
+       fffff

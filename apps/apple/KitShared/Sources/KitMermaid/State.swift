@@ -1,10 +1,11 @@
 import Foundation
 
-// Mermaid state diagrams, as the Apple clients draw them (ADR 0092). The
-// terminal client doesn't draw them yet, so unlike flowcharts and sequence
-// diagrams there is no reference in Ard; the parser follows the same rules
-// as Kit's others: it accepts a reviewed subset and rejects everything else
-// with the reason it isn't drawn.
+// Mermaid state diagrams, ported from the reference in
+// `apps/cli/tui/mermaid/state.ard` and held to the fixtures in
+// `testdata/mermaid`: the parser accepts the reference's reviewed subset
+// and rejects everything else with the same reason. The Apple clients lay
+// the diagram out as a graphic (ADR 0092); `render` draws it in cells as
+// the terminal does.
 //
 // The subset is a flat diagram: states, `[*]` as the start and the end,
 // transitions with optional text (`<br/>` breaks it), `state "Text" as Id`,
@@ -109,7 +110,10 @@ public struct StateDiagram: Equatable, Sendable {
 
     /// value's lines: broken at each `<br/>`, trimmed, without empty ones.
     static func text(_ value: String) throws -> [String] {
-        if Go.trimSpace(value).count > maxText { throw NotDrawn("text is longer than \(maxText) characters") }
+        // Counted in Unicode scalars, as the reference counts runes.
+        if Go.trimSpace(value).unicodeScalars.count > maxText {
+            throw NotDrawn("text is longer than \(maxText) characters")
+        }
         var broken = Go.replaceAll(value, "\t", " ")
         for brk in ["<br/>", "<br />", "<br>", "<BR>", "<BR/>", "<BR />"] {
             broken = Go.replaceAll(broken, brk, "\n")
@@ -117,13 +121,62 @@ public struct StateDiagram: Equatable, Sendable {
         return Go.split(broken, "\n").map(Go.trimSpace).filter { $0 != "" }
     }
 
-    /// Whether id can name a state: letters, digits, `_`, `-` and `.`.
+    /// Whether id can name a state: letters and numbers, as Unicode
+    /// categorizes them, `_`, `-` and `.`, not starting with `-` or `.`.
     static func validName(_ id: String) -> Bool {
         guard !id.isEmpty, !Go.hasPrefix(id, "-"), !Go.hasPrefix(id, ".") else { return false }
         return id.unicodeScalars.allSatisfy { scalar in
-            scalar.properties.isAlphabetic || scalar.properties.numericType != nil
-                || scalar == "_" || scalar == "-" || scalar == "."
+            switch scalar.properties.generalCategory {
+            case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+                 .decimalNumber, .letterNumber, .otherNumber:
+                true
+            default:
+                scalar == "_" || scalar == "-" || scalar == "."
+            }
         }
+    }
+
+    /// The glyphs the start and the end are drawn with in cells.
+    static let startGlyph = "●"
+    static let endGlyph = "◉"
+
+    /// Draws the statements under a state diagram's header in cells, as the
+    /// terminal does: each state a rounded box, the start and the end a
+    /// rounded box around a dot and a ringed dot, and each transition an
+    /// arrow with its text, cut as a flowchart's is.
+    static func render(header: String, lines: [String], title: String) throws -> Canvas {
+        let diagram = try parse(header: header, lines: lines, title: title)
+        let nodes = diagram.states.map { state in
+            let shown = switch state.kind {
+            case .start: startGlyph
+            case .end: endGlyph
+            case .state: Flowchart.clean(state.text)
+            }
+            return Layers.Node(id: state.id, text: shown, shape: .round)
+        }
+        let edges = diagram.transitions.map { transition in
+            Layers.Edge(from: transition.from, to: transition.to, stroke: .solid, head: .arrow,
+                        label: Flowchart.clean(transition.text))
+        }
+        let flow: Layers.Flow = switch diagram.direction {
+        case .down: .down
+        case .up: .up
+        case .right: .right
+        case .left: .left
+        }
+        var drawing = try Layers.draw(Layers.Graph(nodes: nodes, edges: edges), title: Flowchart.clean(diagram.title),
+                                      flow: flow)
+        drawing.regions = drawing.regions.compactMap { region in
+            let target: Target
+            switch region.target {
+            case .node: target = .state
+            case .edge: target = .transition
+            default: return nil
+            }
+            return Region(target: target, index: region.index, x0: region.x0, y0: region.y0, x1: region.x1,
+                          y1: region.y1, line: region.line)
+        }
+        return drawing
     }
 
     private struct Parser {

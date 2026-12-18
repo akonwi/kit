@@ -74,6 +74,8 @@ private fn target_name(target: canvas::Target) Str {
     canvas::Target::note => "note",
     canvas::Target::block => "block",
     canvas::Target::heading => "heading",
+    canvas::Target::state => "state",
+    canvas::Target::transition => "transition",
   }
 }
 
@@ -87,6 +89,8 @@ private fn target_named(name: Str) canvas::Target {
     "message" => canvas::Target::message,
     "note" => canvas::Target::note,
     "block" => canvas::Target::block,
+    "state" => canvas::Target::state,
+    "transition" => canvas::Target::transition,
     _ => canvas::Target::heading,
   }
 }

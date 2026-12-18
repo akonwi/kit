@@ -5,6 +5,7 @@ use kit/tui/mermaid/flowchart
 use kit/tui/mermaid/layers
 use kit/tui/mermaid/sequence
 use kit/tui/mermaid/source
+use kit/tui/mermaid/state
 use go:strings
 
 // Annotations on a drawn Mermaid diagram: the text the model gets for a
@@ -227,6 +228,84 @@ private fn flowchart_lines(chart: flowchart::Flowchart, target: canvas::Target, 
       lines.push("Target: edge {edge_text(chart, edge)}")
       lines.push("From: {end_name(chart, edge.from)}")
       lines.push("To: {end_name(chart, edge.to)}")
+    },
+    _ => (),
+  }
+  lines.*
+}
+
+// A state as the model reads it: its id with its text, or `[*]` with which
+// end of the diagram it is.
+private fn state_name(diagram: state::Diagram, index: Int) Str {
+  let found = diagram.states.at(index).expect("state")
+  match found.kind {
+    state::Kind::start => "[*] (start)",
+    state::Kind::end => "[*] (end)",
+    state::Kind::state => named(found.id, state::joined(found.lines)),
+  }
+}
+
+// A transition as the source writes it, on one line.
+private fn transition_text(diagram: state::Diagram, transition: state::Transition) Str {
+  let from = diagram.states.at(transition.from).expect("state").id
+  let to = diagram.states.at(transition.to).expect("state").id
+  match transition.lines.size() == 0 {
+    true => "{from} --> {to}",
+    false => "{from} --> {to}: {state::joined(transition.lines)}",
+  }
+}
+
+// Whether a state diagram has target index.
+private fn in_states(diagram: state::Diagram, target: canvas::Target, index: Int) Bool {
+  let has = match target {
+    canvas::Target::state => index < diagram.states.size(),
+    canvas::Target::transition => index < diagram.transitions.size(),
+    _ => false,
+  }
+  index >= 0 and has
+}
+
+// The lines describing a state diagram's target.
+private fn state_lines(diagram: state::Diagram, target: canvas::Target, index: Int) [Str] {
+  let lines = &mut List::new<Str>()
+  match target {
+    canvas::Target::state => {
+      lines.push("Target: state {state_name(diagram, index)}")
+      let into = &mut List::new<Str>()
+      let out = &mut List::new<Str>()
+      let neighbors = &mut List::new<Str>()
+      let seen = &mut List::new<Int>()
+      for transition in diagram.transitions {
+        if transition.to == index {
+          into.push(transition_text(diagram, transition))
+        }
+      }
+      for transition in diagram.transitions {
+        if transition.from == index {
+          out.push(transition_text(diagram, transition))
+        }
+      }
+      for transition in diagram.transitions {
+        if transition.to == index and transition.from != index and (not has(seen.*, transition.from)) {
+          seen.push(transition.from)
+          neighbors.push(state_name(diagram, transition.from))
+        }
+      }
+      for transition in diagram.transitions {
+        if transition.from == index and transition.to != index and (not has(seen.*, transition.to)) {
+          seen.push(transition.to)
+          neighbors.push(state_name(diagram, transition.to))
+        }
+      }
+      lines.push("Transitions in: {listed(into.*)}")
+      lines.push("Transitions out: {listed(out.*)}")
+      lines.push("Neighbors: {listed(neighbors.*)}")
+    },
+    canvas::Target::transition => {
+      let transition = diagram.transitions.at(index).expect("transition")
+      lines.push("Target: transition {transition_text(diagram, transition)}")
+      lines.push("From: {state_name(diagram, transition.from)}")
+      lines.push("To: {state_name(diagram, transition.to)}")
     },
     _ => (),
   }
@@ -494,8 +573,22 @@ fn describe(text: Str, target: canvas::Target, index: Int) [Str]!Str {
   let kind = source::kind(parts.header)
   let lines = &mut ["Diagram: {parts.header}"]
   mut known = true
-  match kind {
-    "sequenceDiagram" => {
+  match {
+    state::names(parts.header) => {
+      let diagram = try state::parse(parts.header, parts.body, parts.title)
+      if not in_states(diagram, target, index) {
+        known = false
+      }
+      if diagram.title != "" {
+        lines.push("Title: {diagram.title}")
+      }
+      if known {
+        for line in state_lines(diagram, target, index) {
+          lines.push(line)
+        }
+      }
+    },
+    kind == "sequenceDiagram" => {
       let diagram = try sequence::parse(parts.body, parts.title)
       if not in_sequence(diagram, target, index) {
         known = false

@@ -84,8 +84,7 @@ public struct Figure: Equatable, Sendable {
 public enum Target: String, Equatable, Hashable, Sendable, CaseIterable {
     case node, subgraph, edge, participant, message, note, block, heading
     /// A state diagram's state, `[*]` included, and its transitions, numbered
-    /// in the order the parser meets them (ADR 0092). The terminal doesn't
-    /// draw state diagrams yet, so no cell drawing records them.
+    /// in the order the parser meets them.
     case state, transition
 }
 
@@ -118,6 +117,8 @@ public struct Part: Equatable, Hashable, Sendable {
 }
 
 /// The kind of diagram a canvas shows.
+/// How a drawing in cells is laid out: a layered graph, as flowcharts and
+/// state diagrams are, or a sequence diagram's columns.
 public enum DiagramKind: Equatable, Sendable {
     case flowchart, sequence
 }

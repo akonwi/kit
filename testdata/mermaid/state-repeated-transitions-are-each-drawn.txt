@@ -1,0 +1,49 @@
+drawn 34 24
+  ╭───╮
+  │ ● │
+  ╰─┬─╯
+    │
+    ▼
+  ╭───╮
+  │ A │
+  ╰─┬─╯
+    ├───────────┬────────────┐
+    │           │            │
+    │           │            │
+  first       first       second
+    │           │            │
+    │┌──────────┘            │
+   ┌┘│ ┌─────────────────────┘
+   ▼ ▼ ▼
+  ╭─────╮
+  │  B  │
+  ╰──┬──╯
+    ┌┘
+    ▼
+  ╭───╮
+  │ ◉ │
+  ╰───╯
+  fffff
+  f l f
+  ffaff
+    a
+    a
+  fffff
+  f l f
+  ffaff
+    aaaaaaaaaaaaaaaaaaaaaaaaaa
+    a           a            a
+    a           a            a
+  lllll       lllll       llllll
+    a           a            a
+    aaaaaaaaaaaaa            a
+   aaa aaaaaaaaaaaaaaaaaaaaaaa
+   a a a
+  fffffff
+  f  l  f
+  fffafff
+    aa
+    a
+  fffff
+  f l f
+  fffff

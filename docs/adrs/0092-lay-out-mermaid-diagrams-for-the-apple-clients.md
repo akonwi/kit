@@ -78,8 +78,8 @@ shared with the terminal; how it is *placed* is each client's own.
   as the value.
 
 Diagram types move to the graphical layout one at a time, each a reviewed
-change. State diagrams come first and are drawn only by the Apple clients
-until the terminal draws them. Flowcharts follow, their subgraphs framed.
+change. State diagrams come first, then flowcharts, their subgraphs
+framed.
 
 ### State diagrams
 
@@ -89,9 +89,9 @@ transitions with optional text (`<br/>` breaks a line), `state "Text" as Id`,
 `Id : text`, `direction`, and `%%` comments, within 60 states, 120
 transitions, 200 statements, and 200 characters of text each. Composite
 states, notes, choice, fork and join states, concurrent regions and styling
-show the source with the reason. The parser is in `KitMermaid` beside the
-others and has no reference in Ard; the terminal shows a state diagram's
-source with the reason it gives for any type it doesn't draw.
+show the source with the reason. The parser is the Swift port of the
+terminal's (ADR 0046), so both accept the same syntax and refuse the rest
+for the same reasons.
 
 A state is a rounded rectangle, the start a filled dot and the end a ring
 around a dot. Each transition is a curve with its own arrowhead, so a merge
@@ -190,7 +190,7 @@ can still be pointed at.
 ## Consequences
 
 - Diagrams on the Mac and iPhone look like drawings rather than terminal
-  output, and a state diagram draws there before it does in the terminal.
+  output.
 - The same diagram is placed differently in the terminal and the Apple
   clients, and on an iPhone's card and its full screen. Annotation text is
   the same everywhere, since it comes from the parse.

@@ -1,0 +1,592 @@
+use ard/testing
+
+use kit/tui/mermaid/canvas
+use kit/tui/mermaid/flowchart
+use kit/tui/mermaid/layers
+use go:strings
+use go:unicode
+use go:unicode/utf8
+
+// Mermaid state diagrams: a reviewed flat subset parsed into a graph and
+// drawn with the layered layout. The Apple clients' parser in
+// `apps/apple/KitShared/Sources/KitMermaid/State.swift` follows this one,
+// accepting the same syntax and refusing the rest for the same reasons.
+//
+// Supported: `stateDiagram` or `stateDiagram-v2`; states, `[*]` as the
+// diagram's one start and one end, transitions `A --> B` with optional text
+// after a `:` (`<br/>` breaks it), `state Id`, `state "Text" as Id`,
+// `Id : text`, `direction`, and `%%` comments. Composite states, notes,
+// choice, fork and join states, concurrent regions and styling are refused
+// so the source is shown instead.
+
+let max_states = 60
+let max_transitions = 120
+let max_statements = 200
+// The most characters of text in one state, transition, or title.
+let max_text = 200
+
+enum Kind {
+  state,
+  // `[*]` where a transition leaves it.
+  start,
+  // `[*]` where a transition enters it.
+  end,
+}
+
+struct State {
+  // The name the source uses for it, `[*]` for the start and end.
+  id: Str,
+  // The text drawn in it, a line for each `<br/>`; empty for the start and
+  // end.
+  lines: [Str],
+  kind: Kind,
+}
+
+struct Transition {
+  // Indexes of the states it leaves and enters.
+  from: Int,
+  to: Int,
+  // Its text, a line for each `<br/>`, or none.
+  lines: [Str],
+}
+
+struct Diagram {
+  // The header naming the diagram.
+  header: Str,
+  title: Str,
+  flow: layers::Flow,
+  // States in the order the source first names them. A state's index is its
+  // part's index.
+  states: [State],
+  // Transitions in source order. A transition's index is its part's index.
+  transitions: [Transition],
+}
+
+// Whether a diagram's header statement names a state diagram.
+fn names(header: Str) Bool {
+  let kind = first_word(header)
+  kind == "stateDiagram" or kind == "stateDiagram-v2"
+}
+
+private fn first_word(line: Str) Str {
+  let space = strings::IndexAny(line, " \t")
+  match space >= 0 {
+    true => line.slice(end: space).or(line),
+    false => line,
+  }
+}
+
+// value's lines: broken at each `<br/>`, trimmed, without empty ones.
+fn text(value: Str) [Str]!Str {
+  match utf8::RuneCountInString(strings::TrimSpace(value)) > max_text {
+    true => Result::err("text is longer than {max_text} characters"),
+    false => {
+      mut broken = strings::ReplaceAll(value, "\t", " ")
+      for brk in ["<br/>", "<br />", "<br>", "<BR>", "<BR/>", "<BR />"] {
+        broken = strings::ReplaceAll(broken, brk, "\n")
+      }
+      let lines = &mut List::new<Str>()
+      for line in strings::Split(broken, "\n") {
+        let trimmed = strings::TrimSpace(line)
+        if trimmed != "" {
+          lines.push(trimmed)
+        }
+      }
+      Result::ok(lines.*)
+    },
+  }
+}
+
+// Whether id can name a state: letters, digits, `_`, `-` and `.`, not
+// starting with `-` or `.`.
+fn valid_name(id: Str) Bool {
+  mut valid = id != "" and not strings::HasPrefix(id, "-") and not strings::HasPrefix(id, ".")
+  for character in id.runes() {
+    let point = Int32::from(character)
+    let allowed = unicode::IsLetter(point) or unicode::IsNumber(point) or strings::ContainsRune("_-.", point)
+    if not allowed {
+      valid = false
+    }
+  }
+  valid
+}
+
+// A state's text on one line, as the model reads it.
+fn joined(lines: [Str]) Str {
+  strings::Join(lines, " ")
+}
+
+private fn stereotype(text: Str) Str {
+  let open = strings::Index(text, "<<")
+  let rest = text.slice(start: open).or("")
+  let close = strings::Index(rest, ">>")
+  let name = match close >= 0 {
+    true => rest.slice(end: close + 2).or(rest),
+    false => rest,
+  }
+  "`{name}` states aren't drawn yet"
+}
+
+private struct Parser {
+  states: [State],
+  transitions: [Transition],
+  flow: layers::Flow,
+  // Each state's index by id.
+  named: [Str: Int],
+  // Whether a state's text came from the source rather than its id.
+  described: [Bool],
+  start: Int,
+  end: Int,
+}
+
+impl Parser {
+  fn mut add(state: State, name: Str) Int!Str {
+    match self.states.size() >= max_states {
+      true => Result::err("more than {max_states} states"),
+      false => {
+        let index = self.states.size()
+        self.states.push(state)
+        self.described.push(false)
+        if name != "" {
+          self.named.set(name, index)
+        }
+        Result::ok(index)
+      },
+    }
+  }
+
+  // The index of the state named id, adding it when it's new.
+  fn mut state(id: Str) Int!Str {
+    match self.named.get(id) {
+      index => Result::ok(index),
+      _ => {
+        self.add(
+          State{
+            id: id,
+            lines: [id],
+            kind: Kind::state,
+          },
+          id,
+        )
+      },
+    }
+  }
+
+  fn mut pseudostate(start: Bool) Int!Str {
+    let found = match start {
+      true => self.start,
+      false => self.end,
+    }
+    match found >= 0 {
+      true => Result::ok(found),
+      false => {
+        let kind = match start {
+          true => Kind::start,
+          false => Kind::end,
+        }
+        let index = try self.add(
+          State{
+            id: "[*]",
+            lines: [],
+            kind: kind,
+          },
+          "",
+        )
+        if start {
+          self.start = index
+        } else {
+          self.end = index
+        }
+        Result::ok(index)
+      },
+    }
+  }
+
+  // Sets a state's text, or adds to text the source already gave it.
+  fn mut describe(index: Int, lines: [Str], adding: Bool) {
+    let state = self.states.at(index).expect("state")
+    let given = self.described.at(index).or(false)
+    if adding and given {
+      let all = &mut List::new<Str>()
+      for line in state.lines {
+        all.push(line)
+      }
+      for line in lines {
+        all.push(line)
+      }
+      let _ = self.states.set(
+        index,
+        State{
+          id: state.id,
+          lines: all.*,
+          kind: state.kind,
+        },
+      )
+    } else if lines.size() > 0 {
+      let _ = self.states.set(
+        index,
+        State{
+          id: state.id,
+          lines: lines,
+          kind: state.kind,
+        },
+      )
+      let _ = self.described.set(index, true)
+    }
+  }
+
+  fn mut transition(line: Str) Void!Str {
+    let arrow = strings::Index(line, "-->")
+    let left = strings::TrimSpace(line.slice(end: arrow).or(""))
+    mut right = line.slice(start: arrow + 3).or("")
+    mut label: [Str] = []
+    let colon = strings::Index(right, ":")
+    if colon >= 0 {
+      label = try text(right.slice(start: colon + 1).or(""))
+      right = right.slice(end: colon).or("")
+    }
+    right = strings::TrimSpace(right)
+    try within(not strings::Contains(right, "-->"), "one transition per line: `{line}`")
+    try within(left != "" and right != "", "unsupported line `{line}`")
+    for side in [left, right] {
+      if side != "[*]" {
+        try within(not strings::Contains(side, "<<"), stereotype(side))
+        try within(not strings::Contains(side, ":::"), "`:::` classes aren't supported")
+        try within(valid_name(side), "`{side}` isn't a state name")
+      }
+    }
+    let from = match left == "[*]" {
+      true => try self.pseudostate(true),
+      false => try self.state(left),
+    }
+    let to = match right == "[*]" {
+      true => try self.pseudostate(false),
+      false => try self.state(right),
+    }
+    try within(self.transitions.size() < max_transitions, "more than {max_transitions} transitions")
+    self.transitions.push(
+      Transition{
+        from: from,
+        to: to,
+        lines: label,
+      },
+    )
+    Result::ok(())
+  }
+
+  fn mut direction(value: Str, line: Str) Void!Str {
+    match value {
+      "TB" => {
+        self.flow = layers::Flow::down
+        Result::ok(())
+      },
+      "TD" => {
+        self.flow = layers::Flow::down
+        Result::ok(())
+      },
+      "BT" => {
+        self.flow = layers::Flow::up
+        Result::ok(())
+      },
+      "LR" => {
+        self.flow = layers::Flow::right
+        Result::ok(())
+      },
+      "RL" => {
+        self.flow = layers::Flow::left
+        Result::ok(())
+      },
+      "" => Result::err("unsupported line `{line}`"),
+      _ => Result::err("unknown direction `{value}`"),
+    }
+  }
+
+  // `state Id`, or `state "Text" as Id`.
+  fn mut declaration(rest: Str, line: Str) Void!Str {
+    try within(not strings::Contains(rest, "{{"), "composite states aren't drawn yet")
+    try within(not strings::Contains(rest, "<<"), stereotype(rest))
+    match strings::HasPrefix(rest, "\"") {
+      false => {
+        try within(valid_name(rest), "`{rest}` isn't a state name")
+        let _ = try self.state(rest)
+        Result::ok(())
+      },
+      true => {
+        let quoted = rest.slice(start: 1).or("")
+        let close = strings::Index(quoted, "\"")
+        try within(close >= 0, "unclosed `\"` in `{line}`")
+        let lines = try text(quoted.slice(end: close).or(""))
+        let after = strings::TrimSpace(quoted.slice(start: close + 1).or(""))
+        try within(strings::HasPrefix(after, "as "), "`state \"…\"` needs `as` and a name")
+        let id = strings::TrimSpace(strings::TrimPrefix(after, "as "))
+        try within(valid_name(id), "`{id}` isn't a state name")
+        let index = try self.state(id)
+        self.describe(index, lines, false)
+        Result::ok(())
+      },
+    }
+  }
+
+  fn mut statement(line: Str) Void!Str {
+    match strings::Contains(line, "-->") {
+      true => self.transition(line),
+      false => {
+        let word = first_word(line)
+        let rest = strings::TrimSpace(strings::TrimPrefix(line, word))
+        match {
+          word == "direction" => self.direction(rest, line),
+          word == "state" => self.declaration(rest, line),
+          word == "note" => Result::err("notes aren't drawn yet"),
+          word == "--" => Result::err("concurrent regions aren't drawn yet"),
+          word == "{{" or word == "}}" => Result::err("composite states aren't drawn yet"),
+          styling(word) => Result::err(unsupported(word)),
+          strings::Contains(line, "<<") => Result::err(stereotype(line)),
+          strings::Contains(line, ":::") => Result::err("`:::` classes aren't supported"),
+          _ => self.description(line),
+        }
+      },
+    }
+  }
+
+  // `Id : text`, or a state named alone.
+  fn mut description(line: Str) Void!Str {
+    let colon = strings::Index(line, ":")
+    match colon >= 0 {
+      true => {
+        let id = strings::TrimSpace(line.slice(end: colon).or(""))
+        try within(valid_name(id), "`{id}` isn't a state name")
+        let lines = try text(line.slice(start: colon + 1).or(""))
+        let index = try self.state(id)
+        self.describe(index, lines, true)
+        Result::ok(())
+      },
+      false => {
+        try within(valid_name(line), "unsupported line `{line}`")
+        let _ = try self.state(line)
+        Result::ok(())
+      },
+    }
+  }
+}
+
+private fn unsupported(word: Str) Str {
+  let name = strings::TrimSuffix(word, ":")
+  "`{name}` isn't supported"
+}
+
+private fn styling(word: Str) Bool {
+  match word {
+    "classDef" => true,
+    "class" => true,
+    "style" => true,
+    "click" => true,
+    "accTitle" => true,
+    "accDescr" => true,
+    "accTitle:" => true,
+    "accDescr:" => true,
+    _ => false,
+  }
+}
+
+// Fails with reason unless ok.
+private fn within(ok: Bool, reason: Str) Void!Str {
+  match ok {
+    true => Result::ok(()),
+    false => Result::err(reason),
+  }
+}
+
+// Parses the statements under a state diagram's header. title is the
+// frontmatter title.
+fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
+  let kind = first_word(header)
+  try within(header == kind, "unexpected text after `{kind}`")
+  let titled = joined(try text(title))
+  let parser = &mut Parser{
+    states: [],
+    transitions: [],
+    flow: layers::Flow::down,
+    named: [:],
+    described: [],
+    start: -1,
+    end: -1,
+  }
+  mut statements = 0
+  for raw in lines {
+    let line = strings::TrimSpace(raw)
+    if line != "" and not strings::HasPrefix(line, "%%") {
+      statements =+ 1
+      try within(statements <= max_statements, "more than {max_statements} statements")
+      try parser.statement(line)
+    }
+  }
+  try within(parser.states.size() > 0, "the diagram has no states")
+  Result::ok(
+    Diagram{
+      header: kind,
+      title: titled,
+      flow: parser.flow,
+      states: parser.states,
+      transitions: parser.transitions,
+    },
+  )
+}
+
+// The glyphs the start and the end are drawn with.
+let start_glyph = "●"
+let end_glyph = "◉"
+
+// Draws the statements under a state diagram's header: each state a
+// rounded box, the start and the end a rounded box around a dot and a
+// ringed dot, and each transition an arrow with its text, cut as a
+// flowchart's is.
+fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
+  let diagram = try parse(header, lines, title)
+  let nodes = &mut List::new<layers::Node>()
+  for state in diagram.states {
+    let shown = match state.kind {
+      Kind::start => start_glyph,
+      Kind::end => end_glyph,
+      Kind::state => flowchart::clean(joined(state.lines)),
+    }
+    nodes.push(
+      layers::Node{
+        id: state.id,
+        text: shown,
+        shape: layers::Shape::round,
+      },
+    )
+  }
+  let edges = &mut List::new<layers::Edge>()
+  for transition in diagram.transitions {
+    edges.push(
+      layers::Edge{
+        from: transition.from,
+        to: transition.to,
+        stroke: layers::Stroke::solid,
+        head: layers::Head::arrow,
+        label: flowchart::clean(joined(transition.lines)),
+      },
+    )
+  }
+  let drawing = try layers::draw(
+    layers::Graph{nodes: nodes.*, edges: edges.*},
+    flowchart::clean(diagram.title),
+    diagram.flow,
+  )
+  let regions = &mut List::new<canvas::Region>()
+  for region in drawing.regions {
+    let target = match region.target {
+      canvas::Target::node => Maybe::new(canvas::Target::state),
+      canvas::Target::edge => Maybe::new(canvas::Target::transition),
+      _ => Maybe::new<canvas::Target>(),
+    }
+    match target {
+      found => {
+        regions.push(
+          canvas::Region{
+            target: found,
+            index: region.index,
+            x0: region.x0,
+            y0: region.y0,
+            x1: region.x1,
+            y1: region.y1,
+            line: region.line,
+          },
+        )
+      },
+      _ => (),
+    }
+  }
+  Result::ok(
+    canvas::Canvas{
+      width: drawing.width,
+      height: drawing.height,
+      texts: drawing.texts,
+      cells: drawing.cells,
+      regions: regions.*,
+    },
+  )
+}
+
+private fn drawn(source: Str) canvas::Canvas!Str {
+  let lines = strings::Split(source, "\n")
+  let body = &mut List::new<Str>()
+  mut index = 1
+  while index < lines.size() {
+    body.push(lines.at(index).or(""))
+    index =+ 1
+  }
+  render(lines.at(0).or(""), body.*, "")
+}
+
+private fn expect_rejected(source: Str, reason: Str) Void!Str {
+  match drawn(source) {
+    ok(_) => Result::err("rendered, want rejection: {reason}"),
+    err(got) => testing::assert(got == reason, "got reason {got}, want {reason}"),
+  }
+}
+
+test fn a_flat_diagram_reads_its_states_and_transitions() Void!Str {
+  let body = [
+    "  [*] --> Idle",
+    "  state \"Waiting for<br/>input\" as Idle",
+    "  Idle --> Busy : start",
+    "  Busy : working",
+    "  Busy : hard",
+    "  Busy --> Idle",
+    "  Busy --> [*]",
+  ]
+  let diagram = try parse("stateDiagram-v2", body, "Jobs")
+  try testing::assert(diagram.title == "Jobs", "title {diagram.title}")
+  let ids = &mut List::new<Str>()
+  let texts = &mut List::new<Str>()
+  for state in diagram.states {
+    ids.push(state.id)
+    texts.push(strings::Join(state.lines, "|"))
+  }
+  let id_list = strings::Join(ids.*, ",")
+  let text_list = strings::Join(texts.*, ",")
+  try testing::assert(id_list == "[*],Idle,Busy,[*]", "ids {id_list}")
+  try testing::assert(text_list == ",Waiting for|input,working|hard,", "texts {text_list}")
+  try testing::assert(diagram.transitions.size() == 4, "transitions {diagram.transitions.size()}")
+  let first = diagram.transitions.at(1).expect("transition")
+  testing::assert(
+    first.from == 1 and first.to == 2 and strings::Join(first.lines, "|") == "start",
+    "Idle --> Busy",
+  )
+}
+
+test fn refuses_what_isnt_drawn_with_its_reason() Void!Str {
+  try expect_rejected("stateDiagram-v2\n  state Busy {{\n  A\n  }}", "composite states aren't drawn yet")
+  try expect_rejected("stateDiagram-v2\n  note right of A : hi", "notes aren't drawn yet")
+  try expect_rejected("stateDiagram-v2\n  state C <<choice>>", "`<<choice>>` states aren't drawn yet")
+  try expect_rejected("stateDiagram-v2\n  A --> B\n  --\n  C", "concurrent regions aren't drawn yet")
+  try expect_rejected("stateDiagram-v2\n  A --> B --> C", "one transition per line: `A --> B --> C`")
+  try expect_rejected("stateDiagram-v2\n  classDef hot fill:red", "`classDef` isn't supported")
+  try expect_rejected("stateDiagram-v2\n  direction XY", "unknown direction `XY`")
+  try expect_rejected("stateDiagram-v2\n  %% nothing", "the diagram has no states")
+  try expect_rejected("stateDiagram-v2 LR\n  A", "unexpected text after `stateDiagram-v2`")
+  expect_rejected("stateDiagram-v2\n  A + B --> C", "`A + B` isn't a state name")
+}
+
+test fn draws_states_in_rounded_boxes_from_start_to_end() Void!Str {
+  let drawing = try drawn("stateDiagram-v2\n  [*] --> Idle\n  Idle --> [*]")
+  let shown = strings::Join(drawing.lines(), "\n")
+  try testing::assert(strings::Contains(shown, "│ ● │"), shown)
+  try testing::assert(strings::Contains(shown, "│ Idle │"), shown)
+  try testing::assert(strings::Contains(shown, "│ ◉ │"), shown)
+  mut states = 0
+  mut transitions = 0
+  for region in drawing.regions {
+    match region.target {
+      canvas::Target::state => { states =+ 1 },
+      canvas::Target::transition => { transitions =+ 1 },
+      _ => (),
+    }
+  }
+  testing::assert(
+    states > 0 and transitions > 0,
+    "regions {states} states, {transitions} transitions",
+  )
+}

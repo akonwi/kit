@@ -57,6 +57,9 @@ enum Target {
   note,
   block,
   heading,
+  // A state diagram's state, `[*]` included, and its transitions.
+  state,
+  transition,
 }
 
 // The cells, first and last inclusive, where a target was drawn. A line
@@ -584,6 +587,8 @@ private fn pointed(canvas: Canvas, x: Int, y: Int) Str {
         Target::note => "note",
         Target::block => "block",
         Target::heading => "heading",
+        Target::state => "state",
+        Target::transition => "transition",
       }
       "{kind} {region.index}"
     },

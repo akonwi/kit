@@ -89,6 +89,8 @@ public enum Mermaid {
             case kind == "sequenceDiagram": throw NotDrawn("unexpected text after `sequenceDiagram`")
             case kind == "flowchart" || kind == "graph":
                 return .success(try Flowchart.render(header: header, lines: body, title: title))
+            case StateDiagram.names(header):
+                return .success(try StateDiagram.render(header: header, lines: body, title: title))
             default: throw NotDrawn("`\(kind)` diagrams aren't drawn yet")
             }
         } catch let notDrawn as NotDrawn {
