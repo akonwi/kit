@@ -87,6 +87,21 @@ family. The working directory isn't in the sidebar; the session bar shows it.
   a dimmed parent it reopens the tab, as choosing the row does. Next/previous
   follow the visible tab rows, skipping dimmed parents and collapsed children.
   With top tabs, both follow the strip.
+- While the app knows more than one server, reachable or not, the sidebar
+  groups its rows under a header per server: This Mac first, then saved
+  servers in the server list's order. A family always shares its server, so
+  rows keep their tree and order inside a section, and dragging moves a
+  family only within its server's section. The header carries the server's
+  trouble and Retry; its rows stay listed without live markers. A server with
+  no sessions is just its header, with Loading sessions… under it before its
+  first list. A header shows a server icon in the family caret's lane, a
+  chevron after the server's name and a + at its end: + opens the launcher on
+  that server with the new session form, while the server can take a
+  session, and clicking the header folds the server. A folded server shows its
+  rows' most urgent marker, its rows leave ⌘1–⌘9 and next/previous, and
+  selecting one of its tabs another way unfolds it. Folded servers are
+  restored with the window's folded families. Launchers follow every section.
+  With one server there are no headers.
 - Each level indents 32 pt, so a child's row starts at its parent's title and
   the family's rail runs under that title. Indentation stops after three
   levels; deeper sessions share the third level's rail.
