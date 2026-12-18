@@ -194,6 +194,7 @@ struct SubagentTests {
             host.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(30))
         }
+        try await eventually { await client.active == 1 }
         #expect(await client.active == 1)
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -228,7 +229,9 @@ struct SubagentTests {
                 TranscriptMessage(id: "user", role: "user", text: "Review the session lifecycle.", tools: []),
                 TranscriptMessage(id: "tools", role: "tools", text: "", tools: tools)],
                 activity: "Checking request ownership and cancellation."))
-            try await Task.sleep(for: .seconds(30))
+            // The stream stays open until the pane stops watching. A stream
+            // that ended on its own would read as a disconnect and reconnect.
+            while true { try await Task.sleep(for: .seconds(3600)) }
         }
     }
 
