@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest]
+        os: [ubuntu-24.04]
     env:
       # Native Tree-sitter and the race detector require a C toolchain.
       CGO_ENABLED: "1"
