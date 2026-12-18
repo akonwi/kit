@@ -1443,6 +1443,88 @@ test fn interaction_scratchpad_and_integration_tools() Void!Str {
   testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
 }
 
+struct RunCase {
+  name: Str,
+  details: Str,
+  succeeded: Bool,
+  want: Str,
+}
+
+// A program run is titled Codemode. Running, its summary is the
+// program's length; finished, the servers it called, by their session names,
+// and how many calls, or how it stopped.
+test fn program_runs_summarize_their_calls() Void!Str {
+  let servers = ["Storage", "team-directory"]
+  let program = "{{\"code\":\"\\nconst page = await storage.list_buckets({{}})\\nreturn page.items[0].name\\n\"}}"
+  let storage = "{{\"namespace\":\"storage\",\"tool\":\"list_buckets\",\"args\":{{}},\"ok\":true,\"bytes\":3621}}"
+  let teams = "{{\"namespace\":\"team-directory\",\"tool\":\"get_team\",\"args\":{{\"id\":\"t1\"}},\"ok\":true,\"bytes\":33}}"
+  let cases: [RunCase] = [
+    RunCase{
+      name: "running",
+      details: "",
+      succeeded: false,
+      want: "Codemode | 2 lines |  | false",
+    },
+    RunCase{
+      name: "answered across servers",
+      details: "{{\"outcome\":\"answered\",\"calls\":[{storage},{teams},{storage}],\"remote_bytes\":7275}}",
+      succeeded: true,
+      want: "Codemode | Storage, team-directory · 3 calls |  | false",
+    },
+    RunCase{
+      name: "answered with one call",
+      details: "{{\"outcome\":\"answered\",\"calls\":[{teams}],\"remote_bytes\":33}}",
+      succeeded: true,
+      want: "Codemode | team-directory · 1 call |  | false",
+    },
+    RunCase{
+      name: "answered without calls",
+      details: "{{\"outcome\":\"answered\",\"calls\":[],\"remote_bytes\":0}}",
+      succeeded: true,
+      want: "Codemode | no calls |  | false",
+    },
+    RunCase{
+      name: "syntax error",
+      details: "{{\"outcome\":\"syntax_error\",\"calls\":[],\"remote_bytes\":0}}",
+      succeeded: false,
+      want: "Codemode | syntax error |  | false",
+    },
+    RunCase{
+      name: "error after calls",
+      details: "{{\"outcome\":\"error\",\"calls\":[{storage},{teams}],\"remote_bytes\":3654}}",
+      succeeded: false,
+      want: "Codemode | failed after 2 calls |  | false",
+    },
+    RunCase{
+      name: "error before any call",
+      details: "{{\"outcome\":\"error\",\"calls\":[],\"remote_bytes\":0}}",
+      succeeded: false,
+      want: "Codemode | failed |  | false",
+    },
+    RunCase{
+      name: "a bound",
+      details: "{{\"outcome\":\"limit\",\"limit\":\"time\",\"calls\":[{storage}],\"remote_bytes\":3621}}",
+      succeeded: false,
+      want: "Codemode | stopped at the time limit · 1 call |  | false",
+    },
+  ]
+  let failures = &mut List::new<Str>()
+  for tc in cases {
+    let result = tool_presentation::Result{
+      succeeded: tc.succeeded,
+      text: "",
+      details: tc.details,
+    }
+    let got = shown(
+      tool_presentation::present(tool_presentation::call("mcp_run", program), result, servers),
+    )
+    if got != tc.want {
+      failures.push("{tc.name}: {got}, want {tc.want}")
+    }
+  }
+  testing::assert(failures.size() == 0, strings::Join(failures.*, "\n"))
+}
+
 struct BashCase {
   command: Str,
   text: Str,
