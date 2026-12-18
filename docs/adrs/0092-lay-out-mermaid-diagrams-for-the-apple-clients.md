@@ -79,8 +79,7 @@ shared with the terminal; how it is *placed* is each client's own.
 
 Diagram types move to the graphical layout one at a time, each a reviewed
 change. State diagrams come first and are drawn only by the Apple clients
-until the terminal draws them. Flowcharts without subgraphs follow; a
-flowchart with subgraphs is drawn from cells until the graphic frames them.
+until the terminal draws them. Flowcharts follow, their subgraphs framed.
 
 ### State diagrams
 
@@ -109,7 +108,7 @@ writes, so a sent message reads the same in the terminal.
 
 ### Flowcharts
 
-The Apple clients draw a flowchart without subgraphs as a graphic, read by
+The Apple clients draw a flowchart as a graphic, read by
 the parser that draws it in cells, so it accepts the syntax ADR 0046 lists
 and refuses the rest for the same reasons. The parser keeps each node's and
 link's text as the source writes it, without the terminal's cut, and the
@@ -126,8 +125,18 @@ Circles and diamonds wrap their text sooner, since they grow both ways with
 it. Links are solid, dotted or thick, and end in an arrowhead, a cross, a
 circle or nothing at their target.
 
-Parts are `node` and `edge`, numbered as the terminal numbers them, a
-repeated edge once, so annotations read the same everywhere.
+Each subgraph is a group (see Layered layout below) under its whole title,
+holding the nodes and subgraphs the parser gives it, and flowing its own
+`direction` when no edge crosses it, as Mermaid does. A node whose id names
+a subgraph stands for it: it isn't drawn, and edges naming it end on the
+subgraph's frame, or loop beside it. An edge between a subgraph and
+something it holds can't be laid out around the frame, so such a flowchart
+shows its source with the reason, though the terminal draws it in the
+subgraph's section.
+
+Parts are `node`, `edge` and `subgraph`, numbered as the terminal numbers
+them, a repeated edge once, so annotations read the same everywhere. A node
+standing for a subgraph isn't a part.
 
 ### Layered layout
 
@@ -163,14 +172,18 @@ wherever the order of the edge's ends allows; otherwise it crosses the
 frame's side. In every rank the group spans, what it holds is kept
 together between a border on either side, groups beside each other keep
 one order in every rank, and the borders line up, everything beside them
-making room, so the frame is the rectangle between them, along the flow
-around what the group holds, padded. An edge's text sits outside every
+making room; a group pushed aside to make room carries what it holds with
+it, so what lines up inside it stays lined up. The frame is the rectangle
+between the borders, along the flow around what the group holds, padded,
+and the drawing ends where what is drawn does. An edge's text sits outside every
 frame the edge crosses, where it can. An edge ending on the frame of a
 group edges cross ends where it meets the frame, on the side it comes
 to.
 A frame's title sits at its top left. Flowing down or up, it is kept
-room first in whichever of the group's own layers is drawn on top;
-flowing sideways, in a band above what the frame holds.
+room first in the rank of placeholders just inside the group's layer
+drawn on top, past where edges into the group come in, so one layer's gap
+separates it from what the frame holds; flowing sideways, in a band above
+what the frame holds.
 A group is pointed at by its title and along its frame, so what it holds
 can still be pointed at.
 
@@ -185,6 +198,5 @@ can still be pointed at.
   checking drawings as a reader would: every part can be pointed at, nothing
   is drawn over a node or another label, every edge runs between its ends,
   frames hold what they hold and nothing else, and no text is cut.
-- Until flowcharts with subgraphs and sequence diagrams move to the
-  graphical layout, the Apple clients keep drawing them from cells as
-  ADR 0046 describes.
+- Until sequence diagrams move to the graphical layout, the Apple clients
+  keep drawing them from cells as ADR 0046 describes.

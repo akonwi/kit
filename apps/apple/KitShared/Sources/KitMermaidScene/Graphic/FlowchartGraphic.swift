@@ -3,17 +3,28 @@ import Foundation
 import KitMermaid
 
 /// A flowchart laid out as a graphic (ADR 0092), drawn by `LayeredGraphic`:
-/// each node in the shape its brackets name, and each edge in its stroke,
-/// with its own ending.
+/// each node in the shape its brackets name, each edge in its stroke, with
+/// its own ending, and each subgraph as a frame around what it holds.
 enum FlowchartGraphic {
     /// The radius of a box's corners, and of a rounded node's.
     static let boxRadius: CGFloat = 3
     static let roundRadius: CGFloat = 12
 
-    /// The flowchart as a graph: its nodes and edges in order, so each part's
-    /// index is the parser's.
+    /// The flowchart as a graph: its nodes, edges and subgraphs in order, so
+    /// each part's index is the parser's. A node standing for a subgraph
+    /// isn't drawn; edges naming it end on the subgraph's frame.
     static func graph(_ diagram: FlowchartDiagram) -> LayeredGraphic.Graph {
-        let nodes = diagram.nodes.enumerated().map { index, node in
+        // Where each of the diagram's nodes is in the graph: a node drawn,
+        // or a group past the nodes.
+        var drawn: [Int] = []
+        for (index, node) in diagram.nodes.enumerated() where node.standsFor == nil { drawn.append(index) }
+        var vertex = [Int](repeating: 0, count: diagram.nodes.count)
+        for (at, index) in drawn.enumerated() { vertex[index] = at }
+        for (index, node) in diagram.nodes.enumerated() {
+            if let group = node.standsFor { vertex[index] = drawn.count + group }
+        }
+        let nodes = drawn.map { index in
+            let node = diagram.nodes[index]
             let shape: MermaidGraphic.NodeShape = switch node.shape {
             case .box: .box(radius: boxRadius)
             case .round: .box(radius: roundRadius)
@@ -22,7 +33,7 @@ enum FlowchartGraphic {
             case .database: .cylinder(depth: LayeredGraphic.cylinderDepth)
             case .decision: .diamond
             }
-            return LayeredGraphic.Node(shape: shape, lines: node.lines, part: Part(.node, index))
+            return LayeredGraphic.Node(shape: shape, lines: node.lines, part: Part(.node, index), group: node.subgraph)
         }
         let edges = diagram.edges.enumerated().map { index, edge in
             let stroke: MermaidGraphic.Stroke = switch edge.stroke {
@@ -36,14 +47,23 @@ enum FlowchartGraphic {
             case .circle: .circle
             case .none: .none
             }
-            return LayeredGraphic.Edge(from: edge.from, to: edge.to, lines: edge.lines, part: Part(.edge, index),
-                                       stroke: stroke, ending: ending)
+            return LayeredGraphic.Edge(from: vertex[edge.from], to: vertex[edge.to], lines: edge.lines,
+                                       part: Part(.edge, index), stroke: stroke, ending: ending)
+        }
+        let groups = diagram.subgraphs.enumerated().map { index, subgraph in
+            LayeredGraphic.Group(lines: subgraph.lines, part: Part(.subgraph, index), parent: subgraph.parent,
+                                 direction: subgraph.direction.map { LayeredGraphic.Direction($0) })
         }
         var summary = "Flowchart"
         if !diagram.title.isEmpty { summary += ", \(diagram.title)" }
-        summary += ", \(diagram.nodes.count) \(diagram.nodes.count == 1 ? "node" : "nodes"), "
-            + "\(diagram.edges.count) \(diagram.edges.count == 1 ? "edge" : "edges")"
-        return LayeredGraphic.Graph(nodes: nodes, edges: edges, title: diagram.title, summary: summary)
+        summary += ", \(counted(nodes.count, "node")), \(counted(edges.count, "edge"))"
+        if !groups.isEmpty { summary += ", \(counted(groups.count, "subgraph"))" }
+        return LayeredGraphic.Graph(nodes: nodes, edges: edges, groups: groups, title: diagram.title, summary: summary)
+    }
+
+    /// A count of things, named singly or plurally.
+    private static func counted(_ count: Int, _ thing: String) -> String {
+        "\(count) \(thing)\(count == 1 ? "" : "s")"
     }
 }
 

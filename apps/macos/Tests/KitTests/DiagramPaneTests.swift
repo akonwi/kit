@@ -147,10 +147,10 @@ struct DiagramPaneTests {
         #expect(plate.height == Int(((graphic.size.height + 32) * 2).rounded()))
     }
 
-    /// A flowchart without subgraphs opens as its graphic too, named a
-    /// flowchart and pointed at by its nodes; one with subgraphs is still
-    /// drawn from cells (ADR 0092).
-    @Test func drawsAFlowchartWithoutSubgraphsAsItsGraphic() throws {
+    /// A flowchart opens as its graphic too, named a flowchart and pointed
+    /// at by its nodes, and by its subgraphs' titles when it has them
+    /// (ADR 0092).
+    @Test func drawsAFlowchartAsItsGraphic() throws {
         let source = "flowchart TD\n  A[Start] --> B{Valid?}\n  B -->|yes| C([Save])\n  B -.->|no| A\n"
         let diagram = MermaidDiagram(source: source)
         let content = try DiagramContent.of(diagram).get()
@@ -172,14 +172,19 @@ struct DiagramPaneTests {
         #expect(image.width == Int((graphic.size.width * 2).rounded()))
         #expect(image.height == Int((graphic.size.height * 2).rounded()))
 
-        let grouped = MermaidDiagram(source: "flowchart TD\n  subgraph one\n    A --> B\n  end\n  B --> C\n")
-        let cells = try DiagramContent.of(grouped).get()
-        guard case .cells(let drawing) = cells else {
-            Issue.record("expected cells, got \(cells)")
+        let grouped = MermaidDiagram(source: "flowchart TD\n  subgraph one[Inside]\n    A --> B\n  end\n  B --> C\n")
+        let framed = try DiagramContent.of(grouped).get()
+        guard case .graphic(let groupedGraphic, _) = framed else {
+            Issue.record("expected a graphic, got \(framed)")
             return
         }
-        #expect(drawing == (try grouped.drawing.get()))
-        #expect(DiagramPicture(diagram: grouped, content: cells, theme: MicaTheme(dark: false), displayScale: 2)
-            .description.hasPrefix("flowchart · "))
+        let groupedPicture = DiagramPicture(diagram: grouped, content: framed, theme: MicaTheme(dark: false),
+                                            displayScale: 2)
+        #expect(groupedPicture.description.hasPrefix("flowchart · "))
+        var titles: [Part] = []
+        for case .text(_, let point, .group) in groupedGraphic.elements {
+            if let part = groupedPicture.parts.part(at: point) { titles.append(part) }
+        }
+        #expect(titles == [Part(.subgraph, 0)])
     }
 }

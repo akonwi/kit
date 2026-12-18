@@ -6,10 +6,10 @@ import UIKit
 
 /// A fenced Mermaid diagram: drawn at full size in the fence card, where it
 /// scrolls sideways when it's wider, with ⤢ to open it alone. A diagram
-/// drawn as a graphic, a state diagram or a flowchart without subgraphs, is
-/// laid out to fit the column where it can, turning a sideways diagram
-/// downward with its text kept full size (ADR 0092). A diagram that can't be
-/// drawn shows its source with the reason.
+/// drawn as a graphic, a state diagram or a flowchart, is laid out to fit
+/// the column where it can, turning a sideways diagram downward with its
+/// text kept full size (ADR 0092). A diagram that can't be drawn shows its
+/// source with the reason.
 struct MermaidBlock: View {
     let diagram: MermaidDiagram
     @State private var opened = false
