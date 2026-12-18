@@ -1,18 +1,11 @@
 {
   "servers": [
     {
-      "version": "0.76.0-rc.1",
-      "tag": "v0.76.0-rc.1",
-      "protocol": 53,
-      "channel": "beta",
-      "sha256": "a105f3551f34726efb6a5d7b131ecc03d642f76ed5dd5ca3568c1a0dd5955e70"
-    },
-    {
-      "version": "0.75.0",
-      "tag": "v0.75.0",
+      "version": "0.76.0",
+      "tag": "v0.76.0",
       "protocol": 53,
       "channel": "stable",
-      "sha256": "e2dbfed9a8648ee4f1a29a01df524ce9c527f4b4d68743ef6d73f472d9184a15"
+      "sha256": "5acec4e2f2c8250b82bf3ad37618003ee5a9abac61cbf7fb1e7948c3292c0852"
     },
     {
       "version": "0.73.0",
