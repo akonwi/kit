@@ -67,8 +67,8 @@ func TestSessionEventIsDiscriminatedUnionOfCompleteVariants(t *testing.T) {
 		schema := components[name].(map[string]any)
 		properties := schema["properties"].(map[string]any)
 		required, _ := schema["required"].([]any)
-		if schema["additionalProperties"] != false || !reflect.DeepEqual(required[:3], []any{"streamId", "sequence", "sessionId"}) || required[len(required)-1] != "kind" {
-			t.Fatalf("%s = %#v, want a closed variant requiring the common identity and kind", name, schema)
+		if _, closed := schema["additionalProperties"]; closed || !reflect.DeepEqual(required[:3], []any{"streamId", "sequence", "sessionId"}) || required[len(required)-1] != "kind" {
+			t.Fatalf("%s = %#v, want an open variant requiring the common identity and kind", name, schema)
 		}
 		if !reflect.DeepEqual(properties["kind"], map[string]any{"type": "string", "enum": []any{variant.Kind}}) {
 			t.Fatalf("%s kind = %#v", name, properties["kind"])
@@ -526,5 +526,81 @@ func TestADeprecatedOperationSaysSo(t *testing.T) {
 		if got := decoded.Paths[path]["get"]["deprecated"]; got != want {
 			t.Errorf("GET %s deprecated = %v, want %v", path, got, want)
 		}
+	}
+}
+
+type openingParams struct {
+	SessionID string `path:"sessionID"`
+}
+
+type openingRequest struct {
+	Filter openingFilter `json:"filter"`
+	Shared openingShared `json:"shared"`
+}
+
+type openingFilter struct {
+	Text string `json:"text"`
+}
+
+type openingShared struct {
+	Name string `json:"name"`
+}
+
+type openingResponse struct {
+	Item   openingItem       `json:"item"`
+	Shared openingShared     `json:"shared"`
+	Counts map[string]uint64 `json:"counts"`
+}
+
+type openingItem struct {
+	Label string `json:"label"`
+}
+
+type openingErrorDetails struct {
+	Item openingItem `json:"item"`
+}
+
+// TestResponseSchemasAllowUnknownMembers keeps the published contract to ADR
+// 0095: everything the server sends tolerates members a client doesn't know,
+// at every depth, while a schema only requests use stays closed.
+func TestResponseSchemasAllowUnknownMembers(t *testing.T) {
+	operation := httpapi.Operation[openingParams, openingRequest, openingResponse]{ID: "openItem", Tag: "workspace", Method: http.MethodPost, Path: "/v1/sessions/{sessionID}/items", Success: http.StatusOK,
+		Errors: []httpapi.ErrorResponse{{Status: http.StatusConflict, Codes: []httpapi.ErrorCode{"workspace_conflict"}, Details: map[httpapi.ErrorCode]reflect.Type{"workspace_conflict": reflect.TypeFor[openingErrorDetails]()}}}}
+	document, err := emit([]httpapi.Descriptor{operation.Describe()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		Components struct {
+			Schemas   map[string]map[string]any `json:"schemas"`
+			Responses map[string]struct {
+				Content map[string]struct {
+					Schema map[string]any `json:"schema"`
+				} `json:"content"`
+			} `json:"responses"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(document, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	closed := map[string]bool{}
+	for name, schema := range decoded.Components.Schemas {
+		if forbidden, ok := schema["additionalProperties"].(bool); ok && !forbidden {
+			closed[name] = true
+		}
+	}
+	if want := map[string]bool{"openingRequest": true, "openingFilter": true}; !reflect.DeepEqual(closed, want) {
+		t.Fatalf("closed schemas = %v; want %v", closed, want)
+	}
+	if counts := decoded.Components.Schemas["openingResponse"]["properties"].(map[string]any)["counts"].(map[string]any); !reflect.DeepEqual(counts["additionalProperties"], map[string]any{"type": "integer"}) {
+		t.Fatalf("map member = %#v; want its value schema kept", counts)
+	}
+	for name, response := range decoded.Components.Responses {
+		if _, closed := response.Content["application/json"].Schema["additionalProperties"]; closed {
+			t.Fatalf("error response %s = %#v; want an open envelope", name, response)
+		}
+	}
+	if _, closed := decoded.Components.Schemas["WorkspaceConflictError"]["additionalProperties"]; closed {
+		t.Fatalf("error variant = %#v; want it open", decoded.Components.Schemas["WorkspaceConflictError"])
 	}
 }

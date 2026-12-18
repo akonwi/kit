@@ -60,16 +60,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.AnnotationsRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/AnnotationsRateLimited/content/application\/json`.
                 case json(Components.Responses.AnnotationsRateLimited.Body.JsonPayload)
@@ -144,16 +134,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.AttachmentsRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/AttachmentsRateLimited/content/application\/json`.
                 case json(Components.Responses.AttachmentsRateLimited.Body.JsonPayload)
@@ -227,16 +207,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.BashRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/BashRateLimited/content/application\/json`.
@@ -318,16 +288,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.CapacityExceededOrPluginRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/CapacityExceededOrPluginRateLimited/content/application\/json`.
                 case json(Components.Responses.CapacityExceededOrPluginRateLimited.Body.JsonPayload)
@@ -407,16 +367,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.CapacityExceededOrServerRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/CapacityExceededOrServerRateLimited/content/application\/json`.
@@ -498,16 +448,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.CapacityExceededOrSubagentsRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/CapacityExceededOrSubagentsRateLimited/content/application\/json`.
                 case json(Components.Responses.CapacityExceededOrSubagentsRateLimited.Body.JsonPayload)
@@ -588,16 +528,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.CapacityExceededOrVcsRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/CapacityExceededOrVcsRateLimited/content/application\/json`.
                 case json(Components.Responses.CapacityExceededOrVcsRateLimited.Body.JsonPayload)
@@ -677,16 +607,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.CapacityExceededOrWorkspaceRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/CapacityExceededOrWorkspaceRateLimited/content/application\/json`.
@@ -786,16 +706,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch/content/application\/json`.
                 case json(Components.Responses.ConflictOrAnnotationsStaleWorkspaceOrAnnotationsStaleTargetOrAnnotationsStaleFileOrInstanceMismatch.Body.JsonPayload)
@@ -875,16 +785,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/ConflictOrInstanceMismatch/content/application\/json`.
@@ -972,16 +872,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ConflictOrPluginCommandUnavailableOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/ConflictOrPluginCommandUnavailableOrInstanceMismatch/content/application\/json`.
                 case json(Components.Responses.ConflictOrPluginCommandUnavailableOrInstanceMismatch.Body.JsonPayload)
@@ -1062,16 +952,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.DiffCapacityExceededOrDiffRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/DiffCapacityExceededOrDiffRateLimited/content/application\/json`.
                 case json(Components.Responses.DiffCapacityExceededOrDiffRateLimited.Body.JsonPayload)
@@ -1145,16 +1025,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.DiffLimitExceeded.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/DiffLimitExceeded/content/application\/json`.
@@ -1236,16 +1106,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.DiffPermissionDeniedOrForbidden.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/DiffPermissionDeniedOrForbidden/content/application\/json`.
                 case json(Components.Responses.DiffPermissionDeniedOrForbidden.Body.JsonPayload)
@@ -1325,16 +1185,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.DiffRepositoryUnavailableOrUnavailable.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/DiffRepositoryUnavailableOrUnavailable/content/application\/json`.
@@ -1434,16 +1284,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch/content/application\/json`.
                 case json(Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrDiffStaleFileOrDiffStaleCursorOrInstanceMismatch.Body.JsonPayload)
@@ -1530,16 +1370,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch/content/application\/json`.
                 case json(Components.Responses.DiffStaleWorkspaceOrDiffStaleTargetOrInstanceMismatch.Body.JsonPayload)
@@ -1613,16 +1443,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.DiffUnsupportedRepository.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/DiffUnsupportedRepository/content/application\/json`.
@@ -1698,16 +1518,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.EventsRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/EventsRateLimited/content/application\/json`.
                 case json(Components.Responses.EventsRateLimited.Body.JsonPayload)
@@ -1781,16 +1591,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.Forbidden.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/Forbidden/content/application\/json`.
@@ -1866,16 +1666,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.InstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/InstanceMismatch/content/application\/json`.
                 case json(Components.Responses.InstanceMismatch.Body.JsonPayload)
@@ -1949,16 +1739,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.Internal.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/Internal/content/application\/json`.
@@ -2034,16 +1814,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.InvalidHost.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/InvalidHost/content/application\/json`.
                 case json(Components.Responses.InvalidHost.Body.JsonPayload)
@@ -2117,16 +1887,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.InvalidRequest.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/InvalidRequest/content/application\/json`.
@@ -2208,16 +1968,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.InvalidRequestOrAnnotationsInvalidEvidence.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/InvalidRequestOrAnnotationsInvalidEvidence/content/application\/json`.
                 case json(Components.Responses.InvalidRequestOrAnnotationsInvalidEvidence.Body.JsonPayload)
@@ -2298,16 +2048,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.InvalidRequestOrDiffInvalidPath.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/InvalidRequestOrDiffInvalidPath/content/application\/json`.
                 case json(Components.Responses.InvalidRequestOrDiffInvalidPath.Body.JsonPayload)
@@ -2387,16 +2127,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.InvalidRequestOrScratchpadInvalidContent.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/InvalidRequestOrScratchpadInvalidContent/content/application\/json`.
@@ -2496,16 +2226,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/application\/json`.
                 case json(Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotDirectoryOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload)
@@ -2598,16 +2318,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal/content/application\/json`.
                 case json(Components.Responses.InvalidRequestOrWorkspaceInvalidPathOrWorkspaceNotFileOrWorkspaceSymlinkTraversal.Body.JsonPayload)
@@ -2682,16 +2392,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.LimitExceeded.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/LimitExceeded/content/application\/json`.
                 case json(Components.Responses.LimitExceeded.Body.JsonPayload)
@@ -2765,16 +2465,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.NotFound.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/NotFound/content/application\/json`.
@@ -2856,16 +2546,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.NotFoundOrDiffNotRepository.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/NotFoundOrDiffNotRepository/content/application\/json`.
                 case json(Components.Responses.NotFoundOrDiffNotRepository.Body.JsonPayload)
@@ -2939,16 +2619,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.PluginCommandFailed.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/PluginCommandFailed/content/application\/json`.
@@ -3024,16 +2694,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.PluginRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/PluginRateLimited/content/application\/json`.
                 case json(Components.Responses.PluginRateLimited.Body.JsonPayload)
@@ -3107,16 +2767,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ProtocolMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/ProtocolMismatch/content/application\/json`.
@@ -3204,16 +2854,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/application\/json`.
                 case json(Components.Responses.ScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload)
@@ -3287,16 +2927,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ScratchpadRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/ScratchpadRateLimited/content/application\/json`.
@@ -3396,16 +3026,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch/content/application\/json`.
                 case json(Components.Responses.ScratchpadRevisionConflictOrScratchpadRevisionExhaustedOrScratchpadMigrationRequiredOrScratchpadUnsupportedOrInstanceMismatch.Body.JsonPayload)
@@ -3486,16 +3106,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ScratchpadTooLargeOrLimitExceeded.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/ScratchpadTooLargeOrLimitExceeded/content/application\/json`.
                 case json(Components.Responses.ScratchpadTooLargeOrLimitExceeded.Body.JsonPayload)
@@ -3569,16 +3179,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ScratchpadUnavailable.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/ScratchpadUnavailable/content/application\/json`.
@@ -3660,16 +3260,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ServerConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/ServerConflictOrInstanceMismatch/content/application\/json`.
                 case json(Components.Responses.ServerConflictOrInstanceMismatch.Body.JsonPayload)
@@ -3743,16 +3333,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ServerRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/ServerRateLimited/content/application\/json`.
@@ -3834,16 +3414,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.ServerRateLimitedOrCapacityExceeded.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/ServerRateLimitedOrCapacityExceeded/content/application\/json`.
                 case json(Components.Responses.ServerRateLimitedOrCapacityExceeded.Body.JsonPayload)
@@ -3917,16 +3487,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.SessionsCompactionFailed.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/SessionsCompactionFailed/content/application\/json`.
@@ -4002,16 +3562,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.SessionsRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/SessionsRateLimited/content/application\/json`.
                 case json(Components.Responses.SessionsRateLimited.Body.JsonPayload)
@@ -4085,16 +3635,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.TasksRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/TasksRateLimited/content/application\/json`.
@@ -4182,16 +3722,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.TranscriptCursorUnavailableOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/TranscriptCursorUnavailableOrConflictOrInstanceMismatch/content/application\/json`.
                 case json(Components.Responses.TranscriptCursorUnavailableOrConflictOrInstanceMismatch.Body.JsonPayload)
@@ -4266,16 +3796,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.TranscriptRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/TranscriptRateLimited/content/application\/json`.
                 case json(Components.Responses.TranscriptRateLimited.Body.JsonPayload)
@@ -4349,16 +3869,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.TurnsRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/TurnsRateLimited/content/application\/json`.
@@ -4440,16 +3950,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrAnnotationsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrAnnotationsCredentialExpired/content/application\/json`.
                 case json(Components.Responses.UnauthorizedOrAnnotationsCredentialExpired.Body.JsonPayload)
@@ -4529,16 +4029,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrAttachmentsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrAttachmentsCredentialExpired/content/application\/json`.
@@ -4620,16 +4110,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrBashCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrBashCredentialExpired/content/application\/json`.
                 case json(Components.Responses.UnauthorizedOrBashCredentialExpired.Body.JsonPayload)
@@ -4709,16 +4189,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrDiffCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrDiffCredentialExpired/content/application\/json`.
@@ -4800,16 +4270,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrEventsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrEventsCredentialExpired/content/application\/json`.
                 case json(Components.Responses.UnauthorizedOrEventsCredentialExpired.Body.JsonPayload)
@@ -4889,16 +4349,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrPluginCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrPluginCredentialExpired/content/application\/json`.
@@ -4980,16 +4430,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrScratchpadCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrScratchpadCredentialExpired/content/application\/json`.
                 case json(Components.Responses.UnauthorizedOrScratchpadCredentialExpired.Body.JsonPayload)
@@ -5069,16 +4509,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrServerCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrServerCredentialExpired/content/application\/json`.
@@ -5160,16 +4590,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrSessionsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrSessionsCredentialExpired/content/application\/json`.
                 case json(Components.Responses.UnauthorizedOrSessionsCredentialExpired.Body.JsonPayload)
@@ -5249,16 +4669,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrSubagentsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrSubagentsCredentialExpired/content/application\/json`.
@@ -5340,16 +4750,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrTasksCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrTasksCredentialExpired/content/application\/json`.
                 case json(Components.Responses.UnauthorizedOrTasksCredentialExpired.Body.JsonPayload)
@@ -5429,16 +4829,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrTranscriptCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrTranscriptCredentialExpired/content/application\/json`.
@@ -5520,16 +4910,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrTurnsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrTurnsCredentialExpired/content/application\/json`.
                 case json(Components.Responses.UnauthorizedOrTurnsCredentialExpired.Body.JsonPayload)
@@ -5609,16 +4989,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrVcsCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrVcsCredentialExpired/content/application\/json`.
@@ -5700,16 +5070,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.UnauthorizedOrWorkspaceCredentialExpired.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/UnauthorizedOrWorkspaceCredentialExpired/content/application\/json`.
                 case json(Components.Responses.UnauthorizedOrWorkspaceCredentialExpired.Body.JsonPayload)
@@ -5783,16 +5143,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.Unavailable.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/Unavailable/content/application\/json`.
@@ -5868,16 +5218,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.Unprocessable.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/Unprocessable/content/application\/json`.
                 case json(Components.Responses.Unprocessable.Body.JsonPayload)
@@ -5952,16 +5292,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.VcsRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/VcsRateLimited/content/application\/json`.
                 case json(Components.Responses.VcsRateLimited.Body.JsonPayload)
@@ -6035,16 +5365,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.WorkspaceBinaryFile.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/WorkspaceBinaryFile/content/application\/json`.
@@ -6126,16 +5446,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.WorkspaceCapacityExceededOrWorkspaceRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/WorkspaceCapacityExceededOrWorkspaceRateLimited/content/application\/json`.
                 case json(Components.Responses.WorkspaceCapacityExceededOrWorkspaceRateLimited.Body.JsonPayload)
@@ -6209,16 +5519,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.WorkspaceLimitExceeded.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/WorkspaceLimitExceeded/content/application\/json`.
@@ -6306,16 +5606,6 @@ extension Components {
                     public enum CodingKeys: String, CodingKey {
                         case error
                     }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
-                    }
                 }
                 /// - Remark: Generated from `#/components/responses/WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden/content/application\/json`.
                 case json(Components.Responses.WorkspacePermissionDeniedOrWorkspaceOutsideWorkspaceOrForbidden.Body.JsonPayload)
@@ -6389,16 +5679,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.WorkspaceRateLimited.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/WorkspaceRateLimited/content/application\/json`.
@@ -6485,16 +5765,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrConflictOrInstanceMismatch/content/application\/json`.
@@ -6593,16 +5863,6 @@ extension Components {
                     }
                     public enum CodingKeys: String, CodingKey {
                         case error
-                    }
-                    public init(from decoder: any Swift.Decoder) throws {
-                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                        self.error = try container.decode(
-                            Components.Responses.WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch.Body.JsonPayload._ErrorPayload.self,
-                            forKey: .error
-                        )
-                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                            "error"
-                        ])
                     }
                 }
                 /// - Remark: Generated from `#/components/responses/WorkspaceStaleWorkspaceOrWorkspaceStaleFileOrWorkspaceStaleCursorOrConflictOrInstanceMismatch/content/application\/json`.

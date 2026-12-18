@@ -77,15 +77,10 @@ func TestPluginMessageEventRequiresTurnTextAndPluginID(t *testing.T) {
 			t.Errorf("%s: Validate() accepted %+v", name, event)
 		}
 	}
-	// Only plugin messages may carry a plugin id on the flat wire.
-	var decoded SessionEvent
-	err := json.Unmarshal([]byte(`{"streamId":"stream_test","sequence":1,"sessionId":"session_test","turnId":"turn_test","kind":"user.message.added","text":"hello","pluginId":"autoresearch"}`), &decoded)
-	if err == nil {
-		err = decoded.Validate()
-	}
-	if err == nil {
-		t.Fatal("user message accepted a plugin id")
-	}
+	// Only plugin messages carry a plugin id; a user message ignores one
+	// (ADR 0095).
+	assertDecodedEvent(t, `{"streamId":"stream_test","sequence":1,"sessionId":"session_test","turnId":"turn_test","kind":"user.message.added","text":"hello","pluginId":"autoresearch"}`,
+		SessionEvent{StreamID: "stream_test", Sequence: 1, SessionID: "session_test", TurnID: "turn_test", Payload: UserMessageAddedEvent{Text: "hello"}})
 }
 
 func TestURLOpenRequestIsASessionScopedCanonicalWebAddress(t *testing.T) {
@@ -111,15 +106,9 @@ func TestURLOpenRequestIsASessionScopedCanonicalWebAddress(t *testing.T) {
 			t.Errorf("%s: Validate() accepted %+v", name, event)
 		}
 	}
-	// Only url open requests may carry a url on the flat wire.
-	var decoded SessionEvent
-	err := json.Unmarshal([]byte(`{"streamId":"stream_test","sequence":1,"sessionId":"session_test","kind":"session.name.changed","sessionName":"Renamed","url":"https://example.com/"}`), &decoded)
-	if err == nil {
-		err = decoded.Validate()
-	}
-	if err == nil {
-		t.Fatal("rename accepted a url")
-	}
+	// Only url open requests carry a url; a rename ignores one (ADR 0095).
+	assertDecodedEvent(t, `{"streamId":"stream_test","sequence":1,"sessionId":"session_test","kind":"session.name.changed","sessionName":"Renamed","url":"https://example.com/"}`,
+		SessionEvent{StreamID: "stream_test", Sequence: 1, SessionID: "session_test", Payload: SessionNameChangedEvent{SessionName: "Renamed"}})
 	// A request between a turn's events does not disturb its assistant ordering.
 	batch := SessionEventBatch{StreamID: "stream_test", FirstSequence: 1, LastSequence: 3, Events: []SessionEvent{
 		eventForTest(1, AssistantTextDeltaEvent{MessageID: "message_1", Delta: "a"}),
@@ -157,15 +146,10 @@ func TestFollowUpsChangedIsASessionScopedQueue(t *testing.T) {
 			t.Errorf("%s: Validate() accepted %+v", name, event)
 		}
 	}
-	// Only follow-up queue events may carry a queue on the flat wire.
-	var decoded SessionEvent
-	err := json.Unmarshal([]byte(`{"streamId":"stream_test","sequence":1,"sessionId":"session_test","kind":"session.name.changed","sessionName":"Renamed","followUps":{"count":0}}`), &decoded)
-	if err == nil {
-		err = decoded.Validate()
-	}
-	if err == nil {
-		t.Fatal("rename accepted a follow-up queue")
-	}
+	// Only follow-up queue events carry a queue; a rename ignores one
+	// (ADR 0095).
+	assertDecodedEvent(t, `{"streamId":"stream_test","sequence":1,"sessionId":"session_test","kind":"session.name.changed","sessionName":"Renamed","followUps":{"count":0}}`,
+		SessionEvent{StreamID: "stream_test", Sequence: 1, SessionID: "session_test", Payload: SessionNameChangedEvent{SessionName: "Renamed"}})
 	// A queue change between a turn's events does not disturb its assistant ordering.
 	batch := SessionEventBatch{StreamID: "stream_test", FirstSequence: 1, LastSequence: 3, Events: []SessionEvent{
 		eventForTest(1, AssistantTextDeltaEvent{MessageID: "message_1", Delta: "a"}),

@@ -221,7 +221,6 @@ struct VCSStreamTests {
         let invalid = [
             vcsFrame.replacingOccurrences(of: "\"number\":42", with: "\"number\":42,\"nu\\u006dber\":43"),
             vcsFrame.replacingOccurrences(of: "\"name\":\"main\"", with: "\"name\":\"\""),
-            vcsFrame.replacingOccurrences(of: "\"dirty\":false", with: "\"dirty\":false,\"extra\":true"),
             vcsFrame.replacingOccurrences(of: ",\"dirty\":false", with: ""),
             vcsFrame.replacingOccurrences(of: "https://github.com/a/b/pull/42", with: "file:///tmp/a"),
             vcsFrame.replacingOccurrences(of: "session_one", with: "session_other"),
@@ -231,6 +230,12 @@ struct VCSStreamTests {
         for data in invalid {
             #expect(throws: (any Error).self) { try VCSStatusRecords.decode(ServerSentEvent(event: "vcs.status", data: data), session: "session_one") }
         }
+        // A member the record doesn't declare is ignored (ADR 0095).
+        let extended = vcsFrame.replacingOccurrences(of: "\"dirty\":false", with: "\"dirty\":false,\"extra\":true")
+        let decoded = try #require(try VCSStatusRecords.decode(ServerSentEvent(event: "vcs.status", data: extended), session: "session_one"))
+        #expect(decoded.status?.head.name == "main")
+        #expect(decoded.status?.dirty == false)
+        #expect(decoded.status?.pullRequest?.number == 42)
         for event in [ServerSentEvent(event: "vcs.other", data: vcsFrame), ServerSentEvent(event: "vcs.status"),
                       ServerSentEvent(data: vcsFrame), ServerSentEvent(id: "1", event: "vcs.status", data: vcsFrame),
                       ServerSentEvent(event: "vcs.status", data: vcsFrame + "\n{}")] {
@@ -404,6 +409,8 @@ struct VCSStreamTests {
         #expect(sanitized.status?.pullRequest == nil)
         do { _ = try await client(19622).vcs("session_one"); Issue.record("expected unavailable") }
         catch Kit.ClientError.http(503) {}
-        await #expect(throws: (any Error).self) { try await client(19623).vcs("session_one") }
+        let extended = try await client(19623).vcs("session_one")
+        #expect(extended.status?.head.name == "main")
+        #expect(extended.status?.dirty == false)
     }
 }

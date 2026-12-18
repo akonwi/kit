@@ -34,21 +34,6 @@ extension Components {
                 case id
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.turnId = try container.decode(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/Annotation`.
         public struct Annotation: Codable, Hashable, Sendable {
@@ -114,56 +99,6 @@ extension Components {
                 case staleReason
                 case validationDeferred
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.anchor = try container.decode(
-                    Components.Schemas.AnnotationAnchor.self,
-                    forKey: .anchor
-                )
-                self.body = try container.decode(
-                    Swift.String.self,
-                    forKey: .body
-                )
-                self.diffTarget = try container.decodeIfPresent(
-                    Components.Schemas.PinnedDiffTarget.self,
-                    forKey: .diffTarget
-                )
-                self.id = try container.decode(
-                    Swift.Int.self,
-                    forKey: .id
-                )
-                self.preview = try container.decode(
-                    Components.Schemas.AnnotationPreview.self,
-                    forKey: .preview
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.stale = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .stale
-                )
-                self.staleReason = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .staleReason
-                )
-                self.validationDeferred = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .validationDeferred
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "anchor",
-                    "body",
-                    "diffTarget",
-                    "id",
-                    "preview",
-                    "sessionId",
-                    "stale",
-                    "staleReason",
-                    "validationDeferred"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationAnchor`.
         public struct AnnotationAnchor: Codable, Hashable, Sendable {
@@ -198,31 +133,6 @@ extension Components {
                 case kind
                 case workingTreeDiff
                 case workspaceFile
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.hostFile = try container.decodeIfPresent(
-                    Components.Schemas.HostFileAnnotationAnchor.self,
-                    forKey: .hostFile
-                )
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.workingTreeDiff = try container.decodeIfPresent(
-                    Components.Schemas.WorkingTreeDiffAnnotationAnchor.self,
-                    forKey: .workingTreeDiff
-                )
-                self.workspaceFile = try container.decodeIfPresent(
-                    Components.Schemas.WorkspaceFileAnnotationAnchor.self,
-                    forKey: .workspaceFile
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "hostFile",
-                    "kind",
-                    "workingTreeDiff",
-                    "workspaceFile"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationCreatedEvent`.
@@ -281,46 +191,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.annotation = try container.decode(
-                    Components.Schemas.Annotation.self,
-                    forKey: .annotation
-                )
-                self.annotationId = try container.decode(
-                    Swift.Int.self,
-                    forKey: .annotationId
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.AnnotationCreatedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "annotation",
-                    "annotationId",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationDeletedEvent`.
         public struct AnnotationDeletedEvent: Codable, Hashable, Sendable {
@@ -372,41 +242,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.annotationId = try container.decode(
-                    Swift.Int.self,
-                    forKey: .annotationId
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.AnnotationDeletedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "annotationId",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationPage`.
         public struct AnnotationPage: Codable, Hashable, Sendable {
@@ -435,26 +270,6 @@ extension Components {
                 case entries
                 case nextCursor
                 case sessionId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.entries = try container.decode(
-                    [Components.Schemas.Annotation].self,
-                    forKey: .entries
-                )
-                self.nextCursor = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .nextCursor
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "entries",
-                    "nextCursor",
-                    "sessionId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationPreview`.
@@ -490,31 +305,6 @@ extension Components {
                 case startLine
                 case text
                 case truncated
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.endLine = try container.decode(
-                    Swift.Int.self,
-                    forKey: .endLine
-                )
-                self.startLine = try container.decode(
-                    Swift.Int.self,
-                    forKey: .startLine
-                )
-                self.text = try container.decode(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                self.truncated = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .truncated
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "endLine",
-                    "startLine",
-                    "text",
-                    "truncated"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationSubmittedEvent`.
@@ -572,46 +362,6 @@ extension Components {
                 case sessionId
                 case streamId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.acceptedMessageId = try container.decode(
-                    Swift.String.self,
-                    forKey: .acceptedMessageId
-                )
-                self.annotationIds = try container.decode(
-                    [Swift.Int].self,
-                    forKey: .annotationIds
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.AnnotationSubmittedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "acceptedMessageId",
-                    "annotationIds",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationSummary`.
@@ -672,51 +422,6 @@ extension Components {
                 case staleReason
                 case validationDeferred
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.anchor = try container.decode(
-                    Components.Schemas.AnnotationAnchor.self,
-                    forKey: .anchor
-                )
-                self.bodyPreview = try container.decode(
-                    Swift.String.self,
-                    forKey: .bodyPreview
-                )
-                self.diffTarget = try container.decodeIfPresent(
-                    Components.Schemas.PinnedDiffTarget.self,
-                    forKey: .diffTarget
-                )
-                self.id = try container.decode(
-                    Swift.Int.self,
-                    forKey: .id
-                )
-                self.preview = try container.decode(
-                    Swift.String.self,
-                    forKey: .preview
-                )
-                self.stale = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .stale
-                )
-                self.staleReason = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .staleReason
-                )
-                self.validationDeferred = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .validationDeferred
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "anchor",
-                    "bodyPreview",
-                    "diffTarget",
-                    "id",
-                    "preview",
-                    "stale",
-                    "staleReason",
-                    "validationDeferred"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationUpdatedEvent`.
         public struct AnnotationUpdatedEvent: Codable, Hashable, Sendable {
@@ -774,46 +479,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.annotation = try container.decode(
-                    Components.Schemas.Annotation.self,
-                    forKey: .annotation
-                )
-                self.annotationId = try container.decode(
-                    Swift.Int.self,
-                    forKey: .annotationId
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.AnnotationUpdatedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "annotation",
-                    "annotationId",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationsContent`.
         public struct AnnotationsContent: Codable, Hashable, Sendable {
@@ -840,21 +505,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case annotations
                 case kind
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.annotations = try container.decode(
-                    [Components.Schemas.SubmittedAnnotation].self,
-                    forKey: .annotations
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.AnnotationsContent.KindPayload.self,
-                    forKey: .kind
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "annotations",
-                    "kind"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationsCredentialExpiredError`.
@@ -883,21 +533,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.AnnotationsCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationsInvalidEvidenceError`.
         public struct AnnotationsInvalidEvidenceError: Codable, Hashable, Sendable {
@@ -924,21 +559,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.AnnotationsInvalidEvidenceError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationsRateLimitedError`.
@@ -967,21 +587,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.AnnotationsRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationsStaleFileError`.
         public struct AnnotationsStaleFileError: Codable, Hashable, Sendable {
@@ -1008,21 +613,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.AnnotationsStaleFileError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationsStaleTargetError`.
@@ -1051,21 +641,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.AnnotationsStaleTargetError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AnnotationsStaleWorkspaceError`.
         public struct AnnotationsStaleWorkspaceError: Codable, Hashable, Sendable {
@@ -1092,21 +667,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.AnnotationsStaleWorkspaceError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/AssistantCompletedEvent`.
@@ -1171,51 +731,6 @@ extension Components {
                 case thinking
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.AssistantCompletedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.messageId = try container.decode(
-                    Swift.String.self,
-                    forKey: .messageId
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.text = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                self.thinking = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .thinking
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "messageId",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "text",
-                    "thinking",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AssistantStartedEvent`.
         public struct AssistantStartedEvent: Codable, Hashable, Sendable {
@@ -1279,51 +794,6 @@ extension Components {
                 case thinking
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.AssistantStartedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.messageId = try container.decode(
-                    Swift.String.self,
-                    forKey: .messageId
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.text = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                self.thinking = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .thinking
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "messageId",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "text",
-                    "thinking",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AssistantTextDeltaEvent`.
         public struct AssistantTextDeltaEvent: Codable, Hashable, Sendable {
@@ -1386,51 +856,6 @@ extension Components {
                 case sessionId
                 case streamId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.contentIndex = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .contentIndex
-                )
-                self.delta = try container.decode(
-                    Swift.String.self,
-                    forKey: .delta
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.AssistantTextDeltaEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.messageId = try container.decode(
-                    Swift.String.self,
-                    forKey: .messageId
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "contentIndex",
-                    "delta",
-                    "kind",
-                    "messageId",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/AttachClientPluginInput`.
@@ -1537,56 +962,6 @@ extension Components {
                 case size
                 case width
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.createdAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .createdAt
-                )
-                self.filename = try container.decode(
-                    Swift.String.self,
-                    forKey: .filename
-                )
-                self.height = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .height
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.mediaType = try container.decode(
-                    Swift.String.self,
-                    forKey: .mediaType
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.sha256 = try container.decode(
-                    Swift.String.self,
-                    forKey: .sha256
-                )
-                self.size = try container.decode(
-                    Swift.Int.self,
-                    forKey: .size
-                )
-                self.width = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .width
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "createdAt",
-                    "filename",
-                    "height",
-                    "id",
-                    "mediaType",
-                    "sessionId",
-                    "sha256",
-                    "size",
-                    "width"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AttachmentResolution`.
         public struct AttachmentResolution: Codable, Hashable, Sendable {
@@ -1609,21 +984,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case attachments
                 case missingAttachmentIds
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.attachments = try container.decode(
-                    [Components.Schemas.AttachmentInfo].self,
-                    forKey: .attachments
-                )
-                self.missingAttachmentIds = try container.decodeIfPresent(
-                    [Swift.String].self,
-                    forKey: .missingAttachmentIds
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "attachments",
-                    "missingAttachmentIds"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/AttachmentResolutionInput`.
@@ -1692,21 +1052,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.AttachmentsCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/AttachmentsRateLimitedError`.
         public struct AttachmentsRateLimitedError: Codable, Hashable, Sendable {
@@ -1733,21 +1078,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.AttachmentsRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/BackgroundTask`.
@@ -1856,91 +1186,6 @@ extension Components {
                 case status
                 case timeoutMs
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.cancelledBy = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .cancelledBy
-                )
-                self.command = try container.decode(
-                    Swift.String.self,
-                    forKey: .command
-                )
-                self.completedAt = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .completedAt
-                )
-                self.cwd = try container.decode(
-                    Swift.String.self,
-                    forKey: .cwd
-                )
-                self.delivered = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .delivered
-                )
-                self.errorMessage = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .errorMessage
-                )
-                self.exitCode = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .exitCode
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.key = try container.decode(
-                    Swift.String.self,
-                    forKey: .key
-                )
-                self.logPath = try container.decode(
-                    Swift.String.self,
-                    forKey: .logPath
-                )
-                self.outcome = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .outcome
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.signal = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .signal
-                )
-                self.startedAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .startedAt
-                )
-                self.status = try container.decode(
-                    Swift.String.self,
-                    forKey: .status
-                )
-                self.timeoutMs = try container.decodeIfPresent(
-                    Swift.Int64.self,
-                    forKey: .timeoutMs
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "cancelledBy",
-                    "command",
-                    "completedAt",
-                    "cwd",
-                    "delivered",
-                    "errorMessage",
-                    "exitCode",
-                    "id",
-                    "key",
-                    "logPath",
-                    "outcome",
-                    "sessionId",
-                    "signal",
-                    "startedAt",
-                    "status",
-                    "timeoutMs"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/BackgroundTaskLog`.
         public struct BackgroundTaskLog: Codable, Hashable, Sendable {
@@ -1982,36 +1227,6 @@ extension Components {
                 case settled
                 case size
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.data = try container.decode(
-                    Swift.String.self,
-                    forKey: .data
-                )
-                self.nextOffset = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .nextOffset
-                )
-                self.offset = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .offset
-                )
-                self.settled = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .settled
-                )
-                self.size = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .size
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "data",
-                    "nextOffset",
-                    "offset",
-                    "settled",
-                    "size"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/BackgroundTaskPage`.
         public struct BackgroundTaskPage: Codable, Hashable, Sendable {
@@ -2034,21 +1249,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case nextCursor
                 case tasks
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.nextCursor = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .nextCursor
-                )
-                self.tasks = try container.decode(
-                    [Components.Schemas.BackgroundTask].self,
-                    forKey: .tasks
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "nextCursor",
-                    "tasks"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/BackgroundTaskQuery`.
@@ -2235,16 +1435,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case aborting
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.aborting = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .aborting
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "aborting"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/BashCompletedEvent`.
         public struct BashCompletedEvent: Codable, Hashable, Sendable {
@@ -2296,41 +1486,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.bashExecution = try container.decode(
-                    Components.Schemas.BashExecution.self,
-                    forKey: .bashExecution
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.BashCompletedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "bashExecution",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/BashCredentialExpiredError`.
         public struct BashCredentialExpiredError: Codable, Hashable, Sendable {
@@ -2357,21 +1512,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.BashCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/BashExecution`.
@@ -2461,76 +1601,6 @@ extension Components {
                 case status
                 case timedOut
                 case truncated
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.command = try container.decode(
-                    Swift.String.self,
-                    forKey: .command
-                )
-                self.completedAt = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .completedAt
-                )
-                self.errorMessage = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .errorMessage
-                )
-                self.excludeFromContext = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .excludeFromContext
-                )
-                self.exitCode = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .exitCode
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.output = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .output
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.startedAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .startedAt
-                )
-                self.status = try container.decode(
-                    Swift.String.self,
-                    forKey: .status
-                )
-                self.timedOut = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .timedOut
-                )
-                self.truncated = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .truncated
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "command",
-                    "completedAt",
-                    "errorMessage",
-                    "excludeFromContext",
-                    "exitCode",
-                    "id",
-                    "output",
-                    "sequence",
-                    "sessionId",
-                    "startedAt",
-                    "status",
-                    "timedOut",
-                    "truncated"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/BashExecutionInput`.
@@ -2634,46 +1704,6 @@ extension Components {
                 case startedAt
                 case status
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.command = try container.decode(
-                    Swift.String.self,
-                    forKey: .command
-                )
-                self.completedAt = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .completedAt
-                )
-                self.excludeFromContext = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .excludeFromContext
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.sequence = try container.decode(
-                    Swift.Int.self,
-                    forKey: .sequence
-                )
-                self.startedAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .startedAt
-                )
-                self.status = try container.decode(
-                    Swift.String.self,
-                    forKey: .status
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "command",
-                    "completedAt",
-                    "excludeFromContext",
-                    "id",
-                    "sequence",
-                    "startedAt",
-                    "status"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/BashHistoryPage`.
         public struct BashHistoryPage: Codable, Hashable, Sendable {
@@ -2709,31 +1739,6 @@ extension Components {
                 case nextCursor
                 case sessionId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.entries = try container.decode(
-                    [Components.Schemas.BashHistoryEntry].self,
-                    forKey: .entries
-                )
-                self.hasMore = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .hasMore
-                )
-                self.nextCursor = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .nextCursor
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "entries",
-                    "hasMore",
-                    "nextCursor",
-                    "sessionId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/BashRateLimitedError`.
         public struct BashRateLimitedError: Codable, Hashable, Sendable {
@@ -2760,21 +1765,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.BashRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/BashStartedEvent`.
@@ -2826,41 +1816,6 @@ extension Components {
                 case sessionId
                 case streamId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.bashExecution = try container.decode(
-                    Components.Schemas.BashExecution.self,
-                    forKey: .bashExecution
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.BashStartedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "bashExecution",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/BoundaryCreatedEvent`.
@@ -2955,76 +1910,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.boundaryId = try container.decode(
-                    Swift.String.self,
-                    forKey: .boundaryId
-                )
-                self.boundaryKind = try container.decode(
-                    Swift.String.self,
-                    forKey: .boundaryKind
-                )
-                self.boundarySource = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .boundarySource
-                )
-                self.content = try container.decodeIfPresent(
-                    Components.Schemas.ContextContent.self,
-                    forKey: .content
-                )
-                self.contentTruncated = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .contentTruncated
-                )
-                self.createdAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .createdAt
-                )
-                self.details = try container.decodeIfPresent(
-                    OpenAPIRuntime.OpenAPIValueContainer.self,
-                    forKey: .details
-                )
-                self.detailsOmitted = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .detailsOmitted
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.BoundaryCreatedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "boundaryId",
-                    "boundaryKind",
-                    "boundarySource",
-                    "content",
-                    "contentTruncated",
-                    "createdAt",
-                    "details",
-                    "detailsOmitted",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/BrowserLoginInstructions`.
         public struct BrowserLoginInstructions: Codable, Hashable, Sendable {
@@ -3047,21 +1932,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case authorizationUrl
                 case redirectUri
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.authorizationUrl = try container.decode(
-                    Swift.String.self,
-                    forKey: .authorizationUrl
-                )
-                self.redirectUri = try container.decode(
-                    Swift.String.self,
-                    forKey: .redirectUri
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "authorizationUrl",
-                    "redirectUri"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/CapacityExceededError`.
@@ -3089,21 +1959,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.CapacityExceededError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ChangeCWDInput`.
@@ -3166,21 +2021,6 @@ extension Components {
                 case session
                 case workspace
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.session = try container.decode(
-                    Components.Schemas.SessionInfo.self,
-                    forKey: .session
-                )
-                self.workspace = try container.decode(
-                    Components.Schemas.WorkspaceRef.self,
-                    forKey: .workspace
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "session",
-                    "workspace"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ClientPluginCall`.
         public struct ClientPluginCall: Codable, Hashable, Sendable {
@@ -3227,41 +2067,6 @@ extension Components {
                 case toolCallId
                 case toolId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.input = try container.decode(
-                    OpenAPIRuntime.OpenAPIValueContainer.self,
-                    forKey: .input
-                )
-                self.pluginId = try container.decode(
-                    Swift.String.self,
-                    forKey: .pluginId
-                )
-                self.subagentConversationId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .subagentConversationId
-                )
-                self.toolCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.toolId = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "input",
-                    "pluginId",
-                    "subagentConversationId",
-                    "toolCallId",
-                    "toolId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ClientPluginCallRequestedEvent`.
@@ -3325,51 +2130,6 @@ extension Components {
                 case sessionId
                 case streamId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.clientPluginCall = try container.decodeIfPresent(
-                    Components.Schemas.ClientPluginCall.self,
-                    forKey: .clientPluginCall
-                )
-                self.clientPluginCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .clientPluginCallId
-                )
-                self.clientPluginInstanceId = try container.decode(
-                    Swift.String.self,
-                    forKey: .clientPluginInstanceId
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.ClientPluginCallRequestedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "clientPluginCall",
-                    "clientPluginCallId",
-                    "clientPluginInstanceId",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ClientPluginCallResolvedEvent`.
@@ -3441,51 +2201,6 @@ extension Components {
                 case sessionId
                 case streamId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.clientPluginCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .clientPluginCallId
-                )
-                self.clientPluginCallResolution = try container.decode(
-                    Components.Schemas.ClientPluginCallResolvedEvent.ClientPluginCallResolutionPayload.self,
-                    forKey: .clientPluginCallResolution
-                )
-                self.clientPluginInstanceId = try container.decode(
-                    Swift.String.self,
-                    forKey: .clientPluginInstanceId
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.ClientPluginCallResolvedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "clientPluginCallId",
-                    "clientPluginCallResolution",
-                    "clientPluginInstanceId",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ClientPluginContent`.
@@ -3700,31 +2415,6 @@ extension Components {
                 case eventStreamId
                 case operationId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.checkpointId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .checkpointId
-                )
-                self.compacted = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .compacted
-                )
-                self.eventStreamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .eventStreamId
-                )
-                self.operationId = try container.decode(
-                    Swift.String.self,
-                    forKey: .operationId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "checkpointId",
-                    "compacted",
-                    "eventStreamId",
-                    "operationId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/CompactionCompletedEvent`.
         public struct CompactionCompletedEvent: Codable, Hashable, Sendable {
@@ -3793,46 +2483,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.compactionFailureReason = try container.decodeIfPresent(
-                    Components.Schemas.CompactionCompletedEvent.CompactionFailureReasonPayload.self,
-                    forKey: .compactionFailureReason
-                )
-                self.compactionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .compactionId
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.CompactionCompletedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "compactionFailureReason",
-                    "compactionId",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/CompactionFailedErrorDetails`.
         public struct CompactionFailedErrorDetails: Codable, Hashable, Sendable {
@@ -3858,16 +2508,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case reason
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.reason = try container.decode(
-                    Components.Schemas.CompactionFailedErrorDetails.ReasonPayload.self,
-                    forKey: .reason
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "reason"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/CompactionStartedEvent`.
@@ -3919,41 +2559,6 @@ extension Components {
                 case sessionId
                 case streamId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.compactionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .compactionId
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.CompactionStartedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "compactionId",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/CompleteClientPluginCallInput`.
@@ -4094,36 +2699,6 @@ extension Components {
                 case session
                 case warnings
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.checkpointId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .checkpointId
-                )
-                self.compacted = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .compacted
-                )
-                self.eventStreamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .eventStreamId
-                )
-                self.session = try container.decode(
-                    Components.Schemas.SessionInfo.self,
-                    forKey: .session
-                )
-                self.warnings = try container.decodeIfPresent(
-                    [Swift.String].self,
-                    forKey: .warnings
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "checkpointId",
-                    "compacted",
-                    "eventStreamId",
-                    "session",
-                    "warnings"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ConfigureSubagentInput`.
         public struct ConfigureSubagentInput: Codable, Hashable, Sendable {
@@ -4208,31 +2783,6 @@ extension Components {
                 case conversation
                 case warnings
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.checkpointId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .checkpointId
-                )
-                self.compacted = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .compacted
-                )
-                self.conversation = try container.decode(
-                    Components.Schemas.SubagentConversation.self,
-                    forKey: .conversation
-                )
-                self.warnings = try container.decodeIfPresent(
-                    [Swift.String].self,
-                    forKey: .warnings
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "checkpointId",
-                    "compacted",
-                    "conversation",
-                    "warnings"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ConflictError`.
         public struct ConflictError: Codable, Hashable, Sendable {
@@ -4259,21 +2809,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ConflictError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ContextChangedEvent`.
@@ -4331,46 +2866,6 @@ extension Components {
                 case sessionId
                 case streamId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.contextTokens = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .contextTokens
-                )
-                self.contextWindow = try container.decode(
-                    Swift.Int.self,
-                    forKey: .contextWindow
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.ContextChangedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "contextTokens",
-                    "contextWindow",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ContextContent`.
@@ -4572,46 +3067,6 @@ extension Components {
                 case lastUsedAt
                 case name
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.createdAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .createdAt
-                )
-                self.current = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .current
-                )
-                self.expiresAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .expiresAt
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.lastAddress = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .lastAddress
-                )
-                self.lastUsedAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .lastUsedAt
-                )
-                self.name = try container.decode(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "createdAt",
-                    "current",
-                    "expiresAt",
-                    "id",
-                    "lastAddress",
-                    "lastUsedAt",
-                    "name"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DeviceList`.
         public struct DeviceList: Codable, Hashable, Sendable {
@@ -4626,16 +3081,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case devices
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.devices = try container.decode(
-                    [Components.Schemas.DeviceInfo].self,
-                    forKey: .devices
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "devices"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DeviceLoginInstructions`.
@@ -4665,26 +3110,6 @@ extension Components {
                 case expiresAt
                 case userCode
                 case verificationUri
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.expiresAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .expiresAt
-                )
-                self.userCode = try container.decode(
-                    Swift.String.self,
-                    forKey: .userCode
-                )
-                self.verificationUri = try container.decode(
-                    Swift.String.self,
-                    forKey: .verificationUri
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "expiresAt",
-                    "userCode",
-                    "verificationUri"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffCapacityExceededError`.
@@ -4719,26 +3144,6 @@ extension Components {
                 case details
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffCapacityExceededError.CodePayload.self,
-                    forKey: .code
-                )
-                self.details = try container.decode(
-                    Components.Schemas.DiffCapacityDetails.self,
-                    forKey: .details
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "details",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffComputation`.
         public struct DiffComputation: Codable, Hashable, Sendable {
@@ -4761,21 +3166,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case reason
                 case state
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.reason = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .reason
-                )
-                self.state = try container.decode(
-                    Swift.String.self,
-                    forKey: .state
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "reason",
-                    "state"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffCredentialExpiredError`.
@@ -4804,21 +3194,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffEndpoint`.
         public struct DiffEndpoint: Codable, Hashable, Sendable {
@@ -4841,21 +3216,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case kind
                 case oid
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.oid = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .oid
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "oid"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffFileSummary`.
@@ -4922,56 +3282,6 @@ extension Components {
                 case path
                 case reason
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.additions = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .additions
-                )
-                self.change = try container.decode(
-                    Swift.String.self,
-                    forKey: .change
-                )
-                self.contentState = try container.decode(
-                    Swift.String.self,
-                    forKey: .contentState
-                )
-                self.deletions = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .deletions
-                )
-                self.fileRevision = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .fileRevision
-                )
-                self.new = try container.decode(
-                    Components.Schemas.DiffSide.self,
-                    forKey: .new
-                )
-                self.old = try container.decode(
-                    Components.Schemas.DiffSide.self,
-                    forKey: .old
-                )
-                self.path = try container.decode(
-                    Swift.String.self,
-                    forKey: .path
-                )
-                self.reason = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .reason
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "additions",
-                    "change",
-                    "contentState",
-                    "deletions",
-                    "fileRevision",
-                    "new",
-                    "old",
-                    "path",
-                    "reason"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffHead`.
         public struct DiffHead: Codable, Hashable, Sendable {
@@ -4994,21 +3304,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case oid
                 case state
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.oid = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .oid
-                )
-                self.state = try container.decode(
-                    Swift.String.self,
-                    forKey: .state
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "oid",
-                    "state"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffHunk`.
@@ -5063,46 +3358,6 @@ extension Components {
                 case oldCount
                 case oldStart
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.continuedAfter = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .continuedAfter
-                )
-                self.continuedBefore = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .continuedBefore
-                )
-                self.lines = try container.decode(
-                    [Components.Schemas.DiffLine].self,
-                    forKey: .lines
-                )
-                self.newCount = try container.decode(
-                    Swift.Int.self,
-                    forKey: .newCount
-                )
-                self.newStart = try container.decode(
-                    Swift.Int.self,
-                    forKey: .newStart
-                )
-                self.oldCount = try container.decode(
-                    Swift.Int.self,
-                    forKey: .oldCount
-                )
-                self.oldStart = try container.decode(
-                    Swift.Int.self,
-                    forKey: .oldStart
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "continuedAfter",
-                    "continuedBefore",
-                    "lines",
-                    "newCount",
-                    "newStart",
-                    "oldCount",
-                    "oldStart"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffInvalidPathError`.
         public struct DiffInvalidPathError: Codable, Hashable, Sendable {
@@ -5129,21 +3384,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffInvalidPathError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffLimitExceededError`.
@@ -5177,26 +3417,6 @@ extension Components {
                 case code
                 case details
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffLimitExceededError.CodePayload.self,
-                    forKey: .code
-                )
-                self.details = try container.decode(
-                    Components.Schemas.DiffLimitDetails.self,
-                    forKey: .details
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "details",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffLine`.
@@ -5239,36 +3459,6 @@ extension Components {
                 case newLine
                 case oldLine
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.content = try container.decode(
-                    Swift.String.self,
-                    forKey: .content
-                )
-                self.hasTerminatingLF = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .hasTerminatingLF
-                )
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.newLine = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .newLine
-                )
-                self.oldLine = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .oldLine
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "content",
-                    "hasTerminatingLF",
-                    "kind",
-                    "newLine",
-                    "oldLine"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffNotRepositoryError`.
         public struct DiffNotRepositoryError: Codable, Hashable, Sendable {
@@ -5295,21 +3485,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffNotRepositoryError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffObservation`.
@@ -5370,51 +3545,6 @@ extension Components {
                 case target
                 case truncation
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.complete = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .complete
-                )
-                self.head = try container.decode(
-                    Components.Schemas.DiffHead.self,
-                    forKey: .head
-                )
-                self.indexSummary = try container.decode(
-                    Swift.String.self,
-                    forKey: .indexSummary
-                )
-                self.omissions = try container.decode(
-                    [Components.Schemas.DiffOmission].self,
-                    forKey: .omissions
-                )
-                self.revision = try container.decode(
-                    Swift.String.self,
-                    forKey: .revision
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.target = try container.decode(
-                    Components.Schemas.DiffTarget.self,
-                    forKey: .target
-                )
-                self.truncation = try container.decodeIfPresent(
-                    Components.Schemas.DiffTruncation.self,
-                    forKey: .truncation
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "complete",
-                    "head",
-                    "indexSummary",
-                    "omissions",
-                    "revision",
-                    "sessionId",
-                    "target",
-                    "truncation"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffOmission`.
         public struct DiffOmission: Codable, Hashable, Sendable {
@@ -5437,21 +3567,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case count
                 case reason
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.count = try container.decode(
-                    Swift.Int.self,
-                    forKey: .count
-                )
-                self.reason = try container.decode(
-                    Swift.String.self,
-                    forKey: .reason
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "count",
-                    "reason"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffPermissionDeniedError`.
@@ -5480,21 +3595,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffPermissionDeniedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffRateLimitedError`.
         public struct DiffRateLimitedError: Codable, Hashable, Sendable {
@@ -5521,21 +3621,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffRepositoryUnavailableError`.
@@ -5564,21 +3649,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffRepositoryUnavailableError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffSide`.
         public struct DiffSide: Codable, Hashable, Sendable {
@@ -5601,21 +3671,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case kind
                 case mode
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.mode = try container.decode(
-                    Swift.Int.self,
-                    forKey: .mode
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "mode"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffStaleCursorError`.
@@ -5644,21 +3699,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffStaleCursorError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffStaleFileError`.
         public struct DiffStaleFileError: Codable, Hashable, Sendable {
@@ -5685,21 +3725,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffStaleFileError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffStaleTargetError`.
@@ -5728,21 +3753,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffStaleTargetError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffStaleWorkspaceError`.
         public struct DiffStaleWorkspaceError: Codable, Hashable, Sendable {
@@ -5769,21 +3779,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffStaleWorkspaceError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffTarget`.
@@ -5832,41 +3827,6 @@ extension Components {
                 case repositoryPath
                 case workspaceId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.base = try container.decodeIfPresent(
-                    Components.Schemas.DiffEndpoint.self,
-                    forKey: .base
-                )
-                self.head = try container.decodeIfPresent(
-                    Components.Schemas.DiffEndpoint.self,
-                    forKey: .head
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.repositoryPath = try container.decode(
-                    Swift.String.self,
-                    forKey: .repositoryPath
-                )
-                self.workspaceId = try container.decode(
-                    Swift.String.self,
-                    forKey: .workspaceId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "base",
-                    "head",
-                    "id",
-                    "kind",
-                    "repositoryPath",
-                    "workspaceId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffTargetCatalog`.
         public struct DiffTargetCatalog: Codable, Hashable, Sendable {
@@ -5902,31 +3862,6 @@ extension Components {
                 case targets
                 case workspaceId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.diagnostics = try container.decode(
-                    [Components.Schemas.DiffTargetDiagnostic].self,
-                    forKey: .diagnostics
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.targets = try container.decode(
-                    [Components.Schemas.DiffTargetEntry].self,
-                    forKey: .targets
-                )
-                self.workspaceId = try container.decode(
-                    Swift.String.self,
-                    forKey: .workspaceId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "diagnostics",
-                    "sessionId",
-                    "targets",
-                    "workspaceId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffTargetDiagnostic`.
         public struct DiffTargetDiagnostic: Codable, Hashable, Sendable {
@@ -5949,21 +3884,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case count
                 case reason
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.count = try container.decode(
-                    Swift.Int.self,
-                    forKey: .count
-                )
-                self.reason = try container.decode(
-                    Swift.String.self,
-                    forKey: .reason
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "count",
-                    "reason"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffTargetEntry`.
@@ -6018,46 +3938,6 @@ extension Components {
                 case reference
                 case targetId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.annotationCount = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .annotationCount
-                )
-                self.base = try container.decode(
-                    Components.Schemas.DiffEndpoint.self,
-                    forKey: .base
-                )
-                self.head = try container.decode(
-                    Components.Schemas.DiffEndpoint.self,
-                    forKey: .head
-                )
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.metadata = try container.decode(
-                    Components.Schemas.DiffTargetMetadata.self,
-                    forKey: .metadata
-                )
-                self.reference = try container.decode(
-                    Swift.String.self,
-                    forKey: .reference
-                )
-                self.targetId = try container.decode(
-                    Swift.String.self,
-                    forKey: .targetId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "annotationCount",
-                    "base",
-                    "head",
-                    "kind",
-                    "metadata",
-                    "reference",
-                    "targetId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffTargetMetadata`.
         public struct DiffTargetMetadata: Codable, Hashable, Sendable {
@@ -6105,41 +3985,6 @@ extension Components {
                 case refName
                 case subject
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.abbreviatedOid = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .abbreviatedOid
-                )
-                self.baseRefName = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .baseRefName
-                )
-                self.committedAt = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .committedAt
-                )
-                self.label = try container.decode(
-                    Swift.String.self,
-                    forKey: .label
-                )
-                self.refName = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .refName
-                )
-                self.subject = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .subject
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "abbreviatedOid",
-                    "baseRefName",
-                    "committedAt",
-                    "label",
-                    "refName",
-                    "subject"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DiffTruncation`.
         public struct DiffTruncation: Codable, Hashable, Sendable {
@@ -6162,21 +4007,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case count
                 case reason
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.count = try container.decode(
-                    Swift.Int.self,
-                    forKey: .count
-                )
-                self.reason = try container.decode(
-                    Swift.String.self,
-                    forKey: .reason
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "count",
-                    "reason"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DiffUnsupportedRepositoryError`.
@@ -6210,26 +4040,6 @@ extension Components {
                 case code
                 case details
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.DiffUnsupportedRepositoryError.CodePayload.self,
-                    forKey: .code
-                )
-                self.details = try container.decode(
-                    Components.Schemas.DiffUnsupportedRepositoryDetails.self,
-                    forKey: .details
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "details",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/DirectoryPage`.
@@ -6296,56 +4106,6 @@ extension Components {
                 case truncationReason
                 case workspace
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.entries = try container.decode(
-                    [Components.Schemas.WorkspaceDirectoryEntry].self,
-                    forKey: .entries
-                )
-                self.nextCursor = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .nextCursor
-                )
-                self.omissions = try container.decode(
-                    [Components.Schemas.WorkspaceOmission].self,
-                    forKey: .omissions
-                )
-                self.path = try container.decode(
-                    Swift.String.self,
-                    forKey: .path
-                )
-                self.revision = try container.decode(
-                    Swift.String.self,
-                    forKey: .revision
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.truncated = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .truncated
-                )
-                self.truncationReason = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .truncationReason
-                )
-                self.workspace = try container.decode(
-                    Components.Schemas.WorkspaceRef.self,
-                    forKey: .workspace
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "entries",
-                    "nextCursor",
-                    "omissions",
-                    "path",
-                    "revision",
-                    "sessionId",
-                    "truncated",
-                    "truncationReason",
-                    "workspace"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/DownloadedFile`.
         public typealias DownloadedFile = Swift.String
@@ -6375,21 +4135,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.EventsCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/EventsRateLimitedError`.
         public struct EventsRateLimitedError: Codable, Hashable, Sendable {
@@ -6416,21 +4161,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.EventsRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/FileContent`.
@@ -6471,31 +4201,6 @@ extension Components {
                 case kind
                 case mediaType
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.attachmentId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .attachmentId
-                )
-                self.filename = try container.decode(
-                    Swift.String.self,
-                    forKey: .filename
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.FileContent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.mediaType = try container.decode(
-                    Swift.String.self,
-                    forKey: .mediaType
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "attachmentId",
-                    "filename",
-                    "kind",
-                    "mediaType"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/FileDiffHighlight`.
         public struct FileDiffHighlight: Codable, Hashable, Sendable {
@@ -6518,21 +4223,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case new
                 case old
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.new = try container.decodeIfPresent(
-                    Components.Schemas.Highlight.self,
-                    forKey: .new
-                )
-                self.old = try container.decodeIfPresent(
-                    Components.Schemas.Highlight.self,
-                    forKey: .old
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "new",
-                    "old"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/FileDiffPage`.
@@ -6581,41 +4271,6 @@ extension Components {
                 case nextCursor
                 case observation
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.computation = try container.decode(
-                    Components.Schemas.DiffComputation.self,
-                    forKey: .computation
-                )
-                self.file = try container.decode(
-                    Components.Schemas.DiffFileSummary.self,
-                    forKey: .file
-                )
-                self.highlight = try container.decodeIfPresent(
-                    Components.Schemas.FileDiffHighlight.self,
-                    forKey: .highlight
-                )
-                self.hunks = try container.decode(
-                    [Components.Schemas.DiffHunk].self,
-                    forKey: .hunks
-                )
-                self.nextCursor = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .nextCursor
-                )
-                self.observation = try container.decode(
-                    Components.Schemas.DiffObservation.self,
-                    forKey: .observation
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "computation",
-                    "file",
-                    "highlight",
-                    "hunks",
-                    "nextCursor",
-                    "observation"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/FileIndexEntry`.
         public struct FileIndexEntry: Codable, Hashable, Sendable {
@@ -6638,21 +4293,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case isDir
                 case path
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.isDir = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .isDir
-                )
-                self.path = try container.decode(
-                    Swift.String.self,
-                    forKey: .path
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "isDir",
-                    "path"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/FirstTurnError`.
@@ -6685,21 +4325,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.FirstTurnError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/FollowUpAdmissionFailure`.
         public struct FollowUpAdmissionFailure: Codable, Hashable, Sendable {
@@ -6714,16 +4339,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/FollowUpQueue`.
@@ -6759,31 +4374,6 @@ extension Components {
                 case annotationIds
                 case count
                 case previews
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.admissionFailure = try container.decodeIfPresent(
-                    Components.Schemas.FollowUpAdmissionFailure.self,
-                    forKey: .admissionFailure
-                )
-                self.annotationIds = try container.decodeIfPresent(
-                    [Swift.Int].self,
-                    forKey: .annotationIds
-                )
-                self.count = try container.decode(
-                    Swift.Int.self,
-                    forKey: .count
-                )
-                self.previews = try container.decodeIfPresent(
-                    [Swift.String].self,
-                    forKey: .previews
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "admissionFailure",
-                    "annotationIds",
-                    "count",
-                    "previews"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/FollowUpsChangedEvent`.
@@ -6836,41 +4426,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.followUps = try container.decode(
-                    Components.Schemas.FollowUpQueue.self,
-                    forKey: .followUps
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.FollowUpsChangedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "followUps",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ForbiddenError`.
         public struct ForbiddenError: Codable, Hashable, Sendable {
@@ -6897,21 +4452,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ForbiddenError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ForkSessionInput`.
@@ -6974,21 +4514,6 @@ extension Components {
                 case firstTurnError
                 case session
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.firstTurnError = try container.decodeIfPresent(
-                    Components.Schemas.FirstTurnError.self,
-                    forKey: .firstTurnError
-                )
-                self.session = try container.decode(
-                    Components.Schemas.SessionInfo.self,
-                    forKey: .session
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "firstTurnError",
-                    "session"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/GitHubPullRequest`.
         public struct GitHubPullRequest: Codable, Hashable, Sendable {
@@ -7011,21 +4536,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case number
                 case url
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.number = try container.decode(
-                    Swift.Int.self,
-                    forKey: .number
-                )
-                self.url = try container.decode(
-                    Swift.String.self,
-                    forKey: .url
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "number",
-                    "url"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/Health`.
@@ -7104,66 +4614,6 @@ extension Components {
                 case providers
                 case serverId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.activity = try container.decodeIfPresent(
-                    Components.Schemas.ServerActivity.self,
-                    forKey: .activity
-                )
-                self.databaseReady = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .databaseReady
-                )
-                self.environmentWarning = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .environmentWarning
-                )
-                self.home = try container.decode(
-                    Swift.String.self,
-                    forKey: .home
-                )
-                self.instanceId = try container.decode(
-                    Swift.String.self,
-                    forKey: .instanceId
-                )
-                self.kitVersion = try container.decode(
-                    Swift.String.self,
-                    forKey: .kitVersion
-                )
-                self.machineId = try container.decode(
-                    Swift.String.self,
-                    forKey: .machineId
-                )
-                self.pid = try container.decode(
-                    Swift.Int.self,
-                    forKey: .pid
-                )
-                self.protocolVersion = try container.decode(
-                    Swift.Int.self,
-                    forKey: .protocolVersion
-                )
-                self.providers = try container.decode(
-                    [Swift.String].self,
-                    forKey: .providers
-                )
-                self.serverId = try container.decode(
-                    Swift.String.self,
-                    forKey: .serverId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "activity",
-                    "databaseReady",
-                    "environmentWarning",
-                    "home",
-                    "instanceId",
-                    "kitVersion",
-                    "machineId",
-                    "pid",
-                    "protocolVersion",
-                    "providers",
-                    "serverId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/Highlight`.
         public struct Highlight: Codable, Hashable, Sendable {
@@ -7192,26 +4642,6 @@ extension Components {
                 case language
                 case lines
                 case roles
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.language = try container.decode(
-                    Swift.String.self,
-                    forKey: .language
-                )
-                self.lines = try container.decode(
-                    [[Swift.Int]].self,
-                    forKey: .lines
-                )
-                self.roles = try container.decode(
-                    [Swift.String].self,
-                    forKey: .roles
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "language",
-                    "lines",
-                    "roles"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/HostFileAnnotationAnchor`.
@@ -7247,31 +4677,6 @@ extension Components {
                 case fileRevision
                 case path
                 case startLine
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.endLine = try container.decode(
-                    Swift.Int.self,
-                    forKey: .endLine
-                )
-                self.fileRevision = try container.decode(
-                    Swift.String.self,
-                    forKey: .fileRevision
-                )
-                self.path = try container.decode(
-                    Swift.String.self,
-                    forKey: .path
-                )
-                self.startLine = try container.decode(
-                    Swift.Int.self,
-                    forKey: .startLine
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "endLine",
-                    "fileRevision",
-                    "path",
-                    "startLine"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ImageContent`.
@@ -7312,31 +4717,6 @@ extension Components {
                 case kind
                 case mediaType
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.attachmentId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .attachmentId
-                )
-                self.filename = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .filename
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.ImageContent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.mediaType = try container.decode(
-                    Swift.String.self,
-                    forKey: .mediaType
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "attachmentId",
-                    "filename",
-                    "kind",
-                    "mediaType"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/InstanceMismatchError`.
         public struct InstanceMismatchError: Codable, Hashable, Sendable {
@@ -7363,21 +4743,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.InstanceMismatchError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/InteractionAnswer`.
@@ -7468,26 +4833,6 @@ extension Components {
                 case id
                 case label
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.detail = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .detail
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.label = try container.decode(
-                    Swift.String.self,
-                    forKey: .label
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "detail",
-                    "id",
-                    "label"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/InteractionQuestion`.
         public struct InteractionQuestion: Codable, Hashable, Sendable {
@@ -7534,41 +4879,6 @@ extension Components {
                 case options
                 case prompt
                 case required
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.detail = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .detail
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.options = try container.decodeIfPresent(
-                    [Components.Schemas.InteractionOption].self,
-                    forKey: .options
-                )
-                self.prompt = try container.decode(
-                    Swift.String.self,
-                    forKey: .prompt
-                )
-                self.required = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .required
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "detail",
-                    "id",
-                    "kind",
-                    "options",
-                    "prompt",
-                    "required"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/InteractionRequest`.
@@ -7695,106 +5005,6 @@ extension Components {
                 case turnId
                 case url
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.cancelLabel = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .cancelLabel
-                )
-                self.confirmLabel = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .confirmLabel
-                )
-                self.createdAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .createdAt
-                )
-                self.defaultValue = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .defaultValue
-                )
-                self.detail = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .detail
-                )
-                self.filterable = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .filterable
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.initialValue = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .initialValue
-                )
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.options = try container.decodeIfPresent(
-                    [Components.Schemas.InteractionOption].self,
-                    forKey: .options
-                )
-                self.placeholder = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .placeholder
-                )
-                self.plugin = try container.decodeIfPresent(
-                    Components.Schemas.PluginInteractionOwner.self,
-                    forKey: .plugin
-                )
-                self.questions = try container.decodeIfPresent(
-                    [Components.Schemas.InteractionQuestion].self,
-                    forKey: .questions
-                )
-                self.redirectUri = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .redirectUri
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.title = try container.decode(
-                    Swift.String.self,
-                    forKey: .title
-                )
-                self.toolCallId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                self.url = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .url
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "cancelLabel",
-                    "confirmLabel",
-                    "createdAt",
-                    "defaultValue",
-                    "detail",
-                    "filterable",
-                    "id",
-                    "initialValue",
-                    "kind",
-                    "options",
-                    "placeholder",
-                    "plugin",
-                    "questions",
-                    "redirectUri",
-                    "sessionId",
-                    "title",
-                    "toolCallId",
-                    "turnId",
-                    "url"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/InteractionRequestedEvent`.
         public struct InteractionRequestedEvent: Codable, Hashable, Sendable {
@@ -7845,41 +5055,6 @@ extension Components {
                 case sessionId
                 case streamId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.interaction = try container.decode(
-                    Components.Schemas.InteractionRequest.self,
-                    forKey: .interaction
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.InteractionRequestedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "interaction",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/InteractionResolvedEvent`.
@@ -7937,46 +5112,6 @@ extension Components {
                 case sessionId
                 case streamId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.interactionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .interactionId
-                )
-                self.interactionResolution = try container.decode(
-                    Swift.String.self,
-                    forKey: .interactionResolution
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.InteractionResolvedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "interactionId",
-                    "interactionResolution",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/InteractionResponse`.
@@ -8093,16 +5228,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case settled
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.settled = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .settled
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "settled"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/InternalError`.
         public struct InternalError: Codable, Hashable, Sendable {
@@ -8129,21 +5254,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.InternalError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/InvalidHostError`.
@@ -8172,21 +5282,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.InvalidHostError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/InvalidRequestError`.
         public struct InvalidRequestError: Codable, Hashable, Sendable {
@@ -8214,21 +5309,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.InvalidRequestError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/LimitExceededError`.
         public struct LimitExceededError: Codable, Hashable, Sendable {
@@ -8255,21 +5335,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.LimitExceededError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ListDiffTargetsInput`.
@@ -8446,56 +5511,6 @@ extension Components {
                 case toolCount
                 case transport
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.configPath = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .configPath
-                )
-                self.description = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .description
-                )
-                self.lastError = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .lastError
-                )
-                self.name = try container.decode(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                self.oauthSaved = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .oauthSaved
-                )
-                self.source = try container.decode(
-                    Swift.String.self,
-                    forKey: .source
-                )
-                self.state = try container.decode(
-                    Swift.String.self,
-                    forKey: .state
-                )
-                self.toolCount = try container.decode(
-                    Swift.Int.self,
-                    forKey: .toolCount
-                )
-                self.transport = try container.decode(
-                    Swift.String.self,
-                    forKey: .transport
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "configPath",
-                    "description",
-                    "lastError",
-                    "name",
-                    "oauthSaved",
-                    "source",
-                    "state",
-                    "toolCount",
-                    "transport"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/MessagePage`.
         public struct MessagePage: Codable, Hashable, Sendable {
@@ -8530,31 +5545,6 @@ extension Components {
                 case messages = "Messages"
                 case sessionID = "SessionID"
                 case nextCursor
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.hasMore = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .hasMore
-                )
-                self.messages = try container.decode(
-                    [Components.Schemas.TranscriptMessage].self,
-                    forKey: .messages
-                )
-                self.sessionID = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionID
-                )
-                self.nextCursor = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .nextCursor
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "HasMore",
-                    "Messages",
-                    "SessionID",
-                    "nextCursor"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ModelCapability`.
@@ -8627,61 +5617,6 @@ extension Components {
                 case provider
                 case thinkingLevels
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.api = try container.decode(
-                    Swift.String.self,
-                    forKey: .api
-                )
-                self.available = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .available
-                )
-                self.contextWindow = try container.decode(
-                    Swift.Int.self,
-                    forKey: .contextWindow
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.inputs = try container.decode(
-                    [Swift.String].self,
-                    forKey: .inputs
-                )
-                self.maxInputTokens = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .maxInputTokens
-                )
-                self.maxOutputTokens = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .maxOutputTokens
-                )
-                self.name = try container.decode(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                self.provider = try container.decode(
-                    Swift.String.self,
-                    forKey: .provider
-                )
-                self.thinkingLevels = try container.decode(
-                    [Swift.String].self,
-                    forKey: .thinkingLevels
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "api",
-                    "available",
-                    "contextWindow",
-                    "id",
-                    "inputs",
-                    "maxInputTokens",
-                    "maxOutputTokens",
-                    "name",
-                    "provider",
-                    "thinkingLevels"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ModelCatalog`.
         public struct ModelCatalog: Codable, Hashable, Sendable {
@@ -8696,16 +5631,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case models
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.models = try container.decode(
-                    [Components.Schemas.ModelCapability].self,
-                    forKey: .models
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "models"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ModelOverride`.
@@ -8729,21 +5654,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case contextWindow
                 case model
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.contextWindow = try container.decode(
-                    Swift.Int.self,
-                    forKey: .contextWindow
-                )
-                self.model = try container.decode(
-                    Swift.String.self,
-                    forKey: .model
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "contextWindow",
-                    "model"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/NotFoundError`.
@@ -8771,21 +5681,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.NotFoundError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ObserveDiffInput`.
@@ -8947,26 +5842,6 @@ extension Components {
                 case expiresAt
                 case urls
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Swift.String.self,
-                    forKey: .code
-                )
-                self.expiresAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .expiresAt
-                )
-                self.urls = try container.decodeIfPresent(
-                    [Swift.String].self,
-                    forKey: .urls
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "expiresAt",
-                    "urls"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PinnedDiffTarget`.
         public struct PinnedDiffTarget: Codable, Hashable, Sendable {
@@ -9001,31 +5876,6 @@ extension Components {
                 case head
                 case kind
                 case workspaceId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.base = try container.decode(
-                    Components.Schemas.DiffEndpoint.self,
-                    forKey: .base
-                )
-                self.head = try container.decode(
-                    Components.Schemas.DiffEndpoint.self,
-                    forKey: .head
-                )
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.workspaceId = try container.decode(
-                    Swift.String.self,
-                    forKey: .workspaceId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "base",
-                    "head",
-                    "kind",
-                    "workspaceId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PluginCommand`.
@@ -9080,46 +5930,6 @@ extension Components {
                 case localId
                 case pluginId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.argName = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .argName
-                )
-                self.category = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .category
-                )
-                self.description = try container.decode(
-                    Swift.String.self,
-                    forKey: .description
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.instance = try container.decode(
-                    Swift.String.self,
-                    forKey: .instance
-                )
-                self.localId = try container.decode(
-                    Swift.String.self,
-                    forKey: .localId
-                )
-                self.pluginId = try container.decode(
-                    Swift.String.self,
-                    forKey: .pluginId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "argName",
-                    "category",
-                    "description",
-                    "id",
-                    "instance",
-                    "localId",
-                    "pluginId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PluginCommandFailedError`.
         public struct PluginCommandFailedError: Codable, Hashable, Sendable {
@@ -9146,21 +5956,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.PluginCommandFailedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PluginCommandInput`.
@@ -9238,21 +6033,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.PluginCommandUnavailableError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PluginCredentialExpiredError`.
         public struct PluginCredentialExpiredError: Codable, Hashable, Sendable {
@@ -9280,21 +6060,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.PluginCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PluginFooter`.
         public struct PluginFooter: Codable, Hashable, Sendable {
@@ -9317,21 +6082,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case items
                 case locationHidden
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.items = try container.decode(
-                    [Components.Schemas.PluginFooterItem].self,
-                    forKey: .items
-                )
-                self.locationHidden = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .locationHidden
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "items",
-                    "locationHidden"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PluginFooterItem`.
@@ -9368,31 +6118,6 @@ extension Components {
                 case instance
                 case pluginId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.content = try container.decode(
-                    [Components.Schemas.PluginFooterSegment].self,
-                    forKey: .content
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.instance = try container.decode(
-                    Swift.String.self,
-                    forKey: .instance
-                )
-                self.pluginId = try container.decode(
-                    Swift.String.self,
-                    forKey: .pluginId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "content",
-                    "id",
-                    "instance",
-                    "pluginId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PluginFooterSegment`.
         public struct PluginFooterSegment: Codable, Hashable, Sendable {
@@ -9415,21 +6140,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case style
                 case text
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.style = try container.decode(
-                    Components.Schemas.PluginFooterStyle.self,
-                    forKey: .style
-                )
-                self.text = try container.decode(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "style",
-                    "text"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PluginFooterStyle`.
@@ -9484,46 +6194,6 @@ extension Components {
                 case strikethrough
                 case underline
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.bg = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .bg
-                )
-                self.bold = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .bold
-                )
-                self.dim = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .dim
-                )
-                self.fg = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .fg
-                )
-                self.italic = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .italic
-                )
-                self.strikethrough = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .strikethrough
-                )
-                self.underline = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .underline
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "bg",
-                    "bold",
-                    "dim",
-                    "fg",
-                    "italic",
-                    "strikethrough",
-                    "underline"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PluginInteractionOwner`.
         public struct PluginInteractionOwner: Codable, Hashable, Sendable {
@@ -9546,21 +6216,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case instance
                 case pluginId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.instance = try container.decode(
-                    Swift.String.self,
-                    forKey: .instance
-                )
-                self.pluginId = try container.decode(
-                    Swift.String.self,
-                    forKey: .pluginId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "instance",
-                    "pluginId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PluginMessageAddedEvent`.
@@ -9619,46 +6274,6 @@ extension Components {
                 case text
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.PluginMessageAddedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.pluginId = try container.decode(
-                    Swift.String.self,
-                    forKey: .pluginId
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.text = try container.decode(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "pluginId",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "text",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PluginRateLimitedError`.
         public struct PluginRateLimitedError: Codable, Hashable, Sendable {
@@ -9685,21 +6300,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.PluginRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PluginToast`.
@@ -9754,41 +6354,6 @@ extension Components {
                 case title
                 case variant
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.instance = try container.decode(
-                    Swift.String.self,
-                    forKey: .instance
-                )
-                self.persistent = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .persistent
-                )
-                self.pluginId = try container.decode(
-                    Swift.String.self,
-                    forKey: .pluginId
-                )
-                self.subtitle = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .subtitle
-                )
-                self.title = try container.decode(
-                    Swift.String.self,
-                    forKey: .title
-                )
-                self.variant = try container.decode(
-                    Components.Schemas.PluginToast.VariantPayload.self,
-                    forKey: .variant
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "instance",
-                    "persistent",
-                    "pluginId",
-                    "subtitle",
-                    "title",
-                    "variant"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PromoteFollowUpsResult`.
         public struct PromoteFollowUpsResult: Codable, Hashable, Sendable {
@@ -9811,21 +6376,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case promoted
                 case queue
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.promoted = try container.decode(
-                    Swift.Int.self,
-                    forKey: .promoted
-                )
-                self.queue = try container.decode(
-                    Components.Schemas.FollowUpQueue.self,
-                    forKey: .queue
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "promoted",
-                    "queue"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PromptCommand`.
@@ -9867,36 +6417,6 @@ extension Components {
                 case location
                 case name
                 case source
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.argumentHint = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .argumentHint
-                )
-                self.description = try container.decode(
-                    Swift.String.self,
-                    forKey: .description
-                )
-                self.location = try container.decode(
-                    Swift.String.self,
-                    forKey: .location
-                )
-                self.name = try container.decode(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                self.source = try container.decode(
-                    Swift.String.self,
-                    forKey: .source
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "argumentHint",
-                    "description",
-                    "location",
-                    "name",
-                    "source"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PromptCommandContent`.
@@ -9942,36 +6462,6 @@ extension Components {
                 case name
                 case source
                 case text
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.arguments = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .arguments
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.PromptCommandContent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.name = try container.decode(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                self.source = try container.decode(
-                    Swift.String.self,
-                    forKey: .source
-                )
-                self.text = try container.decode(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "arguments",
-                    "kind",
-                    "name",
-                    "source",
-                    "text"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PromptCommandInput`.
@@ -10046,31 +6536,6 @@ extension Components {
                 case severity
                 case source
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Swift.String.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                self.severity = try container.decode(
-                    Swift.String.self,
-                    forKey: .severity
-                )
-                self.source = try container.decode(
-                    Components.Schemas.PromptSource.self,
-                    forKey: .source
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message",
-                    "severity",
-                    "source"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PromptInput`.
         public struct PromptInput: Codable, Hashable, Sendable {
@@ -10099,26 +6564,6 @@ extension Components {
                 case annotationIds
                 case attachmentIds
                 case text
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.annotationIds = try container.decodeIfPresent(
-                    [Swift.Int].self,
-                    forKey: .annotationIds
-                )
-                self.attachmentIds = try container.decodeIfPresent(
-                    [Swift.String].self,
-                    forKey: .attachmentIds
-                )
-                self.text = try container.decode(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "annotationIds",
-                    "attachmentIds",
-                    "text"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PromptOutcome`.
@@ -10190,51 +6635,6 @@ extension Components {
                 case text
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.compactionFailureReason = try container.decodeIfPresent(
-                    Components.Schemas.PromptOutcome.CompactionFailureReasonPayload.self,
-                    forKey: .compactionFailureReason
-                )
-                self.errorKind = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .errorKind
-                )
-                self.errorMessage = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .errorMessage
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.status = try container.decode(
-                    Swift.String.self,
-                    forKey: .status
-                )
-                self.stopReason = try container.decode(
-                    Swift.String.self,
-                    forKey: .stopReason
-                )
-                self.text = try container.decode(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                self.turnId = try container.decode(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "compactionFailureReason",
-                    "errorKind",
-                    "errorMessage",
-                    "sessionId",
-                    "status",
-                    "stopReason",
-                    "text",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PromptSource`.
         public struct PromptSource: Codable, Hashable, Sendable {
@@ -10270,31 +6670,6 @@ extension Components {
                 case path
                 case sectionId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.path = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .path
-                )
-                self.sectionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sectionId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "kind",
-                    "path",
-                    "sectionId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PromptSubmission`.
         public struct PromptSubmission: Codable, Hashable, Sendable {
@@ -10324,26 +6699,6 @@ extension Components {
                 case queued
                 case reservation
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.queue = try container.decode(
-                    Components.Schemas.FollowUpQueue.self,
-                    forKey: .queue
-                )
-                self.queued = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .queued
-                )
-                self.reservation = try container.decodeIfPresent(
-                    Components.Schemas.TurnReservation.self,
-                    forKey: .reservation
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "queue",
-                    "queued",
-                    "reservation"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ProtocolMismatchError`.
         public struct ProtocolMismatchError: Codable, Hashable, Sendable {
@@ -10370,21 +6725,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ProtocolMismatchError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ProviderAPIKeyInput`.
@@ -10452,36 +6792,6 @@ extension Components {
                 case name
                 case source
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.configured = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .configured
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.methods = try container.decode(
-                    [Swift.String].self,
-                    forKey: .methods
-                )
-                self.name = try container.decode(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                self.source = try container.decode(
-                    Swift.String.self,
-                    forKey: .source
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "configured",
-                    "id",
-                    "methods",
-                    "name",
-                    "source"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ProviderList`.
         public struct ProviderList: Codable, Hashable, Sendable {
@@ -10496,16 +6806,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case providers
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.providers = try container.decode(
-                    [Components.Schemas.ProviderInfo].self,
-                    forKey: .providers
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "providers"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ProviderLogin`.
@@ -10581,51 +6881,6 @@ extension Components {
                 case provider
                 case state
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.browser = try container.decodeIfPresent(
-                    Components.Schemas.BrowserLoginInstructions.self,
-                    forKey: .browser
-                )
-                self.device = try container.decodeIfPresent(
-                    Components.Schemas.DeviceLoginInstructions.self,
-                    forKey: .device
-                )
-                self.expiresAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .expiresAt
-                )
-                self.failure = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .failure
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.method = try container.decode(
-                    Components.Schemas.ProviderLogin.MethodPayload.self,
-                    forKey: .method
-                )
-                self.provider = try container.decode(
-                    Swift.String.self,
-                    forKey: .provider
-                )
-                self.state = try container.decode(
-                    Components.Schemas.ProviderLogin.StatePayload.self,
-                    forKey: .state
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "browser",
-                    "device",
-                    "expiresAt",
-                    "failure",
-                    "id",
-                    "method",
-                    "provider",
-                    "state"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ProviderRetry`.
         public struct ProviderRetry: Codable, Hashable, Sendable {
@@ -10648,21 +6903,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case count
                 case retryAt
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.count = try container.decode(
-                    Swift.Int.self,
-                    forKey: .count
-                )
-                self.retryAt = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .retryAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "count",
-                    "retryAt"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ProviderRetryScheduledEvent`.
@@ -10715,41 +6955,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.ProviderRetryScheduledEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.providerRetry = try container.decode(
-                    Components.Schemas.ProviderRetry.self,
-                    forKey: .providerRetry
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "providerRetry",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ProviderRetryStartedEvent`.
         public struct ProviderRetryStartedEvent: Codable, Hashable, Sendable {
@@ -10801,41 +7006,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.ProviderRetryStartedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.providerRetry = try container.decode(
-                    Components.Schemas.ProviderRetry.self,
-                    forKey: .providerRetry
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "providerRetry",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PullRequestCheck`.
         public struct PullRequestCheck: Codable, Hashable, Sendable {
@@ -10870,31 +7040,6 @@ extension Components {
                 case required
                 case state
                 case workflow
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.name = try container.decode(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                self.required = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .required
-                )
-                self.state = try container.decode(
-                    Swift.String.self,
-                    forKey: .state
-                )
-                self.workflow = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .workflow
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "name",
-                    "required",
-                    "state",
-                    "workflow"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PullRequestCheckCounts`.
@@ -10942,41 +7087,6 @@ extension Components {
                 case pending
                 case skipped
                 case unknown
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.canceled = try container.decode(
-                    Swift.Int.self,
-                    forKey: .canceled
-                )
-                self.failed = try container.decode(
-                    Swift.Int.self,
-                    forKey: .failed
-                )
-                self.passed = try container.decode(
-                    Swift.Int.self,
-                    forKey: .passed
-                )
-                self.pending = try container.decode(
-                    Swift.Int.self,
-                    forKey: .pending
-                )
-                self.skipped = try container.decode(
-                    Swift.Int.self,
-                    forKey: .skipped
-                )
-                self.unknown = try container.decode(
-                    Swift.Int.self,
-                    forKey: .unknown
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "canceled",
-                    "failed",
-                    "passed",
-                    "pending",
-                    "skipped",
-                    "unknown"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/PullRequestChecks`.
@@ -11033,36 +7143,6 @@ extension Components {
                 case required
                 case state
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.counts = try container.decode(
-                    Components.Schemas.PullRequestCheckCounts.self,
-                    forKey: .counts
-                )
-                self.items = try container.decode(
-                    [Components.Schemas.PullRequestCheck].self,
-                    forKey: .items
-                )
-                self.omitted = try container.decode(
-                    Swift.Int.self,
-                    forKey: .omitted
-                )
-                self.required = try container.decode(
-                    Components.Schemas.PullRequestChecks.RequiredPayload.self,
-                    forKey: .required
-                )
-                self.state = try container.decode(
-                    Components.Schemas.PullRequestChecks.StatePayload.self,
-                    forKey: .state
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "counts",
-                    "items",
-                    "omitted",
-                    "required",
-                    "state"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/PullRequestStatus`.
         public struct PullRequestStatus: Codable, Hashable, Sendable {
@@ -11109,36 +7189,6 @@ extension Components {
                 case number
                 case state
                 case url
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.checks = try container.decode(
-                    Components.Schemas.PullRequestChecks.self,
-                    forKey: .checks
-                )
-                self.draft = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .draft
-                )
-                self.number = try container.decode(
-                    Swift.Int.self,
-                    forKey: .number
-                )
-                self.state = try container.decode(
-                    Components.Schemas.PullRequestStatus.StatePayload.self,
-                    forKey: .state
-                )
-                self.url = try container.decode(
-                    Swift.String.self,
-                    forKey: .url
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "checks",
-                    "draft",
-                    "number",
-                    "state",
-                    "url"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ReadFileDiffInput`.
@@ -11316,21 +7366,6 @@ extension Components {
                 case device
                 case token
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.device = try container.decode(
-                    Components.Schemas.DeviceInfo.self,
-                    forKey: .device
-                )
-                self.token = try container.decode(
-                    Swift.String.self,
-                    forKey: .token
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "device",
-                    "token"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ReloadSessionResult`.
         public struct ReloadSessionResult: Codable, Hashable, Sendable {
@@ -11371,36 +7406,6 @@ extension Components {
                 case sessionId
                 case sources
                 case warnings
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.diagnostics = try container.decodeIfPresent(
-                    [Components.Schemas.PromptDiagnostic].self,
-                    forKey: .diagnostics
-                )
-                self.eventStreamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .eventStreamId
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.sources = try container.decode(
-                    [Components.Schemas.PromptSource].self,
-                    forKey: .sources
-                )
-                self.warnings = try container.decodeIfPresent(
-                    [Swift.String].self,
-                    forKey: .warnings
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "diagnostics",
-                    "eventStreamId",
-                    "sessionId",
-                    "sources",
-                    "warnings"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/RenameSessionInput`.
@@ -11450,21 +7455,6 @@ extension Components {
                 case messages
                 case queue
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.messages = try container.decode(
-                    [Components.Schemas.PromptInput].self,
-                    forKey: .messages
-                )
-                self.queue = try container.decode(
-                    Components.Schemas.FollowUpQueue.self,
-                    forKey: .queue
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "messages",
-                    "queue"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/Scratchpad`.
         public struct Scratchpad: Codable, Hashable, Sendable {
@@ -11499,31 +7489,6 @@ extension Components {
                 case ownerSessionId
                 case revision
                 case updatedAt
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.content = try container.decode(
-                    Swift.String.self,
-                    forKey: .content
-                )
-                self.ownerSessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .ownerSessionId
-                )
-                self.revision = try container.decode(
-                    Swift.String.self,
-                    forKey: .revision
-                )
-                self.updatedAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .updatedAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "content",
-                    "ownerSessionId",
-                    "revision",
-                    "updatedAt"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ScratchpadChangedEvent`.
@@ -11576,41 +7541,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.ScratchpadChangedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.scratchpad = try container.decode(
-                    Components.Schemas.Scratchpad.self,
-                    forKey: .scratchpad
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "scratchpad",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ScratchpadCredentialExpiredError`.
         public struct ScratchpadCredentialExpiredError: Codable, Hashable, Sendable {
@@ -11638,21 +7568,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ScratchpadCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ScratchpadErrorDetails`.
         public struct ScratchpadErrorDetails: Codable, Hashable, Sendable {
@@ -11667,16 +7582,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case scratchpad
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.scratchpad = try container.decode(
-                    Components.Schemas.Scratchpad.self,
-                    forKey: .scratchpad
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "scratchpad"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ScratchpadInvalidContentError`.
@@ -11705,21 +7610,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ScratchpadInvalidContentError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ScratchpadMigrationRequiredError`.
         public struct ScratchpadMigrationRequiredError: Codable, Hashable, Sendable {
@@ -11747,21 +7637,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ScratchpadMigrationRequiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ScratchpadRateLimitedError`.
         public struct ScratchpadRateLimitedError: Codable, Hashable, Sendable {
@@ -11788,21 +7663,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ScratchpadRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ScratchpadRevisionConflictError`.
@@ -11837,26 +7697,6 @@ extension Components {
                 case details
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ScratchpadRevisionConflictError.CodePayload.self,
-                    forKey: .code
-                )
-                self.details = try container.decode(
-                    Components.Schemas.ScratchpadErrorDetails.self,
-                    forKey: .details
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "details",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ScratchpadRevisionExhaustedError`.
         public struct ScratchpadRevisionExhaustedError: Codable, Hashable, Sendable {
@@ -11883,21 +7723,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ScratchpadRevisionExhaustedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ScratchpadTooLargeError`.
@@ -11926,21 +7751,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ScratchpadTooLargeError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ScratchpadUnavailableError`.
         public struct ScratchpadUnavailableError: Codable, Hashable, Sendable {
@@ -11967,21 +7777,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ScratchpadUnavailableError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ScratchpadUnsupportedError`.
@@ -12010,21 +7805,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ScratchpadUnsupportedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ServerActivity`.
         public struct ServerActivity: Codable, Hashable, Sendable {
@@ -12047,21 +7827,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case waiting
                 case working
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.waiting = try container.decode(
-                    Swift.Int.self,
-                    forKey: .waiting
-                )
-                self.working = try container.decode(
-                    Swift.Int.self,
-                    forKey: .working
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "waiting",
-                    "working"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ServerConflictError`.
@@ -12096,26 +7861,6 @@ extension Components {
                 case details
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ServerConflictError.CodePayload.self,
-                    forKey: .code
-                )
-                self.details = try container.decode(
-                    Components.Schemas.ServerActivity.self,
-                    forKey: .details
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "details",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ServerCredentialExpiredError`.
         public struct ServerCredentialExpiredError: Codable, Hashable, Sendable {
@@ -12143,21 +7888,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ServerCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ServerRateLimitedError`.
         public struct ServerRateLimitedError: Codable, Hashable, Sendable {
@@ -12184,21 +7914,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.ServerRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ServerSettings`.
@@ -12258,46 +7973,6 @@ extension Components {
                 case promptCacheRetention
                 case readClaudeConfigs
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.compactionModel = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .compactionModel
-                )
-                self.defaultModel = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .defaultModel
-                )
-                self.modelOverrides = try container.decode(
-                    [Components.Schemas.ModelOverride].self,
-                    forKey: .modelOverrides
-                )
-                self.newSessionModel = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .newSessionModel
-                )
-                self.newSessionThinkingLevel = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .newSessionThinkingLevel
-                )
-                self.promptCacheRetention = try container.decode(
-                    Components.Schemas.ServerSettings.PromptCacheRetentionPayload.self,
-                    forKey: .promptCacheRetention
-                )
-                self.readClaudeConfigs = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .readClaudeConfigs
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "compactionModel",
-                    "defaultModel",
-                    "modelOverrides",
-                    "newSessionModel",
-                    "newSessionThinkingLevel",
-                    "promptCacheRetention",
-                    "readClaudeConfigs"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SessionActivityEntry`.
         public struct SessionActivityEntry: Codable, Hashable, Sendable {
@@ -12321,21 +7996,6 @@ extension Components {
                 case sessionId
                 case status
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.status = try container.decode(
-                    Swift.String.self,
-                    forKey: .status
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "sessionId",
-                    "status"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SessionActivityList`.
         public struct SessionActivityList: Codable, Hashable, Sendable {
@@ -12350,16 +8010,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case sessions
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.sessions = try container.decode(
-                    [Components.Schemas.SessionActivityEntry].self,
-                    forKey: .sessions
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "sessions"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SessionCWDChangedEvent`.
@@ -12412,41 +8062,6 @@ extension Components {
                 case turnId
                 case workspace
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.SessionCWDChangedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                self.workspace = try container.decode(
-                    Components.Schemas.WorkspaceRef.self,
-                    forKey: .workspace
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId",
-                    "workspace"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SessionConfiguration`.
         public struct SessionConfiguration: Codable, Hashable, Sendable {
@@ -12481,31 +8096,6 @@ extension Components {
                 case inputs
                 case model
                 case thinkingLevel
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.configurationRevision = try container.decode(
-                    Swift.Int.self,
-                    forKey: .configurationRevision
-                )
-                self.inputs = try container.decodeIfPresent(
-                    [Swift.String].self,
-                    forKey: .inputs
-                )
-                self.model = try container.decode(
-                    Swift.String.self,
-                    forKey: .model
-                )
-                self.thinkingLevel = try container.decode(
-                    Swift.String.self,
-                    forKey: .thinkingLevel
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "configurationRevision",
-                    "inputs",
-                    "model",
-                    "thinkingLevel"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SessionConfigurationChangedEvent`.
@@ -12558,41 +8148,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.configuration = try container.decode(
-                    Components.Schemas.SessionConfiguration.self,
-                    forKey: .configuration
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.SessionConfigurationChangedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "configuration",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SessionDeleted`.
         public struct SessionDeleted: Codable, Hashable, Sendable {
@@ -12607,16 +8162,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case sessionId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "sessionId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SessionDeletionLookupInput`.
@@ -12657,16 +8202,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case deleted
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.deleted = try container.decode(
-                    [Swift.String].self,
-                    forKey: .deleted
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "deleted"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SessionEvent`.
@@ -12968,41 +8503,6 @@ extension Components {
                 case streamId
                 case usageBaseline
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.events = try container.decode(
-                    [Components.Schemas.SessionEvent].self,
-                    forKey: .events
-                )
-                self.firstSequence = try container.decodeIfPresent(
-                    Swift.Int64.self,
-                    forKey: .firstSequence
-                )
-                self.lastSequence = try container.decodeIfPresent(
-                    Swift.Int64.self,
-                    forKey: .lastSequence
-                )
-                self.resyncRequired = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .resyncRequired
-                )
-                self.streamId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.usageBaseline = try container.decodeIfPresent(
-                    Components.Schemas.SessionUsage.self,
-                    forKey: .usageBaseline
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "events",
-                    "firstSequence",
-                    "lastSequence",
-                    "resyncRequired",
-                    "streamId",
-                    "usageBaseline"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SessionFileIndex`.
         public struct SessionFileIndex: Codable, Hashable, Sendable {
@@ -13037,31 +8537,6 @@ extension Components {
                 case entries
                 case sessionId
                 case truncated
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.cwd = try container.decode(
-                    Swift.String.self,
-                    forKey: .cwd
-                )
-                self.entries = try container.decode(
-                    [Components.Schemas.FileIndexEntry].self,
-                    forKey: .entries
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.truncated = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .truncated
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "cwd",
-                    "entries",
-                    "sessionId",
-                    "truncated"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SessionInfo`.
@@ -13152,76 +8627,6 @@ extension Components {
                 case thinkingLevel
                 case updatedAt
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.activity = try container.decodeIfPresent(
-                    Components.Schemas.SessionInfoActivity.self,
-                    forKey: .activity
-                )
-                self.configurationRevision = try container.decode(
-                    Swift.Int.self,
-                    forKey: .configurationRevision
-                )
-                self.createdAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .createdAt
-                )
-                self.cwd = try container.decode(
-                    Swift.String.self,
-                    forKey: .cwd
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.inputs = try container.decodeIfPresent(
-                    [Swift.String].self,
-                    forKey: .inputs
-                )
-                self.model = try container.decode(
-                    Swift.String.self,
-                    forKey: .model
-                )
-                self.name = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                self.parentSessionId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .parentSessionId
-                )
-                self.parentSessionName = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .parentSessionName
-                )
-                self.temporary = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .temporary
-                )
-                self.thinkingLevel = try container.decode(
-                    Swift.String.self,
-                    forKey: .thinkingLevel
-                )
-                self.updatedAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .updatedAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "activity",
-                    "configurationRevision",
-                    "createdAt",
-                    "cwd",
-                    "id",
-                    "inputs",
-                    "model",
-                    "name",
-                    "parentSessionId",
-                    "parentSessionName",
-                    "temporary",
-                    "thinkingLevel",
-                    "updatedAt"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SessionInfoActivity`.
         public struct SessionInfoActivity: Codable, Hashable, Sendable {
@@ -13250,21 +8655,6 @@ extension Components {
                 case since
                 case status
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.since = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .since
-                )
-                self.status = try container.decode(
-                    Components.Schemas.SessionInfoActivity.StatusPayload.self,
-                    forKey: .status
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "since",
-                    "status"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SessionList`.
         public struct SessionList: Codable, Hashable, Sendable {
@@ -13291,21 +8681,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case order
                 case sessions
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.order = try container.decodeIfPresent(
-                    Components.Schemas.SessionList.OrderPayload.self,
-                    forKey: .order
-                )
-                self.sessions = try container.decode(
-                    [Components.Schemas.SessionInfo].self,
-                    forKey: .sessions
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "order",
-                    "sessions"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SessionNameChangedEvent`.
@@ -13358,41 +8733,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.SessionNameChangedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.sessionName = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionName
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "sessionName",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SessionPullRequestStatus`.
         public struct SessionPullRequestStatus: Codable, Hashable, Sendable {
@@ -13427,31 +8767,6 @@ extension Components {
                 case cwd
                 case pullRequest
                 case sessionId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.branch = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .branch
-                )
-                self.cwd = try container.decode(
-                    Swift.String.self,
-                    forKey: .cwd
-                )
-                self.pullRequest = try container.decodeIfPresent(
-                    Components.Schemas.PullRequestStatus.self,
-                    forKey: .pullRequest
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "branch",
-                    "cwd",
-                    "pullRequest",
-                    "sessionId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SessionSnapshot`.
@@ -13715,46 +9030,6 @@ extension Components {
                 case reasoning
                 case totalTokens
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.cacheRead = try container.decode(
-                    Swift.Int.self,
-                    forKey: .cacheRead
-                )
-                self.cacheWrite = try container.decode(
-                    Swift.Int.self,
-                    forKey: .cacheWrite
-                )
-                self.cost = try container.decode(
-                    Components.Schemas.SessionUsageCost.self,
-                    forKey: .cost
-                )
-                self.input = try container.decode(
-                    Swift.Int.self,
-                    forKey: .input
-                )
-                self.output = try container.decode(
-                    Swift.Int.self,
-                    forKey: .output
-                )
-                self.reasoning = try container.decode(
-                    Swift.Int.self,
-                    forKey: .reasoning
-                )
-                self.totalTokens = try container.decode(
-                    Swift.Int.self,
-                    forKey: .totalTokens
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "cacheRead",
-                    "cacheWrite",
-                    "cost",
-                    "input",
-                    "output",
-                    "reasoning",
-                    "totalTokens"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SessionUsageCost`.
         public struct SessionUsageCost: Codable, Hashable, Sendable {
@@ -13796,36 +9071,6 @@ extension Components {
                 case output
                 case total
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.cacheRead = try container.decode(
-                    Swift.Double.self,
-                    forKey: .cacheRead
-                )
-                self.cacheWrite = try container.decode(
-                    Swift.Double.self,
-                    forKey: .cacheWrite
-                )
-                self.input = try container.decode(
-                    Swift.Double.self,
-                    forKey: .input
-                )
-                self.output = try container.decode(
-                    Swift.Double.self,
-                    forKey: .output
-                )
-                self.total = try container.decode(
-                    Swift.Double.self,
-                    forKey: .total
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "cacheRead",
-                    "cacheWrite",
-                    "input",
-                    "output",
-                    "total"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SessionVCSStatus`.
         public struct SessionVCSStatus: Codable, Hashable, Sendable {
@@ -13854,26 +9099,6 @@ extension Components {
                 case cwd
                 case sessionId
                 case status
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.cwd = try container.decode(
-                    Swift.String.self,
-                    forKey: .cwd
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.status = try container.decodeIfPresent(
-                    Components.Schemas.VCSStatus.self,
-                    forKey: .status
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "cwd",
-                    "sessionId",
-                    "status"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SessionsCompactionFailedError`.
@@ -13908,26 +9133,6 @@ extension Components {
                 case details
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.SessionsCompactionFailedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.details = try container.decode(
-                    Components.Schemas.CompactionFailedErrorDetails.self,
-                    forKey: .details
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "details",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SessionsCredentialExpiredError`.
         public struct SessionsCredentialExpiredError: Codable, Hashable, Sendable {
@@ -13954,21 +9159,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.SessionsCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SessionsRateLimitedError`.
@@ -13997,21 +9187,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.SessionsRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ShutdownResult`.
         public struct ShutdownResult: Codable, Hashable, Sendable {
@@ -14026,16 +9201,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case stopping
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.stopping = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .stopping
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "stopping"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/StartLoginInput`.
@@ -14144,51 +9309,6 @@ extension Components {
                 case sequence
                 case text
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.boundaryId = try container.decode(
-                    Swift.String.self,
-                    forKey: .boundaryId
-                )
-                self.boundaryKind = try container.decode(
-                    Swift.String.self,
-                    forKey: .boundaryKind
-                )
-                self.boundarySource = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .boundarySource
-                )
-                self.createdAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .createdAt
-                )
-                self.details = try container.decodeIfPresent(
-                    OpenAPIRuntime.OpenAPIValueContainer.self,
-                    forKey: .details
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.SubagentBoundaryCreatedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.text = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "boundaryId",
-                    "boundaryKind",
-                    "boundarySource",
-                    "createdAt",
-                    "details",
-                    "kind",
-                    "sequence",
-                    "text"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentChangedEvent`.
         public struct SubagentChangedEvent: Codable, Hashable, Sendable {
@@ -14245,46 +9365,6 @@ extension Components {
                 case subagentConversationId
                 case subagentTaskId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.SubagentChangedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.subagentConversationId = try container.decode(
-                    Swift.String.self,
-                    forKey: .subagentConversationId
-                )
-                self.subagentTaskId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .subagentTaskId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "subagentConversationId",
-                    "subagentTaskId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentConversation`.
@@ -14369,71 +9449,6 @@ extension Components {
                 case thinkingLevel
                 case updatedAt
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.activeTaskId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .activeTaskId
-                )
-                self.agentName = try container.decode(
-                    Swift.String.self,
-                    forKey: .agentName
-                )
-                self.generation = try container.decode(
-                    Swift.Int.self,
-                    forKey: .generation
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.lastCompletedTaskId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .lastCompletedTaskId
-                )
-                self.lastResultSummary = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .lastResultSummary
-                )
-                self.model = try container.decode(
-                    Swift.String.self,
-                    forKey: .model
-                )
-                self.queuedTasks = try container.decode(
-                    Swift.Int.self,
-                    forKey: .queuedTasks
-                )
-                self.state = try container.decode(
-                    Swift.String.self,
-                    forKey: .state
-                )
-                self.tasks = try container.decodeIfPresent(
-                    [Components.Schemas.SubagentTask].self,
-                    forKey: .tasks
-                )
-                self.thinkingLevel = try container.decode(
-                    Swift.String.self,
-                    forKey: .thinkingLevel
-                )
-                self.updatedAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .updatedAt
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "activeTaskId",
-                    "agentName",
-                    "generation",
-                    "id",
-                    "lastCompletedTaskId",
-                    "lastResultSummary",
-                    "model",
-                    "queuedTasks",
-                    "state",
-                    "tasks",
-                    "thinkingLevel",
-                    "updatedAt"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentDefinition`.
         public struct SubagentDefinition: Codable, Hashable, Sendable {
@@ -14469,31 +9484,6 @@ extension Components {
                 case name
                 case source
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.description = try container.decode(
-                    Swift.String.self,
-                    forKey: .description
-                )
-                self.model = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .model
-                )
-                self.name = try container.decode(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                self.source = try container.decode(
-                    Components.Schemas.SubagentSource.self,
-                    forKey: .source
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "description",
-                    "model",
-                    "name",
-                    "source"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentDiagnostic`.
         public struct SubagentDiagnostic: Codable, Hashable, Sendable {
@@ -14528,31 +9518,6 @@ extension Components {
                 case message
                 case severity
                 case source
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Swift.String.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                self.severity = try container.decode(
-                    Swift.String.self,
-                    forKey: .severity
-                )
-                self.source = try container.decode(
-                    Components.Schemas.SubagentSource.self,
-                    forKey: .source
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message",
-                    "severity",
-                    "source"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentLiveEvent`.
@@ -14680,36 +9645,6 @@ extension Components {
                 case resyncRequired
                 case streamId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.events = try container.decode(
-                    [Components.Schemas.SubagentLiveEvent].self,
-                    forKey: .events
-                )
-                self.firstSequence = try container.decodeIfPresent(
-                    Swift.Int64.self,
-                    forKey: .firstSequence
-                )
-                self.lastSequence = try container.decodeIfPresent(
-                    Swift.Int64.self,
-                    forKey: .lastSequence
-                )
-                self.resyncRequired = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .resyncRequired
-                )
-                self.streamId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "events",
-                    "firstSequence",
-                    "lastSequence",
-                    "resyncRequired",
-                    "streamId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentMailboxItem`.
         public struct SubagentMailboxItem: Codable, Hashable, Sendable {
@@ -14769,51 +9704,6 @@ extension Components {
                 case state
                 case summary
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.agentName = try container.decode(
-                    Swift.String.self,
-                    forKey: .agentName
-                )
-                self.conversationId = try container.decode(
-                    Swift.String.self,
-                    forKey: .conversationId
-                )
-                self.createdAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .createdAt
-                )
-                self.error = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .error
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.state = try container.decode(
-                    Swift.String.self,
-                    forKey: .state
-                )
-                self.summary = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .summary
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "agentName",
-                    "conversationId",
-                    "createdAt",
-                    "error",
-                    "id",
-                    "kind",
-                    "state",
-                    "summary"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentMessageCompletedEvent`.
         public struct SubagentMessageCompletedEvent: Codable, Hashable, Sendable {
@@ -14852,31 +9742,6 @@ extension Components {
                 case messageId
                 case sequence
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.SubagentMessageCompletedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.messageId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .messageId
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "messageId",
-                    "sequence",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentMessageTextDeltaEvent`.
@@ -14929,41 +9794,6 @@ extension Components {
                 case sequence
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.contentIndex = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .contentIndex
-                )
-                self.delta = try container.decode(
-                    Swift.String.self,
-                    forKey: .delta
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.SubagentMessageTextDeltaEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.messageId = try container.decode(
-                    Swift.String.self,
-                    forKey: .messageId
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "contentIndex",
-                    "delta",
-                    "kind",
-                    "messageId",
-                    "sequence",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentMessageThinkingDeltaEvent`.
         public struct SubagentMessageThinkingDeltaEvent: Codable, Hashable, Sendable {
@@ -15014,41 +9844,6 @@ extension Components {
                 case messageId
                 case sequence
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.contentIndex = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .contentIndex
-                )
-                self.delta = try container.decode(
-                    Swift.String.self,
-                    forKey: .delta
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.SubagentMessageThinkingDeltaEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.messageId = try container.decode(
-                    Swift.String.self,
-                    forKey: .messageId
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "contentIndex",
-                    "delta",
-                    "kind",
-                    "messageId",
-                    "sequence",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentOperationInput`.
@@ -15208,56 +10003,6 @@ extension Components {
                 case timedOut
                 case warning
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.conversation = try container.decodeIfPresent(
-                    Components.Schemas.SubagentConversation.self,
-                    forKey: .conversation
-                )
-                self.conversations = try container.decodeIfPresent(
-                    [Components.Schemas.SubagentConversation].self,
-                    forKey: .conversations
-                )
-                self.definitions = try container.decodeIfPresent(
-                    [Components.Schemas.SubagentDefinition].self,
-                    forKey: .definitions
-                )
-                self.diagnostics = try container.decodeIfPresent(
-                    [Components.Schemas.SubagentDiagnostic].self,
-                    forKey: .diagnostics
-                )
-                self.dismissed = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .dismissed
-                )
-                self.task = try container.decodeIfPresent(
-                    Components.Schemas.SubagentTask.self,
-                    forKey: .task
-                )
-                self.tasks = try container.decodeIfPresent(
-                    [Components.Schemas.SubagentTask].self,
-                    forKey: .tasks
-                )
-                self.timedOut = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .timedOut
-                )
-                self.warning = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .warning
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "conversation",
-                    "conversations",
-                    "definitions",
-                    "diagnostics",
-                    "dismissed",
-                    "task",
-                    "tasks",
-                    "timedOut",
-                    "warning"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentSource`.
         public struct SubagentSource: Codable, Hashable, Sendable {
@@ -15286,26 +10031,6 @@ extension Components {
                 case kind
                 case path
                 case pluginId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.path = try container.decode(
-                    Swift.String.self,
-                    forKey: .path
-                )
-                self.pluginId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .pluginId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "path",
-                    "pluginId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentTask`.
@@ -15372,56 +10097,6 @@ extension Components {
                 case startedAt
                 case state
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.cancellationGeneration = try container.decode(
-                    Swift.Int.self,
-                    forKey: .cancellationGeneration
-                )
-                self.error = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .error
-                )
-                self.finishedAt = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .finishedAt
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.queuedAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .queuedAt
-                )
-                self.resultSummary = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .resultSummary
-                )
-                self.sequence = try container.decode(
-                    Swift.Int.self,
-                    forKey: .sequence
-                )
-                self.startedAt = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .startedAt
-                )
-                self.state = try container.decode(
-                    Swift.String.self,
-                    forKey: .state
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "cancellationGeneration",
-                    "error",
-                    "finishedAt",
-                    "id",
-                    "queuedAt",
-                    "resultSummary",
-                    "sequence",
-                    "startedAt",
-                    "state"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentToolCompletedEvent`.
         public struct SubagentToolCompletedEvent: Codable, Hashable, Sendable {
@@ -15478,46 +10153,6 @@ extension Components {
                 case toolCallId
                 case toolName
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.isError = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .isError
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.SubagentToolCompletedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.text = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                self.toolCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.toolName = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolName
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "isError",
-                    "kind",
-                    "sequence",
-                    "text",
-                    "toolCallId",
-                    "toolName",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentToolOutputDeltaEvent`.
@@ -15576,46 +10211,6 @@ extension Components {
                 case toolName
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.isError = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .isError
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.SubagentToolOutputDeltaEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.text = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                self.toolCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.toolName = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolName
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "isError",
-                    "kind",
-                    "sequence",
-                    "text",
-                    "toolCallId",
-                    "toolName",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentToolPlannedEvent`.
         public struct SubagentToolPlannedEvent: Codable, Hashable, Sendable {
@@ -15667,41 +10262,6 @@ extension Components {
                 case toolName
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.contentIndex = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .contentIndex
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.SubagentToolPlannedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.toolCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.toolName = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolName
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "contentIndex",
-                    "kind",
-                    "sequence",
-                    "toolCallId",
-                    "toolName",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentToolStartedEvent`.
         public struct SubagentToolStartedEvent: Codable, Hashable, Sendable {
@@ -15747,36 +10307,6 @@ extension Components {
                 case toolName
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.SubagentToolStartedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.toolCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.toolName = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolName
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "toolCallId",
-                    "toolName",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentTranscript`.
         public struct SubagentTranscript: Codable, Hashable, Sendable {
@@ -15812,31 +10342,6 @@ extension Components {
                 case messages
                 case previousMessageCursor
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.conversationId = try container.decode(
-                    Swift.String.self,
-                    forKey: .conversationId
-                )
-                self.hasMoreMessages = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .hasMoreMessages
-                )
-                self.messages = try container.decode(
-                    [Components.Schemas.TranscriptMessage].self,
-                    forKey: .messages
-                )
-                self.previousMessageCursor = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .previousMessageCursor
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "conversationId",
-                    "hasMoreMessages",
-                    "messages",
-                    "previousMessageCursor"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentTurnSettledEvent`.
         public struct SubagentTurnSettledEvent: Codable, Hashable, Sendable {
@@ -15869,26 +10374,6 @@ extension Components {
                 case kind
                 case sequence
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.SubagentTurnSettledEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentTurnStartedEvent`.
@@ -15923,26 +10408,6 @@ extension Components {
                 case sequence
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.SubagentTurnStartedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentsCredentialExpiredError`.
         public struct SubagentsCredentialExpiredError: Codable, Hashable, Sendable {
@@ -15970,21 +10435,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.SubagentsCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/SubagentsRateLimitedError`.
         public struct SubagentsRateLimitedError: Codable, Hashable, Sendable {
@@ -16011,21 +10461,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.SubagentsRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/SubmittedAnnotation`.
@@ -16067,36 +10502,6 @@ extension Components {
                 case diffTarget
                 case originalAnnotationId
                 case preview
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.anchor = try container.decode(
-                    Components.Schemas.AnnotationAnchor.self,
-                    forKey: .anchor
-                )
-                self.body = try container.decode(
-                    Swift.String.self,
-                    forKey: .body
-                )
-                self.diffTarget = try container.decodeIfPresent(
-                    Components.Schemas.PinnedDiffTarget.self,
-                    forKey: .diffTarget
-                )
-                self.originalAnnotationId = try container.decode(
-                    Swift.Int.self,
-                    forKey: .originalAnnotationId
-                )
-                self.preview = try container.decode(
-                    Components.Schemas.AnnotationPreview.self,
-                    forKey: .preview
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "anchor",
-                    "body",
-                    "diffTarget",
-                    "originalAnnotationId",
-                    "preview"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/TaskCompletedEvent`.
@@ -16149,41 +10554,6 @@ extension Components {
                 case task
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.TaskCompletedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.task = try container.decode(
-                    Components.Schemas.BackgroundTask.self,
-                    forKey: .task
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "task",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/TaskStartedEvent`.
         public struct TaskStartedEvent: Codable, Hashable, Sendable {
@@ -16235,41 +10605,6 @@ extension Components {
                 case task
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.TaskStartedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.task = try container.decode(
-                    Components.Schemas.BackgroundTask.self,
-                    forKey: .task
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "task",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/TasksCredentialExpiredError`.
         public struct TasksCredentialExpiredError: Codable, Hashable, Sendable {
@@ -16296,21 +10631,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.TasksCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/TasksRateLimitedError`.
@@ -16339,21 +10659,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.TasksRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/TextContent`.
         public struct TextContent: Codable, Hashable, Sendable {
@@ -16381,21 +10686,6 @@ extension Components {
                 case kind
                 case text
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.TextContent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.text = try container.decode(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "text"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ThinkingContent`.
         public struct ThinkingContent: Codable, Hashable, Sendable {
@@ -16422,21 +10712,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case kind
                 case text
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.ThinkingContent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.text = try container.decode(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "text"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ThinkingDeltaEvent`.
@@ -16501,51 +10776,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.contentIndex = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .contentIndex
-                )
-                self.delta = try container.decode(
-                    Swift.String.self,
-                    forKey: .delta
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.ThinkingDeltaEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.messageId = try container.decode(
-                    Swift.String.self,
-                    forKey: .messageId
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "contentIndex",
-                    "delta",
-                    "kind",
-                    "messageId",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ToolCallContent`.
         public struct ToolCallContent: Codable, Hashable, Sendable {
@@ -16590,36 +10820,6 @@ extension Components {
                 case kind
                 case toolCallId
                 case toolName
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.arguments = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .arguments
-                )
-                self.argumentsTruncated = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .argumentsTruncated
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.ToolCallContent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.toolCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.toolName = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolName
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "arguments",
-                    "argumentsTruncated",
-                    "kind",
-                    "toolCallId",
-                    "toolName"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ToolCompletedEvent`.
@@ -16708,71 +10908,6 @@ extension Components {
                 case toolName
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.content = try container.decodeIfPresent(
-                    Components.Schemas.ToolResultContent.self,
-                    forKey: .content
-                )
-                self.contentTruncated = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .contentTruncated
-                )
-                self.details = try container.decodeIfPresent(
-                    OpenAPIRuntime.OpenAPIValueContainer.self,
-                    forKey: .details
-                )
-                self.detailsOmitted = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .detailsOmitted
-                )
-                self.isError = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .isError
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.ToolCompletedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.toolCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.toolName = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolName
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "content",
-                    "contentTruncated",
-                    "details",
-                    "detailsOmitted",
-                    "isError",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "toolCallId",
-                    "toolName",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ToolOutputDeltaEvent`.
         public struct ToolOutputDeltaEvent: Codable, Hashable, Sendable {
@@ -16841,56 +10976,6 @@ extension Components {
                 case toolCallId
                 case toolName
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.content = try container.decode(
-                    Components.Schemas.ToolResultContent.self,
-                    forKey: .content
-                )
-                self.isError = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .isError
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.ToolOutputDeltaEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.toolCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.toolName = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolName
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "content",
-                    "isError",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "toolCallId",
-                    "toolName",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ToolPlannedEvent`.
@@ -16973,66 +11058,6 @@ extension Components {
                 case toolName
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.arguments = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .arguments
-                )
-                self.argumentsTruncated = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .argumentsTruncated
-                )
-                self.contentIndex = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .contentIndex
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.ToolPlannedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.messageId = try container.decode(
-                    Swift.String.self,
-                    forKey: .messageId
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.toolCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.toolName = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolName
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "arguments",
-                    "argumentsTruncated",
-                    "contentIndex",
-                    "kind",
-                    "messageId",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "toolCallId",
-                    "toolName",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ToolResultContent`.
         public typealias ToolResultContent = [Components.Schemas.TranscriptContent]
@@ -17103,56 +11128,6 @@ extension Components {
                 case toolCallId
                 case toolName
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.arguments = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .arguments
-                )
-                self.argumentsTruncated = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .argumentsTruncated
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.ToolStartedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.toolCallId = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.toolName = try container.decode(
-                    Swift.String.self,
-                    forKey: .toolName
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "arguments",
-                    "argumentsTruncated",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "toolCallId",
-                    "toolName",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/TranscriptContent`.
@@ -17248,21 +11223,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.TranscriptCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/TranscriptCursorUnavailableError`.
         public struct TranscriptCursorUnavailableError: Codable, Hashable, Sendable {
@@ -17289,21 +11249,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.TranscriptCursorUnavailableError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/TranscriptMessage`.
@@ -17406,86 +11351,6 @@ extension Components {
                 case toolName
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.boundaryId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .boundaryId
-                )
-                self.boundaryKind = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .boundaryKind
-                )
-                self.boundarySource = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .boundarySource
-                )
-                self.content = try container.decode(
-                    [Components.Schemas.TranscriptContent].self,
-                    forKey: .content
-                )
-                self.createdAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .createdAt
-                )
-                self.details = try container.decodeIfPresent(
-                    OpenAPIRuntime.OpenAPIValueContainer.self,
-                    forKey: .details
-                )
-                self.errorMessage = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .errorMessage
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.isError = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .isError
-                )
-                self.role = try container.decode(
-                    Swift.String.self,
-                    forKey: .role
-                )
-                self.sequence = try container.decode(
-                    Swift.Int.self,
-                    forKey: .sequence
-                )
-                self.stopReason = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .stopReason
-                )
-                self.toolCallId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .toolCallId
-                )
-                self.toolName = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .toolName
-                )
-                self.turnId = try container.decode(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "boundaryId",
-                    "boundaryKind",
-                    "boundarySource",
-                    "content",
-                    "createdAt",
-                    "details",
-                    "errorMessage",
-                    "id",
-                    "isError",
-                    "role",
-                    "sequence",
-                    "stopReason",
-                    "toolCallId",
-                    "toolName",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/TranscriptPage`.
         public struct TranscriptPage: Codable, Hashable, Sendable {
@@ -17521,31 +11386,6 @@ extension Components {
                 case previousMessageCursor
                 case sessionId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.hasMoreMessages = try container.decodeIfPresent(
-                    Swift.Bool.self,
-                    forKey: .hasMoreMessages
-                )
-                self.messages = try container.decode(
-                    [Components.Schemas.TranscriptMessage].self,
-                    forKey: .messages
-                )
-                self.previousMessageCursor = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .previousMessageCursor
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "hasMoreMessages",
-                    "messages",
-                    "previousMessageCursor",
-                    "sessionId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/TranscriptRateLimitedError`.
         public struct TranscriptRateLimitedError: Codable, Hashable, Sendable {
@@ -17573,21 +11413,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.TranscriptRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/TurnAbortResult`.
         public struct TurnAbortResult: Codable, Hashable, Sendable {
@@ -17602,16 +11427,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case aborting
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.aborting = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .aborting
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "aborting"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/TurnCompletedEvent`.
@@ -17693,56 +11508,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.compactionFailureReason = try container.decodeIfPresent(
-                    Components.Schemas.TurnCompletedEvent.CompactionFailureReasonPayload.self,
-                    forKey: .compactionFailureReason
-                )
-                self.errorKind = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .errorKind
-                )
-                self.errorMessage = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .errorMessage
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.TurnCompletedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.status = try container.decode(
-                    Swift.String.self,
-                    forKey: .status
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "compactionFailureReason",
-                    "errorKind",
-                    "errorMessage",
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "status",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/TurnInfo`.
         public struct TurnInfo: Codable, Hashable, Sendable {
@@ -17795,36 +11560,6 @@ extension Components {
                 case status
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.compactionFailureReason = try container.decodeIfPresent(
-                    Components.Schemas.TurnInfo.CompactionFailureReasonPayload.self,
-                    forKey: .compactionFailureReason
-                )
-                self.errorMessage = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .errorMessage
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.status = try container.decode(
-                    Swift.String.self,
-                    forKey: .status
-                )
-                self.turnId = try container.decode(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "compactionFailureReason",
-                    "errorMessage",
-                    "sessionId",
-                    "status",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/TurnReservation`.
         public struct TurnReservation: Codable, Hashable, Sendable {
@@ -17847,21 +11582,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case sessionId
                 case turnId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.turnId = try container.decode(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "sessionId",
-                    "turnId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/TurnStartedEvent`.
@@ -17914,41 +11634,6 @@ extension Components {
                 case streamId
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.TurnStartedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.status = try container.decode(
-                    Swift.String.self,
-                    forKey: .status
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "status",
-                    "streamId",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/TurnsCredentialExpiredError`.
         public struct TurnsCredentialExpiredError: Codable, Hashable, Sendable {
@@ -17976,21 +11661,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.TurnsCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/TurnsRateLimitedError`.
         public struct TurnsRateLimitedError: Codable, Hashable, Sendable {
@@ -18017,21 +11687,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.TurnsRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/URLOpenRequestedEvent`.
@@ -18084,41 +11739,6 @@ extension Components {
                 case turnId
                 case url
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.URLOpenRequestedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                self.url = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .url
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId",
-                    "url"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/UnauthorizedError`.
         public struct UnauthorizedError: Codable, Hashable, Sendable {
@@ -18145,21 +11765,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.UnauthorizedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/UnavailableError`.
@@ -18188,21 +11793,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.UnavailableError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/UnprocessableError`.
         public struct UnprocessableError: Codable, Hashable, Sendable {
@@ -18229,21 +11819,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.UnprocessableError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/UpdateAnnotationInput`.
@@ -18448,41 +12023,6 @@ extension Components {
                 case turnId
                 case usage
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.UsageChangedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                self.usage = try container.decode(
-                    Components.Schemas.SessionUsage.self,
-                    forKey: .usage
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "turnId",
-                    "usage"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/UserMessageAddedEvent`.
         public struct UserMessageAddedEvent: Codable, Hashable, Sendable {
@@ -18534,41 +12074,6 @@ extension Components {
                 case text
                 case turnId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.UserMessageAddedEvent.KindPayload.self,
-                    forKey: .kind
-                )
-                self.sequence = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .sequence
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.streamId = try container.decode(
-                    Swift.String.self,
-                    forKey: .streamId
-                )
-                self.text = try container.decode(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                self.turnId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .turnId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "sequence",
-                    "sessionId",
-                    "streamId",
-                    "text",
-                    "turnId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/VCSHead`.
         public struct VCSHead: Codable, Hashable, Sendable {
@@ -18603,26 +12108,6 @@ extension Components {
                 case kind
                 case name
                 case oid
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.kind = try container.decode(
-                    Components.Schemas.VCSHead.KindPayload.self,
-                    forKey: .kind
-                )
-                self.name = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                self.oid = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .oid
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "kind",
-                    "name",
-                    "oid"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/VCSStatus`.
@@ -18659,31 +12144,6 @@ extension Components {
                 case pullRequest
                 case root
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.dirty = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .dirty
-                )
-                self.head = try container.decode(
-                    Components.Schemas.VCSHead.self,
-                    forKey: .head
-                )
-                self.pullRequest = try container.decodeIfPresent(
-                    Components.Schemas.GitHubPullRequest.self,
-                    forKey: .pullRequest
-                )
-                self.root = try container.decode(
-                    Swift.String.self,
-                    forKey: .root
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "dirty",
-                    "head",
-                    "pullRequest",
-                    "root"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/VcsCredentialExpiredError`.
         public struct VcsCredentialExpiredError: Codable, Hashable, Sendable {
@@ -18711,21 +12171,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.VcsCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/VcsRateLimitedError`.
         public struct VcsRateLimitedError: Codable, Hashable, Sendable {
@@ -18752,21 +12197,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.VcsRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/VideoInfo`.
@@ -18833,56 +12263,6 @@ extension Components {
                 case size
                 case width
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.createdAt = try container.decode(
-                    Swift.String.self,
-                    forKey: .createdAt
-                )
-                self.filename = try container.decode(
-                    Swift.String.self,
-                    forKey: .filename
-                )
-                self.height = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .height
-                )
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.mediaType = try container.decode(
-                    Swift.String.self,
-                    forKey: .mediaType
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.sha256 = try container.decode(
-                    Swift.String.self,
-                    forKey: .sha256
-                )
-                self.size = try container.decode(
-                    Swift.Int64.self,
-                    forKey: .size
-                )
-                self.width = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .width
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "createdAt",
-                    "filename",
-                    "height",
-                    "id",
-                    "mediaType",
-                    "sessionId",
-                    "sha256",
-                    "size",
-                    "width"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/ViewReveal`.
         public struct ViewReveal: Codable, Hashable, Sendable {
@@ -18917,31 +12297,6 @@ extension Components {
                 case line
                 case sessionId
                 case viewId
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.annotation = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .annotation
-                )
-                self.line = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .line
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.viewId = try container.decode(
-                    Swift.String.self,
-                    forKey: .viewId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "annotation",
-                    "line",
-                    "sessionId",
-                    "viewId"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ViewRevealInput`.
@@ -18996,16 +12351,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case delivered
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.delivered = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .delivered
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "delivered"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkingTreeDiffAnnotationAnchor`.
         public struct WorkingTreeDiffAnnotationAnchor: Codable, Hashable, Sendable {
@@ -19059,46 +12404,6 @@ extension Components {
                 case targetId
                 case targetRevision
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.endLine = try container.decode(
-                    Swift.Int.self,
-                    forKey: .endLine
-                )
-                self.fileRevision = try container.decode(
-                    Swift.String.self,
-                    forKey: .fileRevision
-                )
-                self.path = try container.decode(
-                    Swift.String.self,
-                    forKey: .path
-                )
-                self.side = try container.decode(
-                    Swift.String.self,
-                    forKey: .side
-                )
-                self.startLine = try container.decode(
-                    Swift.Int.self,
-                    forKey: .startLine
-                )
-                self.targetId = try container.decode(
-                    Swift.String.self,
-                    forKey: .targetId
-                )
-                self.targetRevision = try container.decode(
-                    Swift.String.self,
-                    forKey: .targetRevision
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "endLine",
-                    "fileRevision",
-                    "path",
-                    "side",
-                    "startLine",
-                    "targetId",
-                    "targetRevision"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkingTreePage`.
         public struct WorkingTreePage: Codable, Hashable, Sendable {
@@ -19128,26 +12433,6 @@ extension Components {
                 case nextCursor
                 case observation
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.files = try container.decode(
-                    [Components.Schemas.DiffFileSummary].self,
-                    forKey: .files
-                )
-                self.nextCursor = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .nextCursor
-                )
-                self.observation = try container.decode(
-                    Components.Schemas.DiffObservation.self,
-                    forKey: .observation
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "files",
-                    "nextCursor",
-                    "observation"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceBinaryFileError`.
         public struct WorkspaceBinaryFileError: Codable, Hashable, Sendable {
@@ -19174,21 +12459,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceBinaryFileError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceCapacityExceededError`.
@@ -19223,26 +12493,6 @@ extension Components {
                 case details
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceCapacityExceededError.CodePayload.self,
-                    forKey: .code
-                )
-                self.details = try container.decode(
-                    Components.Schemas.WorkspaceErrorDetails.self,
-                    forKey: .details
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "details",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceCredentialExpiredError`.
         public struct WorkspaceCredentialExpiredError: Codable, Hashable, Sendable {
@@ -19269,21 +12519,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceCredentialExpiredError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceDirectoryEntry`.
@@ -19331,41 +12566,6 @@ extension Components {
                 case name
                 case path
                 case size
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.fileRevision = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .fileRevision
-                )
-                self.kind = try container.decode(
-                    Swift.String.self,
-                    forKey: .kind
-                )
-                self.modifiedAt = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .modifiedAt
-                )
-                self.name = try container.decode(
-                    Swift.String.self,
-                    forKey: .name
-                )
-                self.path = try container.decode(
-                    Swift.String.self,
-                    forKey: .path
-                )
-                self.size = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .size
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "fileRevision",
-                    "kind",
-                    "modifiedAt",
-                    "name",
-                    "path",
-                    "size"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceErrorDetails`.
@@ -19426,36 +12626,6 @@ extension Components {
                 case startLine
                 case workspaceId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.endLine = try container.decode(
-                    Swift.Int.self,
-                    forKey: .endLine
-                )
-                self.fileRevision = try container.decode(
-                    Swift.String.self,
-                    forKey: .fileRevision
-                )
-                self.path = try container.decode(
-                    Swift.String.self,
-                    forKey: .path
-                )
-                self.startLine = try container.decode(
-                    Swift.Int.self,
-                    forKey: .startLine
-                )
-                self.workspaceId = try container.decode(
-                    Swift.String.self,
-                    forKey: .workspaceId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "endLine",
-                    "fileRevision",
-                    "path",
-                    "startLine",
-                    "workspaceId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceInvalidPathError`.
         public struct WorkspaceInvalidPathError: Codable, Hashable, Sendable {
@@ -19482,21 +12652,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceInvalidPathError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceLimitExceededError`.
@@ -19530,26 +12685,6 @@ extension Components {
                 case code
                 case details
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceLimitExceededError.CodePayload.self,
-                    forKey: .code
-                )
-                self.details = try container.decode(
-                    Components.Schemas.WorkspaceErrorDetails.self,
-                    forKey: .details
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "details",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceLimits`.
@@ -19628,66 +12763,6 @@ extension Components {
                 case maxPreviewBytes
                 case maxPreviewLines
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.defaultDirectoryPageSize = try container.decode(
-                    Swift.Int.self,
-                    forKey: .defaultDirectoryPageSize
-                )
-                self.maxActiveRequests = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxActiveRequests
-                )
-                self.maxDirectoryEntries = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxDirectoryEntries
-                )
-                self.maxDirectoryObservationBytes = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxDirectoryObservationBytes
-                )
-                self.maxDirectoryPageSize = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxDirectoryPageSize
-                )
-                self.maxDirectoryResponseBytes = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxDirectoryResponseBytes
-                )
-                self.maxPathBytes = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxPathBytes
-                )
-                self.maxPathComponents = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxPathComponents
-                )
-                self.maxPendingRequests = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxPendingRequests
-                )
-                self.maxPreviewBytes = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxPreviewBytes
-                )
-                self.maxPreviewLines = try container.decode(
-                    Swift.Int.self,
-                    forKey: .maxPreviewLines
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "defaultDirectoryPageSize",
-                    "maxActiveRequests",
-                    "maxDirectoryEntries",
-                    "maxDirectoryObservationBytes",
-                    "maxDirectoryPageSize",
-                    "maxDirectoryResponseBytes",
-                    "maxPathBytes",
-                    "maxPathComponents",
-                    "maxPendingRequests",
-                    "maxPreviewBytes",
-                    "maxPreviewLines"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceNotDirectoryError`.
         public struct WorkspaceNotDirectoryError: Codable, Hashable, Sendable {
@@ -19714,21 +12789,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceNotDirectoryError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceNotFileError`.
@@ -19757,21 +12817,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceNotFileError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceOmission`.
         public struct WorkspaceOmission: Codable, Hashable, Sendable {
@@ -19794,21 +12839,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case count
                 case reason
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.count = try container.decode(
-                    Swift.Int.self,
-                    forKey: .count
-                )
-                self.reason = try container.decode(
-                    Swift.String.self,
-                    forKey: .reason
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "count",
-                    "reason"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceOutsideWorkspaceError`.
@@ -19837,21 +12867,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceOutsideWorkspaceError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspacePermissionDeniedError`.
         public struct WorkspacePermissionDeniedError: Codable, Hashable, Sendable {
@@ -19879,21 +12894,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspacePermissionDeniedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceRateLimitedError`.
         public struct WorkspaceRateLimitedError: Codable, Hashable, Sendable {
@@ -19920,21 +12920,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceRateLimitedError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceRef`.
@@ -19977,36 +12962,6 @@ extension Components {
                 case state
                 case workspaceId
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.cwd = try container.decode(
-                    Swift.String.self,
-                    forKey: .cwd
-                )
-                self.limits = try container.decode(
-                    Components.Schemas.WorkspaceLimits.self,
-                    forKey: .limits
-                )
-                self.sessionId = try container.decode(
-                    Swift.String.self,
-                    forKey: .sessionId
-                )
-                self.state = try container.decode(
-                    Swift.String.self,
-                    forKey: .state
-                )
-                self.workspaceId = try container.decode(
-                    Swift.String.self,
-                    forKey: .workspaceId
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "cwd",
-                    "limits",
-                    "sessionId",
-                    "state",
-                    "workspaceId"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceStaleCursorError`.
         public struct WorkspaceStaleCursorError: Codable, Hashable, Sendable {
@@ -20033,21 +12988,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case code
                 case message
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceStaleCursorError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceStaleFileError`.
@@ -20082,26 +13022,6 @@ extension Components {
                 case details
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceStaleFileError.CodePayload.self,
-                    forKey: .code
-                )
-                self.details = try container.decode(
-                    Components.Schemas.WorkspaceErrorDetails.self,
-                    forKey: .details
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "details",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceStaleWorkspaceError`.
         public struct WorkspaceStaleWorkspaceError: Codable, Hashable, Sendable {
@@ -20135,26 +13055,6 @@ extension Components {
                 case details
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceStaleWorkspaceError.CodePayload.self,
-                    forKey: .code
-                )
-                self.details = try container.decode(
-                    Components.Schemas.WorkspaceErrorDetails.self,
-                    forKey: .details
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "details",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/WorkspaceSymlinkTraversalError`.
         public struct WorkspaceSymlinkTraversalError: Codable, Hashable, Sendable {
@@ -20182,21 +13082,6 @@ extension Components {
                 case code
                 case message
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.code = try container.decode(
-                    Components.Schemas.WorkspaceSymlinkTraversalError.CodePayload.self,
-                    forKey: .code
-                )
-                self.message = try container.decode(
-                    Swift.String.self,
-                    forKey: .message
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "code",
-                    "message"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/diffCapacityDetails`.
         public struct DiffCapacityDetails: Codable, Hashable, Sendable {
@@ -20211,16 +13096,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case scope
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.scope = try container.decode(
-                    Swift.String.self,
-                    forKey: .scope
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "scope"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/diffLimitDetails`.
@@ -20237,16 +13112,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case limit
             }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.limit = try container.decode(
-                    Swift.String.self,
-                    forKey: .limit
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "limit"
-                ])
-            }
         }
         /// - Remark: Generated from `#/components/schemas/diffUnsupportedRepositoryDetails`.
         public struct DiffUnsupportedRepositoryDetails: Codable, Hashable, Sendable {
@@ -20261,16 +13126,6 @@ extension Components {
             }
             public enum CodingKeys: String, CodingKey {
                 case reason
-            }
-            public init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.reason = try container.decode(
-                    Swift.String.self,
-                    forKey: .reason
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "reason"
-                ])
             }
         }
     }

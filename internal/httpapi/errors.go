@@ -153,7 +153,7 @@ func decodeDeclaredError(declared []ErrorResponse, statusCode int, body []byte) 
 			Details json.RawMessage `json:"details"`
 		} `json:"error"`
 	}
-	if err := decodeStrictJSONObject(body, &envelope); err != nil || envelope.Error.Code == "" || !protocol.ValidErrorMessage(envelope.Error.Message) {
+	if err := decodeJSONObject(body, &envelope); err != nil || envelope.Error.Code == "" || !protocol.ValidErrorMessage(envelope.Error.Message) {
 		if statusCode == http.StatusNotFound && err != nil && !json.Valid(body) {
 			return ErrOperationNotServed
 		}
@@ -162,17 +162,16 @@ func decodeDeclaredError(declared []ErrorResponse, statusCode int, body []byte) 
 	if !containsCode(declaration.Codes, envelope.Error.Code) {
 		return fmt.Errorf("daemon returned undeclared error code %q for HTTP %d", envelope.Error.Code, statusCode)
 	}
+	// Details a code doesn't declare are a member this client doesn't know,
+	// which it ignores (ADR 0095).
 	detailsType, requiresDetails := declaration.Details[envelope.Error.Code]
-	if !requiresDetails && len(envelope.Error.Details) != 0 {
-		return fmt.Errorf("daemon returned unexpected details for error code %q", envelope.Error.Code)
-	}
 	apiError := &APIError{StatusCode: statusCode, Code: string(envelope.Error.Code), Message: envelope.Error.Message}
 	if requiresDetails {
 		if len(envelope.Error.Details) == 0 {
 			return fmt.Errorf("daemon omitted details for error code %q", envelope.Error.Code)
 		}
 		details := reflect.New(detailsType)
-		if err := decodeStrictJSONObject(envelope.Error.Details, details.Interface()); err != nil {
+		if err := decodeJSONObject(envelope.Error.Details, details.Interface()); err != nil {
 			return fmt.Errorf("daemon returned malformed details for error code %q: %w", envelope.Error.Code, err)
 		}
 		apiError.TypedDetails = details.Elem().Interface()
@@ -313,13 +312,14 @@ func containsCode(codes []ErrorCode, code ErrorCode) bool {
 	return false
 }
 
-func decodeStrictJSONObject(data []byte, target any) error {
+// decodeJSONObject decodes exactly one JSON object the server sent, ignoring
+// members target doesn't declare (ADR 0095).
+func decodeJSONObject(data []byte, target any) error {
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) < 2 || trimmed[0] != '{' || trimmed[len(trimmed)-1] != '}' {
 		return fmt.Errorf("expected one JSON object")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(trimmed))
-	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		return err
 	}

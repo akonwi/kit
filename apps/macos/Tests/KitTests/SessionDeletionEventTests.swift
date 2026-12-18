@@ -191,7 +191,8 @@ struct SessionDeletionWatchTests {
         #expect(try SessionDeletionRecords.decode(ServerSentEvent(event: "session.deleted", data: #"{"sessionId":""# + deletedA + #""}"#)) == deletedA)
         #expect(throws: ClientError.self) { try SessionDeletionRecords.decode(ServerSentEvent(event: "session.created", data: #"{"sessionId":""# + deletedA + #""}"#)) }
         #expect(throws: ClientError.self) { try SessionDeletionRecords.decode(ServerSentEvent(id: "1", event: "session.deleted", data: #"{"sessionId":""# + deletedA + #""}"#)) }
-        #expect(throws: ClientError.self) { try SessionDeletionRecords.decode(ServerSentEvent(event: "session.deleted", data: #"{"sessionId":""# + deletedA + #"","extra":1}"#)) }
+        // A member the record doesn't declare is ignored (ADR 0095).
+        #expect(try SessionDeletionRecords.decode(ServerSentEvent(event: "session.deleted", data: #"{"sessionId":""# + deletedA + #"","extra":1}"#)) == deletedA)
         #expect(throws: ClientError.self) { try SessionDeletionRecords.validated([deletedA, deletedA], asked: [deletedA]) }
         #expect(throws: ClientError.self) { try SessionDeletionRecords.validated([deletedB], asked: [deletedA]) }
         #expect(try SessionDeletionRecords.validated([deletedA], asked: [deletedA, deletedB]) == [deletedA])

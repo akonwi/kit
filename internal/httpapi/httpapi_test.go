@@ -80,13 +80,8 @@ func TestDecodeOperationErrorUsesDeclaredStatusCodesAndTypedDetails(t *testing.T
 	if details, ok := apiErr.TypedDetails.(protocol.ScratchpadErrorDetails); !ok || details.Scratchpad == nil {
 		t.Fatalf("typed details = %#v", apiErr.TypedDetails)
 	}
-	for _, body := range []string{
-		`{"error":{"code":"conflict","message":"wrong code"}}`,
-		`{"error":{"code":"scratchpad_revision_exhausted","message":"wrong details","details":{}}}`,
-	} {
-		if err := DecodeOperationError(UpdateScratchpad, http.StatusConflict, []byte(body)); errors.As(err, &apiErr) {
-			t.Fatalf("accepted drifted operation error: %#v", err)
-		}
+	if err := DecodeOperationError(UpdateScratchpad, http.StatusConflict, []byte(`{"error":{"code":"conflict","message":"wrong code"}}`)); errors.As(err, &apiErr) {
+		t.Fatalf("accepted drifted operation error: %#v", err)
 	}
 	if err := DecodeOperationError(UpdateScratchpad, http.StatusUpgradeRequired, []byte(`{"error":{"code":"protocol_mismatch","message":"session protocol mismatch"}}`)); !errors.As(err, &apiErr) || !apiErr.IncompatibleDaemon() {
 		t.Fatalf("protocol mismatch = %#v", err)
@@ -103,9 +98,6 @@ func TestDecodeOperationErrorRejectsMalformedScratchpadErrors(t *testing.T) {
 		{"missing conflict record", http.StatusConflict, `{"error":{"code":"scratchpad_revision_conflict","message":"scratchpad revision conflict","details":{}}}`},
 		{"omitted conflict details", http.StatusConflict, `{"error":{"code":"scratchpad_revision_conflict","message":"scratchpad revision conflict"}}`},
 		{"undeclared status for code", http.StatusBadRequest, `{"error":{"code":"scratchpad_revision_conflict","message":"scratchpad revision conflict","details":{"scratchpad":` + record + `}}}}`},
-		{"unknown record field", http.StatusConflict, `{"error":{"code":"scratchpad_revision_conflict","message":"scratchpad revision conflict","details":{"scratchpad":` + record + `,"unexpected":true}}}}`},
-		{"details on code without details", http.StatusServiceUnavailable, `{"error":{"code":"scratchpad_unavailable","message":"scratchpad unavailable","details":{"unexpected":"value"}}}`},
-		{"null details", http.StatusServiceUnavailable, `{"error":{"code":"scratchpad_unavailable","message":"scratchpad unavailable","details":null}}`},
 		{"legacy string body", http.StatusServiceUnavailable, `{"error":"scratchpad unavailable"}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -137,7 +129,37 @@ func TestLegacyDecoderAcceptsCommonPreRoutingErrors(t *testing.T) {
 	}
 }
 
-func TestCallEscapesPathStrictlyDecodesAndPassesErrors(t *testing.T) {
+// TestDecodeOperationErrorIgnoresUnknownMembers keeps errors readable when a
+// later server adds members to them (ADR 0095).
+func TestDecodeOperationErrorIgnoresUnknownMembers(t *testing.T) {
+	record := `{"ownerSessionId":"session_0123456789abcdef0123456789abcdef","content":"shared","revision":"2","updatedAt":"2026-03-23T12:34:56Z"`
+	for _, test := range []struct {
+		name   string
+		status int
+		body   string
+		want   APIError
+	}{
+		{"unknown envelope member", http.StatusServiceUnavailable, `{"error":{"code":"scratchpad_unavailable","message":"scratchpad unavailable","hint":"retry"},"trace":"t"}`,
+			APIError{StatusCode: http.StatusServiceUnavailable, Code: "scratchpad_unavailable", Message: "scratchpad unavailable"}},
+		{"details on code without details", http.StatusServiceUnavailable, `{"error":{"code":"scratchpad_unavailable","message":"scratchpad unavailable","details":{"unexpected":"value"}}}`,
+			APIError{StatusCode: http.StatusServiceUnavailable, Code: "scratchpad_unavailable", Message: "scratchpad unavailable"}},
+		{"unknown record member", http.StatusConflict, `{"error":{"code":"scratchpad_revision_conflict","message":"scratchpad revision conflict","details":{"scratchpad":` + record + `,"unexpected":true},"extra":1}}}`,
+			APIError{StatusCode: http.StatusConflict, Code: "scratchpad_revision_conflict", Message: "scratchpad revision conflict"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var apiErr *APIError
+			if err := DecodeOperationError(UpdateScratchpad, test.status, []byte(test.body)); !errors.As(err, &apiErr) ||
+				apiErr.StatusCode != test.want.StatusCode || apiErr.Code != test.want.Code || apiErr.Message != test.want.Message {
+				t.Fatalf("decoded error = %#v; want %#v", err, test.want)
+			}
+			if test.status == http.StatusConflict && (apiErr.CurrentScratchpad == nil || apiErr.CurrentScratchpad.Content != "shared") {
+				t.Fatalf("conflict scratchpad = %#v", apiErr.CurrentScratchpad)
+			}
+		})
+	}
+}
+
+func TestCallEscapesPathDecodesAndPassesErrors(t *testing.T) {
 	op := Operation[SessionPath, testInput, testOutput]{ID: "test", Method: http.MethodPut, Path: "/items/{sessionID}", Success: http.StatusOK,
 		Errors: []ErrorResponse{{Status: http.StatusNotFound, Codes: []ErrorCode{ErrorNotFound}}}}
 	transport := testTransport(func(_ context.Context, method, path string, body io.Reader, jsonBody bool) (*http.Response, error) {
@@ -164,8 +186,9 @@ func TestCallEscapesPathStrictlyDecodesAndPassesErrors(t *testing.T) {
 	transport = func(context.Context, string, string, io.Reader, bool) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"value":"ok","extra":1}`))}, nil
 	}
-	if _, err := Call(t.Context(), transport, op, SessionPath{}, testInput{}); err == nil {
-		t.Fatal("Call accepted unknown response field")
+	// A response member this client doesn't know is ignored (ADR 0095).
+	if output, err := Call(t.Context(), transport, op, SessionPath{}, testInput{}); err != nil || output != (testOutput{Value: "ok"}) {
+		t.Fatalf("Call with an unknown response member = %+v, %v", output, err)
 	}
 }
 
@@ -263,7 +286,6 @@ func TestDecodeOperationErrorCarriesTheCompactionFailureReason(t *testing.T) {
 			"undeclared reason": `{"error":{"code":"compaction_failed","message":"context compaction failed","details":{"reason":"disk_full"}}}`,
 			"missing reason":    `{"error":{"code":"compaction_failed","message":"context compaction failed","details":{}}}`,
 			"omitted details":   `{"error":{"code":"compaction_failed","message":"context compaction failed"}}`,
-			"provider text":     `{"error":{"code":"compaction_failed","message":"context compaction failed","details":{"reason":"provider_error","cause":"HTTP 500"}}}`,
 			"generic code":      `{"error":{"code":"unprocessable","message":"context compaction failed"}}`,
 		} {
 			if err := op(http.StatusUnprocessableEntity, []byte(body)); errors.As(err, &apiErr) {

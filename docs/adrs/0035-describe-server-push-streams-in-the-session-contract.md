@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. [ADR 0095](0095-let-clients-ignore-members-they-dont-know.md) lets
+clients ignore payload members they don't know.
 
 ## Context
 
@@ -87,8 +88,8 @@ ADR 0011. Newline-delimited JSON is not used.
   payloads. Streams do not implement framing by hand.
 - Generated clients receive the raw body and decode it with their runtime's
   SSE support using the published payload schema. Where that support is more
-  lenient than this ADR, for example by joining multiple `data` lines,
-  dropping a truncated final record, or ignoring unknown fields, the client
+  lenient than this ADR, for example by joining multiple `data` lines or
+  dropping a truncated final record, the client
   transport enforces these rules itself. Client transports bound each
   record and the time between records rather than the total response length,
   because a stream has no natural end.

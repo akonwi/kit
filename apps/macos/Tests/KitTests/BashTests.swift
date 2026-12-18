@@ -173,9 +173,9 @@ private actor ShellResults {
         let generated = try JSONDecoder().decode(Components.Schemas.SessionSnapshot.self, from: data)
         #expect(generated.session.id == "s")
         #expect(try snapshot(#","widgets":[{"speed":3}]"#).session.id == "s")
-        // A member it knows is still decoded strictly.
+        // So does every record inside it (ADR 0095).
         let nested = Data(Self.snapshotJSON.replacingOccurrences(of: #""session":{"#, with: #""session":{"widget":1,"#).appending(#","messages":[]}"#).utf8)
-        #expect(throws: (any Error).self) { try JSONDecoder().decode(Components.Schemas.SessionSnapshot.self, from: nested) }
+        #expect(try JSONDecoder().decode(Components.Schemas.SessionSnapshot.self, from: nested).session == generated.session)
     }
     @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_BASH_LIVE_TEST"] == "1"))
     func liveExecutionContextAndAbort() async throws {

@@ -4,6 +4,8 @@
 
 Accepted. [ADR 0072](0072-share-shell-executions-with-every-attached-client.md)
 opens the `SessionEvent` kind vocabulary.
+[ADR 0095](0095-let-clients-ignore-members-they-dont-know.md) lets clients
+ignore members a variant doesn't declare.
 
 ## Context
 
@@ -40,8 +42,9 @@ published contract.
   is a sealed interface. Each kind has one payload type holding only that
   kind's fields.
 - The union implements `MarshalJSON` and `UnmarshalJSON`. Decoding reads `kind`,
-  then strictly decodes the common fields and the matching payload type from
-  the same object, rejecting unknown fields and unknown kinds.
+  then decodes the common fields and the matching payload type from the same
+  object, rejecting unknown kinds and ignoring members the kind doesn't
+  declare (ADR 0095).
 - Consumers use type switches over payload types. A test verifies that every
   declared kind has exactly one payload type and round-trips.
 - An unrecognized kind is a decoding error in every client, and adding a kind
@@ -62,8 +65,8 @@ published contract.
   its discriminator mapping. Anonymous variants are not used because generated
   clients cannot name them.
 - Each variant schema is complete: the common fields, the variant fields,
-  `kind` constrained to one value, and `additionalProperties: false`. Variants
-  do not use `allOf` composition.
+  and `kind` constrained to one value. Variants allow additional properties,
+  which clients ignore (ADR 0095), and do not use `allOf` composition.
 - A field is `required` when every valid record of that kind carries it on the
   wire. A field whose zero value the current protocol omits stays optional and
   declares its default.

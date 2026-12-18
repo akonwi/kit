@@ -24,7 +24,7 @@ type embeddingPayload struct {
 	Value string       `json:"value"`
 }
 
-func TestStrictPayloadAppliesEmbeddedFieldPromotion(t *testing.T) {
+func TestPayloadAppliesEmbeddedFieldPromotion(t *testing.T) {
 	for _, test := range []struct {
 		body string
 		ok   bool
@@ -37,7 +37,7 @@ func TestStrictPayloadAppliesEmbeddedFieldPromotion(t *testing.T) {
 		{`{"ready":true,"value":"a"}`, false},
 	} {
 		var payload embeddingPayload
-		if err := decodeStrictPayload([]byte(test.body), &payload); (err == nil) != test.ok {
+		if err := decodePayload([]byte(test.body), &payload); (err == nil) != test.ok {
 			t.Errorf("%s: err = %v, want ok=%t", test.body, err, test.ok)
 		}
 	}

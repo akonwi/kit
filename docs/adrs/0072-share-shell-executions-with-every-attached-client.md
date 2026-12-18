@@ -7,6 +7,8 @@ and the session event vocabulary of
 [ADR 0033](0033-adopt-consistent-protocol-event-vocabulary.md), and opens the
 `SessionEvent` union that
 [ADR 0032](0032-model-protocol-variants-as-discriminated-unions.md) closes.
+[ADR 0095](0095-let-clients-ignore-members-they-dont-know.md) extends its open
+snapshot members to every record a server sends.
 
 ## Context
 
@@ -140,12 +142,13 @@ of top-level snapshot members:
 - A client ignores a top-level snapshot member it doesn't know.
 
 This doesn't change how a client decodes the event kinds and snapshot members
-it knows. The Go client still rejects an unknown field in them, or a field the
-kind doesn't carry.
+it knows. [ADR 0095](0095-let-clients-ignore-members-they-dont-know.md) lets
+clients ignore unknown members inside them too.
 
 A server can therefore add a session event kind, or a top-level snapshot
-member, without a protocol change. Changing an existing kind's fields, or
-changing a member clients know, still needs one. In the contract, the
+member, without a protocol change. Removing a field of an existing kind or
+member, making one required, or changing its type or meaning still needs
+one. In the contract, the
 `SessionEvent` union declares `x-kit-open-union: true` and keeps its
 discriminator mapping, and `SessionSnapshot` doesn't forbid additional
 properties. The compatibility gate accepts a variant added to a union that the
