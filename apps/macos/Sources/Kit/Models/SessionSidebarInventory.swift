@@ -60,6 +60,48 @@ import Foundation
         return order.map { moving.contains($0) ? next.next() ?? $0 : $0 }
     }
 
+    /// One server's part of a sidebar grouped by server.
+    struct Section<Row> {
+        let server: String
+        var rows: [Row]
+    }
+
+    /// `rows` grouped by server: `servers` in their order, each with a
+    /// section even when it has no rows, then any other server a row names.
+    /// Each section keeps its rows in `rows`' order, so a family, which
+    /// shares its server, stays together.
+    static func sections<Row>(_ rows: [Row], id: (Row) -> String, servers: [String]) -> [Section<Row>] {
+        var sections = servers.map { Section<Row>(server: $0, rows: []) }
+        var index = Dictionary(servers.enumerated().map { ($1, $0) }) { first, _ in first }
+        for row in rows {
+            let server = SessionWindowModel.identity(treeKey: id(row)).server
+            if let at = index[server] {
+                sections[at].rows.append(row)
+            } else {
+                index[server] = sections.count
+                sections.append(Section(server: server, rows: [row]))
+            }
+        }
+        return sections
+    }
+
+    /// `rows` in the order a sidebar grouped by `servers` shows them,
+    /// leaving out the rows of servers folded in `collapsed`.
+    static func grouped<Row>(_ rows: [Row], id: (Row) -> String, servers: [String], collapsed: Set<String>) -> [Row] {
+        sections(rows, id: id, servers: servers)
+            .filter { !collapsed.contains(serverKey($0.server)) }
+            .flatMap(\.rows)
+    }
+
+    /// The key that folds a server in a window's folded families. No
+    /// session's tree key ends in a slash.
+    static func serverKey(_ server: String) -> String { server + "/" }
+
+    /// The server a folded-server key names, or nil for a session's key.
+    static func server(folded key: String) -> String? {
+        key.count > 1 && key.hasSuffix("/") ? String(key.dropLast()) : nil
+    }
+
     private static func keyed(_ session: SessionExcerpt, server: String) -> SessionExcerpt {
         var entry = session
         entry.id = SessionWindowModel.treeKey(SessionIdentity(server: server, session: session.id))

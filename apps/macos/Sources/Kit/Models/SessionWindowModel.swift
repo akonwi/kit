@@ -207,10 +207,57 @@ final class SessionWindowModel: Identifiable {
     var familyOrder: [SessionTab] { sidebarOpenTabs(collapsed: []) }
 
     private func sidebarOpenTabs(collapsed: Set<String>) -> [SessionTab] {
-        guard !sidebarOrder.isEmpty else { return tree(collapsed: collapsed).compactMap(\.tab) }
+        guard !sidebarOrder.isEmpty else {
+            let rows = tree(collapsed: collapsed)
+            return sidebarGrouped(rows.filter { $0.tab?.isLauncher != true }, id: \.id, collapsed: collapsed)
+                .compactMap(\.tab) + rows.compactMap(\.tab).filter(\.isLauncher)
+        }
         let entries = sidebarEntries
-        return SessionSidebarInventory.rows(entries, order: sidebarKeys(entries), collapsed: collapsed)
+        let rows = SessionSidebarInventory.rows(entries, order: sidebarKeys(entries), collapsed: collapsed)
+        return sidebarGrouped(rows, id: \.id, collapsed: collapsed)
             .compactMap { tab(for: Self.identity(treeKey: $0.id)) } + tabs.filter(\.isLauncher)
+    }
+
+    /// Whether the sidebar groups its sessions by server: whenever the app
+    /// knows more than one, whether or not they can be reached.
+    var groupsByServer: Bool { servers.connections.count > 1 }
+
+    /// The servers the sidebar has a section for, in order, while it groups.
+    var sidebarServers: [String] { servers.connections.map(\.name) }
+
+    /// `rows` in the order the sidebar shows them: by server while it
+    /// groups, without the rows of folded servers.
+    func sidebarGrouped<Row>(_ rows: [Row], id: (Row) -> String, collapsed: Set<String>) -> [Row] {
+        guard groupsByServer else { return rows }
+        return SessionSidebarInventory.grouped(rows, id: id, servers: sidebarServers, collapsed: collapsed)
+    }
+
+    /// Whether the sidebar hides a server's sessions under its header.
+    func isServerFolded(_ server: String) -> Bool {
+        collapsed.contains(SessionSidebarInventory.serverKey(server))
+    }
+
+    /// Folds or unfolds a server's section of the sidebar.
+    func toggleServerFolded(_ server: String) {
+        toggleCollapsed(SessionSidebarInventory.serverKey(server))
+    }
+
+    /// Opens the launcher on `server` with its new session form, as + on
+    /// the sidebar's server header does. A server that can't serve one yet
+    /// shows what it needs in the launcher instead.
+    func newSession(on server: String) {
+        guard let connection = servers.connection(named: server) else { return }
+        sidebarPeek.close()
+        let launcher: SessionTab
+        if let existing = tabs.first(where: \.isLauncher) {
+            point(existing, at: server)
+            select(existing)
+            launcher = existing
+        } else {
+            servers.launcherServer = server
+            launcher = open(SessionIdentity(server: server, session: ""))
+        }
+        if connection.status.isConnected { creatingIn = launcher }
     }
 
     /// The tabs next/previous follow: the sidebar's visible tab rows, or
@@ -442,7 +489,8 @@ final class SessionWindowModel: Identifiable {
         var arranged = order.makeIterator()
         sidebarOrder = keys.map { shown.contains($0) ? arranged.next() ?? $0 : $0 }
         let open = Dictionary(uniqueKeysWithValues: tabs.filter { !$0.isLauncher }.map { (Self.treeKey($0.identity), $0) })
-        tabs = order.compactMap { open[$0] } + tabs.filter(\.isLauncher)
+        // The strip follows the sidebar, server by server while it groups.
+        tabs = sidebarGrouped(order, id: { $0 }, collapsed: []).compactMap { open[$0] } + tabs.filter(\.isLauncher)
         onChange(self)
     }
 
@@ -478,9 +526,11 @@ final class SessionWindowModel: Identifiable {
         move(tab, toGap: offset < 0 ? index - 1 : index + 2)
     }
 
-    /// Expands the families that hide a tab, so a selected tab is visible.
+    /// Expands the families that hide a tab, and the server folded over it,
+    /// so a selected tab is visible.
     private func reveal(_ tab: SessionTab) {
         guard !collapsed.isEmpty, !tab.isLauncher else { return }
+        collapsed.remove(SessionSidebarInventory.serverKey(tab.identity.server))
         let all = inventoryRows
         let key = Self.treeKey(tab.identity)
         guard var index = all.firstIndex(where: { $0.id == key }) else { return }
@@ -496,13 +546,15 @@ final class SessionWindowModel: Identifiable {
         collapsed.subtract(ancestors)
     }
 
-    /// Forgets collapsed families that no longer appear. A server whose
-    /// catalog hasn't loaded keeps its families, which may be listed yet.
+    /// Forgets collapsed families that no longer appear, and folded servers
+    /// the app no longer knows. A server whose catalog hasn't loaded keeps
+    /// its families, which may be listed yet.
     private func pruneCollapsed() {
         guard !collapsed.isEmpty else { return }
         let parents = Set(inventoryRows.filter(\.hasChildren).map(\.id))
         collapsed = collapsed.filter { key in
-            parents.contains(key) || servers.connection(named: Self.identity(treeKey: key).server)?.catalog.loaded == false
+            if let server = SessionSidebarInventory.server(folded: key) { return servers.connection(named: server) != nil }
+            return parents.contains(key) || servers.connection(named: Self.identity(treeKey: key).server)?.catalog.loaded == false
         }
     }
 
@@ -606,8 +658,19 @@ final class SessionWindowModel: Identifiable {
 
     func selectAdjacent(_ offset: Int, in placement: SessionTabPlacement) {
         let displayed = navigableTabs(placement)
-        guard displayed.count > 1, let current = displayed.firstIndex(where: { $0.id == selectedTabID }) else { return }
-        select(displayed[(current + offset + displayed.count) % displayed.count])
+        if let current = displayed.firstIndex(where: { $0.id == selectedTabID }) {
+            guard displayed.count > 1 else { return }
+            select(displayed[(current + offset + displayed.count) % displayed.count])
+            return
+        }
+        // The selected tab is folded away: step from its place among every
+        // tab to the nearest one shown that way.
+        let all = placement == .side ? familyOrder : tabs
+        guard let position = all.firstIndex(where: { $0.id == selectedTabID }) else { return }
+        let shown = Set(displayed.map(\.id))
+        let after = Array(all[(position + 1)...]), before = Array(all[..<position])
+        let candidates = offset > 0 ? after + before : before.reversed() + after.reversed()
+        if let next = candidates.first(where: { shown.contains($0.id) }) { select(next) }
     }
 
     /// Selects the session's tab. Otherwise the session replaces a selected
