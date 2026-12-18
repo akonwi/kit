@@ -13,6 +13,7 @@ enum Icon: String, CaseIterable, Sendable {
     case arrowRight = "arrow-right"
     case arrowUp = "arrow-up"
     case arrowUpRight = "arrow-up-right"
+    case arrowUDownLeft = "arrow-u-down-left"
     case arrowsInLineVertical = "arrows-in-line-vertical"
     case arrowsLeftRight = "arrows-left-right"
     case arrowsOutSimple = "arrows-out-simple"

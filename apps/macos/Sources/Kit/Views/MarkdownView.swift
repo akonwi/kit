@@ -35,6 +35,7 @@ struct MarkdownView: View {
 
 private struct MarkdownBlocks: View {
     @Environment(\.mica) private var theme
+    @Environment(\.fenceWrapPosition) private var position
     let blocks: [MarkdownContent.Block]
     var measureSections = false
     var compactHeadings = false
@@ -60,15 +61,18 @@ private struct MarkdownBlocks: View {
                     case .callout(let callout): CalloutBlock(callout: callout, compactHeadings: compactHeadings, size: size)
                     case .list(let items):
                         VStack(alignment: .leading, spacing: MarkdownDocumentRow.itemSpacing) {
-                            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                            ForEach(Array(items.enumerated()), id: \.offset) { number, item in
                                 MarkdownListItem(item: item, compactHeadings: compactHeadings, size: size)
+                                    .environment(\.fenceWrapPosition, position + "/\(index).\(number)")
                             }
                         }
                     case .table(let table): MarkdownTable(table: table)
                     case .rule: Rule().padding(.vertical, 4)
                     case .properties(let properties): MarkdownProperties(properties: properties)
                     }
-                }.background {
+                }
+                .environment(\.fenceWrapPosition, position + "/\(index)")
+                .background {
                     if measureSections && isSectionStart(block, index: index) {
                         GeometryReader { geometry in
                             Color.clear.preference(key: MarkdownSectionFrames.self,
@@ -280,6 +284,9 @@ struct MarkdownDocumentView: View {
     /// Whether the document has the keyboard, as it takes it back from a
     /// closed find bar.
     @FocusState private var focused: Bool
+    /// The Wrap choices on fenced cards, kept while the preview is open as
+    /// the lazy stack rebuilds rows.
+    @State private var fenceWraps = FenceWrapState()
 
     enum Entry: Identifiable {
         case row(MarkdownDocumentRow)
@@ -384,6 +391,7 @@ struct MarkdownDocumentView: View {
             MarkdownPreviewRow(row: found.row, annotations: annotations, highlighted: highlighted.contains(row.id),
                                findCurrent: found.current)
                 .environment(\.findCodeMarks, found.code)
+                .environment(\.fenceWrap, FenceWrapScope(state: fenceWraps, id: "row-\(row.id)"))
                 .padding(.top, row.gap)
         case .note(let note):
             if let annotations {
@@ -897,8 +905,20 @@ extension EnvironmentValues {
 struct CodeBlock: View {
     @Environment(\.mica) private var theme
     @Environment(\.compactCodeBlocks) private var compact
+    @Environment(\.fenceWrapPosition) private var position
     let language: String
     let source: String
+    /// Whether the card offers Wrap. A diagram's or figure's source shown
+    /// because it couldn't be drawn doesn't: it wraps unless it draws with
+    /// box-drawing characters.
+    let offersWrap: Bool
+    private var choice = FenceWrapChoice()
+
+    init(language: String, source: String, offersWrap: Bool = true) {
+        self.language = language
+        self.source = source
+        self.offersWrap = offersWrap
+    }
 
     var body: some View {
         if compact {
@@ -909,14 +929,17 @@ struct CodeBlock: View {
         } else if UnifiedDiff.isFenceLanguage(language) {
             DiffFence(language: language, source: source)
         } else {
-            FenceCard(label: language.isEmpty ? "CODE" : language.uppercased(), copy: source) {
-                if Self.keepsColumns(source) {
+            let card = FenceWrapCard(position: position, language: language, source: source)
+            // A tree or diagram keeps its columns until the reader wraps it.
+            let wraps = offersWrap ? choice.binding(card, default: !Self.keepsColumns(source)) : .constant(!Self.keepsColumns(source))
+            FenceCard(label: language.isEmpty ? "CODE" : language.uppercased(), copy: source, wrap: offersWrap ? wraps : nil) {
+                if wraps.wrappedValue {
+                    HighlightedCodeText(language: language, source: source, continuationIndent: Self.continuationIndent)
+                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                } else {
                     KitScrollView(.horizontal) {
                         HighlightedCodeText(language: language, source: source).padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                } else {
-                    HighlightedCodeText(language: language, source: source, continuationIndent: Self.continuationIndent)
-                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -927,14 +950,14 @@ struct CodeBlock: View {
 
     /// Whether `source` draws with box-drawing characters, as a tree or an
     /// ASCII diagram does, whose columns wrapping would break: it scrolls
-    /// sideways instead of wrapping.
+    /// sideways until the reader turns Wrap on.
     static func keepsColumns(_ source: String) -> Bool {
         source.unicodeScalars.contains { (0x2500...0x257F).contains($0.value) }
     }
 }
 
 /// The card fenced Markdown blocks are shown in: a label and a copy action
-/// above their content.
+/// above their content, with a Wrap toggle before Copy when given one.
 struct FenceCard<Content: View>: View {
     @Environment(\.mica) private var theme
     let label: String
@@ -946,6 +969,9 @@ struct FenceCard<Content: View>: View {
     var open: (@MainActor () -> Void)? = nil
     /// A control of the content's own, before Open and Copy.
     var accessory: AnyView? = nil
+    /// Whether the content wraps its long lines, toggled by a Wrap button
+    /// before Copy; nil offers no button.
+    var wrap: Binding<Bool>? = nil
     @ViewBuilder let content: Content
     @State private var copied = false
 
@@ -964,6 +990,15 @@ struct FenceCard<Content: View>: View {
                     Button("Open", icon: .arrowsOutSimple, size: 10, margin: Self.copyMargin, action: open)
                         .buttonStyle(HoverFillButtonStyle(margin: Self.copyMargin))
                         .font(.kit(size: 10)).foregroundStyle(theme.muted)
+                }
+                if let wrap {
+                    // On keeps the fill and takes the text colour; hovering
+                    // an off button fills it but leaves it muted.
+                    Button("Wrap", icon: .arrowUDownLeft, size: 10, margin: Self.copyMargin) { wrap.wrappedValue.toggle() }
+                        .buttonStyle(HoverFillButtonStyle(margin: Self.copyMargin, selected: wrap.wrappedValue))
+                        .font(.kit(size: 10)).foregroundStyle(wrap.wrappedValue ? theme.text : theme.muted)
+                        .accessibilityValue(wrap.wrappedValue ? "On" : "Off")
+                        .accessibilityAddTraits(wrap.wrappedValue ? .isSelected : [])
                 }
                 Button(copied ? "Copied" : "Copy", icon: copied ? .check : .copy, size: 10, margin: Self.copyMargin) {
                     pasteboard.clearContents()

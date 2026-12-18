@@ -107,9 +107,11 @@ struct HoverFillButtonStyle: ButtonStyle {
     /// How far the fill reaches past what the label draws.
     var outset = CGSize(width: 4, height: 2)
     var cornerRadius: CGFloat = 3
+    /// Keeps the fill while a toggle is on, as well as under the pointer.
+    var selected = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Tracked(configuration: configuration, margin: margin, outset: outset, cornerRadius: cornerRadius)
+        Tracked(configuration: configuration, margin: margin, outset: outset, cornerRadius: cornerRadius, selected: selected)
     }
 
     private struct Tracked: View {
@@ -119,9 +121,10 @@ struct HoverFillButtonStyle: ButtonStyle {
         let margin: CGFloat
         let outset: CGSize
         let cornerRadius: CGFloat
+        let selected: Bool
 
         var body: some View {
-            HoverFillLabel(highlighted: enabled && (hovering || configuration.isPressed), margin: margin, outset: outset,
+            HoverFillLabel(highlighted: enabled && (selected || hovering || configuration.isPressed), margin: margin, outset: outset,
                            cornerRadius: cornerRadius) {
                 configuration.label
             }
