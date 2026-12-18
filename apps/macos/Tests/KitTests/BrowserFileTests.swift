@@ -195,7 +195,7 @@ private struct Site {
 }
 
 /// Real WebKit pages from files on this Mac.
-@MainActor struct BrowserLocalPageTests {
+@MainActor @Suite(.serialized) struct BrowserLocalPageTests {
     static let index = """
         <!doctype html><html><head><title>Index</title><link rel="stylesheet" href="style.css"></head>
         <body style="margin:0"><a id="out" href="../other/o.html"

@@ -58,7 +58,7 @@ struct BrowserLinkDispositionTests {
 
 /// WebKit's engine opens a link the person ⌘-clicks in a new tab instead
 /// of in its own, and leaves every other navigation where it was.
-@MainActor struct BrowserLinkPolicyTests {
+@MainActor @Suite(.serialized) struct BrowserLinkPolicyTests {
     @MainActor private final class Page {
         let engine: WebKitBrowserEngine
         let view: WKWebView
@@ -386,7 +386,7 @@ struct BrowserLinkDispositionTests {
 /// Links in a real WebKit page served from a loopback server, clicked as
 /// AppKit delivers a person's mouse: ⌘ or the middle button opens the link
 /// in a new tab after this one, and a plain click goes there in this tab.
-@MainActor struct BrowserLinkClickTests {
+@MainActor @Suite(.serialized) struct BrowserLinkClickTests {
     @MainActor private struct Page {
         let server: LoopbackHTTPServer
         let root: URL

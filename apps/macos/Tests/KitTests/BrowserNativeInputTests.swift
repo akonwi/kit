@@ -6,7 +6,7 @@ import WebKit
 
 /// Delivers native input to a real WebKit page staged off screen, as the
 /// agent does on a page whose session tab isn't shown.
-@MainActor struct BrowserNativeInputTests {
+@MainActor @Suite(.serialized) struct BrowserNativeInputTests {
     static let page = """
         <!doctype html><html><head><title>Input</title><style>
         body { margin: 0 } #pad { position: absolute; left: 100px; top: 100px; width: 200px; height: 100px }

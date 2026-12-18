@@ -156,7 +156,8 @@ import WebKit
 /// carries on after a stop; `swift test` runs the main run loop once and
 /// exits when it stops, ending the test process mid-run without a summary.
 @MainActor @Suite(.enabled(if: ProcessInfo.processInfo.processName == "xctest",
-                           "Takes events from AppKit's queue, which ends a `swift test` process; run it with xcodebuild"))
+                           "Takes events from AppKit's queue, which ends a `swift test` process; run it with xcodebuild"),
+        .serialized)
 struct BrowserMouseButtonTests {
     private let pages = ["A", "B", "C"].map { BrowserMouseHarness.page($0) }
 
