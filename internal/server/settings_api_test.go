@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -163,6 +164,65 @@ func TestServerSettingsAreReadAndChangedThroughTheAPI(t *testing.T) {
 		var failure *httpapi.APIError
 		if _, err := client.UpdateServerSettings(t.Context(), input); !errors.As(err, &failure) || failure.Code != "invalid_request" {
 			t.Errorf("%s: error = %v", name, err)
+		}
+	}
+}
+
+// Code mode is reported only while on, and turning it off removes it from
+// the file while keeping the rest of the mcp object.
+func TestMCPCodeModeIsChangedThroughTheAPI(t *testing.T) {
+	client, paths := startSettingsServer(t, `{"mcp":{"future":1}}`)
+	if current, err := client.ServerSettings(t.Context()); err != nil || current.MCPCodeMode {
+		t.Fatalf("initial settings = %+v, %v", current, err)
+	}
+	readMCP := func() map[string]any {
+		t.Helper()
+		var document struct {
+			MCP map[string]any `json:"mcp"`
+		}
+		raw, err := os.ReadFile(paths.Settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(raw, &document); err != nil {
+			t.Fatal(err)
+		}
+		return document.MCP
+	}
+	on, off := true, false
+	updated, err := client.UpdateServerSettings(t.Context(), protocol.UpdateServerSettingsInput{MCPCodeMode: &on})
+	if err != nil || !updated.MCPCodeMode {
+		t.Fatalf("enabled settings = %+v, %v", updated, err)
+	}
+	if mcp := readMCP(); !reflect.DeepEqual(mcp, map[string]any{"codeMode": true, "future": float64(1)}) {
+		t.Fatalf("mcp = %v", mcp)
+	}
+	if reread, err := client.ServerSettings(t.Context()); err != nil || !reread.MCPCodeMode {
+		t.Fatalf("reread settings = %+v, %v", reread, err)
+	}
+	updated, err = client.UpdateServerSettings(t.Context(), protocol.UpdateServerSettingsInput{MCPCodeMode: &off})
+	if err != nil || updated.MCPCodeMode {
+		t.Fatalf("disabled settings = %+v, %v", updated, err)
+	}
+	if mcp := readMCP(); !reflect.DeepEqual(mcp, map[string]any{"future": float64(1)}) {
+		t.Fatalf("mcp = %v", mcp)
+	}
+}
+
+// Settings with code mode off don't name it, so clients that reject members
+// they don't know can still read them (ADR 0095).
+func TestServerSettingsNameCodeModeOnlyWhileOn(t *testing.T) {
+	for _, test := range []struct {
+		settings protocol.ServerSettings
+		want     string
+	}{
+		{protocol.ServerSettings{ModelOverrides: []protocol.ModelOverride{}, PromptCacheRetention: protocol.PromptCacheShort, ReadClaudeConfigs: true},
+			`{"modelOverrides":[],"promptCacheRetention":"short","readClaudeConfigs":true}`},
+		{protocol.ServerSettings{ModelOverrides: []protocol.ModelOverride{}, PromptCacheRetention: protocol.PromptCacheShort, ReadClaudeConfigs: true, MCPCodeMode: true},
+			`{"modelOverrides":[],"promptCacheRetention":"short","readClaudeConfigs":true,"mcpCodeMode":true}`},
+	} {
+		if encoded, err := json.Marshal(test.settings); err != nil || string(encoded) != test.want {
+			t.Errorf("Marshal(%+v) = %s, %v; want %s", test.settings, encoded, err, test.want)
 		}
 	}
 }

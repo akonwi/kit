@@ -12,12 +12,14 @@ server's settings, not its own.
 | Model overrides | `modelOverrides` | per-model context windows; see [model overrides](model-overrides.md) |
 | Prompt cache retention | `promptCacheRetention` | `short` or `long`; see [prompt caching](prompt-caching.md) |
 | Claude Code configuration | `readClaudeConfigs` | whether to read `.claude/commands`; see [prompt commands](prompt-commands.md) |
+| MCP code mode | `mcp.codeMode` | whether sessions with MCP servers get `mcp_run`; see [MCP code mode](mcp-code-mode.md) |
 
 The server reads its settings each time it uses one, so a change needs no
 restart. The default model applies to the next new session,
 and prompt cache retention to the next request. Model overrides apply to
 newly opened session runtimes or after a [reload](session-reload.md), and
-`readClaudeConfigs` when a runtime next loads or reloads. The compaction model
+`readClaudeConfigs` and `mcp.codeMode` when a runtime next loads or reloads.
+The compaction model
 applies when a session runtime next opens, such as after a server restart or a
 model change. Editing the file by hand works the same way.
 
@@ -25,8 +27,12 @@ Client preferences in the same file, such as `theme`, `diffWrapLines`,
 `diffLayout` (`unified` or `split`), and `workspacePanes` (`rex` or `tabs`;
 see [workspace views in panes](workspace-views.md)), stay with each client. The server's
 access settings under `server` are changed with `kit server expose` or by
-editing the file, not through the API. So is `mcp.codeMode`, which offers the
-`mcp_run` tool to sessions with MCP servers; see [MCP code mode](mcp-code-mode.md).
+editing the file, not through the API.
+
+The API names code mode `mcpCodeMode`, and reports it only while it's on, so
+clients from before [ADR 0095](../adrs/0095-let-clients-ignore-members-they-dont-know.md),
+which reject members they don't know, can still read the settings while it's
+off. Changing it keeps the file's other `mcp` members.
 
 ## New sessions
 

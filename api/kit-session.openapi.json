@@ -7292,6 +7292,9 @@
           "defaultModel": {
             "type": "string"
           },
+          "mcpCodeMode": {
+            "type": "boolean"
+          },
           "modelOverrides": {
             "items": {
               "$ref": "#/components/schemas/ModelOverride"
@@ -9888,6 +9891,9 @@
           },
           "defaultModel": {
             "type": "string"
+          },
+          "mcpCodeMode": {
+            "type": "boolean"
           },
           "modelOverrides": {
             "items": {

@@ -55,19 +55,12 @@ struct ModelSettingsView: View {
                                 Text("Long").tag(PromptCacheRetention.long)
                             }.labelsHidden().pickerStyle(.segmented).frame(width: 140)
                         }
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 12) {
-                                Toggle(isOn: Binding(get: { settings.readClaudeConfigs }, set: { save(.readClaudeConfigs($0)) })) {
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        Text("Claude Code commands")
-                                        Text("Offers a project’s .claude/commands as prompt commands. Sessions read them after Reload.")
-                                            .font(.kit(size: 12)).foregroundStyle(theme.muted)
-                                    }
-                                }.toggleStyle(FormSwitchStyle(trailing: true))
-                                if editor.saving == .readClaudeConfigs { KitSpinner(nil) }
-                            }
-                            failure(.readClaudeConfigs)
-                        }
+                        toggleRow("Claude Code commands", "Offers a project’s .claude/commands as prompt commands. Sessions read them after Reload.",
+                                  field: .readClaudeConfigs,
+                                  isOn: Binding(get: { settings.readClaudeConfigs }, set: { save(.readClaudeConfigs($0)) }))
+                        toggleRow("Code mode", "Lets sessions with MCP servers run one JavaScript program across their tools. Sessions use it after Reload.",
+                                  field: .mcpCodeMode,
+                                  isOn: Binding(get: { settings.mcpCodeMode }, set: { save(.mcpCodeMode($0)) }))
                     }
                     Divider()
                     VStack(alignment: .leading, spacing: 12) {
@@ -124,6 +117,21 @@ struct ModelSettingsView: View {
                 Spacer(minLength: 0)
                 if editor.saving == field { KitSpinner(nil) }
                 control()
+            }
+            failure(field)
+        }
+    }
+
+    private func toggleRow(_ title: String, _ detail: String, field: ServerSettingsEditor.Field, isOn: Binding<Bool>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Toggle(isOn: isOn) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(title)
+                        Text(detail).font(.kit(size: 12)).foregroundStyle(theme.muted)
+                    }
+                }.toggleStyle(FormSwitchStyle(trailing: true))
+                if editor.saving == field { KitSpinner(nil) }
             }
             failure(field)
         }

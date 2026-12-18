@@ -7922,6 +7922,8 @@ extension Components {
             public var compactionModel: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ServerSettings/defaultModel`.
             public var defaultModel: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ServerSettings/mcpCodeMode`.
+            public var mcpCodeMode: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/ServerSettings/modelOverrides`.
             public var modelOverrides: [Components.Schemas.ModelOverride]
             /// - Remark: Generated from `#/components/schemas/ServerSettings/newSessionModel`.
@@ -7942,6 +7944,7 @@ extension Components {
             /// - Parameters:
             ///   - compactionModel:
             ///   - defaultModel:
+            ///   - mcpCodeMode:
             ///   - modelOverrides:
             ///   - newSessionModel:
             ///   - newSessionThinkingLevel:
@@ -7950,6 +7953,7 @@ extension Components {
             public init(
                 compactionModel: Swift.String? = nil,
                 defaultModel: Swift.String? = nil,
+                mcpCodeMode: Swift.Bool? = nil,
                 modelOverrides: [Components.Schemas.ModelOverride],
                 newSessionModel: Swift.String? = nil,
                 newSessionThinkingLevel: Swift.String? = nil,
@@ -7958,6 +7962,7 @@ extension Components {
             ) {
                 self.compactionModel = compactionModel
                 self.defaultModel = defaultModel
+                self.mcpCodeMode = mcpCodeMode
                 self.modelOverrides = modelOverrides
                 self.newSessionModel = newSessionModel
                 self.newSessionThinkingLevel = newSessionThinkingLevel
@@ -7967,6 +7972,7 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case compactionModel
                 case defaultModel
+                case mcpCodeMode
                 case modelOverrides
                 case newSessionModel
                 case newSessionThinkingLevel
@@ -11903,6 +11909,8 @@ extension Components {
             public var compactionModel: Swift.String?
             /// - Remark: Generated from `#/components/schemas/UpdateServerSettingsInput/defaultModel`.
             public var defaultModel: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/UpdateServerSettingsInput/mcpCodeMode`.
+            public var mcpCodeMode: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/UpdateServerSettingsInput/modelOverrides`.
             public var modelOverrides: [Components.Schemas.ModelOverride]?
             /// - Remark: Generated from `#/components/schemas/UpdateServerSettingsInput/promptCacheRetention`.
@@ -11919,18 +11927,21 @@ extension Components {
             /// - Parameters:
             ///   - compactionModel:
             ///   - defaultModel:
+            ///   - mcpCodeMode:
             ///   - modelOverrides:
             ///   - promptCacheRetention:
             ///   - readClaudeConfigs:
             public init(
                 compactionModel: Swift.String? = nil,
                 defaultModel: Swift.String? = nil,
+                mcpCodeMode: Swift.Bool? = nil,
                 modelOverrides: [Components.Schemas.ModelOverride]? = nil,
                 promptCacheRetention: Components.Schemas.UpdateServerSettingsInput.PromptCacheRetentionPayload? = nil,
                 readClaudeConfigs: Swift.Bool? = nil
             ) {
                 self.compactionModel = compactionModel
                 self.defaultModel = defaultModel
+                self.mcpCodeMode = mcpCodeMode
                 self.modelOverrides = modelOverrides
                 self.promptCacheRetention = promptCacheRetention
                 self.readClaudeConfigs = readClaudeConfigs
@@ -11938,6 +11949,7 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case compactionModel
                 case defaultModel
+                case mcpCodeMode
                 case modelOverrides
                 case promptCacheRetention
                 case readClaudeConfigs
@@ -11951,6 +11963,10 @@ extension Components {
                 self.defaultModel = try container.decodeIfPresent(
                     Swift.String.self,
                     forKey: .defaultModel
+                )
+                self.mcpCodeMode = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .mcpCodeMode
                 )
                 self.modelOverrides = try container.decodeIfPresent(
                     [Components.Schemas.ModelOverride].self,
@@ -11967,6 +11983,7 @@ extension Components {
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "compactionModel",
                     "defaultModel",
+                    "mcpCodeMode",
                     "modelOverrides",
                     "promptCacheRetention",
                     "readClaudeConfigs"

@@ -12,8 +12,9 @@ The decision and the evaluation behind it are in
 
 ## Turning it on
 
-Code mode is a setting of the Kit server, off by default. Set `mcp.codeMode`
-in the server's `$KIT_HOME/settings.json`:
+Code mode is a setting of the Kit server, off by default. Turn on **Code
+mode** in the terminal client's `/settings` or in the Mac app's Settings ›
+Models, or set `mcp.codeMode` in the server's `$KIT_HOME/settings.json`:
 
 ```json
 {

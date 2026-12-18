@@ -2498,6 +2498,8 @@ extension HTTPClient {
             input.promptCacheRetention = retention == .long ? .long : .short
         case .readClaudeConfigs(let enabled):
             input.readClaudeConfigs = enabled
+        case .mcpCodeMode(let enabled):
+            input.mcpCodeMode = enabled
         }
         let output = try await generatedOperation { try await api.updateServerSettings(headers: .init(xKitInstanceID: instance), body: .json(input)) }
         guard case let .ok(response) = output else { throw Self.providerFailure(output, explained: ServerSettingsFailed.init) }
@@ -2519,6 +2521,7 @@ extension HTTPClient {
             defaultModel: settings.defaultModel ?? "", compactionModel: settings.compactionModel ?? "",
             contextWindows: Dictionary(uniqueKeysWithValues: settings.modelOverrides.map { ($0.model, $0.contextWindow) }),
             promptCacheRetention: settings.promptCacheRetention == .long ? .long : .short,
-            readClaudeConfigs: settings.readClaudeConfigs, newSessionModel: settings.newSessionModel ?? "")
+            readClaudeConfigs: settings.readClaudeConfigs, mcpCodeMode: settings.mcpCodeMode ?? false,
+            newSessionModel: settings.newSessionModel ?? "")
     }
 }

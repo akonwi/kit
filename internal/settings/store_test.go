@@ -2,8 +2,10 @@ package settings
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -881,6 +883,64 @@ func TestUpdateServerAccessRefusesAMalformedHostList(t *testing.T) {
 	_, err := newTestStore(t, path).UpdateServerAccess(ServerAccessChange{AddHosts: []string{"studio.tail3f2a.ts.net"}})
 	if err == nil || err.Error() != `update server access: settings field "server.allowedHosts" is not an array` {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestUpdateMCPCodeModeKeepsTheRestOfTheMCPObject(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"theme":"cozy","mcp":{"future":1}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := newTestStore(t, path)
+	on, off := true, false
+	for _, test := range []struct {
+		patch *bool
+		file  string
+	}{
+		{&on, `{"mcp":{"codeMode":true,"future":1},"theme":"cozy"}`},
+		{&off, `{"mcp":{"future":1},"theme":"cozy"}`},
+	} {
+		updated, err := store.Update(Patch{MCPCodeMode: test.patch})
+		if err != nil || updated.MCPCodeMode != *test.patch {
+			t.Fatalf("Update(%t) = %+v, %v", *test.patch, updated, err)
+		}
+		raw, _ := os.ReadFile(path)
+		var got, want any
+		if json.Unmarshal(raw, &got) != nil || json.Unmarshal([]byte(test.file), &want) != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("file after Update(%t) = %s; want %s", *test.patch, raw, test.file)
+		}
+	}
+}
+
+func TestUpdateMCPCodeModeRemovesAnEmptiedMCPObject(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"mcp":{"codeMode":true}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	off := false
+	if _, err := newTestStore(t, path).Update(Patch{MCPCodeMode: &off}); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(path); strings.TrimSpace(string(raw)) != "{}" {
+		t.Fatalf("file = %s; want {}", raw)
+	}
+}
+
+func TestUpdateMCPCodeModeRefusesAMalformedMCPObject(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"mcp":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	on := true
+	_, err := newTestStore(t, path).Update(Patch{MCPCodeMode: &on})
+	if !errors.Is(err, ErrMalformed) || err.Error() != `update settings: settings field "mcp" is not an object` {
+		t.Fatalf("error = %v", err)
+	}
+	if raw, _ := os.ReadFile(path); string(raw) != `{"mcp":true}` {
+		t.Fatalf("file = %s; want it unchanged", raw)
 	}
 }
 

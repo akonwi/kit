@@ -144,6 +144,8 @@ type Patch struct {
 	// PromptCacheRetention is PromptCacheShort or PromptCacheLong.
 	PromptCacheRetention *string
 	ReadClaudeConfigs    *bool
+	// MCPCodeMode sets mcp.codeMode, keeping the mcp object's other members.
+	MCPCodeMode *bool
 	// ContextWindows sets each model selector's context-window override; zero
 	// removes it.
 	ContextWindows map[string]int
@@ -151,7 +153,7 @@ type Patch struct {
 
 func (patch Patch) empty() bool {
 	return patch.DefaultModel == nil && patch.CompactionModel == nil &&
-		patch.PromptCacheRetention == nil && patch.ReadClaudeConfigs == nil && len(patch.ContextWindows) == 0
+		patch.PromptCacheRetention == nil && patch.ReadClaudeConfigs == nil && patch.MCPCodeMode == nil && len(patch.ContextWindows) == 0
 }
 
 // Update applies patch after re-reading the latest settings and writes them
@@ -197,6 +199,25 @@ func (s *Store) Update(patch Patch) (Settings, error) {
 	setString("promptCacheRetention", patch.PromptCacheRetention)
 	if patch.ReadClaudeConfigs != nil {
 		current.fields["readClaudeConfigs"], _ = json.Marshal(*patch.ReadClaudeConfigs)
+	}
+	if patch.MCPCodeMode != nil {
+		mcp := map[string]json.RawMessage{}
+		if raw, ok := current.fields["mcp"]; ok {
+			if err := json.Unmarshal(raw, &mcp); err != nil || mcp == nil {
+				return Settings{}, malformed(fmt.Errorf("update settings: settings field %q is not an object", "mcp"))
+			}
+		}
+		// Off is the default, so turning code mode off removes it.
+		if *patch.MCPCodeMode {
+			mcp["codeMode"] = json.RawMessage("true")
+		} else {
+			delete(mcp, "codeMode")
+		}
+		if len(mcp) == 0 {
+			delete(current.fields, "mcp")
+		} else {
+			current.fields["mcp"], _ = json.Marshal(mcp)
+		}
 	}
 	if len(patch.ContextWindows) > 0 {
 		overrides := map[string]json.RawMessage{}
