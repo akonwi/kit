@@ -64,6 +64,42 @@ struct StateGraphicTests {
         #expect(abs(loop.start.x - waiting.maxX) < 0.01 && abs(loop.head.tip.x - waiting.maxX) < 0.01)
     }
 
+    /// A composite state frames the states it holds, under its text, with
+    /// its own start and end, flowing its own way when no transition
+    /// crosses it; transitions naming it end on its frame.
+    @Test func aCompositeStateFramesWhatItHolds() throws {
+        let (diagram, graphic) = try Self.make(StateDiagramTests.fixture("state-composite-nested"))
+        let graph = StateGraphic.graph(diagram)
+        #expect(graph.groups.map(\.part) == [Part(.state, 2), Part(.state, 4)])
+        #expect(GraphicChecks.words(graphic, .group) == ["Doing", "the", "work", "Running"])
+        let frames = GraphicChecks.frames(graph, graphic)
+        let active = try #require(frames[0]), running = try #require(frames[1])
+        #expect(active.contains(running))
+        let boxes = Self.boxes(graphic)
+        for (index, state) in diagram.states.enumerated() where !state.composite {
+            let box = try #require(boxes[Part(.state, index)], "state \(index)")
+            let holder = state.parent == 4 ? running : state.parent == 2 ? active : nil
+            if let holder {
+                #expect(holder.contains(box), "state \(index) inside its frame")
+            } else {
+                #expect(!active.intersects(box), "state \(index) outside the frame")
+            }
+        }
+        // Active flows right, as its block says: Running's start, Running
+        // and its end run left to right.
+        let start = try #require(boxes[Part(.state, 3)]), end = try #require(boxes[Part(.state, 10)])
+        #expect(start.maxX < running.minX && abs(start.midY - running.midY) < 1)
+        #expect(running.maxX < end.minX)
+        // Idle --> Active ends on Active's frame.
+        let entering = try #require(Self.edges(graphic).first { $0.part == Part(.transition, 1) })
+        #expect(abs(entering.head.tip.y - active.minY) < 1)
+
+        let inward = "stateDiagram-v2\n  state Busy {\n    Work\n  }\n  Busy --> Work"
+        #expect(throws: NotDrawn(reason: "a transition joins a composite state to a state it holds")) {
+            try Self.make(inward)
+        }
+    }
+
     @Test func flowsTheWayTheSourceSays() throws {
         let source = "stateDiagram-v2\n  direction LR\n  [*] --> A\n  A --> B\n  B --> [*]"
         let (_, sideways) = try Self.make(source)
@@ -288,6 +324,8 @@ struct StateGraphicTests {
             == "State diagram, 7 states, 10 transitions")
         #expect(try Self.make(StateDiagramTests.fixture("state-descriptions-and-loops")).1.summary
             == "State diagram, Connection, 2 states, 6 transitions")
+        #expect(try Self.make(StateDiagramTests.fixture("state-composite-nested")).1.summary
+            == "State diagram, 6 states, 2 of them composite, 11 transitions")
     }
 
     /// Loops stacked on one state, with and without text, beside the way

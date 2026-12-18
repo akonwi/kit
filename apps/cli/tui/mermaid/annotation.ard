@@ -235,12 +235,16 @@ private fn flowchart_lines(chart: flowchart::Flowchart, target: canvas::Target, 
 }
 
 // A state as the model reads it: its id with its text, or `[*]` with which
-// end of the diagram it is.
+// end of the diagram, or of the composite state holding it, it is.
 private fn state_name(diagram: state::Diagram, index: Int) Str {
   let found = diagram.states.at(index).expect("state")
+  let of = match found.parent >= 0 {
+    true => " of {diagram.states.at(found.parent).expect("parent").id}",
+    false => "",
+  }
   match found.kind {
-    state::Kind::start => "[*] (start)",
-    state::Kind::end => "[*] (end)",
+    state::Kind::start => "[*] (start{of})",
+    state::Kind::end => "[*] (end{of})",
     state::Kind::state => named(found.id, state::joined(found.lines)),
   }
 }
@@ -271,6 +275,20 @@ private fn state_lines(diagram: state::Diagram, target: canvas::Target, index: I
   match target {
     canvas::Target::state => {
       lines.push("Target: state {state_name(diagram, index)}")
+      let found = diagram.states.at(index).expect("state")
+      // A `[*]`'s name already says which state it's in.
+      if found.parent >= 0 and found.kind == state::Kind::state {
+        lines.push("In state: {state_name(diagram, found.parent)}")
+      }
+      if found.composite {
+        let members = &mut List::new<Str>()
+        for member, at in diagram.states {
+          if member.parent == index {
+            members.push(state_name(diagram, at))
+          }
+        }
+        lines.push("Holds: {listed(members.*)}")
+      }
       let into = &mut List::new<Str>()
       let out = &mut List::new<Str>()
       let neighbors = &mut List::new<Str>()

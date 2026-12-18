@@ -62,6 +62,9 @@ enum LayeredGraphic {
         var title: String
         /// What the diagram is, for VoiceOver.
         var summary: String
+        /// Why a diagram with an edge between a group and something it
+        /// holds isn't drawn, in the diagram's own words.
+        var inward = "an edge joins a group to what it holds"
     }
 
     /// The widest a node's or an edge's text runs before it wraps, and in a
@@ -242,7 +245,7 @@ enum LayeredGraphic {
             let from = path(edge.from), to = path(edge.to)
             if edge.from >= nodeCount && to.contains(edge.from - nodeCount)
                 || edge.to >= nodeCount && from.contains(edge.to - nodeCount) {
-                throw NotDrawn(reason: "an edge joins a group to what it holds")
+                throw NotDrawn(reason: graph.inward)
             }
             var common = 0
             while common < min(from.count, to.count) && from[common] == to[common] { common += 1 }

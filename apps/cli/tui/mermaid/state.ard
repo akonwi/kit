@@ -7,19 +7,23 @@ use go:strings
 use go:unicode
 use go:unicode/utf8
 
-// Mermaid state diagrams: a reviewed flat subset parsed into a graph and
-// drawn with the layered layout. The Apple clients' parser in
+// Mermaid state diagrams: a reviewed subset parsed into a graph and drawn
+// with the layered layout. The Apple clients' parser in
 // `apps/apple/KitShared/Sources/KitMermaid/State.swift` follows this one,
 // accepting the same syntax and refusing the rest for the same reasons.
 //
 // Supported: `stateDiagram` or `stateDiagram-v2`; states, `[*]` as the
 // diagram's one start and one end, transitions `A --> B` with optional text
 // after a `:` (`<br/>` breaks it), `state Id`, `state "Text" as Id`,
-// `Id : text`, `direction`, and `%%` comments. Composite states, notes,
-// choice, fork and join states, concurrent regions and styling are refused
-// so the source is shown instead.
+// `Id : text`, composite states (`state Id {` … `}`, nested, each with its
+// own `[*]` and `direction`), `direction`, and `%%` comments. A state is in
+// the composite state whose block first names it. Notes, choice, fork and
+// join states, concurrent regions and styling are refused so the source is
+// shown instead. The terminal doesn't draw composite states yet, so `render`
+// refuses them; the Apple clients do.
 
 let max_states = 60
+let max_composites = 20
 let max_transitions = 120
 let max_statements = 200
 // The most characters of text in one state, transition, or title.
@@ -37,9 +41,29 @@ struct State {
   // The name the source uses for it, `[*]` for the start and end.
   id: Str,
   // The text drawn in it, a line for each `<br/>`; empty for the start and
-  // end.
+  // end. A composite state's is its title.
   lines: [Str],
   kind: Kind,
+  // The composite state it is in, which comes before it, or -1. A `[*]` is
+  // the start or end of the composite state it's in, or of the diagram.
+  parent: Int,
+  // Whether it is a composite state, holding the states whose parent it is.
+  composite: Bool,
+  // The way a composite state's transitions flow, when its block names one
+  // with `direction`.
+  flow: layers::Flow?,
+}
+
+// A state named id, of kind, in parent.
+private fn new_state(id: Str, lines: [Str], kind: Kind, parent: Int) State {
+  State{
+    id: id,
+    lines: lines,
+    kind: kind,
+    parent: parent,
+    composite: false,
+    flow: Maybe::new<layers::Flow>(),
+  }
 }
 
 struct Transition {
@@ -100,7 +124,8 @@ fn text(value: Str) [Str]!Str {
 // Whether id can name a state: letters, digits, `_`, `-` and `.`, not
 // starting with `-` or `.`.
 fn valid_name(id: Str) Bool {
-  mut valid = id != "" and not strings::HasPrefix(id, "-") and not strings::HasPrefix(id, ".")
+  // `not` binds looser than `and`, so each is parenthesized.
+  mut valid = id != "" and (not strings::HasPrefix(id, "-")) and (not strings::HasPrefix(id, "."))
   for character in id.runes() {
     let point = Int32::from(character)
     let allowed = unicode::IsLetter(point) or unicode::IsNumber(point) or strings::ContainsRune("_-.", point)
@@ -135,11 +160,24 @@ private struct Parser {
   named: [Str: Int],
   // Whether a state's text came from the source rather than its id.
   described: [Bool],
-  start: Int,
-  end: Int,
+  // The start and end of the diagram, under -1, and of each composite
+  // state, under its index.
+  starts: [Int: Int],
+  ends: [Int: Int],
+  // The composite states whose blocks are open, innermost last.
+  blocks: [Int],
+  composites: Int,
 }
 
 impl Parser {
+  // The innermost open composite state, or -1.
+  fn scope() Int {
+    match self.blocks.size() > 0 {
+      true => self.blocks.at(self.blocks.size() - 1).or(-1),
+      false => -1,
+    }
+  }
+
   fn mut add(state: State, name: Str) Int!Str {
     match self.states.size() >= max_states {
       true => Result::err("more than {max_states} states"),
@@ -155,51 +193,67 @@ impl Parser {
     }
   }
 
-  // The index of the state named id, adding it when it's new.
+  // The index of the state named id, adding it to the innermost open
+  // composite state when it's new.
   fn mut state(id: Str) Int!Str {
     match self.named.get(id) {
       index => Result::ok(index),
-      _ => {
-        self.add(
-          State{
-            id: id,
-            lines: [id],
-            kind: Kind::state,
-          },
-          id,
-        )
-      },
+      _ => self.add(new_state(id, [id], Kind::state, self.scope()), id),
     }
   }
 
+  // The start or end of the innermost open composite state, or of the
+  // diagram.
   fn mut pseudostate(start: Bool) Int!Str {
+    let scope = self.scope()
     let found = match start {
-      true => self.start,
-      false => self.end,
+      true => self.starts.get(scope),
+      false => self.ends.get(scope),
     }
-    match found >= 0 {
-      true => Result::ok(found),
-      false => {
+    match found {
+      index => Result::ok(index),
+      _ => {
         let kind = match start {
           true => Kind::start,
           false => Kind::end,
         }
-        let index = try self.add(
-          State{
-            id: "[*]",
-            lines: [],
-            kind: kind,
-          },
-          "",
-        )
+        let index = try self.add(new_state("[*]", [], kind, scope), "")
         if start {
-          self.start = index
+          self.starts.set(scope, index)
         } else {
-          self.end = index
+          self.ends.set(scope, index)
         }
         Result::ok(index)
       },
     }
+  }
+
+  // Opens a block of the state at index, making it composite.
+  fn mut open(index: Int) Void!Str {
+    let found = self.states.at(index).expect("state")
+    if not found.composite {
+      try within(self.composites < max_composites, "more than {max_composites} composite states")
+      self.composites =+ 1
+      mut changed = found
+      changed.composite = true
+      let _ = self.states.set(index, changed)
+    }
+    self.blocks.push(index)
+    Result::ok(())
+  }
+
+  // Closes the innermost open block.
+  fn mut close(line: Str) Void!Str {
+    try within(line == "}}", "unsupported line `{line}`")
+    try within(self.blocks.size() > 0, "`}}` closes no composite state")
+    let kept = &mut List::new<Int>()
+    for open, at in self.blocks {
+      if at < self.blocks.size() - 1 {
+        kept.push(open)
+      }
+    }
+    self.blocks = kept.*
+    Result::ok(())
   }
 
   // Sets a state's text, or adds to text the source already gave it.
@@ -214,23 +268,13 @@ impl Parser {
       for line in lines {
         all.push(line)
       }
-      let _ = self.states.set(
-        index,
-        State{
-          id: state.id,
-          lines: all.*,
-          kind: state.kind,
-        },
-      )
+      mut changed = state
+      changed.lines = all.*
+      let _ = self.states.set(index, changed)
     } else if lines.size() > 0 {
-      let _ = self.states.set(
-        index,
-        State{
-          id: state.id,
-          lines: lines,
-          kind: state.kind,
-        },
-      )
+      mut changed = state
+      changed.lines = lines
+      let _ = self.states.set(index, changed)
       let _ = self.described.set(index, true)
     }
   }
@@ -274,41 +318,58 @@ impl Parser {
     Result::ok(())
   }
 
+  // Sets the direction of the innermost open composite state, or of the
+  // diagram.
   fn mut direction(value: Str, line: Str) Void!Str {
-    match value {
-      "TB" => {
-        self.flow = layers::Flow::down
+    let flow = match value {
+      "TB" => Maybe::new(layers::Flow::down),
+      "TD" => Maybe::new(layers::Flow::down),
+      "BT" => Maybe::new(layers::Flow::up),
+      "LR" => Maybe::new(layers::Flow::right),
+      "RL" => Maybe::new(layers::Flow::left),
+      _ => Maybe::new<layers::Flow>(),
+    }
+    match flow {
+      found => {
+        let scope = self.scope()
+        if scope >= 0 {
+          mut changed = self.states.at(scope).expect("state")
+          changed.flow = Maybe::new(found)
+          let _ = self.states.set(scope, changed)
+        } else {
+          self.flow = found
+        }
         Result::ok(())
       },
-      "TD" => {
-        self.flow = layers::Flow::down
-        Result::ok(())
+      _ => {
+        match value == "" {
+          true => Result::err("unsupported line `{line}`"),
+          false => Result::err("unknown direction `{value}`"),
+        }
       },
-      "BT" => {
-        self.flow = layers::Flow::up
-        Result::ok(())
-      },
-      "LR" => {
-        self.flow = layers::Flow::right
-        Result::ok(())
-      },
-      "RL" => {
-        self.flow = layers::Flow::left
-        Result::ok(())
-      },
-      "" => Result::err("unsupported line `{line}`"),
-      _ => Result::err("unknown direction `{value}`"),
     }
   }
 
-  // `state Id`, or `state "Text" as Id`.
-  fn mut declaration(rest: Str, line: Str) Void!Str {
-    try within(not strings::Contains(rest, "{{"), "composite states aren't drawn yet")
+  // `state Id`, or `state "Text" as Id`, either opening the state's block
+  // when it ends in `{{`.
+  fn mut declaration(declared: Str, line: Str) Void!Str {
+    let opens = strings::HasSuffix(declared, "{{")
+    let rest = match opens {
+      true => strings::TrimSpace(strings::TrimSuffix(declared, "{{")),
+      false => declared,
+    }
+    try within(
+      (not strings::Contains(rest, "{{")) and not strings::Contains(rest, "}}"),
+      "unsupported line `{line}`",
+    )
     try within(not strings::Contains(rest, "<<"), stereotype(rest))
     match strings::HasPrefix(rest, "\"") {
       false => {
         try within(valid_name(rest), "`{rest}` isn't a state name")
-        let _ = try self.state(rest)
+        let index = try self.state(rest)
+        if opens {
+          try self.open(index)
+        }
         Result::ok(())
       },
       true => {
@@ -322,6 +383,9 @@ impl Parser {
         try within(valid_name(id), "`{id}` isn't a state name")
         let index = try self.state(id)
         self.describe(index, lines, false)
+        if opens {
+          try self.open(index)
+        }
         Result::ok(())
       },
     }
@@ -338,7 +402,7 @@ impl Parser {
           word == "state" => self.declaration(rest, line),
           word == "note" => Result::err("notes aren't drawn yet"),
           word == "--" => Result::err("concurrent regions aren't drawn yet"),
-          word == "{{" or word == "}}" => Result::err("composite states aren't drawn yet"),
+          word == "}}" => self.close(line),
           styling(word) => Result::err(unsupported(word)),
           strings::Contains(line, "<<") => Result::err(stereotype(line)),
           strings::Contains(line, ":::") => Result::err("`:::` classes aren't supported"),
@@ -408,8 +472,10 @@ fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
     flow: layers::Flow::down,
     named: [:],
     described: [],
-    start: -1,
-    end: -1,
+    starts: [:],
+    ends: [:],
+    blocks: [],
+    composites: 0,
   }
   mut statements = 0
   for raw in lines {
@@ -420,6 +486,8 @@ fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
       try parser.statement(line)
     }
   }
+  let unclosed = parser.states.at(parser.scope()).or(new_state("", [], Kind::state, -1)).id
+  try within(parser.blocks.size() == 0, "composite state `{unclosed}` isn't closed")
   try within(parser.states.size() > 0, "the diagram has no states")
   Result::ok(
     Diagram{
@@ -442,6 +510,9 @@ let end_glyph = "◉"
 // flowchart's is.
 fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
   let diagram = try parse(header, lines, title)
+  for state in diagram.states {
+    try within(not state.composite, "composite states aren't drawn yet")
+  }
   let nodes = &mut List::new<layers::Node>()
   for state in diagram.states {
     let shown = match state.kind {
@@ -557,8 +628,67 @@ test fn a_flat_diagram_reads_its_states_and_transitions() Void!Str {
   )
 }
 
+// Each state as `id^parent`, the composite ones marked with `{{}}`.
+private fn shape(diagram: Diagram) Str {
+  let shown = &mut List::new<Str>()
+  for found in diagram.states {
+    let mark = match found.composite {
+      true => "{{}}",
+      false => "",
+    }
+    shown.push("{found.id}{mark}^{found.parent}")
+  }
+  strings::Join(shown.*, ",")
+}
+
+test fn composite_states_hold_the_states_their_blocks_first_name() Void!Str {
+  let body = [
+    "  [*] --> Idle",
+    "  Idle --> Active",
+    "  state \"Doing the work\" as Active {{",
+    "    direction LR",
+    "    [*] --> Running",
+    "    Idle --> Running",
+    "    state Running {{",
+    "      [*] --> Fetching",
+    "      Fetching --> [*]",
+    "    }}",
+    "    Running --> [*]",
+    "  }}",
+    "  Active --> [*]",
+  ]
+  let diagram = try parse("stateDiagram-v2", body, "")
+  // Idle was named before Active's block, so it stays in the diagram; each
+  // block's `[*]` is its own start or end.
+  let got = shape(diagram)
+  try testing::assert(
+    got == "[*]^-1,Idle^-1,Active{{}}^-1,[*]^2,Running{{}}^2,[*]^4,Fetching^4,[*]^4,[*]^2,[*]^-1",
+    "states {got}",
+  )
+  let active = diagram.states.at(2).expect("Active")
+  try testing::assert(strings::Join(active.lines, "|") == "Doing the work", "Active's title")
+  try testing::assert(active.flow.or(layers::Flow::down) == layers::Flow::right, "Active flows right")
+  try testing::assert(diagram.flow == layers::Flow::down, "the diagram keeps flowing down")
+  expect_rejected(
+    "stateDiagram-v2\n  state Busy {{\n  A\n  }}",
+    "composite states aren't drawn yet",
+  )
+}
+
 test fn refuses_what_isnt_drawn_with_its_reason() Void!Str {
-  try expect_rejected("stateDiagram-v2\n  state Busy {{\n  A\n  }}", "composite states aren't drawn yet")
+  try expect_rejected("stateDiagram-v2\n  state Busy {{\n  A", "composite state `Busy` isn't closed")
+  try expect_rejected("stateDiagram-v2\n  A\n  }}", "`}}` closes no composite state")
+  try expect_rejected("stateDiagram-v2\n  state Busy {{ A }}", "unsupported line `state Busy {{ A }}`")
+  let composites = &mut List::new<Str>()
+  mut count = 0
+  while count <= max_composites {
+    composites.push("  state C{count} {{\n  }}")
+    count =+ 1
+  }
+  try expect_rejected(
+    "stateDiagram-v2\n{strings::Join(composites.*, "\n")}",
+    "more than {max_composites} composite states",
+  )
   try expect_rejected("stateDiagram-v2\n  note right of A : hi", "notes aren't drawn yet")
   try expect_rejected("stateDiagram-v2\n  state C <<choice>>", "`<<choice>>` states aren't drawn yet")
   try expect_rejected("stateDiagram-v2\n  A --> B\n  --\n  C", "concurrent regions aren't drawn yet")
@@ -567,6 +697,8 @@ test fn refuses_what_isnt_drawn_with_its_reason() Void!Str {
   try expect_rejected("stateDiagram-v2\n  direction XY", "unknown direction `XY`")
   try expect_rejected("stateDiagram-v2\n  %% nothing", "the diagram has no states")
   try expect_rejected("stateDiagram-v2 LR\n  A", "unexpected text after `stateDiagram-v2`")
+  try expect_rejected("stateDiagram-v2\n  .A --> B", "`.A` isn't a state name")
+  try expect_rejected("stateDiagram-v2\n  -A --> B", "`-A` isn't a state name")
   expect_rejected("stateDiagram-v2\n  A + B --> C", "`A + B` isn't a state name")
 }
 

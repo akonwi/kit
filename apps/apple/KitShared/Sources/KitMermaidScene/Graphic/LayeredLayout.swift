@@ -313,6 +313,18 @@ enum LayeredLayout {
             }
             let total = n + 2 * clusterCount
             guard acyclic(total, links) else { throw NotDrawn(reason: "the diagram's groups don't nest") }
+            // An edge from inside one frame into another ends the first
+            // before the second begins, leaving a gap outside both for its
+            // text. Edges turned around where they run agree, so this keeps
+            // the layers acyclic; were it not to, the gap is left out.
+            var gapped = links
+            for index in layerEnds.indices {
+                let fromSet = Set(held[index].from), toSet = Set(held[index].to)
+                guard let leaving = held[index].from.last(where: { !toSet.contains($0) }),
+                      let entering = held[index].to.last(where: { !fromSet.contains($0) }) else { continue }
+                gapped.append((bottom(leaving), top(entering)))
+            }
+            if gapped.count > links.count && acyclic(total, gapped) { links = gapped }
             layer = layers(total, links, kept: (0..<total).map { $0 >= n })
             // Each cluster's first and last layers close around what it holds.
             for cluster in (0..<clusterCount).reversed() {

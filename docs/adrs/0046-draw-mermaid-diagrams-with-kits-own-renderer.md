@@ -229,16 +229,27 @@ subgraphs.
 
 ### State diagrams
 
-State diagrams are a flat subset of `stateDiagram` and `stateDiagram-v2`,
-parsed in `apps/cli/tui/mermaid/state.ard`: states, `[*]` as the diagram's
-one start and one end, transitions `A --> B` with optional text after a
-`:` (`<br/>` breaks a line), `state Id`, `state "Text" as Id`, `Id : text`,
-`direction`, and `%%` comments, within 60 states, 120 transitions, 200
-statements, and 200 characters of text each. Composite states, notes,
-choice, fork and join states, concurrent regions and styling are refused.
+State diagrams are a subset of `stateDiagram` and `stateDiagram-v2`,
+parsed in `apps/cli/tui/mermaid/state.ard`: states, `[*]` as the start and
+the end, transitions `A --> B` with optional text after a `:` (`<br/>`
+breaks a line), `state Id`, `state "Text" as Id`, `Id : text`, composite
+states, `direction`, and `%%` comments, within 60 states, at most 20
+of them composite, 120 transitions, 200 statements, and 200 characters of text
+each. Notes, choice, fork and join states, concurrent regions and styling
+are refused.
 
-They are drawn with the layered layout. Each state is a rounded box with
-its text, cut as a flowchart node's is; the start is a rounded box around
+A composite state is `state Id {` or `state "Text" as Id {`, then its
+statements, then `}` on a line of its own; blocks nest. A state is in the
+composite state whose block first names it, and stays where it was first
+named when a later block names it again. A `[*]` is the start or end of the
+composite state whose block holds it, or of the diagram, and a `direction`
+in a block is that composite state's. A composite state is a `state` part
+of its own, numbered where the source first names it, as any state is.
+
+The terminal draws state diagrams without composite states, and shows one
+with them as its source, with the reason; the Apple clients draw them
+(ADR 0092). The terminal draws the rest with the layered layout. Each
+state is a rounded box with its text, cut as a flowchart node's is; the start is a rounded box around
 `●` and the end one around `◉`. Each transition is a solid arrow with its
 text, and repeated transitions are each drawn.
 

@@ -27,7 +27,8 @@ struct StateDiagramTests {
 
     /// Each fixture reads as the terminal reads it: refused for the reason
     /// the terminal gives, or with its states and transitions numbered as
-    /// the terminal's annotations number them.
+    /// the terminal's annotations number them. The terminal doesn't draw
+    /// composite states yet.
     @Test(arguments: names) func readsAsTheTerminalNumbersIt(_ name: String) throws {
         let source = try Self.fixture(name)
         switch StateDiagram.read(source) {
@@ -36,7 +37,11 @@ struct StateDiagramTests {
         case .failure(let notDrawn):
             #expect(Mermaid.render(source) == .failure(notDrawn), "\(name)")
         case .success(let diagram):
-            #expect(diagram.states.count > 0 && (try? Mermaid.render(source).get()) != nil, "\(name)")
+            if diagram.states.contains(where: \.composite) {
+                #expect(Mermaid.render(source) == .failure(NotDrawn(reason: "composite states aren't drawn yet")), "\(name)")
+            } else {
+                #expect(diagram.states.count > 0 && (try? Mermaid.render(source).get()) != nil, "\(name)")
+            }
             for index in diagram.states.indices {
                 let summary = try DiagramAnnotationText.summary(source, Part(.state, index))
                 let state = diagram.states[index]
@@ -90,7 +95,10 @@ struct StateDiagramTests {
     @Test(arguments: [
         ("stateDiagram-v2 TB\n  A --> B", "unexpected text after `stateDiagram-v2`"),
         ("stateDiagram-v2\n  %% nothing", "the diagram has no states"),
-        ("stateDiagram-v2\n  state A {\n    B --> C\n  }", "composite states aren't drawn yet"),
+        ("stateDiagram-v2\n  state A {\n    B --> C", "composite state `A` isn't closed"),
+        ("stateDiagram-v2\n  A --> B\n  }", "`}` closes no composite state"),
+        ("stateDiagram-v2\n  state A { B }", "unsupported line `state A { B }`"),
+        ("stateDiagram-v2\n  .A --> B", "`.A` isn't a state name"),
         ("stateDiagram-v2\n  A --> B\n  note right of A : hi", "notes aren't drawn yet"),
         ("stateDiagram-v2\n  state C <<choice>>\n  A --> C", "`<<choice>>` states aren't drawn yet"),
         ("stateDiagram-v2\n  A --> B\n  --\n  C --> D", "concurrent regions aren't drawn yet"),
@@ -107,8 +115,34 @@ struct StateDiagramTests {
         #expect(StateDiagram.read(source) == .failure(NotDrawn(reason: reason)))
     }
 
-    @Test func refusesTheIssuesCompositeStates() throws {
-        #expect(StateDiagram.read(try Self.fixture("state-issue-281")) == .failure(
+    /// A composite state holds the states its block first names, each
+    /// block with its own `[*]` and direction.
+    @Test func compositeStatesHoldWhatTheirBlocksFirstName() throws {
+        let diagram = try Self.read(Self.fixture("state-composite-nested"))
+        #expect(diagram.states.map { "\($0.id)\($0.composite ? "{}" : "")^\($0.parent ?? -1)" } == [
+            "[*]^-1", "Idle^-1", "Active{}^-1", "[*]^2", "Running{}^2", "Paused^2", "[*]^4", "Fetching^4",
+            "Parsing^4", "[*]^4", "[*]^2", "[*]^-1",
+        ])
+        #expect(diagram.states.map(\.kind) == [.start, .state, .state, .start, .state, .state, .start, .state,
+                                              .state, .end, .end, .end])
+        #expect(diagram.states[2].lines == ["Doing the work"])
+        #expect(diagram.states[2].direction == .right)
+        #expect(diagram.states[4].direction == nil)
+        #expect(diagram.direction == .down)
+
+        // A state named before the block that names it again stays where
+        // it was first named.
+        let early = try Self.read("stateDiagram-v2\n  Idle --> Busy\n  state Busy {\n    Idle --> Work\n  }")
+        #expect(early.states.map { "\($0.id)^\($0.parent ?? -1)" } == ["Idle^-1", "Busy^-1", "Work^1"])
+    }
+
+    @Test func readsTheIssuesCompositeStates() throws {
+        let diagram = try Self.read(Self.fixture("state-issue-281"))
+        #expect(diagram.states.filter(\.composite).map(\.text) == ["Draft (drafts table)",
+                                                                   "Submission (submissions table)"])
+        #expect(diagram.states.filter { $0.parent == 3 }.map(\.id) == ["held", "queued", "sending", "accepted",
+                                                                       "failed", "uncertain"])
+        #expect(Mermaid.render(try Self.fixture("state-issue-281")) == .failure(
             NotDrawn(reason: "composite states aren't drawn yet")))
     }
 
@@ -117,6 +151,8 @@ struct StateDiagramTests {
         #expect(StateDiagram.read(states) == .failure(NotDrawn(reason: "more than 60 states")))
         let transitions = "stateDiagram-v2\n" + (0..<121).map { _ in "  A --> B" }.joined(separator: "\n")
         #expect(StateDiagram.read(transitions) == .failure(NotDrawn(reason: "more than 120 transitions")))
+        let composites = "stateDiagram-v2\n" + (0..<21).map { "  state C\($0) {\n  }" }.joined(separator: "\n")
+        #expect(StateDiagram.read(composites) == .failure(NotDrawn(reason: "more than 20 composite states")))
         let statements = "stateDiagram-v2\n" + (0..<201).map { _ in "  A" }.joined(separator: "\n")
         #expect(StateDiagram.read(statements) == .failure(NotDrawn(reason: "more than 200 statements")))
         let long = "stateDiagram-v2\n  A --> B : " + String(repeating: "x", count: 201)

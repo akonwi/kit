@@ -83,15 +83,15 @@ framed.
 
 ### State diagrams
 
-The Apple clients draw a flat subset of `stateDiagram` and
-`stateDiagram-v2`: states, `[*]` as the diagram's one start and one end,
-transitions with optional text (`<br/>` breaks a line), `state "Text" as Id`,
-`Id : text`, `direction`, and `%%` comments, within 60 states, 120
-transitions, 200 statements, and 200 characters of text each. Composite
-states, notes, choice, fork and join states, concurrent regions and styling
-show the source with the reason. The parser is the Swift port of the
-terminal's (ADR 0046), so both accept the same syntax and refuse the rest
-for the same reasons.
+The Apple clients draw the subset of `stateDiagram` and `stateDiagram-v2`
+ADR 0046 reads: states, `[*]` as the start and the end, transitions with
+optional text (`<br/>` breaks a line), `state "Text" as Id`, `Id : text`,
+composite states, `direction`, and `%%` comments, within 60 states, at
+most 20 of them composite, 120 transitions, 200 statements, and 200
+characters of text each. Notes, choice, fork and join states, concurrent regions and
+styling show the source with the reason. The parser is the Swift port of
+the terminal's (ADR 0046), so both accept the same syntax and refuse the
+rest for the same reasons; the terminal doesn't draw composite states yet.
 
 A state is a rounded rectangle, the start a filled dot and the end a ring
 around a dot. Each transition is a curve with its own arrowhead, so a merge
@@ -102,8 +102,16 @@ their arrowheads land apart, and reaching out level with its own text,
 which sits just beyond it. Transition text sits on a plate in the card's color that layout
 sized, so nothing is drawn over it.
 
+A composite state is a group (see Layered layout below) under its whole
+text, holding the states its block first names, with its own start and
+end, and flowing its own `direction` when no transition crosses it. A
+transition naming a composite state ends on its frame, or loops beside it.
+A transition between a composite state and a state it holds can't be laid
+out around the frame, so such a diagram shows its source with the reason.
+
 Parts are `state` and `transition`, numbered in the order the parser meets
-them, `[*]` included. Their annotation blocks follow the format every client
+them, `[*]` and composite states included; a composite state is pointed at
+by its title and along its frame, as a group is. Their annotation blocks follow the format every client
 writes, so a sent message reads the same in the terminal.
 
 ### Flowcharts
@@ -169,7 +177,9 @@ across the whole diagram, each as one line. It spans from a layer of its
 own above everything it holds to one below, and an edge from outside
 reaches into it from above its first layer, or leaves below its last,
 wherever the order of the edge's ends allows; otherwise it crosses the
-frame's side. In every rank the group spans, what it holds is kept
+frame's side. An edge from inside one group into another that doesn't
+hold it ends the first group's layers before the second's begin, so its
+text has a gap outside both. In every rank the group spans, what it holds is kept
 together between a border on either side, groups beside each other keep
 one order in every rank, and the borders line up, everything beside them
 making room; a group pushed aside to make room carries what it holds with
