@@ -677,7 +677,7 @@ impl Dialog {
         }
       },
       "code_mode" => {
-        match self.settings.MCPCodeMode {
+        match self.settings.CodeModeOn() {
           true => "On",
           false => "Off",
         }
@@ -707,7 +707,7 @@ impl Dialog {
   private fn toggle_state(key: Str) Bool {
     match key {
       "claude_commands" => self.settings.ReadClaudeConfigs,
-      "code_mode" => self.settings.MCPCodeMode,
+      "code_mode" => self.settings.CodeModeOn(),
       "rex_panes" => self.props.rex_panes,
       _ => self.props.diff_wrap,
     }

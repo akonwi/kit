@@ -40,7 +40,10 @@ func (a settingsAccess) project(ctx context.Context, current settings.Settings) 
 		DefaultModel: acceptedSelector(current.DefaultModel), CompactionModel: acceptedSelector(current.CompactionModel),
 		ModelOverrides:       []protocol.ModelOverride{},
 		PromptCacheRetention: protocol.PromptCacheShort, ReadClaudeConfigs: current.ReadClaudeConfigs,
-		MCPCodeMode: current.MCPCodeMode,
+	}
+	if !current.MCPCodeMode {
+		off := false
+		result.MCPCodeMode = &off
 	}
 	if current.PromptCacheRetention == settings.PromptCacheLong {
 		result.PromptCacheRetention = protocol.PromptCacheLong

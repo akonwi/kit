@@ -47,14 +47,14 @@ assessed before it reaches Kit's own tools.
 
 ### A Kit server setting adds the `mcp_run` tool
 
-Code mode is one setting of the Kit server, off by default. The `mcp.codeMode`
-boolean in `$KIT_HOME/settings.json` turns it on for every MCP namespace on
+Code mode is one setting of the Kit server, on by default. The `mcp.codeMode`
+boolean in `$KIT_HOME/settings.json` turns it off for every MCP namespace on
 that server:
 
 ```json
 {
   "mcp": {
-    "codeMode": true
+    "codeMode": false
   }
 }
 ```
@@ -295,6 +295,8 @@ helper binary per platform.
   is. The details and progress show each one.
 - Nothing checks a program's use of results before it runs. A misspelled
   field reads as `undefined` and can turn a comparison quietly false.
+- Every session with MCP namespaces has `mcp_run` unless its server turns
+  code mode off.
 - Code mode is all or nothing per Kit server. A server whose tools mislabel
   writes as read-only can't be excluded on its own; turning the setting off
   is the remedy, and until then a program can write through it without a

@@ -2521,7 +2521,7 @@ extension HTTPClient {
             defaultModel: settings.defaultModel ?? "", compactionModel: settings.compactionModel ?? "",
             contextWindows: Dictionary(uniqueKeysWithValues: settings.modelOverrides.map { ($0.model, $0.contextWindow) }),
             promptCacheRetention: settings.promptCacheRetention == .long ? .long : .short,
-            readClaudeConfigs: settings.readClaudeConfigs, mcpCodeMode: settings.mcpCodeMode ?? false,
+            readClaudeConfigs: settings.readClaudeConfigs, mcpCodeMode: settings.mcpCodeMode ?? true,
             newSessionModel: settings.newSessionModel ?? "")
     }
 }

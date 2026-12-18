@@ -157,7 +157,8 @@ fn services(fake: &mut Server) settings::Services {
     },
     set_code_mode: fn(ctx: context::Context, enabled: Bool) protocol::ServerSettings!Error {
       update("code mode {enabled}", fn() {
-        fake.settings.MCPCodeMode = enabled
+        mut value = enabled
+        fake.settings.MCPCodeMode = &mut value
       })
     },
     save_diff_layout: fn(layout: Str) Void!Error {
@@ -393,7 +394,7 @@ test fn the_dialog_shows_the_servers_settings_and_this_terminals() Void!Str {
       "        │   Compaction model     Session's own model                 › │",
       "        │   Prompt cache         ‹ Short ›                             │",
       "        │   Claude Code commands   ██ On                               │",
-      "        │   Code mode            ██   Off                              │",
+      "        │   Code mode              ██ On                               │",
       "        │                                                              │",
       "        │ This terminal                                                │",
       "        │   Diff layout          ‹ Unified ›                           │",
@@ -452,15 +453,15 @@ test fn code_mode_is_a_server_toggle() Void!Str {
   try expect_rows(
     [dialog(terminal).at(8).or(""), dialog(terminal).at(17).or(""), dialog(terminal).at(18).or("")],
     [
-      "        │▌  Code mode            ██   Off                              │",
+      "        │▌  Code mode              ██ On                               │",
       "        │ Lets sessions run one JavaScript program across MCP tools.   │",
       "        │ Sessions use it after /reload.                               │",
     ],
   )
   press(terminal, "space")
-  try testing::assert(wait_for(terminal, "Code mode              ██ On"), "the toggle turns on")
-  try testing::assert(fake.settings.MCPCodeMode, "the server saves it")
-  testing::assert(saves(fake) == "code mode true", "saves: {saves(fake)}")
+  try testing::assert(wait_for(terminal, "Code mode            ██   Off"), "the toggle turns off")
+  try testing::assert(not fake.settings.CodeModeOn(), "the server saves it")
+  testing::assert(saves(fake) == "code mode false", "saves: {saves(fake)}")
 }
 
 test fn a_failed_save_keeps_the_confirmed_value_and_explains_why() Void!Str {
@@ -640,7 +641,7 @@ test fn in_rex_a_toggle_chooses_whether_views_open_in_panes() Void!Str {
       "        │   Compaction model        Session's own model              › │",
       "        │   Prompt cache            ‹ Short ›                          │",
       "        │   Claude Code commands      ██ On                            │",
-      "        │   Code mode               ██   Off                           │",
+      "        │   Code mode                 ██ On                            │",
       "        │                                                              │",
       "        │ This terminal                                                │",
       "        │   Diff layout             ‹ Unified ›                        │",

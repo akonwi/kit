@@ -19,8 +19,9 @@ public struct ServerSettings: Equatable, Sendable {
     /// project's `.claude/commands`.
     public var readClaudeConfigs = true
     /// Whether conversations with MCP namespaces are offered `mcp_run`,
-    /// which runs a JavaScript program across them.
-    public var mcpCodeMode = false
+    /// which runs a JavaScript program across them. The server reports it
+    /// only while it's off.
+    public var mcpCodeMode = true
     /// The model a new session that names none would start with now, or
     /// empty when no model is available.
     public var newSessionModel = ""
@@ -31,7 +32,7 @@ public struct ServerSettings: Equatable, Sendable {
         [defaultModel, suggested ?? "", newSessionModel].first { !$0.isEmpty && available.contains($0) } ?? available.first ?? ""
     }
 
-    public init(defaultModel: String = "", compactionModel: String = "", contextWindows: [String: Int] = [:], promptCacheRetention: PromptCacheRetention = .short, readClaudeConfigs: Bool = true, mcpCodeMode: Bool = false, newSessionModel: String = "") {
+    public init(defaultModel: String = "", compactionModel: String = "", contextWindows: [String: Int] = [:], promptCacheRetention: PromptCacheRetention = .short, readClaudeConfigs: Bool = true, mcpCodeMode: Bool = true, newSessionModel: String = "") {
         self.defaultModel = defaultModel
         self.compactionModel = compactionModel
         self.contextWindows = contextWindows

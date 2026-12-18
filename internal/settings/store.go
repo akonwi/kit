@@ -50,7 +50,7 @@ type Settings struct {
 	ServerAllowedOrigins []string
 	// MCPCodeMode is mcp.codeMode: whether conversations with MCP namespaces
 	// get the mcp_run tool, which runs JavaScript programs across them. It
-	// defaults to false.
+	// defaults to true.
 	MCPCodeMode bool
 
 	fields map[string]json.RawMessage
@@ -207,11 +207,11 @@ func (s *Store) Update(patch Patch) (Settings, error) {
 				return Settings{}, malformed(fmt.Errorf("update settings: settings field %q is not an object", "mcp"))
 			}
 		}
-		// Off is the default, so turning code mode off removes it.
+		// On is the default, so turning code mode on removes it.
 		if *patch.MCPCodeMode {
-			mcp["codeMode"] = json.RawMessage("true")
-		} else {
 			delete(mcp, "codeMode")
+		} else {
+			mcp["codeMode"] = json.RawMessage("false")
 		}
 		if len(mcp) == 0 {
 			delete(current.fields, "mcp")
@@ -500,7 +500,7 @@ func (s *Store) load() (Settings, []Warning, error) {
 	if err != nil {
 		return Settings{}, nil, malformed(fmt.Errorf("decode settings %q: %w", s.path, err))
 	}
-	result := Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, WorkspacePanes: WorkspacePanesRex, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, fields: fields}
+	result := Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, WorkspacePanes: WorkspacePanesRex, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, MCPCodeMode: true, fields: fields}
 	var warnings []Warning
 	if raw, ok := fields["theme"]; ok {
 		var name string
@@ -592,8 +592,8 @@ func (s *Store) load() (Settings, []Warning, error) {
 			warnings = append(warnings, Warning{Field: "mcp", Err: errors.New("must be an object; ignoring")})
 		} else if encoded, ok := mcp["codeMode"]; ok {
 			if err := json.Unmarshal(encoded, &result.MCPCodeMode); err != nil {
-				warnings = append(warnings, Warning{Field: "mcp.codeMode", Err: errors.New("must be a boolean; using false")})
-				result.MCPCodeMode = false
+				warnings = append(warnings, Warning{Field: "mcp.codeMode", Err: errors.New("must be a boolean; using true")})
+				result.MCPCodeMode = true
 			}
 		}
 	}
@@ -713,7 +713,7 @@ func loadStringList(server map[string]json.RawMessage, name string, parse func(s
 }
 
 func defaultSettings() Settings {
-	return Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, fields: make(map[string]json.RawMessage)}
+	return Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, MCPCodeMode: true, fields: make(map[string]json.RawMessage)}
 }
 
 func cloneSettings(source Settings) Settings {

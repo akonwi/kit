@@ -29,10 +29,12 @@ see [workspace views in panes](workspace-views.md)), stay with each client. The 
 access settings under `server` are changed with `kit server expose` or by
 editing the file, not through the API.
 
-The API names code mode `mcpCodeMode`, and reports it only while it's on, so
+The API names code mode `mcpCodeMode`, and reports it only while it's off, so
 clients from before [ADR 0095](../adrs/0095-let-clients-ignore-members-they-dont-know.md),
 which reject members they don't know, can still read the settings while it's
-off. Changing it keeps the file's other `mcp` members.
+on, its default. Changing it keeps the file's other `mcp` members. A server
+from before code mode doesn't report it either, so clients show it on there,
+and turning it off fails.
 
 ## New sessions
 

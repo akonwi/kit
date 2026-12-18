@@ -69,8 +69,8 @@ unknown members without special handling.
 Adding an optional member to a record the server sends is additive. A client
 from before this decision still rejects it, so where such clients can meet
 the server, a new member is sent only when it carries information they can't
-infer from its absence: a new boolean setting that defaults to off is sent
-only while it's on.
+infer from its absence: a new setting is sent only while it differs from its
+default.
 
 Adding a required member, changing a member's type or meaning, removing a
 member, or adding a kind to a closed union is still a protocol change.
@@ -88,3 +88,5 @@ member, or adding a kind to a closed union is still a protocol change.
 - Clients from before this decision reject unknown members until they're
   updated, so the first additions to server routes are sent only when their
   value differs from the default.
+- A client can't tell a member left out for its default from one a server
+  too old to have it never sends, so it shows the default for both.

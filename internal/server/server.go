@@ -327,7 +327,7 @@ func Run(ctx context.Context, options RunOptions) error {
 			current, warnings, loadErr := settingsStore.Load()
 			if loadErr != nil {
 				logger.Warn("load MCP code mode setting", "error", loadErr)
-				return false
+				return true
 			}
 			for _, warning := range warnings {
 				if warning.Field == "mcp" || warning.Field == "mcp.codeMode" {

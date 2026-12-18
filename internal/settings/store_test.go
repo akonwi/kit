@@ -681,12 +681,12 @@ func TestLoadMCPCodeMode(t *testing.T) {
 		want     bool
 		warning  string
 	}{
-		{name: "default", document: `{}`, want: false},
-		{name: "no code mode field", document: `{"mcp":{}}`, want: false},
+		{name: "default", document: `{}`, want: true},
+		{name: "no code mode field", document: `{"mcp":{}}`, want: true},
 		{name: "enabled", document: `{"mcp":{"codeMode":true}}`, want: true},
 		{name: "disabled", document: `{"mcp":{"codeMode":false}}`, want: false},
-		{name: "wrong type", document: `{"mcp":{"codeMode":"yes"}}`, want: false, warning: `settings field "mcp.codeMode": must be a boolean; using false`},
-		{name: "not an object", document: `{"mcp":true}`, want: false, warning: `settings field "mcp": must be an object; ignoring`},
+		{name: "wrong type", document: `{"mcp":{"codeMode":"no"}}`, want: true, warning: `settings field "mcp.codeMode": must be a boolean; using true`},
+		{name: "not an object", document: `{"mcp":false}`, want: true, warning: `settings field "mcp": must be an object; ignoring`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -898,8 +898,8 @@ func TestUpdateMCPCodeModeKeepsTheRestOfTheMCPObject(t *testing.T) {
 		patch *bool
 		file  string
 	}{
-		{&on, `{"mcp":{"codeMode":true,"future":1},"theme":"cozy"}`},
-		{&off, `{"mcp":{"future":1},"theme":"cozy"}`},
+		{&off, `{"mcp":{"codeMode":false,"future":1},"theme":"cozy"}`},
+		{&on, `{"mcp":{"future":1},"theme":"cozy"}`},
 	} {
 		updated, err := store.Update(Patch{MCPCodeMode: test.patch})
 		if err != nil || updated.MCPCodeMode != *test.patch {
@@ -916,11 +916,11 @@ func TestUpdateMCPCodeModeKeepsTheRestOfTheMCPObject(t *testing.T) {
 func TestUpdateMCPCodeModeRemovesAnEmptiedMCPObject(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if err := os.WriteFile(path, []byte(`{"mcp":{"codeMode":true}}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"mcp":{"codeMode":false}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	off := false
-	if _, err := newTestStore(t, path).Update(Patch{MCPCodeMode: &off}); err != nil {
+	on := true
+	if _, err := newTestStore(t, path).Update(Patch{MCPCodeMode: &on}); err != nil {
 		t.Fatal(err)
 	}
 	if raw, _ := os.ReadFile(path); strings.TrimSpace(string(raw)) != "{}" {

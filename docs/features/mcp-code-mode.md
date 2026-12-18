@@ -10,16 +10,16 @@ call, and its whole result, for every page.
 The decision and the evaluation behind it are in
 [ADR 0094](../adrs/0094-run-javascript-programs-across-mcp-namespaces.md).
 
-## Turning it on
+## Turning it off
 
-Code mode is a setting of the Kit server, off by default. Turn on **Code
+Code mode is a setting of the Kit server, on by default. Turn off **Code
 mode** in the terminal client's `/settings` or in the Mac app's Settings ›
 Models, or set `mcp.codeMode` in the server's `$KIT_HOME/settings.json`:
 
 ```json
 {
   "mcp": {
-    "codeMode": true
+    "codeMode": false
   }
 }
 ```
@@ -27,7 +27,7 @@ Models, or set `mcp.codeMode` in the server's `$KIT_HOME/settings.json`:
 It applies to every MCP server of every session on that server, when a
 session runtime next loads or reloads its MCP servers (for example after a
 [reload](session-reload.md)). A value that isn't a boolean is logged as a
-warning in the server's log and treated as off. MCP server configuration has
+warning in the server's log and treated as on. MCP server configuration has
 no code mode field, so `.mcp.json` files stay portable.
 
 ## What a program can do
