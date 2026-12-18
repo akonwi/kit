@@ -310,12 +310,13 @@ private struct DiffRows: View {
 
 /// One changed or context line on its fill, its marker in the inset. A long
 /// line wraps under its indentation, on the fill, with the marker on its
-/// first row only.
+/// first row only; unwrapped, it stays one row as long as the line.
 private struct DiffLineRow: View {
     @Environment(\.mica) private var theme
     let kind: ToolDiffLine.Kind
     let text: String
     var fontSize: CGFloat = 11
+    var wraps = true
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -323,8 +324,15 @@ private struct DiffLineRow: View {
                 .foregroundStyle(kind == .added ? theme.success : theme.danger)
                 .frame(width: ToolCallDetail.inset, height: UnifiedDiffView.rowHeight)
                 .accessibilityLabel(kind == .added ? "Added" : kind == .removed ? "Removed" : "")
-            UnifiedDiffView.wrapping(text.isEmpty ? " " : text, fontSize: fontSize, color: foreground)
-                .padding(.trailing, 12)
+            if wraps {
+                UnifiedDiffView.wrapping(text.isEmpty ? " " : text, fontSize: fontSize, color: foreground)
+                    .padding(.trailing, 12)
+            } else {
+                Text(text.isEmpty ? " " : text)
+                    .foregroundStyle(foreground).lineLimit(1).textSelection(.enabled)
+                    .frame(height: UnifiedDiffView.rowHeight)
+                Spacer(minLength: 12)
+            }
         }
         .font(.kit(size: fontSize, design: .monospaced))
         .background(background)
@@ -480,11 +488,13 @@ struct UnifiedDiff: Equatable {
 
 /// A unified diff's rows: file names, muted hunks, and changed lines on the
 /// diff fills with their marker in the inset. Long lines wrap at the width
-/// it's given, each continuing two columns past its own indentation.
+/// it's given, each continuing two columns past its own indentation, or
+/// stay one row each when `wraps` is off, for a view that scrolls sideways.
 struct UnifiedDiffView: View {
     @Environment(\.mica) private var theme
     let diff: UnifiedDiff
     var fontSize: CGFloat = 11
+    var wraps = true
 
     /// The height of each row a line lays out on.
     static let rowHeight: CGFloat = 18
@@ -498,11 +508,14 @@ struct UnifiedDiffView: View {
                 case .header(let name):
                     Text(name).font(.kit(size: 12, weight: .medium))
                         .padding(.leading, ToolCallDetail.inset).padding(.trailing, 12).padding(.top, 6).padding(.bottom, 2)
-                case .hunk(let text):
+                case .hunk(let text) where wraps:
                     Self.wrapping(text, fontSize: fontSize, color: theme.muted)
                         .padding(.leading, ToolCallDetail.inset).padding(.trailing, 12)
+                case .hunk(let text):
+                    Text(text).font(.kit(size: fontSize, design: .monospaced)).foregroundStyle(theme.muted)
+                        .lineLimit(1).padding(.leading, ToolCallDetail.inset).frame(height: Self.rowHeight)
                 case .line(let kind, let text):
-                    DiffLineRow(kind: kind, text: text, fontSize: fontSize)
+                    DiffLineRow(kind: kind, text: text, fontSize: fontSize, wraps: wraps)
                 }
             }
         }

@@ -265,7 +265,7 @@ struct MermaidBlock: View {
     /// The source, with why it isn't drawn.
     private func notDrawnSource(_ notDrawn: KitMermaid.NotDrawn) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            CodeBlock(language: "mermaid", source: diagram.source)
+            CodeBlock(language: "mermaid", source: diagram.source, offersWrap: false)
             Text("Diagram not drawn: \(notDrawn.reason)")
                 .font(.kit(size: 12)).italic().foregroundStyle(theme.muted)
         }

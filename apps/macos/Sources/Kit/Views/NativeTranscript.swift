@@ -222,6 +222,8 @@ struct NativeTranscript: NSViewRepresentable {
             .environment(\.diagramAnnotations, DiagramAnnotationContext(draft: input.workspace.diagramAnnotations))
             .environment(\.textComments, input.workspace.textComments)
             .environment(\.textCommentPane, input.pane)
+            // A fenced card keeps its Wrap choice as its row is rebuilt.
+            .environment(\.fenceWrap, FenceWrapScope(state: input.presentation.fenceWraps, id: message.id))
             .environment(\.transcriptSessionLink, input.sessionLink)
             .environment(\.transcriptToolContext, input.toolContext)
             .environment(\.openURL, .reopeningTextComments(.transcript(input.workspace, beside: input.pane, sessionLink: input.sessionLink),

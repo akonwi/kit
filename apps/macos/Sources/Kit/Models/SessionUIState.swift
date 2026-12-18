@@ -96,6 +96,8 @@ final class SessionUIState {
 /// Persistent row interaction state, owned by the session rather than its views.
 @MainActor final class TranscriptPresentationState {
     private var drawers: [String: ToolDrawerState] = [:]
+    /// The Wrap choices on fenced cards, by message.
+    let fenceWraps = FenceWrapState()
 
     func drawer(for messageID: String) -> ToolDrawerState {
         if let existing = drawers[messageID] { return existing }
@@ -119,6 +121,7 @@ final class SessionUIState {
             + messages.map { Self.browserAnnotationsKey($0.id) } + messages.map { Self.diagramAnnotationsKey($0.id) }
             + messages.map { Self.textCommentsKey($0.id) })
         drawers = drawers.filter { keys.contains($0.key) }
+        fenceWraps.retain(scopes: Set(messages.map(\.id)))
     }
 }
 
