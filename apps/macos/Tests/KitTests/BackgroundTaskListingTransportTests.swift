@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 @testable import Kit
 
@@ -11,7 +10,7 @@ import Testing
 /// On port 19282 a turn ends while the listing reads: its first page,
 /// task_5, is answered while the refresh that follows the turn waits, and
 /// the refreshed snapshot lists every task, task_1 settled.
-private final class UnlistedTasksResponse: URLProtocol, @unchecked Sendable {
+private final class UnlistedTasksResponse: FakeURLProtocol, @unchecked Sendable {
     struct State {
         /// Each listing read, as "state:cursor:delivered", by port.
         var queries: [Int: [String]] = [:]
@@ -20,7 +19,7 @@ private final class UnlistedTasksResponse: URLProtocol, @unchecked Sendable {
         var staleListingWentOn = false
         var refreshed = false
     }
-    static let state = Mutex(State())
+    static let state = FakeServerState(State())
     static func queries(_ port: Int) -> [String] { state.withLock { $0.queries[port] ?? [] } }
 
     static func task(_ number: Int, running: Bool) -> String {
@@ -43,15 +42,13 @@ private final class UnlistedTasksResponse: URLProtocol, @unchecked Sendable {
         #"{"streamId":"stream","sequence":\#(sequence),"sessionId":"s",\#(fields)}"#
     }
 
-    /// Waits on a background queue until `ready`, then runs `then`.
-    private func after(_ ready: @escaping @Sendable () -> Bool, _ then: @escaping @Sendable () -> Void) {
-        DispatchQueue.global().async {
-            while !ready() { usleep(5_000) }
-            then()
-        }
+    /// Runs `then` on the client's thread once the state is `ready`.
+    private func after(_ ready: @escaping @Sendable (State) -> Bool, _ then: @escaping @Sendable () -> Void) {
+        Self.state.when(ready, for: self) { [self] in onClientThread(then) }
     }
 
     override func startLoading() {
+        startedLoading()
         let url = request.url!
         let port = url.port!
         if url.path.hasSuffix("/events/stream") {
@@ -65,7 +62,7 @@ private final class UnlistedTasksResponse: URLProtocol, @unchecked Sendable {
             // Once the refresh is in, a page request marks that the stream
             // went on past everything read before it.
             let later = Self.frame([Self.event(3, #""kind":"url.open.requested","url":"https://example.com/after""#)], first: 3, last: 3)
-            after({ Self.state.withLock { $0.refreshed } }) { [self] in
+            after({ $0.refreshed }) { [self] in
                 client?.urlProtocol(self, didLoad: Data(later.utf8))
             }
         } else if url.path.hasSuffix("/background-tasks/query") {
@@ -81,7 +78,7 @@ private final class UnlistedTasksResponse: URLProtocol, @unchecked Sendable {
                     respond(url, body: #"{"tasks":[]}"#)
                     return
                 }
-                after({ Self.state.withLock { ($0.snapshots[port] ?? 0) >= 2 } }) { [self] in
+                after({ ($0.snapshots[port] ?? 0) >= 2 }) { [self] in
                     respond(url, body: #"{"tasks":[\#(Self.task(5, running: true))]}"#)
                 }
                 return
@@ -102,14 +99,17 @@ private final class UnlistedTasksResponse: URLProtocol, @unchecked Sendable {
                 return
             }
             let settled = Self.task(1, running: false)
-            after({ Self.state.withLock { $0.staleListingWentOn } }) { [self] in
+            after({ $0.staleListingWentOn }) { [self] in
                 respond(url, body: Self.snapshot(cursor: 2, tasks: settled, more: false))
                 Self.state.withLock { $0.refreshed = true }
             }
         }
     }
 
-    override func stopLoading() {}
+    override func stopLoading() {
+        super.stopLoading()
+        Self.state.cancel(self)
+    }
 
     private func respond(_ url: URL, body: String) {
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
