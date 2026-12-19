@@ -19,6 +19,35 @@ public struct MermaidGraphic: Equatable, Sendable {
         case group
         /// A note's text, inside it.
         case note
+        /// A sequence message's text, above its line.
+        case message
+        /// A sequence block's keyword, in its tag, and a divider's.
+        case keyword
+        /// A sequence block's or a divider's condition.
+        case condition
+        /// A sequence message's number, on its badge.
+        case number
+    }
+
+    /// The hues a sequence diagram's `rect` block is tinted with: the
+    /// theme's accent hues, as Flexoki names them, each an angle of OKLCH
+    /// hue. A color is tinted with the nearest.
+    public enum Hue: CaseIterable, Equatable, Sendable {
+        case red, orange, yellow, green, cyan, blue, purple, magenta
+
+        /// The hue's OKLCH angle, in degrees: Flexoki's 400 shades'.
+        public var angle: Double {
+            switch self {
+            case .red: 28
+            case .orange: 49
+            case .yellow: 87
+            case .green: 119
+            case .cyan: 187
+            case .blue: 247
+            case .purple: 291
+            case .magenta: 350
+            }
+        }
     }
 
     /// One cubic Bézier piece of an edge, from the end of the one before.
@@ -26,29 +55,60 @@ public struct MermaidGraphic: Equatable, Sendable {
         public let control1: CGPoint
         public let control2: CGPoint
         public let end: CGPoint
+
+        /// A straight piece from start to end.
+        static func straight(from start: CGPoint, to end: CGPoint) -> Curve {
+            Curve(control1: CGPoint(x: start.x + (end.x - start.x) / 3, y: start.y + (end.y - start.y) / 3),
+                  control2: CGPoint(x: start.x + (end.x - start.x) * 2 / 3, y: start.y + (end.y - start.y) * 2 / 3),
+                  end: end)
+        }
     }
 
     /// How an edge's line is drawn.
     public enum Stroke: Equatable, Sendable { case solid, dotted, thick }
 
-    /// What an edge ends in at its target.
-    public enum Ending: Equatable, Sendable { case arrow, cross, circle, none }
+    /// What an edge ends in at its target: a filled arrowhead, an open
+    /// one, a cross, a circle, or nothing.
+    public enum Ending: Equatable, Sendable { case arrow, open, cross, circle, none }
 
     /// An edge: a run of curves from start, in its stroke, with its ending
-    /// at the last curve's end.
+    /// at the last curve's end and its beginning, as a message both ways
+    /// has, at its start.
     public struct Edge: Equatable, Sendable {
         public let start: CGPoint
         public let curves: [Curve]
         public let part: Part
         public let stroke: Stroke
         public let ending: Ending
+        public let beginning: Ending
 
-        public init(start: CGPoint, curves: [Curve], part: Part, stroke: Stroke = .solid, ending: Ending = .arrow) {
+        public init(start: CGPoint, curves: [Curve], part: Part, stroke: Stroke = .solid, ending: Ending = .arrow,
+                    beginning: Ending = .none) {
             self.start = start
             self.curves = curves
             self.part = part
             self.stroke = stroke
             self.ending = ending
+            self.beginning = beginning
+        }
+
+        /// A straight edge from start to end.
+        public init(from start: CGPoint, to end: CGPoint, part: Part, stroke: Stroke = .solid, ending: Ending = .arrow,
+                    beginning: Ending = .none) {
+            self.init(start: start, curves: [Curve.straight(from: start, to: end)], part: part, stroke: stroke,
+                      ending: ending, beginning: beginning)
+        }
+
+        /// Where the edge starts, and the way it leaves there, as a unit
+        /// vector pointing back out of it, as `head` points.
+        public var tail: (tip: CGPoint, direction: CGVector) {
+            guard let first = curves.first else { return (start, CGVector(dx: 0, dy: -1)) }
+            for to in [first.control1, first.control2, first.end] {
+                let dx = start.x - to.x, dy = start.y - to.y
+                let length = (dx * dx + dy * dy).squareRoot()
+                if length > 0.01 { return (start, CGVector(dx: dx / length, dy: dy / length)) }
+            }
+            return (start, CGVector(dx: 0, dy: -1))
         }
 
         /// Where the edge ends, at its arrowhead's tip, and the way it points
@@ -143,6 +203,9 @@ public struct MermaidGraphic: Equatable, Sendable {
         case ring
         /// A filled bar across the flow, as a state diagram's fork or join.
         case bar
+        /// A stick figure filling the rectangle, as a sequence diagram's
+        /// actor.
+        case actor
     }
 
     public enum Element: Equatable, Sendable {
@@ -160,6 +223,20 @@ public struct MermaidGraphic: Equatable, Sendable {
         case note(CGRect)
         /// A line of text centered on a point.
         case text(String, at: CGPoint, TextRole)
+        /// A sequence participant's lifeline, or a piece of one, from one
+        /// point straight to another.
+        case lifeline(CGPoint, CGPoint)
+        /// A sequence `rect` block: a band tinted with a hue, or with the
+        /// theme's neutral color, under what it holds, and how many bands
+        /// it is inside, each tinting it a little more.
+        case band(CGRect, Hue?, depth: Int)
+        /// A sequence block's keyword's tag, at its frame's corner.
+        case tag(CGRect)
+        /// A dashed line dividing a sequence block, from one point straight
+        /// to another.
+        case divider(CGPoint, CGPoint)
+        /// The badge a sequence message's number sits on.
+        case badge(CGRect)
     }
 
     /// Where a part is drawn, for pointing at it.
@@ -307,7 +384,11 @@ extension MermaidGraphic {
             case .label: label
             case .title: title
             case .group: node
-            case .note: label
+            case .note, .message, .condition: label
+            case .keyword: CTFontCreateCopyWithSymbolicTraits(label, 0, nil, .traitBold, .traitBold) ?? label
+            case .number:
+                CTFontCreateCopyWithSymbolicTraits(label, CTFontGetSize(label) - 2, nil, .traitBold, .traitBold)
+                    ?? CTFontCreateCopyWithAttributes(label, CTFontGetSize(label) - 2, nil, nil)
             }
         }
     }
@@ -370,7 +451,10 @@ extension MermaidGraphic.Element {
             let tip = edge.head.tip
             return edge.bounds.union(CGRect(x: tip.x - reach, y: tip.y - reach, width: reach * 2, height: reach * 2))
                 .insetBy(dx: -1, dy: -1)
-        case .plate(let rect), .node(_, let rect), .frame(let rect), .note(let rect), .region(let rect): return rect
+        case .plate(let rect), .node(_, let rect), .frame(let rect), .note(let rect), .region(let rect),
+             .band(let rect, _, _), .tag(let rect), .badge(let rect): return rect
+        case .lifeline(let from, let to), .divider(let from, let to):
+            return CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y))
         case .text: return .null
         }
     }
@@ -382,13 +466,18 @@ extension MermaidGraphic.Element {
             .edge(MermaidGraphic.Edge(start: edge.start.moved(by: offset), curves: edge.curves.map {
                 MermaidGraphic.Curve(control1: $0.control1.moved(by: offset), control2: $0.control2.moved(by: offset),
                                      end: $0.end.moved(by: offset))
-            }, part: edge.part, stroke: edge.stroke, ending: edge.ending))
+            }, part: edge.part, stroke: edge.stroke, ending: edge.ending, beginning: edge.beginning))
         case .plate(let rect): .plate(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .frame(let rect): .frame(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .region(let rect): .region(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .note(let rect): .note(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .node(let shape, let rect): .node(shape, rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .text(let text, let point, let role): .text(text, at: point.moved(by: offset), role)
+        case .lifeline(let from, let to): .lifeline(from.moved(by: offset), to.moved(by: offset))
+        case .band(let rect, let hue, let depth): .band(rect.offsetBy(dx: offset.dx, dy: offset.dy), hue, depth: depth)
+        case .tag(let rect): .tag(rect.offsetBy(dx: offset.dx, dy: offset.dy))
+        case .divider(let from, let to): .divider(from.moved(by: offset), to.moved(by: offset))
+        case .badge(let rect): .badge(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         }
     }
 }

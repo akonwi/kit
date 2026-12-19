@@ -37,7 +37,7 @@ public final class MermaidGraphicCache: Sendable {
                         direction: DiagramDirection? = nil) -> Result<MermaidGraphic, NotDrawn> {
         layered(kind: Self.kind, source: source, fonts: fonts,
                 flow: LayeredGraphic.Direction(direction ?? diagram.direction), compact: false,
-                budget: LayoutBudget()) { LayeredGraphic.graph(diagram) }.graphic
+                budget: LayoutBudget(), diagram: diagram).graphic
     }
 
     /// The diagram as a graphic no wider than width where it can be, its
@@ -67,9 +67,8 @@ public final class MermaidGraphicCache: Sendable {
         let key = Self.fittedKey(kind: Self.kind, source: source, fonts: fonts, width: width)
         if let found = entry(key) { return Cached(result: found.graphic, retry: found.retry) }
         let fitted = layered(kind: Self.kind, source: source, fonts: fonts,
-                             natural: LayeredGraphic.Direction(diagram.direction), fitting: width, budget: budget) {
-            LayeredGraphic.graph(diagram)
-        }
+                             natural: LayeredGraphic.Direction(diagram.direction), fitting: width, budget: budget,
+                             diagram: diagram)
         // A layout tried in fitting that ran out of time may have left a
         // wider one standing in; the fitted graphic is tried again when it
         // may be.
@@ -117,11 +116,11 @@ public final class MermaidGraphicCache: Sendable {
     /// source identify the graph that graph makes.
     private func layered(kind: String, source: String, fonts: MermaidGraphic.Fonts,
                          natural: LayeredGraphic.Direction, fitting width: CGFloat?, budget: LayoutBudget,
-                         graph: () -> LayeredGraphic.Graph) -> Entry {
+                         diagram: GraphDiagram) -> Entry {
         var retry: ContinuousClock.Instant?
         func attempt(_ flow: LayeredGraphic.Direction, compact: Bool) -> Result<MermaidGraphic, NotDrawn> {
             let tried = layered(kind: kind, source: source, fonts: fonts, flow: flow, compact: compact, budget: budget,
-                                graph: graph)
+                                diagram: diagram)
             if let after = tried.retry { retry = min(retry ?? after, after) }
             return tried.graphic
         }
@@ -147,12 +146,12 @@ public final class MermaidGraphicCache: Sendable {
     }
 
     private func layered(kind: String, source: String, fonts: MermaidGraphic.Fonts, flow: LayeredGraphic.Direction,
-                         compact: Bool, budget: LayoutBudget, graph: () -> LayeredGraphic.Graph) -> Entry {
+                         compact: Bool, budget: LayoutBudget, diagram: GraphDiagram) -> Entry {
         let key = "\(kind) \(flow)\(compact ? " compact" : "") \(fonts.key)\n\(source)" as NSString
         if let found = entry(key) { return found }
         let graphic: Result<MermaidGraphic, NotDrawn>
         do {
-            graphic = .success(try LayeredGraphic.make(graph(), fonts: fonts, direction: flow, compact: compact,
+            graphic = .success(try MermaidGraphic.make(diagram, fonts: fonts, direction: flow, compact: compact,
                                                        budget: budget))
         } catch let notDrawn as NotDrawn {
             graphic = .failure(notDrawn)

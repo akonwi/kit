@@ -67,6 +67,8 @@ import Testing
                ("state-loops-and-notes", StateGraphicTests.loopsAndNotes)]
             + FlowchartDiagramTests.drawn.map { ($0, try FlowchartDiagramTests.fixture($0)) }
             + [("flowchart-every-shape", FlowchartGraphicTests.everyShape)]
+            + SequenceGraphicTests.names.map { ($0, try FlowchartDiagramTests.fixture($0)) }
+            + [("sequence-everything", SequenceGraphicTests.everything)]
     }
 
     @Test func drawsEachFixture() throws {
@@ -86,7 +88,7 @@ import Testing
                 case .failure(let notDrawn):
                     #expect(notDrawn == LayoutBudget.overrun)
                     unbudgeted = true
-                    graphic = try LayeredGraphic.make(LayeredGraphic.graph(diagram), fonts: Self.fonts,
+                    graphic = try MermaidGraphic.make(diagram, fonts: Self.fonts,
                                                       direction: LayeredGraphic.Direction(diagram.direction),
                                                       budget: LayoutBudget(.seconds(5)))
                 }

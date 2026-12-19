@@ -140,12 +140,14 @@ public struct FlowchartDiagram: Equatable, Sendable {
 public enum GraphDiagram: Equatable, Sendable {
     case state(StateDiagram)
     case flowchart(FlowchartDiagram)
+    case sequence(SequenceDiagram)
 
     /// The diagram source holds, why it can't be drawn, or nil when the
-    /// clients draw it from Kit's cell layout: a sequence diagram, or a
-    /// source no diagram type claims.
+    /// clients draw it from Kit's cell layout: a source no diagram type
+    /// they draw as a graphic claims.
     public static func read(_ source: String) -> Result<GraphDiagram, NotDrawn>? {
         if let state = StateDiagram.read(source) { return state.map { GraphDiagram.state($0) } }
+        if let sequence = SequenceDiagram.read(source) { return sequence.map { GraphDiagram.sequence($0) } }
         // A source this large isn't read far enough to know its type; the
         // cell path explains it.
         if source.size > Mermaid.maxSource { return nil }
@@ -167,6 +169,7 @@ public enum GraphDiagram: Equatable, Sendable {
         switch self {
         case .state(let diagram): diagram.direction
         case .flowchart(let diagram): diagram.direction
+        case .sequence: .down
         }
     }
 }

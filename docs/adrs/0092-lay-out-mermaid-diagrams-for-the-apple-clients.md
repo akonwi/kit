@@ -69,8 +69,9 @@ shared with the terminal; how it is *placed* is each client's own.
   size but wrapped sooner, the texts between two layers staggered along the
   flow instead of side by side, lines that bend round them, and closer
   spacing. A diagram that doesn't fit even so scrolls sideways, flowing
-  down, as one whose widest layer is wider than the column must. The layouts tried share one
-  time budget. Opened on its own, and on the Mac, a diagram keeps the
+  down, as one whose widest layer is wider than the column must. A sequence
+  diagram, which always runs down, is only laid out compact. The layouts
+  tried share one time budget. Opened on its own, and on the Mac, a diagram keeps the
   direction its source gives.
 - **Theme and accessibility.** Elements name inks and text roles that each
   app resolves from its theme, as the cell scene's do. A drawn diagram
@@ -79,7 +80,7 @@ shared with the terminal; how it is *placed* is each client's own.
 
 Diagram types move to the graphical layout one at a time, each a reviewed
 change. State diagrams come first, then flowcharts, their subgraphs
-framed.
+framed, then sequence diagrams.
 
 ### State diagrams
 
@@ -166,6 +167,45 @@ Parts are `node`, `edge` and `subgraph`, numbered as the terminal numbers
 them, a repeated edge once, so annotations read the same everywhere. A node
 standing for a subgraph isn't a part.
 
+### Sequence diagrams
+
+The Apple clients draw a sequence diagram as a graphic, as Mermaid lays one
+out, read by the parser that draws it in cells, so it accepts the syntax
+`apps/cli/tui/mermaid/sequence.ard` lists and refuses the rest for the same
+reasons. The parser keeps each participant's, message's, note's and
+condition's text as the source writes it, and the graphic wraps it; `<br/>`
+breaks a line.
+
+Each participant is a column: its box, with its name, above its lifeline
+and again below it, or an `actor`'s stick figure with its name under it.
+Columns are placed left to right, each far enough from those before it for
+the boxes, the message text and the notes between them. Statements run down
+the lifelines in the source's order:
+
+- A message is a straight line from its sender's lifeline to its
+  receiver's, solid or dashed, ending in a filled arrowhead, an open one, a
+  cross or nothing, with a head at both ends for a message both ways; its
+  text sits above it. A message to itself is a loop beside its lifeline,
+  its text past the loop. `autonumber`'s number is on a badge where the
+  message leaves its sender.
+- A note is a box in the note colors, beside a lifeline or over one or two.
+- A block (`loop`, `alt`, `opt`, `par`, `critical`, `break`) is a frame
+  around what it holds and the frames inside it, its keyword in a tag at
+  the frame's top left and its condition, in brackets, beside the tag.
+  `else`, `and` and `option` divide it with a dashed line, their condition
+  under it.
+- A `rect` block, which the terminal doesn't draw, is a band behind what it
+  holds, tinted with the theme's accent hue nearest its color (Flexoki's
+  eight, as angles of OKLCH hue) mixed into the card, or with the neutral
+  color for a gray or a color that can't be read, so it reads in light and
+  dark themes. A band inside another is tinted a little more and drawn over
+  it.
+
+Lifelines leave a gap where text crosses them. Parts are `participant`,
+`message`, `note` and `block`, numbered as the terminal numbers them;
+dividers point at their block, and a participant is pointed at by its boxes
+and along its lifeline.
+
 ### Layered layout
 
 Graph-shaped diagrams share a layered layout in points. Edges that close a
@@ -237,5 +277,6 @@ can still be pointed at.
   checking drawings as a reader would: every part can be pointed at, nothing
   is drawn over a node or another label, every edge runs between its ends,
   frames hold what they hold and nothing else, and no text is cut.
-- Until sequence diagrams move to the graphical layout, the Apple clients
-  keep drawing them from cells as ADR 0046 describes.
+- The Apple clients draw every diagram type Kit reads as a graphic; only a
+  source too large to read is still explained from the cell path of
+  ADR 0046.

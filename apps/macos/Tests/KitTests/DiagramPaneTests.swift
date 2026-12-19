@@ -147,6 +147,28 @@ struct DiagramPaneTests {
         #expect(plate.height == Int(((graphic.size.height + 32) * 2).rounded()))
     }
 
+    /// A sequence diagram opens as its graphic too, named a sequence
+    /// diagram and pointed at by its participants' boxes (ADR 0092).
+    @Test func drawsASequenceDiagramAsItsGraphic() throws {
+        let source = "sequenceDiagram\n  actor U as User\n  participant K as Kit\n  U->>K: ask\n  K-->>U: answer\n"
+        let diagram = MermaidDiagram(source: source)
+        let content = try DiagramContent.of(diagram).get()
+        guard case .graphic(let graphic, _) = content else {
+            Issue.record("expected a graphic, got \(content)")
+            return
+        }
+        let picture = DiagramPicture(diagram: diagram, content: content, theme: MicaTheme(dark: false), displayScale: 2)
+        #expect(picture.description
+            == "sequence diagram · \(Int(graphic.size.width.rounded())) × \(Int(graphic.size.height.rounded()))")
+        var shapes: [Part] = []
+        for case .node(_, let rect) in graphic.elements {
+            if let part = picture.parts.part(at: CGPoint(x: rect.midX, y: rect.midY)) { shapes.append(part) }
+        }
+        #expect(shapes == [Part(.participant, 0), Part(.participant, 0), Part(.participant, 1), Part(.participant, 1)])
+        let image = try #require(picture.image(scale: picture.renderScale(zoom: 1)))
+        #expect(image.width == Int((graphic.size.width * 2).rounded()))
+    }
+
     /// A flowchart opens as its graphic too, named a flowchart and pointed
     /// at by its nodes, and by its subgraphs' titles when it has them
     /// (ADR 0092).

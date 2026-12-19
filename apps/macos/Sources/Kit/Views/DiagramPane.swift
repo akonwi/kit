@@ -174,7 +174,12 @@ struct DiagramPicture: Equatable {
     var description: String {
         let kind = switch content {
         case .cells(let drawing): drawing.kind == .flowchart ? "flowchart" : "sequence diagram"
-        case .graphic: if case .success(.flowchart) = diagram.graph { "flowchart" } else { "state diagram" }
+        case .graphic:
+            switch diagram.graph {
+            case .success(.flowchart): "flowchart"
+            case .success(.sequence): "sequence diagram"
+            default: "state diagram"
+            }
         }
         return "\(kind) · \(Int(size.width.rounded())) × \(Int(size.height.rounded()))"
     }

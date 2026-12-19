@@ -52,6 +52,8 @@ struct FlowchartDiagramTests {
             #expect(Mermaid.render(source) == .failure(notDrawn), "\(name)")
         case .success(.state):
             Issue.record("\(name) read as a state diagram")
+        case .success(.sequence):
+            Issue.record("\(name) read as a sequence diagram")
         case .success(.flowchart(let diagram)):
             /// The name an edge's end goes by in its summary.
             func end(_ node: Int) -> String {
@@ -175,7 +177,6 @@ struct FlowchartDiagramTests {
     }
 
     @Test func readsOnlyWhatIsDrawnAsAGraphic() throws {
-        #expect(GraphDiagram.read("sequenceDiagram\n  A->>B: hi") == nil)
         #expect(GraphDiagram.read("classDiagram\n  A <|-- B") == nil)
         #expect(GraphDiagram.read("") == nil)
         guard case .success(.state(let state)) = GraphDiagram.read("stateDiagram-v2\n  [*] --> A") else {
@@ -183,6 +184,13 @@ struct FlowchartDiagramTests {
             return
         }
         #expect(state.states.count == 2)
+        guard case .success(.sequence(let sequence)) = GraphDiagram.read("sequenceDiagram\n  A->>B: hi") else {
+            Issue.record("a sequence diagram isn't read")
+            return
+        }
+        #expect(sequence.participants.map(\.id) == ["A", "B"])
+        #expect(GraphDiagram.read("sequenceDiagram LR\n  A->>B: hi")
+            == .failure(NotDrawn(reason: "unexpected text after `sequenceDiagram`")))
         #expect(GraphDiagram.read("flowchart XY\n  A --> B") == .failure(NotDrawn(reason: "unknown direction `XY`")))
     }
 }
