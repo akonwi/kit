@@ -16,10 +16,11 @@ use go:unicode/utf8
 // diagram's one start and one end, transitions `A --> B` with optional text
 // after a `:` (`<br/>` breaks it), `state Id`, `state "Text" as Id`,
 // `Id : text`, composite states (`state Id {` … `}`, nested, each with its
-// own `[*]` and `direction`), `direction`, and `%%` comments. A state is in
-// the composite state whose block first names it. Notes, choice, fork and
-// join states, concurrent regions and styling are refused so the source is
-// shown instead. The terminal draws composite states in sections, as a
+// own `[*]` and `direction`), `direction`, notes left or right of a state,
+// and `%%` comments. A state is in the composite state whose block first
+// names it. Floating notes, notes over or on composite states, choice, fork
+// and join states, concurrent regions and styling are refused so the source
+// is shown instead. The terminal draws composite states in sections, as a
 // flowchart's subgraphs; the Apple clients draw them as frames.
 
 let max_states = 60
@@ -489,7 +490,7 @@ impl Parser {
     match line == "end note" {
       true => {
         mut note = self.noting.expect("note")
-        note.lines = try text(strings::Join(self.noted, "<br/>"))
+        note.lines = try text(strings::Join(self.noted, "\n"))
         self.notes.push(note)
         self.noting = Maybe::new<Note>()
         Result::ok(())
@@ -914,6 +915,21 @@ test fn notes_sit_beside_the_states_they_name() Void!Str {
     listed == "right of 1: waits|for a job, left of 2: runs one --> job|at a time",
     "notes {listed}",
   )
+}
+
+test fn a_note_blocks_lines_count_as_their_text() Void!Str {
+  // 45 lines of one character each are 89 characters with the breaks
+  // between them.
+  let body = &mut ["  note left of A"]
+  mut count = 0
+  while count < 45 {
+    body.push("    x")
+    count =+ 1
+  }
+  body.push("  end note")
+  let diagram = try parse("stateDiagram-v2", body.*, "")
+  let lines = diagram.notes.at(0).expect("a note").lines.size()
+  testing::assert(lines == 45, "lines {lines}")
 }
 
 test fn refuses_what_isnt_drawn_with_its_reason() Void!Str {
