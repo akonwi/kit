@@ -79,14 +79,14 @@ struct DiagramAnnotationTests {
     private func open(_ draft: DiagramAnnotationDraft, annotator: DiagramAnnotator = DiagramAnnotator()) async throws
         -> (MermaidScrollView, MermaidImage, UIWindow) {
         let diagram = MermaidDiagram(source: Self.flowchart)
-        let drawing = try diagram.drawing.get()
+        let graphic = try diagram.graphic()
         // In the host app's scene, so SwiftUI keeps updating it.
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
         window.overrideUserInterfaceStyle = .light
         window.rootViewController = UIHostingController(
-            rootView: MermaidScreen(diagram: diagram, drawing: drawing, annotations: draft, annotator: annotator))
+            rootView: MermaidScreen(diagram: diagram, graphic: graphic, annotations: draft, annotator: annotator))
         window.makeKeyAndVisible()
         var scroll: MermaidScrollView?
         for _ in 0..<40 where scroll?.imageView.image == nil {
@@ -95,7 +95,7 @@ struct DiagramAnnotationTests {
             scroll = Self.find(MermaidScrollView.self, in: window)
         }
         let found = try #require(scroll)
-        let image = MermaidImage(diagram: diagram, drawing: drawing, scheme: .light, displayScale: window.screen.scale)
+        let image = MermaidImage(diagram: diagram, graphic: graphic, scheme: .light, displayScale: window.screen.scale)
         return (found, image, window)
     }
 
@@ -104,21 +104,23 @@ struct DiagramAnnotationTests {
         return view.subviews.lazy.compactMap { find(type, in: $0) }.first
     }
 
-    /// The image point over the middle of a cell of the scene.
-    private func point(_ image: MermaidImage, _ x: Int, _ y: Int) -> CGPoint {
-        CGPoint(x: MermaidImage.margin + (CGFloat(x) + 0.5) * image.metrics.cell.width,
-                y: MermaidImage.margin + (CGFloat(y) + 0.5) * image.metrics.cell.height)
+    /// The image point on a part, past the image's margin: the middle of
+    /// its first box, such as a node or an edge's text.
+    private func point(_ image: MermaidImage, _ part: Part) throws -> CGPoint {
+        let box = try #require(image.highlight(part).boxes.first)
+        return CGPoint(x: MermaidImage.margin + box.midX, y: MermaidImage.margin + box.midY)
     }
 
     /// A tap lands on the part drawn under it, past the image's margin: node
-    /// C, "Reject", in cells 11…20 of rows 6…8; edge 1's own line; nothing
-    /// where the edges into Done merge, or in the margin.
+    /// C, "Reject"; edge 1 by its text, "no"; nothing between Save and
+    /// Reject, or in the margin.
     @Test func aPointInTheImageFindsThePartDrawnThere() async throws {
         let (_, image, window) = try await open(DiagramAnnotationDraft())
         defer { window.isHidden = true }
-        #expect(image.part(at: point(image, 15, 7)) == Part(.node, 2))
-        #expect(image.part(at: point(image, 16, 4)) == Part(.edge, 1))
-        #expect(image.part(at: point(image, 10, 10)) == nil)
+        let reject = try point(image, Part(.node, 2)), save = try point(image, Part(.node, 1))
+        #expect(image.part(at: reject) == Part(.node, 2))
+        #expect(image.part(at: try point(image, Part(.edge, 1))) == Part(.edge, 1))
+        #expect(image.part(at: CGPoint(x: (save.x + reject.x) / 2, y: save.y)) == nil)
         #expect(image.part(at: CGPoint(x: MermaidImage.margin / 2, y: MermaidImage.margin / 2)) == nil)
     }
 
@@ -145,7 +147,10 @@ struct DiagramAnnotationTests {
         #expect(overlay.pickedWash.path?.boundingBox == picked.bounds.applying(margin))
         // A node has no lines of its own.
         #expect(overlay.pickedLines.path == nil)
-        #expect(overlay.hoveredLines.path?.boundingBox == hovered.linePath.applying(margin).boundingRect)
+        // The graphic's points aren't whole, so the shape layer's path
+        // rounds them a little differently.
+        let lines = try #require(overlay.hoveredLines.path?.boundingBox)
+        #expect(Self.near(lines, hovered.linePath.applying(margin).boundingRect), "\(lines)")
         #expect(overlay.pickedBoxes.strokeColor == UIColor(Theme.accent).resolvedColor(with: overlay.traitCollection).cgColor)
 
         // Off, the outlines go and the marks stay.
@@ -171,7 +176,8 @@ struct DiagramAnnotationTests {
         try await settle(window)
         #expect(tap.isEnabled)
 
-        coordinator.tapped(at: point(image, 15, 7))
+        let reject = try point(image, Part(.node, 2))
+        coordinator.tapped(at: reject)
         try await settle(window)
         #expect(annotator.selected == Part(.node, 2))
         let margin = CGAffineTransform(translationX: MermaidImage.margin, y: MermaidImage.margin)
@@ -193,9 +199,15 @@ struct DiagramAnnotationTests {
         try snapshot(window, "ios-diagram-marked")
 
         // A tap on nothing lets go of the picked part.
-        coordinator.tapped(at: point(image, 15, 7))
-        coordinator.tapped(at: point(image, 10, 10))
+        coordinator.tapped(at: reject)
+        coordinator.tapped(at: CGPoint(x: MermaidImage.margin / 2, y: MermaidImage.margin / 2))
         #expect(annotator.selected == nil)
+    }
+
+    /// Whether two rectangles are the same to a thousandth of a point.
+    private static func near(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
+        [lhs.minX - rhs.minX, lhs.minY - rhs.minY, lhs.width - rhs.width, lhs.height - rhs.height]
+            .allSatisfy { abs($0) < 0.001 }
     }
 
     private func settle(_ window: UIWindow) async throws {

@@ -12,6 +12,13 @@ struct DiagramPaneTests {
 
     private func tabs(_ workspace: WorkspaceState) -> TileArrangement.Node { workspace.arrangement.root }
 
+    /// The source's diagram as the pane draws it, at a Retina screen's scale.
+    private func drawn(_ source: String, dark: Bool = true) throws -> DiagramPicture {
+        let diagram = MermaidDiagram(source: source)
+        return DiagramPicture(diagram: diagram, content: try DiagramContent.of(diagram).get(),
+                              theme: MicaTheme(dark: dark), displayScale: 2)
+    }
+
     @Test func opensInANewTileRightOfTheTranscript() throws {
         let workspace = WorkspaceState()
         workspace.openDiagram(flow, beside: .conversation)
@@ -56,9 +63,7 @@ struct DiagramPaneTests {
     }
 
     @Test func drawsSharpAtEachZoomWithinTheImageLimits() throws {
-        let diagram = MermaidDiagram(source: flow)
-        let picture = DiagramPicture(diagram: diagram, drawing: try diagram.drawing.get(),
-                                     theme: MicaTheme(dark: true), displayScale: 2)
+        let picture = try drawn(flow)
         #expect(picture.description == "flowchart · \(Int(picture.size.width.rounded())) × \(Int(picture.size.height.rounded()))")
         #expect(picture.renderScale(zoom: 0.5) == 2)
         #expect(picture.renderScale(zoom: 1) == 2)
@@ -70,8 +75,7 @@ struct DiagramPaneTests {
         #expect(picture.renderScale(zoom: 16) == 32)
 
         let chain = "flowchart LR\n" + (0..<40).map { "N\($0) --> N\($0 + 1)" }.joined(separator: "\n")
-        let wide = MermaidDiagram(source: chain)
-        let long = DiagramPicture(diagram: wide, drawing: try wide.drawing.get(), theme: MicaTheme(dark: true), displayScale: 2)
+        let long = try drawn(chain)
         #expect(long.renderScale(zoom: 16) == (DiagramPicture.maximumSide / long.size.width).rounded(.down))
 
         let image = try #require(picture.image(scale: picture.renderScale(zoom: 1)))
@@ -91,9 +95,7 @@ struct DiagramPaneTests {
         for count in stride(from: 40, through: 196, by: 4) {
             let source = "sequenceDiagram\n  participant A\n  participant B\n"
                 + (0..<count).map { "  A->>B: message \($0)" }.joined(separator: "\n")
-            let diagram = MermaidDiagram(source: source)
-            let picture = DiagramPicture(diagram: diagram, drawing: try diagram.drawing.get(),
-                                         theme: MicaTheme(dark: false), displayScale: 2)
+            let picture = try drawn(source, dark: false)
             if max(picture.plateSize.width, picture.plateSize.height) * 2 > DiagramPicture.maximumSide {
                 found = picture
                 break
@@ -114,27 +116,19 @@ struct DiagramPaneTests {
     }
 
     /// A state diagram opens in the pane as its graphic (ADR 0092): named
-    /// for its kind, pointed at by part, drawn sharp, and copied at 2x on a
-    /// plate.
+    /// for its kind, as large as its graphic, drawn sharp, and copied at 2x
+    /// on a plate.
     @Test func drawsAStateDiagramAsItsGraphic() throws {
         let source = "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy : start\n  Busy --> Idle : done\n  Busy --> [*]\n"
         let diagram = MermaidDiagram(source: source)
         let content = try DiagramContent.of(diagram).get()
-        guard case .graphic(let graphic, _) = content else {
-            Issue.record("expected a graphic, got \(content)")
-            return
-        }
+        let graphic = content.graphic
         let picture = DiagramPicture(diagram: diagram, content: content, theme: MicaTheme(dark: true), displayScale: 2)
         #expect(picture.size == graphic.size)
         #expect(picture.description
             == "state diagram · \(Int(graphic.size.width.rounded())) × \(Int(graphic.size.height.rounded()))")
-        guard case .graphic(let parts) = picture.parts else {
-            Issue.record("expected the graphic's parts")
-            return
-        }
-        #expect(parts == graphic)
         for case .node(.box, let rect) in graphic.elements {
-            #expect(picture.parts.part(at: CGPoint(x: rect.midX, y: rect.midY))?.target == .state)
+            #expect(graphic.part(at: CGPoint(x: rect.midX, y: rect.midY))?.target == .state)
         }
         #expect(picture.renderScale(zoom: 1) == 2)
 
@@ -153,16 +147,13 @@ struct DiagramPaneTests {
         let source = "sequenceDiagram\n  actor U as User\n  participant K as Kit\n  U->>K: ask\n  K-->>U: answer\n"
         let diagram = MermaidDiagram(source: source)
         let content = try DiagramContent.of(diagram).get()
-        guard case .graphic(let graphic, _) = content else {
-            Issue.record("expected a graphic, got \(content)")
-            return
-        }
+        let graphic = content.graphic
         let picture = DiagramPicture(diagram: diagram, content: content, theme: MicaTheme(dark: false), displayScale: 2)
         #expect(picture.description
             == "sequence diagram · \(Int(graphic.size.width.rounded())) × \(Int(graphic.size.height.rounded()))")
         var shapes: [Part] = []
         for case .node(_, let rect) in graphic.elements {
-            if let part = picture.parts.part(at: CGPoint(x: rect.midX, y: rect.midY)) { shapes.append(part) }
+            if let part = graphic.part(at: CGPoint(x: rect.midX, y: rect.midY)) { shapes.append(part) }
         }
         #expect(shapes == [Part(.participant, 0), Part(.participant, 0), Part(.participant, 1), Part(.participant, 1)])
         let image = try #require(picture.image(scale: picture.renderScale(zoom: 1)))
@@ -176,17 +167,14 @@ struct DiagramPaneTests {
         let source = "flowchart TD\n  A[Start] --> B{Valid?}\n  B -->|yes| C([Save])\n  B -.->|no| A\n"
         let diagram = MermaidDiagram(source: source)
         let content = try DiagramContent.of(diagram).get()
-        guard case .graphic(let graphic, _) = content else {
-            Issue.record("expected a graphic, got \(content)")
-            return
-        }
+        let graphic = content.graphic
         let picture = DiagramPicture(diagram: diagram, content: content, theme: MicaTheme(dark: false), displayScale: 2)
         #expect(picture.size == graphic.size)
         #expect(picture.description
             == "flowchart · \(Int(graphic.size.width.rounded())) × \(Int(graphic.size.height.rounded()))")
         var nodes: [Part] = []
         for case .node(_, let rect) in graphic.elements {
-            if let part = picture.parts.part(at: CGPoint(x: rect.midX, y: rect.midY)) { nodes.append(part) }
+            if let part = graphic.part(at: CGPoint(x: rect.midX, y: rect.midY)) { nodes.append(part) }
         }
         #expect(nodes == [Part(.node, 0), Part(.node, 1), Part(.node, 2)])
         #expect(picture.renderScale(zoom: 1) == 2)
@@ -196,16 +184,13 @@ struct DiagramPaneTests {
 
         let grouped = MermaidDiagram(source: "flowchart TD\n  subgraph one[Inside]\n    A --> B\n  end\n  B --> C\n")
         let framed = try DiagramContent.of(grouped).get()
-        guard case .graphic(let groupedGraphic, _) = framed else {
-            Issue.record("expected a graphic, got \(framed)")
-            return
-        }
+        let groupedGraphic = framed.graphic
         let groupedPicture = DiagramPicture(diagram: grouped, content: framed, theme: MicaTheme(dark: false),
                                             displayScale: 2)
         #expect(groupedPicture.description.hasPrefix("flowchart · "))
         var titles: [Part] = []
         for case .text(_, let point, .group) in groupedGraphic.elements {
-            if let part = groupedPicture.parts.part(at: point) { titles.append(part) }
+            if let part = groupedGraphic.part(at: point) { titles.append(part) }
         }
         #expect(titles == [Part(.subgraph, 0)])
     }

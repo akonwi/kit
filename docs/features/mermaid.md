@@ -2,10 +2,12 @@
 
 Kit draws fenced `mermaid` code blocks as diagrams, in transcripts and anywhere
 else Markdown appears. The terminal client draws them with box-drawing
-characters; the macOS app draws the same layout natively, with shaped nodes,
-curved lines, and text in its interface font. Kit draws them with its own renderer
+characters; the macOS and iOS apps lay them out as drawings of their own, with
+shaped nodes, curved lines, and text in their interface font
+([ADR 0092](../adrs/0092-lay-out-mermaid-diagrams-for-the-apple-clients.md)).
+Kit reads them with its own parsers
 ([ADR 0046](../adrs/0046-draw-mermaid-diagrams-with-kits-own-renderer.md)),
-which supports a reviewed subset of Mermaid's syntax, the same in both clients.
+which support a reviewed subset of Mermaid's syntax, the same in every client.
 
 ````markdown
 ```mermaid
@@ -17,8 +19,10 @@ sequenceDiagram
 ```
 ````
 
-A diagram keeps its shape: it never wraps, and one wider than the pane scrolls
-sideways. Its colors follow the active theme. In the macOS app, a diagram's
+In the terminal a diagram keeps its shape: it never wraps, and one wider than
+the pane scrolls sideways. The apps wrap long text, and on an iPhone a wide
+diagram is laid out to fit the column where it can. Its colors follow the
+active theme. In the macOS app, a diagram's
 **Copy** button copies its source.
 
 ## Commenting on part of a diagram
@@ -28,7 +32,7 @@ nodes, edges, and subgraphs, or a sequence diagram's participants, messages,
 notes, and blocks.
 
 1. Turn on **Annotate**: under the diagram in the terminal, on the diagram in
-   the macOS app and the browser, and in the full-screen diagram on iOS.
+   the macOS app, and in the full-screen diagram on iOS.
 2. Hover to see which part you'd pick, then click (or tap) it.
 3. Write the comment and save it. The macOS and iOS apps can take it by
    dictation. In the terminal, Enter saves and Esc cancels.

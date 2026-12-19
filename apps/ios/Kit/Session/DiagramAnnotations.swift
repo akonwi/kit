@@ -77,7 +77,7 @@ final class MermaidAnnotationOverlay: UIView {
         CATransaction.commit()
     }
 
-    /// Where a part's mark is drawn, in the scene's points.
+    /// Where a part's mark is drawn, in the diagram's points.
     static func markRect(_ highlight: MermaidHighlight) -> CGRect {
         CGRect(x: highlight.bounds.maxX - 5, y: highlight.bounds.minY - 4, width: markSize, height: markSize)
     }

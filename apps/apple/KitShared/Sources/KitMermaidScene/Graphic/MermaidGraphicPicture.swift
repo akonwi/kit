@@ -9,12 +9,12 @@ import SwiftUI
 public struct MermaidGraphicPicture: View {
     let graphic: MermaidGraphic
     let fonts: MermaidGraphic.Fonts
-    let colors: [MermaidScene.Ink: Color]
+    let colors: [MermaidGraphic.Ink: Color]
     let dark: Bool
 
     /// colors maps each ink to the theme's color for it; dark deepens the
     /// shadow that lifts states from the card.
-    public init(graphic: MermaidGraphic, fonts: MermaidGraphic.Fonts, colors: [MermaidScene.Ink: Color], dark: Bool) {
+    public init(graphic: MermaidGraphic, fonts: MermaidGraphic.Fonts, colors: [MermaidGraphic.Ink: Color], dark: Bool) {
         self.graphic = graphic
         self.fonts = fonts
         self.colors = colors
@@ -43,8 +43,8 @@ public struct MermaidGraphicPicture: View {
     }
 
     static func draw(_ graphic: MermaidGraphic, in context: inout GraphicsContext, fonts: MermaidGraphic.Fonts,
-                     colors: [MermaidScene.Ink: Color], dark: Bool) {
-        func ink(_ value: MermaidScene.Ink) -> Color { colors[value, default: .primary] }
+                     colors: [MermaidGraphic.Ink: Color], dark: Bool) {
+        func ink(_ value: MermaidGraphic.Ink) -> Color { colors[value, default: .primary] }
         /// A node's outline, filled and lifted from the card.
         func lifted(_ shape: Path) {
             context.drawLayer { layer in
@@ -291,26 +291,5 @@ public struct MermaidGraphicPicture: View {
         guard let hue else { return card.mix(with: neutral, by: amount * 0.6) }
         let rgb = OKLCH.rgb(lightness: dark ? 0.7 : 0.62, chroma: 0.14, hue: hue.angle)
         return card.mix(with: Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue), by: amount)
-    }
-}
-
-/// Where a drawn diagram's parts are, for Annotate mode: on Kit's cell
-/// layout, or on a graphic.
-public enum MermaidPartMap {
-    case cells(KitMermaid.Canvas, MermaidScene.Metrics)
-    case graphic(MermaidGraphic)
-
-    public func highlight(_ part: Part) -> MermaidHighlight {
-        switch self {
-        case .cells(let drawing, let metrics): MermaidHighlight(part, in: drawing, metrics: metrics)
-        case .graphic(let graphic): graphic.highlight(part)
-        }
-    }
-
-    public func part(at point: CGPoint) -> Part? {
-        switch self {
-        case .cells(let drawing, let metrics): MermaidHighlight.part(at: point, in: drawing, metrics: metrics)
-        case .graphic(let graphic): graphic.part(at: point)
-        }
     }
 }

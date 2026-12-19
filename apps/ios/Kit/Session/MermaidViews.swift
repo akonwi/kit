@@ -4,12 +4,11 @@ import KitTranscript
 import SwiftUI
 import UIKit
 
-/// A fenced Mermaid diagram: drawn at full size in the fence card, where it
-/// scrolls sideways when it's wider, with ⤢ to open it alone. A diagram
-/// drawn as a graphic, a state diagram, a flowchart or a sequence diagram,
-/// is laid out to fit the column where it can, turning a sideways diagram
-/// downward with its text kept full size (ADR 0092). A diagram that can't be drawn shows its
-/// source with the reason.
+/// A fenced Mermaid diagram, drawn as a graphic in the fence card with ⤢ to
+/// open it alone. It's laid out to fit the column where it can, turning a
+/// sideways diagram downward with its text kept full size, and scrolls
+/// sideways where it can't (ADR 0092). A diagram that can't be drawn shows
+/// its source with the reason.
 struct MermaidBlock: View {
     let diagram: MermaidDiagram
     @State private var opened = false
@@ -22,22 +21,13 @@ struct MermaidBlock: View {
     static let inset: CGFloat = 14
 
     var body: some View {
-        if let graph = diagram.graph {
-            switch graph {
-            case .success(let chart): graphicCard(chart)
-            case .failure(let notDrawn): notDrawnSource(notDrawn)
-            }
-        } else {
-            switch diagram.drawing {
-            case .success(let drawing):
-                card(.cells(drawing)) { MermaidPicture(diagram: diagram, drawing: drawing) }
-            case .failure(let notDrawn):
-                notDrawnSource(notDrawn)
-            }
+        switch diagram.graph {
+        case .success(let chart): graphicCard(chart)
+        case .failure(let notDrawn): notDrawnSource(notDrawn)
         }
     }
 
-    /// A diagram drawn as a graphic, laid out off the main thread to fit
+    /// The diagram's graphic, laid out off the main thread to fit
     /// the card (ADR 0092). It's laid out once the card's width is known, so
     /// it's laid out to fit it from the start.
     @ViewBuilder private func graphicCard(_ chart: GraphDiagram) -> some View {
@@ -57,8 +47,8 @@ struct MermaidBlock: View {
             } drawn: { graphic in
                 // Opened alone, it keeps the layout its source asks for.
                 let natural = (try? cache.cached(source: source, fonts: .app, fitting: nil)?.result.get()) ?? graphic
-                card(.graphic(natural)) {
-                    MermaidGraphicPicture(graphic: graphic, fonts: .app, colors: MermaidPicture.colors(scheme),
+                card(natural) {
+                    MermaidGraphicPicture(graphic: graphic, fonts: .app, colors: MermaidInks.colors(scheme),
                                           dark: scheme == .dark)
                         .accessibilityValue(source)
                         .accessibilityIdentifier("mermaid-diagram")
@@ -89,7 +79,9 @@ struct MermaidBlock: View {
     /// The height of a card whose diagram is being laid out.
     static let pendingHeight: CGFloat = 60
 
-    private func card<Picture: View>(_ content: MermaidContent, @ViewBuilder _ picture: () -> Picture) -> some View {
+    /// The fence card a laid-out diagram sits in; opened alone, it shows
+    /// natural, the layout its source asks for.
+    private func card<Picture: View>(_ natural: MermaidGraphic, @ViewBuilder _ picture: () -> Picture) -> some View {
         let drawn = picture()
         return FenceCard(label: "", copy: diagram.source) {
             Button { opened = true } label: {
@@ -113,7 +105,7 @@ struct MermaidBlock: View {
             .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width = $0 }
         }
         .fullScreenCover(isPresented: $opened) {
-            MermaidScreen(diagram: diagram, content: content, annotations: annotations)
+            MermaidScreen(diagram: diagram, graphic: natural, annotations: annotations)
         }
     }
 
@@ -124,13 +116,6 @@ struct MermaidBlock: View {
                 .font(.system(size: 13)).italic().foregroundStyle(Theme.muted)
         }
     }
-}
-
-/// What a diagram draws: Kit's cell layout traced as a scene, or a graphic
-/// laid out for the app (ADR 0092).
-enum MermaidContent: Equatable, Sendable {
-    case cells(KitMermaid.Canvas)
-    case graphic(MermaidGraphic)
 }
 
 extension MermaidGraphic.Fonts {
@@ -149,30 +134,25 @@ extension EnvironmentValues {
 /// parts with a waiting comment carry a mark.
 struct MermaidScreen: View {
     let diagram: MermaidDiagram
-    let content: MermaidContent
+    let graphic: MermaidGraphic
     var annotations: DiagramAnnotationDraft? = nil
     @State var annotator: DiagramAnnotator
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
     @Environment(\.colorScheme) private var scheme
 
-    init(diagram: MermaidDiagram, content: MermaidContent, annotations: DiagramAnnotationDraft? = nil,
+    init(diagram: MermaidDiagram, graphic: MermaidGraphic, annotations: DiagramAnnotationDraft? = nil,
          annotator: DiagramAnnotator = DiagramAnnotator()) {
         self.diagram = diagram
-        self.content = content
+        self.graphic = graphic
         self.annotations = annotations
         _annotator = State(initialValue: annotator)
-    }
-
-    init(diagram: MermaidDiagram, drawing: KitMermaid.Canvas, annotations: DiagramAnnotationDraft? = nil,
-         annotator: DiagramAnnotator = DiagramAnnotator()) {
-        self.init(diagram: diagram, content: .cells(drawing), annotations: annotations, annotator: annotator)
     }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                MermaidZoomingView(image: MermaidImage(diagram: diagram, content: content, scheme: scheme,
+                MermaidZoomingView(image: MermaidImage(diagram: diagram, graphic: graphic, scheme: scheme,
                                                        displayScale: displayScale),
                                    marks: MermaidMarks(annotating: annotator.annotating, hovered: annotator.hovered,
                                                        picked: annotator.selected,
@@ -224,12 +204,12 @@ struct MermaidMarks: Equatable {
     var marked: [Part] = []
 }
 
-/// A diagram drawn as an image at a given resolution: its scene with a
+/// A diagram drawn as an image at a given resolution: its graphic with a
 /// margin around it, in the theme's colors.
 @MainActor
 struct MermaidImage: Equatable {
     let diagram: MermaidDiagram
-    let content: MermaidContent
+    let graphic: MermaidGraphic
     let scheme: ColorScheme
     let displayScale: CGFloat
 
@@ -239,47 +219,19 @@ struct MermaidImage: Equatable {
     static let maximumSide: CGFloat = 8192
     static let maximumPixels: CGFloat = 16_000_000
 
-    init(diagram: MermaidDiagram, content: MermaidContent, scheme: ColorScheme, displayScale: CGFloat) {
-        self.diagram = diagram
-        self.content = content
-        self.scheme = scheme
-        self.displayScale = displayScale
-    }
-
-    init(diagram: MermaidDiagram, drawing: KitMermaid.Canvas, scheme: ColorScheme, displayScale: CGFloat) {
-        self.init(diagram: diagram, content: .cells(drawing), scheme: scheme, displayScale: displayScale)
-    }
-
-    /// The size of the scene's cells and lines, as MermaidPicture draws it.
-    var metrics: MermaidScene.Metrics {
-        MermaidPicture.metrics(for: UIFont.monospacedSystemFont(ofSize: 13, weight: .regular), scale: displayScale)
-    }
-
-    /// Where the diagram's parts are drawn.
-    private var parts: MermaidPartMap {
-        switch content {
-        case .cells(let drawing): .cells(drawing, metrics)
-        case .graphic(let graphic): .graphic(graphic)
-        }
-    }
-
     /// The image's size in points: the diagram's and its margin.
     var size: CGSize {
-        let drawn = switch content {
-        case .cells(let drawing): MermaidSceneCache.shared.scene(for: diagram.source, drawing: drawing, metrics: metrics).size
-        case .graphic(let graphic): graphic.size
-        }
-        return CGSize(width: drawn.width + Self.margin * 2, height: drawn.height + Self.margin * 2)
+        CGSize(width: graphic.size.width + Self.margin * 2, height: graphic.size.height + Self.margin * 2)
     }
 
     /// The part drawn under a point in the image, if any.
     func part(at point: CGPoint) -> Part? {
-        parts.part(at: CGPoint(x: point.x - Self.margin, y: point.y - Self.margin))
+        graphic.part(at: CGPoint(x: point.x - Self.margin, y: point.y - Self.margin))
     }
 
     /// Where a part is drawn, in the diagram's points.
     func highlight(_ part: Part) -> MermaidHighlight {
-        parts.highlight(part)
+        graphic.highlight(part)
     }
 
     /// The pixels per point for a zoom: enough for the screen at that
@@ -303,18 +255,12 @@ struct MermaidImage: Equatable {
         return renderer.uiImage
     }
 
-    @ViewBuilder private var picture: some View {
-        switch content {
-        case .cells(let drawing):
-            MermaidPicture(diagram: diagram, drawing: drawing)
-        case .graphic(let graphic):
-            MermaidGraphicPicture(graphic: graphic, fonts: .app, colors: MermaidPicture.colors(scheme),
-                                  dark: scheme == .dark)
-        }
+    private var picture: some View {
+        MermaidGraphicPicture(graphic: graphic, fonts: .app, colors: MermaidInks.colors(scheme), dark: scheme == .dark)
     }
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.diagram == rhs.diagram && lhs.content == rhs.content && lhs.scheme == rhs.scheme
+        lhs.diagram == rhs.diagram && lhs.graphic == rhs.graphic && lhs.scheme == rhs.scheme
             && lhs.displayScale == rhs.displayScale
     }
 }
@@ -462,138 +408,16 @@ final class MermaidScrollView: UIScrollView {
     }
 }
 
-/// A drawn Mermaid diagram from Kit's layout (ADR 0046), in the system
-/// font and the theme's colors for each role. Its cells are as wide as the
-/// monospaced font's, so text fits wherever the terminal's does.
-struct MermaidPicture: View {
-    @Environment(\.displayScale) private var displayScale
-    @Environment(\.colorScheme) private var scheme
-    let diagram: MermaidDiagram
-    let drawing: KitMermaid.Canvas
-    var fontSize: CGFloat = 13
-
-    var body: some View {
-        let metrics = Self.metrics(for: UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular), scale: displayScale)
-        let scene = MermaidSceneCache.shared.scene(for: diagram.source, drawing: drawing, metrics: metrics)
-        let colors = Self.colors(scheme)
-        let fonts = Fonts(size: fontSize)
-        VStack(spacing: 0) {
-            ForEach(scene.bands.indices, id: \.self) { index in
-                let band = scene.bands[index]
-                Canvas { context, _ in
-                    context.translateBy(x: 0, y: -band.top)
-                    for index in band.elements {
-                        draw(scene.elements[index], in: &context, colors: colors, fonts: fonts)
-                    }
-                }
-                .frame(width: scene.size.width, height: band.height)
-            }
-        }
-        .frame(width: scene.size.width, height: scene.size.height)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Mermaid diagram")
-        .accessibilityValue(diagram.source)
-        .accessibilityIdentifier("mermaid-diagram")
-    }
-
-    private struct Fonts {
-        let node: Font, name: Font, small: Font, tag: Font, title: Font
-
-        init(size: CGFloat) {
-            node = .system(size: size)
-            name = .system(size: size, weight: .semibold)
-            small = .system(size: size - 1)
-            tag = .system(size: size - 3, weight: .bold)
-            title = .system(size: size + 1, weight: .semibold)
-        }
-    }
-
-    private func draw(_ element: MermaidScene.Element, in context: inout GraphicsContext,
-                      colors: [MermaidScene.Ink: Color], fonts: Fonts) {
-        func ink(_ value: MermaidScene.Ink) -> Color { colors[value, default: Theme.text] }
-        switch element {
-        case .stroke(let path, let value, let width, let dash, let phase):
-            context.stroke(path, with: .color(ink(value)),
-                           style: StrokeStyle(lineWidth: width, lineCap: .butt, lineJoin: .round, dash: dash,
-                                              dashPhase: phase))
-        case .fill(let path, let value):
-            context.fill(path, with: .color(ink(value)))
-        case .shape(let path, let fill, let stroke, let width, let dash, let lifted):
-            if let fill {
-                if lifted {
-                    context.drawLayer { layer in
-                        layer.addFilter(.shadow(color: .black.opacity(scheme == .dark ? 0.35 : 0.07), radius: 2, y: 1))
-                        layer.fill(path, with: .color(ink(fill)))
-                    }
-                } else {
-                    context.fill(path, with: .color(ink(fill)))
-                }
-            }
-            context.stroke(path, with: .color(ink(stroke)),
-                           style: StrokeStyle(lineWidth: width, lineJoin: .round, dash: dash))
-        case .text(let text, let point, let style, let leading):
-            let font: Font, color: Color
-            switch style {
-            case .node: (font, color) = (fonts.node, ink(.text))
-            case .elsewhere: (font, color) = (fonts.node, ink(.secondary))
-            case .name: (font, color) = (fonts.name, ink(.text))
-            case .edgeLabel: (font, color) = (fonts.small, ink(.secondary))
-            case .message: (font, color) = (fonts.node, ink(.text))
-            case .note: (font, color) = (fonts.small, ink(.text))
-            case .title: (font, color) = (fonts.title, ink(.text))
-            }
-            let resolved = context.resolve(Text(text).font(font).foregroundColor(color))
-            if style == .message {
-                // Clear the lifelines behind a message's text.
-                let size = resolved.measure(in: CGSize(width: CGFloat.infinity, height: .infinity))
-                context.fill(Path(CGRect(x: point.x - size.width / 2 - 3, y: point.y - size.height / 2,
-                                         width: size.width + 6, height: size.height)), with: .color(ink(.card)))
-            }
-            if style == .edgeLabel {
-                // Edge text sits on a pill over its line.
-                let size = resolved.measure(in: CGSize(width: CGFloat.infinity, height: .infinity))
-                let left = leading ? point.x - 6 : point.x - size.width / 2 - 6
-                let pill = CGRect(x: left, y: point.y - size.height / 2 - 1.5,
-                                  width: size.width + 12, height: size.height + 3)
-                let shape = Path(roundedRect: pill, cornerRadius: pill.height / 2)
-                context.fill(shape, with: .color(ink(.nodeFill)))
-                context.stroke(shape, with: .color(ink(.blockStroke)), lineWidth: 1)
-            }
-            context.draw(resolved, at: point, anchor: leading ? .leading : .center)
-        case .legend(let keyword, let condition, let point):
-            // The keyword as a tag on the frame's line, then the condition,
-            // both cleared from the line behind them.
-            let tag = context.resolve(Text(keyword.uppercased()).font(fonts.tag).tracking(0.4)
-                .foregroundColor(ink(.accent)))
-            let tagSize = tag.measure(in: CGSize(width: CGFloat.infinity, height: .infinity))
-            let pill = CGRect(x: point.x, y: point.y - tagSize.height / 2 - 2, width: tagSize.width + 10,
-                              height: tagSize.height + 4)
-            var end = pill.maxX
-            var label: GraphicsContext.ResolvedText?
-            if !condition.isEmpty {
-                let text = context.resolve(Text(condition).font(fonts.small).foregroundColor(ink(.secondary)))
-                end += 6 + text.measure(in: CGSize(width: CGFloat.infinity, height: .infinity)).width
-                label = text
-            }
-            context.fill(Path(CGRect(x: pill.minX - 4, y: pill.minY, width: end - pill.minX + 8, height: pill.height)),
-                         with: .color(ink(.card)))
-            let tagShape = Path(roundedRect: pill, cornerRadius: 4, style: .continuous)
-            context.fill(tagShape, with: .color(ink(.tagFill)))
-            context.draw(tag, at: CGPoint(x: pill.midX, y: point.y), anchor: .center)
-            if let label {
-                context.draw(label, at: CGPoint(x: pill.maxX + 6, y: point.y), anchor: .leading)
-            }
-        }
-    }
-
+/// The theme's color for each ink a diagram's graphic names.
+enum MermaidInks {
     /// The theme color of each ink, as on the Mac: lines are quieter than
     /// text, and fills stay close to the card so the diagram reads as part
     /// of it.
-    static func colors(_ scheme: ColorScheme) -> [MermaidScene.Ink: Color] {
-        Dictionary(uniqueKeysWithValues: MermaidScene.Ink.allCases.map { ($0, color($0, scheme: scheme)) })
+    static func colors(_ scheme: ColorScheme) -> [MermaidGraphic.Ink: Color] {
+        Dictionary(uniqueKeysWithValues: MermaidGraphic.Ink.allCases.map { ($0, color($0, scheme: scheme)) })
     }
 
-    static func color(_ ink: MermaidScene.Ink, scheme: ColorScheme) -> Color {
+    static func color(_ ink: MermaidGraphic.Ink, scheme: ColorScheme) -> Color {
         switch ink {
         case .line: Theme.muted.mix(with: Theme.border, by: 0.2)
         case .lifeline: Theme.border.mix(with: Theme.muted, by: 0.25)
@@ -603,17 +427,9 @@ struct MermaidPicture: View {
         case .noteStroke: Theme.border.mix(with: Theme.accent, by: 0.35)
         case .blockStroke: Theme.border.mix(with: Theme.muted, by: 0.15)
         case .tagFill: Theme.raised.mix(with: Theme.accent, by: 0.14)
-        case .accent: Theme.accent
         case .text: Theme.text
         case .secondary: Theme.muted
         case .card: Theme.raised
         }
-    }
-
-    /// One cell is the font's advance wide and its line tall.
-    static func metrics(for font: UIFont, scale: CGFloat) -> MermaidScene.Metrics {
-        let advance = ("M" as NSString).size(withAttributes: [.font: font]).width
-        return MermaidScene.Metrics(cell: CGSize(width: advance, height: ceil(font.lineHeight)),
-                                    line: max(1, (font.pointSize / 12).rounded()), scale: max(scale, 1))
     }
 }

@@ -37,12 +37,13 @@ iOS app. It holds no AppKit or UIKit code.
   Connecting to a server over SSH runs the system `ssh`, so that connector is
   compiled only for macOS; elsewhere an SSH server reports that it can only be
   reached from a Mac. See [`docs/api-development.md`](../../../docs/api-development.md).
-- `KitMermaid` draws Mermaid diagrams as text, a port of the terminal client's
-  renderer ([ADR 0046](../../../docs/adrs/0046-draw-mermaid-diagrams-with-kits-own-renderer.md)).
-- `KitMermaidScene` turns a `KitMermaid` layout into the shapes, strokes,
-  and text both apps draw, and caches them. It is the only module that
-  imports SwiftUI, for `Path`; each app draws the scene in its own fonts and
-  colors.
+- `KitMermaid` reads Mermaid diagrams with a port of the terminal client's
+  parsers, and writes the annotation text the model gets
+  ([ADR 0046](../../../docs/adrs/0046-draw-mermaid-diagrams-with-kits-own-renderer.md)).
+- `KitMermaidScene` lays what `KitMermaid` reads out as a graphic of shapes,
+  curves and text, draws it, and caches it
+  ([ADR 0092](../../../docs/adrs/0092-lay-out-mermaid-diagrams-for-the-apple-clients.md));
+  each app resolves its inks to theme colors.
 - `KitFigures` reads and lays out Kit's data figures, a port of the terminal
   client's ([ADR 0054](../../../docs/adrs/0054-draw-data-figures-from-fenced-markdown.md)).
 - `KitTranscript` is what a transcript shows, apart from how each app draws

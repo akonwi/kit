@@ -51,8 +51,7 @@ public enum DiagramAnnotationText {
 
     private static func shapeName(_ shape: Layers.Shape) -> String {
         switch shape {
-        case .box, .elsewhere: "box"
-        case .bar: "bar"
+        case .box: "box"
         case .round: "rounded"
         case .stadium: "stadium"
         case .circle: "circle"

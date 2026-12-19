@@ -34,9 +34,10 @@ struct StateDiagramTests {
         case nil:
             Issue.record("\(name) isn't read as a state diagram")
         case .failure(let notDrawn):
-            #expect(Mermaid.render(source) == .failure(notDrawn), "\(name)")
+            #expect(try FlowchartDiagramTests.refusal(name) == notDrawn, "\(name)")
         case .success(let diagram):
-            #expect(diagram.states.count > 0 && (try? Mermaid.render(source).get()) != nil, "\(name)")
+            let refusal = try FlowchartDiagramTests.refusal(name)
+            #expect(diagram.states.count > 0 && refusal == nil, "\(name)")
             for index in diagram.states.indices {
                 let summary = try DiagramAnnotationText.summary(source, Part(.state, index))
                 let state = diagram.states[index]
@@ -223,18 +224,6 @@ struct StateDiagramTests {
         // Characters are counted, not bytes.
         let wide = "stateDiagram-v2\n  A --> B : " + String(repeating: "é", count: 200)
         #expect(try Self.read(wide).transitions.first?.lines == [String(repeating: "é", count: 200)])
-    }
-
-    /// The cell drawing, as the terminal draws it, points at states and
-    /// transitions: the start and end as rounded boxes around their glyphs.
-    @Test func cellsPointAtStatesAndTransitions() throws {
-        let drawing = try Mermaid.render("stateDiagram-v2\n  [*] --> Idle : go\n  Idle --> [*]").get()
-        #expect(drawing.lines() == [
-            "  ╭───╮", "  │ ● │", "  ╰─┬─╯", "    │", "   go", "    ▼", "╭──────╮", "│ Idle │", "╰───┬──╯", "    │",
-            "    ▼", "  ╭───╮", "  │ ◉ │", "  ╰───╯",
-        ])
-        #expect(Set(drawing.regions.map { Part($0.target, $0.index) })
-            == Set((0..<3).map { Part(.state, $0) } + (0..<2).map { Part(.transition, $0) }))
     }
 }
 

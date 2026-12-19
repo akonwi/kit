@@ -182,8 +182,8 @@ public struct SequenceDiagram: Equatable, Sendable {
     /// The diagram source holds, why it isn't drawn, or nil when it isn't
     /// a sequence diagram.
     public static func read(_ source: String) -> Result<SequenceDiagram, NotDrawn>? {
-        // A source this large isn't read far enough to know its type; the
-        // cell path explains it.
+        // A source this large isn't read far enough to know its type;
+        // GraphDiagram.read explains it.
         if source.size > Mermaid.maxSource { return nil }
         let parts = Mermaid.read(source)
         guard parts.failure == "", Mermaid.firstWord(parts.header) == "sequenceDiagram" else { return nil }

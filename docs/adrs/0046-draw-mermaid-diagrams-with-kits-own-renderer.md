@@ -4,7 +4,8 @@
 
 Accepted. Amended by
 [ADR 0092](0092-lay-out-mermaid-diagrams-for-the-apple-clients.md), which
-lays diagrams out graphically for the Apple clients.
+lays diagrams out graphically for the Apple clients; the layout below is the
+terminal's.
 
 ## Context
 
@@ -13,9 +14,10 @@ Read as source, a diagram's structure is hard to follow; drawn, it reads at a
 glance. The terminal client renders Markdown in Ard with Cooper
 ([ADR 0035](./0035-build-the-terminal-client-with-ard-and-cooper.md)), so
 diagrams are drawn as text cells that keep their shape, colors, and selection
-like the rest of the transcript. The macOS client renders Markdown natively in
-SwiftUI, and a diagram should read the same in both clients: the same syntax
-drawn, the same reasons for what isn't, and the same layout.
+like the rest of the transcript. The macOS and iPhone clients render Markdown
+natively in SwiftUI, and a diagram should read the same in every client: the
+same syntax drawn, the same reasons for what isn't, and the same parts to
+point at.
 
 Mermaid's reference renderer is JavaScript that lays out SVG. Go libraries
 that draw Mermaid as text exist, but they cover their own subsets, accept
@@ -25,13 +27,12 @@ semantic colors.
 
 ## Decision
 
-The terminal and macOS clients draw Mermaid diagrams with Kit's own renderer,
-which has no third-party dependency. The reference renderer is written in Ard
-in `apps/cli/tui/mermaid` and draws the terminal client's diagrams. The macOS
-client draws with a Swift port of it, held to the reference's output by shared
-fixtures (see [The macOS client](#the-macos-client)). The browser client is
-the exception: it draws with a third-party renderer and its own layout (see
-[The browser client](#the-browser-client)).
+Every client draws Mermaid diagrams with Kit's own renderer, which has no
+third-party dependency. The reference renderer is written in Ard in
+`apps/cli/tui/mermaid` and draws the terminal client's diagrams. The Apple
+clients read diagrams with a Swift port of its parsers, held to the
+reference by shared fixtures (see [The Apple clients](#the-apple-clients)),
+and lay them out as graphics (ADR 0092).
 
 - **Reviewed subset.** Each diagram type supports a documented subset of
   Mermaid's syntax. A parser accepts exactly that subset and rejects anything
@@ -42,95 +43,46 @@ the exception: it draws with a third-party renderer and its own layout (see
   without a reason until it closes.
 - **Bounded synchronous rendering.** Limits on source size, statements,
   participants, and drawing size keep the worst case to about fifteen
-  milliseconds, so a diagram is drawn on the UI thread when its source changes
-  and cached with its styled text until the source or theme changes.
-- **Semantic cells.** Layout draws on a grid whose cells record the role they
-  depict, such as frame, arrow, or label, and the directions their lines
-  connect. Junctions resolve to the matching box-drawing character, and the
-  view maps roles to theme colors.
-- **Shape over wrapping.** A drawn diagram never wraps. A diagram wider than
-  its pane scrolls sideways, as tables do.
+  milliseconds, so the terminal draws a diagram on the UI thread when its
+  source changes and caches it with its styled text until the source or theme
+  changes.
+- **Semantic cells.** The terminal's layout draws on a grid whose cells
+  record the role they depict, such as frame, arrow, or label, and the
+  directions their lines connect. Junctions resolve to the matching
+  box-drawing character, and the view maps roles to theme colors.
+- **Shape over wrapping.** A drawn diagram never wraps in the terminal. A
+  diagram wider than its pane scrolls sideways, as tables do.
 
 Sequence diagrams are the first supported type. Flowcharts and other types are
 added as separately reviewed subsets, to the reference and the port together.
 
-### The macOS client
+### The Apple clients
 
-The macOS client draws diagrams with `KitMermaid`, a Swift module in
-`apps/apple/KitShared/Sources/KitMermaid` that ports the reference renderer.
-It depends on nothing beyond Foundation.
+The macOS and iPhone clients read diagrams with `KitMermaid`, a Swift module
+in `apps/apple/KitShared/Sources/KitMermaid` that ports the reference's
+parsers. It depends on nothing beyond Foundation. They lay out what it reads
+as graphics, in points, in their own fonts (ADR 0092); the reference's grid
+and its layout below are the terminal's alone.
 
-- **Same drawing.** The port accepts exactly the reference's syntax, rejects
-  everything else with the same reason, applies the same limits, and lays out
-  the same canvas: cell for cell, the same text, role, and boldness. It
-  measures text in the same terminal cell widths and, where the reference
-  works on a string's UTF-8 bytes, so does the port.
-- **Shared fixtures.** `testdata/mermaid` holds diagram sources and, for each,
-  the reference's drawing as rows of text and the role of each cell, or the
-  reason it isn't drawn. The terminal client's tests check the reference
-  against the fixtures and the macOS client's tests check the port. A change
-  to the renderer regenerates the fixtures from the reference and updates the
-  port in the same change, so neither client draws a diagram the other
-  doesn't.
-- **Native drawing of the same layout.** The layout is the reference's: every
-  node, participant, line, and piece of text keeps the place the terminal
-  gives it, on a grid of cells as wide as the app's monospaced font. Beyond
-  the cells, the port records the figures it draws (nodes in their shapes,
-  participants, notes, and blocks) so the app can draw each whole: nodes and
-  participants as filled shapes lifted from the card by a soft shadow, a
-  database as a cylinder, a decision as a hexagon, notes tinted with the
-  accent, and blocks as rounded frames whose keyword is an accent tag. Lines
-  are strokes through the cells' centers that bend in curves; lifelines run
-  unbroken, and an edge's text sits on a pill over its line where the
-  terminal breaks the line around it. Text is set in the interface font,
-  centered where the terminal centers it. Figures are presentation data only:
-  they never change a cell, so the fixtures still describe both clients.
-- **Same presentation rules.** A diagram is drawn when it's first shown, and
-  its drawing is cached by source, so a streaming message doesn't draw its
-  diagrams again with each token. It never wraps; a diagram wider than its pane scrolls
-  sideways. Its source can be copied. A diagram that isn't drawn shows its
-  source as a code block with the reason, and a fence that hasn't closed
-  shows its source until it does.
-
-### The browser client
-
-The browser client
-([ADR 0059](./0059-serve-a-browser-client-from-the-kit-server.md)) draws
-diagrams with [Pele](https://pele.run), an MIT-licensed Mermaid renderer from
-Obsidian with no dependencies, rather than a TypeScript port of Kit's renderer.
-A phone's column is narrow, and a diagram laid out on a terminal grid either
-scrolls sideways or shrinks its text; Pele lays a diagram out to the width it
-is given, turning a wide flowchart vertical, so its text stays full size.
-
-- **Same kinds.** The client registers Pele's flowchart and sequence diagrams
-  only, the kinds Kit's renderer draws. Other kinds show their source with the
-  reason, as the other clients do.
-- **Its own layout and syntax.** Pele accepts Mermaid's syntax for those kinds
-  rather than Kit's reviewed subset, and places nodes, participants, and lines
-  its own way. A diagram can draw in the browser and not in the other clients,
-  or look different there; the shared fixtures do not apply to it.
-- **Same presentation rules.** A fence that hasn't closed shows its source
-  without a reason. A diagram that isn't drawn shows its source as a code
-  block with the reason, worded from Pele's error. Its source can be copied.
-  A drawn diagram follows the theme through Pele's CSS variables, set from
-  the client's palette, and opens full screen to pan and zoom. Sequence
-  diagrams name their participants once, at the top.
-- **Safe output.** Pele is loaded only when a reply first shows a diagram and
-  is called with links and images off. Its SVG is parsed apart from the page,
-  kept to drawing elements without event handlers, and any reference in an
-  attribute or style must name one of the drawing's own ids; its inline styles
-  are applied through the CSSOM, so the page's Content Security Policy needs no
-  exception and is not what keeps the drawing from loading anything. Labels
-  are text.
-- **Same limits.** The client refuses what Kit's renderer refuses for size,
-  with the same reasons: source over 16 KiB of UTF-8 before Pele reads it,
-  then, from Pele's parsed model, the reference's limits on nodes, edges, and
-  subgraphs in a flowchart and on participants and statements in a sequence.
-  Pele stops parsing edges just past Kit's limit and keeps its own limit on
-  the size of its output. Drawing runs when a diagram is shown and again when
-  its card changes width.
-- **Pinned and reviewed.** The client pins Pele's version. An upgrade is a
-  reviewed change that rechecks the output handling above.
+- **Same syntax.** The port accepts exactly the reference's syntax, rejects
+  everything else with the same reason, applies the same limits on the
+  source, its statements, and its parts, and numbers parts as the reference
+  does. Where the reference works on a string's UTF-8 bytes, so does the
+  port. The reference's limits on its drawing's columns and rows are its
+  grid's; the Apple clients have their own limits on a graphic.
+- **Shared fixtures.** `testdata/mermaid` holds diagram sources and, for
+  each, the reference's drawing as rows of text and the role of each cell, or
+  the reason it isn't drawn. The terminal client's tests check the reference
+  against the fixtures. The Apple clients' tests check that the port reads
+  each fixture the reference draws and refuses each it refuses for the same
+  reason, but for its grid's limits. A change to a parser regenerates the
+  fixtures from the reference and updates the port in the same change, so
+  neither side reads a diagram the other doesn't.
+- **Same presentation rules.** A diagram is read when it's first shown, and
+  what's read is cached by source, so a streaming message doesn't read its
+  diagrams again with each token. Its source can be copied. A diagram that
+  isn't drawn shows its source as a code block with the reason, and a fence
+  that hasn't closed shows its source until it does.
 
 ### Layered layout
 
@@ -322,20 +274,21 @@ followed by what Kit read from the diagram about that part.
 - **Hit-testing.** A cell points at the smallest box over it. Where there is
   no box, it points at the one part whose lines run through it. Lines two
   parts share, as where edges branch or merge, point at neither, so the
-  person picks the branch or its text instead. Each client maps a point to a
-  cell on the same grid the drawing uses.
+  person picks the branch or its text instead. The Apple clients pick parts
+  on their graphics by the same rules (ADR 0092).
 - **What the model gets.** Each annotation is a block appended to the
   message: the person's comment, then the diagram's type and title, the part
   with its edges and neighbors, the blocks around it, or what it holds, and
   the diagram's source. Everything after the comment comes from a reply, so
   it is fenced as untrusted with a nonce. A message's first block on a
   diagram carries its source; later blocks on the same diagram point back to
-  it. The terminal, browser, and Apple clients write the same text, held to
-  the fixtures in `testdata/mermaid/annotations`. A client shows a sent
+  it. The terminal and Apple clients write the same text, held to the
+  fixtures in `testdata/mermaid/annotations`. A client shows a sent
   message's blocks as comments under its text, and recalls only the text.
 - **Shared fixtures.** Each drawn fixture's regions are recorded beside its
-  drawing in a `.regions` file, from the reference, so the port records the
-  same parts in the same cells.
+  drawing in a `.regions` file, from the reference, with the summary the
+  model gets of each part, so the Apple clients name each part the
+  reference draws as it does.
 
 Annotations are drafts in one client's composer, like the in-app browser's
 element annotations. They aren't server annotation anchors
@@ -347,15 +300,14 @@ needs no change to the session protocol.
 
 - Diagrams follow the theme and the client's selection and layout rules, and
   their tests assert exact rows like the rest of the terminal client.
-- The renderer exists twice. Every change to it is made in Ard and Swift
-  together, and the shared fixtures fail whichever side falls behind.
-- The macOS client draws only what the terminal client draws, rather than
+- The parsers exist twice. Every change to what a diagram type accepts is
+  made in Ard and Swift together, and the shared fixtures fail whichever
+  side falls behind. Layout isn't shared: the terminal and the Apple clients
+  each place a diagram their own way.
+- The Apple clients draw only what the terminal client reads, rather than
   the wider syntax a graphical Mermaid renderer would accept.
 - Supported syntax grows only as Kit implements it. Diagrams using other
   syntax show their source, which remains readable.
 - Layout quality is Kit's responsibility. Flowchart layout in particular
   needs its own design for layering, crossing reduction, edge routing, and
   cycles.
-- The browser client depends on Pele and its upkeep. Its diagrams can differ
-  from the other clients' in what they accept and how they are laid out, and
-  its first diagram loads about 77 KB of compressed script.
