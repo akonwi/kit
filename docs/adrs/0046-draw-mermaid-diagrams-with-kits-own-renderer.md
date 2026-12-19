@@ -73,7 +73,13 @@ around it. Its tint is the terminal's ANSI hue (red, yellow, green, cyan,
 blue, or magenta) nearest its color's OKLCH hue, each at the angle of the
 CSS primary it's named for, washed over the background; a gray or a color
 that isn't `rgb(…)`, `rgba(…)`, hex or a CSS name is a neutral tint. A
-block inside another is washed a shade deeper. Notes stand clear of the
+block inside another is washed a shade deeper. An activation deepens the
+tint a shade along its lifeline and a column either side, from the arrow
+that starts it to the one that ends it, or between statements for an
+`activate` or `deactivate` with something drawn between it and the last
+message; one inside
+another deepens it again, and one left open runs to the participants
+below. Arrows still meet the lifeline. Notes stand clear of the
 tint. Tints are recorded in the fixtures beside each drawing's cells.
 Annotations quote a part's text on one line, cut at 64 cells with an
 ellipsis, so they read the same in every client.

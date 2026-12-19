@@ -78,6 +78,7 @@ A diagram may start with YAML frontmatter, of which only `title` is used, and
 | `par` … `and` … `end` | A frame divided by dashed lines |
 | `critical` … `option` … `end` | A frame divided by dashed lines |
 | `rect rgb(…)` … `end` | A tint behind what it holds |
+| `activate A` … `deactivate A`, `A->>+B`, `B-->>-A` | An activation on the lifeline |
 | `autonumber`, `autonumber 10 5`, `autonumber off` | Message text numbered from a start by a step, 1 and 1 by default |
 | `title Text` | A bold title above the diagram |
 
@@ -90,8 +91,13 @@ terminal tints it with its own nearest hue, red, yellow, green, cyan, blue,
 or magenta, and a gray or a color it can't read with a neutral tint. A block
 inside another is tinted a shade deeper.
 
-`activate`, `deactivate`, and the `+` and `-` activation shorthands are
-accepted but not drawn. `box`, `create`, `destroy`, links,
+A `+` on a message activates its receiver and a `-` deactivates its sender;
+`activate` or `deactivate` with nothing drawn between it and a message
+starts or ends at that message too, as in Mermaid. In the apps an activation is a narrow bar on the lifeline, each
+one inside another stepped right, and messages stop at its edge; in the
+terminal it's a strip of neutral tint along the lifeline, a shade deeper for
+each one inside another. One left open runs to the bottom, and deactivating
+a participant that isn't active shows the source. `box`, `create`, `destroy`, links,
 participant metadata, and every other statement show the source instead.
 
 ### Limits

@@ -10,8 +10,10 @@ import KitMermaid
 /// its lifeline with its text past the loop, notes beside or over
 /// lifelines, blocks framed with their keyword in a tag at the corner and
 /// their condition beside it, dividers dashed across their block, `rect`
-/// blocks as tinted bands, and `autonumber`'s numbers on badges where the
-/// messages leave. Text is wrapped rather than cut.
+/// blocks as tinted bands, activations as narrow bars on the lifelines,
+/// each nested one stepped right, with messages stopping at their edge, and
+/// `autonumber`'s numbers on badges where the messages leave. Text is
+/// wrapped rather than cut.
 enum SequenceGraphic {
     /// The radius of a participant box's corners.
     static let boxRadius: CGFloat = 6
@@ -70,6 +72,9 @@ enum SequenceGraphic {
     /// The least distance between a frame's or a band's side and a
     /// lifeline it doesn't run along.
     static let sideClearance: CGFloat = 6
+    /// An activation's width; each one nested in another is stepped right
+    /// by half of it.
+    static let activationWidth: CGFloat = 10
 
     /// A block or a `rect` band still open, and what it holds so far.
     private struct Open {
@@ -134,16 +139,32 @@ enum SequenceGraphic {
                 }
             case .note(let note): texts.append(wrap(note.lines))
             case .open(let section), .divider(let section): texts.append(wrap(bracketed(section.lines)))
-            case .close, .band, .bandEnd: texts.append([])
+            case .close, .band, .bandEnd, .activate, .deactivate: texts.append([])
             }
             badges.append(badge)
         }
 
+        // How far right of its lifeline each participant's activations
+        // reach at most, nested ones stepped right.
+        var deepest = Array(repeating: 0, count: count), depth = Array(repeating: 0, count: count)
+        for step in diagram.steps {
+            if case .activate(let index) = step {
+                depth[index] += 1
+                deepest[index] = max(deepest[index], depth[index])
+            } else if case .deactivate(let index) = step {
+                depth[index] -= 1
+            }
+        }
+        let barReach = deepest.map { CGFloat($0) * activationWidth / 2 }
+
         // Column centers: each far enough from those to its left for the
-        // boxes, messages and notes between them.
+        // boxes, activations, messages and notes between them.
         var needs: [(from: Int, to: Int, apart: CGFloat)] = []
         for index in 0..<count - 1 {
             needs.append((index, index + 1, shapes[index].width / 2 + shapes[index + 1].width / 2 + gap))
+            if deepest[index] > 0 {
+                needs.append((index, index + 1, barReach[index] + activationWidth / 2 + gap))
+            }
         }
         for (at, step) in diagram.steps.enumerated() {
             let wide = widest(texts[at])
@@ -151,10 +172,14 @@ enum SequenceGraphic {
             case .message(let message):
                 let clear = max(messagePadding, badges[at] / 2 + badgePadding)
                 if message.from != message.to {
-                    needs.append((min(message.from, message.to), max(message.from, message.to), wide + clear * 2))
+                    // Text centered between the lifelines stays clear of the
+                    // activations on the left one.
+                    let left = min(message.from, message.to)
+                    needs.append((left, max(message.from, message.to), wide + clear * 2 + barReach[left] * 2))
                 } else if message.from + 1 < count {
                     needs.append((message.from, message.from + 1,
-                                  loopWidth + (wide > 0 ? loopTextGap + wide : 0) + messagePadding))
+                                  loopWidth + max(0, barReach[message.from] - activationWidth / 2)
+                                      + (wide > 0 ? loopTextGap + wide : 0) + messagePadding))
                 }
             case .note(let note):
                 let width = wide + notePadding.width * 2
@@ -212,6 +237,21 @@ enum SequenceGraphic {
             hits.append(MermaidGraphic.Hit(part: part, shape: .box(rect)))
         }
 
+        /// Each participant's open activations' tops, innermost last, and
+        /// the activations drawn, with how many each is inside.
+        var activations: [[CGFloat]] = Array(repeating: [], count: count)
+        var bars: [(rect: CGRect, depth: Int)] = []
+        /// Where an activation starting or ending at the last message's
+        /// arrow does, while only activations have followed it.
+        var arrow: (start: CGFloat, end: CGFloat)?
+        /// How far left and right a participant's open activations reach,
+        /// with `more` still to open, or its lifeline when it has none.
+        func reach(_ index: Int, more: Int = 0) -> ClosedRange<CGFloat> {
+            let open = activations[index].count + more
+            guard open > 0 else { return centers[index]...centers[index] }
+            return centers[index] - activationWidth / 2...centers[index] + CGFloat(open) * activationWidth / 2
+        }
+
         var stack: [Open] = []
         /// How many bands each open band is inside.
         var bandDepths: [Int] = []
@@ -239,9 +279,26 @@ enum SequenceGraphic {
             let text = texts[at]
             let wide = widest(text), tall = CGFloat(text.count) * textLine
             switch step {
+            case .activate, .deactivate: break
+            default: arrow = nil
+            }
+            switch step {
             case .message(let message):
                 let part = Part(.message, message.event)
                 let a = centers[message.from], b = centers[message.to]
+                // The activations this message starts on its receiver, which
+                // it stops at as it does at those already open.
+                var opening = 0
+                for next in diagram.steps[(at + 1)...] {
+                    if case .activate(let index) = next {
+                        if index == message.to { opening += 1 }
+                    } else if case .deactivate = next {
+                        continue
+                    } else {
+                        break
+                    }
+                }
+                let sender = reach(message.from), receiver = reach(message.to, more: opening)
                 let badge = badges[at]
                 let ending = Self.ending(message.end), beginning = Self.ending(message.start)
                 let stroke: MermaidGraphic.Stroke = message.dashed ? .dotted : .solid
@@ -253,7 +310,9 @@ enum SequenceGraphic {
                         hits.append(MermaidGraphic.Hit(part: part, shape: .box(rect)))
                     }
                     let way: CGFloat = b > a ? 1 : -1
-                    let start = CGPoint(x: a + way * badge / 2, y: line), end = CGPoint(x: b, y: line)
+                    let start = CGPoint(x: way > 0 ? max(a + badge / 2, sender.upperBound) : min(a - badge / 2, sender.lowerBound),
+                                        y: line)
+                    let end = CGPoint(x: way > 0 ? receiver.lowerBound : receiver.upperBound, y: line)
                     add(.edge(MermaidGraphic.Edge(from: start, to: end, part: part, stroke: stroke, ending: ending,
                                                   beginning: beginning)), to: &lines)
                     hits.append(MermaidGraphic.Hit(part: part, shape: .line([start, end])))
@@ -262,12 +321,19 @@ enum SequenceGraphic {
                         addBadge(rect, message.number ?? "", part)
                     }
                     widen(min(a, b) - badge / 2...max(a, b) + badge / 2)
+                    widen(sender)
+                    widen(receiver)
+                    arrow = (line, line)
                     y = line + max(badge > 0 ? badgeRadius : 0, MermaidGraphic.headWidth / 2) + rowGap
                 } else {
                     // A loop out to the right and back, its text past it.
                     let top = y + (badge > 0 ? badgeRadius : 0)
                     let height = max(loopHeight, tall)
-                    let start = CGPoint(x: a + badge / 2, y: top), side = a + loopWidth
+                    // Past any activations it leaves from or returns to.
+                    let barred = max(sender.upperBound, receiver.upperBound) - a
+                    let start = CGPoint(x: max(a + badge / 2, sender.upperBound), y: top)
+                    let side = a + loopWidth + max(0, barred - activationWidth / 2)
+                    let back = receiver.upperBound
                     let bottom = top + height
                     let r = loopRadius
                     let curves = [
@@ -277,7 +343,7 @@ enum SequenceGraphic {
                         MermaidGraphic.Curve.straight(from: CGPoint(x: side, y: top + r), to: CGPoint(x: side, y: bottom - r)),
                         MermaidGraphic.Curve(control1: CGPoint(x: side, y: bottom - r / 2),
                                              control2: CGPoint(x: side - r / 2, y: bottom), end: CGPoint(x: side - r, y: bottom)),
-                        MermaidGraphic.Curve.straight(from: CGPoint(x: side - r, y: bottom), to: CGPoint(x: a, y: bottom)),
+                        MermaidGraphic.Curve.straight(from: CGPoint(x: side - r, y: bottom), to: CGPoint(x: back, y: bottom)),
                     ]
                     let edge = MermaidGraphic.Edge(start: start, curves: curves, part: part, stroke: stroke, ending: ending,
                                                    beginning: beginning)
@@ -295,7 +361,9 @@ enum SequenceGraphic {
                         let rect = CGRect(x: a - badge / 2, y: top - badgeRadius, width: badge, height: badgeRadius * 2)
                         addBadge(rect, message.number ?? "", part)
                     }
-                    widen(a - max(badge / 2, MermaidGraphic.headWidth)...right)
+                    widen(min(sender.lowerBound, a - max(badge / 2, MermaidGraphic.headWidth))...right)
+                    // An activation the loop starts starts where it returns.
+                    arrow = (bottom, top)
                     y = bottom + rowGap
                 }
             case .note(let note):
@@ -381,6 +449,15 @@ enum SequenceGraphic {
                 stack.append(Open(top: y, hue: color.flatMap(Self.hue)))
                 bandDepths.append(stack.count(where: { $0.section == nil }) - 1)
                 y += bandPadding
+            case .activate(let index):
+                activations[index].append(arrow?.start ?? y - rowGap / 2)
+                widen(reach(index))
+            case .deactivate(let index):
+                guard let top = activations[index].popLast() else { continue }
+                let depth = activations[index].count
+                let x = centers[index] - activationWidth / 2 + CGFloat(depth) * activationWidth / 2
+                let bottom = arrow?.end ?? y - rowGap / 2
+                bars.append((CGRect(x: x, y: top, width: activationWidth, height: max(0, bottom - top)), depth))
             case .bandEnd:
                 guard let open = stack.popLast() else { continue }
                 let (x0, x1) = sides(open, padding: bandPadding)
@@ -397,6 +474,19 @@ enum SequenceGraphic {
         // Participants above and below their lifelines, which run between
         // them, leaving gaps for the text that crosses them.
         let foot = y
+        // Activations still open run to the participants below.
+        for index in 0..<count {
+            while let top = activations[index].popLast() {
+                let depth = activations[index].count
+                let x = centers[index] - activationWidth / 2 + CGFloat(depth) * activationWidth / 2
+                bars.append((CGRect(x: x, y: top, width: activationWidth, height: max(0, foot - top)), depth))
+            }
+        }
+        // Each activation is drawn over those it's inside.
+        var drawnBars: [MermaidGraphic.Element] = []
+        for bar in bars.enumerated().sorted(by: { ($0.element.depth, $0.offset) < ($1.element.depth, $1.offset) }) {
+            add(.activation(bar.element.rect), to: &drawnBars)
+        }
         var shapesDrawn: [MermaidGraphic.Element] = []
         var lifelines: [MermaidGraphic.Element] = []
         for (index, participant) in participants.enumerated() {
@@ -452,7 +542,8 @@ enum SequenceGraphic {
             }
             return (depth(lhs.element), lhs.offset) < (depth(rhs.element), rhs.offset)
         }.map(\.element)
-        let elements = (layered + lifelines + frames + lines + boxes + shapesDrawn + words).map { $0.moved(by: shift) }
+        let elements = (layered + lifelines + frames + drawnBars + lines + boxes + shapesDrawn + words)
+            .map { $0.moved(by: shift) }
         return MermaidGraphic(size: CGSize(width: width.rounded(.up), height: height.rounded(.up)),
                               elements: elements + titles, hits: hits.map { $0.moved(by: shift) },
                               summary: summary(diagram))

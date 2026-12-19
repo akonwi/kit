@@ -92,6 +92,8 @@ enum Sequence {
         var events: [Event] = []
         /// Open blocks, innermost last; `rect` blocks are open but not drawn.
         var blocks: [String] = []
+        /// How many activations each participant has open, by participant index.
+        var active: [Int: Int] = [:]
         var numbered = false
         var number = 1
         var step = 1
@@ -174,7 +176,10 @@ enum Sequence {
             let rest = line.slice(start: foundAt + arrow.token.size) ?? ""
             let colon = Go.index(rest, ":")
             var receiver = Go.trimSpace(colon >= 0 ? rest.slice(end: colon) ?? rest : rest)
-            if Go.hasPrefix(receiver, "+") || Go.hasPrefix(receiver, "-") {
+            // `+` activates the receiver, and `-` deactivates the sender.
+            let activates = Go.hasPrefix(receiver, "+")
+            let deactivates = Go.hasPrefix(receiver, "-")
+            if activates || deactivates {
                 receiver = receiver.slice(start: 1) ?? ""
             }
             let raw = colon >= 0 ? rest.slice(start: colon + 1) ?? "" : ""
@@ -194,6 +199,23 @@ enum Sequence {
             full.steps.append(.message(SequenceDiagram.Message(
                 event: events.count - 1, from: from, to: to, dashed: arrow.dashed, start: .init(arrow.start),
                 end: .init(arrow.end), lines: SequenceDiagram.lines(raw), number: shown == "" ? nil : shown)))
+            if activates { activate(to) }
+            if deactivates { try deactivate(from) }
+        }
+
+        mutating func activate(_ participant: Int) {
+            active[participant, default: 0] += 1
+            full.steps.append(.activate(participant))
+        }
+
+        /// Ends participant's latest activation, which must be open.
+        mutating func deactivate(_ participant: Int) throws {
+            let open = active[participant, default: 0]
+            guard open > 0 else {
+                throw NotDrawn("`\(participants[participant].id)` is deactivated while it isn't active")
+            }
+            active[participant] = open - 1
+            full.steps.append(.deactivate(participant))
         }
 
         mutating func open(_ keyword: String, _ rest: String) {
@@ -256,7 +278,8 @@ enum Sequence {
             case "option": try divider(word, rest, within: "critical")
             case "end" where rest == "": try close()
             case "end": throw NotDrawn("unexpected text after `end`")
-            case "activate", "deactivate": _ = try participant(rest)
+            case "activate": activate(try participant(rest))
+            case "deactivate": try deactivate(try participant(rest))
             case "autonumber": try autonumber(rest)
             case "box", "create", "destroy", "link", "links", "properties", "details":
                 throw NotDrawn("`\(word)` isn't supported")

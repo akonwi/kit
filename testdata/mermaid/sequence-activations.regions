@@ -1,0 +1,20 @@
+0 26 11 28 box note 7 note 1 of 1: Note over A: thinking
+16 0 20 2 box participant 1 participant B
+16 42 20 44 box participant 1 participant B
+18 10 29 11 box message 2 message 3 of 10: C-->>B: found
+18 3 18 41 line participant 1 participant B
+18 7 29 8 box message 1 message 2 of 10: B->>C: look up
+27 0 31 2 box participant 2 participant C
+27 42 31 44 box participant 2 participant C
+29 3 29 41 line participant 2 participant C
+4 0 8 2 box participant 0 participant A
+4 42 8 44 box participant 0 participant A
+6 13 18 14 box message 3 message 4 of 10: A->>B: hurry
+6 16 18 17 box message 4 message 5 of 10: B-->>A: soon
+6 19 18 20 box message 5 message 6 of 10: B-->>A: answer
+6 22 15 24 box message 6 message 7 of 10: A->>A: check
+6 3 6 41 line participant 0 participant A
+6 31 29 32 box message 8 message 8 of 10: A->>C: in a rect
+6 34 29 35 box message 9 message 9 of 10: C-->>A: done
+6 39 29 40 box message 10 message 10 of 10: A->>C: left open
+6 4 18 5 box message 0 message 1 of 10: A->>B: ask

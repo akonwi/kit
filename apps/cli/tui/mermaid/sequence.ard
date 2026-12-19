@@ -13,14 +13,14 @@ use go:strings
 // `->`, `-->`, `->>`, `-->>`, `-x`, `--x`, `-)`, `--)`, `<<->>`, and `<<-->>`
 // arrows, notes left of, right of, and over participants, the `loop`, `alt`
 // and `else`, `opt`, `par` and `and`, `critical` and `option`, and `break`
-// blocks, `rect` highlights, `autonumber`, and `title`. `activate`,
-// `deactivate`, and the `+` and `-` activation shorthands are accepted
-// without being drawn. Anything else is rejected so the source is shown
-// instead.
+// blocks, `rect` highlights, activations (`activate`, `deactivate`, and
+// the `+` and `-` shorthands), `autonumber`, and `title`. Anything else is
+// rejected so the source is shown instead.
 //
 // Participants are drawn above their lifelines and again below them. Text
 // breaks at `<br/>` and wraps at max_text cells. A `rect` block tints what
-// it holds with the ANSI hue nearest its color.
+// it holds with the ANSI hue nearest its color, and an activation deepens
+// the tint along its lifeline.
 
 // The largest diagram drawn; bigger ones show their source.
 let max_participants = 24
@@ -95,11 +95,25 @@ struct BandMark {
   hue: canvas::Hue,
 }
 
+// Where a participant's activation starts or ends. With `message`, at the
+// arrow of the message at index `at`, which a `+` or `-` on it marks;
+// otherwise before the event at index `at`, or after the last event when
+// `at` is their count, as `activate` and `deactivate` do, after the first
+// `bands` band marks. In source order.
+struct ActivationMark {
+  at: Int,
+  bands: Int,
+  participant: Int,
+  open: Bool,
+  message: Bool,
+}
+
 struct Diagram {
   title: Str,
   participants: [Participant],
   events: [Event],
   bands: [BandMark],
+  activations: [ActivationMark],
 }
 
 private fn maximum(left: Int, right: Int) Int {
@@ -315,6 +329,9 @@ private struct Parser {
   events: [Event],
   // Where `rect` blocks open and close.
   bands: [BandMark],
+  activations: [ActivationMark],
+  // How many activations each participant has open, by participant index.
+  active: [Int: Int],
   // Open blocks, innermost last.
   blocks: [Str],
   numbered: Bool,
@@ -473,7 +490,10 @@ impl Parser {
             false => rest,
           },
         )
-        if strings::HasPrefix(receiver, "+") or strings::HasPrefix(receiver, "-") {
+        // `+` activates the receiver, and `-` deactivates the sender.
+        let activates = strings::HasPrefix(receiver, "+")
+        let deactivates = strings::HasPrefix(receiver, "-")
+        if activates or deactivates {
           receiver = receiver.slice(start: 1).or("")
         }
         let raw = match colon >= 0 {
@@ -502,10 +522,80 @@ impl Parser {
         message.written = written
         message.number = number
         message.lines = lines
+        let at = self.events.size()
         self.events.push(message.*)
-        Result::ok(())
+        if activates {
+          self.activate(to, at, true)
+        }
+        match deactivates {
+          true => self.deactivate(from, at, true),
+          false => Result::ok(()),
+        }
       },
       _ => Result::err("unsupported line `{line}`"),
+    }
+  }
+
+  // 1 when nothing drawn has come since the last message, only
+  // activations or statements such as `participant` that draw nothing, so
+  // an `activate` or `deactivate` here is at its arrow as a `+` or `-` on
+  // it would be, as Mermaid has it; otherwise 0.
+  fn after_message() Int {
+    let last = self.events.size() - 1
+    let message = match self.events.at(last) {
+      event => event.kind == Kind::message,
+      _ => false,
+    }
+    let band = match self.bands.at(self.bands.size() - 1) {
+      mark => mark.at == self.events.size(),
+      _ => false,
+    }
+    let standalone = match self.activations.at(self.activations.size() - 1) {
+      mark => mark.at == self.events.size(),
+      _ => false,
+    }
+    let between = band or standalone
+    let alone = not between
+    match message and alone {
+      true => 1,
+      false => 0,
+    }
+  }
+
+  fn mut activate(participant: Int, at: Int, message: Bool) {
+    self.active.set(participant, self.active.get(participant).or(0) + 1)
+    self.activations.push(
+      ActivationMark{
+        at: at,
+        bands: self.bands.size(),
+        participant: participant,
+        open: true,
+        message: message,
+      },
+    )
+  }
+
+  // Ends participant's latest activation, which must be open.
+  fn mut deactivate(participant: Int, at: Int, message: Bool) Void!Str {
+    let open = self.active.get(participant).or(0)
+    match open > 0 {
+      true => {
+        self.active.set(participant, open - 1)
+        self.activations.push(
+          ActivationMark{
+            at: at,
+            bands: self.bands.size(),
+            participant: participant,
+            open: false,
+            message: message,
+          },
+        )
+        Result::ok(())
+      },
+      false => {
+        let id = self.participants.at(participant).expect("participant").id
+        Result::err("`{id}` is deactivated while it isn't active")
+      },
     }
   }
 
@@ -633,9 +723,16 @@ impl Parser {
       word == "option" => self.divider(word, rest, "critical"),
       word == "end" and rest == "" => self.close(),
       word == "end" => Result::err("unexpected text after `end`"),
-      word == "activate" or word == "deactivate" => {
-        let _ = try self.participant(rest)
+      word == "activate" => {
+        let index = try self.participant(rest)
+        let after = self.after_message()
+        self.activate(index, self.events.size() - after, after == 1)
         Result::ok(())
+      },
+      word == "deactivate" => {
+        let index = try self.participant(rest)
+        let after = self.after_message()
+        self.deactivate(index, self.events.size() - after, after == 1)
       },
       word == "autonumber" => self.autonumber(rest),
       word == "title" or strings::HasPrefix(word, "title:") => {
@@ -659,6 +756,8 @@ fn parse(lines: [Str], title: Str) Diagram!Str {
     indexes: [:],
     events: [],
     bands: [],
+    activations: [],
+    active: [:],
     blocks: [],
     numbered: false,
     number: 1,
@@ -687,6 +786,7 @@ fn parse(lines: [Str], title: Str) Diagram!Str {
           participants: parser.participants,
           events: parser.events,
           bands: parser.bands,
+          activations: parser.activations,
         },
       )
     },
@@ -726,6 +826,49 @@ private struct Placed {
   // a note beside a participant is attached to.
   reach0: Int,
   reach1: Int,
+}
+
+// A drawn activation: the rows a participant is active for, deepening the
+// tint on and either side of its lifeline. `bottom` is -1 while it's open.
+private struct Bar {
+  participant: Int,
+  top: Int,
+  bottom: Int,
+}
+
+// Starts or ends participant's activation at row: an end closes its latest
+// open bar.
+private fn mark_bar(bars: &mut [Bar], participant: Int, open: Bool, row: Int) {
+  match open {
+    true => {
+      bars.push(
+        Bar{
+          participant: participant,
+          top: row,
+          bottom: -1,
+        },
+      )
+    },
+    false => {
+      mut at = bars.size() - 1
+      mut found = false
+      while at >= 0 and not found {
+        let bar = bars.at(at).expect("bar")
+        if bar.participant == participant and bar.bottom < 0 {
+          bars.set(
+            at,
+            Bar{
+              participant: participant,
+              top: bar.top,
+              bottom: row,
+            },
+          )
+          found = true
+        }
+        at =- 1
+      }
+    },
+  }
 }
 
 // A drawn `rect` block: the area it tints, around what it holds.
@@ -919,6 +1062,8 @@ fn draw(diagram: Diagram) canvas::Canvas!Str {
   let open_bands = &mut List::new<Int>()
   mut band_depth = 0
   mut mark = 0
+  let bars = &mut List::new<Bar>()
+  mut activation = 0
   mut min_x = 0
   mut max_x = 0
   index = 0
@@ -929,70 +1074,86 @@ fn draw(diagram: Diagram) canvas::Canvas!Str {
   }
   mut opening = 0
   while opening <= diagram.events.size() {
-    // The `rect` blocks that open or close before this event.
+    // The `rect` blocks that open or close, and the activations that start
+    // or end, before this event, in the order the source gives them. An
+    // activation is on the row before the event.
     mut pending = true
     while pending {
+      let due = diagram.activations.at(activation)
+      let starts = match due {
+        found => found.at == opening and (not found.message) and found.bands <= mark,
+        _ => false,
+      }
       let next = diagram.bands.at(mark)
-      pending = match next {
+      let bands_due = match next {
         found => found.at == opening,
         _ => false,
       }
-      if pending {
-        let found = next.expect("band mark")
-        match found.open {
-          true => {
-            match band_depth < open_bands.size() {
-              true => {
-                let _ = open_bands.set(band_depth, bands.size())
-              },
-              false => {
-                let _ = open_bands.push(bands.size())
-              },
-            }
-            bands.push(
-              Band{
-                x0: 0,
-                x1: 0,
-                top: row,
-                bottom: row,
-                min: 0,
-                max: 0,
-                empty: true,
-                hue: found.hue,
-                depth: band_depth,
-              },
-            )
-            band_depth =+ 1
-            row =+ 1
-          },
-          false => {
-            let current = open_bands.at(band_depth - 1).or(0)
-            band_depth =- 1
-            let band = &mut bands.at(current).expect("open band")
-            if band.empty {
-              band.min = center(0)
-              band.max = center(count - 1)
-            }
-            band.bottom = row
-            band.x0 = band.min - 2
-            band.x1 = band.max + 2
-            bands.set(current, band.*)
-            row =+ 2
-            // The band widens what holds it.
-            match open.at(depth - 1) {
-              holder => widen_frame(frames, holder, band.x0, band.x1),
-              _ => (),
-            }
-            mut outer = 0
-            while outer < band_depth {
-              widen_band(bands, open_bands.at(outer).or(0), band.x0, band.x1)
-              outer =+ 1
-            }
-            min_x = minimum(min_x, band.x0)
-            max_x = maximum(max_x, band.x1)
-          },
-        }
-        mark =+ 1
+      pending = starts or bands_due
+      match {
+        starts => {
+          let found = due.expect("activation mark")
+          mark_bar(bars, found.participant, found.open, row - 1)
+          activation =+ 1
+        },
+        bands_due => {
+          let found = next.expect("band mark")
+          match found.open {
+            true => {
+              match band_depth < open_bands.size() {
+                true => {
+                  let _ = open_bands.set(band_depth, bands.size())
+                },
+                false => {
+                  let _ = open_bands.push(bands.size())
+                },
+              }
+              bands.push(
+                Band{
+                  x0: 0,
+                  x1: 0,
+                  top: row,
+                  bottom: row,
+                  min: 0,
+                  max: 0,
+                  empty: true,
+                  hue: found.hue,
+                  depth: band_depth,
+                },
+              )
+              band_depth =+ 1
+              row =+ 1
+            },
+            false => {
+              let current = open_bands.at(band_depth - 1).or(0)
+              band_depth =- 1
+              let band = &mut bands.at(current).expect("open band")
+              if band.empty {
+                band.min = center(0)
+                band.max = center(count - 1)
+              }
+              band.bottom = row
+              band.x0 = band.min - 2
+              band.x1 = band.max + 2
+              bands.set(current, band.*)
+              row =+ 2
+              // The band widens what holds it.
+              match open.at(depth - 1) {
+                holder => widen_frame(frames, holder, band.x0, band.x1),
+                _ => (),
+              }
+              mut outer = 0
+              while outer < band_depth {
+                widen_band(bands, open_bands.at(outer).or(0), band.x0, band.x1)
+                outer =+ 1
+              }
+              min_x = minimum(min_x, band.x0)
+              max_x = maximum(max_x, band.x1)
+            },
+          }
+          mark =+ 1
+        },
+        _ => (),
       }
     }
     match diagram.events.at(opening) {
@@ -1160,6 +1321,25 @@ fn draw(diagram: Diagram) canvas::Canvas!Str {
           max_x = maximum(max_x, place.x1)
         }
         placed.push(place.*)
+        // The activations a `+` or `-` on this message starts or ends: at
+        // its arrow, or a loop's return arrow for one it starts.
+        pending = true
+        while pending {
+          let next = diagram.activations.at(activation)
+          pending = match next {
+            found => found.at == opening and found.message,
+            _ => false,
+          }
+          if pending {
+            let found = next.expect("activation mark")
+            let at = match item.from == item.to and found.open {
+              true => place.row + maximum(2, item.lines.size() - 1),
+              false => place.line,
+            }
+            mark_bar(bars, found.participant, found.open, at)
+            activation =+ 1
+          }
+        }
       },
       _ => (),
     }
@@ -1197,6 +1377,16 @@ fn draw(diagram: Diagram) canvas::Canvas!Str {
           }
         }
         level =+ 1
+      }
+      // Activations deepen the tint on their lifelines, a shade for each,
+      // and one still open at the end runs to the participants below.
+      for bar in bars {
+        let x = center(bar.participant) + shift
+        let bottom = match bar.bottom < 0 {
+          true => footer - 1,
+          false => bar.bottom,
+        }
+        drawing.deepen(x - 1, bar.top, x + 1, bottom)
       }
 
       // Participant boxes, above their lifelines and again below them.
@@ -1597,6 +1787,11 @@ test fn unsupported_or_malformed_statements_are_rejected() Void!Str {
   try expect_rejected("A->>B: hi\nend", "`end` without an open block")
   try expect_rejected("A talks to B", "unsupported line `A talks to B`")
   try expect_rejected("A->>B: hi\nactivate", "a participant needs a name")
+  try expect_rejected("A->>B: hi\nB-->>-A: bye", "`B` is deactivated while it isn't active")
+  try expect_rejected(
+    "A->>+B: hi\nB-->>-A: bye\ndeactivate B",
+    "`B` is deactivated while it isn't active",
+  )
   expect_rejected("%% only a comment", "the diagram has no participants")
 }
 

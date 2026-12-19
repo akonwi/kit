@@ -84,6 +84,10 @@ public struct MermaidGraphicPicture: View {
                                  style: .continuous)
                 context.fill(shape, with: .color(ink(.tagFill)))
                 context.stroke(shape, with: .color(ink(.blockStroke)), lineWidth: 1)
+            case .activation(let rect):
+                let shape = Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0), cornerRadius: 2, style: .continuous)
+                context.fill(shape, with: .color(ink(.nodeFill)))
+                context.stroke(shape, with: .color(ink(.nodeStroke)), lineWidth: 1)
             case .badge(let rect):
                 context.fill(Path(roundedRect: rect, cornerRadius: rect.height / 2, style: .continuous),
                              with: .color(ink(.line)))

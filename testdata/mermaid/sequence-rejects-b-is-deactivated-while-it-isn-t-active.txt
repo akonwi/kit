@@ -1,0 +1,1 @@
+not drawn: `B` is deactivated while it isn't active

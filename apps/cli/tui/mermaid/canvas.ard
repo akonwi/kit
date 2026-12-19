@@ -522,6 +522,31 @@ impl Canvas {
     self.paint(x0, y0, x1, y1, code)
   }
 
+  // Tints the cells from x0, y0 to x1, y1, inclusive, a shade deeper in
+  // the hue they have, or with the neutral tint where they have none.
+  fn mut deepen(x0: Int, y0: Int, x1: Int, y1: Int) {
+    mut y = maximum(y0, 0)
+    while y <= minimum(y1, self.height - 1) {
+      mut x = maximum(x0, 0)
+      while x <= minimum(x1, self.width - 1) {
+        let at = y * self.width + x
+        let code = self.tints.at(at).or(0)
+        let deeper = match code > 0 {
+          true => {
+            match (code - 1) % (max_tint_depth + 1) < max_tint_depth {
+              true => code + 1,
+              false => code,
+            }
+          },
+          false => 1 + hue_code(Hue::neutral) * (max_tint_depth + 1),
+        }
+        self.tints.set(at, deeper)
+        x =+ 1
+      }
+      y =+ 1
+    }
+  }
+
   // Clears the tint from the cells from x0, y0 to x1, y1, inclusive.
   fn mut untint(x0: Int, y0: Int, x1: Int, y1: Int) {
     self.paint(x0, y0, x1, y1, 0)
@@ -765,4 +790,21 @@ test fn a_line_two_targets_share_points_at_neither() Void!Str {
   ]
   let shown = strings::Join(got, "|")
   testing::assert(shown == "none|edge 0|edge 1|none", "got {shown}")
+}
+
+test fn deepening_keeps_a_cells_hue_and_stops_at_the_deepest_shade() Void!Str {
+  let drawing = new(3, 1)
+  drawing.tint(1, 0, 2, 0, Tint{hue: Hue::blue, depth: max_tint_depth - 1})
+  drawing.deepen(0, 0, 2, 0)
+  drawing.deepen(0, 0, 2, 0)
+  let plain = drawing.tint_at(0, 0).expect("untinted cell")
+  try testing::assert(
+    plain.hue == Hue::neutral and plain.depth == 1,
+    "an untinted cell deepens to the neutral tint, then a shade more",
+  )
+  let blue = drawing.tint_at(2, 0).expect("tinted cell")
+  testing::assert(
+    blue.hue == Hue::blue and blue.depth == max_tint_depth,
+    "a tinted cell keeps its hue and stops at the deepest shade",
+  )
 }
