@@ -218,12 +218,17 @@ compaction progress appears in the Agent pane's activity card, while reload prog
 palette until hidden or complete. Hiding the palette does not stop the reload.
 Input-specific errors remain at their source.
 
-A lone tool call is shown as its row, with no group header, and never collapses.
-Consecutive calls form a group under a disclosure header. Groups of up to five
-calls stay open, live or finished; a group collapses when its sixth call
-arrives. The collapsed summary shows activity, the cumulative call count, and
-failures. A manual expand/collapse choice takes precedence and stays with the
-session. Automatic changes preserve scroll position.
+Tool calls appear as the terminal client shows them. A run of calls, even a
+single call, sits under a disclosure header ("1 tool call", "3 tool calls ·
+1 failed"). While the turn is live, a run of up to five calls stays open; it
+collapses when its sixth call arrives and once the turn finishes. The model's
+reasoning before each call is muted italic Markdown above that call's row,
+lined up with the row titles. It folds with the run, and comes back in its
+original order when the run is opened. Assistant replies stay outside the
+runs, in the text colour. The collapsed summary shows activity, the
+cumulative call count, and failures. A manual expand/collapse choice takes
+precedence and stays with the session. Automatic changes preserve the
+scroll position.
 
 Long final responses open at their beginning when you were following the live turn.
 Reading earlier content keeps your current position. A quiet section menu and

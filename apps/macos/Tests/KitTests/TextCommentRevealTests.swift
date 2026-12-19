@@ -117,7 +117,7 @@ import Testing
         let fixture = try await TranscriptWindow(messages: messages)
         defer { fixture.close() }
         let drawer = fixture.presentation.drawer(for: "tools")
-        #expect(drawer.disclosure(count: 6) == .group(expanded: false))
+        #expect(drawer.disclosure(count: 6, live: false) == .group(expanded: false))
         let comments = fixture.workspace.textComments
         let id = try #require(comments.add(comment: "Same bug as the timeout.", source: "Tool output · fetch",
                                            quote: "--- FAIL: TestPairRetries (30.02s)",
@@ -125,7 +125,7 @@ import Testing
         let mark = try #require(comments.item(id)).mark
 
         await fixture.open(id)
-        #expect(drawer.disclosure(count: 6) == .group(expanded: true))
+        #expect(drawer.disclosure(count: 6, live: false) == .group(expanded: true))
         #expect(drawer.selectedTool == "t4")
         let words = try fixture.wordsInViewport(mark)
         #expect(abs(words.midY - fixture.viewport.midY) <= 2, "words \(words), viewport \(fixture.viewport)")

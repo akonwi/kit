@@ -55,16 +55,18 @@ import Testing
     @Test(arguments: [(question: question, long: false), (question: longQuestion, long: true)])
     func theChipShowsTheQuestionAndTheAnswerIsCut(question: String, long: Bool) async throws {
         let theme = MicaTheme(dark: false)
+        let state = ToolDrawerState()
+        state.expanded = true
         let host = NSHostingView(rootView: ToolActivityView(tools: [Self.ask(question)], workspace: WorkspaceState(demo: false),
-                                                            state: ToolDrawerState())
+                                                            state: state)
             .frame(width: 800).environment(\.mica, theme).background(theme.surface))
-        let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 800, height: 36))
+        let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 800, height: 62))
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
-        // The row's centre: 4 pt above it, 14 pt into it.
-        try await eventually { Self.runs(host, y: 18, background: theme.surface).count > 3 }
-        let runs = Self.runs(host, y: 18, background: theme.surface)
+        // The row's centre: 4 pt, the 24 pt header and 2 pt above it, 14 pt into it.
+        try await eventually { Self.runs(host, y: 44, background: theme.surface).count > 3 }
+        let runs = Self.runs(host, y: 44, background: theme.surface)
         // The chip's fill paints one unbroken run from 108.
         let box = try #require(runs.first { abs($0.lowerBound - 108) <= 1 }, "runs \(runs)")
         let font = Typography.shared.font(size: 11, mono: true)
@@ -99,11 +101,14 @@ import Testing
         let theme = MicaTheme(dark: false)
         let run = ToolActivity(id: "run", name: "bash", summary: "", output: "ok", arguments: #"{"command":"ls"}"#,
                                failed: false, status: "Completed", thinking: Self.prose)
+        // Opened, so its rows and the reasoning between them show.
+        let presentation = TranscriptPresentationState()
+        presentation.drawer(for: "tools").expanded = true
         let input = NativeTranscript(messages: [
             TranscriptMessage(id: "tools", role: "tools", text: "", tools: [Self.ask(Self.question), run]),
             TranscriptMessage(id: "after", role: "assistant", text: Self.prose + " " + Self.prose, tools: []),
         ], hasHistory: false, historyLoading: false, historyError: nil, active: false,
-           presentation: TranscriptPresentationState(), workspace: WorkspaceState(demo: false),
+           presentation: presentation, workspace: WorkspaceState(demo: false),
            resumeRequest: 0, latestOutOfView: .constant(false), loadHistory: {}, theme: theme, fullWidth: fullWidth)
         let adapter = NativeTranscriptCoordinator(input)
         adapter.scroll.scrollerStyle = scrollers

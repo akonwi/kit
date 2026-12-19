@@ -678,8 +678,9 @@ extension NativeTranscriptCoordinator: TextCommentRevealer {
             guard let message = messages.first(where: { $0.role == "tools" && $0.tools.contains { $0.id == tool } })
             else { return nil }
             let drawer = input.presentation.drawer(for: String(message.id.dropFirst("message:".count)))
+            let live = liveGroups.contains(message.id)
             return (message.id, {
-                if case .group(false) = drawer.disclosure(count: message.tools.count) { drawer.expanded = true }
+                if case .group(false) = drawer.disclosure(count: message.tools.count, live: live) { drawer.expanded = true }
                 drawer.selectedTool = tool
             })
         }

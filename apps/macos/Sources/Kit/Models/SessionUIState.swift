@@ -130,11 +130,12 @@ final class SessionUIState {
     var expanded: Bool?
     var selectedTool: String?
 
-    /// How a batch of this many consecutive tool calls presents. A lone call
-    /// is just its row, never collapsed. A group has a disclosure header and
-    /// is open through the threshold, live or finished, and collapsed above
-    /// it, unless the user chose otherwise.
-    func disclosure(count: Int) -> ToolBatchDisclosure {
-        ToolBatchDisclosure(count: count, expanded: expanded)
+    /// How a batch of this many consecutive tool calls presents, as in the
+    /// terminal client. Every batch, a lone call included, sits under a
+    /// header that folds its calls and the reasoning between them. It is open
+    /// while live through the threshold, and collapsed above it and once it
+    /// finishes, unless the user chose otherwise.
+    func disclosure(count: Int, live: Bool) -> ToolBatchDisclosure {
+        .group(expanded: expanded ?? (live && count <= ToolBatchDisclosure.collapseThreshold))
     }
 }
