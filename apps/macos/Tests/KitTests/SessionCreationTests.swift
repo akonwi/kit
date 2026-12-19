@@ -60,10 +60,13 @@ private final class CreationResponse: URLProtocol, @unchecked Sendable {
 }
 
 struct SessionCreationTests {
+    /// A client of the fake server on `port`, whose every resync counts as
+    /// rapid, however long a busy machine takes to reattach.
     private func client(_ port: Int = 19201) throws -> HTTPClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [CreationResponse.self]
-        return try HTTPClient(endpoint: URL(string: "http://127.0.0.1:\(port)")!, token: "test", instance: "test", serverID: "test", configuration: config)
+        return try HTTPClient(endpoint: URL(string: "http://127.0.0.1:\(port)")!, token: "test", instance: "test", serverID: "test",
+                              configuration: config, rapidResyncWindow: .seconds(3600))
     }
     private var input: WireCreateSessionInput {
         WireCreateSessionInput(id: nil, cwd: "/tmp/test", name: "New workspace", model: "provider/model", thinkingLevel: "medium", temporary: false)
