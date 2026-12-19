@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Runs the macOS app's tests: builds them once, runs every suite but those
-# that load real WebKit pages, then runs those on their own.
+# that load real WebKit pages, then runs those on their own, one test at a
+# time.
 #
 # WebKit hands a page its loads, navigation callbacks and input on the main
 # thread. Run alongside the rest of the suite, whose tests keep the main
 # actor busy, a WebKit suite's first page has taken longer than `eventually`
 # waits on CI's runners; run after it, the same tests take a second or two.
+# Run in parallel with each other, the WebKit suites' first pages can
+# slow a click's navigation past the five seconds a click lets a page
+# open a tab or start a download.
 #
 # Usage: script/test.sh [RESULTS_DIR]
 # With RESULTS_DIR, each pass leaves its result bundle there.
@@ -45,7 +49,8 @@ done
 
 status=0
 "${xcodebuild[@]}" -resultBundlePath "$results/KitTests.xcresult" "${skip[@]}" test-without-building || status=1
-"${xcodebuild[@]}" -resultBundlePath "$results/KitWebKitTests.xcresult" "${only[@]}" test-without-building || status=1
+"${xcodebuild[@]}" -resultBundlePath "$results/KitWebKitTests.xcresult" -parallel-testing-enabled NO "${only[@]}" \
+  test-without-building || status=1
 
 # A suite renamed out from under the list would leave this pass with
 # nothing to run, and pass.

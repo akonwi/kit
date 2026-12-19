@@ -261,7 +261,7 @@ apps/macos/script/test.sh
 ```
 
 It builds the tests once, runs every suite but those that load real WebKit
-pages, then runs those on their own, as CI does: WebKit does its work on the
+pages, then runs those on their own, one at a time, as CI does: WebKit does its work on the
 main thread, and beside the rest of the suite a page can take longer to load
 than a test waits. A suite that loads real pages belongs in the script's
 list. `xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath
