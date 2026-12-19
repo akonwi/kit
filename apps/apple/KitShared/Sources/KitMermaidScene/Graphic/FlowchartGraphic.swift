@@ -68,11 +68,28 @@ enum FlowchartGraphic {
 }
 
 extension LayeredGraphic {
-    /// A diagram as the graph it's drawn from.
-    static func graph(_ diagram: GraphDiagram) -> Graph {
+    /// A diagram as the graph it's drawn from, or nil for one that isn't
+    /// a graph: a sequence diagram.
+    static func graph(_ diagram: GraphDiagram) -> Graph? {
         switch diagram {
         case .state(let state): StateGraphic.graph(state)
         case .flowchart(let flowchart): FlowchartGraphic.graph(flowchart)
+        case .sequence: nil
         }
+    }
+}
+
+extension MermaidGraphic {
+    /// A diagram laid out as a graphic: a graph with the layered layout,
+    /// flowing direction, and a sequence diagram in its columns, whatever
+    /// the direction. compact is for a narrow column: text the same size,
+    /// wrapped sooner, and closer spacing.
+    static func make(_ diagram: GraphDiagram, fonts: Fonts, direction: LayeredGraphic.Direction, compact: Bool = false,
+                     budget: LayoutBudget) throws -> MermaidGraphic {
+        if case .sequence(let sequence) = diagram {
+            return try SequenceGraphic.make(sequence, fonts: fonts, compact: compact, budget: budget)
+        }
+        guard let graph = LayeredGraphic.graph(diagram) else { throw NotDrawn(reason: "the diagram isn't a graph") }
+        return try LayeredGraphic.make(graph, fonts: fonts, direction: direction, compact: compact, budget: budget)
     }
 }

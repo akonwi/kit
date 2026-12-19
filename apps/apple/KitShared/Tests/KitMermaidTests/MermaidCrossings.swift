@@ -35,7 +35,7 @@ import Testing
         var graphs: [(String, LayeredGraphic.Graph)] = []
         for (name, source) in try MermaidSnapshots.sources() {
             let diagram = try #require(try GraphDiagram.read(source)?.get())
-            graphs.append((name, LayeredGraphic.graph(diagram)))
+            if let graph = LayeredGraphic.graph(diagram) { graphs.append((name, graph)) }
         }
         graphs += [("group-crossing", GroupGraphicTests.crossing), ("group-own-direction", GroupGraphicTests.ownDirection),
                    ("group-loops", GroupGraphicTests.loops), ("group-mixed", GroupGraphicTests.mixed)]

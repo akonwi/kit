@@ -57,12 +57,39 @@ public struct MermaidGraphicPicture: View {
             switch element {
             case .edge(let edge):
                 context.stroke(path(edge), with: .color(ink(.line)), style: style(edge.stroke))
-                switch edge.ending {
-                case .arrow: context.fill(head(edge), with: .color(ink(.line)))
-                case .cross: context.stroke(cross(edge), with: .color(ink(.line)), style: style(.solid))
-                case .circle: context.fill(Path(ellipseIn: endCircle(edge)), with: .color(ink(.line)))
-                case .none: break
+                for (ending, end) in [(edge.ending, edge.head), (edge.beginning, edge.tail)] {
+                    switch ending {
+                    case .arrow: context.fill(head(end), with: .color(ink(.line)))
+                    case .open: context.stroke(openHead(end), with: .color(ink(.line)), style: style(.solid))
+                    case .cross: context.stroke(cross(end), with: .color(ink(.line)), style: style(.solid))
+                    case .circle: context.fill(Path(ellipseIn: endCircle(end)), with: .color(ink(.line)))
+                    case .none: break
+                    }
                 }
+            case .lifeline(let from, let to):
+                var line = Path()
+                line.move(to: from)
+                line.addLine(to: to)
+                context.stroke(line, with: .color(ink(.lifeline)), lineWidth: 1)
+            case .divider(let from, let to):
+                var line = Path()
+                line.move(to: from)
+                line.addLine(to: to)
+                context.stroke(line, with: .color(ink(.blockStroke)), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            case .band(let rect, let hue, let depth):
+                context.fill(Path(roundedRect: rect, cornerRadius: LayeredGraphic.frameRadius, style: .continuous),
+                             with: .color(bandColor(hue, depth: depth, dark: dark, card: ink(.card), neutral: ink(.secondary))))
+            case .tag(let rect):
+                let shape = Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: SequenceGraphic.tagRadius,
+                                 style: .continuous)
+                context.fill(shape, with: .color(ink(.tagFill)))
+                context.stroke(shape, with: .color(ink(.blockStroke)), lineWidth: 1)
+            case .badge(let rect):
+                context.fill(Path(roundedRect: rect, cornerRadius: rect.height / 2, style: .continuous),
+                             with: .color(ink(.line)))
+            case .node(.actor, let rect):
+                context.stroke(actor(rect), with: .color(ink(.nodeStroke)),
+                               style: StrokeStyle(lineWidth: 1.25, lineCap: .round, lineJoin: .round))
             case .plate(let rect):
                 context.fill(Path(roundedRect: rect, cornerRadius: 4, style: .continuous), with: .color(ink(.card)))
             case .region(let rect):
@@ -110,7 +137,11 @@ public struct MermaidGraphicPicture: View {
                 context.stroke(Path(ellipseIn: circle(center, radius - 0.75)), with: .color(ink(.text)), lineWidth: 1.5)
                 context.fill(Path(ellipseIn: circle(center, radius * 0.55)), with: .color(ink(.text)))
             case .text(let text, let point, let role):
-                let color = role == .label || role == .group ? ink(.secondary) : ink(.text)
+                let color = switch role {
+                case .label, .group, .keyword, .condition: ink(.secondary)
+                case .number: ink(.card)
+                case .node, .title, .note, .message: ink(.text)
+                }
                 let resolved = context.resolve(Text(text).font(Font(fonts.font(role))).foregroundColor(color))
                 context.draw(resolved, at: point, anchor: .center)
             }
@@ -130,17 +161,24 @@ public struct MermaidGraphicPicture: View {
         }
     }
 
-    /// An edge's line, stopping inside its ending: where an arrowhead
-    /// begins to narrow, at a cross's middle, or at a circle's middle.
-    static func path(_ edge: MermaidGraphic.Edge) -> Path {
-        let back: CGFloat = switch edge.ending {
+    /// How far back from its tip an edge's line stops inside an ending:
+    /// where an arrowhead begins to narrow, at a cross's middle, or at a
+    /// circle's middle. An open arrowhead is only lines, so the line runs
+    /// to its tip.
+    static func back(_ ending: MermaidGraphic.Ending) -> CGFloat {
+        switch ending {
         case .arrow: MermaidGraphic.headLength * 0.6
-        case .cross: MermaidGraphic.endingRadius
-        case .circle: MermaidGraphic.endingRadius
-        case .none: 0
+        case .cross, .circle: MermaidGraphic.endingRadius
+        case .open, .none: 0
         }
+    }
+
+    /// An edge's line, stopping inside its ending and its beginning.
+    static func path(_ edge: MermaidGraphic.Edge) -> Path {
+        let back = back(edge.ending)
         var path = Path()
-        path.move(to: edge.start)
+        let tail = edge.tail, front = Self.back(edge.beginning)
+        path.move(to: CGPoint(x: tail.tip.x - tail.direction.dx * front, y: tail.tip.y - tail.direction.dy * front))
         for (index, curve) in edge.curves.enumerated() {
             var end = curve.end
             if index == edge.curves.count - 1 && back > 0 {
@@ -153,8 +191,8 @@ public struct MermaidGraphicPicture: View {
     }
 
     /// A cross ending: an X centered its radius back from the tip.
-    static func cross(_ edge: MermaidGraphic.Edge) -> Path {
-        let (tip, direction) = edge.head
+    static func cross(_ end: (tip: CGPoint, direction: CGVector)) -> Path {
+        let (tip, direction) = end
         let radius = MermaidGraphic.endingRadius
         let center = CGPoint(x: tip.x - direction.dx * radius, y: tip.y - direction.dy * radius)
         // The arms run at 45° to the line.
@@ -171,8 +209,8 @@ public struct MermaidGraphicPicture: View {
     }
 
     /// A circle ending: a dot touching the tip.
-    static func endCircle(_ edge: MermaidGraphic.Edge) -> CGRect {
-        let (tip, direction) = edge.head
+    static func endCircle(_ end: (tip: CGPoint, direction: CGVector)) -> CGRect {
+        let (tip, direction) = end
         let radius = MermaidGraphic.endingRadius
         return circle(CGPoint(x: tip.x - direction.dx * radius, y: tip.y - direction.dy * radius), radius)
     }
@@ -202,8 +240,8 @@ public struct MermaidGraphicPicture: View {
     }
 
     /// An edge's arrowhead: a narrow triangle with its tip on the target.
-    static func head(_ edge: MermaidGraphic.Edge) -> Path {
-        let (tip, direction) = edge.head
+    static func head(_ end: (tip: CGPoint, direction: CGVector)) -> Path {
+        let (tip, direction) = end
         let length = MermaidGraphic.headLength, half = MermaidGraphic.headWidth / 2
         let base = CGPoint(x: tip.x - direction.dx * length, y: tip.y - direction.dy * length)
         var path = Path()
@@ -212,6 +250,47 @@ public struct MermaidGraphicPicture: View {
         path.addLine(to: CGPoint(x: base.x + direction.dy * half, y: base.y - direction.dx * half))
         path.closeSubpath()
         return path
+    }
+
+    /// An open arrowhead: the two sides of one, as an asynchronous
+    /// message's.
+    static func openHead(_ end: (tip: CGPoint, direction: CGVector)) -> Path {
+        let (tip, direction) = end
+        let length = MermaidGraphic.headLength, half = MermaidGraphic.headWidth / 2
+        let base = CGPoint(x: tip.x - direction.dx * length, y: tip.y - direction.dy * length)
+        var path = Path()
+        path.move(to: CGPoint(x: base.x - direction.dy * half, y: base.y + direction.dx * half))
+        path.addLine(to: tip)
+        path.addLine(to: CGPoint(x: base.x + direction.dy * half, y: base.y - direction.dx * half))
+        return path
+    }
+
+    /// A stick figure filling rect: a head, a body, arms, and legs.
+    static func actor(_ rect: CGRect) -> Path {
+        let headRadius = rect.width / 4
+        let neck = rect.minY + 1 + headRadius * 2
+        let hips = rect.minY + rect.height * 0.68
+        let arms = neck + (hips - neck) * 0.3
+        var path = Path(ellipseIn: CGRect(x: rect.midX - headRadius, y: rect.minY + 1, width: headRadius * 2,
+                                          height: headRadius * 2))
+        path.move(to: CGPoint(x: rect.midX, y: neck))
+        path.addLine(to: CGPoint(x: rect.midX, y: hips))
+        path.move(to: CGPoint(x: rect.minX + 1, y: arms))
+        path.addLine(to: CGPoint(x: rect.maxX - 1, y: arms))
+        path.move(to: CGPoint(x: rect.minX + 3, y: rect.maxY - 1))
+        path.addLine(to: CGPoint(x: rect.midX, y: hips))
+        path.addLine(to: CGPoint(x: rect.maxX - 3, y: rect.maxY - 1))
+        return path
+    }
+
+    /// A `rect` band's tint: the card mixed with its hue, at the theme's
+    /// accents' lightness, or with the neutral color, a little more for
+    /// each band it is inside, so a band inside another shows its own hue.
+    static func bandColor(_ hue: MermaidGraphic.Hue?, depth: Int, dark: Bool, card: Color, neutral: Color) -> Color {
+        let amount = (dark ? 0.2 : 0.16) + 0.06 * Double(min(depth, 3))
+        guard let hue else { return card.mix(with: neutral, by: amount * 0.6) }
+        let rgb = OKLCH.rgb(lightness: dark ? 0.7 : 0.62, chroma: 0.14, hue: hue.angle)
+        return card.mix(with: Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue), by: amount)
     }
 }
 

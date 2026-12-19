@@ -202,7 +202,8 @@ enum LayeredGraphic {
                 sizes.append(CGSize(width: barLength, height: barThickness))
             case .diamond where lines.isEmpty:
                 sizes.append(CGSize(width: choiceSize, height: choiceSize))
-            case .box:
+            // A sequence diagram's actor isn't laid out in a graph.
+            case .box, .actor:
                 sizes.append(CGSize(width: max(minimumWidth, (widest + padding.width * 2).rounded(.up)),
                                     height: (tall + padding.height * 2).rounded(.up)))
             case .stadium:
@@ -412,7 +413,7 @@ enum LayeredGraphic {
             /// A node's outline in layout's terms.
             func outline(_ shape: MermaidGraphic.NodeShape) -> LayeredLayout.Outline {
                 switch shape {
-                case .box, .bar: .box
+                case .box, .bar, .actor: .box
                 case .dot, .ring, .circle: .ellipse
                 case .diamond: .diamond
                 // A stadium's ends are its left and right sides.
@@ -718,7 +719,7 @@ enum LayeredGraphic {
                 switch shape {
                 case .dot, .ring, .bar:
                     drawing.hits.append(MermaidGraphic.Hit(part: part, shape: .box(rect.insetBy(dx: -3, dy: -3))))
-                case .box, .stadium, .circle, .cylinder, .diamond:
+                case .box, .stadium, .circle, .cylinder, .diamond, .actor:
                     // A cylinder's text sits in its body, below its top.
                     var middle = center.y
                     if case .cylinder(let depth) = shape { middle += depth / 2 }

@@ -44,6 +44,9 @@ enum Sequence {
         var title: String
         var participants: [Participant]
         var events: [Event]
+        /// What the graphic draws: the source's text uncut, and its `rect`
+        /// blocks, which the cells don't draw.
+        var full = SequenceDiagram()
     }
 
     static func clean(_ value: String) -> String { cut(value, to: maxText) }
@@ -97,6 +100,7 @@ enum Sequence {
         var numbered = false
         var number = 1
         var step = 1
+        var full = SequenceDiagram()
 
         /// The index of the participant id, declaring it on first use.
         mutating func participant(_ raw: String) throws -> Int {
@@ -106,6 +110,7 @@ enum Sequence {
             if let index = indexes[id.bytes] { return index }
             let index = participants.count
             participants.append(Participant(id: id, label: clean(id), actor: false))
+            full.participants.append(SequenceDiagram.Participant(id: id, lines: SequenceDiagram.lines(id), actor: false))
             indexes[id.bytes] = index
             return index
         }
@@ -118,6 +123,9 @@ enum Sequence {
             if Go.hasSuffix(rest, " as") || label == "" { throw NotDrawn("`\(rest)` needs a label after `as`") }
             let index = try participant(id)
             participants.put(index, Participant(id: Go.trimSpace(id), label: label, actor: actor))
+            let written = at >= 0 ? rest.slice(start: at + 4) ?? "" : id
+            full.participants[index] = SequenceDiagram.Participant(id: Go.trimSpace(id),
+                                                                   lines: SequenceDiagram.lines(written), actor: actor)
         }
 
         mutating func note(_ rest: String) throws {
@@ -145,6 +153,14 @@ enum Sequence {
             let second = try participant(targets.at(targets.count - 1) ?? "")
             events.append(Event(kind: .note, from: min(first, second), to: max(first, second),
                                 placement: placement, text: text))
+            let side: SequenceDiagram.Placement = switch placement {
+            case .left: .left
+            case .right: .right
+            case .over: .over
+            }
+            full.steps.append(.note(SequenceDiagram.Note(
+                event: events.count - 1, placement: side, from: min(first, second), to: max(first, second),
+                lines: SequenceDiagram.lines(colon >= 0 ? rest.slice(start: colon + 1) ?? "" : ""))))
         }
 
         mutating func message(_ line: String) throws {
@@ -166,7 +182,8 @@ enum Sequence {
             if Go.hasPrefix(receiver, "+") || Go.hasPrefix(receiver, "-") {
                 receiver = receiver.slice(start: 1) ?? ""
             }
-            var text = colon >= 0 ? clean(rest.slice(start: colon + 1) ?? "") : ""
+            let raw = colon >= 0 ? rest.slice(start: colon + 1) ?? "" : ""
+            var text = clean(raw)
             let from = try participant(sender)
             let to = try participant(receiver)
             let written = text
@@ -179,11 +196,21 @@ enum Sequence {
             }
             events.append(Event(kind: .message, from: from, to: to, dashed: arrow.dashed,
                                 start: arrow.start, end: arrow.end, text: text, written: written, number: shown))
+            full.steps.append(.message(SequenceDiagram.Message(
+                event: events.count - 1, from: from, to: to, dashed: arrow.dashed, start: .init(arrow.start),
+                end: .init(arrow.end), lines: SequenceDiagram.lines(raw), number: shown == "" ? nil : shown)))
         }
 
         mutating func open(_ keyword: String, _ rest: String) {
             blocks.append(keyword)
             events.append(Event(kind: .open, keyword: keyword, text: clean(rest)))
+            full.steps.append(.open(SequenceDiagram.Section(event: events.count - 1, keyword: keyword,
+                                                            lines: SequenceDiagram.lines(rest))))
+        }
+
+        mutating func band(_ rest: String) {
+            blocks.append("rect")
+            full.steps.append(.band(SequenceDiagram.Color(rest)))
         }
 
         mutating func divider(_ keyword: String, _ rest: String, within: String) throws {
@@ -191,11 +218,14 @@ enum Sequence {
                 throw NotDrawn("`\(keyword)` outside \(article(within)) `\(within)` block")
             }
             events.append(Event(kind: .divider, keyword: keyword, text: clean(rest)))
+            full.steps.append(.divider(SequenceDiagram.Section(event: events.count - 1, keyword: keyword,
+                                                               lines: SequenceDiagram.lines(rest))))
         }
 
         mutating func close() throws {
             guard let top = blocks.popLast() else { throw NotDrawn("`end` without an open block") }
             if top != "rect" { events.append(Event(kind: .close)) }
+            full.steps.append(top == "rect" ? .bandEnd : .close)
         }
 
         /// `autonumber`, optionally with a start and step, or `autonumber off`.
@@ -225,7 +255,7 @@ enum Sequence {
             case "actor": try declare(rest, actor: true)
             case "note": try note(rest)
             case "loop", "alt", "opt", "par", "critical", "break": open(word, rest)
-            case "rect": blocks.append("rect")
+            case "rect": band(rest)
             case "else": try divider(word, rest, within: "alt")
             case "and": try divider(word, rest, within: "par")
             case "option": try divider(word, rest, within: "critical")
@@ -237,7 +267,9 @@ enum Sequence {
                 throw NotDrawn("`\(word)` isn't supported")
             default:
                 if word == "title" || Go.hasPrefix(word, "title:") {
-                    title = clean(Go.trimPrefix(line.slice(start: 5) ?? "", ":"))
+                    let written = Go.trimPrefix(line.slice(start: 5) ?? "", ":")
+                    title = clean(written)
+                    full.title = SequenceDiagram.lines(written).joined(separator: " ")
                 } else {
                     try message(line)
                 }
@@ -249,6 +281,7 @@ enum Sequence {
     /// frontmatter title, which a `title` statement replaces.
     static func parse(_ lines: [String], title: String) throws -> Diagram {
         var parser = Parser(title: clean(title))
+        parser.full.title = SequenceDiagram.lines(title).joined(separator: " ")
         var statements = 0
         for raw in lines {
             let line = Go.trimSpace(raw)
@@ -261,7 +294,7 @@ enum Sequence {
         if parser.participants.isEmpty { throw NotDrawn("the diagram has no participants") }
         if parser.participants.count > maxParticipants { throw NotDrawn("more than \(maxParticipants) participants") }
         if statements > maxStatements { throw NotDrawn("more than \(maxStatements) statements") }
-        return Diagram(title: parser.title, participants: parser.participants, events: parser.events)
+        return Diagram(title: parser.title, participants: parser.participants, events: parser.events, full: parser.full)
     }
 
     /// A drawn block frame.
