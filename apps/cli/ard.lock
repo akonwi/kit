@@ -3,19 +3,19 @@
   "root": "root",
   "packages": [
     {
-      "id": "git:383a36ce72376853:ede791e2b8ac44ab9e763bfa081b13149f7c768b",
+      "id": "git:383a36ce72376853:0a8348da51b900bc9669a1492a68a9784f5890ea",
       "name": "cooper",
       "git": "https://github.com/akonwi/cooper.git",
-      "commit": "ede791e2b8ac44ab9e763bfa081b13149f7c768b",
-      "requested": "ede791e2b8ac44ab9e763bfa081b13149f7c768b",
-      "integrity": "sha256:ee14a92b55abd6e52cdb157bb16b2c7acf8e70d6a9f5a6cfe6ed69371d820745"
+      "commit": "0a8348da51b900bc9669a1492a68a9784f5890ea",
+      "requested": "0a8348da51b900bc9669a1492a68a9784f5890ea",
+      "integrity": "sha256:f944292a6657e1388b9d9552f1d1d0e3c35ac7b9ef3ea50d25696b342327d910"
     },
     {
       "id": "root",
       "name": "kit",
       "path": ".",
       "dependencies": {
-        "cooper": "git:383a36ce72376853:ede791e2b8ac44ab9e763bfa081b13149f7c768b"
+        "cooper": "git:383a36ce72376853:0a8348da51b900bc9669a1492a68a9784f5890ea"
       }
     }
   ]

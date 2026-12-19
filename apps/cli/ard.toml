@@ -11,7 +11,7 @@ commit = { type = "Str", default = "unknown", release = true }
 channel = { type = "Str", default = "" }
 
 [dependencies]
-cooper = { git = "https://github.com/akonwi/cooper.git", commit = "ede791e2b8ac44ab9e763bfa081b13149f7c768b" }
+cooper = { git = "https://github.com/akonwi/cooper.git", commit = "0a8348da51b900bc9669a1492a68a9784f5890ea" }
 
 [go.imports]
 api = "github.com/akonwi/kit/api"

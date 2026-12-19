@@ -31,6 +31,9 @@ struct File {
   width: Int,
   height: Int,
   pixels: pixels::Pixels,
+  // An image's encoded bytes, which an animated GIF's frames are decoded
+  // from; empty for text.
+  encoded: [Byte],
   // The download's revision, to revalidate it with, or empty.
   revision: Str,
   // As for file_download::Read.
@@ -47,6 +50,7 @@ fn text_file(text: file_download::File) File {
     width: 0,
     height: 0,
     pixels: pixels::none(),
+    encoded: [],
     revision: text.revision,
     unchanged: false,
     changed: false,
@@ -63,6 +67,7 @@ fn from_download(download: file_download::Read) File {
     width: 0,
     height: 0,
     pixels: pixels::none(),
+    encoded: [],
     revision: download.file.revision,
     unchanged: download.unchanged,
     changed: download.changed,
@@ -78,6 +83,7 @@ fn from_download(download: file_download::Read) File {
       image.width = download.width
       image.height = download.height
       image.pixels = download.pixels
+      image.encoded = download.image
       image
     },
   }

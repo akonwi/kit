@@ -66,6 +66,9 @@ enum Stage {
 struct Preview {
   stage: Stage,
   image: ui::ImageData?,
+  // An animated GIF, which the viewer plays; previews and tiles show its
+  // first frame.
+  animation: ui::ImageAnimation?,
   failure: Str,
   // The stored image's size in pixels and bytes, once loaded; zero before.
   width: Int,
@@ -77,6 +80,7 @@ fn loading() Preview {
   Preview{
     stage: Stage::loading,
     image: Maybe::new<ui::ImageData>(),
+    animation: Maybe::new<ui::ImageAnimation>(),
     failure: "",
     width: 0,
     height: 0,
@@ -88,6 +92,7 @@ fn failed(reason: Str) Preview {
   Preview{
     stage: Stage::failed,
     image: Maybe::new<ui::ImageData>(),
+    animation: Maybe::new<ui::ImageAnimation>(),
     failure: reason,
     width: 0,
     height: 0,
@@ -100,6 +105,7 @@ fn ready(image: ui::ImageData, width: Int, height: Int, bytes: Int) Preview {
   Preview{
     stage: Stage::ready,
     image: Maybe::new(image),
+    animation: Maybe::new<ui::ImageAnimation>(),
     failure: "",
     width: width,
     height: height,
@@ -119,25 +125,60 @@ fn load(
 ) Preview {
   match attachments::open(session, ctx, attachment_id) {
     ok(download) => {
-      let decoded = pixels::decode(download.content, max_width(size), max_height(size))
+      let encoded = pixels::read(download.content)
       let _ = download.content.Close()
+      let decoded = match encoded {
+        ok(bytes) => pixels::decode_bytes(bytes, max_width(size), max_height(size)),
+        err(failure) => Result::err(failure),
+      }
       match decoded {
         ok(scaled) => {
-          let background = match matte.index.is_none() and not matte.terminal_default {
-            true => matte,
-            false => ui::rgb(0, 0, 0),
-          }
-          ready(
+          let background = image_matte(matte)
+          mut shown = ready(
             ui::image_rgba(scaled.width, scaled.height, scaled.rgba, Maybe::new(background)),
             scaled.source_width,
             scaled.source_height,
             Int::fit(download.info.Size),
           )
+          if size == Size::full and animates() {
+            shown.animation = animation(encoded.expect("decoded bytes"), background)
+          }
+          shown
         },
         err(failure) => failed(failure.error()),
       }
     },
     err(failure) => failed(failure.error()),
+  }
+}
+
+// What cell fallback composites translucent pixels over: matte when it's an
+// RGB color, else black.
+fn image_matte(matte: ui::Color) ui::Color {
+  match matte.index.is_none() and not matte.terminal_default {
+    true => matte,
+    false => ui::rgb(0, 0, 0),
+  }
+}
+
+// Whether animated images play. Over SSH they show their first frame: sending
+// every frame to the terminal, or redrawing cells for each, is slow over a
+// network.
+fn animates() Bool {
+  os::Getenv("SSH_CONNECTION") == "" and os::Getenv("SSH_TTY") == "" and os::Getenv("SSH_CLIENT") == ""
+}
+
+// An animated GIF, which Cooper decodes frame by frame as it plays; none for
+// a still image or a GIF Cooper can't play, which shows its first frame.
+fn animation(encoded: [Byte], matte: ui::Color) ui::ImageAnimation? {
+  match ui::decode_animation(encoded, matte: matte) {
+    ok(value) => {
+      match ui::image_frame_count(value) > 1 {
+        true => Maybe::new(value),
+        false => Maybe::new<ui::ImageAnimation>(),
+      }
+    },
+    err(_) => Maybe::new<ui::ImageAnimation>(),
   }
 }
 
