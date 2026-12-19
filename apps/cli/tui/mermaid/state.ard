@@ -16,13 +16,17 @@ use go:unicode/utf8
 // diagram's one start and one end, transitions `A --> B` with optional text
 // after a `:` (`<br/>` breaks it), `state Id`, `state "Text" as Id`,
 // `Id : text`, composite states (`state Id {` … `}`, nested, each with its
-// own `[*]` and `direction`), `direction`, notes left or right of a state,
+// own `[*]` and `direction`, and concurrent regions split by `--`, each with
+// its own `[*]`), `direction`, notes left or right of a state,
 // `state Id <<choice>>`, `<<fork>>` and `<<join>>`, and `%%` comments. A
-// state is in the composite state whose block first names it. Floating
-// notes, notes over or on composite states or on forks and joins, other
-// stereotypes, concurrent regions and styling are refused so the source is
-// shown instead. The terminal draws composite states in sections, as a
-// flowchart's subgraphs; the Apple clients draw them as frames.
+// state is in the composite state, and the region, whose block first names
+// it. Floating notes, notes over or on composite states or on forks and
+// joins, other stereotypes, `--` outside a composite state, empty regions,
+// transitions between two regions of a state, and styling are refused so
+// the source is shown instead. The terminal draws composite states in
+// sections, as a flowchart's subgraphs, a state's regions one under another
+// in its section; the Apple clients draw them as frames, regions as dashed
+// frames side by side across the flow.
 
 let max_states = 60
 let max_composites = 20
@@ -66,6 +70,12 @@ struct State {
   // The composite state it is in, which comes before it, or -1. A `[*]` is
   // the start or end of the composite state it's in, or of the diagram.
   parent: Int,
+  // Which of its parent's concurrent regions it is in, from 0; a `[*]` is
+  // the start or end of that region.
+  region: Int,
+  // How many concurrent regions a composite state's block has, `--`
+  // dividing them: 1 for none.
+  regions: Int,
   // Whether it is a composite state, holding the states whose parent it is.
   composite: Bool,
   // The way a composite state's transitions flow, when its block names one
@@ -73,13 +83,15 @@ struct State {
   flow: layers::Flow?,
 }
 
-// A state named id, of kind, in parent.
-private fn new_state(id: Str, lines: [Str], kind: Kind, parent: Int) State {
+// A state named id, of kind, in region of parent.
+private fn new_state(id: Str, lines: [Str], kind: Kind, parent: Int, region: Int) State {
   State{
     id: id,
     lines: lines,
     kind: kind,
     parent: parent,
+    region: region,
+    regions: 1,
     composite: false,
     flow: Maybe::new<layers::Flow>(),
   }
@@ -208,10 +220,10 @@ private struct Parser {
   named: [Str: Int],
   // Whether a state's text came from the source rather than its id.
   described: [Bool],
-  // The start and end of the diagram, under -1, and of each composite
-  // state, under its index.
-  starts: [Int: Int],
-  ends: [Int: Int],
+  // The start and end of the diagram, under "-1:0", and of each region of
+  // each composite state, under its index and the region's.
+  starts: [Str: Int],
+  ends: [Str: Int],
   // The composite states whose blocks are open, innermost last.
   blocks: [Int],
   composites: Int,
@@ -222,6 +234,15 @@ private struct Parser {
 }
 
 impl Parser {
+  // The region of the innermost open composite state that statements are
+  // in, or 0.
+  fn region() Int {
+    match self.states.at(self.scope()) {
+      open => open.regions - 1,
+      _ => 0,
+    }
+  }
+
   // The innermost open composite state, or -1.
   fn scope() Int {
     match self.blocks.size() > 0 {
@@ -250,7 +271,7 @@ impl Parser {
   fn mut state(id: Str) Int!Str {
     match self.named.get(id) {
       index => Result::ok(index),
-      _ => self.add(new_state(id, [id], Kind::state, self.scope()), id),
+      _ => self.add(new_state(id, [id], Kind::state, self.scope(), self.region()), id),
     }
   }
 
@@ -258,9 +279,10 @@ impl Parser {
   // diagram.
   fn mut pseudostate(start: Bool) Int!Str {
     let scope = self.scope()
+    let key = "{scope}:{self.region()}"
     let found = match start {
-      true => self.starts.get(scope),
-      false => self.ends.get(scope),
+      true => self.starts.get(key),
+      false => self.ends.get(key),
     }
     match found {
       index => Result::ok(index),
@@ -269,11 +291,11 @@ impl Parser {
           true => Kind::start,
           false => Kind::end,
         }
-        let index = try self.add(new_state("[*]", [], kind, scope), "")
+        let index = try self.add(new_state("[*]", [], kind, scope, self.region()), "")
         if start {
-          self.starts.set(scope, index)
+          self.starts.set(key, index)
         } else {
-          self.ends.set(scope, index)
+          self.ends.set(key, index)
         }
         Result::ok(index)
       },
@@ -296,10 +318,41 @@ impl Parser {
     Result::ok(())
   }
 
+  // Whether the region of the composite state at index that statements
+  // are in holds a state.
+  fn filled(index: Int) Bool {
+    let region = self.states.at(index).expect("composite").regions - 1
+    mut found = false
+    for state in self.states {
+      if state.parent == index and state.region == region {
+        found = true
+      }
+    }
+    found
+  }
+
+  // `--`: a new concurrent region of the innermost open composite state,
+  // after one that holds a state.
+  fn mut divide() Void!Str {
+    try within(self.blocks.size() > 0, "concurrent regions belong in a composite state")
+    let index = self.scope()
+    let open = self.states.at(index).expect("composite")
+    try within(self.filled(index), "region {open.regions} of `{open.id}` holds no states")
+    mut changed = open
+    changed.regions =+ 1
+    let _ = self.states.set(index, changed)
+    Result::ok(())
+  }
+
   // Closes the innermost open block.
   fn mut close(line: Str) Void!Str {
     try within(line == "}}", "unsupported line `{line}`")
     try within(self.blocks.size() > 0, "`}}` closes no composite state")
+    let open = self.states.at(self.scope()).expect("composite")
+    try within(
+      open.regions == 1 or self.filled(self.scope()),
+      "region {open.regions} of `{open.id}` holds no states",
+    )
     let kept = &mut List::new<Int>()
     for open, at in self.blocks {
       if at < self.blocks.size() - 1 {
@@ -463,7 +516,10 @@ impl Parser {
         match {
           word == "direction" => self.direction(rest, line),
           word == "state" => self.declaration(rest, line),
-          word == "--" => Result::err("concurrent regions aren't drawn yet"),
+          word == "--" => {
+            try within(line == "--", "unsupported line `{line}`")
+            self.divide()
+          },
           word == "}}" => self.close(line),
           styling(word) => Result::err(unsupported(word)),
           strings::Contains(line, "<<") => Result::err(stereotype(line)),
@@ -656,7 +712,7 @@ fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
       try parser.statement(line)
     }
   }
-  let unclosed = parser.states.at(parser.scope()).or(new_state("", [], Kind::state, -1)).id
+  let unclosed = parser.states.at(parser.scope()).or(new_state("", [], Kind::state, -1, 0)).id
   match parser.noting {
     open => {
       let beside = parser.states.at(open.state).expect("state").id
@@ -666,6 +722,16 @@ fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
   }
   try within(parser.blocks.size() == 0, "composite state `{unclosed}` isn't closed")
   try within(parser.states.size() > 0, "the diagram has no states")
+  // Concurrent regions run side by side; no transition joins two of them.
+  for transition in parser.transitions {
+    let split = parted(parser.states, transition.from, transition.to)
+    if split >= 0 {
+      let from = parser.states.at(transition.from).expect("state").id
+      let to = parser.states.at(transition.to).expect("state").id
+      let id = parser.states.at(split).expect("composite").id
+      try within(false, "`{from} --> {to}` joins two regions of `{id}`")
+    }
+  }
   for note in parser.notes {
     let beside = parser.states.at(note.state).expect("state")
     try within(not beside.composite, "notes on composite states aren't drawn yet")
@@ -687,10 +753,30 @@ fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
   )
 }
 
+// The composite state whose different regions a and b are in, innermost
+// first, or -1.
+private fn parted(states: [State], a: Int, b: Int) Int {
+  mut found = -1
+  mut at = a
+  while at >= 0 and found < 0 {
+    let one = states.at(at).expect("state")
+    mut other = b
+    while other >= 0 and found < 0 {
+      let two = states.at(other).expect("state")
+      if one.parent >= 0 and one.parent == two.parent and one.region != two.region {
+        found = one.parent
+      }
+      other = two.parent
+    }
+    at = one.parent
+  }
+  found
+}
+
 // The glyphs the start and the end are drawn with.
 let start_glyph = "●"
 let end_glyph = "◉"
-let choice_glyph = "◇"
+let choice_glyph = layers::choice_glyph
 
 // Draws the statements under a state diagram's header: each state a
 // rounded box, the start and the end a rounded box around a dot and a
@@ -773,6 +859,29 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
     false => {
       // A composite state stands for its subgraph, as a node naming a
       // subgraph does in a flowchart; the states in it are its members.
+      // A composite state divided into concurrent regions holds a group
+      // for each, after every composite state's, which holds its states.
+      let first_region = &mut List::new<Int>()
+      mut next = composites.size()
+      for at in composites {
+        first_region.push(next)
+        let regions = diagram.states.at(at).expect("composite").regions
+        if regions > 1 {
+          next =+ regions
+        }
+      }
+      let holder = fn(state: State) Int {
+        match state.parent < 0 {
+          true => -1,
+          false => {
+            let group = subgraph(group_of.*, state.parent)
+            match diagram.states.at(state.parent).expect("composite").regions > 1 {
+              true => first_region.at(group).or(0) + state.region,
+              false => group,
+            }
+          },
+        }
+      }
       let groups = &mut List::new<flowchart::Group>()
       for at in composites {
         let state = diagram.states.at(at).expect("composite")
@@ -780,14 +889,33 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
           flowchart::Group{
             id: state.id,
             title: flowchart::clean(joined(state.lines)),
-            parent: subgraph(group_of.*, state.parent),
+            parent: holder(state),
             flow: state.flow,
+            region: false,
           },
         )
       }
+      for at, group in composites {
+        let state = diagram.states.at(at).expect("composite")
+        if state.regions > 1 {
+          mut region = 0
+          while region < state.regions {
+            groups.push(
+              flowchart::Group{
+                id: state.id,
+                title: flowchart::clean(joined(state.lines)),
+                parent: group,
+                flow: Maybe::new<layers::Flow>(),
+                region: true,
+              },
+            )
+            region =+ 1
+          }
+        }
+      }
       let member = &mut List::new<Int>()
       for state in diagram.states {
-        member.push(subgraph(group_of.*, state.parent))
+        member.push(holder(state))
       }
       let drawn = try flowchart::sections(
         flowchart::Flowchart{
@@ -944,6 +1072,30 @@ private fn shape(diagram: Diagram) Str {
   strings::Join(shown.*, ",")
 }
 
+test fn regions_hold_the_states_and_ends_they_first_name() Void!Str {
+  let body = [
+    "  state S {{",
+    "    [*] --> A",
+    "    --",
+    "    [*] --> B",
+    "    B --> [*]",
+    "  }}",
+    "  X --> A",
+  ]
+  let diagram = try parse("stateDiagram-v2", body, "")
+  let shown = &mut List::new<Str>()
+  for found in diagram.states {
+    shown.push("{found.id}^{found.parent}.{found.region}/{found.regions}")
+  }
+  let got = strings::Join(shown.*, ",")
+  // Each region has its own start and end; a transition from outside may
+  // enter one.
+  testing::assert(
+    got == "S^-1.0/2,[*]^0.0/1,A^0.0/1,[*]^0.1/1,B^0.1/1,[*]^0.1/1,X^-1.0/1",
+    "states {got}",
+  )
+}
+
 test fn composite_states_hold_the_states_their_blocks_first_name() Void!Str {
   let body = [
     "  [*] --> Idle",
@@ -1086,7 +1238,25 @@ test fn refuses_what_isnt_drawn_with_its_reason() Void!Str {
     "stateDiagram-v2\n  state J <<join>>\n  note left of J : both",
     "notes on `<<join>>` states aren't drawn yet",
   )
-  try expect_rejected("stateDiagram-v2\n  A --> B\n  --\n  C", "concurrent regions aren't drawn yet")
+  try expect_rejected(
+    "stateDiagram-v2\n  A --> B\n  --\n  C",
+    "concurrent regions belong in a composite state",
+  )
+  try expect_rejected("stateDiagram-v2\n  state S {{\n  --\n  A\n  }}", "region 1 of `S` holds no states")
+  try expect_rejected(
+    "stateDiagram-v2\n  state S {{\n  A\n  --\n  --\n  B\n  }}",
+    "region 2 of `S` holds no states",
+  )
+  try expect_rejected("stateDiagram-v2\n  state S {{\n  A\n  --\n  }}", "region 2 of `S` holds no states")
+  try expect_rejected("stateDiagram-v2\n  state S {{\n  A\n  -- x\n  B\n  }}", "unsupported line `-- x`")
+  try expect_rejected(
+    "stateDiagram-v2\n  state S {{\n  A\n  --\n  B\n  }}\n  A --> B",
+    "`A --> B` joins two regions of `S`",
+  )
+  try expect_rejected(
+    "stateDiagram-v2\n  state S {{\n  state T {{\n  A\n  }}\n  --\n  B\n  }}\n  A --> B",
+    "`A --> B` joins two regions of `S`",
+  )
   try expect_rejected("stateDiagram-v2\n  A --> B --> C", "one transition per line: `A --> B --> C`")
   try expect_rejected("stateDiagram-v2\n  classDef hot fill:red", "`classDef` isn't supported")
   try expect_rejected("stateDiagram-v2\n  direction XY", "unknown direction `XY`")

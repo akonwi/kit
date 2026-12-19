@@ -50,6 +50,9 @@ enum Shape {
   bar,
 }
 
+// The glyph a state diagram's choice is drawn with, in a decision's box.
+let choice_glyph = "◇"
+
 // The least length of a bar across the flow, flowing down or up.
 let bar_length = 9
 

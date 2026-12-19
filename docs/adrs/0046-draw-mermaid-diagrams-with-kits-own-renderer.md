@@ -233,10 +233,10 @@ State diagrams are a subset of `stateDiagram` and `stateDiagram-v2`,
 parsed in `apps/cli/tui/mermaid/state.ard`: states, `[*]` as the start and
 the end, transitions `A --> B` with optional text after a `:` (`<br/>`
 breaks a line), `state Id`, `state "Text" as Id`, `Id : text`, composite
-states, `direction`, notes, choice, fork and join states, and `%%`
-comments, within 60 states, at most 20 of them composite, 20 notes, 120
-transitions, 200 statements, and 200 characters of text each. Concurrent
-regions and styling are refused.
+states and their concurrent regions, `direction`, notes, choice, fork and
+join states, and `%%` comments, within 60 states, at most 20 of them
+composite, 20 notes, 120 transitions, 200 statements, and 200 characters of
+text each. Styling is refused.
 
 A choice, fork or join state is declared `state Id <<choice>>`, `state Id
 <<fork>>` or `state Id <<join>>`, before or after transitions name it. It
@@ -261,6 +261,16 @@ composite state whose block holds it, or of the diagram, and a `direction`
 in a block is that composite state's. A composite state is a `state` part
 of its own, numbered where the source first names it, as any state is.
 
+A `--` line of its own in a composite state's block divides it into
+concurrent regions. A state is in the region whose part of the block first
+names it, and each region has its own `[*]` start and end. Transitions from
+outside the composite state may enter or leave any region, but one
+joining two regions of the same composite state, directly or through
+composite states they hold, is refused, as are `--` outside a composite
+state and a region that names no state. Annotations name a region from 1,
+as `[*] (start of Active, region 2 of 3)`, and give a composite state's
+count of regions.
+
 The terminal draws state diagrams with the layered layout; the Apple
 clients draw them as graphics (ADR 0092). Each state is a rounded box with
 its text, cut as a flowchart node's is; the start is a rounded box around
@@ -279,7 +289,11 @@ outside a composite state to one inside it is drawn in both, reaching a
 dashed box named with where the other state is. A transition naming a
 composite state itself is drawn only where its box is: inside, its own
 start and end show where it's entered and left, so there is no `all of …`
-box. A composite state's box and heading point at it.
+box. A composite state's box and heading point at it. A composite state
+with concurrent regions draws them in its section one under another, each
+flowing as the state does, with a dashed rule across the section between
+them and its heading over the first; a transition entering a region from
+outside reaches a dashed box in that region alone.
 
 A note is drawn as Mermaid places it: beside its state across the flow, on
 the left or right flowing down or up and above or below flowing across,

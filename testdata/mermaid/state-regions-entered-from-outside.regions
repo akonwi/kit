@@ -1,0 +1,34 @@
+0 20 6 20 box state 0 state Laundry
+0 27 10 29 box state 1 state Washing
+0 32 10 34 box state 2 state Rinsing
+0 46 9 48 box state 3 state Drying
+0 51 10 53 box state 4 state Folding
+0 8 12 10 box state 0 state Laundry
+1 22 9 24 box state 5 state Split (fork)
+1 37 9 39 box state 6 state Merge (join)
+1 41 9 43 box state 5 state Split (fork)
+1 56 9 58 box state 6 state Merge (join)
+2 13 10 13 box state 6 state Merge (join)
+2 5 10 5 box state 5 state Split (fork)
+4 0 8 2 box state 7 state [*] (start)
+4 16 8 18 box state 8 state [*] (end)
+5 24 5 26 line transition 3 transition Split --> Washing
+5 26 5 26 line transition 3 transition Split --> Washing
+5 29 5 31 line transition 0 transition Washing --> Rinsing
+5 31 5 31 line transition 0 transition Washing --> Rinsing
+5 34 5 36 line transition 5 transition Rinsing --> Merge
+5 36 5 36 line transition 5 transition Rinsing --> Merge
+5 43 5 45 line transition 4 transition Split --> Drying
+5 45 5 45 line transition 4 transition Split --> Drying
+5 48 5 50 line transition 1 transition Drying --> Folding
+5 50 5 50 line transition 1 transition Drying --> Folding
+5 53 5 55 line transition 6 transition Folding --> Merge
+5 55 5 55 line transition 6 transition Folding --> Merge
+6 10 6 12 line transition 5 transition Rinsing --> Merge
+6 12 6 12 line transition 5 transition Rinsing --> Merge
+6 13 6 15 line transition 7 transition Merge --> [*]
+6 15 6 15 line transition 7 transition Merge --> [*]
+6 2 6 4 line transition 2 transition [*] --> Split
+6 4 6 4 line transition 2 transition [*] --> Split
+6 5 6 7 line transition 3 transition Split --> Washing
+6 7 6 7 line transition 3 transition Split --> Washing

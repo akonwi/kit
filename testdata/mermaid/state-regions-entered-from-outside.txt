@@ -1,0 +1,119 @@
+drawn 13 59
+    ╭───╮
+    │ ● │
+    ╰─┬─╯
+      │
+      ▼
+  ━━━━┯━━━━
+      │
+      ▼
+┌┈┈┈┈┈┈┈┈┈┈┈┐
+┊ ▸ Laundry ┊
+└┈┈┈┈┈┬┈┈┈┈┈┘
+      │
+      ▼
+  ━━━━┯━━━━
+      │
+      ▼
+    ╭───╮
+    │ ◉ │
+    ╰───╯
+
+Laundry
+
+ ┌┈┈┈┈┈┈┈┐
+ ┊ Split ┊
+ └┈┈┈┬┈┈┈┘
+     │
+     ▼
+╭─────────╮
+│ Washing │
+╰────┬────╯
+     │
+     ▼
+╭─────────╮
+│ Rinsing │
+╰────┬────╯
+     │
+     ▼
+ ┌┈┈┈┈┈┈┈┐
+ ┊ Merge ┊
+ └┈┈┈┈┈┈┈┘
+┈┈┈┈┈┈┈┈┈┈┈
+ ┌┈┈┈┈┈┈┈┐
+ ┊ Split ┊
+ └┈┈┈┬┈┈┈┘
+     │
+     ▼
+╭────────╮
+│ Drying │
+╰────┬───╯
+     │
+     ▼
+╭─────────╮
+│ Folding │
+╰────┬────╯
+     │
+     ▼
+ ┌┈┈┈┈┈┈┈┐
+ ┊ Merge ┊
+ └┈┈┈┈┈┈┈┘
+    fffff
+    f l f
+    ffaff
+      a
+      a
+  lllllllll
+      a
+      a
+fffffffffffff
+f l lllllll f
+ffffffaffffff
+      a
+      a
+  lllllllll
+      a
+      a
+    fffff
+    f l f
+    fffff
+
+TTTTTTT
+
+ fffffffff
+ f lllll f
+ ffffaffff
+     a
+     a
+fffffffffff
+f lllllll f
+fffffafffff
+     a
+     a
+fffffffffff
+f lllllll f
+fffffafffff
+     a
+     a
+ fffffffff
+ f lllll f
+ fffffffff
+fffffffffff
+ fffffffff
+ f lllll f
+ ffffaffff
+     a
+     a
+ffffffffff
+f llllll f
+fffffaffff
+     a
+     a
+fffffffffff
+f lllllll f
+fffffafffff
+     a
+     a
+ fffffffff
+ f lllll f
+ fffffffff

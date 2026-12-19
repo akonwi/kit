@@ -60,6 +60,11 @@ struct Group {
   title: Str,
   parent: Int,
   flow: layers::Flow?,
+  // Whether it is one of a state's concurrent regions: drawn in its
+  // parent's section, under the parent's heading, the parent's regions one
+  // under another, a dashed rule between them, rather than as a box or a
+  // section of its own. Its id and title are its parent's.
+  region: Bool,
 }
 
 struct Flowchart {
@@ -766,6 +771,7 @@ impl Parser {
             title: clean(title),
             parent: self.open.at(self.open.size() - 2).or(-1),
             flow: Maybe::new<layers::Flow>(),
+            region: false,
           },
         )
         Result::ok(())
@@ -948,23 +954,51 @@ fn sections(chart: Flowchart, title: Str, words: Grouping) canvas::Canvas!Str {
   }
   group = -1
   for found in graphs {
-    let graph = found.graph
-    if failure == "" and graph.nodes.size() > 0 {
-      let heading = match group < 0 {
-        true => title,
-        false => chart.groups.at(group).expect("group").title,
+    // A group divided into regions is drawn as its regions, one under
+    // another under its heading; a region is drawn only so.
+    let regions = &mut List::new<Int>()
+    mut child = 0
+    for other in chart.groups {
+      if other.region and other.parent == group and group >= 0 {
+        regions.push(child)
       }
-      match layers::draw(graph, heading, section_flow(chart, group)) {
-        ok(drawing) => {
-          height =+ drawing.height + 1
-          parts.push(retarget(drawing, found, group))
-        },
-        err(reason) => {
-          failure = match group < 0 {
-            true => reason,
-            false => "in {words.group} `{chart.groups.at(group).expect("group").id}`, {reason}",
+      child =+ 1
+    }
+    let region = match chart.groups.at(group) {
+      own => own.region,
+      _ => false,
+    }
+    let drawn = match regions.size() > 0 {
+      true => regions.*,
+      false => [group],
+    }
+    if failure == "" and (not region) and (regions.size() > 0 or found.graph.nodes.size() > 0) {
+      let divided = &mut List::new<canvas::Canvas>()
+      for at, order in drawn {
+        let heading = match {
+          order > 0 => "",
+          group < 0 => title,
+          _ => chart.groups.at(group).expect("group").title,
+        }
+        let shown = graphs.at(at + 1).expect("section")
+        if failure == "" {
+          match layers::draw(shown.graph, heading, section_flow(chart, at)) {
+            ok(drawing) => {
+              height =+ drawing.height + 1
+              // A region's heading is its group's.
+              divided.push(retarget(drawing, shown, group))
+            },
+            err(reason) => {
+              failure = match group < 0 {
+                true => reason,
+                false => "in {words.group} `{chart.groups.at(group).expect("group").id}`, {reason}",
+              }
+            },
           }
-        },
+        }
+      }
+      if failure == "" {
+        parts.push(canvas::divide(divided.*).*)
       }
       // Stop as soon as the sections can't fit.
       if failure == "" and height > max_height + 1 {
@@ -1173,9 +1207,14 @@ private fn node_end(chart: Flowchart, node: Int, outer: Int) End {
   let alias = chart.alias.at(node).or(-1)
   let group = chart.member.at(node).or(-1)
   let found = chart.nodes.at(node).expect("node")
+  // A bar or a choice's diamond has no text to name it by elsewhere.
+  let named = match found.shape == layers::Shape::bar or found.text == layers::choice_glyph {
+    true => found.id,
+    false => found.text,
+  }
   let outside = layers::Node{
     id: found.id,
-    text: place_name(chart, group, found.text),
+    text: place_name(chart, group, named),
     shape: layers::Shape::elsewhere,
   }
   match {
