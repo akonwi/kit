@@ -1,4 +1,4 @@
-drawn 15 31
+drawn 15 37
 ┌───┐     ┌───┐
 │ A │     │ B │
 └─┬─┘     └─┬─┘
@@ -6,8 +6,11 @@ drawn 15 31
   │ 1. one  │
   ├────────►│
   │         │
+  │         │
   │ 2. two  │
   │◄┈┈┈┈┈┈┈┈┤
+  │         │
+  │         │
   │         │
   │  three  │
   ├────────×│
@@ -30,6 +33,9 @@ drawn 15 31
   │  nine   │
   │◄───────►│
   │         │
+┌─┴─┐     ┌─┴─┐
+│ A │     │ B │
+└───┘     └───┘
 fffff     fffff
 f N f     f N f
 fffff     fffff
@@ -37,8 +43,11 @@ fffff     fffff
   f ll lll  f
   aaaaaaaaaaf
   f         f
+  f         f
   f ll lll  f
   faaaaaaaaaa
+  f         f
+  f         f
   f         f
   f  lllll  f
   aaaaaaaaaaf
@@ -61,3 +70,82 @@ fffff     fffff
   f  llll   f
   faaaaaaaaaf
   f         f
+fffff     fffff
+f N f     f N f
+fffff     fffff
+tints
+
+
+
+
+
+
+
+nnnnnnnnnnnnnnn
+nnnnnnnnnnnnnnn
+nnnnnnnnnnnnnnn
+nnnnnnnnnnnnnnn
+nnnnnnnnnnnnnnn
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+depths
+
+
+
+
+
+
+
+000000000000000
+000000000000000
+000000000000000
+000000000000000
+000000000000000
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

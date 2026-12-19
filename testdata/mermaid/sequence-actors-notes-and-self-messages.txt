@@ -1,4 +1,4 @@
-drawn 18 16
+drawn 18 19
     ╭──────╮
     │ User │
     ╰───┬──╯
@@ -15,6 +15,9 @@ drawn 18 16
     │ idea │
     └──────┘
         │
+    ╭───┴──╮
+    │ User │
+    ╰──────╯
     ffffffff
     f NNNN f
     ffffffff
@@ -31,3 +34,6 @@ ooooooo f
     o oooo o
     oooooooo
         f
+    ffffffff
+    f NNNN f
+    ffffffff

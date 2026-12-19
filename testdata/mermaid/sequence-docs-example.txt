@@ -1,4 +1,4 @@
-drawn 18 10
+drawn 18 13
 ╭──────╮   ┌─────┐
 │ User │   │ Kit │
 ╰───┬──╯   └──┬──┘
@@ -9,6 +9,9 @@ drawn 18 10
     │ answer  │
     │◄┈┈┈┈┈┈┈┈┤
     │         │
+╭───┴──╮   ┌──┴──┐
+│ User │   │ Kit │
+╰──────╯   └─────┘
 ffffffff   fffffff
 f NNNN f   f NNN f
 ffffffff   fffffff
@@ -19,3 +22,6 @@ ffffffff   fffffff
     f llllll  f
     faaaaaaaaaa
     f         f
+ffffffff   fffffff
+f NNNN f   f NNN f
+ffffffff   fffffff

@@ -192,7 +192,7 @@ the lifelines in the source's order:
   the frame's top left and its condition, in brackets, beside the tag.
   `else`, `and` and `option` divide it with a dashed line, their condition
   under it.
-- A `rect` block, which the terminal doesn't draw, is a band behind what it
+- A `rect` block is a band behind what it
   holds, tinted with the theme's accent hue nearest its color (Flexoki's
   eight, as angles of OKLCH hue) mixed into the card, or with the neutral
   color for a gray or a color that can't be read, so it reads in light and

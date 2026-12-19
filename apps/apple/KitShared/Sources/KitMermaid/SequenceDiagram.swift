@@ -107,6 +107,8 @@ public struct SequenceDiagram: Equatable, Sendable {
             var number: UInt32
             if value.hasPrefix("#") {
                 var hex = String(value.dropFirst())
+                // Every digit must be hex, the alpha's too, though only the color is kept.
+                guard hex.allSatisfy(\.isHexDigit) else { return nil }
                 if hex.count == 3 || hex.count == 4 { hex = String(hex.prefix(3).flatMap { [$0, $0] }) }
                 guard hex.count == 6 || hex.count == 8, let found = UInt32(hex.prefix(6), radix: 16) else { return nil }
                 number = found

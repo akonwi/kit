@@ -19,8 +19,8 @@ sequenceDiagram
 ```
 ````
 
-In the terminal a diagram keeps its shape: it never wraps, and one wider than
-the pane scrolls sideways. The apps wrap long text, and on an iPhone a wide
+In the terminal a diagram keeps its shape: one wider than the pane scrolls
+sideways rather than being laid out again to fit. On an iPhone a wide
 diagram is laid out to fit the column where it can. Its colors follow the
 active theme. In the macOS app, a diagram's
 **Copy** button copies its source.
@@ -62,8 +62,8 @@ A diagram may start with YAML frontmatter, of which only `title` is used, and
 
 | Syntax | Drawn as |
 |---|---|
-| `participant A`, `participant A as Label` | A box with a lifeline |
-| `actor A`, `actor A as Label` | A box with rounded corners |
+| `participant A`, `participant A as Label` | A box above its lifeline and again below it |
+| `actor A`, `actor A as Label` | The same with rounded corners |
 | `A->>B: text` | A solid arrow |
 | `A-->>B: text` | A dashed arrow |
 | `A->B`, `A-->B` | A solid or dashed line without a head |
@@ -77,16 +77,21 @@ A diagram may start with YAML frontmatter, of which only `title` is used, and
 | `alt` … `else` … `end` | A frame divided by dashed lines |
 | `par` … `and` … `end` | A frame divided by dashed lines |
 | `critical` … `option` … `end` | A frame divided by dashed lines |
+| `rect rgb(…)` … `end` | A tint behind what it holds |
 | `autonumber`, `autonumber 10 5`, `autonumber off` | Message text numbered from a start by a step, 1 and 1 by default |
 | `title Text` | A bold title above the diagram |
 
 Participants appear in the order they are declared or first used. Their names
 can't contain `:`, `,`, `;`, `<`, `>`, or arrow pieces such as `->` and `-x`.
-Keywords match in any case. Message and note text is one line; `<br>` becomes
-a space, and text over 64 columns is cut short with an ellipsis.
+Keywords match in any case. `<br/>` breaks a name, a message, a note, or a
+condition onto another line, and text wraps at 64 columns. A `rect` block's
+color can be `rgb(…)`, `rgba(…)`, a hex color, or a CSS color name; the
+terminal tints it with its own nearest hue, red, yellow, green, cyan, blue,
+or magenta, and a gray or a color it can't read with a neutral tint. A block
+inside another is tinted a shade deeper.
 
-`activate`, `deactivate`, the `+` and `-` activation shorthands, and `rect`
-highlights are accepted but not drawn. `box`, `create`, `destroy`, links,
+`activate`, `deactivate`, and the `+` and `-` activation shorthands are
+accepted but not drawn. `box`, `create`, `destroy`, links,
 participant metadata, and every other statement show the source instead.
 
 ### Limits

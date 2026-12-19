@@ -773,7 +773,7 @@ test fn inline_markdown_reparses_changed_source_in_the_retained_component() Void
 }
 
 test fn closed_mermaid_fence_draws_its_diagram() Void!Str {
-  let terminal = mount("Flow:\n\n```mermaid\nsequenceDiagram\n  A->>B: hi\n```", 30, 12)
+  let terminal = mount("Flow:\n\n```mermaid\nsequenceDiagram\n  A->>B: hi\n```", 30, 16)
   defer terminal.destroy()
   expect_prefix_rows(
     terminal,
@@ -787,6 +787,9 @@ test fn closed_mermaid_fence_draws_its_diagram() Void!Str {
       "  │  hi   │",
       "  ├──────►│",
       "  │       │",
+      "┌─┴─┐   ┌─┴─┐",
+      "│ A │   │ B │",
+      "└───┘   └───┘",
       "",
     ],
   )
@@ -816,6 +819,9 @@ test fn streaming_mermaid_fence_shows_source_until_it_closes() Void!Str {
       "  │  hi   │",
       "  ├──────►│",
       "  │       │",
+      "┌─┴─┐   ┌─┴─┐",
+      "│ A │   │ B │",
+      "└───┘   └───┘",
       "",
     ],
   )

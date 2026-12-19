@@ -1,0 +1,21 @@
+0 0 12 3 box participant 0 participant U "User (browser)"
+0 47 12 50 box participant 0 participant U "User (browser)"
+6 4 6 46 line participant 0 participant U "User (browser)"
+6 43 69 45 box message 7 message 5 of 5: K->>U: this answer is long enough that it wraps onto a second line rat…
+6 6 69 8 box message 0 message 1 of 5: U->>K: ask for the plan with details
+65 21 65 30 line block 3 block 1 of 1: loop every minute until ready
+65 21 87 21 line block 3 block 1 of 1: loop every minute until ready
+65 30 87 30 line block 3 block 1 of 1: loop every minute until ready
+66 0 72 3 box participant 1 participant K "Kit"
+66 21 85 21 box block 3 block 1 of 1: loop every minute until ready
+66 47 72 50 box participant 1 participant K "Kit"
+67 33 85 36 box note 6 note 1 of 1: Note over K,S: first line second line
+69 11 83 12 box message 1 message 2 of 5: K->>S: poll
+69 14 83 15 box message 2 message 3 of 5: S-->>K: status
+69 24 80 26 box message 4 message 4 of 5: K->>K: tidy up
+69 4 69 46 line participant 1 participant K "Kit"
+73 22 84 22 box block 3 block 1 of 1: loop every minute until ready
+78 0 87 3 box participant 2 participant S "Server"
+78 47 87 50 box participant 2 participant S "Server"
+83 4 83 46 line participant 2 participant S "Server"
+87 21 87 30 line block 3 block 1 of 1: loop every minute until ready

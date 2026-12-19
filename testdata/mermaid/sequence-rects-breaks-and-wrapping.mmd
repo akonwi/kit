@@ -1,0 +1,22 @@
+sequenceDiagram
+  participant U as User<br/>(browser)
+  participant K as Kit
+  participant S as Server
+  rect rgb(191, 223, 255)
+    U->>K: ask for the plan<br/>with details
+    rect rgba(255, 200, 120, 0.4)
+      K->>S: poll
+      S-->>K: status
+    end
+  end
+  loop every minute<br/>until ready
+    rect lightgreen
+      K->>K: tidy up
+    end
+  end
+  rect gray
+    Note over K,S: first line<br/>second line
+  end
+  rect #f00
+  end
+  K->>U: this answer is long enough that it wraps onto a second line rather than being cut short

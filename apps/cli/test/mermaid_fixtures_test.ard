@@ -35,7 +35,9 @@ private fn role_letter(role: canvas::Role) Str {
 
 // A drawing as fixture text: its size, its rows with trailing spaces removed,
 // then a row of role letters for each, where a blank cell is a space and the
-// trailing half of a wide character is `~`.
+// trailing half of a wide character is `~`. A drawing with tinted cells
+// adds `tints`, a row of hue letters for each row, then `depths`, a row of
+// how deep each tinted cell's region is nested.
 fn record(drawing: canvas::Canvas) Str {
   let lines = &mut ["drawn {drawing.width} {drawing.height}"]
   for row in drawing.lines() {
@@ -61,7 +63,50 @@ fn record(drawing: canvas::Canvas) Str {
     lines.push(strings::TrimRight(strings::Join(cells, ""), " "))
     y =+ 1
   }
+  if drawing.tinted() {
+    lines.push("tints")
+    record_tints(drawing, lines, fn(tint: canvas::Tint) Str {
+      hue_letter(tint.hue)
+    })
+    lines.push("depths")
+    record_tints(drawing, lines, fn(tint: canvas::Tint) Str {
+      "{tint.depth}"
+    })
+  }
   strings::Join(lines, "\n") + "\n"
+}
+
+// A row for each of the drawing's rows, a letter for each tinted cell's
+// hue or a space for each cell without a tint.
+private fn record_tints(drawing: canvas::Canvas, lines: &mut [Str], letter: fn(canvas::Tint) Str) {
+  mut y = 0
+  while y < drawing.height {
+    let cells = &mut List::new<Str>()
+    mut x = 0
+    while x < drawing.width {
+      cells.push(
+        match drawing.tint_at(x, y) {
+          tint => letter(tint),
+          _ => " ",
+        },
+      )
+      x =+ 1
+    }
+    lines.push(strings::TrimRight(strings::Join(cells, ""), " "))
+    y =+ 1
+  }
+}
+
+private fn hue_letter(hue: canvas::Hue) Str {
+  match hue {
+    canvas::Hue::neutral => "n",
+    canvas::Hue::red => "r",
+    canvas::Hue::yellow => "y",
+    canvas::Hue::green => "g",
+    canvas::Hue::cyan => "c",
+    canvas::Hue::blue => "b",
+    canvas::Hue::magenta => "m",
+  }
 }
 
 private fn target_name(target: canvas::Target) Str {

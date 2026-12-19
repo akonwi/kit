@@ -1,4 +1,4 @@
-drawn 9 11
+drawn 9 14
 ┌───┐
 │ A │
 └─┬─┘
@@ -10,6 +10,9 @@ drawn 9 11
 │ │     │
 └─┼─────┘
   │
+┌─┴─┐
+│ A │
+└───┘
 fffff
 f N f
 fffff
@@ -21,3 +24,6 @@ f faaa  f
 f f     f
 fffffffff
   f
+fffff
+f N f
+fffff
