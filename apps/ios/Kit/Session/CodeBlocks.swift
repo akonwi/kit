@@ -20,10 +20,13 @@ struct CodeLine: Equatable {
 /// Fenced code or a tool's file content, colored by `syntax` once
 /// highlighting finishes. A diff fills its added and removed lines.
 struct CodeBlock: View {
-    /// The fence's language, shown above the code. Empty shows none.
+    /// The code's language, which colors it unless `syntax` says otherwise
+    /// and fills a diff's lines.
     let language: String
     let source: String
-    /// The language to color the code as, when it differs from the label.
+    /// Whether `language` shows above the code. Empty shows none either way.
+    var labeled = true
+    /// The language to color the code as, when it differs from `language`.
     var syntax: String?
     /// The color of text that has no syntax color.
     var tone: Color = Theme.text
@@ -43,7 +46,7 @@ struct CodeBlock: View {
     }
 
     var body: some View {
-        CodeCard(label: language, lines: lines, copy: source, tone: tone)
+        CodeCard(label: labeled ? language : "", lines: lines, copy: source, tone: tone)
             .task(id: request) {
                 let current = request
                 guard let spans = await CodeColoring.spans(for: current) else { return }
@@ -74,7 +77,8 @@ struct EditDiffBlock: View {
 }
 
 /// A fenced block's card: raised, its label in mono above what it holds.
-/// A long press copies `copy`. `accessory` sits at the label's end.
+/// A long press copies `copy`. `accessory` sits at the label's end, and
+/// keeps the row when there's no label.
 struct FenceCard<Content: View, Accessory: View>: View {
     let label: String
     let copy: String
@@ -84,12 +88,14 @@ struct FenceCard<Content: View, Accessory: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !label.isEmpty {
+            if !label.isEmpty || Accessory.self != EmptyView.self {
                 HStack(spacing: 8) {
-                    Text(label)
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
+                    if !label.isEmpty {
+                        Text(label)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
+                    }
                     Spacer(minLength: 0)
                     accessory()
                 }

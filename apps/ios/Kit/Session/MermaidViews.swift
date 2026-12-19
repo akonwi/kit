@@ -76,7 +76,7 @@ struct MermaidBlock: View {
     /// The card a diagram is drawn in while it's laid out. It is as wide as
     /// any card, so the width a diagram fits is known when it's laid out.
     private var pendingCard: some View {
-        FenceCard(label: "mermaid", copy: diagram.source) {
+        FenceCard(label: "", copy: diagram.source) {
             EmptyView()
         } content: {
             ProgressView()
@@ -91,7 +91,7 @@ struct MermaidBlock: View {
 
     private func card<Picture: View>(_ content: MermaidContent, @ViewBuilder _ picture: () -> Picture) -> some View {
         let drawn = picture()
-        return FenceCard(label: "mermaid", copy: diagram.source) {
+        return FenceCard(label: "", copy: diagram.source) {
             Button { opened = true } label: {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 13, weight: .medium))
@@ -119,7 +119,7 @@ struct MermaidBlock: View {
 
     private func notDrawnSource(_ notDrawn: KitMermaid.NotDrawn) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            CodeBlock(language: "mermaid", source: diagram.source)
+            CodeBlock(language: "mermaid", source: diagram.source, labeled: false)
             Text("Diagram not drawn: \(notDrawn.reason)")
                 .font(.system(size: 13)).italic().foregroundStyle(Theme.muted)
         }

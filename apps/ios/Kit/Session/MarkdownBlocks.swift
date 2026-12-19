@@ -49,7 +49,7 @@ struct MarkdownBlockView: View {
                 .padding(.top, document && level > 1 ? 6 : 4)
                 .accessibilityAddTraits(.isHeader)
         case .code(let language, let source):
-            CodeBlock(language: language, source: source)
+            CodeBlock(language: language, source: source, labeled: false)
         case .mermaid(let diagram):
             MermaidBlock(diagram: diagram)
         case .figure(let figure):
