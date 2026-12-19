@@ -31,6 +31,28 @@ let max_height = 800
 // Node text wider than this is cut short with an ellipsis.
 let max_text = 40
 
+// How a diagram is drawn in sections: what it calls its groups and itself
+// in the reasons it isn't drawn, and whether an edge naming a group is
+// drawn again in that group's own section.
+struct Grouping {
+  // One group, as in "in subgraph `id`".
+  group: Str,
+  // Why the sections together are too much to draw.
+  too_much: Str,
+  // The diagram, as in "the flowchart is taller than …".
+  whole: Str,
+  // Whether an edge naming a group reaches an `all of …` box in the group's
+  // own section, as well as the group's box in its parent's.
+  all_of: Bool,
+}
+
+let flowchart_grouping = Grouping{
+  group: "subgraph",
+  too_much: "the subgraphs repeat too many nodes and edges to draw",
+  whole: "flowchart",
+  all_of: true,
+}
+
 // A subgraph: the subgraph it sits in, or -1 at the top level, and the
 // direction it flows in when it names one.
 struct Group {
@@ -881,13 +903,14 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
         ),
       )
     },
-    false => sections(chart, clean(title)),
+    false => sections(chart, clean(title), flowchart_grouping),
   }
 }
 
-// Draws the flowchart with each subgraph as one box, then each subgraph on
-// its own beneath it, in the order they are declared.
-private fn sections(chart: Flowchart, title: Str) canvas::Canvas!Str {
+// Draws the chart with each subgraph as one box, then each subgraph on its
+// own beneath it, in the order they are declared. State diagrams draw their
+// composite states this way too.
+fn sections(chart: Flowchart, title: Str, words: Grouping) canvas::Canvas!Str {
   // An edge can appear in each section along its way, so the sections are
   // bounded together. Layout grows faster than a graph's size, so each
   // section counts as the square of its nodes and edges, and together they
@@ -896,7 +919,7 @@ private fn sections(chart: Flowchart, title: Str) canvas::Canvas!Str {
   mut work = 0
   mut group = -1
   while group < chart.groups.size() {
-    let found = section(chart, group)
+    let found = section(chart, group, words.all_of)
     let size = found.graph.nodes.size() + found.graph.edges.size()
     work =+ size * size
     graphs.push(found)
@@ -905,7 +928,7 @@ private fn sections(chart: Flowchart, title: Str) canvas::Canvas!Str {
   let parts = &mut List::new<canvas::Canvas>()
   mut height = 0
   mut failure = match work > (max_nodes + max_edges) * (max_nodes + max_edges) {
-    true => "the subgraphs repeat too many nodes and edges to draw",
+    true => words.too_much,
     false => "",
   }
   group = -1
@@ -924,13 +947,13 @@ private fn sections(chart: Flowchart, title: Str) canvas::Canvas!Str {
         err(reason) => {
           failure = match group < 0 {
             true => reason,
-            false => "in subgraph `{chart.groups.at(group).expect("group").id}`, {reason}",
+            false => "in {words.group} `{chart.groups.at(group).expect("group").id}`, {reason}",
           }
         },
       }
       // Stop as soon as the sections can't fit.
       if failure == "" and height > max_height + 1 {
-        failure = "the flowchart is taller than {max_height} rows"
+        failure = "the {words.whole} is taller than {max_height} rows"
       }
     }
     group =+ 1
@@ -1165,8 +1188,9 @@ private fn node_end(chart: Flowchart, node: Int, outer: Int) End {
 // The graph drawn for subgraph outer, or the whole flowchart for -1: its own
 // nodes, a box for each subgraph inside it, and a box for each node outside
 // it that its edges reach. Edges within one inner subgraph are left to that
-// subgraph's drawing, and repeated edges are drawn once.
-private fn section(chart: Flowchart, outer: Int) Section {
+// subgraph's drawing, and repeated edges are drawn once. Edges naming outer
+// itself are drawn only with all_of.
+private fn section(chart: Flowchart, outer: Int, all_of: Bool) Section {
   let nodes = &mut List::new<layers::Node>()
   let kinds = &mut List::new<canvas::Target>()
   let sources = &mut List::new<Int>()
@@ -1207,7 +1231,8 @@ private fn section(chart: Flowchart, outer: Int) Section {
     let to = node_end(chart, edge.to, outer)
     let outside = strings::HasPrefix(from.key, "x") and strings::HasPrefix(to.key, "x")
     let inner = from.key == to.key and strings::HasPrefix(from.key, "g")
-    if not outside or inner {
+    let whole = from.key == "s" or to.key == "s"
+    if (not outside or inner) and (all_of or (not whole)) {
       let mapped = layers::Edge{
         from: add(from),
         to: add(to),

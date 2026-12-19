@@ -41,6 +41,25 @@ enum Flowchart {
         var labels: [String]
     }
 
+    /// How a diagram is drawn in sections: what it calls its groups and
+    /// itself in the reasons it isn't drawn, and whether an edge naming a
+    /// group is drawn again in that group's own section.
+    struct Grouping {
+        /// One group, as in "in subgraph `id`".
+        var group: String
+        /// Why the sections together are too much to draw.
+        var tooMuch: String
+        /// The diagram, as in "the flowchart is taller than …".
+        var whole: String
+        /// Whether an edge naming a group reaches an `all of …` box in the
+        /// group's own section, as well as the group's box in its parent's.
+        var allOf: Bool
+
+        static let flowchart = Grouping(group: "subgraph",
+                                        tooMuch: "the subgraphs repeat too many nodes and edges to draw",
+                                        whole: "flowchart", allOf: true)
+    }
+
     static func clean(_ value: String) -> String { cut(value, to: maxText) }
 
     /// Link text as one line, without the quotes it may be written in.
@@ -522,12 +541,13 @@ enum Flowchart {
                                              sources: Array(chart.nodes.indices), edges: Array(chart.edges.indices)),
                             group: -1)
         }
-        return try sections(chart, title: clean(title))
+        return try sections(chart, title: clean(title), grouping: .flowchart)
     }
 
-    /// Draws the flowchart with each subgraph as one box, then each subgraph
-    /// on its own beneath it, in the order they are declared.
-    private static func sections(_ chart: Chart, title: String) throws -> Canvas {
+    /// Draws the chart with each subgraph as one box, then each subgraph on
+    /// its own beneath it, in the order they are declared. State diagrams
+    /// draw their composite states this way too.
+    static func sections(_ chart: Chart, title: String, grouping: Grouping) throws -> Canvas {
         // An edge can appear in each section along its way, so the sections
         // are bounded together: each counts as the square of its nodes and
         // edges, and together they may cost what the largest flowchart
@@ -535,13 +555,13 @@ enum Flowchart {
         var graphs: [Section] = []
         var work = 0
         for group in -1..<chart.groups.count {
-            let found = section(chart, group)
+            let found = section(chart, group, allOf: grouping.allOf)
             let size = found.graph.nodes.count + found.graph.edges.count
             work += size * size
             graphs.append(found)
         }
         if work > (maxNodes + maxEdges) * (maxNodes + maxEdges) {
-            throw NotDrawn("the subgraphs repeat too many nodes and edges to draw")
+            throw NotDrawn(grouping.tooMuch)
         }
         var parts: [Canvas] = []
         var height = 0
@@ -553,10 +573,11 @@ enum Flowchart {
                 height += drawing.height + 1
                 parts.append(retarget(drawing, found, group: group))
             } catch let notDrawn as NotDrawn {
-                throw group < 0 ? notDrawn : NotDrawn("in subgraph `\(chart.groups[group].id)`, \(notDrawn.reason)")
+                throw group < 0 ? notDrawn
+                    : NotDrawn("in \(grouping.group) `\(chart.groups[group].id)`, \(notDrawn.reason)")
             }
             // Stop as soon as the sections can't fit.
-            if height > maxHeight + 1 { throw NotDrawn("the flowchart is taller than \(maxHeight) rows") }
+            if height > maxHeight + 1 { throw NotDrawn("the \(grouping.whole) is taller than \(maxHeight) rows") }
         }
         return Canvas.stack(parts)
     }
@@ -678,7 +699,8 @@ enum Flowchart {
     /// own nodes, a box for each subgraph inside it, and a box for each node
     /// outside it that its edges reach. Edges within one inner subgraph are
     /// left to that subgraph's drawing, and repeated edges are drawn once.
-    private static func section(_ chart: Chart, _ outer: Int) -> Section {
+    /// Edges naming outer itself are drawn only with allOf.
+    private static func section(_ chart: Chart, _ outer: Int, allOf: Bool) -> Section {
         var nodes: [Layers.Node] = []
         var kinds: [Target] = []
         var sources: [Int] = []
@@ -708,7 +730,8 @@ enum Flowchart {
             let to = nodeEnd(chart, edge.to, outer)
             let outside = Go.hasPrefix(from.key, "x") && Go.hasPrefix(to.key, "x")
             let inner = from.key == to.key && Go.hasPrefix(from.key, "g")
-            if !(outside || inner) {
+            let whole = from.key == "s" || to.key == "s"
+            if !(outside || inner) && (allOf || !whole) {
                 let mapped = Layers.Edge(from: add(from), to: add(to), stroke: edge.stroke, head: edge.head,
                                          label: edge.label)
                 if !hasEdge(edges, mapped) {

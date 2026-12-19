@@ -1,1 +1,75 @@
-not drawn: composite states aren't drawn yet
+drawn 49 37
+        ╭───╮
+        │ ● │
+        ╰─┬─╯
+          │ ┌────────┐
+          ▼ ▼        │
+      ╭──────╮       │
+      │ Idle │       │
+      ╰───┬──╯       │
+          │          │ stop
+        start        │
+          ▼          │
+┌┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┐ │
+┊ ▸ Doing the work ┊ │
+└┈┈┈┈┈┈┈┈┈┬┈┈┈┈┈┈┈┈┘ │
+          ├──────────┘
+          ▼
+        ╭───╮
+        │ ◉ │
+        ╰───╯
+
+Doing the work
+
+                                     ╭────────╮
+                       ┌── pause ───►│ Paused ├─┐
+╭───╮    ┌┈┈┈┈┈┈┈┈┈┈┈┐ │             ╰────────╯ │
+│ ● ├─┬─►┊ ▸ Running ├─┤                        │
+╰───╯ │  └┈┈┈┈┈┈┈┈┈┈┈┘ │             ╭───╮      │
+      │                └─ finished ─►│ ◉ │      │
+      │                              ╰───╯      │
+      │                                         │
+      └──────────────── resume ─────────────────┘
+
+Running
+
+╭───╮    ╭──────────╮    ╭─────────╮    ╭───╮
+│ ● ├───►│ Fetching ├───►│ Parsing ├───►│ ◉ │
+╰───╯    ╰──────────╯    ╰─────────╯    ╰───╯
+        fffff
+        f l f
+        ffaff
+          a aaaaaaaaaa
+          a a        a
+      ffffffff       a
+      f llll f       a
+      ffffafff       a
+          a          a llll
+        lllll        a
+          a          a
+ffffffffffffffffffff a
+f l lllll lll llll f a
+ffffffffffafffffffff a
+          aaaaaaaaaaaa
+          a
+        fffff
+        f l f
+        fffff
+
+TTTTT TTT TTTT
+
+                                     ffffffffff
+                       aaa lllll aaaaf llllll aaa
+fffff    fffffffffffff a             ffffffffff a
+f l aaaaaf l lllllll aaa                        a
+fffff a  fffffffffffff a             fffff      a
+      a                aa llllllll aaf l f      a
+      a                              fffff      a
+      a                                         a
+      aaaaaaaaaaaaaaaaa llllll aaaaaaaaaaaaaaaaaa
+
+TTTTTTT
+
+fffff    ffffffffffff    fffffffffff    fffff
+f l aaaaaf llllllll aaaaaf lllllll aaaaaf l f
+fffff    ffffffffffff    fffffffffff    fffff
