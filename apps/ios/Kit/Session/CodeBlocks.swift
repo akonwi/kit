@@ -77,7 +77,8 @@ struct EditDiffBlock: View {
 }
 
 /// A fenced block's card: raised, its label in mono above what it holds.
-/// A long press copies `copy`. `accessory` sits at the label's end.
+/// A long press copies `copy`. `accessory` sits at the label's end, and
+/// keeps the row when there's no label.
 struct FenceCard<Content: View, Accessory: View>: View {
     let label: String
     let copy: String
@@ -87,12 +88,14 @@ struct FenceCard<Content: View, Accessory: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !label.isEmpty {
+            if !label.isEmpty || Accessory.self != EmptyView.self {
                 HStack(spacing: 8) {
-                    Text(label)
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
+                    if !label.isEmpty {
+                        Text(label)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
+                    }
                     Spacer(minLength: 0)
                     accessory()
                 }

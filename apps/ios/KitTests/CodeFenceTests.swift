@@ -4,26 +4,29 @@ import UIKit
 @testable import Kit
 
 /// A Markdown fence shows only its code: its language colors it and fills a
-/// diff, but no caption sits above it. The source of a diagram or figure
-/// whose fence is still open keeps the name its drawn card shows.
+/// diff, but no caption sits above it, as with Mermaid and figure sources.
 @MainActor struct CodeFenceTests {
-    @Test func onlyAnOpenDiagramOrFigureNamesItsCode() {
-        let labeled = ["", "text", "swift", "diff", "html", "yaml", "mermaid", "Mermaid", "stat", "bars"]
-            .filter(MarkdownBlockView.labelsCode)
-        #expect(labeled == ["mermaid", "Mermaid", "stat", "bars"])
-    }
-
     /// A fence is the card of its code alone: as tall as a tool's
-    /// unlabeled output card, and shorter than a card with a caption. An
-    /// open Mermaid fence is as tall as a labeled card.
+    /// unlabeled output card, and shorter than a card with a caption. A
+    /// Mermaid fence still streaming, shown as its source, is no taller.
     @Test func aFenceIsAsTallAsItsCode() {
         let code = "let a = 1\nlet b = 2\n"
         let fence = height(MarkdownBlocks(source: "```swift\n\(code)```"))
         let unlabeled = height(CodeBlock(language: "", source: code))
-        let labeled = height(CodeBlock(language: "swift", source: code))
         #expect(fence == unlabeled)
-        #expect(fence < labeled)
-        #expect(height(MarkdownBlocks(source: "```mermaid\n\(code)")) == labeled)
+        #expect(fence < height(CodeBlock(language: "swift", source: code)))
+        #expect(height(MarkdownBlocks(source: "```mermaid\n\(code)")) == unlabeled)
+    }
+
+    /// A card's header row is there only for a label or a control, such as
+    /// a diagram's open button: 6 pt around a 10 pt body, and a 32 pt row
+    /// for a 24 pt control, with or without a label beside it.
+    @Test func aCardKeepsItsHeaderRowOnlyForALabelOrAControl() {
+        let body = { Color.clear.frame(height: 10) }
+        let control = { Color.clear.frame(width: 32, height: 24) }
+        #expect(height(FenceCard(label: "", copy: "", content: body)) == 22)
+        #expect(height(FenceCard(label: "", copy: "", accessory: control, content: body)) == 54)
+        #expect(height(FenceCard(label: "Routes", copy: "", accessory: control, content: body)) == 54)
     }
 
     /// A diff fence fills its lines from the card's top padding down, where

@@ -1,6 +1,4 @@
 import KitClient
-import KitFigures
-import KitMermaid
 import KitPresentation
 import KitTranscript
 import SwiftUI
@@ -51,7 +49,7 @@ struct MarkdownBlockView: View {
                 .padding(.top, document && level > 1 ? 6 : 4)
                 .accessibilityAddTraits(.isHeader)
         case .code(let language, let source):
-            CodeBlock(language: language, source: source, labeled: Self.labelsCode(language))
+            CodeBlock(language: language, source: source, labeled: false)
         case .mermaid(let diagram):
             MermaidBlock(diagram: diagram)
         case .figure(let figure):
@@ -87,13 +85,6 @@ struct MarkdownBlockView: View {
 }
 
 extension MarkdownBlockView {
-    /// Whether a code block shows its language above the code: only the
-    /// source of a diagram or figure whose fence is still open, which keeps
-    /// the name its drawn card shows. Other fences show only their code.
-    static func labelsCode(_ language: String) -> Bool {
-        Mermaid.isMermaid(language) || KitFigures.Figure.isFigure(language)
-    }
-
     /// A heading's size, line height, and weight: a message's headings stay
     /// close to its text, on the font's own lines; a document's step down
     /// from a title.
