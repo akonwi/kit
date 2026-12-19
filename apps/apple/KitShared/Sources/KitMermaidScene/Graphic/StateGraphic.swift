@@ -3,8 +3,8 @@ import Foundation
 import KitMermaid
 
 /// A state diagram laid out as a graphic (ADR 0092): states as rounded
-/// boxes, a dot for the start and a ring for the end, drawn by
-/// `LayeredGraphic`.
+/// boxes, a dot for the start and a ring for the end, and composite states
+/// as frames around what they hold, drawn by `LayeredGraphic`.
 enum StateGraphic {
     /// The radius of a state's corners.
     static let cornerRadius: CGFloat = 10
@@ -16,27 +16,63 @@ enum StateGraphic {
                                 compact: compact, budget: budget)
     }
 
-    /// The diagram as a graph: its states and transitions in order, so each
-    /// part's index is the parser's.
+    /// The diagram as a graph: its states and transitions, each named by
+    /// its part, so each part's index is the parser's. A composite state is
+    /// a group, after the ones holding it, and transitions naming it end on
+    /// its frame.
     static func graph(_ diagram: StateDiagram) -> LayeredGraphic.Graph {
-        let nodes = diagram.states.enumerated().map { index, state in
+        let states = diagram.states
+        // Composite states outermost first, so each group comes after the
+        // one it's in.
+        func depth(_ index: Int) -> Int {
+            var depth = 0
+            var at = states[index].parent
+            while let parent = at {
+                depth += 1
+                at = states[parent].parent
+            }
+            return depth
+        }
+        let composites = states.indices.filter { states[$0].composite }
+            .sorted { (depth($0), $0) < (depth($1), $1) }
+        var group: [Int: Int] = [:]
+        for (at, index) in composites.enumerated() { group[index] = at }
+        let drawn = states.indices.filter { !states[$0].composite }
+        // Where each state is in the graph: a node, or a group past the
+        // nodes.
+        var vertex = [Int](repeating: 0, count: states.count)
+        for (at, index) in drawn.enumerated() { vertex[index] = at }
+        for (index, at) in group { vertex[index] = drawn.count + at }
+
+        let nodes = drawn.map { index in
+            let state = states[index]
             let shape: MermaidGraphic.NodeShape = switch state.kind {
             case .start: .dot
             case .end: .ring
             case .state: .box(radius: cornerRadius)
             }
-            return LayeredGraphic.Node(shape: shape, lines: state.lines, part: Part(.state, index))
+            return LayeredGraphic.Node(shape: shape, lines: state.lines, part: Part(.state, index),
+                                       group: state.parent.flatMap { group[$0] })
+        }
+        let groups = composites.map { index in
+            let state = states[index]
+            return LayeredGraphic.Group(lines: state.lines, part: Part(.state, index),
+                                        parent: state.parent.flatMap { group[$0] },
+                                        direction: state.direction.map { LayeredGraphic.Direction($0) })
         }
         let edges = diagram.transitions.enumerated().map { index, transition in
-            LayeredGraphic.Edge(from: transition.from, to: transition.to, lines: transition.lines,
+            LayeredGraphic.Edge(from: vertex[transition.from], to: vertex[transition.to], lines: transition.lines,
                                 part: Part(.transition, index))
         }
-        let states = diagram.states.filter { $0.kind == .state }.count
+        let named = states.filter { $0.kind == .state }.count
         var summary = "State diagram"
         if !diagram.title.isEmpty { summary += ", \(diagram.title)" }
-        summary += ", \(states) \(states == 1 ? "state" : "states"), "
-            + "\(diagram.transitions.count) \(diagram.transitions.count == 1 ? "transition" : "transitions")"
-        return LayeredGraphic.Graph(nodes: nodes, edges: edges, title: diagram.title, summary: summary)
+        summary += ", \(named) \(named == 1 ? "state" : "states")"
+        if !groups.isEmpty { summary += ", \(groups.count) of them composite" }
+        summary += ", \(diagram.transitions.count) \(diagram.transitions.count == 1 ? "transition" : "transitions")"
+        return LayeredGraphic.Graph(nodes: nodes, edges: edges, groups: groups, title: diagram.title,
+                                    summary: summary,
+                                    inward: "a transition joins a composite state to a state it holds")
     }
 }
 

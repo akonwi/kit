@@ -1,0 +1,17 @@
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Active : start
+    state "Doing the work" as Active {
+        direction LR
+        [*] --> Running
+        Running --> Paused : pause
+        Paused --> Running : resume
+        state Running {
+            [*] --> Fetching
+            Fetching --> Parsing
+            Parsing --> [*]
+        }
+        Running --> [*] : finished
+    }
+    Active --> Idle : stop
+    Active --> [*]

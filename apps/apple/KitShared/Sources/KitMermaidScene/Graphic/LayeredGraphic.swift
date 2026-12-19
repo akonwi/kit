@@ -62,6 +62,9 @@ enum LayeredGraphic {
         var title: String
         /// What the diagram is, for VoiceOver.
         var summary: String
+        /// Why a diagram with an edge between a group and something it
+        /// holds isn't drawn, in the diagram's own words.
+        var inward = "an edge joins a group to what it holds"
     }
 
     /// The widest a node's or an edge's text runs before it wraps, and in a
@@ -242,7 +245,7 @@ enum LayeredGraphic {
             let from = path(edge.from), to = path(edge.to)
             if edge.from >= nodeCount && to.contains(edge.from - nodeCount)
                 || edge.to >= nodeCount && from.contains(edge.to - nodeCount) {
-                throw NotDrawn(reason: "an edge joins a group to what it holds")
+                throw NotDrawn(reason: graph.inward)
             }
             var common = 0
             while common < min(from.count, to.count) && from[common] == to[common] { common += 1 }
@@ -480,9 +483,10 @@ enum LayeredGraphic {
                 }
                 var result: [MermaidGraphic.Curve] = []
                 for (from, to) in zip(kept, kept.dropFirst()) {
-                    let half = (to.y - from.y) / 2
-                    result.append(MermaidGraphic.Curve(control1: map(CGPoint(x: from.x, y: from.y + half)),
-                                                       control2: map(CGPoint(x: to.x, y: to.y - half)), end: map(to)))
+                    let along: CGFloat = to.y - from.y
+                    let reach: CGFloat = along * LayeredLayout.ease(across: to.x - from.x, along: along)
+                    result.append(MermaidGraphic.Curve(control1: map(CGPoint(x: from.x, y: from.y + reach)),
+                                                       control2: map(CGPoint(x: to.x, y: to.y - reach)), end: map(to)))
                 }
                 return (map(kept.first ?? .zero), result)
             }

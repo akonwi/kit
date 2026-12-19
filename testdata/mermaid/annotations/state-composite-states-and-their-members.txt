@@ -1,0 +1,122 @@
+annotate state-composite-nested.mmd state 2 n0301
+What makes it stop?
+annotate state-composite-nested.mmd state 4 n0302
+Can fetching fail?
+annotate state-composite-nested.mmd state 9 n0303
+Where does this lead?
+annotate state-composite-nested.mmd transition 8 n0304
+Rename this.
+annotate state-issue-281.mmd state 0 n0305
+Split this table?
+annotate state-issue-281.mmd transition 9 n0306
+Who promotes it?
+===
+<diagram-annotation n="1">
+Comment: What makes it stop?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0301]
+Diagram: stateDiagram-v2
+Target: state Active "Doing the work"
+Holds: [*] (start of Active); Running; Paused; [*] (end of Active)
+Transitions in: Idle --> Active: start
+Transitions out: Active --> Idle: stop; Active --> [*]
+Neighbors: Idle; [*] (end)
+Source:
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Active : start
+    state "Doing the work" as Active {
+        direction LR
+        [*] --> Running
+        Running --> Paused : pause
+        Paused --> Running : resume
+        state Running {
+            [*] --> Fetching
+            Fetching --> Parsing
+            Parsing --> [*]
+        }
+        Running --> [*] : finished
+    }
+    Active --> Idle : stop
+    Active --> [*]
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0301]
+</diagram-annotation>
+
+<diagram-annotation n="2">
+Comment: Can fetching fail?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0302]
+Diagram: stateDiagram-v2
+Target: state Running
+In state: Active "Doing the work"
+Holds: [*] (start of Running); Fetching; Parsing; [*] (end of Running)
+Transitions in: [*] --> Running; Paused --> Running: resume
+Transitions out: Running --> Paused: pause; Running --> [*]: finished
+Neighbors: [*] (start of Active); Paused; [*] (end of Active)
+Source: as in annotation 1
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0302]
+</diagram-annotation>
+
+<diagram-annotation n="3">
+Comment: Where does this lead?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0303]
+Diagram: stateDiagram-v2
+Target: state [*] (end of Running)
+Transitions in: Parsing --> [*]
+Transitions out: none
+Neighbors: Parsing
+Source: as in annotation 1
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0303]
+</diagram-annotation>
+
+<diagram-annotation n="4">
+Comment: Rename this.
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0304]
+Diagram: stateDiagram-v2
+Target: transition Running --> [*]: finished
+From: Running
+To: [*] (end of Active)
+Source: as in annotation 1
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0304]
+</diagram-annotation>
+
+<diagram-annotation n="5">
+Comment: Split this table?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0305]
+Diagram: stateDiagram-v2
+Target: state D "Draft (drafts table)"
+Holds: Editing; Scheduled
+Transitions in: none
+Transitions out: none
+Neighbors: none
+Source:
+stateDiagram-v2
+    direction LR
+    state "Draft (drafts table)" as D {
+        Editing --> Scheduled: PUT scheduledFor<br/>(must pass send checks)
+        Scheduled --> Editing: unschedule / Cancel
+    }
+    state "Submission (submissions table)" as S {
+        held --> queued: 5s hold ends
+        queued --> sending
+        sending --> accepted
+        sending --> failed
+        sending --> uncertain
+    }
+    [*] --> Editing: POST /drafts
+    Editing --> held: POST /submissions + draftId<br/>(draft deleted, same transaction)
+    Scheduled --> queued: its time comes<br/>(promoted by the scheduler)
+    held --> Editing: Undo<br/>(draft made from the send)
+    accepted --> [*]: becomes a Sent message
+    Editing --> [*]: DELETE
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0305]
+</diagram-annotation>
+
+<diagram-annotation n="6">
+Comment: Who promotes it?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0306]
+Diagram: stateDiagram-v2
+Target: transition Scheduled --> queued: its time comes (promoted by the scheduler)
+From: Scheduled
+To: queued
+Source: as in annotation 5
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0306]
+</diagram-annotation>

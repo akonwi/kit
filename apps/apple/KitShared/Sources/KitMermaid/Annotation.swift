@@ -291,12 +291,14 @@ public enum DiagramAnnotationText {
     // MARK: State diagrams
 
     /// A state as the model reads it: its id with its text, or `[*]` with
-    /// which end of the diagram it is.
+    /// which end of the diagram, or of the composite state holding it, it
+    /// is.
     private static func stateName(_ diagram: StateDiagram, _ index: Int) -> String {
         let state = diagram.states[index]
+        let of = state.parent.map { " of \(diagram.states[$0].id)" } ?? ""
         switch state.kind {
-        case .start: return "[*] (start)"
-        case .end: return "[*] (end)"
+        case .start: return "[*] (start\(of))"
+        case .end: return "[*] (end\(of))"
         case .state: return named(state.id, state.text)
         }
     }
@@ -324,6 +326,14 @@ public enum DiagramAnnotationText {
         switch part.target {
         case .state:
             lines.append("Target: state \(stateName(diagram, index))")
+            // A `[*]`'s name already says which state it's in.
+            if let parent = diagram.states[index].parent, diagram.states[index].kind == .state {
+                lines.append("In state: \(stateName(diagram, parent))")
+            }
+            if diagram.states[index].composite {
+                let members = diagram.states.indices.filter { diagram.states[$0].parent == index }
+                lines.append("Holds: \(listed(members.map { stateName(diagram, $0) }))")
+            }
             let into = diagram.transitions.filter { $0.to == index }.map { transitionText(diagram, $0) }
             let out = diagram.transitions.filter { $0.from == index }.map { transitionText(diagram, $0) }
             var neighbors: [String] = []

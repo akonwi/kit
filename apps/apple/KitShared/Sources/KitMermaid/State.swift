@@ -7,10 +7,13 @@ import Foundation
 // the diagram out as a graphic (ADR 0092); `render` draws it in cells as
 // the terminal does.
 //
-// The subset is a flat diagram: states, `[*]` as the start and the end,
-// transitions with optional text (`<br/>` breaks it), `state "Text" as Id`,
-// `Id : text`, `direction`, and `%%` comments. Composite states, notes,
-// choice, fork and join states, concurrent regions and styling are refused.
+// The subset: states, `[*]` as the start and the end, transitions with
+// optional text (`<br/>` breaks it), `state "Text" as Id`, `Id : text`,
+// composite states (`state Id {` … `}`, nested, each with its own `[*]` and
+// `direction`), `direction`, and `%%` comments. A state is in the composite
+// state whose block first names it. Notes, choice, fork and join states,
+// concurrent regions and styling are refused. The terminal doesn't draw
+// composite states yet, so `render` refuses them.
 
 /// A state diagram: its states and the transitions between them.
 public struct StateDiagram: Equatable, Sendable {
@@ -29,9 +32,19 @@ public struct StateDiagram: Equatable, Sendable {
         /// The name the source uses for it, `[*]` for the start and end.
         public let id: String
         /// The text drawn in it, a line for each `<br/>`; empty for the start
-        /// and end.
+        /// and end. A composite state's is its title.
         public internal(set) var lines: [String]
         public let kind: Kind
+        /// The composite state it is in, which comes before it, if any. A
+        /// `[*]` is the start or end of the composite state it's in, or of
+        /// the diagram.
+        public let parent: Int?
+        /// Whether it is a composite state, holding the states whose parent
+        /// it is.
+        public internal(set) var composite = false
+        /// The way a composite state's transitions flow, when its block
+        /// names one with `direction`.
+        public internal(set) var direction: Direction?
 
         /// The text on one line, as the model reads it.
         public var text: String { lines.joined(separator: " ") }
@@ -59,6 +72,7 @@ public struct StateDiagram: Equatable, Sendable {
     public internal(set) var transitions: [Transition] = []
 
     static let maxStates = 60
+    static let maxComposites = 20
     static let maxTransitions = 120
     static let maxStatements = 200
     /// The most characters of text in one state, transition, or title.
@@ -104,6 +118,9 @@ public struct StateDiagram: Equatable, Sendable {
             if statements > maxStatements { throw NotDrawn("more than \(maxStatements) statements") }
             try parser.statement(line)
         }
+        if let open = parser.blocks.last {
+            throw NotDrawn("composite state `\(parser.diagram.states[open].id)` isn't closed")
+        }
         if parser.diagram.states.isEmpty { throw NotDrawn("the diagram has no states") }
         return parser.diagram
     }
@@ -146,6 +163,7 @@ public struct StateDiagram: Equatable, Sendable {
     /// arrow with its text, cut as a flowchart's is.
     static func render(header: String, lines: [String], title: String) throws -> Canvas {
         let diagram = try parse(header: header, lines: lines, title: title)
+        if diagram.states.contains(where: \.composite) { throw NotDrawn("composite states aren't drawn yet") }
         let nodes = diagram.states.map { state in
             let shown = switch state.kind {
             case .start: startGlyph
@@ -185,8 +203,13 @@ public struct StateDiagram: Equatable, Sendable {
         var named: [String: Int] = [:]
         /// Whether a state's text came from the source rather than its id.
         var described: [Bool] = []
-        var start: Int?
-        var end: Int?
+        /// The start and end of the diagram, under -1, and of each
+        /// composite state, under its index.
+        var starts: [Int: Int] = [:]
+        var ends: [Int: Int] = [:]
+        /// The composite states whose blocks are open, innermost last.
+        var blocks: [Int] = []
+        var composites = 0
 
         mutating func statement(_ line: String) throws {
             if Go.contains(line, "-->") { return try transition(line) }
@@ -196,7 +219,10 @@ public struct StateDiagram: Equatable, Sendable {
             case "state": return try declaration(Go.trimSpace(Go.trimPrefix(line, word)), line)
             case "note": throw NotDrawn("notes aren't drawn yet")
             case "--": throw NotDrawn("concurrent regions aren't drawn yet")
-            case "{", "}": throw NotDrawn("composite states aren't drawn yet")
+            case "}":
+                guard line == "}" else { throw NotDrawn("unsupported line `\(line)`") }
+                guard blocks.popLast() != nil else { throw NotDrawn("`}` closes no composite state") }
+                return
             case "classDef", "class", "style", "click", "accTitle", "accDescr", "accTitle:", "accDescr:":
                 throw NotDrawn("`\(Go.trimSuffix(word, ":"))` isn't supported")
             default: break
@@ -247,24 +273,37 @@ public struct StateDiagram: Equatable, Sendable {
             diagram.transitions.append(Transition(from: from, to: to, lines: label))
         }
 
+        /// Sets the direction of the innermost open composite state, or of
+        /// the diagram.
         private mutating func direction(_ value: String, _ line: String) throws {
+            let direction: Direction
             switch value {
-            case "TB", "TD": diagram.direction = .down
-            case "BT": diagram.direction = .up
-            case "LR": diagram.direction = .right
-            case "RL": diagram.direction = .left
+            case "TB", "TD": direction = .down
+            case "BT": direction = .up
+            case "LR": direction = .right
+            case "RL": direction = .left
             case "": throw NotDrawn("unsupported line `\(line)`")
             default: throw NotDrawn("unknown direction `\(value)`")
             }
+            if let open = blocks.last {
+                diagram.states[open].direction = direction
+            } else {
+                diagram.direction = direction
+            }
         }
 
-        /// `state Id`, or `state "Text" as Id`.
-        private mutating func declaration(_ rest: String, _ line: String) throws {
-            if Go.hasSuffix(rest, "{") || Go.contains(rest, "{") { throw NotDrawn("composite states aren't drawn yet") }
+        /// `state Id`, or `state "Text" as Id`, either opening the state's
+        /// block when it ends in `{`.
+        private mutating func declaration(_ declared: String, _ line: String) throws {
+            var rest = declared
+            let opens = Go.hasSuffix(rest, "{")
+            if opens { rest = Go.trimSpace(Go.trimSuffix(rest, "{")) }
+            if Go.contains(rest, "{") || Go.contains(rest, "}") { throw NotDrawn("unsupported line `\(line)`") }
             if Go.contains(rest, "<<") { throw stereotype(rest) }
             guard Go.hasPrefix(rest, "\"") else {
                 guard StateDiagram.validName(rest) else { throw NotDrawn("`\(rest)` isn't a state name") }
-                _ = try state(rest)
+                let index = try state(rest)
+                if opens { try open(index) }
                 return
             }
             let quoted = rest.slice(start: 1) ?? ""
@@ -280,6 +319,19 @@ public struct StateDiagram: Equatable, Sendable {
                 diagram.states[index].lines = lines
                 described[index] = true
             }
+            if opens { try open(index) }
+        }
+
+        /// Opens a block of the state at index, making it composite.
+        private mutating func open(_ index: Int) throws {
+            if !diagram.states[index].composite {
+                if composites >= StateDiagram.maxComposites {
+                    throw NotDrawn("more than \(StateDiagram.maxComposites) composite states")
+                }
+                composites += 1
+                diagram.states[index].composite = true
+            }
+            blocks.append(index)
         }
 
         private func stereotype(_ text: String) -> NotDrawn {
@@ -290,16 +342,21 @@ public struct StateDiagram: Equatable, Sendable {
             return NotDrawn("`\(name)` states aren't drawn yet")
         }
 
-        /// The index of the state named id, adding it when it's new.
+        /// The index of the state named id, adding it to the innermost open
+        /// composite state when it's new.
         private mutating func state(_ id: String) throws -> Int {
             if let index = named[id] { return index }
-            return try add(State(id: id, lines: [id], kind: .state), name: id)
+            return try add(State(id: id, lines: [id], kind: .state, parent: blocks.last), name: id)
         }
 
+        /// The start or end of the innermost open composite state, or of the
+        /// diagram.
         private mutating func pseudostate(start: Bool) throws -> Int {
-            if let index = start ? self.start : end { return index }
-            let index = try add(State(id: "[*]", lines: [], kind: start ? .start : .end), name: nil)
-            if start { self.start = index } else { end = index }
+            let scope = blocks.last ?? -1
+            if let index = start ? starts[scope] : ends[scope] { return index }
+            let index = try add(State(id: "[*]", lines: [], kind: start ? .start : .end, parent: blocks.last),
+                                name: nil)
+            if start { starts[scope] = index } else { ends[scope] = index }
             return index
         }
 
