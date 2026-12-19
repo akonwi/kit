@@ -20,10 +20,13 @@ struct CodeLine: Equatable {
 /// Fenced code or a tool's file content, colored by `syntax` once
 /// highlighting finishes. A diff fills its added and removed lines.
 struct CodeBlock: View {
-    /// The fence's language, shown above the code. Empty shows none.
+    /// The code's language, which colors it unless `syntax` says otherwise
+    /// and fills a diff's lines.
     let language: String
     let source: String
-    /// The language to color the code as, when it differs from the label.
+    /// Whether `language` shows above the code. Empty shows none either way.
+    var labeled = true
+    /// The language to color the code as, when it differs from `language`.
     var syntax: String?
     /// The color of text that has no syntax color.
     var tone: Color = Theme.text
@@ -43,7 +46,7 @@ struct CodeBlock: View {
     }
 
     var body: some View {
-        CodeCard(label: language, lines: lines, copy: source, tone: tone)
+        CodeCard(label: labeled ? language : "", lines: lines, copy: source, tone: tone)
             .task(id: request) {
                 let current = request
                 guard let spans = await CodeColoring.spans(for: current) else { return }
