@@ -1,0 +1,26 @@
+0 14 5 14 box state 1 state Active
+0 21 10 23 box state 3 state Running
+0 27 9 29 box state 4 state Paused
+0 5 11 7 box state 1 state Active
+10 28 12 28 line note 0 note right of Paused: keeps its place
+13 27 31 29 box note 0 note right of Paused: keeps its place
+2 25 8 25 box transition 2 transition Running --> Paused: pause
+3 16 7 18 box state 2 state [*] (start of Active)
+33 19 33 30 line transition 3 transition Paused --> Running: resume
+34 24 41 24 box transition 3 transition Paused --> Running: resume
+4 0 8 2 box state 0 state [*] (start)
+4 10 8 12 box state 5 state [*] (end)
+5 18 5 19 line transition 1 transition [*] --> Running
+5 19 33 19 line transition 3 transition Paused --> Running: resume
+5 19 5 20 line transition 1 transition [*] --> Running
+5 19 5 20 line transition 3 transition Paused --> Running: resume
+5 20 5 20 line transition 1 transition [*] --> Running
+5 20 5 20 line transition 3 transition Paused --> Running: resume
+5 23 5 26 line transition 2 transition Running --> Paused: pause
+5 26 5 26 line transition 2 transition Running --> Paused: pause
+5 29 5 30 line transition 3 transition Paused --> Running: resume
+5 30 33 30 line transition 3 transition Paused --> Running: resume
+6 2 6 4 line transition 0 transition [*] --> Active
+6 4 6 4 line transition 0 transition [*] --> Active
+6 7 6 9 line transition 4 transition Active --> [*]
+6 9 6 9 line transition 4 transition Active --> [*]

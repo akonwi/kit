@@ -91,9 +91,25 @@ enum Spot {
 // Cells a label leaves around itself on a node's border.
 let label_room = 4
 
+// A note beside a node: across the flow from it, before it (left, or above
+// flowing across) or after it, joined to it by a dotted line. index is the
+// part it stands for.
+struct Note {
+  node: Int,
+  before: Bool,
+  text: Str,
+  index: Int,
+}
+
+// Cells of dotted line between a node and its note: flowing down or up, and
+// flowing across.
+let note_line = 3
+let note_line_across = 1
+
 struct Graph {
   nodes: [Node],
   edges: [Edge],
+  notes: [Note],
 }
 
 // One hop of an edge between adjacent layers.
@@ -389,8 +405,9 @@ private fn crossings(layer: [Int], pos: [Int], segments: [Segment]) Int {
 
 // The least distance between the centers of neighboring vertices a and b.
 // Across the flow, neighbors are rows apart rather than columns, so a single
-// blank row keeps them apart.
-private fn separation(across: Bool, widths: [Int], a: Int, b: Int) Int {
+// blank row keeps them apart. A note beside a node takes room on its side
+// beyond its width, before or after it.
+private fn separation(across: Bool, widths: [Int], before: [Int], after: [Int], a: Int, b: Int) Int {
   let left = get(widths, a)
   let right = get(widths, b)
   let gap = match {
@@ -398,12 +415,20 @@ private fn separation(across: Bool, widths: [Int], a: Int, b: Int) Int {
     left == 1 or right == 1 => line_gap,
     _ => box_gap,
   }
-  left - left / 2 + gap + right / 2
+  left - left / 2 + get(after, a) + gap + right / 2 + get(before, b)
 }
 
 // Moves the vertices of a layer toward desired centers while keeping them
 // apart, balancing pushes from the left and the right.
-private fn settle(across: Bool, row: [Int], widths: [Int], desired: [Int], center: &mut [Int]) {
+private fn settle(
+  across: Bool,
+  row: [Int],
+  widths: [Int],
+  before: [Int],
+  after: [Int],
+  desired: [Int],
+  center: &mut [Int],
+) {
   let count = row.size()
   let from_left = &mut fill(count, 0)
   let from_right = &mut fill(count, 0)
@@ -418,7 +443,7 @@ private fn settle(across: Bool, row: [Int], widths: [Int], desired: [Int], cente
         false => {
           maximum(
             want,
-            get(from_left.*, index - 1) + separation(across, widths, get(row, index - 1), vertex),
+            get(from_left.*, index - 1) + separation(across, widths, before, after, get(row, index - 1), vertex),
           )
         },
       },
@@ -436,7 +461,7 @@ private fn settle(across: Bool, row: [Int], widths: [Int], desired: [Int], cente
         false => {
           minimum(
             want,
-            get(from_right.*, index + 1) - separation(across, widths, vertex, get(row, index + 1)),
+            get(from_right.*, index + 1) - separation(across, widths, before, after, vertex, get(row, index + 1)),
           )
         },
       },
@@ -449,7 +474,10 @@ private fn settle(across: Bool, row: [Int], widths: [Int], desired: [Int], cente
     let vertex = get(row, index)
     mut x = (get(from_left.*, index) + get(from_right.*, index)) / 2
     if index > 0 {
-      x = maximum(x, previous + separation(across, widths, get(row, index - 1), vertex))
+      x = maximum(
+        x,
+        previous + separation(across, widths, before, after, get(row, index - 1), vertex),
+      )
     }
     center.set(vertex, x)
     previous = x
@@ -672,7 +700,11 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
     }
     edge_number =+ 1
   }
-  let forward = Graph{nodes: graph.nodes, edges: forward_edges.*}
+  let forward = Graph{
+    nodes: graph.nodes,
+    edges: forward_edges.*,
+    notes: graph.notes,
+  }
   let order = try topological(forward)
   let node_layers = layers(forward, order, lengths.*)
   let real = graph.nodes.size()
@@ -828,6 +860,29 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
     }
     node =+ 1
   }
+  // A note takes room on its side of its node: its line and its box, past
+  // the node's box, less what the node's width already keeps there. Flowing
+  // across, it stands along the flow as long as its text, its layer at
+  // least as thick.
+  let before = &mut fill(count, 0)
+  let after = &mut fill(count, 0)
+  for note in graph.notes {
+    let box = get(boxes.*, note.node)
+    let width = get(widths.*, note.node)
+    let reach = match across {
+      true => note_line_across + 3,
+      false => note_line + ui::text_width(note.text) + 4,
+    }
+    match note.before {
+      true => before.set(note.node, maximum(get(before.*, note.node), box / 2 + reach - width / 2)),
+      false => {
+        after.set(
+          note.node,
+          maximum(get(after.*, note.node), box - box / 2 + reach - (width - width / 2)),
+        )
+      },
+    }
+  }
   match count > max_vertices {
     true => Result::err("the flowchart is too large"),
     false => {
@@ -894,7 +949,7 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
         for member in row {
           x = match index == 0 {
             true => get(widths.*, member) / 2,
-            false => x + separation(across, widths.*, get(row, index - 1), member),
+            false => x + separation(across, widths.*, before.*, after.*, get(row, index - 1), member),
           }
           center.set(member, x)
           index =+ 1
@@ -925,7 +980,7 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
               desired.set(member, (2 * total + near.size()) / (2 * near.size()))
             }
           }
-          settle(across, row, widths.*, desired.*, center)
+          settle(across, row, widths.*, before.*, after.*, desired.*, center)
           step =+ 1
         }
         pass =+ 1
@@ -957,8 +1012,8 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
               for member in chain {
                 let row = rows.at(get(layer.*, member)).or([])
                 match row.at(get(chain_pos.*, member) - 1) {
-                  before => {
-                    if x < get(center.*, before) + separation(across, widths.*, before, member) {
+                  neighbor => {
+                    if x < get(center.*, neighbor) + separation(across, widths.*, before.*, after.*, neighbor, member) {
                       fits = false
                     }
                   },
@@ -973,7 +1028,7 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
                   while index < row.size() {
                     let previous = get(row, index - 1)
                     let next = get(row, index)
-                    let least = get(center.*, previous) + separation(across, widths.*, previous, next)
+                    let least = get(center.*, previous) + separation(across, widths.*, before.*, after.*, previous, next)
                     if get(center.*, next) < least {
                       center.set(next, least)
                     }
@@ -990,7 +1045,7 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
       mut left = 0
       vertex = 0
       while vertex < count {
-        let edge_left = get(center.*, vertex) - get(widths.*, vertex) / 2
+        let edge_left = get(center.*, vertex) - get(widths.*, vertex) / 2 - get(before.*, vertex)
         if vertex == 0 or edge_left < left {
           left = edge_left
         }
@@ -1009,7 +1064,7 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
       vertex = 0
       while vertex < count {
         let room = get(widths.*, vertex)
-        right = maximum(right, get(center.*, vertex) - room / 2 + room)
+        right = maximum(right, get(center.*, vertex) - room / 2 + room + get(after.*, vertex))
         vertex =+ 1
       }
       let spans = &mut fill(graph.edges.size(), 0)
@@ -1063,6 +1118,8 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
         layer.push(get(layer.*, edge.from) + 1)
         boxes.push(1)
         widths.push(1)
+        before.push(0)
+        after.push(0)
         thick.push(0)
         center.push(x)
         segments.push(
@@ -1076,6 +1133,8 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
         layer.push(get(layer.*, edge.to) - 1)
         boxes.push(1)
         widths.push(1)
+        before.push(0)
+        after.push(0)
         thick.push(0)
         center.push(x)
         segments.push(
@@ -1092,6 +1151,8 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
         layer.*,
         boxes.*,
         widths.*,
+        before.*,
+        after.*,
         spots.*,
         center.*,
         segments.*,
@@ -1114,6 +1175,8 @@ private fn route(
   layer: [Int],
   boxes: [Int],
   widths: [Int],
+  before: [Int],
+  after: [Int],
   spots: [Spot],
   centers: [Int],
   segments: [Segment],
@@ -1251,7 +1314,7 @@ private fn route(
   mut least = -1
   vertex = 0
   while vertex < virtual_start {
-    let edge_left = get(center.*, vertex) - get(widths, vertex) / 2
+    let edge_left = get(center.*, vertex) - get(widths, vertex) / 2 - get(before, vertex)
     if least < 0 or edge_left < least {
       least = edge_left
     }
@@ -1270,7 +1333,7 @@ private fn route(
   vertex = 0
   while vertex < virtual_start {
     let room = get(widths, vertex)
-    right = maximum(right, get(center.*, vertex) - room / 2 + room)
+    right = maximum(right, get(center.*, vertex) - room / 2 + room + get(after, vertex))
     vertex =+ 1
   }
   let looped = &mut List::new<Int>()
@@ -1459,11 +1522,18 @@ private fn route(
         }
       }
       // A layer added only to carry loops is empty and takes no room.
+      // Flowing across, a note is as long along the flow as its text.
+      let noted = &mut copy(thick)
+      if across {
+        for note in graph.notes {
+          noted.set(note.node, maximum(get(noted.*, note.node), ui::text_width(note.text) + 4))
+        }
+      }
       let heights = &mut List::new<Int>()
       for row in rows {
         mut band = 0
         for member in row {
-          band = maximum(band, get(thick, member))
+          band = maximum(band, get(noted.*, member))
         }
         heights.push(band)
       }
@@ -1498,7 +1568,7 @@ private fn route(
       mut vertex = 0
       while vertex < count {
         let room = get(widths, vertex)
-        cross = maximum(cross, get(center.*, vertex) - room / 2 + room)
+        cross = maximum(cross, get(center.*, vertex) - room / 2 + room + get(after, vertex))
         vertex =+ 1
       }
       let offset = match title == "" {
@@ -1575,6 +1645,77 @@ private fn route(
               _ => (),
             }
             vertex =+ 1
+          }
+          // Notes, each beside its node and joined to it by a dotted line
+          // from the middle of its side.
+          for note in graph.notes {
+            let k = get(layer, note.node)
+            let top = get(tops.*, k)
+            let c = get(center.*, note.node)
+            let box = get(boxes, note.node)
+            let size = ui::text_width(note.text) + 4
+            match across {
+              true => {
+                let x0 = minimum(pen.x(c, top), pen.x(c, top + size - 1))
+                let node_x0 = minimum(pen.x(c, top), pen.x(c, top + get(thick, note.node) - 1))
+                let line_x = node_x0 + minimum(get(thick, note.node), size) / 2
+                let y0 = pen.y(c, top) - box / 2
+                let note_y0 = match note.before {
+                  true => y0 - note_line_across - 3,
+                  false => y0 + box + note_line_across,
+                }
+                let line_y0 = match note.before {
+                  true => y0 - note_line_across,
+                  false => y0 + box,
+                }
+                draw_note(drawing, note, x0, note_y0, size, 3)
+                drawing.vertical(
+                  line_x,
+                  line_y0,
+                  line_y0 + note_line_across - 1,
+                  canvas::Role::note,
+                  true,
+                )
+                drawing.mark(
+                  canvas::Target::note,
+                  note.index,
+                  line_x,
+                  line_y0,
+                  line_x,
+                  line_y0 + note_line_across - 1,
+                  true,
+                )
+              },
+              false => {
+                let y0 = minimum(pen.y(c, top), pen.y(c, top + 2))
+                let x0 = c - box / 2
+                let note_x0 = match note.before {
+                  true => x0 - note_line - size,
+                  false => x0 + box + note_line,
+                }
+                let line_x0 = match note.before {
+                  true => x0 - note_line,
+                  false => x0 + box,
+                }
+                draw_note(drawing, note, note_x0, y0, size, 3)
+                drawing.horizontal(
+                  y0 + 1,
+                  line_x0,
+                  line_x0 + note_line - 1,
+                  canvas::Role::note,
+                  true,
+                )
+                drawing.mark(
+                  canvas::Target::note,
+                  note.index,
+                  line_x0,
+                  y0 + 1,
+                  line_x0 + note_line - 1,
+                  y0 + 1,
+                  true,
+                )
+              },
+            }
           }
           let heads = &mut List::new<Int>()
           // Where decisions fork: column and row on the drawing.
@@ -2105,6 +2246,22 @@ private fn draw_node(
     canvas::Role::label,
     false,
   )
+}
+
+// Draws a note: a square box in the note style, with its text inside.
+private fn draw_note(
+  drawing: &mut canvas::Canvas,
+  note: Note,
+  x0: Int,
+  top: Int,
+  size: Int,
+  height: Int,
+) {
+  let x1 = x0 + size - 1
+  let bottom = top + height - 1
+  drawing.mark(canvas::Target::note, note.index, x0, top, x1, bottom, false)
+  drawing.outline(x0, top, x1, bottom, canvas::Role::note, false)
+  drawing.write(x0 + 2, top + height / 2, note.text, canvas::Role::note, false)
 }
 
 private fn distance(a: Int, b: Int) Int {

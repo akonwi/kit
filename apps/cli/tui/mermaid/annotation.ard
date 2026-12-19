@@ -259,11 +259,18 @@ private fn transition_text(diagram: state::Diagram, transition: state::Transitio
   }
 }
 
+// A note as the source writes it, on one line.
+private fn state_note_text(diagram: state::Diagram, note: state::Note) Str {
+  let beside = diagram.states.at(note.state).expect("state").id
+  "note {state::side_name(note.side)} of {beside}: {state::joined(note.lines)}"
+}
+
 // Whether a state diagram has target index.
 private fn in_states(diagram: state::Diagram, target: canvas::Target, index: Int) Bool {
   let has = match target {
     canvas::Target::state => index < diagram.states.size(),
     canvas::Target::transition => index < diagram.transitions.size(),
+    canvas::Target::note => index < diagram.notes.size(),
     _ => false,
   }
   index >= 0 and has
@@ -318,6 +325,20 @@ private fn state_lines(diagram: state::Diagram, target: canvas::Target, index: I
       lines.push("Transitions in: {listed(into.*)}")
       lines.push("Transitions out: {listed(out.*)}")
       lines.push("Neighbors: {listed(neighbors.*)}")
+      let notes = &mut List::new<Str>()
+      for note in diagram.notes {
+        if note.state == index {
+          notes.push(state_note_text(diagram, note))
+        }
+      }
+      if notes.size() > 0 {
+        lines.push("Notes: {listed(notes.*)}")
+      }
+    },
+    canvas::Target::note => {
+      let note = diagram.notes.at(index).expect("note")
+      lines.push("Target: {state_note_text(diagram, note)}")
+      lines.push("Beside: state {state_name(diagram, note.state)}")
     },
     canvas::Target::transition => {
       let transition = diagram.transitions.at(index).expect("transition")

@@ -1,0 +1,58 @@
+annotate state-notes-beside-their-states.mmd note 1 n0401
+Is this still true?
+annotate state-notes-beside-their-states.mmd state 2 n0402
+What else runs?
+annotate state-notes-in-a-composite-state.mmd note 0 n0403
+Where is it kept?
+===
+<diagram-annotation n="1">
+Comment: Is this still true?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0401]
+Diagram: stateDiagram-v2
+Target: note left of Busy: runs one job at a time
+Beside: state Busy
+Source:
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Busy : start
+    Busy --> Idle : done
+    Busy --> [*]
+    note right of Idle : waits for a job
+    note left of Busy
+        runs one job
+        at a time
+    end note
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0401]
+</diagram-annotation>
+
+<diagram-annotation n="2">
+Comment: What else runs?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0402]
+Diagram: stateDiagram-v2
+Target: state Busy
+Transitions in: Idle --> Busy: start
+Transitions out: Busy --> Idle: done; Busy --> [*]
+Neighbors: Idle; [*] (end)
+Notes: note left of Busy: runs one job at a time
+Source: as in annotation 1
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0402]
+</diagram-annotation>
+
+<diagram-annotation n="3">
+Comment: Where is it kept?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0403]
+Diagram: stateDiagram-v2
+Target: note right of Paused: keeps its place
+Beside: state Paused
+Source:
+stateDiagram-v2
+    [*] --> Active
+    state Active {
+        [*] --> Running
+        Running --> Paused : pause
+        Paused --> Running : resume
+        note right of Paused : keeps its place
+    }
+    Active --> [*]
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0403]
+</diagram-annotation>

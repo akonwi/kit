@@ -24,6 +24,7 @@ use go:unicode/utf8
 
 let max_states = 60
 let max_composites = 20
+let max_notes = 20
 let max_transitions = 120
 let max_statements = 200
 // The most characters of text in one state, transition, or title.
@@ -66,6 +67,21 @@ private fn new_state(id: Str, lines: [Str], kind: Kind, parent: Int) State {
   }
 }
 
+// Which side of its state a note is on, as the diagram flows down; flowing
+// across, left is above and right below.
+enum Side {
+  left,
+  right,
+}
+
+struct Note {
+  // The index of the state it's beside.
+  state: Int,
+  side: Side,
+  // Its text, a line for each line of a block or `<br/>`.
+  lines: [Str],
+}
+
 struct Transition {
   // Indexes of the states it leaves and enters.
   from: Int,
@@ -84,6 +100,8 @@ struct Diagram {
   states: [State],
   // Transitions in source order. A transition's index is its part's index.
   transitions: [Transition],
+  // Notes in source order. A note's index is its part's index.
+  notes: [Note],
 }
 
 // Whether a diagram's header statement names a state diagram.
@@ -167,6 +185,10 @@ private struct Parser {
   // The composite states whose blocks are open, innermost last.
   blocks: [Int],
   composites: Int,
+  notes: [Note],
+  // The note whose block is open, if any, and the lines read into it.
+  noting: Note?,
+  noted: [Str],
 }
 
 impl Parser {
@@ -392,15 +414,17 @@ impl Parser {
   }
 
   fn mut statement(line: Str) Void!Str {
-    match strings::Contains(line, "-->") {
-      true => self.transition(line),
-      false => {
-        let word = first_word(line)
-        let rest = strings::TrimSpace(strings::TrimPrefix(line, word))
+    let word = first_word(line)
+    let rest = strings::TrimSpace(strings::TrimPrefix(line, word))
+    match {
+      self.noting.is_some() => self.note_line(line),
+      // A note's text may hold `-->`.
+      word == "note" => self.note(rest, line),
+      strings::Contains(line, "-->") => self.transition(line),
+      _ => {
         match {
           word == "direction" => self.direction(rest, line),
           word == "state" => self.declaration(rest, line),
-          word == "note" => Result::err("notes aren't drawn yet"),
           word == "--" => Result::err("concurrent regions aren't drawn yet"),
           word == "}}" => self.close(line),
           styling(word) => Result::err(unsupported(word)),
@@ -408,6 +432,71 @@ impl Parser {
           strings::Contains(line, ":::") => Result::err("`:::` classes aren't supported"),
           _ => self.description(line),
         }
+      },
+    }
+  }
+
+  // `note left of Id : text`, or `note right of Id` opening a block that
+  // `end note` closes.
+  fn mut note(rest: Str, line: Str) Void!Str {
+    try within(not strings::HasPrefix(rest, "\""), "floating notes aren't drawn yet")
+    let side = match {
+      strings::HasPrefix(rest, "left of ") => Maybe::new(Side::left),
+      strings::HasPrefix(rest, "right of ") => Maybe::new(Side::right),
+      _ => Maybe::new<Side>(),
+    }
+    match side {
+      found => {
+        let after = strings::TrimSpace(rest.slice(start: strings::Index(rest, " of ") + 4).or(""))
+        let colon = strings::Index(after, ":")
+        let id = match colon >= 0 {
+          true => strings::TrimSpace(after.slice(end: colon).or("")),
+          false => after,
+        }
+        try within(valid_name(id), "`{id}` isn't a state name")
+        let index = try self.state(id)
+        try within(self.notes.size() < max_notes, "more than {max_notes} notes")
+        for other in self.notes {
+          try within(
+            other.state != index or other.side != found,
+            "`{id}` has more than one note on its {side_name(found)}",
+          )
+        }
+        let note = Note{
+          state: index,
+          side: found,
+          lines: [],
+        }
+        match colon >= 0 {
+          true => {
+            mut written = note
+            written.lines = try text(after.slice(start: colon + 1).or(""))
+            self.notes.push(written)
+          },
+          false => {
+            self.noting = Maybe::new(note)
+            self.noted = []
+          },
+        }
+        Result::ok(())
+      },
+      _ => Result::err("unsupported line `{line}`"),
+    }
+  }
+
+  // A line of an open note's block, or the `end note` closing it.
+  fn mut note_line(line: Str) Void!Str {
+    match line == "end note" {
+      true => {
+        mut note = self.noting.expect("note")
+        note.lines = try text(strings::Join(self.noted, "<br/>"))
+        self.notes.push(note)
+        self.noting = Maybe::new<Note>()
+        Result::ok(())
+      },
+      false => {
+        self.noted.push(line)
+        Result::ok(())
       },
     }
   }
@@ -452,6 +541,14 @@ private fn styling(word: Str) Bool {
   }
 }
 
+// The side's name, as in "on its left".
+fn side_name(side: Side) Str {
+  match side {
+    Side::left => "left",
+    Side::right => "right",
+  }
+}
+
 // Fails with reason unless ok.
 private fn within(ok: Bool, reason: Str) Void!Str {
   match ok {
@@ -476,6 +573,9 @@ fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
     ends: [:],
     blocks: [],
     composites: 0,
+    notes: [],
+    noting: Maybe::new<Note>(),
+    noted: [],
   }
   mut statements = 0
   for raw in lines {
@@ -487,8 +587,19 @@ fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
     }
   }
   let unclosed = parser.states.at(parser.scope()).or(new_state("", [], Kind::state, -1)).id
+  match parser.noting {
+    open => {
+      let beside = parser.states.at(open.state).expect("state").id
+      try within(false, "the note {side_name(open.side)} of `{beside}` isn't closed")
+    },
+    _ => (),
+  }
   try within(parser.blocks.size() == 0, "composite state `{unclosed}` isn't closed")
   try within(parser.states.size() > 0, "the diagram has no states")
+  for note in parser.notes {
+    let beside = parser.states.at(note.state).expect("state")
+    try within(not beside.composite, "notes on composite states aren't drawn yet")
+  }
   Result::ok(
     Diagram{
       header: kind,
@@ -496,6 +607,7 @@ fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
       flow: parser.flow,
       states: parser.states,
       transitions: parser.transitions,
+      notes: parser.notes,
     },
   )
 }
@@ -539,6 +651,17 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
     }
     index =+ 1
   }
+  let notes = &mut List::new<layers::Note>()
+  for note, at in diagram.notes {
+    notes.push(
+      layers::Note{
+        node: note.state,
+        before: note.side == Side::left,
+        text: flowchart::clean(joined(note.lines)),
+        index: at,
+      },
+    )
+  }
   let edges = &mut List::new<layers::Edge>()
   for transition in diagram.transitions {
     edges.push(
@@ -554,7 +677,11 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
   let drawing = match composites.size() == 0 {
     true => {
       try layers::draw(
-        layers::Graph{nodes: nodes.*, edges: edges.*},
+        layers::Graph{
+          nodes: nodes.*,
+          edges: edges.*,
+          notes: notes.*,
+        },
         flowchart::clean(diagram.title),
         diagram.flow,
       )
@@ -586,6 +713,7 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
           groups: groups.*,
           member: member.*,
           alias: group_of.*,
+          notes: notes.*,
         },
         flowchart::clean(diagram.title),
         // A transition naming a composite state is drawn only where its
@@ -632,6 +760,7 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
     let target = match region.target {
       canvas::Target::node => Maybe::new(canvas::Target::state),
       canvas::Target::edge => Maybe::new(canvas::Target::transition),
+      canvas::Target::note => Maybe::new(canvas::Target::note),
       _ => Maybe::new<canvas::Target>(),
     }
     match target {
@@ -761,6 +890,32 @@ test fn composite_states_hold_the_states_their_blocks_first_name() Void!Str {
   testing::assert(diagram.flow == layers::Flow::down, "the diagram keeps flowing down")
 }
 
+test fn notes_sit_beside_the_states_they_name() Void!Str {
+  let body = [
+    "  [*] --> Idle",
+    "  note right of Idle : waits<br/>for a job",
+    "  note left of Busy",
+    "    runs one --> job",
+    "    at a time",
+    "  end note",
+  ]
+  let diagram = try parse("stateDiagram-v2", body, "")
+  // A note may name a state the source hasn't, and its text may hold
+  // `-->`.
+  let got = shape(diagram)
+  try testing::assert(got == "[*]^-1,Idle^-1,Busy^-1", "states {got}")
+  try testing::assert(diagram.transitions.size() == 1, "transitions {diagram.transitions.size()}")
+  let notes = &mut List::new<Str>()
+  for note in diagram.notes {
+    notes.push("{side_name(note.side)} of {note.state}: {strings::Join(note.lines, "|")}")
+  }
+  let listed = strings::Join(notes.*, ", ")
+  testing::assert(
+    listed == "right of 1: waits|for a job, left of 2: runs one --> job|at a time",
+    "notes {listed}",
+  )
+}
+
 test fn refuses_what_isnt_drawn_with_its_reason() Void!Str {
   try expect_rejected("stateDiagram-v2\n  state Busy {{\n  A", "composite state `Busy` isn't closed")
   try expect_rejected("stateDiagram-v2\n  A\n  }}", "`}}` closes no composite state")
@@ -775,7 +930,17 @@ test fn refuses_what_isnt_drawn_with_its_reason() Void!Str {
     "stateDiagram-v2\n{strings::Join(composites.*, "\n")}",
     "more than {max_composites} composite states",
   )
-  try expect_rejected("stateDiagram-v2\n  note right of A : hi", "notes aren't drawn yet")
+  try expect_rejected("stateDiagram-v2\n  note \"hi\" as N1", "floating notes aren't drawn yet")
+  try expect_rejected("stateDiagram-v2\n  note over A : hi", "unsupported line `note over A : hi`")
+  try expect_rejected("stateDiagram-v2\n  note right of A\n  hi", "the note right of `A` isn't closed")
+  try expect_rejected(
+    "stateDiagram-v2\n  note left of A : one\n  note left of A : two",
+    "`A` has more than one note on its left",
+  )
+  try expect_rejected(
+    "stateDiagram-v2\n  state A {{\n  B\n  }}\n  note left of A : all",
+    "notes on composite states aren't drawn yet",
+  )
   try expect_rejected("stateDiagram-v2\n  state C <<choice>>", "`<<choice>>` states aren't drawn yet")
   try expect_rejected("stateDiagram-v2\n  A --> B\n  --\n  C", "concurrent regions aren't drawn yet")
   try expect_rejected("stateDiagram-v2\n  A --> B --> C", "one transition per line: `A --> B --> C`")

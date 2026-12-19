@@ -1,0 +1,10 @@
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Busy : start
+    Busy --> Idle : done
+    Busy --> [*]
+    note right of Idle : waits for a job
+    note left of Busy
+        runs one job
+        at a time
+    end note

@@ -1,0 +1,1 @@
+not drawn: `Idle` has more than one note on its right

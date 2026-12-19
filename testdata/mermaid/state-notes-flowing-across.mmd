@@ -1,0 +1,8 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Draft
+    Draft --> Review : submit
+    Review --> Published : approve
+    Review --> Draft : reject
+    note left of Review : a person reads it
+    note right of Published : visible to everyone
