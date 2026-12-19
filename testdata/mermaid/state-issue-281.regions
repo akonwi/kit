@@ -1,0 +1,153 @@
+0 1 4 3 box state 10 state [*] (start)
+0 11 19 11 box state 0 state D "Draft (drafts table)"
+0 17 4 19 box state 10 state [*] (start)
+0 29 29 29 box state 3 state S "Submission (submissions table)"
+1 36 1 45 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+1 36 3 36 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+1 45 131 45 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+100 3 100 4 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+100 3 103 3 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+100 6 100 7 line transition 12 transition Editing --> [*]: DELETE
+100 7 104 7 line transition 12 transition Editing --> [*]: DELETE
+101 1 101 2 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+101 1 103 1 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+103 1 103 1 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+103 3 103 3 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+104 0 139 4 box state 3 state S "Submission (submissions table)"
+104 7 139 7 line transition 12 transition Editing --> [*]: DELETE
+11 36 13 36 line transition 10 transition held --> Editing: Undo (draft made from the send)
+11 36 13 36 line transition 2 transition held --> queued: 5s hold ends
+123 18 125 18 line transition 10 transition held --> Editing: Undo (draft made from the send)
+125 18 125 27 line transition 10 transition held --> Editing: Undo (draft made from the send)
+126 14 126 25 line transition 1 transition Scheduled --> Editing: unschedule / Cancel
+126 14 171 14 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+128 14 169 14 box transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+13 32 13 36 line transition 10 transition held --> Editing: Undo (draft made from the send)
+13 32 49 32 line transition 10 transition held --> Editing: Undo (draft made from the send)
+13 36 13 39 line transition 2 transition held --> queued: 5s hold ends
+13 39 50 39 line transition 2 transition held --> queued: 5s hold ends
+130 36 130 37 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+130 37 133 37 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+131 32 131 45 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+133 37 133 37 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+133 39 133 39 line transition 2 transition held --> queued: 5s hold ends
+134 36 143 40 box state 5 state queued
+139 2 142 2 line transition 10 transition held --> Editing: Undo (draft made from the send)
+139 2 142 2 line transition 11 transition accepted --> [*]: becomes a Sent message
+139 7 141 7 line transition 12 transition Editing --> [*]: DELETE
+141 6 141 7 line transition 12 transition Editing --> [*]: DELETE
+141 6 145 6 line transition 12 transition Editing --> [*]: DELETE
+142 1 142 2 line transition 11 transition accepted --> [*]: becomes a Sent message
+142 1 145 1 line transition 11 transition accepted --> [*]: becomes a Sent message
+142 2 142 9 line transition 10 transition held --> Editing: Undo (draft made from the send)
+143 38 147 38 line transition 3 transition queued --> sending
+145 1 170 1 line transition 11 transition accepted --> [*]: becomes a Sent message
+145 6 170 6 line transition 12 transition Editing --> [*]: DELETE
+146 1 169 1 box transition 11 transition accepted --> [*]: becomes a Sent message
+147 38 147 38 line transition 3 transition queued --> sending
+148 37 158 39 box state 6 state sending
+15 32 47 32 box transition 10 transition held --> Editing: Undo (draft made from the send)
+158 38 160 38 line transition 4 transition sending --> accepted
+158 38 160 38 line transition 5 transition sending --> failed
+158 38 160 38 line transition 6 transition sending --> uncertain
+160 34 160 38 line transition 4 transition sending --> accepted
+160 34 162 34 line transition 4 transition sending --> accepted
+160 38 160 42 line transition 6 transition sending --> uncertain
+160 38 162 38 line transition 5 transition sending --> failed
+160 42 162 42 line transition 6 transition sending --> uncertain
+162 34 162 34 line transition 4 transition sending --> accepted
+162 38 162 38 line transition 5 transition sending --> failed
+162 42 162 42 line transition 6 transition sending --> uncertain
+163 33 174 35 box state 7 state accepted
+163 37 172 39 box state 8 state failed
+163 41 175 43 box state 9 state uncertain
+170 1 172 1 line transition 11 transition accepted --> [*]: becomes a Sent message
+170 6 172 6 line transition 12 transition Editing --> [*]: DELETE
+171 14 171 14 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+172 1 172 2 line transition 11 transition accepted --> [*]: becomes a Sent message
+172 13 214 15 box state 5 state queued
+172 2 174 2 line transition 11 transition accepted --> [*]: becomes a Sent message
+172 4 172 6 line transition 12 transition Editing --> [*]: DELETE
+172 4 174 4 line transition 12 transition Editing --> [*]: DELETE
+174 2 174 2 line transition 11 transition accepted --> [*]: becomes a Sent message
+174 34 204 34 line transition 11 transition accepted --> [*]: becomes a Sent message
+174 4 174 4 line transition 12 transition Editing --> [*]: DELETE
+175 1 179 5 box state 11 state [*] (end)
+179 34 202 34 box transition 11 transition accepted --> [*]: becomes a Sent message
+204 34 204 34 line transition 11 transition accepted --> [*]: becomes a Sent message
+205 33 209 35 box state 11 state [*] (end)
+21 19 21 25 line transition 1 transition Scheduled --> Editing: unschedule / Cancel
+21 19 24 19 line transition 1 transition Scheduled --> Editing: unschedule / Cancel
+21 25 126 25 line transition 1 transition Scheduled --> Editing: unschedule / Cancel
+21 3 21 9 line transition 10 transition held --> Editing: Undo (draft made from the send)
+21 3 24 3 line transition 10 transition held --> Editing: Undo (draft made from the send)
+21 9 142 9 line transition 10 transition held --> Editing: Undo (draft made from the send)
+22 1 22 2 line transition 7 transition [*] --> Editing: POST /drafts
+22 1 24 1 line transition 7 transition [*] --> Editing: POST /drafts
+22 17 22 18 line transition 7 transition [*] --> Editing: POST /drafts
+22 17 22 27 line transition 10 transition held --> Editing: Undo (draft made from the send)
+22 17 24 17 line transition 10 transition held --> Editing: Undo (draft made from the send)
+22 17 24 17 line transition 7 transition [*] --> Editing: POST /drafts
+22 27 125 27 line transition 10 transition held --> Editing: Undo (draft made from the send)
+24 1 24 1 line transition 7 transition [*] --> Editing: POST /drafts
+24 17 24 17 line transition 10 transition held --> Editing: Undo (draft made from the send)
+24 17 24 17 line transition 7 transition [*] --> Editing: POST /drafts
+24 19 24 19 line transition 1 transition Scheduled --> Editing: unschedule / Cancel
+24 3 24 3 line transition 10 transition held --> Editing: Undo (draft made from the send)
+25 0 50 4 box state 0 state D "Draft (drafts table)"
+25 16 35 20 box state 1 state Editing
+3 36 3 36 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+35 18 37 18 line transition 0 transition Editing --> Scheduled: PUT scheduledFor (must pass send checks)
+35 18 37 18 line transition 12 transition Editing --> [*]: DELETE
+35 18 37 18 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+37 14 37 18 line transition 0 transition Editing --> Scheduled: PUT scheduledFor (must pass send checks)
+37 14 82 14 line transition 0 transition Editing --> Scheduled: PUT scheduledFor (must pass send checks)
+37 18 37 22 line transition 12 transition Editing --> [*]: DELETE
+37 18 82 18 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+37 22 82 22 line transition 12 transition Editing --> [*]: DELETE
+39 14 80 14 box transition 0 transition Editing --> Scheduled: PUT scheduledFor (must pass send checks)
+39 18 80 18 box transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+4 18 22 18 line transition 7 transition [*] --> Editing: POST /drafts
+4 2 22 2 line transition 7 transition [*] --> Editing: POST /drafts
+4 35 11 37 box state 4 state held
+45 45 86 45 box transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+49 32 49 32 line transition 10 transition held --> Editing: Undo (draft made from the send)
+50 2 52 2 line transition 12 transition Editing --> [*]: DELETE
+50 2 52 2 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+50 2 52 2 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+50 31 83 33 box state 1 state Editing
+50 35 85 37 box state 2 state Scheduled
+50 39 85 39 line transition 2 transition held --> queued: 5s hold ends
+52 2 52 4 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+52 2 52 6 line transition 12 transition Editing --> [*]: DELETE
+52 2 55 2 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+52 4 55 4 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+52 6 55 6 line transition 12 transition Editing --> [*]: DELETE
+55 2 98 2 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+55 4 98 4 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+55 6 98 6 line transition 12 transition Editing --> [*]: DELETE
+56 2 97 2 box transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+56 22 63 22 box transition 12 transition Editing --> [*]: DELETE
+56 4 97 4 box transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+57 27 89 27 box transition 10 transition held --> Editing: Undo (draft made from the send)
+6 18 19 18 box transition 7 transition [*] --> Editing: POST /drafts
+6 2 19 2 box transition 7 transition [*] --> Editing: POST /drafts
+61 39 74 39 box transition 2 transition held --> queued: 5s hold ends
+63 25 83 25 box transition 1 transition Scheduled --> Editing: unschedule / Cancel
+65 9 97 9 box transition 10 transition held --> Editing: Undo (draft made from the send)
+73 6 80 6 box transition 12 transition Editing --> [*]: DELETE
+82 14 82 14 line transition 0 transition Editing --> Scheduled: PUT scheduledFor (must pass send checks)
+82 18 82 18 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+82 22 82 22 line transition 12 transition Editing --> [*]: DELETE
+83 13 95 15 box state 2 state Scheduled
+83 17 123 19 box state 4 state held
+83 21 87 23 box state 11 state [*] (end)
+83 32 131 32 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+85 36 130 36 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+85 39 133 39 line transition 2 transition held --> queued: 5s hold ends
+87 36 128 36 box transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+95 14 126 14 line transition 1 transition Scheduled --> Editing: unschedule / Cancel
+95 14 126 14 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+98 2 101 2 line transition 8 transition Editing --> held: POST /submissions + draftId (draft deleted, same transaction)
+98 4 100 4 line transition 9 transition Scheduled --> queued: its time comes (promoted by the scheduler)
+98 6 100 6 line transition 12 transition Editing --> [*]: DELETE

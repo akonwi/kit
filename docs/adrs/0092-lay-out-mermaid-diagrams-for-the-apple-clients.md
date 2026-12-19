@@ -91,7 +91,7 @@ most 20 of them composite, 120 transitions, 200 statements, and 200
 characters of text each. Notes, choice, fork and join states, concurrent regions and
 styling show the source with the reason. The parser is the Swift port of
 the terminal's (ADR 0046), so both accept the same syntax and refuse the
-rest for the same reasons; the terminal doesn't draw composite states yet.
+rest for the same reasons.
 
 A state is a rounded rectangle, the start a filled dot and the end a ring
 around a dot. Each transition is a curve with its own arrowhead, so a merge

@@ -246,12 +246,21 @@ composite state whose block holds it, or of the diagram, and a `direction`
 in a block is that composite state's. A composite state is a `state` part
 of its own, numbered where the source first names it, as any state is.
 
-The terminal draws state diagrams without composite states, and shows one
-with them as its source, with the reason; the Apple clients draw them
-(ADR 0092). The terminal draws the rest with the layered layout. Each
-state is a rounded box with its text, cut as a flowchart node's is; the start is a rounded box around
+The terminal draws state diagrams with the layered layout; the Apple
+clients draw them as graphics (ADR 0092). Each state is a rounded box with
+its text, cut as a flowchart node's is; the start is a rounded box around
 `●` and the end one around `◉`. Each transition is a solid arrow with its
 text, and repeated transitions are each drawn.
+
+The terminal draws composite states as a flowchart's subgraphs, in
+sections: a composite state is one dashed box marked `▸` with its title in
+the drawing that holds it, then drawn on its own beneath, under its title,
+flowing in its `direction`, else its parent's. A transition from a state
+outside a composite state to one inside it is drawn in both, reaching a
+dashed box named with where the other state is. A transition naming a
+composite state itself is drawn only where its box is: inside, its own
+start and end show where it's entered and left, so there is no `all of …`
+box. A composite state's box and heading point at it.
 
 ### Annotating a diagram
 

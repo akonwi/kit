@@ -1,0 +1,55 @@
+0 11 19 13 box state 2 state Active "Doing the work"
+0 20 13 20 box state 2 state Active "Doing the work"
+0 24 4 26 box state 3 state [*] (start of Active)
+0 32 6 32 box state 4 state Running
+0 34 4 36 box state 6 state [*] (start of Running)
+10 10 10 10 line transition 1 transition Idle --> Active: start
+10 13 10 14 line transition 10 transition Active --> [*]
+10 13 10 14 line transition 9 transition Active --> Idle: stop
+10 14 10 15 line transition 10 transition Active --> [*]
+10 14 21 14 line transition 9 transition Active --> Idle: stop
+10 15 10 15 line transition 10 transition Active --> [*]
+10 2 10 4 line transition 0 transition [*] --> Idle
+10 4 10 4 line transition 0 transition [*] --> Idle
+10 7 10 10 line transition 1 transition Idle --> Active: start
+12 3 12 4 line transition 9 transition Active --> Idle: stop
+12 3 21 3 line transition 9 transition Active --> Idle: stop
+12 4 12 4 line transition 9 transition Active --> Idle: stop
+20 35 24 35 line transition 6 transition Fetching --> Parsing
+21 25 23 25 line transition 3 transition Running --> Paused: pause
+21 25 23 25 line transition 8 transition Running --> [*]: finished
+21 3 21 14 line transition 9 transition Active --> Idle: stop
+22 8 27 8 box transition 9 transition Active --> Idle: stop
+23 23 23 25 line transition 3 transition Running --> Paused: pause
+23 23 36 23 line transition 3 transition Running --> Paused: pause
+23 25 23 27 line transition 8 transition Running --> [*]: finished
+23 27 36 27 line transition 8 transition Running --> [*]: finished
+23 30 30 30 box transition 4 transition Paused --> Running: resume
+24 35 24 35 line transition 6 transition Fetching --> Parsing
+25 27 34 27 box transition 8 transition Running --> [*]: finished
+25 34 35 36 box state 8 state Parsing
+26 23 32 23 box transition 3 transition Running --> Paused: pause
+35 35 39 35 line transition 7 transition Parsing --> [*]
+36 23 36 23 line transition 3 transition Running --> Paused: pause
+36 27 36 27 line transition 8 transition Running --> [*]: finished
+37 22 46 24 box state 5 state Paused
+37 26 41 28 box state 10 state [*] (end of Active)
+39 35 39 35 line transition 7 transition Parsing --> [*]
+4 25 6 25 line transition 2 transition [*] --> Running
+4 35 8 35 line transition 5 transition [*] --> Fetching
+40 34 44 36 box state 9 state [*] (end of Running)
+46 23 48 23 line transition 4 transition Paused --> Running: resume
+48 23 48 30 line transition 4 transition Paused --> Running: resume
+6 25 6 30 line transition 4 transition Paused --> Running: resume
+6 25 8 25 line transition 2 transition [*] --> Running
+6 25 8 25 line transition 4 transition Paused --> Running: resume
+6 30 48 30 line transition 4 transition Paused --> Running: resume
+6 5 13 7 box state 1 state Idle
+7 9 13 9 box transition 1 transition Idle --> Active: start
+8 0 12 2 box state 0 state [*] (start)
+8 16 12 18 box state 11 state [*] (end)
+8 25 8 25 line transition 2 transition [*] --> Running
+8 25 8 25 line transition 4 transition Paused --> Running: resume
+8 35 8 35 line transition 5 transition [*] --> Fetching
+9 24 21 26 box state 4 state Running
+9 34 20 36 box state 7 state Fetching

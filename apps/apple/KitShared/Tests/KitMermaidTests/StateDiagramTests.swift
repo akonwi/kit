@@ -27,8 +27,7 @@ struct StateDiagramTests {
 
     /// Each fixture reads as the terminal reads it: refused for the reason
     /// the terminal gives, or with its states and transitions numbered as
-    /// the terminal's annotations number them. The terminal doesn't draw
-    /// composite states yet.
+    /// the terminal's annotations number them.
     @Test(arguments: names) func readsAsTheTerminalNumbersIt(_ name: String) throws {
         let source = try Self.fixture(name)
         switch StateDiagram.read(source) {
@@ -37,11 +36,7 @@ struct StateDiagramTests {
         case .failure(let notDrawn):
             #expect(Mermaid.render(source) == .failure(notDrawn), "\(name)")
         case .success(let diagram):
-            if diagram.states.contains(where: \.composite) {
-                #expect(Mermaid.render(source) == .failure(NotDrawn(reason: "composite states aren't drawn yet")), "\(name)")
-            } else {
-                #expect(diagram.states.count > 0 && (try? Mermaid.render(source).get()) != nil, "\(name)")
-            }
+            #expect(diagram.states.count > 0 && (try? Mermaid.render(source).get()) != nil, "\(name)")
             for index in diagram.states.indices {
                 let summary = try DiagramAnnotationText.summary(source, Part(.state, index))
                 let state = diagram.states[index]
@@ -142,8 +137,6 @@ struct StateDiagramTests {
                                                                    "Submission (submissions table)"])
         #expect(diagram.states.filter { $0.parent == 3 }.map(\.id) == ["held", "queued", "sending", "accepted",
                                                                        "failed", "uncertain"])
-        #expect(Mermaid.render(try Self.fixture("state-issue-281")) == .failure(
-            NotDrawn(reason: "composite states aren't drawn yet")))
     }
 
     @Test func keepsToItsLimits() throws {

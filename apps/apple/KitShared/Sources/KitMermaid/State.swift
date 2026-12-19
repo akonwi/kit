@@ -12,8 +12,7 @@ import Foundation
 // composite states (`state Id {` … `}`, nested, each with its own `[*]` and
 // `direction`), `direction`, and `%%` comments. A state is in the composite
 // state whose block first names it. Notes, choice, fork and join states,
-// concurrent regions and styling are refused. The terminal doesn't draw
-// composite states yet, so `render` refuses them.
+// concurrent regions and styling are refused.
 
 /// A state diagram: its states and the transitions between them.
 public struct StateDiagram: Equatable, Sendable {
@@ -160,10 +159,12 @@ public struct StateDiagram: Equatable, Sendable {
     /// Draws the statements under a state diagram's header in cells, as the
     /// terminal does: each state a rounded box, the start and the end a
     /// rounded box around a dot and a ringed dot, and each transition an
-    /// arrow with its text, cut as a flowchart's is.
+    /// arrow with its text, cut as a flowchart's is. Composite states are
+    /// drawn as a flowchart's subgraphs are, in sections: each one a box in
+    /// the drawing that holds it, then drawn on its own beneath, under its
+    /// title.
     static func render(header: String, lines: [String], title: String) throws -> Canvas {
         let diagram = try parse(header: header, lines: lines, title: title)
-        if diagram.states.contains(where: \.composite) { throw NotDrawn("composite states aren't drawn yet") }
         let nodes = diagram.states.map { state in
             let shown = switch state.kind {
             case .start: startGlyph
@@ -176,14 +177,40 @@ public struct StateDiagram: Equatable, Sendable {
             Layers.Edge(from: transition.from, to: transition.to, stroke: .solid, head: .arrow,
                         label: Flowchart.clean(transition.text))
         }
-        let flow: Layers.Flow = switch diagram.direction {
-        case .down: .down
-        case .up: .up
-        case .right: .right
-        case .left: .left
+        var drawing: Canvas
+        let composites = diagram.states.indices.filter { diagram.states[$0].composite }
+        if composites.isEmpty {
+            drawing = try Layers.draw(Layers.Graph(nodes: nodes, edges: edges), title: Flowchart.clean(diagram.title),
+                                      flow: layersFlow(diagram.direction))
+        } else {
+            // A composite state stands for its subgraph, as a node naming a
+            // subgraph does in a flowchart; the states in it are its members.
+            var groupOf = [Int](repeating: -1, count: diagram.states.count)
+            for (group, state) in composites.enumerated() { groupOf[state] = group }
+            let groups = composites.map { index in
+                let state = diagram.states[index]
+                return Flowchart.Group(id: state.id, title: Flowchart.clean(state.text), text: state.text,
+                                       parent: state.parent.map { groupOf[$0] } ?? -1,
+                                       flow: state.direction.map(layersFlow))
+            }
+            let chart = Flowchart.Chart(nodes: nodes, edges: edges, flow: layersFlow(diagram.direction),
+                                        groups: groups, member: diagram.states.map { $0.parent.map { groupOf[$0] } ?? -1 },
+                                        alias: groupOf, texts: diagram.states.map(\.text),
+                                        labels: diagram.transitions.map(\.text))
+            // A transition naming a composite state is drawn only where its
+            // box is; inside, its own start and end show where it's entered
+            // and left.
+            drawing = try Flowchart.sections(chart, title: Flowchart.clean(diagram.title), grouping: Flowchart.Grouping(
+                group: "composite state",
+                tooMuch: "the composite states repeat too many states and transitions to draw",
+                whole: "diagram", allOf: false))
+            // A subgraph's box and heading stand for its composite state.
+            drawing.regions = drawing.regions.map { region in
+                guard region.target == .subgraph else { return region }
+                return Region(target: .node, index: composites[region.index], x0: region.x0, y0: region.y0,
+                              x1: region.x1, y1: region.y1, line: region.line)
+            }
         }
-        var drawing = try Layers.draw(Layers.Graph(nodes: nodes, edges: edges), title: Flowchart.clean(diagram.title),
-                                      flow: flow)
         drawing.regions = drawing.regions.compactMap { region in
             let target: Target
             switch region.target {
@@ -195,6 +222,16 @@ public struct StateDiagram: Equatable, Sendable {
                           y1: region.y1, line: region.line)
         }
         return drawing
+    }
+
+    /// The layout's flow for a diagram's direction.
+    private static func layersFlow(_ direction: Direction) -> Layers.Flow {
+        switch direction {
+        case .down: .down
+        case .up: .up
+        case .right: .right
+        case .left: .left
+        }
     }
 
     private struct Parser {

@@ -1,1 +1,93 @@
-not drawn: composite states aren't drawn yet
+drawn 215 46
+                         ┌┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┐                                                     ┌┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┐
+╭───╮                 ┌─►┊                        ┊                                                  ┌─►┊                                  ┊  ┌─── becomes a Sent message ──┐  ╭───╮
+│ ● ├─ POST /drafts ──┘  ┊ ▸ Draft (drafts table) ├─┬─── POST /submissions + draftId (draft dele… ───┘  ┊ ▸ Submission (submissions table) ├──┤                             └─►│   │
+╰───╯                ┌──►┊                        ┊ │                                               ┌──►┊                                  ┊  │                                │ ◉ │
+                     │   └┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘ ├─── its time comes (promoted by the schedul… ──┘   └┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘  │                             ┌─►│   │
+                     │                              │                                                                                         │                             │  ╰───╯
+                     │                              └──────────────────── DELETE ───────────────────┐                                        ┌┼─────────────────────────────┘
+                     │                                                                              └────────────────────────────────────────┘│
+                     │                                                                                                                        │
+                     └─────────────────────────────────────────── Undo (draft made from the send) ────────────────────────────────────────────┘
+
+Draft (drafts table)
+
+                                                                                   ╭───────────╮                                                                            ┌┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┐
+                                     ┌─ PUT scheduledFor (must pass send checks) ─►│ Scheduled ├──────────────────────────────┬─ its time comes (promoted by the schedul… ─►┊ Submission (submissions table) · queued ┊
+                                     │                                             ╰───────────╯                              │                                             └┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘
+                         ╭─────────╮ │                                                                                        │
+┌┈┈┈┐                 ┌─►│         │ │                                             ┌┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┐  │
+┊ ● ├─ POST /drafts ──┤  │ Editing ├─┼─ POST /submissions + draftId (draft dele… ─►┊ Submission (submissions table) · held ├─┐│
+└┈┈┈┘                ┌┼─►│         │ │                                             └┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘ ││
+                     ││  ╰─────────╯ │                                                                                       ││
+                     ││              │                                             ┌┈┈┈┐                                     ││
+                     ││              └────────────────── DELETE ──────────────────►┊ ◉ ┊                                     ││
+                     ││                                                            └┈┈┈┘                                     ││
+                     ││                                                                                                      ││
+                     └┼──────────────────────────────────────── unschedule / Cancel ─────────────────────────────────────────┼┘
+                      │                                                                                                      │
+                      └────────────────────────────────── Undo (draft made from the send) ───────────────────────────────────┘
+
+Submission (submissions table)
+
+                                                  ┌┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┐
+             ┌─ Undo (draft made from the send) ─►┊ Draft (drafts table) · Editing ├───────────────────────────────────────────────┐
+             │                                    └┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘                                               │                               ╭──────────╮                              ┌┈┈┈┐
+             │                                                                                                                     │                            ┌─►│ accepted ├──── becomes a Sent message ─►┊ ◉ ┊
+    ╭──────╮ │                                    ┌┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┐                                             │                            │  ╰──────────╯                              └┈┈┈┘
+ ┌─►│ held ├─┤                                    ┊ Draft (drafts table) · Scheduled ├─ its time comes (promoted by the schedul… ─┐│  ╭────────╮                │
+ │  ╰──────╯ │                                    └┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘                                            └┼─►│        │    ╭─────────╮ │  ╭────────╮
+ │           │                                                                                                                     │  │ queued ├───►│ sending ├─┼─►│ failed │
+ │           └─────────────────────────────────────────────── 5s hold ends ────────────────────────────────────────────────────────┼─►│        │    ╰─────────╯ │  ╰────────╯
+ │                                                                                                                                 │  ╰────────╯                │
+ │                                                                                                                                 │                            │  ╭───────────╮
+ │                                                                                                                                 │                            └─►│ uncertain │
+ │                                                                                                                                 │                               ╰───────────╯
+ │                                                                                                                                 │
+ └─────────────────────────────────────────── POST /submissions + draftId (draft dele… ────────────────────────────────────────────┘
+                         ffffffffffffffffffffffffff                                                     ffffffffffffffffffffffffffffffffffff
+fffff                 aaaf                        f                                                  aaaf                                  f  aaaa lllllll l llll lllllll aaa  fffff
+f l aa llll lllllll aaa  f l lllll lllllll llllll aaaaaa llll llllllllllll l lllllll llllll lllll aaaa  f l llllllllll llllllllllll llllll aaaa                             aaaf   f
+fffff                aaaaf                        f a                                               aaaaf                                  f  a                                f l f
+                     a   ffffffffffffffffffffffffff aaaa lll llll lllll lllllllll ll lll llllllll aaa   ffffffffffffffffffffffffffffffffffff  a                             aaaf   f
+                     a                              a                                                                                         a                             a  fffff
+                     a                              aaaaaaaaaaaaaaaaaaaaa llllll aaaaaaaaaaaaaaaaaaaa                                        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                     a                                                                              aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                     a                                                                                                                        a
+                     aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa llll llllll llll llll lll lllll aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+TTTTT TTTTTTT TTTTTT
+
+                                                                                   fffffffffffff                                                                            fffffffffffffffffffffffffffffffffffffffffff
+                                     aa lll llllllllllll lllll llll llll lllllll aaf lllllllll aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa lll llll lllll lllllllll ll lll llllllll aaf llllllllll llllllllllll llllll l llllll f
+                                     a                                             fffffffffffff                              a                                             fffffffffffffffffffffffffffffffffffffffffff
+                         fffffffffff a                                                                                        a
+fffff                 aaaf         f a                                             fffffffffffffffffffffffffffffffffffffffff  a
+f l aa llll lllllll aaa  f lllllll aaaa llll llllllllllll l lllllll llllll lllll aaf llllllllll llllllllllll llllll l llll aaaa
+fffff                aaaaf         f a                                             fffffffffffffffffffffffffffffffffffffffff aa
+                     aa  fffffffffff a                                                                                       aa
+                     aa              a                                             fffff                                     aa
+                     aa              aaaaaaaaaaaaaaaaaaa llllll aaaaaaaaaaaaaaaaaaaf l f                                     aa
+                     aa                                                            fffff                                     aa
+                     aa                                                                                                      aa
+                     aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa llllllllll l llllll aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                      a                                                                                                      a
+                      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa llll llllll llll llll lll lllll aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+TTTTTTTTTT TTTTTTTTTTTT TTTTTT
+
+                                                  ffffffffffffffffffffffffffffffffff
+             aa llll llllll llll llll lll lllll aaf lllll lllllll llllll l lllllll aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+             a                                    ffffffffffffffffffffffffffffffffff                                               a                               ffffffffffff                              fffff
+             a                                                                                                                     a                            aaaf llllllll aaaaa lllllll l llll lllllll aaf l f
+    ffffffff a                                    ffffffffffffffffffffffffffffffffffff                                             a                            a  ffffffffffff                              fffff
+ aaaf llll aaa                                    f lllll lllllll llllll l lllllllll aa lll llll lllll lllllllll ll lll llllllll aaa  ffffffffff                a
+ a  ffffffff a                                    ffffffffffffffffffffffffffffffffffff                                            aaaaf        f    fffffffffff a  ffffffffff
+ a           a                                                                                                                     a  f llllll aaaaaf lllllll aaaaaf llllll f
+ a           aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ll llll llll aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaf        f    fffffffffff a  ffffffffff
+ a                                                                                                                                 a  ffffffffff                a
+ a                                                                                                                                 a                            a  fffffffffffff
+ a                                                                                                                                 a                            aaaf lllllllll f
+ a                                                                                                                                 a                               fffffffffffff
+ a                                                                                                                                 a
+ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa llll llllllllllll l lllllll llllll lllll aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

@@ -19,8 +19,8 @@ use go:unicode/utf8
 // own `[*]` and `direction`), `direction`, and `%%` comments. A state is in
 // the composite state whose block first names it. Notes, choice, fork and
 // join states, concurrent regions and styling are refused so the source is
-// shown instead. The terminal doesn't draw composite states yet, so `render`
-// refuses them; the Apple clients do.
+// shown instead. The terminal draws composite states in sections, as a
+// flowchart's subgraphs; the Apple clients draw them as frames.
 
 let max_states = 60
 let max_composites = 20
@@ -507,13 +507,16 @@ let end_glyph = "◉"
 // Draws the statements under a state diagram's header: each state a
 // rounded box, the start and the end a rounded box around a dot and a
 // ringed dot, and each transition an arrow with its text, cut as a
-// flowchart's is.
+// flowchart's is. Composite states are drawn as a flowchart's subgraphs
+// are, in sections: each one a box in the drawing that holds it, then
+// drawn on its own beneath, under its title.
 fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
   let diagram = try parse(header, lines, title)
-  for state in diagram.states {
-    try within(not state.composite, "composite states aren't drawn yet")
-  }
   let nodes = &mut List::new<layers::Node>()
+  // Each composite state's subgraph, or -1; and each subgraph's state.
+  let group_of = &mut List::new<Int>()
+  let composites = &mut List::new<Int>()
+  mut index = 0
   for state in diagram.states {
     let shown = match state.kind {
       Kind::start => start_glyph,
@@ -527,6 +530,14 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
         shape: layers::Shape::round,
       },
     )
+    match state.composite {
+      true => {
+        group_of.push(composites.size())
+        composites.push(index)
+      },
+      false => group_of.push(-1),
+    }
+    index =+ 1
   }
   let edges = &mut List::new<layers::Edge>()
   for transition in diagram.transitions {
@@ -540,11 +551,82 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
       },
     )
   }
-  let drawing = try layers::draw(
-    layers::Graph{nodes: nodes.*, edges: edges.*},
-    flowchart::clean(diagram.title),
-    diagram.flow,
-  )
+  let drawing = match composites.size() == 0 {
+    true => {
+      try layers::draw(
+        layers::Graph{nodes: nodes.*, edges: edges.*},
+        flowchart::clean(diagram.title),
+        diagram.flow,
+      )
+    },
+    false => {
+      // A composite state stands for its subgraph, as a node naming a
+      // subgraph does in a flowchart; the states in it are its members.
+      let groups = &mut List::new<flowchart::Group>()
+      for at in composites {
+        let state = diagram.states.at(at).expect("composite")
+        groups.push(
+          flowchart::Group{
+            id: state.id,
+            title: flowchart::clean(joined(state.lines)),
+            parent: subgraph(group_of.*, state.parent),
+            flow: state.flow,
+          },
+        )
+      }
+      let member = &mut List::new<Int>()
+      for state in diagram.states {
+        member.push(subgraph(group_of.*, state.parent))
+      }
+      let drawn = try flowchart::sections(
+        flowchart::Flowchart{
+          nodes: nodes.*,
+          edges: edges.*,
+          flow: diagram.flow,
+          groups: groups.*,
+          member: member.*,
+          alias: group_of.*,
+        },
+        flowchart::clean(diagram.title),
+        // A transition naming a composite state is drawn only where its
+        // box is; inside, its own start and end show where it's entered
+        // and left.
+        flowchart::Grouping{
+          group: "composite state",
+          too_much: "the composite states repeat too many states and transitions to draw",
+          whole: "diagram",
+          all_of: false,
+        },
+      )
+      // A subgraph's box and heading stand for its composite state.
+      let regions = &mut List::new<canvas::Region>()
+      for region in drawn.regions {
+        regions.push(
+          match region.target {
+            canvas::Target::subgraph => {
+              canvas::Region{
+                target: canvas::Target::node,
+                index: composites.at(region.index).or(0),
+                x0: region.x0,
+                y0: region.y0,
+                x1: region.x1,
+                y1: region.y1,
+                line: region.line,
+              }
+            },
+            _ => region,
+          },
+        )
+      }
+      canvas::Canvas{
+        width: drawn.width,
+        height: drawn.height,
+        texts: drawn.texts,
+        cells: drawn.cells,
+        regions: regions.*,
+      }
+    },
+  }
   let regions = &mut List::new<canvas::Region>()
   for region in drawing.regions {
     let target = match region.target {
@@ -578,6 +660,14 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
       regions: regions.*,
     },
   )
+}
+
+// The subgraph of the composite state at index, or -1 for none.
+private fn subgraph(group_of: [Int], index: Int) Int {
+  match index < 0 {
+    true => -1,
+    false => group_of.at(index).or(-1),
+  }
 }
 
 private fn drawn(source: Str) canvas::Canvas!Str {
@@ -668,11 +758,7 @@ test fn composite_states_hold_the_states_their_blocks_first_name() Void!Str {
   let active = diagram.states.at(2).expect("Active")
   try testing::assert(strings::Join(active.lines, "|") == "Doing the work", "Active's title")
   try testing::assert(active.flow.or(layers::Flow::down) == layers::Flow::right, "Active flows right")
-  try testing::assert(diagram.flow == layers::Flow::down, "the diagram keeps flowing down")
-  expect_rejected(
-    "stateDiagram-v2\n  state Busy {{\n  A\n  }}",
-    "composite states aren't drawn yet",
-  )
+  testing::assert(diagram.flow == layers::Flow::down, "the diagram keeps flowing down")
 }
 
 test fn refuses_what_isnt_drawn_with_its_reason() Void!Str {
