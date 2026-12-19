@@ -1,0 +1,63 @@
+drawn 42 31
+    ╭───╮
+    │ ● │
+    ╰─┬─╯
+      │
+      ▼
+┌┈┈┈┈┈┈┈┈┈┈┐
+┊ ▸ Active ┊
+└┈┈┈┈┈┬┈┈┈┈┘
+      │
+      ▼
+    ╭───╮
+    │ ◉ │
+    ╰───╯
+
+Active
+
+   ╭───╮
+   │ ● │
+   ╰─┬─╯
+     ├───────────────────────────┐
+     ▼                           │
+╭─────────╮                      │
+│ Running │                      │
+╰────┬────╯                      │
+     │                           │ resume
+   pause                         │
+     ▼                           │
+╭────────╮   ┌─────────────────┐ │
+│ Paused │┈┈┈│ keeps its place │ │
+╰────┬───╯   └─────────────────┘ │
+     └───────────────────────────┘
+    fffff
+    f l f
+    ffaff
+      a
+      a
+ffffffffffff
+f l llllll f
+ffffffafffff
+      a
+      a
+    fffff
+    f l f
+    fffff
+
+TTTTTT
+
+   fffff
+   f l f
+   ffaff
+     aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+     a                           a
+fffffffffff                      a
+f lllllll f                      a
+fffffafffff                      a
+     a                           a llllll
+   lllll                         a
+     a                           a
+ffffffffff   ooooooooooooooooooo a
+f llllll foooo ooooo ooo ooooo o a
+fffffaffff   ooooooooooooooooooo a
+     aaaaaaaaaaaaaaaaaaaaaaaaaaaaa

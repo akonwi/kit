@@ -1,0 +1,1 @@
+not drawn: the note right of `Idle` isn't closed

@@ -1,0 +1,23 @@
+0 11 25 13 box note 1 note left of Busy: runs one job at a time
+26 12 28 12 line note 1 note left of Busy: runs one job at a time
+29 11 36 13 box state 2 state Busy
+29 5 36 7 box state 1 state Idle
+30 9 36 9 box transition 1 transition Idle --> Busy: start
+31 0 35 2 box state 0 state [*] (start)
+31 16 35 18 box state 3 state [*] (end)
+33 10 33 10 line transition 1 transition Idle --> Busy: start
+33 13 33 14 line transition 2 transition Busy --> Idle: done
+33 13 33 14 line transition 3 transition Busy --> [*]
+33 14 33 15 line transition 3 transition Busy --> [*]
+33 14 60 14 line transition 2 transition Busy --> Idle: done
+33 15 33 15 line transition 3 transition Busy --> [*]
+33 2 33 4 line transition 0 transition [*] --> Idle
+33 4 33 4 line transition 0 transition [*] --> Idle
+33 7 33 10 line transition 1 transition Idle --> Busy: start
+35 3 35 4 line transition 2 transition Busy --> Idle: done
+35 3 60 3 line transition 2 transition Busy --> Idle: done
+35 4 35 4 line transition 2 transition Busy --> Idle: done
+37 6 39 6 line note 0 note right of Idle: waits for a job
+40 5 58 7 box note 0 note right of Idle: waits for a job
+60 3 60 14 line transition 2 transition Busy --> Idle: done
+61 8 66 8 box transition 2 transition Busy --> Idle: done

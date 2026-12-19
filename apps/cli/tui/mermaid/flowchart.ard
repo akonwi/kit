@@ -72,6 +72,8 @@ struct Flowchart {
   // The subgraph a node's id names, or -1. Such a node stands for the
   // subgraph in edges and is not drawn itself.
   alias: [Int],
+  // Notes beside nodes, which only state diagrams have.
+  notes: [layers::Note],
 }
 
 // Text as one line, cut to max_text cells.
@@ -864,6 +866,7 @@ fn parse(header: Str, lines: [Str]) Flowchart!Str {
           groups: parser.groups,
           member: parser.member,
           alias: alias.*,
+          notes: [],
         },
       )
     },
@@ -875,7 +878,15 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
   let chart = try parse(header, lines)
   match chart.groups.size() == 0 {
     true => {
-      let drawing = try layers::draw(layers::Graph{nodes: chart.nodes, edges: chart.edges}, clean(title), chart.flow)
+      let drawing = try layers::draw(
+        layers::Graph{
+          nodes: chart.nodes,
+          edges: chart.edges,
+          notes: chart.notes,
+        },
+        clean(title),
+        chart.flow,
+      )
       let nodes = &mut List::new<canvas::Target>()
       let sources = &mut List::new<Int>()
       mut index = 0
@@ -894,7 +905,11 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
         retarget(
           drawing,
           Section{
-            graph: layers::Graph{nodes: chart.nodes, edges: chart.edges},
+            graph: layers::Graph{
+              nodes: chart.nodes,
+              edges: chart.edges,
+              notes: chart.notes,
+            },
             kinds: nodes.*,
             sources: sources.*,
             edges: edges.*,
@@ -1247,8 +1262,24 @@ private fn section(chart: Flowchart, outer: Int, all_of: Bool) Section {
     }
     edge_index =+ 1
   }
+  // A note is drawn beside its node where the node is drawn itself.
+  let notes = &mut List::new<layers::Note>()
+  for note in chart.notes {
+    match keys.get("n{note.node}") {
+      found => {
+        mut placed = note
+        placed.node = found
+        notes.push(placed)
+      },
+      _ => (),
+    }
+  }
   Section{
-    graph: layers::Graph{nodes: nodes.*, edges: edges.*},
+    graph: layers::Graph{
+      nodes: nodes.*,
+      edges: edges.*,
+      notes: notes.*,
+    },
     kinds: kinds.*,
     sources: sources.*,
     edges: firsts.*,

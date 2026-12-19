@@ -1,0 +1,27 @@
+drawn 90 13
+                                ┌───────────────────┐
+                                │ a person reads it │
+                                └───────────────────┘
+          ╭───────╮                  ┊
+╭───╮  ┌─►│       │             ╭────────╮                         ╭───────────╮
+│ ● ├──┘  │ Draft ├─── submit ─►│ Review ├────────────┬─ approve ─►│ Published │
+╰───╯ ┌──►│       │             ╰────────╯            │            ╰───────────╯
+      │   ╰───────╯                                   │                  ┊
+      │                                               │            ┌─────────────────────┐
+      │                                               │            │ visible to everyone │
+      │                                               │            └─────────────────────┘
+      │                                               │
+      └─────────────────── reject ────────────────────┘
+                                ooooooooooooooooooooo
+                                o o oooooo ooooo oo o
+                                ooooooooooooooooooooo
+          fffffffff                  o
+fffff  aaaf       f             ffffffffff                         fffffffffffff
+f l aaaa  f lllll aaaa llllll aaf llllll aaaaaaaaaaaaaaa lllllll aaf lllllllll f
+fffff aaaaf       f             ffffffffff            a            fffffffffffff
+      a   fffffffff                                   a                  o
+      a                                               a            ooooooooooooooooooooooo
+      a                                               a            o ooooooo oo oooooooo o
+      a                                               a            ooooooooooooooooooooooo
+      a                                               a
+      aaaaaaaaaaaaaaaaaaaa llllll aaaaaaaaaaaaaaaaaaaaa

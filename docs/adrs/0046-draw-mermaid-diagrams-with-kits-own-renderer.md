@@ -233,10 +233,17 @@ State diagrams are a subset of `stateDiagram` and `stateDiagram-v2`,
 parsed in `apps/cli/tui/mermaid/state.ard`: states, `[*]` as the start and
 the end, transitions `A --> B` with optional text after a `:` (`<br/>`
 breaks a line), `state Id`, `state "Text" as Id`, `Id : text`, composite
-states, `direction`, and `%%` comments, within 60 states, at most 20
-of them composite, 120 transitions, 200 statements, and 200 characters of text
-each. Notes, choice, fork and join states, concurrent regions and styling
-are refused.
+states, `direction`, notes, and `%%` comments, within 60 states, at most
+20 of them composite, 20 notes, 120 transitions, 200 statements, and 200
+characters of text each. Choice, fork and join states, concurrent regions
+and styling are refused.
+
+A note is `note left of Id : text` or `note right of Id : text`, or the
+same without the text, opening a block of text lines that `end note`
+closes; the block's lines and `<br/>` break its text, which may hold
+`-->`. A note may name a state the source hasn't yet, which declares it. A
+state has at most one note on each side. Floating notes (`note "text" as
+N`), `note over`, and notes on composite states are refused.
 
 A composite state is `state Id {` or `state "Text" as Id {`, then its
 statements, then `}` on a line of its own; blocks nest. A state is in the
@@ -262,6 +269,14 @@ composite state itself is drawn only where its box is: inside, its own
 start and end show where it's entered and left, so there is no `all of …`
 box. A composite state's box and heading point at it.
 
+A note is drawn as Mermaid places it: beside its state across the flow, on
+the left or right flowing down or up and above or below flowing across,
+joined to the middle of the state's side by a short dotted line. It is a
+square box in the note style around its text on one line, cut as a node's
+is, and layout keeps room for it so nothing else is drawn there. A note on
+a state inside a composite state is drawn in that composite state's
+section.
+
 ### Annotating a diagram
 
 A person can point at a part of a drawn diagram and comment on it, as on a
@@ -270,7 +285,7 @@ followed by what Kit read from the diagram about that part.
 
 - **Regions.** As it draws, the renderer records the cells where each part
   a person can point at was drawn: flowchart nodes, edges, and subgraphs,
-  state diagram states and transitions, and sequence participants,
+  state diagram states, transitions, and notes, and sequence participants,
   messages, notes, and blocks. Each part is named
   by its kind and its index in the parsed source. A box (a node, a
   subgraph's box or section heading, a participant, a message with its

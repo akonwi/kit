@@ -17,6 +17,8 @@ public struct MermaidGraphic: Equatable, Sendable {
         case title
         /// A group's title, inside its frame.
         case group
+        /// A note's text, inside it.
+        case note
     }
 
     /// One cubic Bézier piece of an edge, from the end of the one before.
@@ -150,6 +152,8 @@ public struct MermaidGraphic: Equatable, Sendable {
         case plate(CGRect)
         /// A node in its shape, filling the rectangle.
         case node(NodeShape, CGRect)
+        /// A note beside a node, in the note's colors.
+        case note(CGRect)
         /// A line of text centered on a point.
         case text(String, at: CGPoint, TextRole)
     }
@@ -299,6 +303,7 @@ extension MermaidGraphic {
             case .label: label
             case .title: title
             case .group: node
+            case .note: label
             }
         }
     }
@@ -361,7 +366,7 @@ extension MermaidGraphic.Element {
             let tip = edge.head.tip
             return edge.bounds.union(CGRect(x: tip.x - reach, y: tip.y - reach, width: reach * 2, height: reach * 2))
                 .insetBy(dx: -1, dy: -1)
-        case .plate(let rect), .node(_, let rect), .frame(let rect): return rect
+        case .plate(let rect), .node(_, let rect), .frame(let rect), .note(let rect): return rect
         case .text: return .null
         }
     }
@@ -376,6 +381,7 @@ extension MermaidGraphic.Element {
             }, part: edge.part, stroke: edge.stroke, ending: edge.ending))
         case .plate(let rect): .plate(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .frame(let rect): .frame(rect.offsetBy(dx: offset.dx, dy: offset.dy))
+        case .note(let rect): .note(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .node(let shape, let rect): .node(shape, rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .text(let text, let point, let role): .text(text, at: point.moved(by: offset), role)
         }

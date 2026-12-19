@@ -1,0 +1,39 @@
+drawn 67 19
+                               ╭───╮
+                               │ ● │
+                               ╰─┬─╯
+                                 │ ┌────────────────────────┐
+                                 ▼ ▼                        │
+                             ╭──────╮   ┌─────────────────┐ │
+                             │ Idle │┈┈┈│ waits for a job │ │
+                             ╰───┬──╯   └─────────────────┘ │
+                                 │                          │ done
+                               start                        │
+                                 ▼                          │
+┌────────────────────────┐   ╭──────╮                       │
+│ runs one job at a time │┈┈┈│ Busy │                       │
+└────────────────────────┘   ╰───┬──╯                       │
+                                 ├──────────────────────────┘
+                                 ▼
+                               ╭───╮
+                               │ ◉ │
+                               ╰───╯
+                               fffff
+                               f l f
+                               ffaff
+                                 a aaaaaaaaaaaaaaaaaaaaaaaaaa
+                                 a a                        a
+                             ffffffff   ooooooooooooooooooo a
+                             f llll foooo ooooo ooo o ooo o a
+                             ffffafff   ooooooooooooooooooo a
+                                 a                          a llll
+                               lllll                        a
+                                 a                          a
+oooooooooooooooooooooooooo   ffffffff                       a
+o oooo ooo ooo oo o oooo oooof llll f                       a
+oooooooooooooooooooooooooo   ffffafff                       a
+                                 aaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                                 a
+                               fffff
+                               f l f
+                               fffff

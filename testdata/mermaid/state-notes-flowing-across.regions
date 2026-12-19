@@ -1,0 +1,26 @@
+0 4 4 6 box state 0 state [*] (start)
+10 3 18 7 box state 1 state Draft
+18 5 31 5 line transition 1 transition Draft --> Review: submit
+22 5 29 5 box transition 1 transition Draft --> Review: submit
+26 12 33 12 box transition 3 transition Review --> Draft: reject
+31 5 31 5 line transition 1 transition Draft --> Review: submit
+32 0 52 2 box note 0 note left of Review: a person reads it
+32 4 41 6 box state 2 state Review
+37 3 37 3 line note 0 note left of Review: a person reads it
+4 5 7 5 line transition 0 transition [*] --> Draft
+41 5 54 5 line transition 2 transition Review --> Published: approve
+41 5 54 5 line transition 3 transition Review --> Draft: reject
+54 5 54 12 line transition 3 transition Review --> Draft: reject
+54 5 66 5 line transition 2 transition Review --> Published: approve
+56 5 64 5 box transition 2 transition Review --> Published: approve
+6 12 54 12 line transition 3 transition Review --> Draft: reject
+6 6 6 12 line transition 3 transition Review --> Draft: reject
+6 6 9 6 line transition 3 transition Review --> Draft: reject
+66 5 66 5 line transition 2 transition Review --> Published: approve
+67 4 79 6 box state 3 state Published
+67 8 89 10 box note 1 note right of Published: visible to everyone
+7 4 7 5 line transition 0 transition [*] --> Draft
+7 4 9 4 line transition 0 transition [*] --> Draft
+73 7 73 7 line note 1 note right of Published: visible to everyone
+9 4 9 4 line transition 0 transition [*] --> Draft
+9 6 9 6 line transition 3 transition Review --> Draft: reject

@@ -10,9 +10,10 @@ import Foundation
 // The subset: states, `[*]` as the start and the end, transitions with
 // optional text (`<br/>` breaks it), `state "Text" as Id`, `Id : text`,
 // composite states (`state Id {` … `}`, nested, each with its own `[*]` and
-// `direction`), `direction`, and `%%` comments. A state is in the composite
-// state whose block first names it. Notes, choice, fork and join states,
-// concurrent regions and styling are refused.
+// `direction`), `direction`, notes left or right of a state, and `%%`
+// comments. A state is in the composite state whose block first names it.
+// Floating notes, notes over or on composite states, choice, fork and join
+// states, concurrent regions and styling are refused.
 
 /// A state diagram: its states and the transitions between them.
 public struct StateDiagram: Equatable, Sendable {
@@ -49,6 +50,22 @@ public struct StateDiagram: Equatable, Sendable {
         public var text: String { lines.joined(separator: " ") }
     }
 
+    /// Which side of its state a note is on, as the diagram flows down;
+    /// flowing across, left is above and right below.
+    public enum Side: String, Equatable, Sendable {
+        case left, right
+    }
+
+    public struct Note: Equatable, Sendable {
+        /// The index of the state it's beside.
+        public let state: Int
+        public let side: Side
+        /// Its text, a line for each line of a block or `<br/>`.
+        public internal(set) var lines: [String]
+
+        public var text: String { lines.joined(separator: " ") }
+    }
+
     public struct Transition: Equatable, Sendable {
         /// Indexes of the states it leaves and enters.
         public let from: Int
@@ -69,9 +86,12 @@ public struct StateDiagram: Equatable, Sendable {
     /// Transitions in source order. A transition's index is its part's
     /// index.
     public internal(set) var transitions: [Transition] = []
+    /// Notes in source order. A note's index is its part's index.
+    public internal(set) var notes: [Note] = []
 
     static let maxStates = 60
     static let maxComposites = 20
+    static let maxNotes = 20
     static let maxTransitions = 120
     static let maxStatements = 200
     /// The most characters of text in one state, transition, or title.
@@ -117,10 +137,16 @@ public struct StateDiagram: Equatable, Sendable {
             if statements > maxStatements { throw NotDrawn("more than \(maxStatements) statements") }
             try parser.statement(line)
         }
+        if let open = parser.noting {
+            throw NotDrawn("the note \(open.side.rawValue) of `\(parser.diagram.states[open.state].id)` isn't closed")
+        }
         if let open = parser.blocks.last {
             throw NotDrawn("composite state `\(parser.diagram.states[open].id)` isn't closed")
         }
         if parser.diagram.states.isEmpty { throw NotDrawn("the diagram has no states") }
+        if parser.diagram.notes.contains(where: { parser.diagram.states[$0.state].composite }) {
+            throw NotDrawn("notes on composite states aren't drawn yet")
+        }
         return parser.diagram
     }
 
@@ -177,10 +203,14 @@ public struct StateDiagram: Equatable, Sendable {
             Layers.Edge(from: transition.from, to: transition.to, stroke: .solid, head: .arrow,
                         label: Flowchart.clean(transition.text))
         }
+        let notes = diagram.notes.enumerated().map { at, note in
+            Layers.Note(node: note.state, before: note.side == .left,
+                        text: Flowchart.clean(note.lines.joined(separator: " ")), index: at)
+        }
         var drawing: Canvas
         let composites = diagram.states.indices.filter { diagram.states[$0].composite }
         if composites.isEmpty {
-            drawing = try Layers.draw(Layers.Graph(nodes: nodes, edges: edges), title: Flowchart.clean(diagram.title),
+            drawing = try Layers.draw(Layers.Graph(nodes: nodes, edges: edges, notes: notes), title: Flowchart.clean(diagram.title),
                                       flow: layersFlow(diagram.direction))
         } else {
             // A composite state stands for its subgraph, as a node naming a
@@ -196,7 +226,7 @@ public struct StateDiagram: Equatable, Sendable {
             let chart = Flowchart.Chart(nodes: nodes, edges: edges, flow: layersFlow(diagram.direction),
                                         groups: groups, member: diagram.states.map { $0.parent.map { groupOf[$0] } ?? -1 },
                                         alias: groupOf, texts: diagram.states.map(\.text),
-                                        labels: diagram.transitions.map(\.text))
+                                        labels: diagram.transitions.map(\.text), notes: notes)
             // A transition naming a composite state is drawn only where its
             // box is; inside, its own start and end show where it's entered
             // and left.
@@ -216,6 +246,7 @@ public struct StateDiagram: Equatable, Sendable {
             switch region.target {
             case .node: target = .state
             case .edge: target = .transition
+            case .note: target = .note
             default: return nil
             }
             return Region(target: target, index: region.index, x0: region.x0, y0: region.y0, x1: region.x1,
@@ -247,14 +278,19 @@ public struct StateDiagram: Equatable, Sendable {
         /// The composite states whose blocks are open, innermost last.
         var blocks: [Int] = []
         var composites = 0
+        /// The note whose block is open, if any, and the lines read into it.
+        var noting: Note?
+        var noted: [String] = []
 
         mutating func statement(_ line: String) throws {
-            if Go.contains(line, "-->") { return try transition(line) }
             let word = Mermaid.firstWord(line)
+            if noting != nil { return try noteLine(line) }
+            // A note's text may hold `-->`.
+            if word == "note" { return try note(Go.trimSpace(Go.trimPrefix(line, word)), line) }
+            if Go.contains(line, "-->") { return try transition(line) }
             switch word {
             case "direction": return try direction(Go.trimSpace(Go.trimPrefix(line, word)), line)
             case "state": return try declaration(Go.trimSpace(Go.trimPrefix(line, word)), line)
-            case "note": throw NotDrawn("notes aren't drawn yet")
             case "--": throw NotDrawn("concurrent regions aren't drawn yet")
             case "}":
                 guard line == "}" else { throw NotDrawn("unsupported line `\(line)`") }
@@ -282,6 +318,49 @@ public struct StateDiagram: Equatable, Sendable {
             }
             guard StateDiagram.validName(line) else { throw NotDrawn("unsupported line `\(line)`") }
             _ = try state(line)
+        }
+
+        /// `note left of Id : text`, or `note right of Id` opening a block
+        /// that `end note` closes.
+        private mutating func note(_ rest: String, _ line: String) throws {
+            if Go.hasPrefix(rest, "\"") { throw NotDrawn("floating notes aren't drawn yet") }
+            let side: Side
+            if Go.hasPrefix(rest, "left of ") {
+                side = .left
+            } else if Go.hasPrefix(rest, "right of ") {
+                side = .right
+            } else {
+                throw NotDrawn("unsupported line `\(line)`")
+            }
+            let after = Go.trimSpace(rest.slice(start: Go.index(rest, " of ") + 4) ?? "")
+            let colon = Go.index(after, ":")
+            let id = colon >= 0 ? Go.trimSpace(after.slice(end: colon) ?? "") : after
+            guard StateDiagram.validName(id) else { throw NotDrawn("`\(id)` isn't a state name") }
+            let index = try state(id)
+            if diagram.notes.count >= StateDiagram.maxNotes {
+                throw NotDrawn("more than \(StateDiagram.maxNotes) notes")
+            }
+            if diagram.notes.contains(where: { $0.state == index && $0.side == side }) {
+                throw NotDrawn("`\(id)` has more than one note on its \(side.rawValue)")
+            }
+            if colon >= 0 {
+                diagram.notes.append(Note(state: index, side: side,
+                                          lines: try StateDiagram.text(after.slice(start: colon + 1) ?? "")))
+            } else {
+                noting = Note(state: index, side: side, lines: [])
+                noted = []
+            }
+        }
+
+        /// A line of an open note's block, or the `end note` closing it.
+        private mutating func noteLine(_ line: String) throws {
+            guard line == "end note", var note = noting else {
+                noted.append(line)
+                return
+            }
+            note.lines = try StateDiagram.text(noted.joined(separator: "\n"))
+            diagram.notes.append(note)
+            noting = nil
         }
 
         private mutating func transition(_ line: String) throws {

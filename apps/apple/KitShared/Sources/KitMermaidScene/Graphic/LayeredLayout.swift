@@ -52,8 +52,10 @@ enum LayeredLayout {
         var along: CGFloat
         var across: CGFloat
         /// Room kept past its far side across the flow, such as for a loop
-        /// on itself.
+        /// on itself or a note after it, and past its near side, such as
+        /// for a note before it.
         var beside: CGFloat = 0
+        var near: CGFloat = 0
         /// The extent along the flow of what is kept beside it, centered on
         /// it, when that is more than its own: its rank is made that thick.
         var besideAlong: CGFloat = 0
@@ -380,6 +382,7 @@ enum LayeredLayout {
         var along = nodes.map(\.along)
         var across = nodes.map(\.across)
         var beside = nodes.map(\.beside)
+        var nearRoom = nodes.map(\.near)
         var kind = [Kind](repeating: .node, count: n)
         var member: [Int?] = nodes.map(\.cluster)
         var chains: [[Int]] = []
@@ -392,6 +395,7 @@ enum LayeredLayout {
             along.append(size.height)
             across.append(size.width)
             beside.append(0)
+            nearRoom.append(0)
             kind.append(type)
             member.append(cluster)
             return rank.count - 1
@@ -651,7 +655,7 @@ enum LayeredLayout {
             } else if let border = borderOf[b], !border.left {
                 space = clusters[border.cluster].padding
             }
-            return across[a] / 2 + beside[a] + space + across[b] / 2
+            return across[a] / 2 + beside[a] + space + nearRoom[b] + across[b] / 2
         }
         func weight(_ a: Int, _ b: Int) -> CGFloat {
             switch (kind[a], kind[b]) {
@@ -841,7 +845,9 @@ enum LayeredLayout {
             let (outPort, inPort) = spreadPorts()
             // Typed: Xcode 26's compiler can't check these in reasonable
             // time untyped.
-            let nearSides: [CGFloat] = (0..<count).map { vertex -> CGFloat in x[vertex] - across[vertex] / 2 }
+            let nearSides: [CGFloat] = (0..<count).map { vertex -> CGFloat in
+                x[vertex] - across[vertex] / 2 - nearRoom[vertex]
+            }
             let farSides: [CGFloat] = (0..<count).map { vertex -> CGFloat in
                 x[vertex] + across[vertex] / 2 + beside[vertex]
             }
@@ -853,7 +859,7 @@ enum LayeredLayout {
             /// Where vertex has room, between its neighbors and in the drawing.
             func room(_ vertex: Int) -> ClosedRange<CGFloat>? {
                 let half: CGFloat = across[vertex] / 2
-                var low: CGFloat = lowest + half
+                var low: CGFloat = lowest + half + nearRoom[vertex]
                 var high: CGFloat = highest - half - beside[vertex]
                 let members = ranks[rank[vertex]], at = pos[vertex]
                 if at > 0 { low = max(low, x[members[at - 1]] + separation(members[at - 1], vertex)) }
@@ -902,7 +908,7 @@ enum LayeredLayout {
             }
         }
 
-        let left = (0..<count).map { x[$0] - across[$0] / 2 }.min() ?? 0
+        let left = (0..<count).map { x[$0] - across[$0] / 2 - nearRoom[$0] }.min() ?? 0
         for vertex in 0..<count { x[vertex] -= left }
         // Typed: Xcode 26's compiler can't check it in reasonable time untyped.
         let rightEdges: [CGFloat] = (0..<count).map { vertex -> CGFloat in

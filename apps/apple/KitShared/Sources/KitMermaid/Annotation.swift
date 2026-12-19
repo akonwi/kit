@@ -309,12 +309,18 @@ public enum DiagramAnnotationText {
         return transition.lines.isEmpty ? link : "\(link): \(transition.text)"
     }
 
+    /// A note as the source writes it, on one line.
+    private static func noteText(_ diagram: StateDiagram, _ note: StateDiagram.Note) -> String {
+        "note \(note.side.rawValue) of \(diagram.states[note.state].id): \(note.text)"
+    }
+
     private static func inStates(_ diagram: StateDiagram, _ part: Part) -> Bool {
         let index = part.index
         guard index >= 0 else { return false }
         switch part.target {
         case .state: return index < diagram.states.count
         case .transition: return index < diagram.transitions.count
+        case .note: return index < diagram.notes.count
         default: return false
         }
     }
@@ -351,6 +357,12 @@ public enum DiagramAnnotationText {
             lines.append("Transitions in: \(listed(into))")
             lines.append("Transitions out: \(listed(out))")
             lines.append("Neighbors: \(listed(neighbors))")
+            let notes = diagram.notes.filter { $0.state == index }.map { noteText(diagram, $0) }
+            if !notes.isEmpty { lines.append("Notes: \(listed(notes))") }
+        case .note:
+            let note = diagram.notes[index]
+            lines.append("Target: \(noteText(diagram, note))")
+            lines.append("Beside: state \(stateName(diagram, note.state))")
         case .transition:
             let transition = diagram.transitions[index]
             lines.append("Target: transition \(transitionText(diagram, transition))")
