@@ -251,8 +251,8 @@ struct BrowserMouseButtonTests {
 
         try harness.click(2, at: centre)
         let notes = harness.folder.appending(path: "notes.txt")
-        try await eventually { FileManager.default.fileExists(atPath: notes.path) }
+        // The file appears when the download starts, and is whole when it finishes.
+        try await eventually { (try? String(contentsOf: notes, encoding: .utf8)) == "hi" }
         #expect(tab.waitingDownload == nil)
-        #expect(try String(contentsOf: notes, encoding: .utf8) == "hi")
     }
 }

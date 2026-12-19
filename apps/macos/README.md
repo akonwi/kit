@@ -254,13 +254,18 @@ apps/apple/KitShared/script/generate_openapi.sh
 apps/apple/KitShared/script/generate_openapi.sh --check
 ```
 
-Run macOS tests from the package directory:
+Run the macOS tests:
 
 ```sh
-cd apps/macos
-xcodebuild -scheme Kit -destination 'platform=macOS' \
-  -derivedDataPath .build/xcode -skipPackagePluginValidation test
+apps/macos/script/test.sh
 ```
+
+It builds the tests once, runs every suite but those that load real WebKit
+pages, then runs those on their own, one at a time, as CI does: WebKit does its work on the
+main thread, and beside the rest of the suite a page can take longer to load
+than a test waits. A suite that loads real pages belongs in the script's
+list. `xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath
+.build/xcode -skipPackagePluginValidation test` still runs everything at once.
 
 The suite runs under `xcodebuild` only, not `swift test`. Window and WebKit
 tests rely on AppKit's event loop, and `swift test` runs the main run loop

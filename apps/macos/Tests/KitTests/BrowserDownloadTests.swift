@@ -61,10 +61,10 @@ import WebKit
         try await eventually { page.tab.waitingDownload != nil }
         #expect(page.tab.waitingDownload == BrowserDownloadRequest(site: site(page), filename: "report.txt"))
         #expect(try page.engine.answerDownload(allow: true))
-        try await eventually { FileManager.default.fileExists(atPath: page.report.path) }
+        // The file appears when the download starts, and is whole when it finishes.
+        try await eventually { page.feedback.items.last?.title == "Downloaded report.txt" }
         #expect(try String(contentsOf: page.report, encoding: .utf8) == "quarterly numbers")
         #expect(page.tab.waitingDownload == nil)
-        try await eventually { page.feedback.items.last?.title == "Downloaded report.txt" }
         // The held response was the one saved; the form was sent once.
         #expect(page.requests("POST /export") == 1)
     }
@@ -119,7 +119,7 @@ import WebKit
         try await eventually { page.tab.waitingDownload?.filename == "report.txt" }
         #expect(page.tab.waitingDownload == BrowserDownloadRequest(site: site(page), filename: "report.txt"))
         #expect(try page.engine.answerDownload(allow: true))
-        try await eventually { FileManager.default.fileExists(atPath: page.report.path) }
+        try await eventually { page.feedback.items.last?.title == "Downloaded report.txt" }
         #expect(page.tab.waitingDownload == nil)
         #expect(try FileManager.default.contentsOfDirectory(atPath: page.folder.path) == ["report.txt"])
     }

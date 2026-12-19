@@ -103,8 +103,12 @@ import WebKit
         #expect(try await page() == "board 120,80")
 
         #expect(try await act(#""action":"type","ref":"e1","text":"Grace""#).error == nil)
+        // WebKit hands the page its keys one at a time, each after the main
+        // thread hears the last was handled, so they can still be arriving.
         let webView = try #require(try tab.agentEngine().view as? WKWebView)
-        #expect(try await webView.evaluateJavaScript("document.getElementById('name').value") as? String == "Grace")
+        try await eventually {
+            (try? await webView.evaluateJavaScript("document.getElementById('name').value") as? String) == "Grace"
+        }
 
         let chooser = try await act(#""action":"click","ref":"e2""#)
         #expect(chooser.error == nil)
