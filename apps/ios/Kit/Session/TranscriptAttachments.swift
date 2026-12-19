@@ -1,6 +1,7 @@
 import AVKit
 import ImageIO
 import KitClient
+import KitConversationUI
 import SwiftUI
 import UIKit
 
@@ -159,6 +160,8 @@ struct TranscriptFilmstrip: View {
 struct GalleryTile: View {
     @Environment(\.displayScale) private var scale
     @Environment(\.transcriptImages) private var loader
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     let image: GalleryImage
     let label: String
     /// The tile's longer side in points, which sets the decode's size; 0
@@ -168,9 +171,16 @@ struct GalleryTile: View {
     @State private var picture: CGImage?
     @State private var failure: String?
     @State private var attempt = 0
+    /// The image's frames, when it's animated.
+    @State private var animation: AnimatedImage?
+    /// Loops an animated image while it's on screen, unless Reduce Motion is on.
+    @State private var player: AnimatedImagePlayer?
+    @State private var scrolledIn = true
 
     private var pixels: Int { FilmstripLayout.decodePixels(points: decodePoints, scale: scale) }
     private var shown: CGImage? { picture ?? loader?.cachedThumbnail(image, maxPixel: pixels) }
+    /// Whether an animated tile may advance: scrolled into view in an active app.
+    private var playable: Bool { scrolledIn && scenePhase == .active }
 
     var body: some View {
         Button {
@@ -188,17 +198,46 @@ struct GalleryTile: View {
             // A video's tile is drawn without its file.
             guard !image.isVideo, decodePoints > 0 else { return }
             guard let loader else { failure = "Image unavailable"; return }
-            if let cached = loader.cachedThumbnail(image, maxPixel: pixels) { picture = cached; return }
             do {
-                let decoded = try await loader.thumbnail(image, maxPixel: pixels)
-                if !Task.isCancelled { picture = decoded }
+                if let cached = loader.cachedThumbnail(image, maxPixel: pixels) {
+                    picture = cached
+                } else {
+                    let decoded = try await loader.thumbnail(image, maxPixel: pixels)
+                    guard !Task.isCancelled else { return }
+                    picture = decoded
+                }
             } catch is CancellationError {
+                return
             } catch {
                 if !Task.isCancelled { failure = error.localizedDescription }
+                return
             }
+            // The still shows first; an animated one starts once its file is read.
+            let animation = try? await loader.animation(image)
+            guard !Task.isCancelled else { return }
+            self.animation = animation
+            makePlayer()
         }
+        .onScrollVisibilityChange(threshold: 0.01) { scrolledIn = $0 }
+        .onChange(of: playable) { player?.isActive = playable }
+        .onChange(of: reduceMotion) { makePlayer() }
         // Off screen, the picture is left to the loader's bounded cache.
-        .onDisappear { picture = nil }
+        .onDisappear {
+            picture = nil
+            player?.isActive = false
+            player = nil
+            animation = nil
+        }
+    }
+
+    /// Loops the animated image from its first frame, held still under
+    /// Reduce Motion, where the viewer plays it on request.
+    private func makePlayer() {
+        player?.isActive = false
+        guard let animation, !reduceMotion else { player = nil; return }
+        let player = AnimatedImagePlayer(image: animation, maxPixel: pixels, playing: true, first: shown)
+        player.isActive = playable
+        self.player = player
     }
 
     private struct Request: Equatable { let id: String; let pixels: Int; let attempt: Int; let store: ObjectIdentifier? }
@@ -222,7 +261,7 @@ struct GalleryTile: View {
                     .padding(.horizontal, 8)
                     .accessibilityHidden(true)
                 } else if let shown {
-                    Image(decorative: shown, scale: 1).resizable().aspectRatio(contentMode: .fill)
+                    Image(decorative: player?.frame ?? shown, scale: 1).resizable().aspectRatio(contentMode: .fill)
                 } else if let failure {
                     VStack(spacing: 6) {
                         Image(systemName: "photo").foregroundStyle(Theme.muted)
@@ -234,6 +273,9 @@ struct GalleryTile: View {
                 } else {
                     ProgressView().controlSize(.small)
                 }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if let animation, shown != nil { AnimatedImageBadge(animation.format, size: 11) }
             }
             .clipShape(RoundedRectangle(cornerRadius: Theme.controlRadius))
             .overlay { RoundedRectangle(cornerRadius: Theme.controlRadius).strokeBorder(Theme.border, lineWidth: 0.5) }
@@ -365,6 +407,7 @@ struct ImageViewer: View {
     let loader: (any GalleryImageLoading)?
     let zoom: Namespace.ID
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position: Int?
     @State private var pages: ViewerPages
 
@@ -394,14 +437,22 @@ struct ImageViewer: View {
                 ToolbarItem(placement: .topBarLeading) {
                     ViewerShareButton(gallery: gallery, pages: pages)
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    ViewerPlaybackButton(picture: pages.picture(gallery.current))
+                }
             }
         }
         .navigationTransition(.zoom(sourceID: gallery.current.id, in: zoom))
         .interactiveDismissDisabled(pages.zoomed)
         .accessibilityIdentifier("image-viewer")
         .onAppear {
+            pages.reducesMotion = reduceMotion
             position = gallery.index
             pages.keep(around: gallery.index)
+        }
+        .onChange(of: reduceMotion) { _, reduce in
+            pages.reducesMotion = reduce
+            if reduce { pages.pauseAnimations() }
         }
         .onDisappear { pages.stop() }
         .onChange(of: position) { _, index in
@@ -489,6 +540,8 @@ final class ViewerPages {
     var files: [String: URL] = [:]
     /// Whether a swipe is under way, which defers moving on until it ends.
     @ObservationIgnored var paging = false
+    /// Whether Reduce Motion is on, so animated images open paused.
+    @ObservationIgnored var reducesMotion = false
     @ObservationIgnored let images: [GalleryImage]
     @ObservationIgnored let loader: (any GalleryImageLoading)?
     /// Stages the gallery's videos for the player, which a video's page
@@ -536,6 +589,11 @@ final class ViewerPages {
         for image in order.filter(images.indices.contains).map({ images[$0] }) { load(image) }
     }
 
+    /// Pauses every animated image, as turning Reduce Motion on does.
+    func pauseAnimations() {
+        for picture in pictures.values { picture.player?.pause() }
+    }
+
     /// Stops decoding and lets every picture go, for a viewer that closed.
     func stop() {
         for load in loads.values { load.cancel() }
@@ -563,7 +621,13 @@ final class ViewerPages {
                 let decoded = await decoder.picture(data)
                 try Task.checkCancellation()
                 guard let decoded else { picture.failure = "This image can’t be shown."; return }
+                let animation = await AnimatedImage.read(data)
+                try Task.checkCancellation()
                 picture.image = decoded
+                if let animation {
+                    picture.player = AnimatedImagePlayer(image: animation, maxPixel: animation.frameSide(within: ViewerPage.animatedSide),
+                                                         playing: self?.reducesMotion != true, first: decoded.cgImage)
+                }
                 if let url = await GalleryFiles.write(data, id: image.id, filename: image.filename), !Task.isCancelled {
                     self?.files[image.id] = url
                 }
@@ -588,14 +652,48 @@ actor ViewerDecoder {
     }
 }
 
+/// Lets the shown page's animated image advance while the app is active.
+private struct ViewerPlaybackClock: View {
+    @Environment(\.scenePhase) private var scenePhase
+    let player: AnimatedImagePlayer
+    let shown: Bool
+
+    var body: some View {
+        Color.clear
+            .onChange(of: shown && scenePhase == .active, initial: true) { _, active in player.isActive = active }
+            .onDisappear { player.isActive = false }
+    }
+}
+
+/// Pause or Play for the shown image, when it's animated.
+struct ViewerPlaybackButton: View {
+    let picture: ViewerPicture
+
+    var body: some View {
+        if let player = picture.player {
+            Button {
+                player.toggle()
+            } label: {
+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+            }
+            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+            .accessibilityIdentifier("image-playback")
+        }
+    }
+}
+
 /// One image's decoded picture in the viewer, or why it couldn't be shown.
 @MainActor @Observable
 final class ViewerPicture {
     fileprivate(set) var image: UIImage?
+    /// Plays an animated image; nil for a still one.
+    fileprivate(set) var player: AnimatedImagePlayer?
     var failure: String?
 
     /// Lets the picture go; one that failed is tried again when kept next.
     func release() {
+        player?.isActive = false
+        player = nil
         image = nil
         failure = nil
     }
@@ -631,6 +729,9 @@ struct ViewerPage: View, Equatable {
     /// The longest side the viewer decodes: sharp when zoomed on a phone,
     /// and about 64 MB at most however large the file.
     nonisolated static let maximumSide = 4096
+    /// The longest side an animated image's frames are decoded at, so the
+    /// two a player holds stay under about 32 MB.
+    nonisolated static let animatedSide = 2048
 
     nonisolated static func == (lhs: ViewerPage, rhs: ViewerPage) -> Bool {
         lhs.image == rhs.image && lhs.picture === rhs.picture && lhs.shown == rhs.shown && lhs.pages === rhs.pages
@@ -652,7 +753,9 @@ struct ViewerPage: View, Equatable {
                 GalleryVideoPage(video: image, loader: pages.videos, shown: shown,
                                  takePlayRequest: { [pages] in pages.takePlayRequest($0) })
             } else if let decoded = picture.image {
-                let fitted = ZoomableImage(image: Image(uiImage: decoded), zoomed: zoomed)
+                let fitted = ZoomableImage(image: picture.player?.frame.map { Image(decorative: $0, scale: 1) } ?? Image(uiImage: decoded),
+                                           zoomed: zoomed)
+                    .background { if let player = picture.player { ViewerPlaybackClock(player: player, shown: shown) } }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(image.caption.map { "\(image.filename), \($0)" } ?? image.filename)
                     .accessibilityValue(place ?? "")

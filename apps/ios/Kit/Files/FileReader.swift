@@ -1,6 +1,7 @@
 import Foundation
 import ImageIO
 import KitClient
+import KitConversationUI
 import UIKit
 
 /// One file as last downloaded from the server (ADR 0074): its text or
@@ -44,6 +45,8 @@ final class FileReader {
     private(set) var text: Text?
     /// A supported image, without line comments.
     private(set) var image: UIImage?
+    /// The image's frames and timing, when it's animated.
+    private(set) var animation: AnimatedImage?
     private(set) var video: VideoPlaybackFile?
     /// The video download under way, which leaving the file cancels even
     /// when a refresh started it outside the view's own task.
@@ -169,6 +172,7 @@ final class FileReader {
                 if onServer { readPath = viewed.path }
                 size = viewed.size
                 image = decoded.image
+                animation = decoded.animation
                 self.changed = changed
                 text = nil; file = nil; commentable = nil; shown = nil; shownRevision = nil
                 lines = []
@@ -199,6 +203,7 @@ final class FileReader {
         size = downloaded.size
         changed = downloaded.changed
         image = nil
+        animation = nil
         self.lines = lines
         if onServer { readPath = downloaded.path.isEmpty ? path : downloaded.path }
         // A copy without a revision, such as one that changed while it
@@ -223,10 +228,11 @@ final class FileReader {
     /// A decoded image as it crosses from the loader.
     private struct DecodedImage: @unchecked Sendable {
         let image: UIImage
+        let animation: AnimatedImage?
     }
 
     private nonisolated static func decodeImage(_ data: Data) -> DecodedImage? {
-        image(data).map(DecodedImage.init)
+        image(data).map { DecodedImage(image: $0, animation: AnimatedImage(data: data)) }
     }
 
     /// The longest side an image from the server is kept at, enough to zoom

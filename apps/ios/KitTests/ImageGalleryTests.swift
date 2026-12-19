@@ -12,6 +12,8 @@ import UIKit
     var sizes: [String: CGSize]
     var colors: [String: UIColor]
     var failing: Set<String> = []
+    /// Files that stand in for an image's solid colour, such as an animated one.
+    var files: [String: Data] = [:]
     private(set) var thumbnailRequests: [String: Int] = [:]
     private(set) var dataRequests: [String: Int] = [:]
 
@@ -32,6 +34,7 @@ import UIKit
     func data(_ image: GalleryImage) async throws -> Data {
         dataRequests[image.id, default: 0] += 1
         if failing.contains(image.id) { throw TranscriptAttachmentStore.Failure.notLoaded(image: true) }
+        if let file = files[image.id] { return file }
         let size = sizes[image.id].map { CGSize(width: ($0.width / 8).rounded(), height: ($0.height / 8).rounded()) } ?? CGSize(width: 8, height: 8)
         return UIImage(cgImage: Self.solid(colors[image.id] ?? .gray, size: size)).pngData() ?? Data()
     }

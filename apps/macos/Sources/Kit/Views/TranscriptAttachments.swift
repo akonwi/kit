@@ -211,6 +211,8 @@ struct GalleryTile: View {
     @Environment(\.displayScale) private var scale
     @Environment(\.transcriptImages) private var loader
     @Environment(\.transcriptImageActions) private var actions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.paneVisibility) private var paneVisibility
     /// The gallery, which the viewer steps through.
     let images: [GalleryImage]
     let index: Int
@@ -220,6 +222,12 @@ struct GalleryTile: View {
     @State private var failure: String?
     @State private var attempt = 0
     @State private var hovering = false
+    /// The image's frames, when it's animated.
+    @State private var animation: AnimatedImage?
+    /// Loops an animated image while it can be seen, unless Reduce Motion is on.
+    @State private var player: AnimatedImagePlayer?
+    @State private var onScreen = false
+    @State private var scrolledIn = true
 
     private var image: GalleryImage { images[index] }
     private var pixels: Int { FilmstripLayout.decodePixels(points: decodePoints, scale: scale) }
@@ -227,6 +235,9 @@ struct GalleryTile: View {
 
     /// Whether a click opens the gallery here.
     private var opens: Bool { actions != nil && (image.isVideo || shown != nil) }
+    /// Whether an animated tile may advance: in the window, scrolled into
+    /// view, and in a pane that shows.
+    private var playable: Bool { onScreen && scrolledIn && (paneVisibility?.isVisible ?? true) }
 
     var body: some View {
         Button(action: activate) { content }
@@ -243,15 +254,43 @@ struct GalleryTile: View {
                 // A video's tile is drawn without its file.
                 guard !image.isVideo else { return }
                 guard let loader else { failure = "Image unavailable"; return }
-                if let cached = loader.cachedThumbnail(image, maxPixel: pixels) { picture = cached; return }
                 do {
-                    let decoded = try await loader.thumbnail(image, maxPixel: pixels)
-                    if !Task.isCancelled { picture = decoded }
+                    if let cached = loader.cachedThumbnail(image, maxPixel: pixels) {
+                        picture = cached
+                    } else {
+                        let decoded = try await loader.thumbnail(image, maxPixel: pixels)
+                        guard !Task.isCancelled else { return }
+                        picture = decoded
+                    }
                 }
-                catch is CancellationError {} catch { if !Task.isCancelled { failure = error.localizedDescription } }
+                catch is CancellationError { return } catch { if !Task.isCancelled { failure = error.localizedDescription }; return }
+                // The still shows first; an animated one starts once its file is read.
+                let animation = try? await loader.animation(image)
+                guard !Task.isCancelled else { return }
+                self.animation = animation
+                makePlayer()
             }
+            .background { OnScreenReader { onScreen = $0 } }
+            .onScrollVisibilityChange(threshold: 0.01) { scrolledIn = $0 }
+            .onChange(of: playable) { player?.isActive = playable }
+            .onChange(of: reduceMotion) { makePlayer() }
             // Off screen, the picture is left to the loader's bounded cache.
-            .onDisappear { picture = nil }
+            .onDisappear {
+                picture = nil
+                player?.isActive = false
+                player = nil
+                animation = nil
+            }
+    }
+
+    /// Loops the animated image from its first frame, held still under
+    /// Reduce Motion, where the image tab plays it on request.
+    private func makePlayer() {
+        player?.isActive = false
+        guard let animation, !reduceMotion else { player = nil; return }
+        let player = AnimatedImagePlayer(image: animation, maxPixel: pixels, playing: true, first: shown)
+        player.isActive = playable
+        self.player = player
     }
 
     private struct Request: Equatable { let id: String; let pixels: Int; let attempt: Int; let store: ObjectIdentifier? }
@@ -269,7 +308,7 @@ struct GalleryTile: View {
                 if image.isVideo {
                     GalleryVideoTileFace(filename: image.filename)
                 } else if let shown {
-                    Image(decorative: shown, scale: 1).resizable().aspectRatio(contentMode: .fill)
+                    Image(decorative: player?.frame ?? shown, scale: 1).resizable().aspectRatio(contentMode: .fill)
                 } else if let failure {
                     VStack(spacing: 6) {
                         IconView(.image, size: 16).foregroundStyle(theme.muted)
@@ -281,6 +320,9 @@ struct GalleryTile: View {
                 } else {
                     KitSpinner().foregroundStyle(theme.muted)
                 }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if let animation, shown != nil { AnimatedImageBadge(animation.format, size: 10) }
             }
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .overlay {
@@ -311,8 +353,7 @@ struct GalleryTile: View {
         if actions != nil { Button("Open Image") { actions?.open(images, index) } }
         Button("Copy Image") { withData { data in
             guard let picture = NSImage(data: data) else { throw TranscriptAttachmentStore.Failure.invalidImage }
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.writeObjects([picture])
+            ImagePasteboard.write(picture, file: data, animation: AnimatedImage(data: data))
         } }
         Button("Save Image As…") { save() }
         Divider()
@@ -364,6 +405,36 @@ struct PlayGlyph: Shape {
             path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
             path.closeSubpath()
         }
+    }
+}
+
+/// ❚❚, two bars filling their frame.
+struct PauseGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        let bar = rect.width * 0.36
+        let radius = bar * 0.25
+        return Path { path in
+            path.addRoundedRect(in: CGRect(x: rect.minX, y: rect.minY, width: bar, height: rect.height),
+                                cornerSize: CGSize(width: radius, height: radius))
+            path.addRoundedRect(in: CGRect(x: rect.maxX - bar, y: rect.minY, width: bar, height: rect.height),
+                                cornerSize: CGSize(width: radius, height: radius))
+        }
+    }
+}
+
+/// Copies an image. An animated one keeps its file, so apps that play it
+/// get every frame, beside a still picture for those that don't.
+enum ImagePasteboard {
+    @MainActor static func write(_ picture: NSImage, file: Data, animation: AnimatedImage?, to pasteboard: NSPasteboard = .general) {
+        pasteboard.clearContents()
+        guard let animation else {
+            pasteboard.writeObjects([picture])
+            return
+        }
+        let item = NSPasteboardItem()
+        item.setData(file, forType: NSPasteboard.PasteboardType(animation.format.typeIdentifier))
+        if let tiff = picture.tiffRepresentation { item.setData(tiff, forType: .tiff) }
+        pasteboard.writeObjects([item])
     }
 }
 
