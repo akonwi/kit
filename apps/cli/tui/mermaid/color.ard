@@ -108,7 +108,9 @@ private fn hex(digits: Str) Rgb? {
     },
     false => digits,
   }
-  match full.size() == 6 or full.size() == 8 {
+  // Every digit must be hex, the alpha's too, though only the color is kept.
+  let valid = strconv::ParseUint(digits, 16, 32).is_ok()
+  match valid and (full.size() == 6 or full.size() == 8) {
     true => {
       match strconv::ParseUint(full.slice(end: 6).or(""), 16, 32) {
         ok(number) => Maybe::new(unpack(Int::fit(number))),
@@ -347,6 +349,8 @@ test fn colors_tint_with_the_nearest_ansi_hue() Void!Str {
     ("rgba(255, 0, 0, garbage)", canvas::Hue::neutral),
     ("rgb(255, 0)", canvas::Hue::neutral),
     ("#ff", canvas::Hue::neutral),
+    ("#f00z", canvas::Hue::neutral),
+    ("#ff0000zz", canvas::Hue::neutral),
     ("chartreuse-ish", canvas::Hue::neutral),
     ("", canvas::Hue::neutral),
   ] {

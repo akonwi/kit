@@ -19,8 +19,8 @@ sequenceDiagram
 ```
 ````
 
-In the terminal a diagram keeps its shape: it never wraps, and one wider than
-the pane scrolls sideways. The apps wrap long text, and on an iPhone a wide
+In the terminal a diagram keeps its shape: one wider than the pane scrolls
+sideways rather than being laid out again to fit. On an iPhone a wide
 diagram is laid out to fit the column where it can. Its colors follow the
 active theme. In the macOS app, a diagram's
 **Copy** button copies its source.
