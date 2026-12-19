@@ -162,13 +162,15 @@ struct AnimatedImageTests {
         do {
             let player = AnimatedImagePlayer(image: image, maxPixel: 2, playing: true, sleep: clock.sleep)
             player.isActive = true
-            await clock.next { player.index == 1 }
+            // Once the second frame waits on its delay.
+            await clock.next { player.index == 1 && clock.pending == 1 }
             released = player
         }
         // Letting the player go cancels the frame its clock was waiting on.
         #expect(released == nil)
         await clock.until { clock.pending == 0 }
-        #expect(clock.waits.count == 2)
+        await clock.settle()
+        #expect(clock.waits.count == 2 && clock.pending == 0)
     }
 
     @Test func aLoadedGIFKeepsItsAnimation() throws {
