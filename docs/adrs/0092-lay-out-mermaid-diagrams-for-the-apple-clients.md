@@ -86,10 +86,10 @@ framed.
 The Apple clients draw the subset of `stateDiagram` and `stateDiagram-v2`
 ADR 0046 reads: states, `[*]` as the start and the end, transitions with
 optional text (`<br/>` breaks a line), `state "Text" as Id`, `Id : text`,
-composite states, `direction`, notes beside a state, choice, fork and join
-states, and `%%` comments, within 60 states, at most 20 of them
-composite, 20 notes, 120 transitions, 200 statements, and 200 characters
-of text each. Concurrent regions, styling, and what else ADR 0046 refuses
+composite states and their concurrent regions, `direction`, notes beside a
+state, choice, fork and join states, and `%%` comments, within 60 states,
+at most 20 of them composite, 20 notes, 120 transitions, 200 statements,
+and 200 characters of text each. Styling and what else ADR 0046 refuses
 show the source with the reason. The parser is the Swift port of
 the terminal's (ADR 0046), so both accept the same syntax and refuse the
 rest for the same reasons.
@@ -112,6 +112,12 @@ end, and flowing its own `direction` when no transition crosses it. A
 transition naming a composite state ends on its frame, or loops beside it.
 A transition between a composite state and a state it holds can't be laid
 out around the frame, so such a diagram shows its source with the reason.
+A composite state's concurrent regions, as in Mermaid, are groups of their
+own inside its frame, each with a dashed frame and no title, side by side
+across the flow, under the state's title. A region isn't a part: pointing
+in one away from what it holds points at the state. On a narrow card,
+regions side by side are as wide as they need to be, and the card scrolls
+sideways, as for subgraphs side by side.
 
 A note sits beside its state across the flow, as in the terminal: on the
 left or right flowing down or up, above or below flowing sideways. It is a

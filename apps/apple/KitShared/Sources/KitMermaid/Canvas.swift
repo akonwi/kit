@@ -149,6 +149,19 @@ public struct Canvas: Equatable, Sendable {
     }
 
     /// parts drawn one under another, a blank row apart.
+    /// parts drawn one under another, a dashed rule across the drawing
+    /// between each two.
+    static func divide(_ parts: [Canvas]) -> Canvas {
+        var drawing = stack(parts)
+        var top = 0
+        for (at, part) in parts.enumerated() {
+            top += part.height
+            if at < parts.count - 1 { drawing.horizontal(top, 0, drawing.width - 1, .frame, dashed: true) }
+            top += 1
+        }
+        return drawing
+    }
+
     static func stack(_ parts: [Canvas]) -> Canvas {
         var width = 0
         var height = 0

@@ -65,6 +65,10 @@ public struct MermaidGraphicPicture: View {
                 }
             case .plate(let rect):
                 context.fill(Path(roundedRect: rect, cornerRadius: 4, style: .continuous), with: .color(ink(.card)))
+            case .region(let rect):
+                context.stroke(Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: LayeredGraphic.frameRadius,
+                                    style: .continuous), with: .color(ink(.blockStroke)),
+                               style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             case .note(let rect):
                 let shape = Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 4, style: .continuous)
                 context.fill(shape, with: .color(ink(.noteFill)))

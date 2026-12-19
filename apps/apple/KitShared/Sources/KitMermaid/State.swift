@@ -10,11 +10,13 @@ import Foundation
 // The subset: states, `[*]` as the start and the end, transitions with
 // optional text (`<br/>` breaks it), `state "Text" as Id`, `Id : text`,
 // composite states (`state Id {` … `}`, nested, each with its own `[*]` and
-// `direction`), `direction`, notes left or right of a state, `state Id
+// `direction`, and concurrent regions split by `--`, each with its own
+// `[*]`), `direction`, notes left or right of a state, `state Id
 // <<choice>>`, `<<fork>>` and `<<join>>`, and `%%` comments. A state is in
-// the composite state whose block first names it. Floating notes, notes over
-// or on composite states or on forks and joins, other stereotypes,
-// concurrent regions and styling are refused.
+// the composite state, and the region, whose block first names it. Floating
+// notes, notes over or on composite states or on forks and joins, other
+// stereotypes, `--` outside a composite state, empty regions, transitions
+// between two regions of a state, and styling are refused.
 
 /// A state diagram: its states and the transitions between them.
 public struct StateDiagram: Equatable, Sendable {
@@ -56,6 +58,12 @@ public struct StateDiagram: Equatable, Sendable {
         /// `[*]` is the start or end of the composite state it's in, or of
         /// the diagram.
         public let parent: Int?
+        /// Which of its parent's concurrent regions it is in, from 0; a `[*]`
+        /// is the start or end of that region.
+        public let region: Int
+        /// How many concurrent regions a composite state's block has, `--`
+        /// dividing them: 1 for none.
+        public internal(set) var regions = 1
         /// Whether it is a composite state, holding the states whose parent
         /// it is.
         public internal(set) var composite = false
@@ -161,6 +169,15 @@ public struct StateDiagram: Equatable, Sendable {
             throw NotDrawn("composite state `\(parser.diagram.states[open].id)` isn't closed")
         }
         if parser.diagram.states.isEmpty { throw NotDrawn("the diagram has no states") }
+        // Concurrent regions run side by side; no transition joins two of
+        // them.
+        for transition in parser.diagram.transitions {
+            if let split = parted(parser.diagram.states, transition.from, transition.to) {
+                let states = parser.diagram.states
+                throw NotDrawn("`\(states[transition.from].id) --> \(states[transition.to].id)` joins two regions of "
+                    + "`\(states[split].id)`")
+            }
+        }
         for note in parser.diagram.notes {
             let beside = parser.diagram.states[note.state]
             if beside.composite { throw NotDrawn("notes on composite states aren't drawn yet") }
@@ -169,6 +186,24 @@ public struct StateDiagram: Equatable, Sendable {
             }
         }
         return parser.diagram
+    }
+
+    /// The composite state whose different regions a and b are in, innermost
+    /// first along a's composite states, if any.
+    static func parted(_ states: [State], _ a: Int, _ b: Int) -> Int? {
+        var at: Int? = a
+        while let one = at {
+            var other: Int? = b
+            while let two = other {
+                if let parent = states[one].parent, parent == states[two].parent,
+                   states[one].region != states[two].region {
+                    return parent
+                }
+                other = states[two].parent
+            }
+            at = states[one].parent
+        }
+        return nil
     }
 
     /// value's lines: broken at each `<br/>`, trimmed, without empty ones.
@@ -202,7 +237,7 @@ public struct StateDiagram: Equatable, Sendable {
     /// The glyphs the start and the end are drawn with in cells.
     static let startGlyph = "●"
     static let endGlyph = "◉"
-    static let choiceGlyph = "◇"
+    static let choiceGlyph = Layers.choiceGlyph
 
     /// Draws the statements under a state diagram's header in cells, as the
     /// terminal does: each state a rounded box, the start and the end a
@@ -246,14 +281,33 @@ public struct StateDiagram: Equatable, Sendable {
             // subgraph does in a flowchart; the states in it are its members.
             var groupOf = [Int](repeating: -1, count: diagram.states.count)
             for (group, state) in composites.enumerated() { groupOf[state] = group }
-            let groups = composites.map { index in
+            // A composite state divided into concurrent regions holds a
+            // group for each, after every composite state's, which holds its
+            // states.
+            var firstRegion: [Int] = []
+            var next = composites.count
+            for index in composites {
+                firstRegion.append(next)
+                if diagram.states[index].regions > 1 { next += diagram.states[index].regions }
+            }
+            func holder(_ state: State) -> Int {
+                guard let parent = state.parent else { return -1 }
+                return diagram.states[parent].regions > 1 ? firstRegion[groupOf[parent]] + state.region : groupOf[parent]
+            }
+            var groups = composites.map { index in
                 let state = diagram.states[index]
                 return Flowchart.Group(id: state.id, title: Flowchart.clean(state.text), text: state.text,
-                                       parent: state.parent.map { groupOf[$0] } ?? -1,
-                                       flow: state.direction.map(layersFlow))
+                                       parent: holder(state), flow: state.direction.map(layersFlow))
+            }
+            for (group, index) in composites.enumerated() where diagram.states[index].regions > 1 {
+                let state = diagram.states[index]
+                for _ in 0..<state.regions {
+                    groups.append(Flowchart.Group(id: state.id, title: Flowchart.clean(state.text), text: state.text,
+                                                  parent: group, flow: nil, region: true))
+                }
             }
             let chart = Flowchart.Chart(nodes: nodes, edges: edges, flow: layersFlow(diagram.direction),
-                                        groups: groups, member: diagram.states.map { $0.parent.map { groupOf[$0] } ?? -1 },
+                                        groups: groups, member: diagram.states.map(holder),
                                         alias: groupOf, texts: diagram.states.map(\.text),
                                         labels: diagram.transitions.map(\.text), notes: notes)
             // A transition naming a composite state is drawn only where its
@@ -302,8 +356,8 @@ public struct StateDiagram: Equatable, Sendable {
         var described: [Bool] = []
         /// The start and end of the diagram, under -1, and of each
         /// composite state, under its index.
-        var starts: [Int: Int] = [:]
-        var ends: [Int: Int] = [:]
+        var starts: [String: Int] = [:]
+        var ends: [String: Int] = [:]
         /// The composite states whose blocks are open, innermost last.
         var blocks: [Int] = []
         var composites = 0
@@ -320,10 +374,17 @@ public struct StateDiagram: Equatable, Sendable {
             switch word {
             case "direction": return try direction(Go.trimSpace(Go.trimPrefix(line, word)), line)
             case "state": return try declaration(Go.trimSpace(Go.trimPrefix(line, word)), line)
-            case "--": throw NotDrawn("concurrent regions aren't drawn yet")
+            case "--":
+                guard line == "--" else { throw NotDrawn("unsupported line `\(line)`") }
+                return try divide()
             case "}":
                 guard line == "}" else { throw NotDrawn("unsupported line `\(line)`") }
-                guard blocks.popLast() != nil else { throw NotDrawn("`}` closes no composite state") }
+                guard let open = blocks.last else { throw NotDrawn("`}` closes no composite state") }
+                let found = diagram.states[open]
+                if found.regions > 1 && !filled(open) {
+                    throw NotDrawn("region \(found.regions) of `\(found.id)` holds no states")
+                }
+                blocks.removeLast()
                 return
             case "classDef", "class", "style", "click", "accTitle", "accDescr", "accTitle:", "accDescr:":
                 throw NotDrawn("`\(Go.trimSuffix(word, ":"))` isn't supported")
@@ -533,17 +594,38 @@ public struct StateDiagram: Equatable, Sendable {
         /// composite state when it's new.
         private mutating func state(_ id: String) throws -> Int {
             if let index = named[id] { return index }
-            return try add(State(id: id, lines: [id], kind: .state, parent: blocks.last), name: id)
+            return try add(State(id: id, lines: [id], kind: .state, parent: blocks.last, region: region), name: id)
         }
 
         /// The start or end of the innermost open composite state, or of the
         /// diagram.
+        /// The region of the innermost open composite state that statements
+        /// are in, or 0.
+        var region: Int { blocks.last.map { diagram.states[$0].regions - 1 } ?? 0 }
+
+        /// Whether the region of the composite state at index that
+        /// statements are in holds a state.
+        func filled(_ index: Int) -> Bool {
+            let region = diagram.states[index].regions - 1
+            return diagram.states.contains { $0.parent == index && $0.region == region }
+        }
+
+        /// `--`: a new concurrent region of the innermost open composite
+        /// state, after one that holds a state.
+        private mutating func divide() throws {
+            guard let open = blocks.last else { throw NotDrawn("concurrent regions belong in a composite state") }
+            let found = diagram.states[open]
+            if !filled(open) { throw NotDrawn("region \(found.regions) of `\(found.id)` holds no states") }
+            diagram.states[open].regions += 1
+        }
+
         private mutating func pseudostate(start: Bool) throws -> Int {
-            let scope = blocks.last ?? -1
-            if let index = start ? starts[scope] : ends[scope] { return index }
-            let index = try add(State(id: "[*]", lines: [], kind: start ? .start : .end, parent: blocks.last),
+            let key = "\(blocks.last ?? -1):\(region)"
+            if let index = start ? starts[key] : ends[key] { return index }
+            let index = try add(State(id: "[*]", lines: [], kind: start ? .start : .end, parent: blocks.last,
+                                      region: region),
                                 name: nil)
-            if start { starts[scope] = index } else { ends[scope] = index }
+            if start { starts[key] = index } else { ends[key] = index }
             return index
         }
 

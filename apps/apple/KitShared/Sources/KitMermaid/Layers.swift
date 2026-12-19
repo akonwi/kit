@@ -342,6 +342,9 @@ enum Layers {
     /// its edges are. A set of joined lines missing one of its stem-to-drop
     /// edges gives each of its segments its own drop, or its own stem when
     /// that takes fewer ports.
+    /// The glyph a state diagram's choice is drawn with, in a decision's box.
+    static let choiceGlyph = "◇"
+
     /// The least length of a bar across the flow, flowing down or up.
     static let barLength = 9
 

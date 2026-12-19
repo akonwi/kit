@@ -23,6 +23,12 @@ enum Flowchart {
         var text: String
         var parent: Int
         var flow: Layers.Flow?
+        /// Whether it is one of a state's concurrent regions: drawn in its
+        /// parent's section, under the parent's heading, the parent's
+        /// regions one under another, a dashed rule between them, rather
+        /// than as a box or a section of its own. Its id and title are its
+        /// parent's.
+        var region = false
     }
 
     struct Chart {
@@ -567,17 +573,29 @@ enum Flowchart {
         }
         var parts: [Canvas] = []
         var height = 0
-        for (offset, found) in graphs.enumerated() where !found.graph.nodes.isEmpty {
+        for (offset, found) in graphs.enumerated() {
             let group = offset - 1
-            let heading = group < 0 ? title : chart.groups[group].title
-            do {
-                let drawing = try Layers.draw(found.graph, title: heading, flow: sectionFlow(chart, group))
-                height += drawing.height + 1
-                parts.append(retarget(drawing, found, group: group))
-            } catch let notDrawn as NotDrawn {
-                throw group < 0 ? notDrawn
-                    : NotDrawn("in \(grouping.group) `\(chart.groups[group].id)`, \(notDrawn.reason)")
+            // A group divided into regions is drawn as its regions, one
+            // under another under its heading; a region is drawn only so.
+            let regions = group < 0 ? [] : chart.groups.indices.filter {
+                chart.groups[$0].region && chart.groups[$0].parent == group
             }
+            if (group >= 0 && chart.groups[group].region) || (regions.isEmpty && found.graph.nodes.isEmpty) { continue }
+            var divided: [Canvas] = []
+            for (order, at) in (regions.isEmpty ? [group] : regions).enumerated() {
+                let heading = order > 0 ? "" : group < 0 ? title : chart.groups[group].title
+                let shown = graphs[at + 1]
+                do {
+                    let drawing = try Layers.draw(shown.graph, title: heading, flow: sectionFlow(chart, at))
+                    height += drawing.height + 1
+                    // A region's heading is its group's.
+                    divided.append(retarget(drawing, shown, group: group))
+                } catch let notDrawn as NotDrawn {
+                    throw group < 0 ? notDrawn
+                        : NotDrawn("in \(grouping.group) `\(chart.groups[group].id)`, \(notDrawn.reason)")
+                }
+            }
+            parts.append(Canvas.divide(divided))
             // Stop as soon as the sections can't fit.
             if height > maxHeight + 1 { throw NotDrawn("the \(grouping.whole) is taller than \(maxHeight) rows") }
         }
@@ -692,8 +710,10 @@ enum Flowchart {
         if alias >= 0 { return groupEnd(chart, alias, outer) }
         if group == outer { return End(key: "n\(node)", node: found, target: .node, index: node) }
         if group >= 0 && inside(chart, group, outer) { return groupEnd(chart, group, outer) }
+        // A bar or a choice's diamond has no text to name it by elsewhere.
+        let named = found.shape == .bar || found.text == Layers.choiceGlyph ? found.id : found.text
         return End(key: "xn\(node)",
-                   node: Layers.Node(id: found.id, text: placeName(chart, group, found.text), shape: .elsewhere),
+                   node: Layers.Node(id: found.id, text: placeName(chart, group, named), shape: .elsewhere),
                    target: .node, index: node)
     }
 
