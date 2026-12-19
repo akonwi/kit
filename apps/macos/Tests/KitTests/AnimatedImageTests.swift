@@ -214,12 +214,16 @@ struct AnimatedImageTests {
         let id = issued
         waits.append(duration)
         try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                if Task.isCancelled { continuation.resume(throwing: CancellationError()) } else { waiting.append((id, continuation)) }
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                register(id, continuation)
             }
         } onCancel: {
-            Task { @MainActor in self.cancel(id) }
+            Task { @MainActor [weak self] in self?.cancel(id) }
         }
+    }
+
+    private func register(_ id: Int, _ continuation: CheckedContinuation<Void, any Error>) {
+        if Task.isCancelled { continuation.resume(throwing: CancellationError()) } else { waiting.append((id, continuation)) }
     }
 
     /// Cancels only the wait that was cancelled, never a newer clock's.
