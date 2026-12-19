@@ -20,6 +20,7 @@ use kit/tui/delimited_table as tables
 use kit/tui/file_download
 use kit/tui/file_find
 use kit/tui/host_file
+use kit/tui/image_preview
 use kit/tui/layout
 use kit/tui/markdown
 use kit/tui/markdown/parser
@@ -638,8 +639,10 @@ private struct Pane {
   // The body's width and height as last laid out; zero until then.
   width: Int,
   height: Int,
-  // A host image as decoded, and its description for the header.
+  // A host image as decoded, its frames when it's an animated GIF, PNG, or
+  // WebP, and its description for the header.
   image: ui::ImageData?,
+  animation: ui::ImageAnimation?,
   image_label: Str,
   // The latest read, and its lines as currently highlighted.
   read: file_download::File?,
@@ -736,6 +739,7 @@ private fn new(props: &mut Props) &mut Pane {
     width: 0,
     height: 0,
     image: Maybe::new<ui::ImageData>(),
+    animation: Maybe::new<ui::ImageAnimation>(),
     image_label: "",
     read: Maybe::new<file_download::File>(),
     revision: "",
@@ -931,6 +935,15 @@ impl Pane {
                 },
                 err(_) => Prepared{rows: [], widest: 0},
               }
+              let animation = match result {
+                ok(file) => {
+                  match file.image and (not file.unchanged) and image_preview::animates() {
+                    true => image_preview::animation(file.encoded, image_preview::image_matte(matte)),
+                    false => Maybe::new<ui::ImageAnimation>(),
+                  }
+                },
+                err(_) => Maybe::new<ui::ImageAnimation>(),
+              }
               let _ = dispatch(fn() {
                 if self.generation == generation {
                   self.loading = false
@@ -941,10 +954,11 @@ impl Pane {
                         file.image => {
                           self.revision = file.revision
                           self.changed = file.changed
-                          self.loaded_image(file, matte)
+                          self.loaded_image(file, matte, animation)
                         },
                         _ => {
                           self.image = Maybe::new<ui::ImageData>()
+                          self.animation = Maybe::new<ui::ImageAnimation>()
                           self.loaded(shown, file.revision, file.changed, parsed, prepared, table)
                         },
                       }
@@ -970,11 +984,9 @@ impl Pane {
     }
   }
 
-  private fn mut loaded_image(file: host_file::File, matte: ui::Color) {
-    let background = match matte.index.is_none() and not matte.terminal_default {
-      true => matte,
-      false => ui::rgb(0, 0, 0),
-    }
+  private fn mut loaded_image(file: host_file::File, matte: ui::Color, animation: ui::ImageAnimation?) {
+    let background = image_preview::image_matte(matte)
+    self.animation = animation
     self.read = Maybe::new(file.text)
     self.rows = []
     self.widest = 0
@@ -2594,18 +2606,19 @@ impl Pane {
   // A host image, fitted to the pane and centred in it.
   private fn image_view(image: ui::ImageData) cui::View {
     let cells = image_cells(image.width, image.height, self.width, self.height)
+    let styles = ui::style(
+      width: ui::cells(cells.columns),
+      height: ui::cells(cells.rows),
+      flex_shrink: 0.0,
+    )
+    // A changed file has a new revision, which replaces the picture.
+    let source_id = "host-file:{self.props.tab.path}@{self.revision}"
+    let picture = match self.animation {
+      animation => cui::image(animation, source_id, styles: styles),
+      _ => cui::image(image, source_id, styles: styles),
+    }
     cui::box(
-      [
-        cui::image(
-          image,
-          "host-file:{self.props.tab.path}",
-          styles: ui::style(
-            width: ui::cells(cells.columns),
-            height: ui::cells(cells.rows),
-            flex_shrink: 0.0,
-          ),
-        ),
-      ],
+      [picture],
       styles: ui::style(
         flex_grow: 1.0,
         flex_basis: ui::cells(0),

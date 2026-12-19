@@ -1,4 +1,5 @@
 use go:bytes
+use cooper/ui
 use go:fmt
 use go:github.com/akonwi/kit/api/contract as protocol
 use go:golang.org/x/image/draw
@@ -43,13 +44,16 @@ let formats = [png::Decode, jpeg::Decode, gif::Decode, webp::Decode]
 fn decode(content: io::Reader, max_width: Int, max_height: Int) Pixels!Error {
   match max_width <= 0 or max_height <= 0 {
     true => Result::err(Error::new("preview bounds must be positive")),
-    false => {
-      let encoded = try io::ReadAll(io::LimitReader(content, Int64::from(protocol::MaxStoredImageBytes + 1)))
-      match encoded.size() > protocol::MaxStoredImageBytes {
-        true => Result::err(Error::new("image is too large to preview")),
-        false => decode_bytes(encoded, max_width, max_height),
-      }
-    },
+    false => decode_bytes(try read(content), max_width, max_height),
+  }
+}
+
+// An image's encoded bytes, up to the most a stored image has.
+fn read(content: io::Reader) [Byte]!Error {
+  let encoded = try io::ReadAll(io::LimitReader(content, Int64::from(protocol::MaxStoredImageBytes + 1)))
+  match encoded.size() > protocol::MaxStoredImageBytes {
+    true => Result::err(Error::new("image is too large to preview")),
+    false => Result::ok(encoded),
   }
 }
 
@@ -65,7 +69,9 @@ fn decode_bytes(encoded: [Byte], max_width: Int, max_height: Int) Pixels!Error {
       match config.Width <= 0 or config.Height <= 0 or config.Width > protocol::MaxStoredImagePixels / config.Height {
         true => Result::err(Error::new("image dimensions are too large to preview")),
         false => {
-          let source, _ = try image::Decode(bytes::NewReader(encoded)) -> failure { Result::err(unsupported(failure)) }
+          let source, _ = try image::Decode(bytes::NewReader(encoded)) -> failure {
+            first_frame(encoded, max_width, max_height, failure)
+          }
           Result::ok(scaled(source, max_width, max_height))
         },
       }
@@ -116,6 +122,22 @@ private fn max(left: Int, right: Int) Int {
   match left > right {
     true => left,
     false => right,
+  }
+}
+
+// An animated WebP, which has no still image of its own, scaled as its first
+// frame; failure, unsupported, for anything else Go can't decode.
+private fn first_frame(encoded: [Byte], max_width: Int, max_height: Int, failure: Error) Pixels!Error {
+  match ui::decode_image(encoded) {
+    ok(frame) => {
+      let source = &mut image::NRGBA{
+        Pix: frame.rgba,
+        Stride: frame.width * 4,
+        Rect: image::Rect(0, 0, frame.width, frame.height),
+      }
+      Result::ok(scaled(source, max_width, max_height))
+    },
+    err(_) => Result::err(unsupported(failure)),
   }
 }
 

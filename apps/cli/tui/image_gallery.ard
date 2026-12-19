@@ -740,12 +740,18 @@ impl Viewer {
   private fn picture(colors: theme::Theme, item: Item, preview: image_preview::Preview) cui::View {
     let content = match preview.stage {
       image_preview::Stage::ready => {
-        cui::image(
-          preview.image.expect("ready image"),
-          "full:{item.attachment_id}",
-          key: "picture",
-          styles: ui::style(width: ui::percent(100.0), height: ui::percent(100.0)),
-        )
+        let styles = ui::style(width: ui::percent(100.0), height: ui::percent(100.0))
+        match preview.animation {
+          animation => cui::image(animation, "full:{item.attachment_id}", key: "picture", styles: styles),
+          _ => {
+            cui::image(
+              preview.image.expect("ready image"),
+              "full:{item.attachment_id}",
+              key: "picture",
+              styles: styles,
+            )
+          },
+        }
       },
       image_preview::Stage::failed => {
         layout::line("couldn't load image", ui::text_style(foreground: colors.danger_text))
@@ -1168,6 +1174,57 @@ test fn the_viewer_fills_the_screen_with_one_image_and_steps_with_the_arrow_keys
   terminal.click(10, 0)
   terminal.flush()
   testing::assert(steps.size() == 3 and steps.at(2).or(0) == 1, "clicking › steps")
+}
+
+// A 2x2 frame of one opaque color.
+private fn solid_frame(red: Int, green: Int, delay: Int) ui::ImageFrame {
+  let bytes = &mut List::new<Byte>()
+  while bytes.size() < 16 {
+    bytes.push(Byte::fit(red))
+    bytes.push(Byte::fit(green))
+    bytes.push(Byte::from(0))
+    bytes.push(Byte::from(255))
+  }
+  ui::ImageFrame{rgba: bytes.*, delay: delay}
+}
+
+test fn the_viewer_plays_an_animated_image() Void!Str {
+  let terminal = headless::new(20, 6)
+  defer terminal.destroy()
+  let app = cooper::App{context: terminal.context, root: terminal.root}
+  let themes = theme::context(theme::store(theme::system()))
+  let model = fixture()
+  mut clip = image_preview::ready(solid_image(2, 2), 2, 2, 512)
+  clip.animation = Maybe::new(
+    ui::image_animation(2, 2, [solid_frame(255, 0, 100), solid_frame(0, 255, 100)]),
+  )
+  model.previews.set("clip", clip)
+  let renderer = cui::mount(
+    app,
+    viewer(
+      themes,
+      images_of(model),
+      Viewing{items: [item("clip", 2, 2, "")], index: 0},
+      ViewerActions{
+        step: fn(by: Int) {},
+        close: fn() {},
+        open: fn(id: Str) {},
+      },
+    ),
+  )
+  defer renderer.destroy()
+  settle_frames(terminal)
+  // The square picture is centred: 4 columns from x 8 across rows 2 and 3.
+  let painted = fn() Str {
+    let cell = terminal.frame().cell(9, 2).expect("picture cell")
+    let color = cell.style.foreground.expect("picture color")
+    "{cell.grapheme} {color.red} {color.green}"
+  }
+  try testing::assert(painted() == "▀ 255 0", "the first frame shows: {painted()}")
+  terminal.advance_time(0)
+  terminal.advance_time(100)
+  settle_frames(terminal)
+  testing::assert(painted() == "▀ 0 255", "the second frame shows after its delay: {painted()}")
 }
 
 test fn the_viewer_offers_retry_for_an_image_that_failed() Void!Str {
