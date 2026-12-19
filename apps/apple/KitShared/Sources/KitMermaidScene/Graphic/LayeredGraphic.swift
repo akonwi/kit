@@ -483,7 +483,8 @@ enum LayeredGraphic {
                 }
                 var result: [MermaidGraphic.Curve] = []
                 for (from, to) in zip(kept, kept.dropFirst()) {
-                    let reach = (to.y - from.y) * LayeredLayout.ease(across: to.x - from.x, along: to.y - from.y)
+                    let along: CGFloat = to.y - from.y
+                    let reach: CGFloat = along * LayeredLayout.ease(across: to.x - from.x, along: along)
                     result.append(MermaidGraphic.Curve(control1: map(CGPoint(x: from.x, y: from.y + reach)),
                                                        control2: map(CGPoint(x: to.x, y: to.y - reach)), end: map(to)))
                 }
