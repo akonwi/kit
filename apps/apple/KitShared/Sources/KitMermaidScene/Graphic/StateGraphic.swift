@@ -4,7 +4,8 @@ import KitMermaid
 
 /// A state diagram laid out as a graphic (ADR 0092): states as rounded
 /// boxes, a dot for the start and a ring for the end, and composite states
-/// as frames around what they hold, drawn by `LayeredGraphic`.
+/// as frames around what they hold, and notes beside their states, drawn
+/// by `LayeredGraphic`.
 enum StateGraphic {
     /// The radius of a state's corners.
     static let cornerRadius: CGFloat = 10
@@ -64,13 +65,19 @@ enum StateGraphic {
             LayeredGraphic.Edge(from: vertex[transition.from], to: vertex[transition.to], lines: transition.lines,
                                 part: Part(.transition, index))
         }
+        // Notes on composite states aren't read, so each is on a node.
+        let notes = diagram.notes.enumerated().map { index, note in
+            LayeredGraphic.Note(node: vertex[note.state], before: note.side == .left, lines: note.lines,
+                                part: Part(.note, index))
+        }
         let named = states.filter { $0.kind == .state }.count
         var summary = "State diagram"
         if !diagram.title.isEmpty { summary += ", \(diagram.title)" }
         summary += ", \(named) \(named == 1 ? "state" : "states")"
         if !groups.isEmpty { summary += ", \(groups.count) of them composite" }
         summary += ", \(diagram.transitions.count) \(diagram.transitions.count == 1 ? "transition" : "transitions")"
-        return LayeredGraphic.Graph(nodes: nodes, edges: edges, groups: groups, title: diagram.title,
+        if !notes.isEmpty { summary += ", \(notes.count) \(notes.count == 1 ? "note" : "notes")" }
+        return LayeredGraphic.Graph(nodes: nodes, edges: edges, groups: groups, notes: notes, title: diagram.title,
                                     summary: summary,
                                     inward: "a transition joins a composite state to a state it holds")
     }

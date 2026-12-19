@@ -159,10 +159,12 @@ enum GraphicChecks {
             guard edgeParts.contains(hit.part), case .box(let rect) = hit.shape else { return nil }
             return (hit.part, rect)
         }
+        let noteBoxes = notes(graph, graphic)
 
         // Every part is drawn, once in the list of parts, and can be
         // pointed at.
-        #expect(Set(graphic.parts) == Set(graph.nodes.map(\.part) + graph.edges.map(\.part) + graph.groups.map(\.part)),
+        #expect(Set(graphic.parts) == Set(graph.nodes.map(\.part) + graph.edges.map(\.part) + graph.groups.map(\.part)
+                                              + graph.notes.map(\.part)),
                 "\(label): parts", sourceLocation: sourceLocation)
         for node in graph.nodes {
             guard let box = boxes[node.part] else {
@@ -207,6 +209,11 @@ enum GraphicChecks {
                 if let point = points.first(where: inner.contains) {
                     Issue.record("\(label): \(edge.part) runs under \(part)'s text at \(point)",
                                  sourceLocation: sourceLocation)
+                }
+            }
+            for (part, note) in noteBoxes {
+                if let point = points.first(where: note.insetBy(dx: 1, dy: 1).contains) {
+                    Issue.record("\(label): \(edge.part) runs under \(part) at \(point)", sourceLocation: sourceLocation)
                 }
             }
 
@@ -315,6 +322,59 @@ enum GraphicChecks {
             }
         }
 
+        // Each note sits beside its node, across the flow, in the frames
+        // holding its node and no others, joined to its node's outline by a
+        // dotted line, and over nothing else drawn.
+        for note in graph.notes {
+            guard let box = noteBoxes[note.part] else {
+                Issue.record("\(label): \(note.part) has no box", sourceLocation: sourceLocation)
+                continue
+            }
+            #expect(graphic.part(at: CGPoint(x: box.midX, y: box.midY)) == note.part,
+                    "\(label): \(note.part) at its center", sourceLocation: sourceLocation)
+            if let line = edges.first(where: { $0.part == note.part }), outlines.indices.contains(note.node) {
+                let points = Array(line.points(steps: 24).dropFirst().dropLast())
+                for other in edges where other.part != note.part {
+                    let path = other.points(steps: 24)
+                    if let point = points.first(where: { MermaidGraphic.distance(from: $0, to: path) < 1.5 }) {
+                        Issue.record("\(label): \(note.part)'s line meets \(other.part) at \(point)",
+                                     sourceLocation: sourceLocation)
+                    }
+                }
+                #expect(line.stroke == .dotted && line.ending == .none, "\(label): \(note.part)'s line",
+                        sourceLocation: sourceLocation)
+                #expect(outlines[note.node].isOn(line.start),
+                        "\(label): \(note.part)'s line starts off its node at \(line.start)", sourceLocation: sourceLocation)
+                let tip = line.head.tip
+                let touches = box.insetBy(dx: -1.5, dy: -1.5).contains(tip) && !box.insetBy(dx: 1.5, dy: 1.5).contains(tip)
+                #expect(touches, "\(label): \(note.part)'s line ends at \(tip), not on \(box)", sourceLocation: sourceLocation)
+            } else {
+                Issue.record("\(label): \(note.part) has no line", sourceLocation: sourceLocation)
+            }
+            for (index, frame) in frames.enumerated() {
+                guard let frame else { continue }
+                if holders(graph, note.node).contains(index) {
+                    #expect(frame.insetBy(dx: 4, dy: 4).contains(box), "\(label): \(note.part) not inside \(graph.groups[index].part)",
+                            sourceLocation: sourceLocation)
+                } else {
+                    #expect(!frame.intersects(box), "\(label): \(note.part) inside \(graph.groups[index].part)",
+                            sourceLocation: sourceLocation)
+                }
+            }
+            for (part, other) in boxes where other.insetBy(dx: -4, dy: -4).intersects(box) {
+                Issue.record("\(label): \(note.part) over \(part)", sourceLocation: sourceLocation)
+            }
+            for plate in plates where plate.intersects(box) {
+                Issue.record("\(label): \(note.part) under \(plate)", sourceLocation: sourceLocation)
+            }
+            for (part, other) in noteBoxes where part != note.part && other.intersects(box) {
+                Issue.record("\(label): \(note.part) over \(part)", sourceLocation: sourceLocation)
+            }
+            for title in Self.titles(graph, graphic) where title.rect.intersects(box) {
+                Issue.record("\(label): \(note.part) over \(title.part)'s title", sourceLocation: sourceLocation)
+            }
+        }
+
         // No node or edge text is drawn over another.
         let shapes = Array(boxes.values)
         for (i, a) in shapes.enumerated() {
@@ -363,6 +423,18 @@ enum GraphicChecks {
         #expect(words(graphic, .title) == title, "\(label): title", sourceLocation: sourceLocation)
         #expect(words(graphic, .group).sorted() == written(graph.groups.map(\.lines)),
                 "\(label): group titles", sourceLocation: sourceLocation)
+        #expect(words(graphic, .note).sorted() == written(graph.notes.map(\.lines)),
+                "\(label): note text", sourceLocation: sourceLocation)
+    }
+
+    /// Where each note is drawn, from the box its part is pointed at by.
+    static func notes(_ graph: LayeredGraphic.Graph, _ graphic: MermaidGraphic) -> [Part: CGRect] {
+        let parts = Set(graph.notes.map(\.part))
+        var result: [Part: CGRect] = [:]
+        for hit in graphic.hits {
+            if parts.contains(hit.part), case .box(let rect) = hit.shape { result[hit.part] = rect }
+        }
+        return result
     }
 
     /// Where each group's title is drawn, from the box its part is pointed

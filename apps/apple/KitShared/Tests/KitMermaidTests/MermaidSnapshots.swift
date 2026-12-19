@@ -63,7 +63,8 @@ import Testing
     static func sources() throws -> [(String, String)] {
         try StateGraphicTests.names.map { ($0, try StateDiagramTests.fixture($0)) }
             + [("state-at-the-limits", StateGraphicTests.atTheLimits),
-               ("state-stacked-loops", StateGraphicTests.stackedLoops)]
+               ("state-stacked-loops", StateGraphicTests.stackedLoops),
+               ("state-loops-and-notes", StateGraphicTests.loopsAndNotes)]
             + FlowchartDiagramTests.drawn.map { ($0, try FlowchartDiagramTests.fixture($0)) }
             + [("flowchart-every-shape", FlowchartGraphicTests.everyShape)]
     }

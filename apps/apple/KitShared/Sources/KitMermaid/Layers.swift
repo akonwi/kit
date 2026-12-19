@@ -60,9 +60,26 @@ enum Layers {
     /// goes `back`, beside its outer column.
     enum Spot { case none, drop, stem, middle, back }
 
+    /// A note beside a node: across the flow from it, before it (left, or
+    /// above flowing across) or after it, joined to it by a dotted line.
+    /// index is the part it stands for.
+    struct Note {
+        var node: Int
+        var before: Bool
+        var text: String
+        var index: Int
+    }
+
+    /// Cells of dotted line between a node and its note: flowing down or
+    /// up, and flowing across.
+    static let noteLine = 3
+    static let noteLineAcross = 1
+
     struct Graph {
         var nodes: [Node]
         var edges: [Edge]
+        /// Notes beside nodes, which only state diagrams have.
+        var notes: [Note] = []
     }
 
     /// One hop of an edge between adjacent layers.
@@ -255,17 +272,20 @@ enum Layers {
 
     /// The least distance between the centers of neighboring vertices a and
     /// b. Across the flow, neighbors are rows apart rather than columns, so a
-    /// single blank row keeps them apart.
-    static func separation(_ across: Bool, _ widths: [Int], _ a: Int, _ b: Int) -> Int {
+    /// single blank row keeps them apart. A note beside a node takes room on
+    /// its side beyond its width, before or after it.
+    static func separation(_ across: Bool, _ widths: [Int], _ before: [Int], _ after: [Int], _ a: Int,
+                           _ b: Int) -> Int {
         let left = get(widths, a)
         let right = get(widths, b)
         let gap = across ? 1 : left == 1 || right == 1 ? lineGap : boxGap
-        return left - left / 2 + gap + right / 2
+        return left - left / 2 + get(after, a) + gap + right / 2 + get(before, b)
     }
 
     /// Moves the vertices of a layer toward desired centers while keeping
     /// them apart, balancing pushes from the left and the right.
-    static func settle(_ across: Bool, _ row: [Int], _ widths: [Int], _ desired: [Int], _ center: inout [Int]) {
+    static func settle(_ across: Bool, _ row: [Int], _ widths: [Int], _ before: [Int], _ after: [Int], _ desired: [Int],
+                       _ center: inout [Int]) {
         let count = row.count
         var fromLeft = fill(count, 0)
         var fromRight = fill(count, 0)
@@ -273,21 +293,21 @@ enum Layers {
             let vertex = row[index]
             let want = get(desired, vertex)
             fromLeft[index] = index == 0
-                ? want : max(want, fromLeft[index - 1] + separation(across, widths, row[index - 1], vertex))
+                ? want : max(want, fromLeft[index - 1] + separation(across, widths, before, after, row[index - 1], vertex))
         }
         var index = count - 1
         while index >= 0 {
             let vertex = row[index]
             let want = get(desired, vertex)
             fromRight[index] = index == count - 1
-                ? want : min(want, fromRight[index + 1] - separation(across, widths, vertex, row[index + 1]))
+                ? want : min(want, fromRight[index + 1] - separation(across, widths, before, after, vertex, row[index + 1]))
             index -= 1
         }
         var previous = 0
         for index in 0..<count {
             let vertex = row[index]
             var x = (fromLeft[index] + fromRight[index]) / 2
-            if index > 0 { x = max(x, previous + separation(across, widths, row[index - 1], vertex)) }
+            if index > 0 { x = max(x, previous + separation(across, widths, before, after, row[index - 1], vertex)) }
             center.put(vertex, x)
             previous = x
         }
@@ -432,7 +452,7 @@ enum Layers {
             let shared = edgesInto(graph, edge.to) > 1 && edgesFrom(graph, edge.from) > 1
             lengths.append(edge.label != "" && shared ? 2 : 1)
         }
-        let forward = Graph(nodes: graph.nodes, edges: forwardEdges)
+        let forward = Graph(nodes: graph.nodes, edges: forwardEdges, notes: graph.notes)
         let order = try topological(forward)
         let nodeLayers = layers(forward, order, lengths)
         let real = graph.nodes.count
@@ -519,6 +539,22 @@ enum Layers {
                 widths.put(node, max(get(widths, node), needed))
             }
         }
+        // A note takes room on its side of its node: its line and its box,
+        // past the node's box, less what the node's width already keeps
+        // there. Flowing across, it stands along the flow as long as its
+        // text, its layer at least as thick.
+        var before = fill(count, 0)
+        var after = fill(count, 0)
+        for note in graph.notes {
+            let box = get(boxes, note.node)
+            let width = get(widths, note.node)
+            let reach = across ? noteLineAcross + 3 : noteLine + TextWidth.of(note.text) + 4
+            if note.before {
+                before.put(note.node, max(get(before, note.node), box / 2 + reach - width / 2))
+            } else {
+                after.put(note.node, max(get(after, note.node), box - box / 2 + reach - (width - width / 2)))
+            }
+        }
         if count > maxVertices { throw NotDrawn("the flowchart is too large") }
         var preds: [[Int]] = []
         var succs: [[Int]] = []
@@ -565,7 +601,7 @@ enum Layers {
             rows.append(row)
             var x = 0
             for (index, member) in row.enumerated() {
-                x = index == 0 ? get(widths, member) / 2 : x + separation(across, widths, row[index - 1], member)
+                x = index == 0 ? get(widths, member) / 2 : x + separation(across, widths, before, after, row[index - 1], member)
                 center.put(member, x)
             }
         }
@@ -583,7 +619,7 @@ enum Layers {
                         desired.put(member, (2 * total + near.count) / (2 * near.count))
                     }
                 }
-                settle(across, row, widths, desired, &center)
+                settle(across, row, widths, before, after, desired, &center)
             }
         }
         // Straighten long edges: line each edge's placeholders up under its
@@ -603,8 +639,8 @@ enum Layers {
                 var fits = true
                 for member in chain {
                     let row = rows.at(get(layer, member)) ?? []
-                    if let before = row.at(get(chainPos, member) - 1),
-                       x < get(center, before) + separation(across, widths, before, member) {
+                    if let neighbor = row.at(get(chainPos, member) - 1),
+                       x < get(center, neighbor) + separation(across, widths, before, after, neighbor, member) {
                         fits = false
                     }
                 }
@@ -615,7 +651,7 @@ enum Layers {
                         var index = get(chainPos, member) + 1
                         while index < row.count {
                             let previous = row[index - 1], next = row[index]
-                            let least = get(center, previous) + separation(across, widths, previous, next)
+                            let least = get(center, previous) + separation(across, widths, before, after, previous, next)
                             if get(center, next) < least { center.put(next, least) }
                             index += 1
                         }
@@ -626,7 +662,7 @@ enum Layers {
         }
         var left = 0
         for vertex in 0..<count {
-            let edgeLeft = get(center, vertex) - get(widths, vertex) / 2
+            let edgeLeft = get(center, vertex) - get(widths, vertex) / 2 - get(before, vertex)
             if vertex == 0 || edgeLeft < left { left = edgeLeft }
         }
         for vertex in 0..<count { center[vertex] -= left }
@@ -638,7 +674,7 @@ enum Layers {
         var right = 0
         for vertex in 0..<count {
             let room = get(widths, vertex)
-            right = max(right, get(center, vertex) - room / 2 + room)
+            right = max(right, get(center, vertex) - room / 2 + room + get(after, vertex))
         }
         var spans = fill(graph.edges.count, 0)
         for looped in loops {
@@ -674,6 +710,8 @@ enum Layers {
             layer.append(get(layer, edge.from) + 1)
             boxes.append(1)
             widths.append(1)
+            before.append(0)
+            after.append(0)
             thick.append(0)
             center.append(x)
             segments.append(Segment(from: edge.from, to: exit, edge: looped))
@@ -681,12 +719,14 @@ enum Layers {
             layer.append(get(layer, edge.to) - 1)
             boxes.append(1)
             widths.append(1)
+            before.append(0)
+            after.append(0)
             thick.append(0)
             center.append(x)
             segments.append(Segment(from: entry, to: edge.to, edge: looped))
         }
         return try route(
-            Route(graph: graph, title: title, layer: layer, boxes: boxes, widths: widths, spots: spots,
+            Route(graph: graph, title: title, layer: layer, boxes: boxes, widths: widths, before: before, after: after, spots: spots,
                   segments: segments, rows: allRows, real: real, virtualStart: virtualStart, outer: columns,
                   thick: thick, flow: flow, ports: ports),
             centers: center)

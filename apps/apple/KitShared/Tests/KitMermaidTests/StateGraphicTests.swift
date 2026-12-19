@@ -32,11 +32,12 @@ struct StateGraphicTests {
     /// Every fixture, a diagram at the parser's limits, and loops stacked on
     /// one state pass the layout checks every graphic must, in every
     /// direction, standard and compact.
-    @Test(arguments: names + ["state-at-the-limits", "state-stacked-loops"])
+    @Test(arguments: names + ["state-at-the-limits", "state-stacked-loops", "state-loops-and-notes"])
     func everyLayoutIsReadable(_ name: String) throws {
         let source = switch name {
         case "state-at-the-limits": Self.atTheLimits
         case "state-stacked-loops": Self.stackedLoops
+        case "state-loops-and-notes": Self.loopsAndNotes
         default: try StateDiagramTests.fixture(name)
         }
         let diagram = try StateDiagramTests.read(source)
@@ -67,6 +68,29 @@ struct StateGraphicTests {
     /// A composite state frames the states it holds, under its text, with
     /// its own start and end, flowing its own way when no transition
     /// crosses it; transitions naming it end on its frame.
+    /// A note sits across the flow from its state, joined to it: a note
+    /// on the left before it, left of it flowing down or up and above it
+    /// flowing sideways, and one on the right after it.
+    @Test(arguments: [StateDiagram.Direction.down, .up, .right, .left])
+    func notesSitBesideTheirStates(_ direction: StateDiagram.Direction) throws {
+        let (diagram, graphic) = try Self.make(StateDiagramTests.fixture("state-notes-beside-their-states"),
+                                               direction: direction)
+        let boxes = Self.boxes(graphic)
+        let notes = GraphicChecks.notes(StateGraphic.graph(diagram), graphic)
+        let sideways = direction == .right || direction == .left
+        for (index, note) in diagram.notes.enumerated() {
+            let state = try #require(boxes[Part(.state, note.state)])
+            let box = try #require(notes[Part(.note, index)])
+            let (from, to) = note.side == .left ? (box, state) : (state, box)
+            if sideways {
+                #expect(from.maxY < to.minY && box.minX < state.maxX && state.minX < box.maxX, "\(direction) \(note.side)")
+            } else {
+                #expect(from.maxX < to.minX && box.minY < state.maxY && state.minY < box.maxY, "\(direction) \(note.side)")
+            }
+        }
+        #expect(graphic.summary == "State diagram, 2 states, 4 transitions, 2 notes")
+    }
+
     @Test func aCompositeStateFramesWhatItHolds() throws {
         let (diagram, graphic) = try Self.make(StateDiagramTests.fixture("state-composite-nested"))
         let graph = StateGraphic.graph(diagram)
@@ -338,6 +362,20 @@ struct StateGraphicTests {
           Retrying --> Retrying
           Retrying --> Done : gave up
           Done --> [*]
+        """
+
+    /// A loop on states with a note on one side of them: after, so the
+    /// loop goes before, and before. A single loop spans its state's
+    /// middle, where a note's line leaves.
+    static let loopsAndNotes = """
+        stateDiagram-v2
+          [*] --> Retrying
+          Retrying --> Retrying : again
+          Retrying --> Waiting : gave up
+          Waiting --> Waiting : poll
+          Waiting --> [*]
+          note right of Retrying : tries the job again
+          note left of Waiting : until someone answers
         """
 
     /// 58 states, a start and an end, and 120 transitions: a chain, with a

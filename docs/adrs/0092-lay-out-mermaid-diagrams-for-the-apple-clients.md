@@ -86,10 +86,11 @@ framed.
 The Apple clients draw the subset of `stateDiagram` and `stateDiagram-v2`
 ADR 0046 reads: states, `[*]` as the start and the end, transitions with
 optional text (`<br/>` breaks a line), `state "Text" as Id`, `Id : text`,
-composite states, `direction`, and `%%` comments, within 60 states, at
-most 20 of them composite, 120 transitions, 200 statements, and 200
-characters of text each. Notes, choice, fork and join states, concurrent regions and
-styling show the source with the reason. The parser is the Swift port of
+composite states, `direction`, notes beside a state, and `%%` comments,
+within 60 states, at most 20 of them composite, 20 notes, 120
+transitions, 200 statements, and 200 characters of text each. Choice, fork
+and join states, concurrent regions, styling, and the notes ADR 0046
+refuses show the source with the reason. The parser is the Swift port of
 the terminal's (ADR 0046), so both accept the same syntax and refuse the
 rest for the same reasons.
 
@@ -109,8 +110,18 @@ transition naming a composite state ends on its frame, or loops beside it.
 A transition between a composite state and a state it holds can't be laid
 out around the frame, so such a diagram shows its source with the reason.
 
-Parts are `state` and `transition`, numbered in the order the parser meets
-them, `[*]` and composite states included; a composite state is pointed at
+A note sits beside its state across the flow, as in the terminal: on the
+left or right flowing down or up, above or below flowing sideways. It is a
+box in the note colors around its text, wrapped as a transition's is,
+joined to the middle of the state's side by a short dotted line. A
+state's loops are drawn on the other side when it has a note only after
+it, so the note's line crosses none; with notes on both sides, the one
+after sits past the loops. Layout keeps room for a note on its side and
+makes the state's layer as thick as the note, so it sits inside the frames
+holding its state and clear of everything else.
+
+Parts are `state`, `transition`, and `note`, numbered in the order the
+parser meets them, `[*]` and composite states included; a composite state is pointed at
 by its title and along its frame, as a group is. Their annotation blocks follow the format every client
 writes, so a sent message reads the same in the terminal.
 

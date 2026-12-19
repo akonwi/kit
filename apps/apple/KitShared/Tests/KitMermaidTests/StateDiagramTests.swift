@@ -47,6 +47,11 @@ struct StateDiagramTests {
                 #expect(summary.hasPrefix("transition \(diagram.states[transition.from].id) --> "
                     + diagram.states[transition.to].id), "\(name): \(summary)")
             }
+            for (index, note) in diagram.notes.enumerated() {
+                let summary = try DiagramAnnotationText.summary(source, Part(.note, index))
+                #expect(summary == "note \(note.side.rawValue) of \(diagram.states[note.state].id): \(note.text)",
+                        "\(name): \(summary)")
+            }
         }
     }
 
@@ -94,7 +99,11 @@ struct StateDiagramTests {
         ("stateDiagram-v2\n  A --> B\n  }", "`}` closes no composite state"),
         ("stateDiagram-v2\n  state A { B }", "unsupported line `state A { B }`"),
         ("stateDiagram-v2\n  .A --> B", "`.A` isn't a state name"),
-        ("stateDiagram-v2\n  A --> B\n  note right of A : hi", "notes aren't drawn yet"),
+        ("stateDiagram-v2\n  note \"hi\" as N1", "floating notes aren't drawn yet"),
+        ("stateDiagram-v2\n  note over A : hi", "unsupported line `note over A : hi`"),
+        ("stateDiagram-v2\n  note right of A\n  hi", "the note right of `A` isn't closed"),
+        ("stateDiagram-v2\n  note left of A : one\n  note left of A : two", "`A` has more than one note on its left"),
+        ("stateDiagram-v2\n  state A {\n  B\n  }\n  note left of A : all", "notes on composite states aren't drawn yet"),
         ("stateDiagram-v2\n  state C <<choice>>\n  A --> C", "`<<choice>>` states aren't drawn yet"),
         ("stateDiagram-v2\n  A --> B\n  --\n  C --> D", "concurrent regions aren't drawn yet"),
         ("stateDiagram-v2\n  direction XY\n  A --> B", "unknown direction `XY`"),
@@ -112,6 +121,33 @@ struct StateDiagramTests {
 
     /// A composite state holds the states its block first names, each
     /// block with its own `[*]` and direction.
+    @Test func notesSitBesideTheStatesTheyName() throws {
+        // A note may name a state the source hasn't, and its text may hold
+        // `-->`.
+        let diagram = try Self.read("""
+        stateDiagram-v2
+          [*] --> Idle
+          note right of Idle : waits<br/>for a job
+          note left of Busy
+            runs one --> job
+            at a time
+          end note
+        """)
+        #expect(diagram.states.map(\.id) == ["[*]", "Idle", "Busy"])
+        #expect(diagram.transitions.count == 1)
+        #expect(diagram.notes.map { "\($0.side.rawValue) of \($0.state): \($0.lines.joined(separator: "|"))" } == [
+            "right of 1: waits|for a job", "left of 2: runs one --> job|at a time",
+        ])
+    }
+
+    /// 45 lines of one character each are 89 characters with the breaks
+    /// between them.
+    @Test func aNoteBlocksLinesCountAsTheirText() throws {
+        let lines = Array(repeating: "    x", count: 45).joined(separator: "\n")
+        let diagram = try Self.read("stateDiagram-v2\n  note left of A\n\(lines)\n  end note")
+        #expect(diagram.notes.first?.lines.count == 45)
+    }
+
     @Test func compositeStatesHoldWhatTheirBlocksFirstName() throws {
         let diagram = try Self.read(Self.fixture("state-composite-nested"))
         #expect(diagram.states.map { "\($0.id)\($0.composite ? "{}" : "")^\($0.parent ?? -1)" } == [

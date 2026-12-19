@@ -12,6 +12,9 @@ extension Layers {
         let layer: [Int]
         let boxes: [Int]
         let widths: [Int]
+        /// The room each vertex's notes take before and after it.
+        let before: [Int]
+        let after: [Int]
         let spots: [Spot]
         let segments: [Segment]
         let rows: [[Int]]
@@ -42,6 +45,7 @@ extension Layers {
     /// Ports, tracks, rows, and the drawing.
     static func route(_ input: Route, centers: [Int]) throws -> Canvas {
         let graph = input.graph, layer = input.layer, boxes = input.boxes, widths = input.widths
+        let before = input.before, after = input.after
         let spots = input.spots, segments = input.segments, rows = input.rows, real = input.real
         let virtualStart = input.virtualStart, thick = input.thick, flow = input.flow, ports = input.ports
         let count = layer.count
@@ -139,7 +143,7 @@ extension Layers {
         // with the loops' columns.
         var least = -1
         for vertex in 0..<virtualStart {
-            let edgeLeft = get(center, vertex) - get(widths, vertex) / 2
+            let edgeLeft = get(center, vertex) - get(widths, vertex) / 2 - get(before, vertex)
             if least < 0 || edgeLeft < least { least = edgeLeft }
         }
         let gap = max(least, 0)
@@ -150,7 +154,7 @@ extension Layers {
         var right = 0
         for vertex in 0..<virtualStart {
             let room = get(widths, vertex)
-            right = max(right, get(center, vertex) - room / 2 + room)
+            right = max(right, get(center, vertex) - room / 2 + room + get(after, vertex))
         }
         var looped: [Int] = []
         var numbers: [Int] = []
@@ -283,7 +287,14 @@ extension Layers {
             if spot == .drop && segment.to == edge.to { dropRows.put(k, max(get(dropRows, k), size)) }
         }
         // A layer added only to carry loops is empty and takes no room.
-        let heights = rows.map { row in row.reduce(0) { max($0, get(thick, $1)) } }
+        // Flowing across, a note is as long along the flow as its text.
+        var noted = thick
+        if across {
+            for note in graph.notes {
+                noted.put(note.node, max(get(noted, note.node), TextWidth.of(note.text) + 4))
+            }
+        }
+        let heights = rows.map { row in row.reduce(0) { max($0, get(noted, $1)) } }
         var tops: [Int] = []
         var y = 0
         for k in 0..<depth {
@@ -305,7 +316,7 @@ extension Layers {
         }
         for vertex in 0..<count {
             let room = get(widths, vertex)
-            cross = max(cross, get(center, vertex) - room / 2 + room)
+            cross = max(cross, get(center, vertex) - room / 2 + room + get(after, vertex))
         }
         let offset = input.title == "" ? 0 : 2
         let pen = Pen(flow: flow, span: span, offset: offset)
@@ -338,6 +349,33 @@ extension Layers {
                 let stroke = strokeInto(graph, segments, vertex)
                 pen.along(&drawing, c, top, top + get(heights, k) - 1, dashed: stroke == .dotted, heavy: stroke == .thick,
                           edge: edgeInto(segments, vertex))
+            }
+        }
+        // Notes, each beside its node and joined to it by a dotted line from
+        // the middle of its side.
+        for note in graph.notes {
+            let top = get(tops, get(layer, note.node))
+            let c = get(center, note.node)
+            let box = get(boxes, note.node)
+            let size = TextWidth.of(note.text) + 4
+            if across {
+                let x0 = min(pen.x(c, top), pen.x(c, top + size - 1))
+                let nodeX0 = min(pen.x(c, top), pen.x(c, top + get(thick, note.node) - 1))
+                let lineX = nodeX0 + min(get(thick, note.node), size) / 2
+                let y0 = pen.y(c, top) - box / 2
+                let noteY0 = note.before ? y0 - noteLineAcross - 3 : y0 + box + noteLineAcross
+                let lineY0 = note.before ? y0 - noteLineAcross : y0 + box
+                drawNote(&drawing, note, x0: x0, top: noteY0, size: size, height: 3)
+                drawing.vertical(lineX, lineY0, lineY0 + noteLineAcross - 1, .note, dashed: true)
+                drawing.mark(.note, note.index, lineX, lineY0, lineX, lineY0 + noteLineAcross - 1, line: true)
+            } else {
+                let y0 = min(pen.y(c, top), pen.y(c, top + 2))
+                let x0 = c - box / 2
+                let noteX0 = note.before ? x0 - noteLine - size : x0 + box + noteLine
+                let lineX0 = note.before ? x0 - noteLine : x0 + box
+                drawNote(&drawing, note, x0: noteX0, top: y0, size: size, height: 3)
+                drawing.horizontal(y0 + 1, lineX0, lineX0 + noteLine - 1, .note, dashed: true)
+                drawing.mark(.note, note.index, lineX0, y0 + 1, lineX0 + noteLine - 1, y0 + 1, line: true)
             }
         }
         var heads: [(x: Int, y: Int, glyph: String)] = []
@@ -587,6 +625,16 @@ extension Layers {
     /// stays centered under the label.
     static func hasDropLabel(_ graph: Graph, _ spots: [Spot], _ node: Int) -> Bool {
         graph.edges.enumerated().contains { index, edge in edge.to == node && spots.at(index) == .drop }
+    }
+
+    /// Draws a note: a square box in the note style, with its text inside.
+    static func drawNote(_ drawing: inout Canvas, _ note: Note, x0: Int, top: Int, size: Int, height: Int) {
+        let x1 = x0 + size - 1
+        let bottom = top + height - 1
+        drawing.mark(.note, note.index, x0, top, x1, bottom, line: false)
+        drawing.figures.append(Figure(kind: .note, x0: x0, y0: top, x1: x1, y1: bottom))
+        drawing.outline(x0, top, x1, bottom, .note, rounded: false)
+        drawing.write(x0 + 2, top + height / 2, note.text, .note, bold: false)
     }
 
     /// Draws a node's outline in its shape, with its text inside.

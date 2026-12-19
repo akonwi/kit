@@ -39,6 +39,8 @@ enum Flowchart {
         /// for a client that wraps text rather than cutting it.
         var texts: [String]
         var labels: [String]
+        /// Notes beside nodes, which only state diagrams have.
+        var notes: [Layers.Note] = []
     }
 
     /// How a diagram is drawn in sections: what it calls its groups and
@@ -535,7 +537,7 @@ enum Flowchart {
     static func render(header: String, lines: [String], title: String) throws -> Canvas {
         let chart = try parse(header: header, lines: lines)
         if chart.groups.isEmpty {
-            let graph = Layers.Graph(nodes: chart.nodes, edges: chart.edges)
+            let graph = Layers.Graph(nodes: chart.nodes, edges: chart.edges, notes: chart.notes)
             let drawing = try Layers.draw(graph, title: clean(title), flow: chart.flow)
             return retarget(drawing, Section(graph: graph, kinds: chart.nodes.map { _ in .node },
                                              sources: Array(chart.nodes.indices), edges: Array(chart.edges.indices)),
@@ -740,6 +742,14 @@ enum Flowchart {
                 }
             }
         }
-        return Section(graph: Layers.Graph(nodes: nodes, edges: edges), kinds: kinds, sources: sources, edges: firsts)
+        // A note is drawn beside its node where the node is drawn itself.
+        let notes = chart.notes.compactMap { note -> Layers.Note? in
+            guard let found = keys["n\(note.node)"] else { return nil }
+            var placed = note
+            placed.node = found
+            return placed
+        }
+        return Section(graph: Layers.Graph(nodes: nodes, edges: edges, notes: notes), kinds: kinds, sources: sources,
+                       edges: firsts)
     }
 }

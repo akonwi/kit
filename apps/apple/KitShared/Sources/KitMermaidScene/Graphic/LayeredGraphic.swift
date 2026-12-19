@@ -55,10 +55,23 @@ enum LayeredGraphic {
         var direction: Direction?
     }
 
+    /// A note beside a node, across the flow from it: before it (left, or
+    /// above flowing sideways) or after it, joined to it by a dotted line.
+    struct Note {
+        /// The index of the node it's beside.
+        var node: Int
+        var before: Bool
+        /// Its text, a line each, wrapped to fit.
+        var lines: [String]
+        var part: Part
+    }
+
     struct Graph {
         var nodes: [Node]
         var edges: [Edge]
         var groups: [Group] = []
+        /// Notes beside nodes, at most one on each side of a node.
+        var notes: [Note] = []
         var title: String
         /// What the diagram is, for VoiceOver.
         var summary: String
@@ -100,6 +113,10 @@ enum LayeredGraphic {
     static let loopPlateGap: CGFloat = 4
     /// The room a loop with no text keeps among several on one node.
     static let loopBand: CGFloat = 12
+    /// Space around a note's text, and the length of the line joining it to
+    /// its node.
+    static let notePadding = CGSize(width: 8, height: 5)
+    static let noteLine: CGFloat = 16
     /// Space between a group's frame and what it holds, and between its
     /// title and what it holds below the title.
     static let framePadding: CGFloat = 12
@@ -202,6 +219,21 @@ enum LayeredGraphic {
             plates.append(lines.isEmpty ? nil : CGSize(
                 width: ((lines.map(\.width).max() ?? 0) + platePadding.width * 2).rounded(.up),
                 height: (CGFloat(lines.count) * labelLine + platePadding.height * 2).rounded(.up)))
+        }
+
+        // Each note's text and size on the drawing, and the notes on each
+        // node.
+        var noteTexts: [[GraphicText.Line]] = []
+        var noteSizes: [CGSize] = []
+        var notesOn: [Int: [Int]] = [:]
+        for (index, note) in graph.notes.enumerated() {
+            guard (0..<nodeCount).contains(note.node) else { throw NotDrawn(reason: "a note is beside nothing drawn") }
+            let lines = GraphicText.wrap(note.lines, fonts.label, limit: labelTextLimit)
+            noteTexts.append(lines)
+            noteSizes.append(CGSize(width: ((lines.map(\.width).max() ?? 0) + notePadding.width * 2).rounded(.up),
+                                    height: (CGFloat(max(lines.count, 1)) * labelLine
+                                             + notePadding.height * 2).rounded(.up)))
+            notesOn[note.node, default: []].append(index)
         }
 
         // Groups nest, each after the group it's in, and hold the nodes and
@@ -408,13 +440,37 @@ enum LayeredGraphic {
                 return (room, bands.reduce(0, +) + CGFloat(bands.count - 1) * loopPlateGap)
             }
 
+            /// Whether a node's loops are drawn before it, across the flow,
+            /// rather than after it: when a note is after it and none
+            /// before, so the note's line crosses no loop.
+            func loopsBefore(_ vertex: Int) -> Bool {
+                let notes = notesOn[vertex] ?? []
+                return notes.contains { !graph.notes[$0].before } && !notes.contains { graph.notes[$0].before }
+            }
+
             var nodes: [LayeredLayout.Node] = []
             for (index, vertex) in vertices.enumerated() {
                 let (drawn, shape) = extent(vertex)
                 let size = turned(drawn)
-                let (room, stack) = loopRoom(loops[index] ?? [])
-                nodes.append(LayeredLayout.Node(along: size.height, across: size.width, beside: room, besideAlong: stack,
-                                                outline: shape, cluster: parent(of: vertex).flatMap { clusterIndex[$0] }))
+                let (loopSide, loopStack) = loopRoom(loops[index] ?? [])
+                var stack = loopStack
+                // A note is kept beside its node, on its side; with notes on
+                // both, past the loops after it.
+                var near: CGFloat = 0
+                var after: CGFloat = 0
+                for note in notesOn[vertex] ?? [] {
+                    let noteSize = turned(noteSizes[note])
+                    stack = max(stack, noteSize.height)
+                    if graph.notes[note].before {
+                        near = max(near, noteLine + noteSize.width)
+                    } else {
+                        after = max(after, noteLine + noteSize.width)
+                    }
+                }
+                if loopsBefore(vertex) { near += loopSide } else { after += loopSide }
+                nodes.append(LayeredLayout.Node(along: size.height, across: size.width, beside: after, near: near,
+                                                besideAlong: stack, outline: shape,
+                                                cluster: parent(of: vertex).flatMap { clusterIndex[$0] }))
             }
             var clusters: [LayeredLayout.Cluster] = []
             for (index, group) in clusterGroups.enumerated() {
@@ -537,8 +593,11 @@ enum LayeredGraphic {
                 // slope away from its corner, and its text sits beyond it.
                 let half = CGSize(width: size.height / 2, height: size.width / 2)
                 let apart = shape == .diamond ? size.height / 4 : size.height / 3
-                let side = center.x + size.width / 2
-                let reach = loopReach
+                // Loops on a node with a note after it only are drawn
+                // before it, mirrored.
+                let sign: CGFloat = at < n && loopsBefore(vertices[at]) ? -1 : 1
+                let side = center.x + sign * size.width / 2
+                let reach = sign * loopReach
                 func add(_ index: Int, leave: CGPoint, enter: CGPoint, control1: CGPoint, control2: CGPoint) {
                     let edge = MermaidGraphic.Edge(start: map(leave), curves: [MermaidGraphic.Curve(
                         control1: map(control1), control2: map(control2), end: map(enter))],
@@ -548,17 +607,18 @@ enum LayeredGraphic {
                     drawing.hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
                 }
                 func point(_ offset: CGFloat) -> CGPoint {
-                    CGPoint(x: center.x + shape.reachAcross(offset, half: half), y: center.y + offset)
+                    CGPoint(x: center.x + sign * shape.reachAcross(offset, half: half), y: center.y + offset)
                 }
                 if list.count == 1 {
                     let index = list[0]
                     let leave = point(-apart), enter = point(apart)
-                    add(index, leave: leave, enter: enter, control1: CGPoint(x: side + reach, y: leave.y - reach * 0.4),
-                        control2: CGPoint(x: side + reach, y: enter.y + reach * 0.4))
+                    add(index, leave: leave, enter: enter, control1: CGPoint(x: side + reach, y: leave.y - loopReach * 0.4),
+                        control2: CGPoint(x: side + reach, y: enter.y + loopReach * 0.4))
                     if let plate = plates[index].map(turned) {
                         // Found as a stack of one, as several are.
                         let top = center.y - plate.height / 2
-                        addPlate(map(CGPoint(x: side + reach * 0.75 + 6 + plate.width / 2, y: top + plate.height / 2)), index)
+                        addPlate(map(CGPoint(x: side + reach * 0.75 + sign * (6 + plate.width / 2),
+                                             y: top + plate.height / 2)), index)
                     }
                     continue
                 }
@@ -578,12 +638,45 @@ enum LayeredGraphic {
                     // The curve is furthest out, three quarters of its
                     // reach, level with its band's middle.
                     let level = (8 * middle - leave.y - enter.y) / 6
-                    let bend = min(reach * 0.4, max(2, bands[order] / 2 - 1))
+                    let bend = min(loopReach * 0.4, max(2, bands[order] / 2 - 1))
                     add(index, leave: leave, enter: enter, control1: CGPoint(x: side + reach, y: level - bend),
                         control2: CGPoint(x: side + reach, y: level + bend))
                     if let plate = plates[index].map(turned) {
-                        addPlate(map(CGPoint(x: side + reach * 0.75 + 6 + plate.width / 2, y: middle)), index)
+                        addPlate(map(CGPoint(x: side + reach * 0.75 + sign * (6 + plate.width / 2), y: middle)), index)
                     }
+                }
+            }
+            // Notes beside their nodes, each joined to its node's outline
+            // by a dotted line from its middle; a note after a node with a
+            // note before it too sits past its loops.
+            for (index, vertex) in vertices.enumerated() {
+                for note in notesOn[vertex] ?? [] {
+                    let center = placed.centers[index]
+                    let half = turned(sizes[vertex]).width / 2
+                    let noteSize = turned(noteSizes[note])
+                    let before = graph.notes[note].before
+                    let past = before || loopsBefore(vertex) ? 0 : loopRoom(loops[index] ?? []).room
+                    let from = CGPoint(x: center.x + (before ? -half : half + past), y: center.y)
+                    let to = CGPoint(x: from.x + (before ? -noteLine : noteLine), y: center.y)
+                    let middle = map(CGPoint(x: to.x + (before ? -noteSize.width : noteSize.width) / 2, y: center.y))
+                    let size = noteSizes[note]
+                    let rect = CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2,
+                                      width: size.width, height: size.height)
+                    let part = graph.notes[note].part
+                    let start = map(CGPoint(x: center.x + (before ? -half : half), y: center.y)), end = map(to)
+                    let line = MermaidGraphic.Edge(start: start, curves: [MermaidGraphic.Curve(
+                        control1: CGPoint(x: start.x + (end.x - start.x) / 3, y: start.y + (end.y - start.y) / 3),
+                        control2: CGPoint(x: start.x + (end.x - start.x) * 2 / 3, y: start.y + (end.y - start.y) * 2 / 3),
+                        end: end)], part: part, stroke: .dotted, ending: .none)
+                    drawing.lines.append(.edge(line))
+                    drawing.shapes.append(.note(rect))
+                    let top = rect.midY - CGFloat(noteTexts[note].count) * labelLine / 2
+                    for (row, text) in noteTexts[note].enumerated() {
+                        drawing.shapes.append(.text(text.text, at: CGPoint(
+                            x: rect.midX, y: top + labelLine * (CGFloat(row) + 0.5)), .note))
+                    }
+                    drawing.hits.append(MermaidGraphic.Hit(part: part, shape: .box(rect)))
+                    drawing.hits.append(MermaidGraphic.Hit(part: part, shape: .line([start, end])))
                 }
             }
             for (index, vertex) in vertices.enumerated() {
