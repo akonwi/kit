@@ -34,7 +34,7 @@ import Testing
         let fonts = MermaidGraphic.Fonts.system(size: 13)
         var graphs: [(String, LayeredGraphic.Graph)] = []
         for (name, source) in try MermaidSnapshots.sources() {
-            let diagram = try #require(try GraphDiagram.read(source)?.get())
+            let diagram = try GraphDiagram.read(source).get()
             if let graph = LayeredGraphic.graph(diagram) { graphs.append((name, graph)) }
         }
         graphs += [("group-crossing", GroupGraphicTests.crossing), ("group-own-direction", GroupGraphicTests.ownDirection),

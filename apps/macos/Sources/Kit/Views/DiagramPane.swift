@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 /// A transcript's Mermaid diagram on its own: fitted to its pane, zoomable,
 /// and pannable, with Copy and Save As PNG in the header. It's drawn from
-/// the same scene as the transcript's card, again at each zoom it settles
+/// the same graphic as the transcript's card, again at each zoom it settles
 /// on, so it stays sharp.
 struct DiagramPane: View {
     @Environment(\.mica) private var theme
@@ -83,7 +83,7 @@ struct DiagramPane: View {
     /// Annotate mode and waiting annotations' marks, over the diagram.
     private func annotationLayer(_ picture: DiagramPicture) -> AnyView? {
         guard let annotations else { return nil }
-        return AnyView(DiagramAnnotationLayer(source: source, parts: picture.parts, size: picture.size,
+        return AnyView(DiagramAnnotationLayer(source: source, graphic: picture.content.graphic,
                                               annotator: annotator, draft: annotations.draft)
             .environment(\.mica, theme))
     }
@@ -110,20 +110,17 @@ struct DiagramPane: View {
     }
 }
 
-/// What a pane or an exported image draws: Kit's cell layout traced as a
-/// scene, or a graphic laid out for the app (ADR 0092).
-enum DiagramContent: Equatable, Sendable {
-    case cells(KitMermaid.Canvas)
-    case graphic(MermaidGraphic, MermaidGraphic.Fonts)
+/// What a pane or an exported image draws: the diagram's graphic, laid out
+/// for the app (ADR 0092), and the fonts it was laid out in.
+struct DiagramContent: Equatable, Sendable {
+    let graphic: MermaidGraphic
+    let fonts: MermaidGraphic.Fonts
 
     /// What diagram draws, or why it isn't drawn.
     @MainActor static func of(_ diagram: MermaidDiagram) -> Result<DiagramContent, KitMermaid.NotDrawn> {
-        if let graph = diagram.graph {
-            let fonts = MermaidGraphic.Fonts.app()
-            return graph.flatMap { MermaidGraphicCache.shared.graphic($0, source: diagram.source, fonts: fonts) }
-                .map { .graphic($0, fonts) }
-        }
-        return diagram.drawing.map { .cells($0) }
+        let fonts = MermaidGraphic.Fonts.app()
+        return diagram.graph.flatMap { MermaidGraphicCache.shared.graphic($0, source: diagram.source, fonts: fonts) }
+            .map { DiagramContent(graphic: $0, fonts: fonts) }
     }
 }
 
@@ -133,7 +130,7 @@ struct DiagramPicture: Equatable {
     let diagram: MermaidDiagram
     let content: DiagramContent
     let theme: MicaTheme
-    /// The screen's scale, which the scene's lines are snapped to.
+    /// The screen's scale, which the pane's image is drawn for.
     let displayScale: CGFloat
     /// The diagram's size at 100%, in points.
     let size: CGSize
@@ -146,40 +143,15 @@ struct DiagramPicture: Equatable {
 
     init(diagram: MermaidDiagram, content: DiagramContent, theme: MicaTheme, displayScale: CGFloat) {
         self.diagram = diagram; self.content = content; self.theme = theme; self.displayScale = displayScale
-        switch content {
-        case .cells(let drawing):
-            size = MermaidSceneCache.shared.scene(for: diagram.source, drawing: drawing, metrics: Self.metrics(displayScale)).size
-        case .graphic(let graphic, _):
-            size = graphic.size
-        }
-    }
-
-    init(diagram: MermaidDiagram, drawing: KitMermaid.Canvas, theme: MicaTheme, displayScale: CGFloat) {
-        self.init(diagram: diagram, content: .cells(drawing), theme: theme, displayScale: displayScale)
-    }
-
-    private static func metrics(_ displayScale: CGFloat) -> MermaidScene.Metrics {
-        MermaidPicture.metrics(for: Typography.shared.font(size: 12, mono: true), scale: displayScale)
-    }
-
-    /// Where its parts are drawn, for Annotate mode.
-    var parts: MermaidPartMap {
-        switch content {
-        case .cells(let drawing): .cells(drawing, Self.metrics(displayScale))
-        case .graphic(let graphic, _): .graphic(graphic)
-        }
+        size = content.graphic.size
     }
 
     /// The header's description: the kind of diagram and its size.
     var description: String {
-        let kind = switch content {
-        case .cells(let drawing): drawing.kind == .flowchart ? "flowchart" : "sequence diagram"
-        case .graphic:
-            switch diagram.graph {
-            case .success(.flowchart): "flowchart"
-            case .success(.sequence): "sequence diagram"
-            default: "state diagram"
-            }
+        let kind = switch diagram.graph {
+        case .success(.flowchart): "flowchart"
+        case .success(.sequence): "sequence diagram"
+        default: "state diagram"
         }
         return "\(kind) · \(Int(size.width.rounded())) × \(Int(size.height.rounded()))"
     }
@@ -227,13 +199,9 @@ struct DiagramPicture: Equatable {
     }
 
     /// The diagram drawn at 100%.
-    @ViewBuilder private var picture: some View {
-        switch content {
-        case .cells(let drawing):
-            MermaidPicture(diagram: diagram, drawing: drawing)
-        case .graphic(let graphic, let fonts):
-            MermaidGraphicPicture(graphic: graphic, fonts: fonts, colors: MermaidPicture.colors(theme), dark: theme.dark)
-        }
+    private var picture: some View {
+        MermaidGraphicPicture(graphic: content.graphic, fonts: content.fonts, colors: MermaidInks.colors(theme),
+                              dark: theme.dark)
     }
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {

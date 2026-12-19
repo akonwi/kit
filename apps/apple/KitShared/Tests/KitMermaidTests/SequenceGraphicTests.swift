@@ -71,9 +71,9 @@ struct SequenceGraphicTests {
     @Test(arguments: names) func numbersPartsAsTheTerminal(_ name: String) throws {
         let source = try FlowchartDiagramTests.fixture(name)
         let parts = Mermaid.read(source)
-        let cells = try Sequence.parse(parts.body, title: parts.title)
+        let terminal = try Sequence.parse(parts.body, title: parts.title)
         let (diagram, _) = try Self.make(source)
-        #expect(diagram.participants.map(\.id) == cells.participants.map(\.id), "\(name)")
+        #expect(diagram.participants.map(\.id) == terminal.participants.map(\.id), "\(name)")
         var kinds: [Int: Sequence.Kind] = [:]
         for step in diagram.steps {
             switch step {
@@ -84,7 +84,7 @@ struct SequenceGraphicTests {
             default: break
             }
         }
-        for (index, event) in cells.events.enumerated() where event.kind != .close {
+        for (index, event) in terminal.events.enumerated() where event.kind != .close {
             #expect(kinds[index] == event.kind, "\(name): event \(index)")
         }
     }
@@ -93,9 +93,9 @@ struct SequenceGraphicTests {
     @Test func refusesAsTheTerminal() throws {
         let files = try FileManager.default.contentsOfDirectory(atPath: FlowchartDiagramTests.shared.path)
         for file in files where file.hasPrefix("sequence-") && file.hasSuffix(".mmd") {
-            let source = try FlowchartDiagramTests.fixture(String(file.dropLast(4)))
-            guard case .failure(let notDrawn)? = SequenceDiagram.read(source) else { continue }
-            #expect(Mermaid.render(source) == .failure(notDrawn), "\(file)")
+            let name = String(file.dropLast(4))
+            guard case .failure(let notDrawn)? = SequenceDiagram.read(try FlowchartDiagramTests.fixture(name)) else { continue }
+            #expect(try FlowchartDiagramTests.refusal(name) == notDrawn, "\(file)")
         }
     }
 

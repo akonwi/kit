@@ -14,6 +14,14 @@ struct FlowchartDiagramTests {
         try String(contentsOf: shared.appendingPathComponent("\(name).mmd"), encoding: .utf8)
     }
 
+    /// Why the terminal doesn't draw a fixture, as its drawing records, or
+    /// nil when it draws it.
+    static func refusal(_ name: String) throws -> NotDrawn? {
+        let drawn = try String(contentsOf: shared.appendingPathComponent("\(name).txt"), encoding: .utf8)
+        guard drawn.hasPrefix("not drawn: ") else { return nil }
+        return NotDrawn(reason: String(drawn.dropFirst("not drawn: ".count).dropLast()))
+    }
+
     /// Every flowchart fixture, by name.
     static let names: [String] = {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: shared.path)) ?? []
@@ -46,10 +54,8 @@ struct FlowchartDiagramTests {
     @Test(arguments: names) func readsAsTheTerminalNumbersIt(_ name: String) throws {
         let source = try Self.fixture(name)
         switch GraphDiagram.read(source) {
-        case nil:
-            Issue.record("\(name) isn't read")
         case .failure(let notDrawn):
-            #expect(Mermaid.render(source) == .failure(notDrawn), "\(name)")
+            #expect(try Self.refusal(name) == notDrawn, "\(name)")
         case .success(.state):
             Issue.record("\(name) read as a state diagram")
         case .success(.sequence):
@@ -176,9 +182,15 @@ struct FlowchartDiagramTests {
         #expect(titled.subgraphs.map(\.lines) == [[long], ["Two", "lines"], ["three"]])
     }
 
-    @Test func readsOnlyWhatIsDrawnAsAGraphic() throws {
-        #expect(GraphDiagram.read("classDiagram\n  A <|-- B") == nil)
-        #expect(GraphDiagram.read("") == nil)
+    /// Each type the apps draw is read; others are refused, with why.
+    @Test func readsEachTypeTheAppsDraw() throws {
+        #expect(GraphDiagram.read("classDiagram\n  A <|-- B")
+            == .failure(NotDrawn(reason: "`classDiagram` diagrams aren't drawn yet")))
+        #expect(GraphDiagram.read("") == .failure(NotDrawn(reason: "the diagram is empty")))
+        #expect(GraphDiagram.read("---\ntitle: T\nflowchart TD")
+            == .failure(NotDrawn(reason: "the frontmatter isn't closed")))
+        #expect(GraphDiagram.read("flowchart TD\n" + String(repeating: "%% filler\n", count: 2000))
+            == .failure(NotDrawn(reason: "the source is larger than 16 KiB")))
         guard case .success(.state(let state)) = GraphDiagram.read("stateDiagram-v2\n  [*] --> A") else {
             Issue.record("a state diagram isn't read")
             return

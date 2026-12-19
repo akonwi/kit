@@ -45,7 +45,7 @@ private actor SendingClient: SessionMutationClient, ComposerClient {
 }
 
 @MainActor struct DiagramAnnotationTests {
-    /// Drawn as testdata/mermaid/flowchart-labeled-branches-merge-again.txt.
+    /// testdata/mermaid/flowchart-labeled-branches-merge-again.mmd.
     static let flowchart = """
         flowchart TD
         A{Valid?} -- yes --> B[Save]
@@ -248,18 +248,19 @@ private actor SendingClient: SessionMutationClient, ComposerClient {
         defer { diagram.close() }
         annotator.start()
         try await diagram.settle()
-        // What the pointer outlines: node C, "Reject", drawn in cells
-        // 11…20 of rows 6…8; edge 1's own line; and nothing where the edges
-        // into Done merge.
-        #expect(diagram.part(cellX: 15, cellY: 7) == Part(.node, 2))
-        #expect(diagram.part(cellX: 16, cellY: 4) == Part(.edge, 1))
-        #expect(diagram.part(cellX: 10, cellY: 10) == nil)
-        annotator.hover(diagram.part(cellX: 15, cellY: 7))
+        // What the pointer outlines: node C, "Reject"; edge 1 by its text,
+        // "no"; and nothing between Save and Reject.
+        let reject = diagram.spot(Part(.node, 2)), no = diagram.spot(Part(.edge, 1))
+        let save = diagram.spot(Part(.node, 1))
+        #expect(diagram.part(at: reject) == Part(.node, 2))
+        #expect(diagram.part(at: no) == Part(.edge, 1))
+        #expect(diagram.part(at: CGPoint(x: (save.x + reject.x) / 2, y: save.y)) == nil)
+        annotator.hover(diagram.part(at: reject))
         try await diagram.settle()
         try diagram.snapshot("hovered")
-        diagram.click(cellX: 15, cellY: 7)
+        diagram.click(at: reject)
         try await eventually { annotator.selected == Part(.node, 2) }
-        annotator.hover(diagram.part(cellX: 16, cellY: 4))
+        annotator.hover(diagram.part(at: no))
         try await diagram.settle()
         try diagram.snapshot("picked")
         try diagram.snapshotPopover("comment-box")
@@ -334,29 +335,31 @@ private actor SendingClient: SessionMutationClient, ComposerClient {
 @MainActor private final class RenderedDiagram {
     let window: NSWindow
     let host: NSView
+    let graphic: MermaidGraphic
     static let inset: CGFloat = 20
-    let metrics = MermaidPicture.metrics(for: Typography.shared.font(size: 12, mono: true), scale: 2)
 
     init(draft: DiagramAnnotationDraft, annotator: DiagramAnnotator, dark: Bool = false) async throws {
         _ = NSApplication.shared
         let theme = ThemeConfiguration.decode("").theme(dark: dark)
         let diagram = MermaidDiagram(source: DiagramAnnotationTests.flowchart)
-        let drawing = try diagram.drawing.get()
-        let metrics = self.metrics
-        let scene = MermaidSceneCache.shared.scene(for: diagram.source, drawing: drawing, metrics: metrics)
-        let view = MermaidPicture(diagram: diagram, drawing: drawing)
+        let content = try DiagramContent.of(diagram).get()
+        let graphic = content.graphic
+        self.graphic = graphic
+        let size = CGSize(width: max(420, graphic.size.width + Self.inset * 2),
+                          height: max(300, graphic.size.height + Self.inset * 2))
+        let view = MermaidGraphicPicture(graphic: graphic, fonts: content.fonts, colors: MermaidInks.colors(theme),
+                                         dark: dark)
             .overlay(alignment: .topLeading) {
-                DiagramAnnotationLayer(source: diagram.source, drawing: drawing, metrics: metrics, size: scene.size,
-                                       annotator: annotator, draft: draft)
+                DiagramAnnotationLayer(source: diagram.source, graphic: graphic, annotator: annotator, draft: draft)
             }
             .padding(Self.inset)
             .environment(\.mica, theme).environment(\.colorScheme, dark ? .dark : .light)
             .environment(\.displayScale, 2)
             .foregroundStyle(theme.text)
-            .frame(width: 420, height: 300, alignment: .topLeading)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
             .background(theme.raised)
         host = NSHostingView(rootView: view)
-        window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 420, height: 300))
+        window = NSWindow(testContentRect: NSRect(origin: .zero, size: size))
         window.contentView = host
         window.acceptsMouseMovedEvents = true
         window.makeKeyAndOrderFront(nil)
@@ -375,24 +378,28 @@ private actor SendingClient: SessionMutationClient, ComposerClient {
         window.close()
     }
 
-    /// The window point over the middle of a cell of the diagram.
-    private func point(_ x: Int, _ y: Int) -> NSPoint {
-        host.convert(NSPoint(x: Self.inset + (CGFloat(x) + 0.5) * metrics.cell.width,
-                             y: Self.inset + (CGFloat(y) + 0.5) * metrics.cell.height), to: nil)
-    }
-
-    /// The part under the middle of a cell, as the pointer finds it.
-    func part(cellX: Int, cellY: Int) -> Part? {
-        let drawing = try? MermaidDiagram(source: DiagramAnnotationTests.flowchart).drawing.get()
-        return drawing.flatMap {
-            MermaidHighlight.part(at: CGPoint(x: (CGFloat(cellX) + 0.5) * metrics.cell.width,
-                                              y: (CGFloat(cellY) + 0.5) * metrics.cell.height), in: $0, metrics: metrics)
+    /// A point on a part, in the diagram's points: the middle of its first
+    /// box, such as a node or an edge's text, or else of its longest line.
+    func spot(_ part: Part) -> CGPoint {
+        let highlight = graphic.highlight(part)
+        if let box = highlight.boxes.first { return CGPoint(x: box.midX, y: box.midY) }
+        let longest = highlight.lines.max { lhs, rhs in
+            hypot(lhs.to.x - lhs.from.x, lhs.to.y - lhs.from.y) < hypot(rhs.to.x - rhs.from.x, rhs.to.y - rhs.from.y)
         }
+        guard let longest else { return .zero }
+        return CGPoint(x: (longest.from.x + longest.to.x) / 2, y: (longest.from.y + longest.to.y) / 2)
     }
 
-    func click(cellX: Int, cellY: Int) {
-        send(.leftMouseDown, at: point(cellX, cellY))
-        send(.leftMouseUp, at: point(cellX, cellY))
+    /// The part under a point in the diagram, as the pointer finds it.
+    func part(at point: CGPoint) -> Part? {
+        graphic.part(at: point)
+    }
+
+    /// Clicks a point in the diagram.
+    func click(at point: CGPoint) {
+        let inWindow = host.convert(NSPoint(x: Self.inset + point.x, y: Self.inset + point.y), to: nil)
+        send(.leftMouseDown, at: inWindow)
+        send(.leftMouseUp, at: inWindow)
     }
 
     private func send(_ type: NSEvent.EventType, at point: NSPoint) {

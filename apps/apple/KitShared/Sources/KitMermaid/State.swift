@@ -4,8 +4,7 @@ import Foundation
 // `apps/cli/tui/mermaid/state.ard` and held to the fixtures in
 // `testdata/mermaid`: the parser accepts the reference's reviewed subset
 // and rejects everything else with the same reason. The Apple clients lay
-// the diagram out as a graphic (ADR 0092); `render` draws it in cells as
-// the terminal does.
+// the diagram out as a graphic (ADR 0092).
 //
 // The subset: states, `[*]` as the start and the end, transitions with
 // optional text (`<br/>` breaks it), `state "Text" as Id`, `Id : text`,
@@ -231,120 +230,6 @@ public struct StateDiagram: Equatable, Sendable {
             default:
                 scalar == "_" || scalar == "-" || scalar == "."
             }
-        }
-    }
-
-    /// The glyphs the start and the end are drawn with in cells.
-    static let startGlyph = "●"
-    static let endGlyph = "◉"
-    static let choiceGlyph = Layers.choiceGlyph
-
-    /// Draws the statements under a state diagram's header in cells, as the
-    /// terminal does: each state a rounded box, the start and the end a
-    /// rounded box around a dot and a ringed dot, and each transition an
-    /// arrow with its text, cut as a flowchart's is. Composite states are
-    /// drawn as a flowchart's subgraphs are, in sections: each one a box in
-    /// the drawing that holds it, then drawn on its own beneath, under its
-    /// title.
-    static func render(header: String, lines: [String], title: String) throws -> Canvas {
-        let diagram = try parse(header: header, lines: lines, title: title)
-        let nodes = diagram.states.map { state in
-            let shown = switch state.kind {
-            case .start: startGlyph
-            case .end: endGlyph
-            case .choice: choiceGlyph
-            case .fork, .join: ""
-            case .state: Flowchart.clean(state.text)
-            }
-            let shape: Layers.Shape = switch state.kind {
-            case .choice: .decision
-            case .fork, .join: .bar
-            default: .round
-            }
-            return Layers.Node(id: state.id, text: shown, shape: shape)
-        }
-        let edges = diagram.transitions.map { transition in
-            Layers.Edge(from: transition.from, to: transition.to, stroke: .solid, head: .arrow,
-                        label: Flowchart.clean(transition.text))
-        }
-        let notes = diagram.notes.enumerated().map { at, note in
-            Layers.Note(node: note.state, before: note.side == .left,
-                        text: Flowchart.clean(note.lines.joined(separator: " ")), index: at)
-        }
-        var drawing: Canvas
-        let composites = diagram.states.indices.filter { diagram.states[$0].composite }
-        if composites.isEmpty {
-            drawing = try Layers.draw(Layers.Graph(nodes: nodes, edges: edges, notes: notes), title: Flowchart.clean(diagram.title),
-                                      flow: layersFlow(diagram.direction))
-        } else {
-            // A composite state stands for its subgraph, as a node naming a
-            // subgraph does in a flowchart; the states in it are its members.
-            var groupOf = [Int](repeating: -1, count: diagram.states.count)
-            for (group, state) in composites.enumerated() { groupOf[state] = group }
-            // A composite state divided into concurrent regions holds a
-            // group for each, after every composite state's, which holds its
-            // states.
-            var firstRegion: [Int] = []
-            var next = composites.count
-            for index in composites {
-                firstRegion.append(next)
-                if diagram.states[index].regions > 1 { next += diagram.states[index].regions }
-            }
-            func holder(_ state: State) -> Int {
-                guard let parent = state.parent else { return -1 }
-                return diagram.states[parent].regions > 1 ? firstRegion[groupOf[parent]] + state.region : groupOf[parent]
-            }
-            var groups = composites.map { index in
-                let state = diagram.states[index]
-                return Flowchart.Group(id: state.id, title: Flowchart.clean(state.text), text: state.text,
-                                       parent: holder(state), flow: state.direction.map(layersFlow))
-            }
-            for (group, index) in composites.enumerated() where diagram.states[index].regions > 1 {
-                let state = diagram.states[index]
-                for _ in 0..<state.regions {
-                    groups.append(Flowchart.Group(id: state.id, title: Flowchart.clean(state.text), text: state.text,
-                                                  parent: group, flow: nil, region: true))
-                }
-            }
-            let chart = Flowchart.Chart(nodes: nodes, edges: edges, flow: layersFlow(diagram.direction),
-                                        groups: groups, member: diagram.states.map(holder),
-                                        alias: groupOf, texts: diagram.states.map(\.text),
-                                        labels: diagram.transitions.map(\.text), notes: notes)
-            // A transition naming a composite state is drawn only where its
-            // box is; inside, its own start and end show where it's entered
-            // and left.
-            drawing = try Flowchart.sections(chart, title: Flowchart.clean(diagram.title), grouping: Flowchart.Grouping(
-                group: "composite state",
-                tooMuch: "the composite states repeat too many states and transitions to draw",
-                whole: "diagram", allOf: false))
-            // A subgraph's box and heading stand for its composite state.
-            drawing.regions = drawing.regions.map { region in
-                guard region.target == .subgraph else { return region }
-                return Region(target: .node, index: composites[region.index], x0: region.x0, y0: region.y0,
-                              x1: region.x1, y1: region.y1, line: region.line)
-            }
-        }
-        drawing.regions = drawing.regions.compactMap { region in
-            let target: Target
-            switch region.target {
-            case .node: target = .state
-            case .edge: target = .transition
-            case .note: target = .note
-            default: return nil
-            }
-            return Region(target: target, index: region.index, x0: region.x0, y0: region.y0, x1: region.x1,
-                          y1: region.y1, line: region.line)
-        }
-        return drawing
-    }
-
-    /// The layout's flow for a diagram's direction.
-    private static func layersFlow(_ direction: Direction) -> Layers.Flow {
-        switch direction {
-        case .down: .down
-        case .up: .up
-        case .right: .right
-        case .left: .left
         }
     }
 

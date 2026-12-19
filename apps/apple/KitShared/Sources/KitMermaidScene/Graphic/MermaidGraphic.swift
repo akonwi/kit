@@ -7,8 +7,25 @@ import KitMermaid
 /// terminal's cells (ADR 0092): shapes, curves and lines of text in points,
 /// in drawing order, and where each part a person can point at is drawn.
 /// It is theme independent: elements name inks and text roles that each app
-/// resolves, as `MermaidScene` does.
+/// resolves.
 public struct MermaidGraphic: Equatable, Sendable {
+    /// What an element is colored as, resolved against the theme when drawn.
+    public enum Ink: Hashable, CaseIterable, Sendable {
+        /// Flowchart edges and sequence messages.
+        case line
+        /// Sequence lifelines and block dividers.
+        case lifeline
+        case nodeFill, nodeStroke
+        case noteFill, noteStroke
+        case blockStroke
+        /// A block keyword's tag.
+        case tagFill
+        case text
+        case secondary
+        /// The card behind the diagram, to clear lines from behind text.
+        case card
+    }
+
     public enum TextRole: Equatable, Sendable {
         /// A state's or node's text.
         case node

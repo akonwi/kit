@@ -26,40 +26,33 @@ struct DiagramAnnotationLayer: View {
     /// annotate mode takes no clicks until it can.
     @Environment(\.sessionReadOnly) private var readOnly
     let source: String
-    /// Where the diagram's parts are drawn: on Kit's cells or a graphic.
-    let parts: MermaidPartMap
-    let size: CGSize
+    /// The drawn diagram, which knows where its parts are.
+    let graphic: MermaidGraphic
     @Bindable var annotator: DiagramAnnotator
     let draft: DiagramAnnotationDraft
     @State private var popover = AnchoredPopover()
     @State private var anchor = DiagramAnchor()
 
-    init(source: String, parts: MermaidPartMap, size: CGSize, annotator: DiagramAnnotator,
-         draft: DiagramAnnotationDraft) {
+    init(source: String, graphic: MermaidGraphic, annotator: DiagramAnnotator, draft: DiagramAnnotationDraft) {
         self.source = source
-        self.parts = parts
-        self.size = size
+        self.graphic = graphic
         _annotator = Bindable(annotator)
         self.draft = draft
     }
 
-    /// Over a drawing of Kit's cells, traced with metrics.
-    init(source: String, drawing: KitMermaid.Canvas, metrics: MermaidScene.Metrics, size: CGSize,
-         annotator: DiagramAnnotator, draft: DiagramAnnotationDraft) {
-        self.init(source: source, parts: .cells(drawing, metrics), size: size, annotator: annotator, draft: draft)
-    }
+    private var size: CGSize { graphic.size }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(draft.parts(of: source), id: \.self) { part in
-                mark(parts.highlight(part))
+                mark(graphic.highlight(part))
             }
             if annotator.annotating {
                 if let hovered = annotator.hovered, hovered != annotator.selected {
-                    highlight(parts.highlight(hovered), picked: false)
+                    highlight(graphic.highlight(hovered), picked: false)
                 }
                 if let selected = annotator.selected {
-                    highlight(parts.highlight(selected), picked: true)
+                    highlight(graphic.highlight(selected), picked: true)
                 }
                 Color.clear
                     .contentShape(Rectangle())
@@ -86,7 +79,7 @@ struct DiagramAnnotationLayer: View {
     /// bottom. Closing it, by Esc or a click elsewhere, lets go of the part.
     private func presentComment() {
         guard !readOnly, let selected = annotator.selected else { popover.dismiss(); return }
-        let bounds = parts.highlight(selected).bounds
+        let bounds = graphic.highlight(selected).bounds
         guard let frame = anchor.screenFrame(of: bounds), let window = anchor.view?.window else { return }
         let roomBelow = frame.minY - (window.screen?.visibleFrame.minY ?? 0)
         let annotator = annotator, draft = draft, source = source
@@ -103,7 +96,7 @@ struct DiagramAnnotationLayer: View {
     static let roomForComment: CGFloat = 180
 
     private func part(at point: CGPoint) -> Part? {
-        parts.part(at: point)
+        graphic.part(at: point)
     }
 
     private func summary(_ part: Part) -> String {

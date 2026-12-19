@@ -1,8 +1,9 @@
 import Foundation
 
-// Mermaid diagrams drawn with box-drawing characters, ported from Kit's
-// reference renderer in `apps/cli/tui/mermaid` (ADR 0046). A diagram that is
-// unsupported, malformed, or too large isn't drawn, with the reason why.
+// Mermaid sources read as the terminal reads them: the parsers are ported
+// from Kit's reference renderer in `apps/cli/tui/mermaid` (ADR 0046), so a
+// diagram that is unsupported, malformed, or too large isn't drawn, for the
+// same reason. The clients lay out what they read as graphics (ADR 0092).
 
 /// Why a diagram isn't drawn, worded for the reader.
 public struct NotDrawn: Error, Equatable, Sendable {
@@ -18,14 +19,6 @@ public enum Mermaid {
     /// Whether a fenced code block's language is Mermaid.
     public static func isMermaid(_ language: String) -> Bool {
         Go.toLower(Go.trimSpace(language)) == "mermaid"
-    }
-
-    /// Draws source, or explains why it can't be drawn.
-    public static func render(_ source: String) -> Result<Canvas, NotDrawn> {
-        if source.size > maxSource {
-            return .failure(NotDrawn("the source is larger than \(maxSource / 1024) KiB"))
-        }
-        return renderLines(source)
     }
 
     static func firstWord(_ line: String) -> String {
@@ -74,30 +67,6 @@ public enum Mermaid {
         }
         parts.body = index < lines.count ? Array(lines[index...]) : []
         return parts
-    }
-
-    private static func renderLines(_ source: String) -> Result<Canvas, NotDrawn> {
-        let parts = read(source)
-        let header = parts.header, title = parts.title, body = parts.body, failure = parts.failure
-        let kind = firstWord(header)
-        do {
-            switch true {
-            case failure != "": throw NotDrawn(failure)
-            case header == "": throw NotDrawn("the diagram is empty")
-            case kind == "sequenceDiagram" && header == kind:
-                return .success(try Sequence.render(body, title: title))
-            case kind == "sequenceDiagram": throw NotDrawn("unexpected text after `sequenceDiagram`")
-            case kind == "flowchart" || kind == "graph":
-                return .success(try Flowchart.render(header: header, lines: body, title: title))
-            case StateDiagram.names(header):
-                return .success(try StateDiagram.render(header: header, lines: body, title: title))
-            default: throw NotDrawn("`\(kind)` diagrams aren't drawn yet")
-            }
-        } catch let notDrawn as NotDrawn {
-            return .failure(notDrawn)
-        } catch {
-            return .failure(NotDrawn(String(describing: error)))
-        }
     }
 }
 

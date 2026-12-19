@@ -98,8 +98,8 @@ Server, and before a release.
 
 ## Mermaid fixtures
 
-The Mermaid renderer in `tui/mermaid` is the reference the Apple clients' Swift
-port in `apps/apple/KitShared/Sources/KitMermaid` follows
+The Mermaid renderer in `tui/mermaid` is the reference whose parsers the Apple
+clients' Swift port in `apps/apple/KitShared/Sources/KitMermaid` follows
 ([ADR 0046](../../docs/adrs/0046-draw-mermaid-diagrams-with-kits-own-renderer.md)).
 `test/mermaid_fixtures_test.ard` checks it against the shared fixtures in
 `testdata/mermaid`: each `.mmd` source, its drawing in the matching `.txt`,
@@ -114,8 +114,10 @@ and write it:
 KIT_UPDATE_MERMAID_FIXTURES=1 ard test test/mermaid_fixtures_test.ard
 ```
 
-Then update the Swift port in the same change until the macOS client's
-`MermaidFixtureTests` pass.
+A change to what a parser accepts, its reasons, or the annotation text
+updates the Swift port in the same change, until the macOS client's
+`MermaidFixtureTests` pass. A change to the terminal's drawing alone needs
+none.
 
 ## Diff fixtures
 

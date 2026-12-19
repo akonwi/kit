@@ -4,8 +4,8 @@ import KitMermaid
 @testable import KitMermaidScene
 import Testing
 
-/// Times each stage of drawing a diagram, for comparing the cell path with
-/// the graphical one and catching regressions by eye. It asserts nothing
+/// Times each stage of drawing a diagram as a graphic, for catching
+/// regressions by eye. It asserts nothing
 /// about time, since timings depend on the machine and its load; run it with
 /// `KIT_MERMAID_BENCH=1 swift test -c release --filter MermaidBenchmarks`.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["KIT_MERMAID_BENCH"] == "1"))
@@ -30,22 +30,6 @@ struct MermaidBenchmarks {
         name.padding(toLength: 56, withPad: " ", startingAt: 0)
             + times.map { "\($0.0) \(String(format: "%8.1f", $0.1))µs" }.joined(separator: "  ")
             + "  \(elements) elements"
-    }
-
-    @Test func cellPath() throws {
-        let names = try FileManager.default.contentsOfDirectory(atPath: Self.shared.path)
-            .filter { $0.hasSuffix(".mmd") }.sorted()
-        let metrics = MermaidScene.Metrics(cell: CGSize(width: 7.2, height: 15), line: 1, scale: 2)
-        var lines: [String] = []
-        for name in names {
-            let source = try String(contentsOf: Self.shared.appendingPathComponent(name), encoding: .utf8)
-            guard case .success(let drawing) = Mermaid.render(source) else { continue }
-            let render = Self.median { _ = Mermaid.render(source) }
-            let scene = Self.median { _ = MermaidScene(drawing, metrics: metrics) }
-            let elements = MermaidScene(drawing, metrics: metrics).elements.count
-            lines.append(Self.row(name, [("parse+cells", render), ("scene", scene)], elements: elements))
-        }
-        print(lines.joined(separator: "\n"))
     }
 
     @Test func graphicPath() throws {

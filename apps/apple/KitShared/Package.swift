@@ -37,13 +37,12 @@ let package = Package(
             .product(name: "HTTPTypes", package: "swift-http-types"),
             .product(name: "HTTPTypesFoundation", package: "swift-http-types")
         ], exclude: ["openapi-generator-config.yaml"]),
-        // Kit's Mermaid renderer, ported from the terminal client's (ADR 0046).
+        // Kit's Mermaid parsers and annotation text, ported from the terminal
+        // client's (ADR 0046).
         .target(name: "KitMermaid"),
-        // A Mermaid layout as shapes, strokes and text to draw: the geometry
-        // both apps draw from. Each app supplies its own fonts and colors.
-        // It traces Kit's cell layout as a scene, and lays out the diagrams
-        // drawn only as graphics, such as state diagrams (ADR 0092).
-        // It also holds what both share for annotating a diagram's parts:
+        // Mermaid diagrams laid out as graphics of shapes, curves and text,
+        // the geometry both apps draw from (ADR 0092). Each app supplies its
+        // own fonts and colors. It also holds what both share for annotating a diagram's parts:
         // where a part is drawn, Annotate mode, and the waiting comments.
         .target(name: "KitMermaidScene", dependencies: ["KitMermaid"]),
         // Kit's data figures, ported from the terminal client's (ADR 0054).

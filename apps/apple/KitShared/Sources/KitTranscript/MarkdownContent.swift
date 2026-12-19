@@ -413,9 +413,9 @@ public final class FigureParses: Sendable {
     }
 }
 
-/// A fenced Mermaid diagram (ADR 0046). It's drawn the first time it's
-/// shown, and its drawing is kept by source, so reparsing a streaming
-/// message or copying its text doesn't draw it again.
+/// A fenced Mermaid diagram (ADR 0046). It's read the first time it's
+/// shown, and what's read is kept by source, so reparsing a streaming
+/// message or copying its text doesn't read it again.
 public struct MermaidDiagram: Equatable, Sendable {
     public let source: String
 
@@ -423,65 +423,39 @@ public struct MermaidDiagram: Equatable, Sendable {
         self.source = source
     }
 
-    /// The drawing, or why the diagram isn't drawn.
-    public var drawing: Result<Canvas, KitMermaid.NotDrawn> {
-        MermaidDrawings.shared.drawing(for: source)
-    }
-
-    /// The diagram the source holds when the apps lay it out as a graphic,
-    /// or why it isn't drawn; nil when it's drawn from cells (ADR 0092).
-    /// Reading one is cheap and bounded by the parser's limits; laying it
-    /// out is the cache's job.
-    public var graph: Result<GraphDiagram, KitMermaid.NotDrawn>? {
-        MermaidDrawings.shared.graph(for: source)
+    /// The diagram the source holds, which the apps lay out as a graphic
+    /// (ADR 0092), or why it isn't drawn. Reading one is cheap and bounded by
+    /// the parser's limits; laying it out is the cache's job.
+    public var graph: Result<GraphDiagram, KitMermaid.NotDrawn> {
+        MermaidReads.shared.graph(for: source)
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool { lhs.source == rhs.source }
 }
 
-/// Drawings of recently shown diagrams by source. A drawing depends only on
-/// its source, so one is shared by every message and theme that shows it.
-public final class MermaidDrawings: Sendable {
-    public static let shared = MermaidDrawings()
-    private final class Entry: NSObject, Sendable {
-        public let drawing: Result<Canvas, KitMermaid.NotDrawn>
-        public init(_ drawing: Result<Canvas, KitMermaid.NotDrawn>) { self.drawing = drawing }
-    }
-    // NSCache is thread-safe.
-    nonisolated(unsafe) private let entries = NSCache<NSString, Entry>()
-
-    private init() {
-        entries.countLimit = 64
-        entries.totalCostLimit = 16 * 1024 * 1024
-        graphs.countLimit = 64
-    }
+/// Recently shown diagrams by source, as read. What's read depends only on
+/// the source, so it's shared by every message and theme that shows it.
+final class MermaidReads: Sendable {
+    static let shared = MermaidReads()
 
     private final class GraphEntry: NSObject, Sendable {
-        let graph: Result<GraphDiagram, KitMermaid.NotDrawn>?
-        init(_ graph: Result<GraphDiagram, KitMermaid.NotDrawn>?) { self.graph = graph }
+        let graph: Result<GraphDiagram, KitMermaid.NotDrawn>
+        init(_ graph: Result<GraphDiagram, KitMermaid.NotDrawn>) { self.graph = graph }
     }
     // NSCache is thread-safe.
     nonisolated(unsafe) private let graphs = NSCache<NSString, GraphEntry>()
 
-    /// The diagram source holds when it's laid out as a graphic, why it
-    /// isn't drawn, or nil when it's drawn from cells, kept by source like
-    /// drawings.
-    public func graph(for source: String) -> Result<GraphDiagram, KitMermaid.NotDrawn>? {
+    private init() {
+        graphs.countLimit = 64
+    }
+
+    /// The diagram source holds, or why it isn't drawn.
+    func graph(for source: String) -> Result<GraphDiagram, KitMermaid.NotDrawn> {
         let key = source as NSString
         if let entry = graphs.object(forKey: key) { return entry.graph }
         let graph = GraphDiagram.read(source)
         graphs.setObject(GraphEntry(graph), forKey: key, cost: source.utf8.count)
         return graph
-    }
-
-    public func drawing(for source: String) -> Result<Canvas, KitMermaid.NotDrawn> {
-        let key = source as NSString
-        if let entry = entries.object(forKey: key) { return entry.drawing }
-        let drawing = Mermaid.render(source)
-        // A drawn diagram keeps a few bytes for each of its cells.
-        let cells = (try? drawing.get()).map { $0.width * $0.height } ?? 0
-        entries.setObject(Entry(drawing), forKey: key, cost: source.utf8.count + 24 * cells)
-        return drawing
     }
 }
 

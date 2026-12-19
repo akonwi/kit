@@ -1,9 +1,17 @@
 import KitMermaid
+import KitMermaidScene
 import KitTranscript
 import SwiftUI
 import Testing
 import UIKit
 @testable import Kit
+
+extension MermaidDiagram {
+    /// The diagram laid out as it opens on its own: as its source asks.
+    func graphic() throws -> MermaidGraphic {
+        try graph.flatMap { MermaidGraphicCache.shared.graphic($0, source: source, fonts: .app) }.get()
+    }
+}
 
 /// A diagram opened on its own is drawn whole, at its full size, and
 /// fitted to the screen's width.
@@ -36,9 +44,9 @@ struct MermaidScreenTests {
     /// Shows a diagram on its own in a window of `size` and returns its scroll view once laid out.
     private func open(_ source: String, in size: CGSize) async throws -> (MermaidScrollView, MermaidImage, UIWindow) {
         let diagram = MermaidDiagram(source: source)
-        let drawing = try diagram.drawing.get()
+        let graphic = try diagram.graphic()
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))
-        window.rootViewController = UIHostingController(rootView: MermaidScreen(diagram: diagram, drawing: drawing))
+        window.rootViewController = UIHostingController(rootView: MermaidScreen(diagram: diagram, graphic: graphic))
         window.makeKeyAndVisible()
         var scroll: MermaidScrollView?
         for _ in 0..<40 where scroll?.imageView.image == nil {
@@ -48,7 +56,7 @@ struct MermaidScreenTests {
         }
         let found = try #require(scroll)
         found.layoutIfNeeded()
-        let image = MermaidImage(diagram: diagram, drawing: drawing, scheme: .light, displayScale: window.screen.scale)
+        let image = MermaidImage(diagram: diagram, graphic: graphic, scheme: .light, displayScale: window.screen.scale)
         return (found, image, window)
     }
 
@@ -68,7 +76,7 @@ struct MermaidScreenTests {
         let (scroll, image, host) = try await open(source, in: window)
         defer { host.isHidden = true }
         let size = image.size
-        // The whole scene and its margin, at full size, drawn in one image.
+        // The whole diagram and its margin, at full size, drawn in one image.
         #expect(scroll.imageView.bounds.size == size)
         let drawn = try #require(scroll.imageView.image)
         #expect(drawn.scale == image.scale(zoom: 1))

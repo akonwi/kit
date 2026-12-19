@@ -85,7 +85,7 @@ public struct FlowchartDiagram: Equatable, Sendable {
         nodes = chart.nodes.indices.map { index in
             let node = chart.nodes[index]
             let shape: Shape = switch node.shape {
-            case .box, .elsewhere, .bar: .box
+            case .box: .box
             case .round: .round
             case .stadium: .stadium
             case .circle: .circle
@@ -142,21 +142,26 @@ public enum GraphDiagram: Equatable, Sendable {
     case flowchart(FlowchartDiagram)
     case sequence(SequenceDiagram)
 
-    /// The diagram source holds, why it can't be drawn, or nil when the
-    /// clients draw it from Kit's cell layout: a source no diagram type
-    /// they draw as a graphic claims.
-    public static func read(_ source: String) -> Result<GraphDiagram, NotDrawn>? {
+    /// The diagram source holds, or why it isn't drawn: a type the clients
+    /// don't draw, a source too large to read, or the reason its type's
+    /// parser refuses it, as the terminal gives it.
+    public static func read(_ source: String) -> Result<GraphDiagram, NotDrawn> {
+        if source.size > Mermaid.maxSource {
+            return .failure(NotDrawn("the source is larger than \(Mermaid.maxSource / 1024) KiB"))
+        }
         if let state = StateDiagram.read(source) { return state.map { GraphDiagram.state($0) } }
         if let sequence = SequenceDiagram.read(source) { return sequence.map { GraphDiagram.sequence($0) } }
-        // A source this large isn't read far enough to know its type; the
-        // cell path explains it.
-        if source.size > Mermaid.maxSource { return nil }
         let parts = Mermaid.read(source)
         let kind = Mermaid.firstWord(parts.header)
-        guard parts.failure == "", kind == "flowchart" || kind == "graph" else { return nil }
         do {
-            let chart = try Flowchart.parse(header: parts.header, lines: parts.body)
-            return .success(.flowchart(FlowchartDiagram(chart, header: parts.header, title: parts.title)))
+            switch true {
+            case parts.failure != "": throw NotDrawn(parts.failure)
+            case parts.header == "": throw NotDrawn("the diagram is empty")
+            case kind == "flowchart" || kind == "graph":
+                let chart = try Flowchart.parse(header: parts.header, lines: parts.body)
+                return .success(.flowchart(FlowchartDiagram(chart, header: parts.header, title: parts.title)))
+            default: throw NotDrawn("`\(kind)` diagrams aren't drawn yet")
+            }
         } catch let notDrawn as NotDrawn {
             return .failure(notDrawn)
         } catch {

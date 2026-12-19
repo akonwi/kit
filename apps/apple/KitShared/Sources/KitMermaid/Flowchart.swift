@@ -1,15 +1,14 @@
 import Foundation
 
-// Mermaid flowcharts: a reviewed subset parsed into a graph and drawn with
-// the layered layout. See `apps/cli/tui/mermaid/flowchart.ard`, the reference
-// this ports. The parser reads each line as UTF-8 bytes, as the reference does.
+// Mermaid flowcharts: a reviewed subset parsed into a graph. See
+// `apps/cli/tui/mermaid/flowchart.ard`, the reference this ports. The parser
+// reads each line as UTF-8 bytes, as the reference does.
 
 enum Flowchart {
     static let maxNodes = 60
     static let maxEdges = 120
     static let maxStatements = 200
     static let maxGroups = 20
-    static let maxHeight = 800
     /// Node text wider than this is cut short with an ellipsis.
     static let maxText = 40
 
@@ -23,12 +22,6 @@ enum Flowchart {
         var text: String
         var parent: Int
         var flow: Layers.Flow?
-        /// Whether it is one of a state's concurrent regions: drawn in its
-        /// parent's section, under the parent's heading, the parent's
-        /// regions one under another, a dashed rule between them, rather
-        /// than as a box or a section of its own. Its id and title are its
-        /// parent's.
-        var region = false
     }
 
     struct Chart {
@@ -45,27 +38,6 @@ enum Flowchart {
         /// for a client that wraps text rather than cutting it.
         var texts: [String]
         var labels: [String]
-        /// Notes beside nodes, which only state diagrams have.
-        var notes: [Layers.Note] = []
-    }
-
-    /// How a diagram is drawn in sections: what it calls its groups and
-    /// itself in the reasons it isn't drawn, and whether an edge naming a
-    /// group is drawn again in that group's own section.
-    struct Grouping {
-        /// One group, as in "in subgraph `id`".
-        var group: String
-        /// Why the sections together are too much to draw.
-        var tooMuch: String
-        /// The diagram, as in "the flowchart is taller than …".
-        var whole: String
-        /// Whether an edge naming a group reaches an `all of …` box in the
-        /// group's own section, as well as the group's box in its parent's.
-        var allOf: Bool
-
-        static let flowchart = Grouping(group: "subgraph",
-                                        tooMuch: "the subgraphs repeat too many nodes and edges to draw",
-                                        whole: "flowchart", allOf: true)
     }
 
     static func clean(_ value: String) -> String { cut(value, to: maxText) }
@@ -537,239 +509,5 @@ enum Flowchart {
         if parser.edges.count > maxEdges { throw NotDrawn("more than \(maxEdges) edges") }
         return Chart(nodes: parser.nodes, edges: parser.edges, flow: headerFlow, groups: parser.groups,
                      member: parser.member, alias: alias, texts: parser.texts, labels: parser.labels)
-    }
-
-    /// Draws the statements after a flowchart header.
-    static func render(header: String, lines: [String], title: String) throws -> Canvas {
-        let chart = try parse(header: header, lines: lines)
-        if chart.groups.isEmpty {
-            let graph = Layers.Graph(nodes: chart.nodes, edges: chart.edges, notes: chart.notes)
-            let drawing = try Layers.draw(graph, title: clean(title), flow: chart.flow)
-            return retarget(drawing, Section(graph: graph, kinds: chart.nodes.map { _ in .node },
-                                             sources: Array(chart.nodes.indices), edges: Array(chart.edges.indices)),
-                            group: -1)
-        }
-        return try sections(chart, title: clean(title), grouping: .flowchart)
-    }
-
-    /// Draws the chart with each subgraph as one box, then each subgraph on
-    /// its own beneath it, in the order they are declared. State diagrams
-    /// draw their composite states this way too.
-    static func sections(_ chart: Chart, title: String, grouping: Grouping) throws -> Canvas {
-        // An edge can appear in each section along its way, so the sections
-        // are bounded together: each counts as the square of its nodes and
-        // edges, and together they may cost what the largest flowchart
-        // without subgraphs does.
-        var graphs: [Section] = []
-        var work = 0
-        for group in -1..<chart.groups.count {
-            let found = section(chart, group, allOf: grouping.allOf)
-            let size = found.graph.nodes.count + found.graph.edges.count
-            work += size * size
-            graphs.append(found)
-        }
-        if work > (maxNodes + maxEdges) * (maxNodes + maxEdges) {
-            throw NotDrawn(grouping.tooMuch)
-        }
-        var parts: [Canvas] = []
-        var height = 0
-        for (offset, found) in graphs.enumerated() {
-            let group = offset - 1
-            // A group divided into regions is drawn as its regions, one
-            // under another under its heading; a region is drawn only so.
-            let regions = group < 0 ? [] : chart.groups.indices.filter {
-                chart.groups[$0].region && chart.groups[$0].parent == group
-            }
-            if (group >= 0 && chart.groups[group].region) || (regions.isEmpty && found.graph.nodes.isEmpty) { continue }
-            var divided: [Canvas] = []
-            for (order, at) in (regions.isEmpty ? [group] : regions).enumerated() {
-                let heading = order > 0 ? "" : group < 0 ? title : chart.groups[group].title
-                let shown = graphs[at + 1]
-                do {
-                    let drawing = try Layers.draw(shown.graph, title: heading, flow: sectionFlow(chart, at))
-                    height += drawing.height + 1
-                    // A region's heading is its group's.
-                    divided.append(retarget(drawing, shown, group: group))
-                } catch let notDrawn as NotDrawn {
-                    throw group < 0 ? notDrawn
-                        : NotDrawn("in \(grouping.group) `\(chart.groups[group].id)`, \(notDrawn.reason)")
-                }
-            }
-            parts.append(Canvas.divide(divided))
-            // Stop as soon as the sections can't fit.
-            if height > maxHeight + 1 { throw NotDrawn("the \(grouping.whole) is taller than \(maxHeight) rows") }
-        }
-        return Canvas.stack(parts)
-    }
-
-    /// The direction a subgraph flows in: its own, else its parent's.
-    private static func sectionFlow(_ chart: Chart, _ group: Int) -> Layers.Flow {
-        var at = group
-        while at >= 0 {
-            let current = chart.groups[at]
-            if let flow = current.flow { return flow }
-            at = current.parent
-        }
-        return chart.flow
-    }
-
-    /// Whether subgraph group lies within outer, or is it; -1 is the whole flowchart.
-    private static func inside(_ chart: Chart, _ group: Int, _ outer: Int) -> Bool {
-        if outer < 0 { return true }
-        var at = group
-        while at >= 0 {
-            if at == outer { return true }
-            at = chart.groups[at].parent
-        }
-        return false
-    }
-
-    /// The subgraph directly inside outer that holds group.
-    private static func childOf(_ chart: Chart, _ group: Int, _ outer: Int) -> Int {
-        var at = group
-        var parent = chart.groups[at].parent
-        while parent != outer && parent >= 0 {
-            at = parent
-            parent = chart.groups[at].parent
-        }
-        return at
-    }
-
-    /// The box standing for a subgraph drawn on its own.
-    private static func groupBox(_ chart: Chart, _ group: Int) -> Layers.Node {
-        let found = chart.groups[group]
-        return Layers.Node(id: found.id, text: clean("▸ \(found.title)"), shape: .elsewhere)
-    }
-
-    /// What an end of an edge is in the drawing of subgraph outer: the node
-    /// itself (`n`), the box of the subgraph inside outer that holds it
-    /// (`g`), a box for outer as a whole (`s`), or a box for something
-    /// outside (`x`).
-    /// The box stands for the node or subgraph target at index.
-    private struct End {
-        let key: String
-        let node: Layers.Node
-        let target: Target
-        let index: Int
-    }
-
-    /// The graph drawn for a section, and what its parts stand for in the
-    /// flowchart: each node a node or a subgraph, by kind and index, and each
-    /// edge the first of the flowchart's edges it draws.
-    private struct Section {
-        let graph: Layers.Graph
-        let kinds: [Target]
-        let sources: [Int]
-        let edges: [Int]
-    }
-
-    /// A section's drawing with its regions naming what they stand for in
-    /// the flowchart. A subgraph's heading names the subgraph; the
-    /// flowchart's title names nothing.
-    private static func retarget(_ drawing: Canvas, _ found: Section, group: Int) -> Canvas {
-        var result = drawing
-        result.regions = drawing.regions.compactMap { region in
-            func moved(_ target: Target, _ index: Int) -> Region {
-                Region(target: target, index: index, x0: region.x0, y0: region.y0, x1: region.x1, y1: region.y1,
-                       line: region.line)
-            }
-            switch region.target {
-            case .node: return moved(found.kinds.at(region.index) ?? .node, found.sources.at(region.index) ?? 0)
-            case .edge: return moved(.edge, found.edges.at(region.index) ?? 0)
-            case .heading: return group >= 0 ? moved(.subgraph, group) : nil
-            default: return region
-            }
-        }
-        return result
-    }
-
-    private static func groupEnd(_ chart: Chart, _ group: Int, _ outer: Int) -> End {
-        let found = chart.groups[group]
-        if group == outer {
-            return End(key: "s", node: Layers.Node(id: found.id, text: clean("all of \(found.title)"), shape: .elsewhere),
-                       target: .subgraph, index: group)
-        }
-        if inside(chart, group, outer) {
-            let child = childOf(chart, group, outer)
-            return End(key: "g\(child)", node: groupBox(chart, child), target: .subgraph, index: child)
-        }
-        return End(key: "xg\(group)",
-                   node: Layers.Node(id: found.id, text: placeName(chart, found.parent, found.title), shape: .elsewhere),
-                   target: .subgraph, index: group)
-    }
-
-    /// text named with the subgraph that holds it, if any.
-    private static func placeName(_ chart: Chart, _ group: Int, _ text: String) -> String {
-        group < 0 ? text : clean("\(chart.groups[group].title) · \(text)")
-    }
-
-    private static func nodeEnd(_ chart: Chart, _ node: Int, _ outer: Int) -> End {
-        let alias = chart.alias.at(node) ?? -1
-        let group = chart.member.at(node) ?? -1
-        let found = chart.nodes[node]
-        if alias >= 0 { return groupEnd(chart, alias, outer) }
-        if group == outer { return End(key: "n\(node)", node: found, target: .node, index: node) }
-        if group >= 0 && inside(chart, group, outer) { return groupEnd(chart, group, outer) }
-        // A bar or a choice's diamond has no text to name it by elsewhere.
-        let named = found.shape == .bar || found.text == Layers.choiceGlyph ? found.id : found.text
-        return End(key: "xn\(node)",
-                   node: Layers.Node(id: found.id, text: placeName(chart, group, named), shape: .elsewhere),
-                   target: .node, index: node)
-    }
-
-    /// The graph drawn for subgraph outer, or the whole flowchart for -1: its
-    /// own nodes, a box for each subgraph inside it, and a box for each node
-    /// outside it that its edges reach. Edges within one inner subgraph are
-    /// left to that subgraph's drawing, and repeated edges are drawn once.
-    /// Edges naming outer itself are drawn only with allOf.
-    private static func section(_ chart: Chart, _ outer: Int, allOf: Bool) -> Section {
-        var nodes: [Layers.Node] = []
-        var kinds: [Target] = []
-        var sources: [Int] = []
-        var firsts: [Int] = []
-        var keys: [String: Int] = [:]
-        func add(_ end: End) -> Int {
-            if let found = keys[end.key] { return found }
-            let index = nodes.count
-            nodes.append(end.node)
-            kinds.append(end.target)
-            sources.append(end.index)
-            keys[end.key] = index
-            return index
-        }
-        for index in chart.nodes.indices {
-            let end = nodeEnd(chart, index, outer)
-            if (chart.alias.at(index) ?? -1) < 0 && !Go.hasPrefix(end.key, "x") {
-                _ = add(end)
-            }
-        }
-        for (index, group) in chart.groups.enumerated() where group.parent == outer {
-            _ = add(groupEnd(chart, index, outer))
-        }
-        var edges: [Layers.Edge] = []
-        for (edgeIndex, edge) in chart.edges.enumerated() {
-            let from = nodeEnd(chart, edge.from, outer)
-            let to = nodeEnd(chart, edge.to, outer)
-            let outside = Go.hasPrefix(from.key, "x") && Go.hasPrefix(to.key, "x")
-            let inner = from.key == to.key && Go.hasPrefix(from.key, "g")
-            let whole = from.key == "s" || to.key == "s"
-            if !(outside || inner) && (allOf || !whole) {
-                let mapped = Layers.Edge(from: add(from), to: add(to), stroke: edge.stroke, head: edge.head,
-                                         label: edge.label)
-                if !hasEdge(edges, mapped) {
-                    edges.append(mapped)
-                    firsts.append(edgeIndex)
-                }
-            }
-        }
-        // A note is drawn beside its node where the node is drawn itself.
-        let notes = chart.notes.compactMap { note -> Layers.Note? in
-            guard let found = keys["n\(note.node)"] else { return nil }
-            var placed = note
-            placed.node = found
-            return placed
-        }
-        return Section(graph: Layers.Graph(nodes: nodes, edges: edges, notes: notes), kinds: kinds, sources: sources,
-                       edges: firsts)
     }
 }

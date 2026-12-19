@@ -39,8 +39,8 @@ import Testing
         }
 
         /// The inks as the apps mix them (MermaidDiagramView.color).
-        var inks: [MermaidScene.Ink: Color] {
-            Dictionary(uniqueKeysWithValues: MermaidScene.Ink.allCases.map { ink in
+        var inks: [MermaidGraphic.Ink: Color] {
+            Dictionary(uniqueKeysWithValues: MermaidGraphic.Ink.allCases.map { ink in
                 let color: Color = switch ink {
                 case .line: muted.mix(with: border, by: 0.2)
                 case .lifeline: border.mix(with: muted, by: 0.25)
@@ -50,7 +50,6 @@ import Testing
                 case .noteStroke: border.mix(with: accent, by: 0.35)
                 case .blockStroke: border.mix(with: muted, by: 0.15)
                 case .tagFill: raised.mix(with: accent, by: 0.14)
-                case .accent: accent
                 case .text: text
                 case .secondary: muted
                 case .card: card
@@ -76,7 +75,7 @@ import Testing
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let cache = MermaidGraphicCache()
         for (name, source) in try Self.sources() {
-            let diagram = try #require(try GraphDiagram.read(source)?.get())
+            let diagram = try GraphDiagram.read(source).get()
             for width in Self.widths {
                 // A debug build can take longer than the app's budget on the
                 // largest diagram; that one is laid out as its source asks,

@@ -8,14 +8,13 @@ macOS and iPhone apps.
 
 ## Context
 
-ADR 0046 has the Apple clients draw a Mermaid diagram from the terminal
-client's layout, cell for cell, so a diagram reads the same everywhere. The
-cost is that a graphical client looks like a terminal: every node, gap and
-label sits on a monospaced grid, edges that branch or merge share tracks,
-text is cut at a cell count with an ellipsis, and subgraphs are drawn as
-sections rather than frames. The Apple scene recovers shapes and curves by
-tracing cells, which emits a stroke for each cell and runs on the main
-thread.
+A graphical client could draw a Mermaid diagram from the terminal client's
+layout (ADR 0046), cell for cell, so a diagram reads the same everywhere. It
+would look like a terminal: every node, gap and label on a monospaced grid,
+edges that branch or merge sharing tracks, text cut at a cell count with an
+ellipsis, and subgraphs drawn as sections rather than frames. Recovering
+shapes and curves from cells means tracing them, a stroke for each cell, on
+the main thread.
 
 People ask agents for diagrams the subset doesn't cover. State diagrams
 (`stateDiagram-v2`, [#281](https://github.com/akonwi/kit/issues/281)) are
@@ -48,8 +47,7 @@ shared with the terminal; how it is *placed* is each client's own.
 - **Hit-testing on the drawing.** Every drawn element names the part it
   stands for. A point picks the smallest box over it, else the one part
   whose line runs nearest within a few points; where two parts' lines run as
-  near, it picks neither. The cell regions of ADR 0046 apply only to
-  diagrams still drawn from cells.
+  near, it picks neither. ADR 0046's cell regions are the terminal's.
 - **Bounded layout.** Layout checks a time budget between passes and gives
   up with a reason when it runs out, so no diagram can stall the app; one
   that ran out is tried again after a while rather than every time it's
@@ -74,7 +72,7 @@ shared with the terminal; how it is *placed* is each client's own.
   tried share one time budget. Opened on its own, and on the Mac, a diagram keeps the
   direction its source gives.
 - **Theme and accessibility.** Elements name inks and text roles that each
-  app resolves from its theme, as the cell scene's do. A drawn diagram
+  app resolves from its theme. A drawn diagram
   describes itself to VoiceOver by its kind, title and size, with its source
   as the value.
 
@@ -138,7 +136,7 @@ writes, so a sent message reads the same in the terminal.
 ### Flowcharts
 
 The Apple clients draw a flowchart as a graphic, read by
-the parser that draws it in cells, so it accepts the syntax ADR 0046 lists
+the Swift port of the terminal's parser, so it accepts the syntax ADR 0046 lists
 and refuses the rest for the same reasons. The parser keeps each node's and
 link's text as the source writes it, without the terminal's cut, and the
 graphic wraps it; `<br/>` breaks a line, as in a state diagram, and the
@@ -170,7 +168,7 @@ standing for a subgraph isn't a part.
 ### Sequence diagrams
 
 The Apple clients draw a sequence diagram as a graphic, as Mermaid lays one
-out, read by the parser that draws it in cells, so it accepts the syntax
+out, read by the Swift port of the terminal's parser, so it accepts the syntax
 `apps/cli/tui/mermaid/sequence.ard` lists and refuses the rest for the same
 reasons. The parser keeps each participant's, message's, note's and
 condition's text as the source writes it, and the graphic wraps it; `<br/>`
@@ -277,6 +275,7 @@ can still be pointed at.
   checking drawings as a reader would: every part can be pointed at, nothing
   is drawn over a node or another label, every edge runs between its ends,
   frames hold what they hold and nothing else, and no text is cut.
-- The Apple clients draw every diagram type Kit reads as a graphic; only a
-  source too large to read is still explained from the cell path of
-  ADR 0046.
+- The Apple clients draw every diagram type Kit reads as a graphic, and
+  have no cell drawing: only the terminal draws on ADR 0046's grid. A
+  diagram the terminal refuses as too many columns or rows for its grid
+  can be drawn in the Apple clients, within their own limits.
