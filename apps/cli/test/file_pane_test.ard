@@ -21,6 +21,7 @@ use kit/tui/pixels
 use kit/tui/session_annotations
 use kit/tui/theme
 use kit/tui/workspace
+use go:os
 use go:strings
 use go:time
 
@@ -725,17 +726,9 @@ fn red_green() color::Palette {
   ]
 }
 
-test fn a_host_gif_plays_in_the_pane() Void!Str {
-  // A 2x2 GIF, red then green, each shown for 100ms.
-  let red = image::NewPaletted(image::Rect(0, 0, 2, 2), red_green())
-  let green = image::NewPaletted(image::Rect(0, 0, 2, 2), red_green())
-  for index in 0..3 {
-    green.Pix.set(index, Byte::from(1))
-  }
-  let encoded = &mut bytes::Buffer{}
-  try gif::EncodeAll(encoded, &mut gif::GIF{Image: [red, green], Delay: [10, 10]}) -> failure {
-    Result::err("{failure}")
-  }
+// Shows a host 2x2 animation, red then green, each shown for 100ms, and
+// checks that it plays.
+fn plays_in_the_pane(file_path: Str, media_type: Str, encoded: [Byte]) Void!Str {
   let still = &mut List::new<Byte>()
   while still.size() < 16 {
     still.push(Byte::from(255))
@@ -746,13 +739,13 @@ test fn a_host_gif_plays_in_the_pane() Void!Str {
   let shown = show_host(
     16,
     6,
-    "/Users/me/clip.gif",
+    file_path,
     fn(file_path: Str, width: Int, height: Int, held: Str) host_file::File!Error {
       Result::ok(
         host_file::File{
-          text: file_download::named(file_path, Int64::from(encoded.Len())),
+          text: file_download::named(file_path, Int64::from(encoded.size())),
           image: true,
-          media_type: "image/gif",
+          media_type,
           width: 2,
           height: 2,
           pixels: pixels::Pixels{
@@ -762,7 +755,7 @@ test fn a_host_gif_plays_in_the_pane() Void!Str {
             source_width: 2,
             source_height: 2,
           },
-          encoded: encoded.Bytes(),
+          encoded,
           revision: "",
           unchanged: false,
           changed: false,
@@ -783,6 +776,29 @@ test fn a_host_gif_plays_in_the_pane() Void!Str {
   shown.terminal.advance_time(100)
   shown.terminal.flush()
   testing::assert(painted() == "▀ 0 255", "the second frame shows after its delay: {painted()}")
+}
+
+test fn a_host_gif_plays_in_the_pane() Void!Str {
+  let red = image::NewPaletted(image::Rect(0, 0, 2, 2), red_green())
+  let green = image::NewPaletted(image::Rect(0, 0, 2, 2), red_green())
+  for index in 0..3 {
+    green.Pix.set(index, Byte::from(1))
+  }
+  let encoded = &mut bytes::Buffer{}
+  try gif::EncodeAll(encoded, &mut gif::GIF{Image: [red, green], Delay: [10, 10]}) -> failure {
+    Result::err("{failure}")
+  }
+  plays_in_the_pane("/Users/me/clip.gif", "image/gif", encoded.Bytes())
+}
+
+test fn a_host_animated_png_plays_in_the_pane() Void!Str {
+  let encoded = try os::ReadFile("testdata/images/red-green.png") -> failure { Result::err("{failure}") }
+  plays_in_the_pane("/Users/me/clip.png", "image/png", encoded)
+}
+
+test fn a_host_animated_webp_plays_in_the_pane() Void!Str {
+  let encoded = try os::ReadFile("testdata/images/red-green.webp") -> failure { Result::err("{failure}") }
+  plays_in_the_pane("/Users/me/clip.webp", "image/webp", encoded)
 }
 
 test fn a_host_file_that_cannot_be_shown_says_why() Void!Str {

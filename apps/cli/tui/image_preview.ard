@@ -66,8 +66,8 @@ enum Stage {
 struct Preview {
   stage: Stage,
   image: ui::ImageData?,
-  // An animated GIF, which the viewer plays; previews and tiles show its
-  // first frame.
+  // An animated GIF, PNG, or WebP, which the viewer plays; previews and tiles
+  // show its first frame.
   animation: ui::ImageAnimation?,
   failure: Str,
   // The stored image's size in pixels and bytes, once loaded; zero before.
@@ -168,8 +168,9 @@ fn animates() Bool {
   os::Getenv("SSH_CONNECTION") == "" and os::Getenv("SSH_TTY") == "" and os::Getenv("SSH_CLIENT") == ""
 }
 
-// An animated GIF, which Cooper decodes frame by frame as it plays; none for
-// a still image or a GIF Cooper can't play, which shows its first frame.
+// An animated GIF, PNG, or WebP, which Cooper decodes frame by frame as it
+// plays; none for a still image or an animation Cooper can't play, which
+// shows its first frame.
 fn animation(encoded: [Byte], matte: ui::Color) ui::ImageAnimation? {
   match ui::decode_animation(encoded, matte: matte) {
     ok(value) => {

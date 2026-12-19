@@ -639,8 +639,8 @@ private struct Pane {
   // The body's width and height as last laid out; zero until then.
   width: Int,
   height: Int,
-  // A host image as decoded, its frames when it's an animated GIF, and its
-  // description for the header.
+  // A host image as decoded, its frames when it's an animated GIF, PNG, or
+  // WebP, and its description for the header.
   image: ui::ImageData?,
   animation: ui::ImageAnimation?,
   image_label: Str,

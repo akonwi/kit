@@ -9,6 +9,7 @@ use go:image/color
 use go:image/gif
 use go:image/png
 use kit/tui/pixels
+use go:os
 use go:strings
 
 // Images decoded and scaled for previews.
@@ -72,6 +73,15 @@ test fn decode_reads_gif() Void!Str {
     ok(decoded) => testing::assert(decoded.width == 4, "gif width {decoded.width}"),
     err(failure) => testing::fail("gif: {failure}"),
   }
+}
+
+test fn decode_previews_an_animated_webp_as_its_first_frame() Void!Str {
+  let encoded = try os::ReadFile("testdata/images/red-green.webp") -> failure { Result::err("{failure}") }
+  let decoded = try pixels::decode_bytes(encoded, 10, 10) -> failure { Result::err("{failure}") }
+  testing::assert(
+    decoded.width == 2 and decoded.height == 2 and first_pixel(decoded) == "255 0 0 255",
+    "expected the red first frame, got {decoded.width}x{decoded.height} {first_pixel(decoded)}",
+  )
 }
 
 // show_image stores images up to the stored-image limit, which is larger

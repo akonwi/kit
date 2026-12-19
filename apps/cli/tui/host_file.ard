@@ -31,8 +31,8 @@ struct File {
   width: Int,
   height: Int,
   pixels: pixels::Pixels,
-  // An image's encoded bytes, which an animated GIF's frames are decoded
-  // from; empty for text.
+  // An image's encoded bytes, which an animated GIF's, PNG's, or WebP's
+  // frames are decoded from; empty for text.
   encoded: [Byte],
   // The download's revision, to revalidate it with, or empty.
   revision: Str,
