@@ -267,6 +267,11 @@ than a test waits. A suite that loads real pages belongs in the script's
 list. `xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath
 .build/xcode -skipPackagePluginValidation test` still runs everything at once.
 
+CI tests with Xcode 26.6. Under Xcode 27, the tests of link hover, link menus,
+comment reveal and find in rendered Markdown fail: its test host gets SwiftUI's
+newer selectable text, which Kit.app doesn't yet
+([#349](https://github.com/akonwi/kit/issues/349)).
+
 The suite runs under `xcodebuild` only, not `swift test`. Window and WebKit
 tests rely on AppKit's event loop, and `swift test` runs the main run loop
 once and exits when AppKit stops it to deliver events: the process can end
