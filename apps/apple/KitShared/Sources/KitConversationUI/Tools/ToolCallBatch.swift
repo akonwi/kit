@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// One batch of tool calls. A lone call is just its row; a group of
-/// consecutive calls has a disclosure header above a row per call, open
+/// One batch of tool calls. By default a lone call is just its row; a group
+/// of consecutive calls has a disclosure header above a row per call, open
 /// through ``ToolBatchDisclosure/collapseThreshold`` calls unless the person
-/// chose otherwise. A row that opens shows the app's detail beneath it.
+/// chose otherwise. An app with its own rule passes the disclosure. A row
+/// that opens shows the app's detail beneath it.
 ///
 /// The app keeps the state and supplies what only it knows: what each
 /// chip opens, the detail of an opened row, and anything it draws above a
@@ -14,6 +15,7 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
     @Binding var expanded: Bool?
     @Binding var selected: String?
     let live: Bool
+    let disclosure: ToolBatchDisclosure?
     let titleWidth: CGFloat?
     let onExpand: () -> Void
     let link: (ToolCallRowModel) -> ToolCallChipLink?
@@ -27,6 +29,8 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
     ///   - selected: The ID of the row whose detail is open.
     ///   - live: Whether the batch is running, so a closed group shows a
     ///     spinner.
+    ///   - disclosure: How the batch presents, or nil for the default by
+    ///     its size and `expanded`. Its header toggles `expanded`.
     ///   - titleWidth: The width of a title column the rows share, or nil
     ///     for each title's own width.
     ///   - onExpand: Called when the person opens a group.
@@ -36,6 +40,7 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
     ///   - preface: What the app draws above a row.
     ///   - detail: What an opened row shows beneath itself.
     public init(rows: [ToolCallRowModel], expanded: Binding<Bool?>, selected: Binding<String?>, live: Bool = false,
+                disclosure: ToolBatchDisclosure? = nil,
                 titleWidth: CGFloat? = nil, onExpand: @escaping () -> Void = {},
                 link: @escaping (ToolCallRowModel) -> ToolCallChipLink? = { _ in nil },
                 stop: @escaping (ToolCallRowModel) -> ToolCallChipLink? = { _ in nil },
@@ -45,6 +50,7 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
         self._expanded = expanded
         self._selected = selected
         self.live = live
+        self.disclosure = disclosure
         self.titleWidth = titleWidth
         self.onExpand = onExpand
         self.link = link
@@ -54,7 +60,7 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
     }
 
     public var body: some View {
-        let disclosure = ToolBatchDisclosure(count: rows.count, expanded: expanded)
+        let disclosure = disclosure ?? ToolBatchDisclosure(count: rows.count, expanded: expanded)
         VStack(alignment: .leading, spacing: 2) {
             if case .group(let open) = disclosure { header(open: open) }
             if disclosure.showsRows {
@@ -92,6 +98,9 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
 
     private var failures: Int { rows.filter(\.failed).count }
 
+    /// "1 tool call" or "N tool calls".
+    private var count: String { rows.count == 1 ? "1 tool call" : "\(rows.count) tool calls" }
+
     @ViewBuilder private func header(open: Bool) -> some View {
         #if os(macOS)
         Button { toggleGroup(open: open) } label: {
@@ -103,7 +112,7 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
                         ConversationIconView(open ? .caretDown : .caretRight, size: 10)
                     }
                 }.frame(width: 16)
-                Text("\(rows.count) tool calls")
+                Text(count)
                 if failures > 0 {
                     Text("·")
                     Text("\(failures) failed").foregroundStyle(theme.danger)
@@ -113,7 +122,7 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
             .padding(.horizontal, 8).frame(height: 24).contentShape(Rectangle())
         }
         .buttonStyle(HoverFillStyle()).foregroundStyle(theme.muted)
-        .accessibilityLabel("\(open ? "Collapse" : "Expand") \(rows.count) recorded tool calls")
+        .accessibilityLabel("\(open ? "Collapse" : "Expand") \(rows.count) recorded tool \(rows.count == 1 ? "call" : "calls")")
         #else
         Button { toggleGroup(open: open) } label: {
             HStack(spacing: 8) {
@@ -125,7 +134,7 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
                     }
                 }
                 .frame(width: 16)
-                Text("\(rows.count) tool calls")
+                Text(count)
                 if failures > 0 {
                     Text("· \(failures) failed").foregroundStyle(theme.danger)
                 }
@@ -136,7 +145,7 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(rows.count) tool calls")
+        .accessibilityLabel(count)
         .accessibilityValue(open ? "Expanded" : "Collapsed")
         #endif
     }
@@ -145,11 +154,12 @@ public struct ToolCallBatch<Preface: View, Detail: View>: View {
 extension ToolCallBatch where Preface == EmptyView {
     /// A batch with nothing drawn above its rows.
     public init(rows: [ToolCallRowModel], expanded: Binding<Bool?>, selected: Binding<String?>, live: Bool = false,
+                disclosure: ToolBatchDisclosure? = nil,
                 titleWidth: CGFloat? = nil, onExpand: @escaping () -> Void = {},
                 link: @escaping (ToolCallRowModel) -> ToolCallChipLink? = { _ in nil },
                 stop: @escaping (ToolCallRowModel) -> ToolCallChipLink? = { _ in nil },
                 @ViewBuilder detail: @escaping (ToolCallRowModel) -> Detail) {
-        self.init(rows: rows, expanded: expanded, selected: selected, live: live, titleWidth: titleWidth,
+        self.init(rows: rows, expanded: expanded, selected: selected, live: live, disclosure: disclosure, titleWidth: titleWidth,
                   onExpand: onExpand, link: link, stop: stop, preface: { _ in EmptyView() }, detail: detail)
     }
 }

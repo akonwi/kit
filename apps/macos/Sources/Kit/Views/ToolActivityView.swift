@@ -100,6 +100,7 @@ struct ToolActivityView: View {
         ToolCallBatch(
             rows: rows,
             expanded: $state.expanded, selected: $state.selectedTool, live: inProgress,
+            disclosure: state.disclosure(count: rows.count, live: inProgress),
             titleWidth: Self.titleWidth(rows.map(\.title)), onExpand: onExpand,
             link: { row in
                 if started.keys.contains(row.id), row.title == "Start task", let key = row.chip?.text {
@@ -113,7 +114,7 @@ struct ToolActivityView: View {
             },
             preface: { row in
                 if let thinking = calls[row.id]?.0.thinking, !thinking.isEmpty {
-                    MarkdownView(source: thinking).padding(.leading, 34).padding(.vertical, 4)
+                    ToolReasoning(source: thinking)
                 }
             },
             detail: { row in
@@ -159,6 +160,21 @@ struct ToolActivityView: View {
         case nil: return nil
         }
         return ToolCallChipLink(label: "Open \(chip ?? "")", open: open)
+    }
+}
+
+/// The model's reasoning before a tool call, above its row in the batch:
+/// muted italic Markdown, as in the terminal client, lined up with the rows'
+/// titles so it never reads as the assistant's reply.
+struct ToolReasoning: View {
+    @Environment(\.mica) private var theme
+    let source: String
+
+    var body: some View {
+        MarkdownView(source: source)
+            .italic()
+            .foregroundStyle(theme.muted)
+            .padding(.leading, 34).padding(.vertical, 4)
     }
 }
 
