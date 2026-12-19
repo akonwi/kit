@@ -4,6 +4,11 @@ on:
     paths: ['apps/macos/**', 'apps/apple/**', 'api/kit-session.openapi.json', 'api/contract/**', 'internal/version/**', 'internal/serverbundle/**', 'internal/apphome/**', 'apps/cli/command_line.ard', 'apps/cli/command_line/**', 'assets/kit/**', 'testdata/mermaid/**', '.github/workflows/macos.yml', '.github/actions/setup-ghostty/**']
 # The checks are independent, so they run as parallel jobs. Each restores
 # libghostty itself; after a pin change, each builds it until one saves it.
+# Xcode 26's test host keeps SwiftUI's selectable text an NSTextField, as
+# Kit.app gets; Xcode 27's doesn't, and the tests of what finds it fail
+# (#349). A runner without this Xcode fails rather than testing another.
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
 jobs:
   test:
     runs-on: macos-latest
