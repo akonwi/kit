@@ -26,6 +26,25 @@ enum Role {
   title,
 }
 
+// The hue a region is tinted with: the terminal's ANSI hue nearest the
+// color its source gives, or neutral for a gray or unreadable color.
+enum Hue {
+  neutral,
+  red,
+  yellow,
+  green,
+  cyan,
+  blue,
+  magenta,
+}
+
+// A cell's background tint: its hue, and how many tinted regions it sits
+// in besides the outermost, so a region inside another stays distinct.
+struct Tint {
+  hue: Hue,
+  depth: Int,
+}
+
 let up = 1
 let right = 2
 let down = 4
@@ -83,6 +102,8 @@ struct Canvas {
   texts: [Str],
   // Each cell's line directions, styles, and role, packed.
   cells: [Int],
+  // Each cell's tint, packed, where 0 is none.
+  tints: [Int],
   // Where each target was drawn, in drawing order. They never change a
   // cell, so the drawing is the same with or without them.
   regions: [Region],
@@ -96,6 +117,7 @@ fn new(width: Int, height: Int) &mut Canvas {
     height: height,
     texts: List::new<Str>(size),
     cells: List::new<Int>(size),
+    tints: List::new<Int>(size),
     regions: [],
   }
 }
@@ -136,6 +158,7 @@ fn stack(parts: [Canvas]) &mut Canvas {
         let to = (top + y) * width + x
         drawing.texts.set(to, part.texts.at(from).or(""))
         drawing.cells.set(to, part.cells.at(from).or(0))
+        drawing.tints.set(to, part.tints.at(from).or(0))
         x =+ 1
       }
       y =+ 1
@@ -171,6 +194,33 @@ fn divide(parts: [Canvas]) &mut Canvas {
     top =+ 1
   }
   drawing
+}
+
+// The deepest a tint records; regions nested deeper share its shade.
+let max_tint_depth = 3
+
+private fn hue_code(hue: Hue) Int {
+  match hue {
+    Hue::neutral => 0,
+    Hue::red => 1,
+    Hue::yellow => 2,
+    Hue::green => 3,
+    Hue::cyan => 4,
+    Hue::blue => 5,
+    Hue::magenta => 6,
+  }
+}
+
+private fn hue_of(code: Int) Hue {
+  match code {
+    1 => Hue::red,
+    2 => Hue::yellow,
+    3 => Hue::green,
+    4 => Hue::cyan,
+    5 => Hue::blue,
+    6 => Hue::magenta,
+    _ => Hue::neutral,
+  }
 }
 
 private fn role_code(role: Role) Int {
@@ -464,6 +514,64 @@ impl Canvas {
 
   fn is_bold(x: Int, y: Int) Bool {
     flagged(self.cells.at(y * self.width + x).or(0), bold_bit)
+  }
+
+  // Tints the cells from x0, y0 to x1, y1, inclusive, over any tint there.
+  fn mut tint(x0: Int, y0: Int, x1: Int, y1: Int, tint: Tint) {
+    let code = 1 + hue_code(tint.hue) * (max_tint_depth + 1) + minimum(maximum(tint.depth, 0), max_tint_depth)
+    self.paint(x0, y0, x1, y1, code)
+  }
+
+  // Clears the tint from the cells from x0, y0 to x1, y1, inclusive.
+  fn mut untint(x0: Int, y0: Int, x1: Int, y1: Int) {
+    self.paint(x0, y0, x1, y1, 0)
+  }
+
+  private fn mut paint(x0: Int, y0: Int, x1: Int, y1: Int, code: Int) {
+    mut y = maximum(y0, 0)
+    while y <= minimum(y1, self.height - 1) {
+      mut x = maximum(x0, 0)
+      while x <= minimum(x1, self.width - 1) {
+        self.tints.set(y * self.width + x, code)
+        x =+ 1
+      }
+      y =+ 1
+    }
+  }
+
+  // The tint behind a cell, if it has one.
+  fn tint_at(x: Int, y: Int) Tint? {
+    let code = self.tints.at(y * self.width + x).or(0)
+    match code > 0 {
+      true => {
+        Maybe::new(
+          Tint{hue: hue_of((code - 1) / (max_tint_depth + 1)), depth: (code - 1) % (max_tint_depth + 1)},
+        )
+      },
+      false => Maybe::new<Tint>(),
+    }
+  }
+
+  // Whether any cell is tinted.
+  fn tinted() Bool {
+    mut found = false
+    for code in self.tints {
+      found = found or code > 0
+    }
+    found
+  }
+
+  // The width of row y up to its last shown or tinted cell.
+  fn extent(y: Int) Int {
+    mut end = 0
+    mut x = 0
+    while x < self.width {
+      if (not self.blank(x, y)) or self.tints.at(y * self.width + x).or(0) > 0 {
+        end = x + 1
+      }
+      x =+ 1
+    }
+    end
   }
 
   // Whether a cell shows nothing, so a run of them needs no style.

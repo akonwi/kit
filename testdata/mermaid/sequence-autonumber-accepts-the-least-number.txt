@@ -1,4 +1,4 @@
-drawn 36 7
+drawn 36 10
 ┌───┐                          ┌───┐
 │ A │                          │ B │
 └─┬─┘                          └─┬─┘
@@ -6,6 +6,9 @@ drawn 36 7
   │ -9223372036854775808. least  │
   ├─────────────────────────────►│
   │                              │
+┌─┴─┐                          ┌─┴─┐
+│ A │                          │ B │
+└───┘                          └───┘
 fffff                          fffff
 f N f                          f N f
 fffff                          fffff
@@ -13,3 +16,6 @@ fffff                          fffff
   f lllllllllllllllllllll lllll  f
   aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaf
   f                              f
+fffff                          fffff
+f N f                          f N f
+fffff                          fffff

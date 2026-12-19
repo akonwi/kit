@@ -1,4 +1,4 @@
-drawn 25 21
+drawn 25 24
   ┌───┐   ┌───┐
   │ A │   │ B │
   └─┬─┘   └─┬─┘
@@ -20,6 +20,9 @@ drawn 25 21
 │   │       │           │
 └───┼───────┼───────────┘
     │       │
+  ┌─┴─┐   ┌─┴─┐
+  │ A │   │ B │
+  └───┘   └───┘
   fffff   fffff
   f N f   f N f
   fffff   fffff
@@ -41,3 +44,6 @@ f fffffffffffffffffffff f
 f   f       f           f
 fffffffffffffffffffffffff
     f       f
+  fffff   fffff
+  f N f   f N f
+  fffff   fffff

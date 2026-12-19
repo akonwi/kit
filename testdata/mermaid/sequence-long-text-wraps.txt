@@ -1,23 +1,33 @@
-drawn 140 11
+drawn 140 16
 ┌───┐                                                               ┌───┐
 │ A │                                                               │ B │
 └─┬─┘                                                               └─┬─┘
   │                                                                   │
-  │ word word word word word word word word word word word word wor…  │
+  │ word word word word word word word word word word word word word  │
+  │                word word word word word word word                 │
   ├──────────────────────────────────────────────────────────────────►│
   │                                                                   │
   │                                                                   │ ┌──────────────────────────────────────────────────────────────────┐
-  │                                                                   │ │ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… │
+  │                                                                   │ │ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx │
+  │                                                                   │ │                         xxxxxxxxxxxxxxxx                         │
   │                                                                   │ └──────────────────────────────────────────────────────────────────┘
   │                                                                   │
+┌─┴─┐                                                               ┌─┴─┐
+│ A │                                                               │ B │
+└───┘                                                               └───┘
 fffff                                                               fffff
 f N f                                                               f N f
 fffff                                                               fffff
   f                                                                   f
   f llll llll llll llll llll llll llll llll llll llll llll llll llll  f
+  f                llll llll llll llll llll llll llll                 f
   aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaf
   f                                                                   f
   f                                                                   f oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
   f                                                                   f o oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo o
+  f                                                                   f o                         oooooooooooooooo                         o
   f                                                                   f oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
   f                                                                   f
+fffff                                                               fffff
+f N f                                                               f N f
+fffff                                                               fffff

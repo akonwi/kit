@@ -1,4 +1,4 @@
-drawn 20 10
+drawn 20 13
 ┌─────┐   ┌────────┐
 │ TUI │   │ Server │
 └──┬──┘   └────┬───┘
@@ -9,6 +9,9 @@ drawn 20 10
    │  stream   │
    │◄┈┈┈┈┈┈┈┈┈┈┤
    │           │
+┌──┴──┐   ┌────┴───┐
+│ TUI │   │ Server │
+└─────┘   └────────┘
 fffffff   ffffffffff
 f NNN f   f NNNNNN f
 fffffff   ffffffffff
@@ -19,3 +22,6 @@ fffffff   ffffffffff
    f  llllll   f
    faaaaaaaaaaaa
    f           f
+fffffff   ffffffffff
+f NNN f   f NNNNNN f
+fffffff   ffffffffff

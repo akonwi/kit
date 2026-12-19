@@ -1,4 +1,4 @@
-drawn 19 14
+drawn 19 17
       ┌───┐   ┌───┐
       │ A │   │ B │
       └─┬─┘   └─┬─┘
@@ -13,6 +13,9 @@ drawn 19 14
 │       │ │     │
 └───────┼─┘     │
         │       │
+      ┌─┴─┐   ┌─┴─┐
+      │ A │   │ B │
+      └───┘   └───┘
       fffff   fffff
       f N f   f N f
       fffff   fffff
@@ -27,3 +30,6 @@ f ooooo f f     f
 f       f f     f
 fffffffffff     f
         f       f
+      fffff   fffff
+      f N f   f N f
+      fffff   fffff

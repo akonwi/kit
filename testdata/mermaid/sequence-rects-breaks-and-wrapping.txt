@@ -1,0 +1,207 @@
+drawn 88 51
+┌───────────┐                                                     ┌─────┐     ┌────────┐
+│   User    │                                                     │ Kit │     │ Server │
+│ (browser) │                                                     │     │     │        │
+└─────┬─────┘                                                     └──┬──┘     └────┬───┘
+      │                                                              │             │
+      │                                                              │             │
+      │                       ask for the plan                       │             │
+      │                         with details                         │             │
+      ├─────────────────────────────────────────────────────────────►│             │
+      │                                                              │             │
+      │                                                              │             │
+      │                                                              │    poll     │
+      │                                                              ├────────────►│
+      │                                                              │             │
+      │                                                              │   status    │
+      │                                                              │◄┈┈┈┈┈┈┈┈┈┈┈┈┤
+      │                                                              │             │
+      │                                                              │             │
+      │                                                              │             │
+      │                                                              │             │
+      │                                                              │             │
+      │                                                          ┌ loop [every minute ─┐
+      │                                                          │   │   until ready]  │
+      │                                                          │   │             │   │
+      │                                                          │   ├──┐ tidy up  │   │
+      │                                                          │   │  │          │   │
+      │                                                          │   │◄─┘          │   │
+      │                                                          │   │             │   │
+      │                                                          │   │             │   │
+      │                                                          │   │             │   │
+      │                                                          └───┼─────────────┼───┘
+      │                                                              │             │
+      │                                                              │             │
+      │                                                            ┌─────────────────┐
+      │                                                            │   first line    │
+      │                                                            │   second line   │
+      │                                                            └─────────────────┘
+      │                                                              │             │
+      │                                                              │             │
+      │                                                              │             │
+      │                                                              │             │
+      │                                                              │             │
+      │                                                              │             │
+      │ this answer is long enough that it wraps onto a second line  │             │
+      │                 rather than being cut short                  │             │
+      │◄─────────────────────────────────────────────────────────────┤             │
+      │                                                              │             │
+┌─────┴─────┐                                                     ┌──┴──┐     ┌────┴───┐
+│   User    │                                                     │ Kit │     │ Server │
+│ (browser) │                                                     │     │     │        │
+└───────────┘                                                     └─────┘     └────────┘
+fffffffffffff                                                     fffffff     ffffffffff
+f   NNNN    f                                                     f NNN f     f NNNNNN f
+f NNNNNNNNN f                                                     f     f     f        f
+fffffffffffff                                                     fffffff     ffffffffff
+      f                                                              f             f
+      f                                                              f             f
+      f                       lll lll lll llll                       f             f
+      f                         llll lllllll                         f             f
+      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaf             f
+      f                                                              f             f
+      f                                                              f             f
+      f                                                              f    llll     f
+      f                                                              aaaaaaaaaaaaaaf
+      f                                                              f             f
+      f                                                              f   llllll    f
+      f                                                              faaaaaaaaaaaaaa
+      f                                                              f             f
+      f                                                              f             f
+      f                                                              f             f
+      f                                                              f             f
+      f                                                              f             f
+      f                                                          f KKKK cccccc cccccc ff
+      f                                                          f   f   ccccc cccccc  f
+      f                                                          f   f             f   f
+      f                                                          f   aaaa llll ll  f   f
+      f                                                          f   f  a          f   f
+      f                                                          f   faaa          f   f
+      f                                                          f   f             f   f
+      f                                                          f   f             f   f
+      f                                                          f   f             f   f
+      f                                                          fffffffffffffffffffffff
+      f                                                              f             f
+      f                                                              f             f
+      f                                                            ooooooooooooooooooo
+      f                                                            o   ooooo oooo    o
+      f                                                            o   oooooo oooo   o
+      f                                                            ooooooooooooooooooo
+      f                                                              f             f
+      f                                                              f             f
+      f                                                              f             f
+      f                                                              f             f
+      f                                                              f             f
+      f                                                              f             f
+      f llll llllll ll llll llllll llll ll lllll llll l llllll llll  f             f
+      f                 llllll llll lllll lll lllll                  f             f
+      faaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa             f
+      f                                                              f             f
+fffffffffffff                                                     fffffff     ffffffffff
+f   NNNN    f                                                     f NNN f     f NNNNNN f
+f NNNNNNNNN f                                                     f     f     f        f
+fffffffffffff                                                     fffffff     ffffffffff
+tints
+
+
+
+
+
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbyyyyyyyyyyyyyyyyyyybb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbyyyyyyyyyyyyyyyyyyybb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbyyyyyyyyyyyyyyyyyyybb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbyyyyyyyyyyyyyyyyyyybb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbyyyyyyyyyyyyyyyyyyybb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbyyyyyyyyyyyyyyyyyyybb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbyyyyyyyyyyyyyyyyyyybb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbyyyyyyyyyyyyyyyyyyybb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+
+
+
+                                                                   gggggggggggggggg
+                                                                   gggggggggggggggg
+                                                                   gggggggggggggggg
+                                                                   gggggggggggggggg
+                                                                   gggggggggggggggg
+                                                                   gggggggggggggggg
+
+
+
+                                                                 nnnnnnnnnnnnnnnnnnnnnnn
+                                                                 nn                   nn
+                                                                 nn                   nn
+                                                                 nn                   nn
+                                                                 nn                   nn
+                                                                 nnnnnnnnnnnnnnnnnnnnnnn
+                                                                 nnnnnnnnnnnnnnnnnnnnnnn
+
+    rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+    rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+
+
+
+
+
+
+
+
+
+depths
+
+
+
+
+
+    000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+    000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+    000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+    000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+    000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+    000000000000000000000000000000000000000000000000000000000000000111111111111111111100
+    000000000000000000000000000000000000000000000000000000000000000111111111111111111100
+    000000000000000000000000000000000000000000000000000000000000000111111111111111111100
+    000000000000000000000000000000000000000000000000000000000000000111111111111111111100
+    000000000000000000000000000000000000000000000000000000000000000111111111111111111100
+    000000000000000000000000000000000000000000000000000000000000000111111111111111111100
+    000000000000000000000000000000000000000000000000000000000000000111111111111111111100
+    000000000000000000000000000000000000000000000000000000000000000111111111111111111100
+    000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+    000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+
+
+
+                                                                   0000000000000000
+                                                                   0000000000000000
+                                                                   0000000000000000
+                                                                   0000000000000000
+                                                                   0000000000000000
+                                                                   0000000000000000
+
+
+
+                                                                 00000000000000000000000
+                                                                 00                   00
+                                                                 00                   00
+                                                                 00                   00
+                                                                 00                   00
+                                                                 00000000000000000000000
+                                                                 00000000000000000000000
+
+    0000000000000000000000000000000000000000000000000000000000000000000000000000000000
+    0000000000000000000000000000000000000000000000000000000000000000000000000000000000
+
+
+
+
+
+
+
+
+

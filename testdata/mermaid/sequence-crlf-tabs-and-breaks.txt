@@ -1,21 +1,31 @@
-drawn 22 10
-┌───┐            ┌───┐
-│ A │            │ B │
-└─┬─┘            └─┬─┘
-  │                │
-  │ one two three  │
-  ├───────────────►│
-  │                │
-  │   four five    │
-  │◄┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┤
-  │                │
-fffff            fffff
-f N f            f N f
-fffff            fffff
-  f                f
-  f lll lll lllll  f
-  aaaaaaaaaaaaaaaaaf
-  f                f
-  f   llll llll    f
-  faaaaaaaaaaaaaaaaa
-  f                f
+drawn 18 15
+┌───┐        ┌───┐
+│ A │        │ B │
+└─┬─┘        └─┬─┘
+  │            │
+  │    one     │
+  │ two three  │
+  ├───────────►│
+  │            │
+  │    four    │
+  │    five    │
+  │◄┈┈┈┈┈┈┈┈┈┈┈┤
+  │            │
+┌─┴─┐        ┌─┴─┐
+│ A │        │ B │
+└───┘        └───┘
+fffff        fffff
+f N f        f N f
+fffff        fffff
+  f            f
+  f    lll     f
+  f lll lllll  f
+  aaaaaaaaaaaaaf
+  f            f
+  f    llll    f
+  f    llll    f
+  faaaaaaaaaaaaa
+  f            f
+fffff        fffff
+f N f        f N f
+fffff        fffff

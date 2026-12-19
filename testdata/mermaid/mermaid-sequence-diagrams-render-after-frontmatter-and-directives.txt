@@ -1,4 +1,4 @@
-drawn 13 9
+drawn 13 12
 Login
 
 ┌───┐   ┌───┐
@@ -8,6 +8,9 @@ Login
   │  hi   │
   ├──────►│
   │       │
+┌─┴─┐   ┌─┴─┐
+│ A │   │ B │
+└───┘   └───┘
 TTTTT
 
 fffff   fffff
@@ -17,3 +20,6 @@ fffff   fffff
   f  ll   f
   aaaaaaaaf
   f       f
+fffff   fffff
+f N f   f N f
+fffff   fffff

@@ -56,6 +56,28 @@ and lay them out as graphics (ADR 0092).
 Sequence diagrams are the first supported type. Flowcharts and other types are
 added as separately reviewed subsets, to the reference and the port together.
 
+### Sequence diagrams in the terminal
+
+Each participant is a column: its box, with its name, above its lifeline
+and again below it; an `actor`'s box has rounded corners. Each message is
+an arrow between lifelines with its text above, `autonumber`'s number
+leading it. `<br/>` breaks a name, a message, a note, or a block's condition
+onto another line, and text wraps at 64 cells, breaking a longer word where
+the width runs out; every participant's box is as tall as the most lines a
+name has. A block's condition starts on its frame's border and goes on
+under it, inside the frame.
+
+A `rect` block tints the rows it holds and a margin above and below them,
+and two columns past what it holds either side, widening a frame or band
+around it. Its tint is the terminal's ANSI hue (red, yellow, green, cyan,
+blue, or magenta) nearest its color's OKLCH hue, each at the angle of the
+CSS primary it's named for, washed over the background; a gray or a color
+that isn't `rgb(…)`, `rgba(…)`, hex or a CSS name is a neutral tint. A
+block inside another is washed a shade deeper. Notes stand clear of the
+tint. Tints are recorded in the fixtures beside each drawing's cells.
+Annotations quote a part's text on one line, cut at 64 cells with an
+ellipsis, so they read the same in every client.
+
 ### The Apple clients
 
 The macOS and iPhone clients read diagrams with `KitMermaid`, a Swift module

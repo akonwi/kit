@@ -1,4 +1,4 @@
-drawn 20 24
+drawn 20 27
 Plan
 
 ┌───┐      ┌───┐
@@ -23,6 +23,9 @@ Plan
   │  │       │
   │◄─┘       │
   │          │
+┌─┴─┐      ┌─┴─┐
+│ A │      │ B │
+└───┘      └───┘
 TTTT
 
 fffff      fffff
@@ -47,3 +50,6 @@ oooooooooooooooo
   f  a       f
   faaa       f
   f          f
+fffff      fffff
+f N f      f N f
+fffff      fffff

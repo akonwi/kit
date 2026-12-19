@@ -1,4 +1,4 @@
-drawn 18 17
+drawn 18 20
 ┌───┐   ┌───┐
 │ A │   │ B │
 └─┬─┘   └─┬─┘
@@ -16,6 +16,9 @@ drawn 18 17
 │ │       │      │
 └─┼───────┼──────┘
   │       │
+┌─┴─┐   ┌─┴─┐
+│ A │   │ B │
+└───┘   └───┘
 fffff   fffff
 f N f   f N f
 fffff   fffff
@@ -33,3 +36,6 @@ f faaaaaaaa      f
 f f       f      f
 ffffffffffffffffff
   f       f
+fffff   fffff
+f N f   f N f
+fffff   fffff

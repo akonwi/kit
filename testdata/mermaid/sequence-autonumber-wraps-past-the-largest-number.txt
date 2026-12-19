@@ -1,4 +1,4 @@
-drawn 36 10
+drawn 36 13
 ┌───┐                          ┌───┐
 │ A │                          │ B │
 └─┬─┘                          └─┬─┘
@@ -9,6 +9,9 @@ drawn 36 10
   │ -9223372036854775808. wraps  │
   │◄─────────────────────────────┤
   │                              │
+┌─┴─┐                          ┌─┴─┐
+│ A │                          │ B │
+└───┘                          └───┘
 fffff                          fffff
 f N f                          f N f
 fffff                          fffff
@@ -19,3 +22,6 @@ fffff                          fffff
   f lllllllllllllllllllll lllll  f
   faaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   f                              f
+fffff                          fffff
+f N f                          f N f
+fffff                          fffff
