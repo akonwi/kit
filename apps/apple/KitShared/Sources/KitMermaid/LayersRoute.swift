@@ -337,7 +337,13 @@ extension Layers {
             if vertex < real {
                 let node = graph.nodes[vertex]
                 let box = get(boxes, vertex)
-                if across {
+                if node.shape == .bar {
+                    if across {
+                        drawBar(&drawing, vertex, x0: pen.x(c, top), y0: pen.y(c, top) - box / 2, size: box, upright: true)
+                    } else {
+                        drawBar(&drawing, vertex, x0: c - box / 2, y0: pen.y(c, top), size: box, upright: false)
+                    }
+                } else if across {
                     let x0 = min(pen.x(c, top), pen.x(c, top + get(thick, vertex) - 1))
                     drawNode(&drawing, node, vertex, x0: x0, top: pen.y(c, top) - box / 2, box: get(thick, vertex), height: box)
                 } else {
@@ -489,6 +495,19 @@ extension Layers {
             let y = clearRows(drawing, line: climb.x, y0: climb.y0, y1: climb.y1, left: climb.left, width: size)
             if y >= 0 { labels.append((climb.edge, climb.left, y, climb.x)) }
         }
+        // A bar joins the lines leaving it: `┯` where one leaves below,
+        // `┠` where one leaves right, and so on. A line entering it ends in
+        // its arrowhead just before it, as at any node.
+        for vertex in 0..<real where graph.nodes[vertex].shape == .bar {
+            let top = get(tops, get(layer, vertex))
+            let c = get(center, vertex)
+            let box = get(boxes, vertex)
+            for step in 0..<box {
+                let x = across ? pen.x(c, top) : c - box / 2 + step
+                let y = across ? pen.y(c, top) - box / 2 + step : pen.y(c, top)
+                drawing.write(x, y, barGlyph(drawing, x, y, upright: across), .label, bold: false)
+            }
+        }
         // Labels go last, each over its own line and nothing else.
         var fits = true
         var placed = fill(graph.edges.count, 0)
@@ -627,6 +646,28 @@ extension Layers {
         graph.edges.enumerated().contains { index, edge in edge.to == node && spots.at(index) == .drop }
     }
 
+    /// Draws a fork or join: a heavy bar of size cells from x0, y0, down the
+    /// rows flowing across, else along the row.
+    static func drawBar(_ drawing: inout Canvas, _ index: Int, x0: Int, y0: Int, size: Int, upright: Bool) {
+        let x1 = upright ? x0 : x0 + size - 1
+        let y1 = upright ? y0 + size - 1 : y0
+        drawing.mark(.node, index, x0, y0, x1, y1, line: false)
+        for y in y0...y1 {
+            for x in x0...x1 { drawing.write(x, y, upright ? "┃" : "━", .label, bold: false) }
+        }
+    }
+
+    /// The glyph of a bar's cell at x, y, joined to the lines that leave it
+    /// on either side.
+    static func barGlyph(_ drawing: Canvas, _ x: Int, _ y: Int, upright: Bool) -> String {
+        if upright {
+            let left = drawing.reaches(x - 1, y, 1, 0), right = drawing.reaches(x + 1, y, -1, 0)
+            return left && right ? "╂" : left ? "┨" : right ? "┠" : "┃"
+        }
+        let above = drawing.reaches(x, y - 1, 0, 1), below = drawing.reaches(x, y + 1, 0, -1)
+        return above && below ? "┿" : above ? "┷" : below ? "┯" : "━"
+    }
+
     /// Draws a note: a square box in the note style, with its text inside.
     static func drawNote(_ drawing: inout Canvas, _ note: Note, x0: Int, top: Int, size: Int, height: Int) {
         let x1 = x0 + size - 1
@@ -647,7 +688,8 @@ extension Layers {
         let rounded = node.shape == .round || node.shape == .stadium || node.shape == .circle
         let shape: Figure.NodeShape
         switch node.shape {
-        case .box: shape = .box
+        // A bar is drawn by `drawBar`, never here.
+        case .box, .bar: shape = .box
         case .round: shape = .round
         case .stadium: shape = .stadium
         case .circle: shape = .circle

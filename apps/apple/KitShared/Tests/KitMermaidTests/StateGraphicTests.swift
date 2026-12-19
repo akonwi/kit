@@ -91,6 +91,29 @@ struct StateGraphicTests {
         #expect(graphic.summary == "State diagram, 2 states, 4 transitions, 2 notes")
     }
 
+    /// A fork and a join are bars across the flow, upright flowing
+    /// sideways, and count as states; a choice is a diamond with no text.
+    @Test(arguments: [StateDiagram.Direction.down, .right])
+    func forksJoinsAndChoicesHaveTheirShapes(_ direction: StateDiagram.Direction) throws {
+        let (_, graphic) = try Self.make(StateDiagramTests.fixture("state-fork-and-join"), direction: direction)
+        let bars = graphic.elements.compactMap { element -> CGRect? in
+            if case .node(.bar, let rect) = element { return rect }
+            return nil
+        }
+        #expect(bars.count == 2)
+        for bar in bars {
+            #expect(direction == .down ? bar.width > bar.height * 5 : bar.height > bar.width * 5, "\(bar)")
+        }
+        #expect(graphic.summary == "State diagram, 5 states, 7 transitions")
+        let (_, choice) = try Self.make(StateDiagramTests.fixture("state-choice-branches"))
+        let diamonds = choice.elements.compactMap { element -> CGRect? in
+            if case .node(.diamond, let rect) = element { return rect }
+            return nil
+        }
+        #expect(diamonds.map(\.size) == [CGSize(width: LayeredGraphic.choiceSize, height: LayeredGraphic.choiceSize)])
+        #expect(!GraphicChecks.words(choice, .node).contains("Check"))
+    }
+
     @Test func aCompositeStateFramesWhatItHolds() throws {
         let (diagram, graphic) = try Self.make(StateDiagramTests.fixture("state-composite-nested"))
         let graph = StateGraphic.graph(diagram)

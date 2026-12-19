@@ -233,10 +233,18 @@ State diagrams are a subset of `stateDiagram` and `stateDiagram-v2`,
 parsed in `apps/cli/tui/mermaid/state.ard`: states, `[*]` as the start and
 the end, transitions `A --> B` with optional text after a `:` (`<br/>`
 breaks a line), `state Id`, `state "Text" as Id`, `Id : text`, composite
-states, `direction`, notes, and `%%` comments, within 60 states, at most
-20 of them composite, 20 notes, 120 transitions, 200 statements, and 200
-characters of text each. Choice, fork and join states, concurrent regions
-and styling are refused.
+states, `direction`, notes, choice, fork and join states, and `%%`
+comments, within 60 states, at most 20 of them composite, 20 notes, 120
+transitions, 200 statements, and 200 characters of text each. Concurrent
+regions and styling are refused.
+
+A choice, fork or join state is declared `state Id <<choice>>`, `state Id
+<<fork>>` or `state Id <<join>>`, before or after transitions name it. It
+has no text, holds no states, and keeps its kind: `Id : text`, `state
+"Text" as Id`, a block, or a second kind for it is refused, as are a
+stereotype anywhere but its declaration, other stereotypes, and notes on a
+fork or a join. Its annotation names it with its kind, as `Check
+(choice)`.
 
 A note is `note left of Id : text` or `note right of Id : text`, or the
 same without the text, opening a block of text lines that `end note`
@@ -256,8 +264,12 @@ of its own, numbered where the source first names it, as any state is.
 The terminal draws state diagrams with the layered layout; the Apple
 clients draw them as graphics (ADR 0092). Each state is a rounded box with
 its text, cut as a flowchart node's is; the start is a rounded box around
-`●` and the end one around `◉`. Each transition is a solid arrow with its
-text, and repeated transitions are each drawn.
+`●` and the end one around `◉`. A choice is a decision's box around `◇`,
+its branches forking at `◆` as a flowchart decision's do. A fork or a join
+is a heavy bar across the flow, `━` flowing down or up and `┃` flowing
+across, one cell thick along it; each transition leaves and enters it at
+its own place, joined to it as `┯`, `┷`, `┠` or `┨`. Each transition is a
+solid arrow with its text, and repeated transitions are each drawn.
 
 The terminal draws composite states as a flowchart's subgraphs, in
 sections: a composite state is one dashed box marked `▸` with its title in

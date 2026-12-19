@@ -1,0 +1,1 @@
+not drawn: declare `<<choice>>` states with `state Id <<choice>>`

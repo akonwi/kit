@@ -85,7 +85,7 @@ public struct FlowchartDiagram: Equatable, Sendable {
         nodes = chart.nodes.indices.map { index in
             let node = chart.nodes[index]
             let shape: Shape = switch node.shape {
-            case .box, .elsewhere: .box
+            case .box, .elsewhere, .bar: .box
             case .round: .round
             case .stadium: .stadium
             case .circle: .circle

@@ -1,0 +1,46 @@
+0 2 4 4 box state 2 state [*] (start)
+11 1 11 2 line transition 1 transition Split --> Build
+11 1 13 1 line transition 1 transition Split --> Build
+11 4 11 5 line transition 2 transition Split --> Test
+11 5 13 5 line transition 2 transition Split --> Test
+13 1 13 1 line transition 1 transition Split --> Build
+13 5 13 5 line transition 2 transition Split --> Test
+14 0 22 2 box state 3 state Build
+14 4 21 6 box state 4 state Test
+21 5 24 5 line transition 4 transition Test --> Merge
+22 1 24 1 line transition 3 transition Build --> Merge
+24 1 24 2 line transition 3 transition Build --> Merge
+24 2 26 2 line transition 3 transition Build --> Merge
+24 4 24 5 line transition 4 transition Test --> Merge
+24 4 26 4 line transition 4 transition Test --> Merge
+26 2 26 2 line transition 3 transition Build --> Merge
+26 4 26 4 line transition 4 transition Test --> Merge
+27 1 27 5 box state 1 state Merge (join)
+27 3 31 3 line transition 5 transition Merge --> Ship
+31 3 31 3 line transition 5 transition Merge --> Ship
+32 2 36 4 box state 5 state Ship (choice)
+36 3 38 3 line transition 6 transition Ship --> Released: green
+36 3 38 3 line transition 7 transition Ship --> [*]: red
+38 1 38 3 line transition 6 transition Ship --> Released: green
+38 1 48 1 line transition 6 transition Ship --> Released: green
+38 3 38 3 line transition 6 transition Ship --> Released: green
+38 3 38 3 line transition 7 transition Ship --> [*]: red
+38 3 38 4 line transition 7 transition Ship --> [*]: red
+38 4 49 4 line transition 7 transition Ship --> [*]: red
+4 3 8 3 line transition 0 transition [*] --> Split
+40 1 46 1 box transition 6 transition Ship --> Released: green
+48 1 48 1 line transition 6 transition Ship --> Released: green
+49 0 60 2 box state 6 state Released
+49 4 60 4 line transition 7 transition Ship --> [*]: red
+52 4 56 4 box transition 7 transition Ship --> [*]: red
+60 1 62 1 line transition 8 transition Released --> [*]
+60 4 64 4 line transition 7 transition Ship --> [*]: red
+62 1 62 2 line transition 8 transition Released --> [*]
+62 2 64 2 line transition 8 transition Released --> [*]
+64 2 64 2 line transition 8 transition Released --> [*]
+64 4 64 4 line transition 7 transition Ship --> [*]: red
+65 1 69 5 box state 7 state [*] (end)
+8 3 8 3 line transition 0 transition [*] --> Split
+9 1 9 5 box state 0 state Split (fork)
+9 2 11 2 line transition 1 transition Split --> Build
+9 4 11 4 line transition 2 transition Split --> Test

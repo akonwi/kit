@@ -3,7 +3,8 @@ import Foundation
 import KitMermaid
 
 /// A state diagram laid out as a graphic (ADR 0092): states as rounded
-/// boxes, a dot for the start and a ring for the end, and composite states
+/// boxes, a dot for the start and a ring for the end, a small diamond for a
+/// choice and a bar across the flow for a fork or a join, composite states
 /// as frames around what they hold, and notes beside their states, drawn
 /// by `LayeredGraphic`.
 enum StateGraphic {
@@ -50,9 +51,11 @@ enum StateGraphic {
             let shape: MermaidGraphic.NodeShape = switch state.kind {
             case .start: .dot
             case .end: .ring
+            case .choice: .diamond
+            case .fork, .join: .bar
             case .state: .box(radius: cornerRadius)
             }
-            return LayeredGraphic.Node(shape: shape, lines: state.lines, part: Part(.state, index),
+            return LayeredGraphic.Node(shape: shape, lines: state.kind == .state ? state.lines : [], part: Part(.state, index),
                                        group: state.parent.flatMap { group[$0] })
         }
         let groups = composites.map { index in
@@ -70,7 +73,8 @@ enum StateGraphic {
             LayeredGraphic.Note(node: vertex[note.state], before: note.side == .left, lines: note.lines,
                                 part: Part(.note, index))
         }
-        let named = states.filter { $0.kind == .state }.count
+        // Choices, forks and joins are states; `[*]` isn't.
+        let named = states.filter { $0.kind != .start && $0.kind != .end }.count
         var summary = "State diagram"
         if !diagram.title.isEmpty { summary += ", \(diagram.title)" }
         summary += ", \(named) \(named == 1 ? "state" : "states")"

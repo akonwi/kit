@@ -141,6 +141,8 @@ public struct MermaidGraphic: Equatable, Sendable {
         case dot
         /// A ring around a dot, as a state diagram's end.
         case ring
+        /// A filled bar across the flow, as a state diagram's fork or join.
+        case bar
     }
 
     public enum Element: Equatable, Sendable {

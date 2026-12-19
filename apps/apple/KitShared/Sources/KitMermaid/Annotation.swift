@@ -52,6 +52,7 @@ public enum DiagramAnnotationText {
     private static func shapeName(_ shape: Layers.Shape) -> String {
         switch shape {
         case .box, .elsewhere: "box"
+        case .bar: "bar"
         case .round: "rounded"
         case .stadium: "stadium"
         case .circle: "circle"
@@ -300,6 +301,7 @@ public enum DiagramAnnotationText {
         case .start: return "[*] (start\(of))"
         case .end: return "[*] (end\(of))"
         case .state: return named(state.id, state.text)
+        case .choice, .fork, .join: return "\(state.id) (\(state.kind.name))"
         }
     }
 
@@ -333,7 +335,8 @@ public enum DiagramAnnotationText {
         case .state:
             lines.append("Target: state \(stateName(diagram, index))")
             // A `[*]`'s name already says which state it's in.
-            if let parent = diagram.states[index].parent, diagram.states[index].kind == .state {
+            if let parent = diagram.states[index].parent, diagram.states[index].kind != .start,
+               diagram.states[index].kind != .end {
                 lines.append("In state: \(stateName(diagram, parent))")
             }
             if diagram.states[index].composite {

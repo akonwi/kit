@@ -105,6 +105,11 @@ enum LayeredGraphic {
     /// The radius of a dot and of a ring.
     static let dotRadius: CGFloat = 7
     static let ringRadius: CGFloat = 9
+    /// A diamond with no text, as a state diagram's choice.
+    static let choiceSize: CGFloat = 26
+    /// A bar's length across the flow and its thickness along it.
+    static let barLength: CGFloat = 72
+    static let barThickness: CGFloat = 7
     /// Space around an edge's text on its plate.
     static let platePadding = CGSize(width: 6, height: 3)
     /// How far a loop on a node reaches past it.
@@ -187,6 +192,12 @@ enum LayeredGraphic {
             case .ring:
                 texts[texts.count - 1] = []
                 sizes.append(CGSize(width: ringRadius * 2, height: ringRadius * 2))
+            case .bar:
+                // Turned to lie across the flow where it is laid out.
+                texts[texts.count - 1] = []
+                sizes.append(CGSize(width: barLength, height: barThickness))
+            case .diamond where lines.isEmpty:
+                sizes.append(CGSize(width: choiceSize, height: choiceSize))
             case .box:
                 sizes.append(CGSize(width: max(minimumWidth, (widest + padding.width * 2).rounded(.up)),
                                     height: (tall + padding.height * 2).rounded(.up)))
@@ -393,7 +404,7 @@ enum LayeredGraphic {
             /// A node's outline in layout's terms.
             func outline(_ shape: MermaidGraphic.NodeShape) -> LayeredLayout.Outline {
                 switch shape {
-                case .box: .box
+                case .box, .bar: .box
                 case .dot, .ring, .circle: .ellipse
                 case .diamond: .diamond
                 // A stadium's ends are its left and right sides.
@@ -402,10 +413,14 @@ enum LayeredGraphic {
                 case .cylinder(let depth): .cylinder(depth: depth, alongEnds: !sideways)
                 }
             }
+            /// A node's size on the drawing: a bar's lies across the flow.
+            func drawnSize(_ node: Int) -> CGSize {
+                graph.nodes[node].shape == .bar ? turned(sizes[node]) : sizes[node]
+            }
             /// A vertex's size on the drawing and its outline in layout's
             /// terms.
             func extent(_ vertex: Int) -> (CGSize, LayeredLayout.Outline) {
-                vertex < nodeCount ? (sizes[vertex], outline(graph.nodes[vertex].shape))
+                vertex < nodeCount ? (drawnSize(vertex), outline(graph.nodes[vertex].shape))
                     : (children[vertex - nodeCount]!.size, .box)
             }
 
@@ -652,7 +667,7 @@ enum LayeredGraphic {
             for (index, vertex) in vertices.enumerated() {
                 for note in notesOn[vertex] ?? [] {
                     let center = placed.centers[index]
-                    let half = turned(sizes[vertex]).width / 2
+                    let half = turned(drawnSize(vertex)).width / 2
                     let noteSize = turned(noteSizes[note])
                     let before = graph.notes[note].before
                     let past = before || loopsBefore(vertex) ? 0 : loopRoom(loops[index] ?? []).room
@@ -686,14 +701,14 @@ enum LayeredGraphic {
                     drawing.add(child, at: CGPoint(x: center.x - child.size.width / 2, y: center.y - child.size.height / 2))
                     continue
                 }
-                let size = sizes[vertex]
+                let size = drawnSize(vertex)
                 let rect = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2,
                                   width: size.width, height: size.height)
                 let part = graph.nodes[vertex].part
                 let shape = graph.nodes[vertex].shape
                 drawing.shapes.append(.node(shape, rect))
                 switch shape {
-                case .dot, .ring:
+                case .dot, .ring, .bar:
                     drawing.hits.append(MermaidGraphic.Hit(part: part, shape: .box(rect.insetBy(dx: -3, dy: -3))))
                 case .box, .stadium, .circle, .cylinder, .diamond:
                     // A cylinder's text sits in its body, below its top.

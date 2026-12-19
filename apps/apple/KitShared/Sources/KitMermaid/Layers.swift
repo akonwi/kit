@@ -33,6 +33,9 @@ enum Layers {
         /// A subgraph drawn on its own, or a node outside the drawing: a
         /// dashed box standing in for what is drawn elsewhere.
         case elsewhere
+        /// A state diagram's fork or join: a heavy bar across the flow, one
+        /// cell thick along it, with no text.
+        case bar
     }
 
     enum Stroke: Int { case solid = 0, dotted = 1, thick = 2 }
@@ -339,6 +342,14 @@ enum Layers {
     /// its edges are. A set of joined lines missing one of its stem-to-drop
     /// edges gives each of its segments its own drop, or its own stem when
     /// that takes fewer ports.
+    /// The least length of a bar across the flow, flowing down or up.
+    static let barLength = 9
+
+    /// Whether vertex is a node drawn as a bar.
+    static func isBar(_ graph: Graph, _ vertex: Int) -> Bool {
+        graph.nodes.at(vertex)?.shape == .bar
+    }
+
     static func assignPorts(_ graph: Graph, _ segments: [Segment]) -> Ports {
         var ids: [String: Int] = [:]
         var total = 0
@@ -346,9 +357,13 @@ enum Layers {
         var drop: [Int] = []
         for segment in segments {
             let edge = graph.edges[segment.edge]
-            let stemKey = "s\(segment.from):\(edge.stroke.rawValue)"
+            // Each line leaves and enters a bar at its own port, as a fork's
+            // and a join's do.
+            let stemOwn = isBar(graph, segment.from) ? ":e\(segment.edge)" : ""
+            let dropOwn = isBar(graph, segment.to) ? ":e\(segment.edge)" : ""
+            let stemKey = "s\(segment.from):\(edge.stroke.rawValue)\(stemOwn)"
             let dropKey = segment.to == edge.to
-                ? "d\(segment.to):\(edge.stroke.rawValue):\(edge.head.rawValue)" : "d\(segment.to)"
+                ? "d\(segment.to):\(edge.stroke.rawValue):\(edge.head.rawValue)\(dropOwn)" : "d\(segment.to)"
             for key in [stemKey, dropKey] where ids[key] == nil {
                 ids[key] = total
                 total += 1
@@ -466,11 +481,12 @@ enum Layers {
         var widths: [Int] = []
         var thick: [Int] = []
         for (index, node) in graph.nodes.enumerated() {
-            let size = across ? 3 : TextWidth.of(node.text) + 4
+            let bar = node.shape == .bar
+            let size = across ? 3 : bar ? barLength : TextWidth.of(node.text) + 4
             layer.append(get(nodeLayers, index))
             boxes.append(size)
             widths.append(size)
-            thick.append(across ? TextWidth.of(node.text) + 4 : 3)
+            thick.append(bar ? 1 : across ? TextWidth.of(node.text) + 4 : 3)
         }
         var spots: [Spot] = []
         for edge in graph.edges {

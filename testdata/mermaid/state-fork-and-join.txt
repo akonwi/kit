@@ -1,0 +1,49 @@
+drawn 23 24
+          ╭───╮
+          │ ● │
+          ╰─┬─╯
+            │
+            ▼
+        ━━━┯━┯━━━
+     ┌─────┘ └────┐
+     ▼            ▼
+╭────────╮   ╭────────╮
+│ State2 │   │ State3 │
+╰────┬───╯   ╰────┬───╯
+     └─────┐ ┌────┘
+           ▼ ▼
+        ━━━━┯━━━━
+            │
+            ▼
+       ╭────────╮
+       │ State4 │
+       ╰────┬───╯
+            │
+            ▼
+          ╭───╮
+          │ ◉ │
+          ╰───╯
+          fffff
+          f l f
+          ffaff
+            a
+            a
+        lllllllll
+     aaaaaaa aaaaaa
+     a            a
+ffffffffff   ffffffffff
+f llllll f   f llllll f
+fffffaffff   fffffaffff
+     aaaaaaa aaaaaa
+           a a
+        lllllllll
+            a
+            a
+       ffffffffff
+       f llllll f
+       fffffaffff
+            a
+            a
+          fffff
+          f l f
+          fffff

@@ -1,0 +1,14 @@
+stateDiagram-v2
+    direction LR
+    state Split <<fork>>
+    state Merge <<join>>
+    [*] --> Split
+    Split --> Build
+    Split --> Test
+    Build --> Merge
+    Test --> Merge
+    Merge --> Ship
+    state Ship <<choice>>
+    Ship --> Released : green
+    Ship --> [*] : red
+    Released --> [*]

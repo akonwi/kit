@@ -1,0 +1,39 @@
+drawn 27 19
+            ╭───╮
+            │ ● │
+            ╰─┬─╯
+              │
+              ▼
+            ┌───┐
+            < ◇ >
+            └─┬─┘
+      ┌───────◆──────┐
+    valid         invalid
+      ▼              ▼
+╭──────────╮   ╭──────────╮
+│ Accepted │   │ Rejected │
+╰─────┬────╯   ╰─────┬────╯
+      └───────┬──────┘
+              ▼
+            ╭───╮
+            │ ◉ │
+            ╰───╯
+            fffff
+            f l f
+            ffaff
+              a
+              a
+            fffff
+            f l f
+            ffaff
+      aaaaaaaaaaaaaaaa
+    lllll         lllllll
+      a              a
+ffffffffffff   ffffffffffff
+f llllllll f   f llllllll f
+ffffffafffff   ffffffafffff
+      aaaaaaaaaaaaaaaa
+              a
+            fffff
+            f l f
+            fffff
