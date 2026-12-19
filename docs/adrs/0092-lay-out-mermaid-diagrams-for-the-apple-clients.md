@@ -198,6 +198,12 @@ the lifelines in the source's order:
   color for a gray or a color that can't be read, so it reads in light and
   dark themes. A band inside another is tinted a little more and drawn over
   it.
+- An activation is a narrow bar on its participant's lifeline, from the
+  arrow that starts it to the one that ends it, as the terminal places
+  them; one inside another is stepped right by half a bar and drawn over
+  it. Messages start and stop at the edge of the bars open on their
+  lifelines, counting one the message itself starts, and notes are drawn
+  over them.
 
 Lifelines leave a gap where text crosses them. Parts are `participant`,
 `message`, `note` and `block`, numbered as the terminal numbers them;

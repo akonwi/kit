@@ -79,16 +79,16 @@ tints
 
 
 
-
-
+           nnn
+           nnn
 nnnnnnnnnnnnnnn
 nnnnnnnnnnnnnnn
 nnnnnnnnnnnnnnn
 nnnnnnnnnnnnnnn
 nnnnnnnnnnnnnnn
-
-
-
+ nnn
+ nnn
+ nnn
 
 
 
@@ -117,16 +117,16 @@ depths
 
 
 
-
-
+           000
+           000
+000000000001110
+000000000001110
+000000000001110
 000000000000000
 000000000000000
-000000000000000
-000000000000000
-000000000000000
-
-
-
+ 000
+ 000
+ 000
 
 
 

@@ -1,0 +1,19 @@
+sequenceDiagram
+  participant A
+  participant B
+  participant C
+  A->>+B: ask
+  B->>+C: look up
+  C-->>-B: found
+  A->>+B: hurry
+  B-->>-A: soon
+  B-->>-A: answer
+  activate A
+  A->>+A: check
+  Note over A: thinking
+  deactivate A
+  rect rgb(191, 223, 255)
+    A->>+C: in a rect
+    C-->>-A: done
+  end
+  A->>+C: left open

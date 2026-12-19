@@ -39,3 +39,45 @@ ffffffffffffffffff
 fffff   fffff
 f N f   f N f
 fffff   fffff
+tints
+
+
+
+
+
+         nnn
+         nnn
+         nnn
+         nnn
+         nnn
+
+
+
+
+
+
+
+
+
+
+depths
+
+
+
+
+
+         000
+         000
+         000
+         000
+         000
+
+
+
+
+
+
+
+
+
+

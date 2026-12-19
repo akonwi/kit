@@ -120,6 +120,53 @@ struct SequenceGraphicTests {
         #expect(badges.map(\.midX) == [lifelines[0], lifelines[1], lifelines[0]])
     }
 
+    /// An activation is a bar on its lifeline from the arrow that starts it
+    /// to the one that ends it; one inside another is stepped right by half
+    /// a bar, and arrows stop at the bars' edge.
+    @Test func activationsAreBarsOnTheLifelines() throws {
+        let (diagram, graphic) = try Self.make("""
+        sequenceDiagram
+          A->>+B: ask
+          A->>+B: again
+          B-->>-A: one
+          B-->>-A: two
+        """)
+        let lifelines = SequenceChecks.lifelines(diagram, graphic)
+        let width = SequenceGraphic.activationWidth
+        let bars = graphic.elements.compactMap { element -> CGRect? in
+            if case .activation(let rect) = element { return rect }
+            return nil
+        }
+        let arrows = GraphicChecks.edges(graphic)
+        #expect(bars.map(\.minX) == [lifelines[1] - width / 2, lifelines[1]])
+        #expect(bars[0].minY == arrows[0].head.tip.y && bars[0].maxY == arrows[3].start.y)
+        #expect(bars[1].minY == arrows[1].head.tip.y && bars[1].maxY == arrows[2].start.y)
+        #expect(arrows.map(\.head.tip.x) == [lifelines[1] - width / 2, lifelines[1] - width / 2, lifelines[0], lifelines[0]])
+        #expect(arrows.map(\.start.x) == [lifelines[0], lifelines[0], lifelines[1] - width / 2, lifelines[1] - width / 2])
+    }
+
+    /// Deeply nested activations, and a loop from them, keep clear of the
+    /// next participant and of what their block frames.
+    @Test func deepActivationsKeepTheirColumn() throws {
+        let deep = (0..<8).map { _ in "  A->>+A: again" }.joined(separator: "\n")
+        let source = "sequenceDiagram\n  participant A\n  participant B\n  loop many\n" + deep
+            + "\n  A->>B: on\n  activate B\n  activate B\n  end"
+        let (diagram, graphic) = try Self.make(source)
+        SequenceChecks.expectReadable(diagram, graphic, "deep")
+        let lifelines = SequenceChecks.lifelines(diagram, graphic)
+        let bars = graphic.elements.compactMap { element -> CGRect? in
+            if case .activation(let rect) = element { return rect }
+            return nil
+        }
+        let left = bars.filter { $0.midX < lifelines[1] - SequenceGraphic.activationWidth }
+        #expect(left.count == 8 && left.allSatisfy { $0.maxX < lifelines[1] - SequenceGraphic.activationWidth / 2 - 10 })
+        let frame = graphic.elements.compactMap { element -> CGRect? in
+            if case .frame(let rect) = element { return rect }
+            return nil
+        }.first ?? .null
+        #expect(bars.allSatisfy { frame.contains(CGRect(x: $0.minX, y: frame.midY, width: $0.width, height: 1)) })
+    }
+
     /// An actor is a figure above and below its lifeline, its name under
     /// each; a participant is a box with its name in it.
     @Test func actorsAreFigures() throws {
@@ -291,6 +338,13 @@ enum SequenceChecks {
                 Issue.record("\(label): \"\(text.text)\" partly over a shape at \(shape)", sourceLocation: sourceLocation)
             }
             let container = filled.first { $0.insetBy(dx: -0.5, dy: -0.5).contains(text.rect) }
+            // An activation is under the shapes text sits in, so only loose
+            // text must stay clear of it.
+            for element in graphic.elements where container == nil {
+                if case .activation(let bar) = element, inner.intersects(bar) {
+                    Issue.record("\(label): \"\(text.text)\" over an activation at \(bar)", sourceLocation: sourceLocation)
+                }
+            }
             for element in graphic.elements {
                 let points: [CGPoint]
                 switch element {
@@ -320,10 +374,19 @@ enum SequenceChecks {
         }
 
         // Each message runs from its sender's lifeline to its receiver's,
-        // down the diagram in the order the source gives them; each block
+        // or the edge of their activations, down the diagram in the order
+        // the source gives them; each block
         // frames what it holds, and its frame sits inside the blocks
         // holding it.
         let edges = GraphicChecks.edges(graphic)
+        let width = SequenceGraphic.activationWidth
+        var active = Array(repeating: 0, count: diagram.participants.count)
+        /// Where a participant's lifeline, or its open activations, end on
+        /// one side.
+        func edge(_ index: Int, open: Int, right: Bool) -> CGFloat {
+            if open == 0 { return lifelines[index] }
+            return right ? lifelines[index] + CGFloat(open) * width / 2 : lifelines[index] - width / 2
+        }
         var lastY = -CGFloat.infinity
         var open: [CGRect] = []
         func frame(_ event: Int) -> CGRect? {
@@ -340,24 +403,41 @@ enum SequenceChecks {
                 Issue.record("\(label): \(what) at \(rect) outside its block at \(outer)", sourceLocation: sourceLocation)
             }
         }
-        for step in diagram.steps {
+        for (at, step) in diagram.steps.enumerated() {
             switch step {
             case .message(let message):
                 let part = Part(.message, message.event)
-                guard let edge = edges.first(where: { $0.part == part }) else {
+                guard let line = edges.first(where: { $0.part == part }) else {
                     Issue.record("\(label): \(part) has no line", sourceLocation: sourceLocation)
                     continue
                 }
-                #expect(abs(edge.head.tip.x - lifelines[message.to]) < 0.01,
-                        "\(label): \(part) ends at \(edge.head.tip)", sourceLocation: sourceLocation)
-                let badge = graphic.hits.first { hit in
-                    guard hit.part == part, case .box(let rect) = hit.shape else { return false }
-                    return abs(rect.midX - lifelines[message.from]) < 0.01 && message.number != nil
+                // The activations it starts on its receiver, which it stops
+                // at too.
+                var opening = 0
+                for next in diagram.steps[(at + 1)...] {
+                    if case .activate(let index) = next {
+                        if index == message.to { opening += 1 }
+                    } else if case .deactivate = next {
+                        continue
+                    } else {
+                        break
+                    }
                 }
-                let startsAt = badge == nil ? 0 : (edge.start.x - lifelines[message.from])
-                #expect(abs(edge.start.x - lifelines[message.from] - startsAt) < 0.01
-                            && (badge != nil || abs(edge.start.x - lifelines[message.from]) < 0.01),
-                        "\(label): \(part) starts at \(edge.start)", sourceLocation: sourceLocation)
+                let a = lifelines[message.from], b = lifelines[message.to]
+                let rightward = message.from == message.to || b > a
+                let tip = edge(message.to, open: active[message.to] + opening, right: message.from == message.to || !rightward)
+                #expect(abs(line.head.tip.x - tip) < 0.01,
+                        "\(label): \(part) ends at \(line.head.tip), not \(tip)", sourceLocation: sourceLocation)
+                let badge = graphic.hits.compactMap { hit -> CGRect? in
+                    guard hit.part == part, case .box(let rect) = hit.shape, message.number != nil,
+                          abs(rect.midX - a) < 0.01 else { return nil }
+                    return rect
+                }.first?.width ?? 0
+                let leaves = edge(message.from, open: active[message.from], right: rightward)
+                let start = rightward ? max(a + badge / 2, leaves) : min(a - badge / 2, leaves)
+                #expect(abs(line.start.x - start) < 0.01,
+                        "\(label): \(part) starts at \(line.start), not \(start)", sourceLocation: sourceLocation)
+                let edge = line
                 #expect(edge.start.y > lastY, "\(label): \(part) above what comes before it", sourceLocation: sourceLocation)
                 lastY = edge.start.y
                 inside(edge.bounds, "\(part)")
@@ -384,9 +464,31 @@ enum SequenceChecks {
                 open.append(rect)
             case .close:
                 if let rect = open.popLast() { lastY = max(lastY, rect.maxY) }
+            case .activate(let index):
+                active[index] += 1
+            case .deactivate(let index):
+                active[index] -= 1
             case .divider, .band, .bandEnd:
                 break
             }
+        }
+
+        // Each activation is a bar on its lifeline, stepped right by half its
+        // width for each it's inside.
+        let bars = graphic.elements.compactMap { element -> CGRect? in
+            if case .activation(let rect) = element { return rect }
+            return nil
+        }
+        let started = diagram.steps.count { if case .activate = $0 { true } else { false } }
+        #expect(bars.count == started, "\(label): \(bars.count) activations drawn, not \(started)",
+                sourceLocation: sourceLocation)
+        for bar in bars {
+            let placed = lifelines.contains { lifeline in
+                let step = (bar.minX - (lifeline - width / 2)) / (width / 2)
+                return step > -0.01 && abs(step - step.rounded()) < 0.01 && step < 8
+            }
+            #expect(placed && abs(bar.width - width) < 0.01, "\(label): an activation at \(bar) isn't on a lifeline",
+                    sourceLocation: sourceLocation)
         }
     }
 

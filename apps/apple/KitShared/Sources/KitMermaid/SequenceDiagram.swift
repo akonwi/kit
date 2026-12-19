@@ -175,6 +175,13 @@ public struct SequenceDiagram: Equatable, Sendable {
         case band(Color?)
         /// The innermost `rect` block's end.
         case bandEnd
+        /// A participant's activation starts, by participant index: at the
+        /// arrow of the message before it when nothing drawn comes between
+        /// them, as for a `+` on it, and otherwise between the steps around
+        /// it.
+        case activate(Int)
+        /// A participant's latest activation ends, as `activate` starts.
+        case deactivate(Int)
     }
 
     public internal(set) var title = ""

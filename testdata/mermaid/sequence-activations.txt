@@ -1,0 +1,183 @@
+drawn 32 45
+    ┌───┐       ┌───┐      ┌───┐
+    │ A │       │ B │      │ C │
+    └─┬─┘       └─┬─┘      └─┬─┘
+      │           │          │
+      │    ask    │          │
+      ├──────────►│          │
+      │           │          │
+      │           │ look up  │
+      │           ├─────────►│
+      │           │          │
+      │           │  found   │
+      │           │◄┈┈┈┈┈┈┈┈┈┤
+      │           │          │
+      │   hurry   │          │
+      ├──────────►│          │
+      │           │          │
+      │   soon    │          │
+      │◄┈┈┈┈┈┈┈┈┈┈┤          │
+      │           │          │
+      │  answer   │          │
+      │◄┈┈┈┈┈┈┈┈┈┈┤          │
+      │           │          │
+      ├──┐ check  │          │
+      │  │        │          │
+      │◄─┘        │          │
+      │           │          │
+┌──────────┐      │          │
+│ thinking │      │          │
+└──────────┘      │          │
+      │           │          │
+      │           │          │
+      │      in a rect       │
+      ├───────────┼─────────►│
+      │           │          │
+      │         done         │
+      │◄┈┈┈┈┈┈┈┈┈┈┼┈┈┈┈┈┈┈┈┈┈┤
+      │           │          │
+      │           │          │
+      │           │          │
+      │      left open       │
+      ├───────────┼─────────►│
+      │           │          │
+    ┌─┴─┐       ┌─┴─┐      ┌─┴─┐
+    │ A │       │ B │      │ C │
+    └───┘       └───┘      └───┘
+    fffff       fffff      fffff
+    f N f       f N f      f N f
+    fffff       fffff      fffff
+      f           f          f
+      f    lll    f          f
+      aaaaaaaaaaaaf          f
+      f           f          f
+      f           f llll ll  f
+      f           aaaaaaaaaaaf
+      f           f          f
+      f           f  lllll   f
+      f           faaaaaaaaaaa
+      f           f          f
+      f   lllll   f          f
+      aaaaaaaaaaaaf          f
+      f           f          f
+      f   llll    f          f
+      faaaaaaaaaaaa          f
+      f           f          f
+      f  llllll   f          f
+      faaaaaaaaaaaa          f
+      f           f          f
+      aaaa lllll  f          f
+      f  a        f          f
+      faaa        f          f
+      f           f          f
+oooooooooooo      f          f
+o oooooooo o      f          f
+oooooooooooo      f          f
+      f           f          f
+      f           f          f
+      f      ll l llll       f
+      aaaaaaaaaaaaaaaaaaaaaaaf
+      f           f          f
+      f         llll         f
+      faaaaaaaaaaaaaaaaaaaaaaa
+      f           f          f
+      f           f          f
+      f           f          f
+      f      llll llll       f
+      aaaaaaaaaaaaaaaaaaaaaaaf
+      f           f          f
+    fffff       fffff      fffff
+    f N f       f N f      f N f
+    fffff       fffff      fffff
+tints
+
+
+
+
+
+                 nnn
+                 nnn
+                 nnn
+                 nnn        nnn
+                 nnn        nnn
+                 nnn        nnn
+                 nnn        nnn
+                 nnn
+                 nnn
+                 nnn
+                 nnn
+                 nnn
+                 nnn
+                 nnn
+                 nnn
+     nnn         nnn
+     nnn
+     nnn
+     nnn
+     nnn
+     nnn
+
+
+
+     nnn
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    bbbbbbbbbbbbbbbbbbbbbbbbbbbb
+     nnn
+     nnn
+     nnn                    nnn
+     nnn                    nnn
+
+
+
+depths
+
+
+
+
+
+                 000
+                 000
+                 000
+                 000        000
+                 000        000
+                 000        000
+                 000        000
+                 000
+                 000
+                 111
+                 111
+                 111
+                 111
+                 000
+                 000
+     000         000
+     000
+     000
+     000
+     111
+     111
+
+
+
+     111
+    0111000000000000000000000000
+    0111000000000000000000000000
+    0111000000000000000000001110
+    0111000000000000000000001110
+    0111000000000000000000001110
+    0111000000000000000000001110
+    0111000000000000000000000000
+    0111000000000000000000000000
+     000
+     000
+     000                    000
+     000                    000
+
+
+

@@ -254,6 +254,9 @@ public struct MermaidGraphic: Equatable, Sendable {
         case divider(CGPoint, CGPoint)
         /// The badge a sequence message's number sits on.
         case badge(CGRect)
+        /// A sequence participant's activation, a narrow bar on its
+        /// lifeline.
+        case activation(CGRect)
     }
 
     /// Where a part is drawn, for pointing at it.
@@ -469,7 +472,7 @@ extension MermaidGraphic.Element {
             return edge.bounds.union(CGRect(x: tip.x - reach, y: tip.y - reach, width: reach * 2, height: reach * 2))
                 .insetBy(dx: -1, dy: -1)
         case .plate(let rect), .node(_, let rect), .frame(let rect), .note(let rect), .region(let rect),
-             .band(let rect, _, _), .tag(let rect), .badge(let rect): return rect
+             .band(let rect, _, _), .tag(let rect), .badge(let rect), .activation(let rect): return rect
         case .lifeline(let from, let to), .divider(let from, let to):
             return CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y))
         case .text: return .null
@@ -495,6 +498,7 @@ extension MermaidGraphic.Element {
         case .tag(let rect): .tag(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .divider(let from, let to): .divider(from.moved(by: offset), to.moved(by: offset))
         case .badge(let rect): .badge(rect.offsetBy(dx: offset.dx, dy: offset.dy))
+        case .activation(let rect): .activation(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         }
     }
 }
