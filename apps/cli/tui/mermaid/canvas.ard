@@ -270,6 +270,21 @@ impl Canvas {
     x >= 0 and y >= 0 and x < self.width and y < self.height
   }
 
+  // Whether the line at x, y runs toward its neighbor dx, dy away, one of
+  // the four next to it.
+  fn reaches(x: Int, y: Int, dx: Int, dy: Int) Bool {
+    let bit = match {
+      dy < 0 => up,
+      dx > 0 => right,
+      dy > 0 => down,
+      _ => left,
+    }
+    match self.inside(x, y) {
+      true => has(self.cells.at(y * self.width + x).or(0) % mask_bits, bit),
+      false => false,
+    }
+  }
+
   // Adds the bits of mask to the line at x, y. A text cell is left alone.
   fn mut connect(x: Int, y: Int, mask: Int, role: Role, dashed: Bool, rounded: Bool) {
     self.connect_styled(x, y, mask, role, dashed, rounded, false)

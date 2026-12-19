@@ -1,0 +1,26 @@
+0 14 5 14 box state 1 state Review
+0 27 11 29 box state 4 state Approved
+0 5 11 7 box state 1 state Review
+11 16 15 18 box state 3 state [*] (start of Review)
+11 21 15 23 box state 2 state Decide (choice)
+13 18 13 20 line transition 1 transition [*] --> Decide
+13 20 13 20 line transition 1 transition [*] --> Decide
+13 23 13 24 line transition 2 transition Decide --> Approved: ok
+13 23 13 24 line transition 3 transition Decide --> Changes: not yet
+13 24 13 24 line transition 2 transition Decide --> Approved: ok
+13 24 13 24 line transition 3 transition Decide --> Changes: not yet
+13 24 20 24 line transition 3 transition Decide --> Changes: not yet
+15 27 25 29 box state 5 state Changes
+16 25 24 25 box transition 3 transition Decide --> Changes: not yet
+20 24 20 26 line transition 3 transition Decide --> Changes: not yet
+20 26 20 26 line transition 3 transition Decide --> Changes: not yet
+4 0 8 2 box state 0 state [*] (start)
+4 10 8 12 box state 6 state [*] (end)
+4 25 7 25 box transition 2 transition Decide --> Approved: ok
+6 2 6 4 line transition 0 transition [*] --> Review
+6 24 13 24 line transition 2 transition Decide --> Approved: ok
+6 24 6 26 line transition 2 transition Decide --> Approved: ok
+6 26 6 26 line transition 2 transition Decide --> Approved: ok
+6 4 6 4 line transition 0 transition [*] --> Review
+6 7 6 9 line transition 4 transition Review --> [*]
+6 9 6 9 line transition 4 transition Review --> [*]

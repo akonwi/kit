@@ -1,0 +1,9 @@
+stateDiagram-v2
+    [*] --> Review
+    state Review {
+        state Decide <<choice>>
+        [*] --> Decide
+        Decide --> Approved : ok
+        Decide --> Changes : not yet
+    }
+    Review --> [*]

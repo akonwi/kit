@@ -1,0 +1,63 @@
+annotate state-fork-and-join.mmd state 0 n0501
+Why split here?
+annotate state-fork-and-join.mmd state 4 n0502
+What waits?
+annotate state-choice-in-a-composite-state.mmd state 2 n0503
+Who decides?
+===
+<diagram-annotation n="1">
+Comment: Why split here?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0501]
+Diagram: stateDiagram-v2
+Target: state fork_state (fork)
+Transitions in: [*] --> fork_state
+Transitions out: fork_state --> State2; fork_state --> State3
+Neighbors: [*] (start); State2; State3
+Source:
+stateDiagram-v2
+    state fork_state <<fork>>
+    [*] --> fork_state
+    fork_state --> State2
+    fork_state --> State3
+
+    state join_state <<join>>
+    State2 --> join_state
+    State3 --> join_state
+    join_state --> State4
+    State4 --> [*]
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0501]
+</diagram-annotation>
+
+<diagram-annotation n="2">
+Comment: What waits?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0502]
+Diagram: stateDiagram-v2
+Target: state join_state (join)
+Transitions in: State2 --> join_state; State3 --> join_state
+Transitions out: join_state --> State4
+Neighbors: State2; State3; State4
+Source: as in annotation 1
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0502]
+</diagram-annotation>
+
+<diagram-annotation n="3">
+Comment: Who decides?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0503]
+Diagram: stateDiagram-v2
+Target: state Decide (choice)
+In state: Review
+Transitions in: [*] --> Decide
+Transitions out: Decide --> Approved: ok; Decide --> Changes: not yet
+Neighbors: [*] (start of Review); Approved; Changes
+Source:
+stateDiagram-v2
+    [*] --> Review
+    state Review {
+        state Decide <<choice>>
+        [*] --> Decide
+        Decide --> Approved : ok
+        Decide --> Changes : not yet
+    }
+    Review --> [*]
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0503]
+</diagram-annotation>

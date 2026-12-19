@@ -76,6 +76,7 @@ private fn shape_name(shape: layers::Shape) Str {
     layers::Shape::database => "database",
     layers::Shape::decision => "decision",
     layers::Shape::elsewhere => "box",
+    layers::Shape::bar => "bar",
   }
 }
 
@@ -246,6 +247,7 @@ private fn state_name(diagram: state::Diagram, index: Int) Str {
     state::Kind::start => "[*] (start{of})",
     state::Kind::end => "[*] (end{of})",
     state::Kind::state => named(found.id, state::joined(found.lines)),
+    _ => "{found.id} ({state::kind_name(found.kind)})",
   }
 }
 
@@ -284,7 +286,7 @@ private fn state_lines(diagram: state::Diagram, target: canvas::Target, index: I
       lines.push("Target: state {state_name(diagram, index)}")
       let found = diagram.states.at(index).expect("state")
       // A `[*]`'s name already says which state it's in.
-      if found.parent >= 0 and found.kind == state::Kind::state {
+      if found.parent >= 0 and found.kind != state::Kind::start and found.kind != state::Kind::end {
         lines.push("In state: {state_name(diagram, found.parent)}")
       }
       if found.composite {

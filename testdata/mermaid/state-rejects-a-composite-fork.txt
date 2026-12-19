@@ -1,0 +1,1 @@
+not drawn: a `<<fork>>` state can't hold states

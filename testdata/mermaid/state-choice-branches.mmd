@@ -1,0 +1,7 @@
+stateDiagram-v2
+    [*] --> Check
+    state Check <<choice>>
+    Check --> Accepted : valid
+    Check --> Rejected : invalid
+    Accepted --> [*]
+    Rejected --> [*]

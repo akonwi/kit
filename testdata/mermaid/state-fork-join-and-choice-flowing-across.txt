@@ -1,0 +1,15 @@
+drawn 70 7
+              ╭───────╮                          ╭──────────╮
+         ┃ ┌─►│ Build ├─┐  ┃          ┌─ green ─►│ Released ├─┐  ╭───╮
+╭───╮    ┠─┘  ╰───────╯ └─►┃    ┌───┐ │          ╰──────────╯ └─►│   │
+│ ● ├───►┃                 ┠───►< ◇ >─◆                          │ ◉ │
+╰───╯    ┠─┐  ╭──────╮  ┌─►┃    └───┘ └───────────── red ───────►│   │
+         ┃ └─►│ Test ├──┘  ┃                                     ╰───╯
+              ╰──────╯
+              fffffffff                          ffffffffffff
+         l aaaf lllll aaa  l          aa lllll aaf llllllll aaa  fffff
+fffff    laa  fffffffff aaal    fffff a          ffffffffffff aaaf   f
+f l aaaaal                 laaaaf l faa                          f l f
+fffff    laa  ffffffff  aaal    fffff aaaaaaaaaaaaaa lll aaaaaaaaf   f
+         l aaaf llll aaaa  l                                     fffff
+              ffffffff

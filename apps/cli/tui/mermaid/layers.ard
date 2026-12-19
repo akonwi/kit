@@ -45,7 +45,13 @@ enum Shape {
   database,
   decision,
   elsewhere,
+  // A state diagram's fork or join: a heavy bar across the flow, one cell
+  // thick along it, with no text.
+  bar,
 }
+
+// The least length of a bar across the flow, flowing down or up.
+let bar_length = 9
 
 enum Stroke {
   solid,
@@ -554,6 +560,14 @@ private fn join(stem: [Int], drop: [Int], ports: Int) [Int] {
 // are. A set
 // of joined lines missing one of its stem-to-drop edges gives each of its
 // segments its own drop, or its own stem when that takes fewer ports.
+// Whether vertex is a node drawn as a bar.
+private fn is_bar(graph: Graph, vertex: Int) Bool {
+  match graph.nodes.at(vertex) {
+    node => node.shape == Shape::bar,
+    _ => false,
+  }
+}
+
 private fn assign_ports(graph: Graph, segments: [Segment], spots: [Spot]) Ports {
   let ids = &mut Map::new<Int>()
   mut total = 0
@@ -561,9 +575,19 @@ private fn assign_ports(graph: Graph, segments: [Segment], spots: [Spot]) Ports 
   let drop = &mut List::new<Int>()
   for segment in segments {
     let edge = graph.edges.at(segment.edge).expect("edge")
-    let stem_key = "s{segment.from}:{stroke_code(edge.stroke)}"
+    // Each line leaves and enters a bar at its own port, as a fork's and
+    // a join's do.
+    let stem_own = match is_bar(graph, segment.from) {
+      true => ":e{segment.edge}",
+      false => "",
+    }
+    let drop_own = match is_bar(graph, segment.to) {
+      true => ":e{segment.edge}",
+      false => "",
+    }
+    let stem_key = "s{segment.from}:{stroke_code(edge.stroke)}{stem_own}"
     let drop_key = match segment.to == edge.to {
-      true => "d{segment.to}:{stroke_code(edge.stroke)}:{head_code(edge.head)}",
+      true => "d{segment.to}:{stroke_code(edge.stroke)}:{head_code(edge.head)}{drop_own}",
       false => "d{segment.to}",
     }
     for key in [stem_key, drop_key] {
@@ -718,17 +742,20 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
   // Each vertex's extent along the flow.
   let thick = &mut List::new<Int>()
   for node, index in graph.nodes {
-    let size = match across {
-      true => 3,
-      false => ui::text_width(node.text) + 4,
+    let bar = node.shape == Shape::bar
+    let size = match {
+      across => 3,
+      bar => bar_length,
+      _ => ui::text_width(node.text) + 4,
     }
     layer.push(get(node_layers, index))
     boxes.push(size)
     widths.push(size)
     thick.push(
-      match across {
-        true => ui::text_width(node.text) + 4,
-        false => 3,
+      match {
+        bar => 1,
+        across => ui::text_width(node.text) + 4,
+        _ => 3,
       },
     )
   }
@@ -1611,8 +1638,14 @@ private fn route(
               vertex < real => {
                 let node = graph.nodes.at(vertex).expect("node")
                 let box = get(boxes, vertex)
-                match across {
-                  true => {
+                match {
+                  node.shape == Shape::bar => {
+                    match across {
+                      true => draw_bar(drawing, vertex, pen.x(c, top), pen.y(c, top) - box / 2, box, true),
+                      false => draw_bar(drawing, vertex, c - box / 2, pen.y(c, top), box, false),
+                    }
+                  },
+                  across => {
                     let x0 = minimum(pen.x(c, top), pen.x(c, top + get(thick, vertex) - 1))
                     draw_node(
                       drawing,
@@ -1624,7 +1657,7 @@ private fn route(
                       box,
                     )
                   },
-                  false => {
+                  _ => {
                     let y0 = minimum(pen.y(c, top), pen.y(c, top + 2))
                     draw_node(drawing, node, vertex, c - box / 2, y0, box, 3)
                   },
@@ -1929,6 +1962,31 @@ private fn route(
               labels.push(line)
             }
             index =+ 5
+          }
+          // A bar joins the lines leaving it: `┯` where one leaves below,
+          // `┠` where one leaves right, and so on. A line entering it ends
+          // in its arrowhead just before it, as at any node.
+          vertex = 0
+          while vertex < real {
+            if graph.nodes.at(vertex).expect("node").shape == Shape::bar {
+              let k = get(layer, vertex)
+              let c = get(center.*, vertex)
+              let box = get(boxes, vertex)
+              mut step = 0
+              while step < box {
+                let x = match across {
+                  true => pen.x(c, get(tops.*, k)),
+                  false => c - box / 2 + step,
+                }
+                let y = match across {
+                  true => pen.y(c, get(tops.*, k)) - box / 2 + step,
+                  false => pen.y(c, get(tops.*, k)),
+                }
+                drawing.write(x, y, bar_glyph(drawing.*, x, y, across), canvas::Role::label, false)
+                step =+ 1
+              }
+            }
+            vertex =+ 1
           }
           // Labels go last, each over its own line and nothing else.
           mut fits = true
@@ -2246,6 +2304,72 @@ private fn draw_node(
     canvas::Role::label,
     false,
   )
+}
+
+// Draws a fork or join: a heavy bar of size cells from x0, y0, down the
+// rows flowing across, else along the row.
+private fn draw_bar(
+  drawing: &mut canvas::Canvas,
+  index: Int,
+  x0: Int,
+  y0: Int,
+  size: Int,
+  upright: Bool,
+) {
+  let x1 = match upright {
+    true => x0,
+    false => x0 + size - 1,
+  }
+  let y1 = match upright {
+    true => y0 + size - 1,
+    false => y0,
+  }
+  drawing.mark(canvas::Target::node, index, x0, y0, x1, y1, false)
+  mut y = y0
+  while y <= y1 {
+    mut x = x0
+    while x <= x1 {
+      drawing.write(
+        x,
+        y,
+        match upright {
+          true => "┃",
+          false => "━",
+        },
+        canvas::Role::label,
+        false,
+      )
+      x =+ 1
+    }
+    y =+ 1
+  }
+}
+
+// The glyph of a bar's cell at x, y, joined to the lines that leave it on
+// either side.
+private fn bar_glyph(drawing: canvas::Canvas, x: Int, y: Int, upright: Bool) Str {
+  match upright {
+    true => {
+      let left = drawing.reaches(x - 1, y, 1, 0)
+      let right = drawing.reaches(x + 1, y, -1, 0)
+      match {
+        left and right => "╂",
+        left => "┨",
+        right => "┠",
+        _ => "┃",
+      }
+    },
+    false => {
+      let above = drawing.reaches(x, y - 1, 0, 1)
+      let below = drawing.reaches(x, y + 1, 0, -1)
+      match {
+        above and below => "┿",
+        above => "┷",
+        below => "┯",
+        _ => "━",
+      }
+    },
+  }
 }
 
 // Draws a note: a square box in the note style, with its text inside.

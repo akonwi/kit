@@ -1,0 +1,27 @@
+0 11 11 13 box state 2 state Accepted
+12 0 16 2 box state 0 state [*] (start)
+12 16 16 18 box state 4 state [*] (end)
+12 5 16 7 box state 1 state Check (choice)
+14 14 14 15 line transition 3 transition Accepted --> [*]
+14 14 14 15 line transition 4 transition Rejected --> [*]
+14 14 21 14 line transition 4 transition Rejected --> [*]
+14 15 14 15 line transition 3 transition Accepted --> [*]
+14 15 14 15 line transition 4 transition Rejected --> [*]
+14 2 14 4 line transition 0 transition [*] --> Check
+14 4 14 4 line transition 0 transition [*] --> Check
+14 7 14 8 line transition 1 transition Check --> Accepted: valid
+14 7 14 8 line transition 2 transition Check --> Rejected: invalid
+14 8 14 8 line transition 1 transition Check --> Accepted: valid
+14 8 14 8 line transition 2 transition Check --> Rejected: invalid
+14 8 21 8 line transition 2 transition Check --> Rejected: invalid
+15 11 26 13 box state 3 state Rejected
+17 9 25 9 box transition 2 transition Check --> Rejected: invalid
+21 10 21 10 line transition 2 transition Check --> Rejected: invalid
+21 13 21 14 line transition 4 transition Rejected --> [*]
+21 8 21 10 line transition 2 transition Check --> Rejected: invalid
+3 9 9 9 box transition 1 transition Check --> Accepted: valid
+6 10 6 10 line transition 1 transition Check --> Accepted: valid
+6 13 6 14 line transition 3 transition Accepted --> [*]
+6 14 14 14 line transition 3 transition Accepted --> [*]
+6 8 14 8 line transition 1 transition Check --> Accepted: valid
+6 8 6 10 line transition 1 transition Check --> Accepted: valid

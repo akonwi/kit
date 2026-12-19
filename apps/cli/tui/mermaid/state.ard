@@ -17,10 +17,11 @@ use go:unicode/utf8
 // after a `:` (`<br/>` breaks it), `state Id`, `state "Text" as Id`,
 // `Id : text`, composite states (`state Id {` … `}`, nested, each with its
 // own `[*]` and `direction`), `direction`, notes left or right of a state,
-// and `%%` comments. A state is in the composite state whose block first
-// names it. Floating notes, notes over or on composite states, choice, fork
-// and join states, concurrent regions and styling are refused so the source
-// is shown instead. The terminal draws composite states in sections, as a
+// `state Id <<choice>>`, `<<fork>>` and `<<join>>`, and `%%` comments. A
+// state is in the composite state whose block first names it. Floating
+// notes, notes over or on composite states or on forks and joins, other
+// stereotypes, concurrent regions and styling are refused so the source is
+// shown instead. The terminal draws composite states in sections, as a
 // flowchart's subgraphs; the Apple clients draw them as frames.
 
 let max_states = 60
@@ -37,6 +38,22 @@ enum Kind {
   start,
   // `[*]` where a transition enters it.
   end,
+  // `state Id <<choice>>`, where transitions branch.
+  choice,
+  // `state Id <<fork>>`, where a transition splits into several.
+  fork,
+  // `state Id <<join>>`, where several transitions meet as one.
+  join,
+}
+
+// The stereotype a kind is declared with, or "" for a state or `[*]`.
+fn kind_name(kind: Kind) Str {
+  match kind {
+    Kind::choice => "choice",
+    Kind::fork => "fork",
+    Kind::join => "join",
+    _ => "",
+  }
 }
 
 struct State {
@@ -160,15 +177,27 @@ fn joined(lines: [Str]) Str {
   strings::Join(lines, " ")
 }
 
-private fn stereotype(text: Str) Str {
+// The stereotype text names: `<<…>>` from its first `<<`.
+private fn stereotype_of(text: Str) Str {
   let open = strings::Index(text, "<<")
   let rest = text.slice(start: open).or("")
   let close = strings::Index(rest, ">>")
-  let name = match close >= 0 {
+  match close >= 0 {
     true => rest.slice(end: close + 2).or(rest),
     false => rest,
   }
-  "`{name}` states aren't drawn yet"
+}
+
+// Why text with a stereotype isn't read: one that isn't drawn, or one
+// written anywhere but its state's declaration.
+private fn stereotype(text: Str) Str {
+  let name = stereotype_of(text)
+  match name {
+    "<<choice>>" => "declare `<<choice>>` states with `state Id <<choice>>`",
+    "<<fork>>" => "declare `<<fork>>` states with `state Id <<fork>>`",
+    "<<join>>" => "declare `<<join>>` states with `state Id <<join>>`",
+    _ => "`{name}` states aren't drawn yet",
+  }
 }
 
 private struct Parser {
@@ -254,6 +283,8 @@ impl Parser {
   // Opens a block of the state at index, making it composite.
   fn mut open(index: Int) Void!Str {
     let found = self.states.at(index).expect("state")
+    let kind = kind_name(found.kind)
+    try within(kind == "", "a `<<{kind}>>` state can't hold states")
     if not found.composite {
       try within(self.composites < max_composites, "more than {max_composites} composite states")
       self.composites =+ 1
@@ -385,9 +416,13 @@ impl Parser {
       (not strings::Contains(rest, "{{")) and not strings::Contains(rest, "}}"),
       "unsupported line `{line}`",
     )
-    try within(not strings::Contains(rest, "<<"), stereotype(rest))
-    match strings::HasPrefix(rest, "\"") {
-      false => {
+    let quoted = strings::HasPrefix(rest, "\"")
+    match {
+      strings::Contains(rest, "<<") => {
+        try within(not opens, "a `{stereotype_of(rest)}` state can't hold states")
+        self.stereotyped(rest, line)
+      },
+      not quoted => {
         try within(valid_name(rest), "`{rest}` isn't a state name")
         let index = try self.state(rest)
         if opens {
@@ -395,16 +430,18 @@ impl Parser {
         }
         Result::ok(())
       },
-      true => {
-        let quoted = rest.slice(start: 1).or("")
-        let close = strings::Index(quoted, "\"")
+      _ => {
+        let inside = rest.slice(start: 1).or("")
+        let close = strings::Index(inside, "\"")
         try within(close >= 0, "unclosed `\"` in `{line}`")
-        let lines = try text(quoted.slice(end: close).or(""))
-        let after = strings::TrimSpace(quoted.slice(start: close + 1).or(""))
+        let lines = try text(inside.slice(end: close).or(""))
+        let after = strings::TrimSpace(inside.slice(start: close + 1).or(""))
         try within(strings::HasPrefix(after, "as "), "`state \"…\"` needs `as` and a name")
         let id = strings::TrimSpace(strings::TrimPrefix(after, "as "))
         try within(valid_name(id), "`{id}` isn't a state name")
         let index = try self.state(id)
+        let kind = kind_name(self.states.at(index).expect("state").kind)
+        try within(kind == "", "`<<{kind}>>` states have no text")
         self.describe(index, lines, false)
         if opens {
           try self.open(index)
@@ -502,6 +539,36 @@ impl Parser {
     }
   }
 
+  // `Id <<choice>>`, `Id <<fork>>` or `Id <<join>>` after `state`.
+  fn mut stereotyped(declared: Str, line: Str) Void!Str {
+    let open = strings::Index(declared, "<<")
+    let id = strings::TrimSpace(declared.slice(end: open).or(""))
+    let written = strings::TrimSpace(declared.slice(start: open).or(""))
+    let name = stereotype_of(declared)
+    try within(
+      name == "<<choice>>" or name == "<<fork>>" or name == "<<join>>",
+      "`{name}` states aren't drawn yet",
+    )
+    try within(written == name and valid_name(id), "unsupported line `{line}`")
+    let kind = match name {
+      "<<choice>>" => Kind::choice,
+      "<<fork>>" => Kind::fork,
+      _ => Kind::join,
+    }
+    let index = try self.state(id)
+    let found = self.states.at(index).expect("state")
+    try within(not found.composite, "a `{name}` state can't hold states")
+    try within(
+      found.kind == Kind::state or found.kind == kind,
+      "`{id}` is already a `<<{kind_name(found.kind)}>>` state",
+    )
+    try within(not self.described.at(index).or(false), "`{name}` states have no text")
+    mut changed = found
+    changed.kind = kind
+    let _ = self.states.set(index, changed)
+    Result::ok(())
+  }
+
   // `Id : text`, or a state named alone.
   fn mut description(line: Str) Void!Str {
     let colon = strings::Index(line, ":")
@@ -511,6 +578,8 @@ impl Parser {
         try within(valid_name(id), "`{id}` isn't a state name")
         let lines = try text(line.slice(start: colon + 1).or(""))
         let index = try self.state(id)
+        let kind = kind_name(self.states.at(index).expect("state").kind)
+        try within(kind == "", "`<<{kind}>>` states have no text")
         self.describe(index, lines, true)
         Result::ok(())
       },
@@ -600,6 +669,11 @@ fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
   for note in parser.notes {
     let beside = parser.states.at(note.state).expect("state")
     try within(not beside.composite, "notes on composite states aren't drawn yet")
+    let kind = kind_name(beside.kind)
+    try within(
+      beside.kind != Kind::fork and beside.kind != Kind::join,
+      "notes on `<<{kind}>>` states aren't drawn yet",
+    )
   }
   Result::ok(
     Diagram{
@@ -616,6 +690,7 @@ fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
 // The glyphs the start and the end are drawn with.
 let start_glyph = "●"
 let end_glyph = "◉"
+let choice_glyph = "◇"
 
 // Draws the statements under a state diagram's header: each state a
 // rounded box, the start and the end a rounded box around a dot and a
@@ -634,13 +709,21 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
     let shown = match state.kind {
       Kind::start => start_glyph,
       Kind::end => end_glyph,
+      Kind::choice => choice_glyph,
+      Kind::fork => "",
+      Kind::join => "",
       Kind::state => flowchart::clean(joined(state.lines)),
     }
     nodes.push(
       layers::Node{
         id: state.id,
         text: shown,
-        shape: layers::Shape::round,
+        shape: match state.kind {
+          Kind::choice => layers::Shape::decision,
+          Kind::fork => layers::Shape::bar,
+          Kind::join => layers::Shape::bar,
+          _ => layers::Shape::round,
+        },
       },
     )
     match state.composite {
@@ -957,7 +1040,52 @@ test fn refuses_what_isnt_drawn_with_its_reason() Void!Str {
     "stateDiagram-v2\n  state A {{\n  B\n  }}\n  note left of A : all",
     "notes on composite states aren't drawn yet",
   )
-  try expect_rejected("stateDiagram-v2\n  state C <<choice>>", "`<<choice>>` states aren't drawn yet")
+  try expect_rejected("stateDiagram-v2\n  state H <<history>>", "`<<history>>` states aren't drawn yet")
+  try expect_rejected(
+    "stateDiagram-v2\n  A --> C<<choice>>",
+    "declare `<<choice>>` states with `state Id <<choice>>`",
+  )
+  try expect_rejected(
+    "stateDiagram-v2\n  C <<fork>>",
+    "declare `<<fork>>` states with `state Id <<fork>>`",
+  )
+  try expect_rejected(
+    "stateDiagram-v2\n  state C <<choice>> now",
+    "unsupported line `state C <<choice>> now`",
+  )
+  try expect_rejected(
+    "stateDiagram-v2\n  state \"Pick\" as C <<choice>>",
+    "unsupported line `state \"Pick\" as C <<choice>>`",
+  )
+  try expect_rejected(
+    "stateDiagram-v2\n  state C <<choice>>\n  C : pick",
+    "`<<choice>>` states have no text",
+  )
+  try expect_rejected(
+    "stateDiagram-v2\n  C : pick\n  state C <<choice>>",
+    "`<<choice>>` states have no text",
+  )
+  try expect_rejected(
+    "stateDiagram-v2\n  state C <<join>>\n  state \"Both\" as C",
+    "`<<join>>` states have no text",
+  )
+  try expect_rejected(
+    "stateDiagram-v2\n  state C <<fork>>\n  state C <<join>>",
+    "`C` is already a `<<fork>>` state",
+  )
+  try expect_rejected("stateDiagram-v2\n  state F <<fork>> {{", "a `<<fork>>` state can't hold states")
+  try expect_rejected(
+    "stateDiagram-v2\n  state F <<fork>>\n  state F {{\n  A\n  }}",
+    "a `<<fork>>` state can't hold states",
+  )
+  try expect_rejected(
+    "stateDiagram-v2\n  state F {{\n  A\n  }}\n  state F <<fork>>",
+    "a `<<fork>>` state can't hold states",
+  )
+  try expect_rejected(
+    "stateDiagram-v2\n  state J <<join>>\n  note left of J : both",
+    "notes on `<<join>>` states aren't drawn yet",
+  )
   try expect_rejected("stateDiagram-v2\n  A --> B\n  --\n  C", "concurrent regions aren't drawn yet")
   try expect_rejected("stateDiagram-v2\n  A --> B --> C", "one transition per line: `A --> B --> C`")
   try expect_rejected("stateDiagram-v2\n  classDef hot fill:red", "`classDef` isn't supported")

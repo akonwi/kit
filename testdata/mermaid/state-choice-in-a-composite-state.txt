@@ -1,0 +1,61 @@
+drawn 26 30
+    ╭───╮
+    │ ● │
+    ╰─┬─╯
+      │
+      ▼
+┌┈┈┈┈┈┈┈┈┈┈┐
+┊ ▸ Review ┊
+└┈┈┈┈┈┬┈┈┈┈┘
+      │
+      ▼
+    ╭───╮
+    │ ◉ │
+    ╰───╯
+
+Review
+
+           ╭───╮
+           │ ● │
+           ╰─┬─╯
+             │
+             ▼
+           ┌───┐
+           < ◇ >
+           └─┬─┘
+      ┌──────◆──────┐
+     ok          not yet
+      ▼             ▼
+╭──────────╮   ╭─────────╮
+│ Approved │   │ Changes │
+╰──────────╯   ╰─────────╯
+    fffff
+    f l f
+    ffaff
+      a
+      a
+ffffffffffff
+f l llllll f
+ffffffafffff
+      a
+      a
+    fffff
+    f l f
+    fffff
+
+TTTTTT
+
+           fffff
+           f l f
+           ffaff
+             a
+             a
+           fffff
+           f l f
+           ffaff
+      aaaaaaaaaaaaaaa
+     ll          lll lll
+      a             a
+ffffffffffff   fffffffffff
+f llllllll f   f lllllll f
+ffffffffffff   fffffffffff
