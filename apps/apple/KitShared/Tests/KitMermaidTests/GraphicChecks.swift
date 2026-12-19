@@ -46,7 +46,7 @@ enum GraphicChecks {
             let dx = point.x - rect.midX, dy = point.y - rect.midY
             let a = rect.width / 2, b = rect.height / 2
             switch shape {
-            case .box:
+            case .box, .bar:
                 let inside = min(point.x - rect.minX, rect.maxX - point.x, point.y - rect.minY, rect.maxY - point.y)
                 return inside <= reach
             case .dot, .ring, .circle:
@@ -76,7 +76,7 @@ enum GraphicChecks {
             let a = rect.width / 2, b = rect.height / 2
             guard dx < a - margin, dy < b - margin else { return false }
             switch shape {
-            case .box: return true
+            case .box, .bar: return true
             case .dot, .ring, .circle: return hypot(dx, dy) < a - margin
             case .stadium: return hypot(dx - min(dx, a - b), dy) < b - margin
             case .diamond: return (dx / a + dy / b - 1) * a * b / hypot(a, b) < -margin

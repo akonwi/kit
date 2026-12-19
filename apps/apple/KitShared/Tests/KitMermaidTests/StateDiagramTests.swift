@@ -40,7 +40,12 @@ struct StateDiagramTests {
             for index in diagram.states.indices {
                 let summary = try DiagramAnnotationText.summary(source, Part(.state, index))
                 let state = diagram.states[index]
-                #expect(summary.hasPrefix(state.kind == .state ? "state \(state.id)" : "state [*] ("), "\(name): \(summary)")
+                let expected = switch state.kind {
+                case .state: "state \(state.id)"
+                case .start, .end: "state [*] ("
+                case .choice, .fork, .join: "state \(state.id) (\(state.kind.name))"
+                }
+                #expect(summary.hasPrefix(expected), "\(name): \(summary)")
             }
             for (index, transition) in diagram.transitions.enumerated() {
                 let summary = try DiagramAnnotationText.summary(source, Part(.transition, index))
@@ -104,7 +109,19 @@ struct StateDiagramTests {
         ("stateDiagram-v2\n  note right of A\n  hi", "the note right of `A` isn't closed"),
         ("stateDiagram-v2\n  note left of A : one\n  note left of A : two", "`A` has more than one note on its left"),
         ("stateDiagram-v2\n  state A {\n  B\n  }\n  note left of A : all", "notes on composite states aren't drawn yet"),
-        ("stateDiagram-v2\n  state C <<choice>>\n  A --> C", "`<<choice>>` states aren't drawn yet"),
+        ("stateDiagram-v2\n  state H <<history>>", "`<<history>>` states aren't drawn yet"),
+        ("stateDiagram-v2\n  A --> C<<choice>>", "declare `<<choice>>` states with `state Id <<choice>>`"),
+        ("stateDiagram-v2\n  C <<fork>>", "declare `<<fork>>` states with `state Id <<fork>>`"),
+        ("stateDiagram-v2\n  state C <<choice>> now", "unsupported line `state C <<choice>> now`"),
+        ("stateDiagram-v2\n  state \"Pick\" as C <<choice>>", "unsupported line `state \"Pick\" as C <<choice>>`"),
+        ("stateDiagram-v2\n  state C <<choice>>\n  C : pick", "`<<choice>>` states have no text"),
+        ("stateDiagram-v2\n  C : pick\n  state C <<choice>>", "`<<choice>>` states have no text"),
+        ("stateDiagram-v2\n  state C <<join>>\n  state \"Both\" as C", "`<<join>>` states have no text"),
+        ("stateDiagram-v2\n  state C <<fork>>\n  state C <<join>>", "`C` is already a `<<fork>>` state"),
+        ("stateDiagram-v2\n  state F <<fork>> {", "a `<<fork>>` state can't hold states"),
+        ("stateDiagram-v2\n  state F <<fork>>\n  state F {\n  A\n  }", "a `<<fork>>` state can't hold states"),
+        ("stateDiagram-v2\n  state F {\n  A\n  }\n  state F <<fork>>", "a `<<fork>>` state can't hold states"),
+        ("stateDiagram-v2\n  state J <<join>>\n  note left of J : both", "notes on `<<join>>` states aren't drawn yet"),
         ("stateDiagram-v2\n  A --> B\n  --\n  C --> D", "concurrent regions aren't drawn yet"),
         ("stateDiagram-v2\n  direction XY\n  A --> B", "unknown direction `XY`"),
         ("stateDiagram-v2\n  classDef bad fill:#f00\n  A --> B", "`classDef` isn't supported"),

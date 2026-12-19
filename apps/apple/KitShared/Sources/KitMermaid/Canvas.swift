@@ -202,6 +202,13 @@ public struct Canvas: Equatable, Sendable {
         if index >= 0 && index < texts.count { texts[index] = value }
     }
 
+    /// Whether the line at x, y runs toward its neighbor dx, dy away, one of
+    /// the four next to it.
+    func reaches(_ x: Int, _ y: Int, _ dx: Int, _ dy: Int) -> Bool {
+        let bit = dy < 0 ? Direction.up : dx > 0 ? Direction.right : dy > 0 ? Direction.down : Direction.left
+        return inside(x, y) && cell(y * width + x) % maskBits / bit % 2 == 1
+    }
+
     /// Adds the bits of mask to the line at x, y. A text cell is left alone.
     mutating func connect(_ x: Int, _ y: Int, _ mask: Int, _ role: Role, dashed: Bool, rounded: Bool, heavy: Bool = false) {
         guard inside(x, y) else { return }

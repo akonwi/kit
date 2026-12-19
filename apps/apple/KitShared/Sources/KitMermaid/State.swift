@@ -10,10 +10,11 @@ import Foundation
 // The subset: states, `[*]` as the start and the end, transitions with
 // optional text (`<br/>` breaks it), `state "Text" as Id`, `Id : text`,
 // composite states (`state Id {` … `}`, nested, each with its own `[*]` and
-// `direction`), `direction`, notes left or right of a state, and `%%`
-// comments. A state is in the composite state whose block first names it.
-// Floating notes, notes over or on composite states, choice, fork and join
-// states, concurrent regions and styling are refused.
+// `direction`), `direction`, notes left or right of a state, `state Id
+// <<choice>>`, `<<fork>>` and `<<join>>`, and `%%` comments. A state is in
+// the composite state whose block first names it. Floating notes, notes over
+// or on composite states or on forks and joins, other stereotypes,
+// concurrent regions and styling are refused.
 
 /// A state diagram: its states and the transitions between them.
 public struct StateDiagram: Equatable, Sendable {
@@ -26,6 +27,22 @@ public struct StateDiagram: Equatable, Sendable {
         case start
         /// `[*]` where a transition enters it.
         case end
+        /// `state Id <<choice>>`, where transitions branch.
+        case choice
+        /// `state Id <<fork>>`, where a transition splits into several.
+        case fork
+        /// `state Id <<join>>`, where several transitions meet as one.
+        case join
+
+        /// The stereotype it's declared with, or "" for a state or `[*]`.
+        public var name: String {
+            switch self {
+            case .choice: "choice"
+            case .fork: "fork"
+            case .join: "join"
+            case .state, .start, .end: ""
+            }
+        }
     }
 
     public struct State: Equatable, Sendable {
@@ -34,7 +51,7 @@ public struct StateDiagram: Equatable, Sendable {
         /// The text drawn in it, a line for each `<br/>`; empty for the start
         /// and end. A composite state's is its title.
         public internal(set) var lines: [String]
-        public let kind: Kind
+        public internal(set) var kind: Kind
         /// The composite state it is in, which comes before it, if any. A
         /// `[*]` is the start or end of the composite state it's in, or of
         /// the diagram.
@@ -144,8 +161,12 @@ public struct StateDiagram: Equatable, Sendable {
             throw NotDrawn("composite state `\(parser.diagram.states[open].id)` isn't closed")
         }
         if parser.diagram.states.isEmpty { throw NotDrawn("the diagram has no states") }
-        if parser.diagram.notes.contains(where: { parser.diagram.states[$0.state].composite }) {
-            throw NotDrawn("notes on composite states aren't drawn yet")
+        for note in parser.diagram.notes {
+            let beside = parser.diagram.states[note.state]
+            if beside.composite { throw NotDrawn("notes on composite states aren't drawn yet") }
+            if beside.kind == .fork || beside.kind == .join {
+                throw NotDrawn("notes on `<<\(beside.kind.name)>>` states aren't drawn yet")
+            }
         }
         return parser.diagram
     }
@@ -181,6 +202,7 @@ public struct StateDiagram: Equatable, Sendable {
     /// The glyphs the start and the end are drawn with in cells.
     static let startGlyph = "●"
     static let endGlyph = "◉"
+    static let choiceGlyph = "◇"
 
     /// Draws the statements under a state diagram's header in cells, as the
     /// terminal does: each state a rounded box, the start and the end a
@@ -195,9 +217,16 @@ public struct StateDiagram: Equatable, Sendable {
             let shown = switch state.kind {
             case .start: startGlyph
             case .end: endGlyph
+            case .choice: choiceGlyph
+            case .fork, .join: ""
             case .state: Flowchart.clean(state.text)
             }
-            return Layers.Node(id: state.id, text: shown, shape: .round)
+            let shape: Layers.Shape = switch state.kind {
+            case .choice: .decision
+            case .fork, .join: .bar
+            default: .round
+            }
+            return Layers.Node(id: state.id, text: shown, shape: shape)
         }
         let edges = diagram.transitions.map { transition in
             Layers.Edge(from: transition.from, to: transition.to, stroke: .solid, head: .arrow,
@@ -308,6 +337,8 @@ public struct StateDiagram: Equatable, Sendable {
                 guard StateDiagram.validName(id) else { throw NotDrawn("`\(id)` isn't a state name") }
                 let lines = try StateDiagram.text(line.slice(start: colon + 1) ?? "")
                 let index = try state(id)
+                let kind = diagram.states[index].kind.name
+                if kind != "" { throw NotDrawn("`<<\(kind)>>` states have no text") }
                 if described[index] {
                     diagram.states[index].lines += lines
                 } else if !lines.isEmpty {
@@ -415,7 +446,10 @@ public struct StateDiagram: Equatable, Sendable {
             let opens = Go.hasSuffix(rest, "{")
             if opens { rest = Go.trimSpace(Go.trimSuffix(rest, "{")) }
             if Go.contains(rest, "{") || Go.contains(rest, "}") { throw NotDrawn("unsupported line `\(line)`") }
-            if Go.contains(rest, "<<") { throw stereotype(rest) }
+            if Go.contains(rest, "<<") {
+                if opens { throw NotDrawn("a `\(Self.stereotypeOf(rest))` state can't hold states") }
+                return try stereotyped(rest, line)
+            }
             guard Go.hasPrefix(rest, "\"") else {
                 guard StateDiagram.validName(rest) else { throw NotDrawn("`\(rest)` isn't a state name") }
                 let index = try state(rest)
@@ -431,6 +465,8 @@ public struct StateDiagram: Equatable, Sendable {
             let id = Go.trimSpace(Go.trimPrefix(after, "as "))
             guard StateDiagram.validName(id) else { throw NotDrawn("`\(id)` isn't a state name") }
             let index = try state(id)
+            let kind = diagram.states[index].kind.name
+            if kind != "" { throw NotDrawn("`<<\(kind)>>` states have no text") }
             if !lines.isEmpty {
                 diagram.states[index].lines = lines
                 described[index] = true
@@ -440,6 +476,8 @@ public struct StateDiagram: Equatable, Sendable {
 
         /// Opens a block of the state at index, making it composite.
         private mutating func open(_ index: Int) throws {
+            let kind = diagram.states[index].kind.name
+            if kind != "" { throw NotDrawn("a `<<\(kind)>>` state can't hold states") }
             if !diagram.states[index].composite {
                 if composites >= StateDiagram.maxComposites {
                     throw NotDrawn("more than \(StateDiagram.maxComposites) composite states")
@@ -450,12 +488,45 @@ public struct StateDiagram: Equatable, Sendable {
             blocks.append(index)
         }
 
-        private func stereotype(_ text: String) -> NotDrawn {
-            let open = Go.index(text, "<<")
-            let rest = text.slice(start: open) ?? ""
+        /// The stereotype text names: `<<…>>` from its first `<<`.
+        static func stereotypeOf(_ text: String) -> String {
+            let rest = text.slice(start: Go.index(text, "<<")) ?? ""
             let close = Go.index(rest, ">>")
-            let name = close >= 0 ? rest.slice(end: close + 2) ?? rest : rest
-            return NotDrawn("`\(name)` states aren't drawn yet")
+            return close >= 0 ? rest.slice(end: close + 2) ?? rest : rest
+        }
+
+        /// Why text with a stereotype isn't read: one that isn't drawn, or
+        /// one written anywhere but its state's declaration.
+        private func stereotype(_ text: String) -> NotDrawn {
+            let name = Self.stereotypeOf(text)
+            switch name {
+            case "<<choice>>", "<<fork>>", "<<join>>": return NotDrawn("declare `\(name)` states with `state Id \(name)`")
+            default: return NotDrawn("`\(name)` states aren't drawn yet")
+            }
+        }
+
+        /// `Id <<choice>>`, `Id <<fork>>` or `Id <<join>>` after `state`.
+        private mutating func stereotyped(_ declared: String, _ line: String) throws {
+            let open = Go.index(declared, "<<")
+            let id = Go.trimSpace(declared.slice(end: open) ?? "")
+            let written = Go.trimSpace(declared.slice(start: open) ?? "")
+            let name = Self.stereotypeOf(declared)
+            let kind: Kind
+            switch name {
+            case "<<choice>>": kind = .choice
+            case "<<fork>>": kind = .fork
+            case "<<join>>": kind = .join
+            default: throw NotDrawn("`\(name)` states aren't drawn yet")
+            }
+            guard written == name, StateDiagram.validName(id) else { throw NotDrawn("unsupported line `\(line)`") }
+            let index = try state(id)
+            let found = diagram.states[index]
+            if found.composite { throw NotDrawn("a `\(name)` state can't hold states") }
+            guard found.kind == .state || found.kind == kind else {
+                throw NotDrawn("`\(id)` is already a `<<\(found.kind.name)>>` state")
+            }
+            if described[index] { throw NotDrawn("`\(name)` states have no text") }
+            diagram.states[index].kind = kind
         }
 
         /// The index of the state named id, adding it to the innermost open

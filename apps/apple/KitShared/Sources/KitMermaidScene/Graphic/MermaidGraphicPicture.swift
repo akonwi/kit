@@ -95,6 +95,9 @@ public struct MermaidGraphicPicture: View {
                            transform: CGAffineTransform(translationX: rect.midX, y: rect.minY + depth)
                                .scaledBy(x: rect.width / 2, y: depth))
                 context.stroke(rim, with: .color(ink(.nodeStroke)), lineWidth: 1)
+            case .node(.bar, let rect):
+                context.fill(Path(roundedRect: rect, cornerRadius: min(rect.width, rect.height) / 2, style: .continuous),
+                             with: .color(ink(.text)))
             case .node(.dot, let rect):
                 context.fill(Path(ellipseIn: rect), with: .color(ink(.text)))
             case .node(.ring, let rect):

@@ -86,16 +86,19 @@ framed.
 The Apple clients draw the subset of `stateDiagram` and `stateDiagram-v2`
 ADR 0046 reads: states, `[*]` as the start and the end, transitions with
 optional text (`<br/>` breaks a line), `state "Text" as Id`, `Id : text`,
-composite states, `direction`, notes beside a state, and `%%` comments,
-within 60 states, at most 20 of them composite, 20 notes, 120
-transitions, 200 statements, and 200 characters of text each. Choice, fork
-and join states, concurrent regions, styling, and the notes ADR 0046
-refuses show the source with the reason. The parser is the Swift port of
+composite states, `direction`, notes beside a state, choice, fork and join
+states, and `%%` comments, within 60 states, at most 20 of them
+composite, 20 notes, 120 transitions, 200 statements, and 200 characters
+of text each. Concurrent regions, styling, and what else ADR 0046 refuses
+show the source with the reason. The parser is the Swift port of
 the terminal's (ADR 0046), so both accept the same syntax and refuse the
 rest for the same reasons.
 
 A state is a rounded rectangle, the start a filled dot and the end a ring
-around a dot. Each transition is a curve with its own arrowhead, so a merge
+around a dot. A choice is a small diamond with no text. A fork or a join
+is a filled bar across the flow, turned upright flowing sideways, and
+pointed at with a few points' grace around it, as the dot and the ring
+are. Each transition is a curve with its own arrowhead, so a merge
 shows one head per transition, and a transition from a state to itself loops
 beside it. Several loops on one state are drawn one after another along its
 side, in their order, each leaving and entering it at its own points, so
