@@ -115,8 +115,12 @@ struct ImageViewer<Leading: View>: View {
     var video: GalleryImage?
     var videoLoader: (any GalleryVideoLoading)?
     @ViewBuilder var leading: () -> Leading
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var zoom = ImageZoom()
     @State private var error: String?
+    /// Plays an animated image; nil for a still one.
+    @State private var player: AnimatedImagePlayer?
+    @State private var onScreen = true
 
     init(workspace: WorkspaceState, pane: WorkspacePane, image: LoadedImage?, title: String, note: String? = nil,
          gallery: ImageGallery? = nil, caption: String? = nil, failure: String? = nil, retry: (() -> Void)? = nil,
@@ -129,6 +133,8 @@ struct ImageViewer<Leading: View>: View {
     /// Zoom and step shortcuts apply only to the image in the focused tile.
     private var focused: Bool { workspace.selected == pane && workspace.isVisible(pane) }
     private var stepping: ImageGallery? { gallery.flatMap { $0.images.count > 1 ? $0 : nil } }
+    /// Whether an animated image may advance: its tab shows and its window can be seen.
+    private var playable: Bool { video == nil && onScreen && workspace.isVisible(pane) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -154,10 +160,28 @@ struct ImageViewer<Leading: View>: View {
             if focused {
                 if video == nil { ZoomShortcuts(zoom: zoom) }
                 if let stepping { StepShortcuts(gallery: stepping) }
+                if let player { PlaybackShortcut(player: player) }
             }
         }
+        .background { OnScreenReader { onScreen = $0 } }
         // Each image starts fitted.
         .onChange(of: gallery?.index) { zoom.fit() }
+        .onChange(of: image?.animation.map(ObjectIdentifier.init), initial: true) { makePlayer() }
+        .onChange(of: playable) { player?.isActive = playable }
+        .onChange(of: reduceMotion) { if reduceMotion { player?.pause() } }
+        .onDisappear { player?.isActive = false }
+    }
+
+    /// A player for an animated image, starting on the frame already
+    /// decoded; it plays at once unless Reduce Motion is on.
+    private func makePlayer() {
+        player?.isActive = false
+        guard let image, let animation = image.animation else { player = nil; return }
+        let side = max(image.cgImage.width, image.cgImage.height)
+        let player = AnimatedImagePlayer(image: animation, maxPixel: animation.frameSide(within: side),
+                                         playing: !reduceMotion, first: image.cgImage)
+        player.isActive = playable
+        self.player = player
     }
 
     @ViewBuilder private var stage: some View {
@@ -168,7 +192,7 @@ struct ImageViewer<Leading: View>: View {
                               takePlayRequest: { gallery?.takePlayRequest(video.id) ?? false })
                 .id(video.id)
         } else if let image {
-            ImageCanvas(image: image.cgImage, size: CGSize(width: image.cgImage.width, height: image.cgImage.height),
+            ImageCanvas(image: player?.frame ?? image.cgImage, size: CGSize(width: image.cgImage.width, height: image.cgImage.height),
                         zoom: zoom, checker: (theme.raised, theme.surface))
                 .accessibilityLabel("Image: " + title)
         } else if let failure {
@@ -197,6 +221,7 @@ struct ImageViewer<Leading: View>: View {
             Text(details).font(.kit(size: 11)).foregroundStyle(theme.muted).lineLimit(1)
             Spacer(minLength: 8)
             if video == nil, let image {
+                if let player { PlaybackButton(player: player) }
                 ZoomControls(zoom: zoom)
                 Button { copy(image) } label: { IconView(.copy, size: 12) }
                     .buttonStyle(.plain).foregroundStyle(theme.muted)
@@ -225,8 +250,7 @@ struct ImageViewer<Leading: View>: View {
     }
 
     private func copy(_ image: LoadedImage) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects([NSImage(cgImage: image.cgImage, size: .zero)])
+        ImagePasteboard.write(NSImage(cgImage: image.cgImage, size: .zero), file: image.data, animation: image.animation)
     }
 
     private func save(_ image: LoadedImage) {
@@ -298,6 +322,36 @@ struct GalleryVideoStage: View {
         let done = ByteCountFormatter.string(fromByteCount: written, countStyle: .file)
         guard let total, total > 0 else { return "Preparing video… \(done)" }
         return "Preparing video… \(done) of \(ByteCountFormatter.string(fromByteCount: total, countStyle: .file))"
+    }
+}
+
+/// Pause or Play for an animated image, in the image tab's header.
+private struct PlaybackButton: View {
+    @Environment(\.mica) private var theme
+    let player: AnimatedImagePlayer
+
+    var body: some View {
+        let label = player.isPlaying ? "Pause" : "Play"
+        Button { player.toggle() } label: {
+            Group {
+                if player.isPlaying { PauseGlyph().fill(theme.text) } else { PlayGlyph().fill(theme.text) }
+            }
+            .frame(width: 7, height: 8)
+            .frame(width: 22, height: 22).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(label + " (Space)")
+        .accessibilityLabel(label)
+    }
+}
+
+/// Space plays or pauses an animated image while its tile has focus.
+private struct PlaybackShortcut: View {
+    let player: AnimatedImagePlayer
+
+    var body: some View {
+        Button("") { player.toggle() }.keyboardShortcut(.space, modifiers: [])
+            .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
     }
 }
 
@@ -409,7 +463,10 @@ private struct GalleryStripThumbnail: View {
 /// A decoded image and the bytes it came from.
 struct LoadedImage: @unchecked Sendable {
     let data: Data
+    /// Its first frame, when it's animated.
     let cgImage: CGImage
+    /// Its frames and timing, when it's an animated GIF, APNG or WebP.
+    let animation: AnimatedImage?
     /// The image's own size in pixels, before any downsampling.
     let width: Int
     let height: Int
@@ -445,6 +502,7 @@ struct LoadedImage: @unchecked Sendable {
             kCGImageSourceShouldCacheImmediately: true,
         ] as CFDictionary) else { return nil }
         self.data = data; cgImage = image; self.width = width; self.height = height
+        animation = AnimatedImage(data: data)
     }
 }
 

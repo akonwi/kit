@@ -2,6 +2,7 @@ import AVFoundation
 import CoreGraphics
 import Foundation
 import KitClient
+import KitConversationUI
 import Observation
 
 /// One item in a gallery, whatever showed it: an image or a video
@@ -86,6 +87,17 @@ extension VideoPlaybackFile: GalleryPlayableVideo {}
     func cachedThumbnail(_ image: GalleryImage, maxPixel: Int) -> CGImage?
     /// The image's file.
     func data(_ image: GalleryImage) async throws -> Data
+}
+
+extension GalleryImageLoading {
+    /// The image's frames and timing, read from its file, or nil for a
+    /// still image. An image whose type can't animate isn't fetched for it.
+    func animation(_ image: GalleryImage) async throws -> AnimatedImage? {
+        guard !image.isVideo, AnimatedImage.mayAnimate(mediaType: image.mediaType, filename: image.filename) else { return nil }
+        let data = try await data(image)
+        try Task.checkCancellation()
+        return await AnimatedImage.read(data)
+    }
 }
 
 /// The items one gallery tab steps through, and which it shows.

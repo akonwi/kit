@@ -1,5 +1,6 @@
 import AVKit
 import KitClient
+import KitConversationUI
 import KitPresentation
 import KitTranscript
 import SwiftUI
@@ -52,7 +53,10 @@ struct FileScreen: View {
     /// A CSV or TSV file's table, and what its grid and this screen tell each other.
     @State private var table = DelimitedTableModel()
     @State private var tableLink = TableGridLink()
+    /// Plays an animated image; nil for a still one or text.
+    @State private var player: AnimatedImagePlayer?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(path: String, lines: FileLineRange? = nil, onServer: Bool = false, client: ServerClient, feed: SessionFeed,
          composer: SessionComposer, actions: SessionActions, interactions: SessionInteractions,
@@ -88,8 +92,15 @@ struct FileScreen: View {
                 if reader.text?.content.isEmpty == false {
                     ToolbarItem(placement: .topBarTrailing) { findButton }
                 }
+                if let player {
+                    ToolbarItem(placement: .topBarTrailing) { FilePlaybackButton(player: player) }
+                }
                 ToolbarItem(placement: .topBarTrailing) { viewMenu }
             }
+            .onChange(of: reader.animation.map(ObjectIdentifier.init), initial: true) { makePlayer() }
+            .onChange(of: scenePhase == .active) { _, active in player?.isActive = active }
+            .onChange(of: reduceMotion) { _, reduce in if reduce { player?.pause() } }
+            .onDisappear { player?.isActive = false }
             // Preview and Source get a row of their own, so the name keeps
             // the bar's width.
             .safeAreaBar(edge: .top, spacing: 0) {
@@ -394,6 +405,17 @@ struct FileScreen: View {
         .accessibilityIdentifier("file-menu")
     }
 
+    /// A player for an animated image, starting on the frame already
+    /// decoded; it plays at once unless Reduce Motion is on.
+    private func makePlayer() {
+        player?.isActive = false
+        guard let animation = reader.animation, let still = reader.image?.cgImage else { player = nil; return }
+        let player = AnimatedImagePlayer(image: animation, maxPixel: animation.frameSide(within: ViewerPage.animatedSide),
+                                         playing: !reduceMotion, first: still)
+        player.isActive = scenePhase == .active
+        self.player = player
+    }
+
     // MARK: Content
 
     @ViewBuilder
@@ -411,7 +433,7 @@ struct FileScreen: View {
                 if let error = reader.error {
                     FileNote(text: "Couldn’t refresh. \(error)", warning: true)
                 }
-                ZoomableImage(image: Image(uiImage: image))
+                ZoomableImage(image: player?.frame.map { Image(decorative: $0, scale: 1) } ?? Image(uiImage: image))
                     .accessibilityIdentifier("file-image")
                 if let notice = reader.notice { FileNote(text: notice) }
             }
@@ -731,5 +753,21 @@ struct OpenedFile: Hashable, Identifiable {
     private static func workspacePath(_ absolute: String, cwd: String?) -> String? {
         if cwd == "/" { return absolute == "/" ? nil : String(absolute.dropFirst()) }
         return ToolPresentation.workspacePath(absolute, cwd: cwd)
+    }
+}
+
+/// Pause or Play for an animated image, in the file's bar.
+private struct FilePlaybackButton: View {
+    let player: AnimatedImagePlayer
+
+    var body: some View {
+        Button {
+            player.toggle()
+        } label: {
+            Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                .foregroundStyle(Theme.text)
+        }
+        .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+        .accessibilityIdentifier("file-playback")
     }
 }
