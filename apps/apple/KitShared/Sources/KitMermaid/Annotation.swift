@@ -291,12 +291,19 @@ public enum DiagramAnnotationText {
 
     // MARK: State diagrams
 
+    /// Which concurrent region of its composite state a state is in, as
+    /// ", region 2 of 3", or "" when the state has no regions.
+    private static func regionOf(_ diagram: StateDiagram, _ state: StateDiagram.State) -> String {
+        guard let parent = state.parent, diagram.states[parent].regions > 1 else { return "" }
+        return ", region \(state.region + 1) of \(diagram.states[parent].regions)"
+    }
+
     /// A state as the model reads it: its id with its text, or `[*]` with
-    /// which end of the diagram, or of the composite state holding it, it
-    /// is.
+    /// which end of the diagram, or of the composite state or region
+    /// holding it, it is.
     private static func stateName(_ diagram: StateDiagram, _ index: Int) -> String {
         let state = diagram.states[index]
-        let of = state.parent.map { " of \(diagram.states[$0].id)" } ?? ""
+        let of = state.parent.map { " of \(diagram.states[$0].id)\(regionOf(diagram, state))" } ?? ""
         switch state.kind {
         case .start: return "[*] (start\(of))"
         case .end: return "[*] (end\(of))"
@@ -337,8 +344,9 @@ public enum DiagramAnnotationText {
             // A `[*]`'s name already says which state it's in.
             if let parent = diagram.states[index].parent, diagram.states[index].kind != .start,
                diagram.states[index].kind != .end {
-                lines.append("In state: \(stateName(diagram, parent))")
+                lines.append("In state: \(stateName(diagram, parent))\(regionOf(diagram, diagram.states[index]))")
             }
+            if diagram.states[index].regions > 1 { lines.append("Regions: \(diagram.states[index].regions)") }
             if diagram.states[index].composite {
                 let members = diagram.states.indices.filter { diagram.states[$0].parent == index }
                 lines.append("Holds: \(listed(members.map { stateName(diagram, $0) }))")

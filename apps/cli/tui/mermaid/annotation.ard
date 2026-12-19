@@ -235,12 +235,27 @@ private fn flowchart_lines(chart: flowchart::Flowchart, target: canvas::Target, 
   lines.*
 }
 
+// Which concurrent region of its composite state a state is in, as ",
+// region 2 of 3", or "" when the state has no regions.
+private fn region_of(diagram: state::Diagram, found: state::State) Str {
+  match diagram.states.at(found.parent) {
+    parent => {
+      match parent.regions > 1 {
+        true => ", region {found.region + 1} of {parent.regions}",
+        false => "",
+      }
+    },
+    _ => "",
+  }
+}
+
 // A state as the model reads it: its id with its text, or `[*]` with which
-// end of the diagram, or of the composite state holding it, it is.
+// end of the diagram, or of the composite state or region holding it, it
+// is.
 private fn state_name(diagram: state::Diagram, index: Int) Str {
   let found = diagram.states.at(index).expect("state")
   let of = match found.parent >= 0 {
-    true => " of {diagram.states.at(found.parent).expect("parent").id}",
+    true => " of {diagram.states.at(found.parent).expect("parent").id}{region_of(diagram, found)}",
     false => "",
   }
   match found.kind {
@@ -287,7 +302,10 @@ private fn state_lines(diagram: state::Diagram, target: canvas::Target, index: I
       let found = diagram.states.at(index).expect("state")
       // A `[*]`'s name already says which state it's in.
       if found.parent >= 0 and found.kind != state::Kind::start and found.kind != state::Kind::end {
-        lines.push("In state: {state_name(diagram, found.parent)}")
+        lines.push("In state: {state_name(diagram, found.parent)}{region_of(diagram, found)}")
+      }
+      if found.regions > 1 {
+        lines.push("Regions: {found.regions}")
       }
       if found.composite {
         let members = &mut List::new<Str>()

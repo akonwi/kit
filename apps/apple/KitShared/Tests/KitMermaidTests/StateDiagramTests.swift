@@ -122,7 +122,14 @@ struct StateDiagramTests {
         ("stateDiagram-v2\n  state F <<fork>>\n  state F {\n  A\n  }", "a `<<fork>>` state can't hold states"),
         ("stateDiagram-v2\n  state F {\n  A\n  }\n  state F <<fork>>", "a `<<fork>>` state can't hold states"),
         ("stateDiagram-v2\n  state J <<join>>\n  note left of J : both", "notes on `<<join>>` states aren't drawn yet"),
-        ("stateDiagram-v2\n  A --> B\n  --\n  C --> D", "concurrent regions aren't drawn yet"),
+        ("stateDiagram-v2\n  A --> B\n  --\n  C --> D", "concurrent regions belong in a composite state"),
+        ("stateDiagram-v2\n  state S {\n  --\n  A\n  }", "region 1 of `S` holds no states"),
+        ("stateDiagram-v2\n  state S {\n  A\n  --\n  --\n  B\n  }", "region 2 of `S` holds no states"),
+        ("stateDiagram-v2\n  state S {\n  A\n  --\n  }", "region 2 of `S` holds no states"),
+        ("stateDiagram-v2\n  state S {\n  A\n  -- x\n  B\n  }", "unsupported line `-- x`"),
+        ("stateDiagram-v2\n  state S {\n  A\n  --\n  B\n  }\n  A --> B", "`A --> B` joins two regions of `S`"),
+        ("stateDiagram-v2\n  state S {\n  state T {\n  A\n  }\n  --\n  B\n  }\n  A --> B",
+         "`A --> B` joins two regions of `S`"),
         ("stateDiagram-v2\n  direction XY\n  A --> B", "unknown direction `XY`"),
         ("stateDiagram-v2\n  classDef bad fill:#f00\n  A --> B", "`classDef` isn't supported"),
         ("stateDiagram-v2\n  A B --> C", "`A B` isn't a state name"),
@@ -182,6 +189,16 @@ struct StateDiagramTests {
         // it was first named.
         let early = try Self.read("stateDiagram-v2\n  Idle --> Busy\n  state Busy {\n    Idle --> Work\n  }")
         #expect(early.states.map { "\($0.id)^\($0.parent ?? -1)" } == ["Idle^-1", "Busy^-1", "Work^1"])
+    }
+
+    @Test func regionsHoldTheStatesAndEndsTheyFirstName() throws {
+        let diagram = try Self.read(
+            "stateDiagram-v2\n  state S {\n    [*] --> A\n    --\n    [*] --> B\n    B --> [*]\n  }\n  X --> A")
+        // Each region has its own start and end; a transition from outside
+        // may enter one.
+        #expect(diagram.states.map { "\($0.id)^\($0.parent ?? -1).\($0.region)/\($0.regions)" } == [
+            "S^-1.0/2", "[*]^0.0/1", "A^0.0/1", "[*]^0.1/1", "B^0.1/1", "[*]^0.1/1", "X^-1.0/1",
+        ])
     }
 
     @Test func readsTheIssuesCompositeStates() throws {

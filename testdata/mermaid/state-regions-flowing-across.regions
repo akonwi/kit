@@ -1,0 +1,37 @@
+0 15 6 15 box state 1 state Playing
+0 17 4 19 box state 2 state [*] (start of Playing, region 1 of 2)
+0 21 4 23 box state 7 state [*] (start of Playing, region 2 of 2)
+0 27 4 27 box state 3 state Video
+0 29 4 31 box state 4 state [*] (start of Video)
+0 5 12 7 box state 1 state Playing
+17 22 28 22 line transition 5 transition Audio --> Muted: mute
+18 25 25 25 box transition 6 transition Muted --> Audio: unmute
+20 30 24 30 line transition 3 transition Decoding --> Showing
+21 22 26 22 box transition 5 transition Audio --> Muted: mute
+24 30 24 30 line transition 3 transition Decoding --> Showing
+25 29 35 31 box state 6 state Showing
+28 22 28 22 line transition 5 transition Audio --> Muted: mute
+29 21 37 23 box state 9 state Muted
+3 9 8 9 box transition 7 transition Playing --> [*]: stop
+37 22 39 22 line transition 6 transition Muted --> Audio: unmute
+39 22 39 25 line transition 6 transition Muted --> Audio: unmute
+4 0 8 2 box state 0 state [*] (start)
+4 11 8 13 box state 10 state [*] (end)
+4 18 8 18 line transition 1 transition [*] --> Video
+4 22 6 22 line transition 4 transition [*] --> Audio
+4 30 8 30 line transition 2 transition [*] --> Decoding
+6 10 6 10 line transition 7 transition Playing --> [*]: stop
+6 2 6 4 line transition 0 transition [*] --> Playing
+6 22 6 25 line transition 6 transition Muted --> Audio: unmute
+6 22 8 22 line transition 4 transition [*] --> Audio
+6 22 8 22 line transition 6 transition Muted --> Audio: unmute
+6 25 39 25 line transition 6 transition Muted --> Audio: unmute
+6 4 6 4 line transition 0 transition [*] --> Playing
+6 7 6 10 line transition 7 transition Playing --> [*]: stop
+8 18 8 18 line transition 1 transition [*] --> Video
+8 22 8 22 line transition 4 transition [*] --> Audio
+8 22 8 22 line transition 6 transition Muted --> Audio: unmute
+8 30 8 30 line transition 2 transition [*] --> Decoding
+9 17 19 19 box state 3 state Video
+9 21 17 23 box state 8 state Audio
+9 29 20 31 box state 5 state Decoding

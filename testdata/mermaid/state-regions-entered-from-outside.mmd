@@ -1,0 +1,14 @@
+stateDiagram-v2
+    state Laundry {
+        Washing --> Rinsing
+        --
+        Drying --> Folding
+    }
+    state Split <<fork>>
+    state Merge <<join>>
+    [*] --> Split
+    Split --> Washing
+    Split --> Drying
+    Rinsing --> Merge
+    Folding --> Merge
+    Merge --> [*]

@@ -1,0 +1,56 @@
+0 14 5 14 box state 1 state Active
+0 5 11 7 box state 1 state Active
+1 25 18 25 box transition 2 transition NumLockOff --> NumLockOn: EvNumLockPressed
+1 41 19 41 box transition 5 transition CapsLockOff --> CapsLockOn: EvCapsLockPressed
+1 57 21 57 box transition 8 transition ScrollLockOff --> ScrollLockOn: EvScrollLockPressed
+10 18 10 19 line transition 1 transition [*] --> NumLockOff
+10 19 10 20 line transition 1 transition [*] --> NumLockOff
+10 19 10 20 line transition 3 transition NumLockOn --> NumLockOff: EvNumLockPressed
+10 19 21 19 line transition 3 transition NumLockOn --> NumLockOff: EvNumLockPressed
+10 20 10 20 line transition 1 transition [*] --> NumLockOff
+10 20 10 20 line transition 3 transition NumLockOn --> NumLockOff: EvNumLockPressed
+10 23 10 26 line transition 2 transition NumLockOff --> NumLockOn: EvNumLockPressed
+10 26 10 26 line transition 2 transition NumLockOff --> NumLockOn: EvNumLockPressed
+10 29 10 30 line transition 3 transition NumLockOn --> NumLockOff: EvNumLockPressed
+10 30 21 30 line transition 3 transition NumLockOn --> NumLockOff: EvNumLockPressed
+10 34 10 35 line transition 4 transition [*] --> CapsLockOff
+10 35 10 36 line transition 4 transition [*] --> CapsLockOff
+10 35 10 36 line transition 6 transition CapsLockOn --> CapsLockOff: EvCapsLockPressed
+10 35 22 35 line transition 6 transition CapsLockOn --> CapsLockOff: EvCapsLockPressed
+10 36 10 36 line transition 4 transition [*] --> CapsLockOff
+10 36 10 36 line transition 6 transition CapsLockOn --> CapsLockOff: EvCapsLockPressed
+10 39 10 42 line transition 5 transition CapsLockOff --> CapsLockOn: EvCapsLockPressed
+10 42 10 42 line transition 5 transition CapsLockOff --> CapsLockOn: EvCapsLockPressed
+10 45 10 46 line transition 6 transition CapsLockOn --> CapsLockOff: EvCapsLockPressed
+10 46 22 46 line transition 6 transition CapsLockOn --> CapsLockOff: EvCapsLockPressed
+11 50 11 51 line transition 7 transition [*] --> ScrollLockOff
+11 51 11 52 line transition 7 transition [*] --> ScrollLockOff
+11 51 11 52 line transition 9 transition ScrollLockOn --> ScrollLockOff: EvScrollLockPressed
+11 51 24 51 line transition 9 transition ScrollLockOn --> ScrollLockOff: EvScrollLockPressed
+11 52 11 52 line transition 7 transition [*] --> ScrollLockOff
+11 52 11 52 line transition 9 transition ScrollLockOn --> ScrollLockOff: EvScrollLockPressed
+11 55 11 58 line transition 8 transition ScrollLockOff --> ScrollLockOn: EvScrollLockPressed
+11 58 11 58 line transition 8 transition ScrollLockOff --> ScrollLockOn: EvScrollLockPressed
+11 61 11 62 line transition 9 transition ScrollLockOn --> ScrollLockOff: EvScrollLockPressed
+11 62 24 62 line transition 9 transition ScrollLockOn --> ScrollLockOff: EvScrollLockPressed
+21 19 21 30 line transition 3 transition NumLockOn --> NumLockOff: EvNumLockPressed
+22 24 39 24 box transition 3 transition NumLockOn --> NumLockOff: EvNumLockPressed
+22 35 22 46 line transition 6 transition CapsLockOn --> CapsLockOff: EvCapsLockPressed
+23 40 41 40 box transition 6 transition CapsLockOn --> CapsLockOff: EvCapsLockPressed
+24 51 24 62 line transition 9 transition ScrollLockOn --> ScrollLockOff: EvScrollLockPressed
+25 56 45 56 box transition 9 transition ScrollLockOn --> ScrollLockOff: EvScrollLockPressed
+3 21 16 23 box state 3 state NumLockOff
+3 37 17 39 box state 6 state CapsLockOff
+3 43 16 45 box state 7 state CapsLockOn
+3 53 19 55 box state 9 state ScrollLockOff
+3 59 18 61 box state 10 state ScrollLockOn
+4 0 8 2 box state 0 state [*] (start)
+4 10 8 12 box state 11 state [*] (end)
+4 27 16 29 box state 4 state NumLockOn
+6 2 6 4 line transition 0 transition [*] --> Active
+6 4 6 4 line transition 0 transition [*] --> Active
+6 7 6 9 line transition 10 transition Active --> [*]
+6 9 6 9 line transition 10 transition Active --> [*]
+8 16 12 18 box state 2 state [*] (start of Active, region 1 of 3)
+8 32 12 34 box state 5 state [*] (start of Active, region 2 of 3)
+9 48 13 50 box state 8 state [*] (start of Active, region 3 of 3)

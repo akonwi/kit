@@ -104,18 +104,38 @@ enum GraphicChecks {
         }
     }
 
-    /// Each group's frame, in the graph's order, from the outline its part
-    /// is pointed at along.
+    /// Each group's frame, in the graph's order: a titled group's from the
+    /// outline its part is pointed at along.
     static func frames(_ graph: LayeredGraphic.Graph, _ graphic: MermaidGraphic) -> [CGRect?] {
-        graph.groups.map { group in
-            for hit in graphic.hits where hit.part == group.part {
-                if case .line(let points) = hit.shape, points.count == 5 {
-                    return CGRect(x: points[0].x, y: points[0].y, width: points[2].x - points[0].x,
-                                  height: points[2].y - points[0].y)
-                }
-            }
+        let boxes = nodeBoxes(graph, graphic)
+        let regions = graphic.elements.compactMap { element -> CGRect? in
+            if case .region(let rect) = element { return rect }
             return nil
         }
+        var frames = graph.groups.map { group in group.region ? nil : pointedFrame(group, graphic) }
+        // A region isn't pointed at: its frame is the smallest dashed one
+        // around every node and frame it holds.
+        for index in graph.groups.indices.reversed() where graph.groups[index].region {
+            let nodes = graph.nodes.indices.filter { graph.nodes[$0].group == index }
+                .compactMap { boxes[graph.nodes[$0].part] }
+            let held = graph.groups.indices.filter { graph.groups[$0].parent == index }
+            let inner = held.compactMap { frames[$0] }
+            guard !nodes.isEmpty || !inner.isEmpty, inner.count == held.count else { continue }
+            frames[index] = regions.filter { rect in (nodes + inner).allSatisfy { rect.contains($0) } }
+                .min { $0.width * $0.height < $1.width * $1.height }
+        }
+        return frames
+    }
+
+    /// The frame drawn around a titled group, found where it's pointed at.
+    static func pointedFrame(_ group: LayeredGraphic.Group, _ graphic: MermaidGraphic) -> CGRect? {
+        for hit in graphic.hits where hit.part == group.part {
+            if case .line(let points) = hit.shape, points.count == 5 {
+                return CGRect(x: points[0].x, y: points[0].y, width: points[2].x - points[0].x,
+                              height: points[2].y - points[0].y)
+            }
+        }
+        return nil
     }
 
     /// What a node or group is in: every group holding it, innermost first.
@@ -280,14 +300,21 @@ enum GraphicChecks {
                 continue
             }
             let drawnFrame = graphic.elements.contains { element in
-                guard case .frame(let rect) = element else { return false }
+                let rect: CGRect
+                switch element {
+                case .frame(let found) where !group.region: rect = found
+                case .region(let found) where group.region: rect = found
+                default: return false
+                }
                 return abs(rect.minX - frame.minX) < 0.01 && abs(rect.minY - frame.minY) < 0.01
                     && abs(rect.maxX - frame.maxX) < 0.01 && abs(rect.maxY - frame.maxY) < 0.01
             }
             #expect(drawnFrame, "\(label): \(group.part) drawn", sourceLocation: sourceLocation)
-            #expect(graphic.part(at: CGPoint(x: frame.minX, y: frame.minY)) == group.part,
-                    "\(label): \(group.part) at its frame", sourceLocation: sourceLocation)
-            if let title = groupTitles.first(where: { $0.part == group.part }) {
+            if !group.region {
+                #expect(graphic.part(at: CGPoint(x: frame.minX, y: frame.minY)) == group.part,
+                        "\(label): \(group.part) at its frame", sourceLocation: sourceLocation)
+            }
+            if !group.region, let title = groupTitles.first(where: { $0.part == group.part }) {
                 #expect(frame.contains(title.rect), "\(label): \(group.part)'s title outside", sourceLocation: sourceLocation)
                 #expect(graphic.part(at: CGPoint(x: title.rect.midX, y: title.rect.midY)) == group.part,
                         "\(label): \(group.part) at its title", sourceLocation: sourceLocation)

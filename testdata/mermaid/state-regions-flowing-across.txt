@@ -1,0 +1,65 @@
+drawn 40 32
+    ╭───╮
+    │ ● │
+    ╰─┬─╯
+      │
+      ▼
+┌┈┈┈┈┈┈┈┈┈┈┈┐
+┊ ▸ Playing ┊
+└┈┈┈┈┈┬┈┈┈┈┈┘
+      │
+    stop
+      ▼
+    ╭───╮
+    │ ◉ │
+    ╰───╯
+
+Playing
+
+╭───╮    ┌┈┈┈┈┈┈┈┈┈┐
+│ ● ├───►┊ ▸ Video ┊
+╰───╯    └┈┈┈┈┈┈┈┈┈┘
+┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+╭───╮    ╭───────╮           ╭───────╮
+│ ● ├─┬─►│ Audio ├─── mute ─►│ Muted ├─┐
+╰───╯ │  ╰───────╯           ╰───────╯ │
+      │                                │
+      └─────────── unmute ─────────────┘
+
+Video
+
+╭───╮    ╭──────────╮    ╭─────────╮
+│ ● ├───►│ Decoding ├───►│ Showing │
+╰───╯    ╰──────────╯    ╰─────────╯
+    fffff
+    f l f
+    ffaff
+      a
+      a
+fffffffffffff
+f l lllllll f
+ffffffaffffff
+      a
+    llll
+      a
+    fffff
+    f l f
+    fffff
+
+TTTTTTT
+
+fffff    fffffffffff
+f l aaaaaf l lllll f
+fffff    fffffffffff
+ffffffffffffffffffffffffffffffffffffffff
+fffff    fffffffff           fffffffff
+f l aaaaaf lllll aaaa llll aaf lllll aaa
+fffff a  fffffffff           fffffffff a
+      a                                a
+      aaaaaaaaaaaa llllll aaaaaaaaaaaaaa
+
+TTTTT
+
+fffff    ffffffffffff    fffffffffff
+f l aaaaaf llllllll aaaaaf lllllll f
+fffff    ffffffffffff    fffffffffff

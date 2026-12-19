@@ -1,0 +1,15 @@
+stateDiagram-v2
+    [*] --> Playing
+    state Playing {
+        direction LR
+        [*] --> Video
+        state Video {
+            [*] --> Decoding
+            Decoding --> Showing
+        }
+        --
+        [*] --> Audio
+        Audio --> Muted : mute
+        Muted --> Audio : unmute
+    }
+    Playing --> [*] : stop

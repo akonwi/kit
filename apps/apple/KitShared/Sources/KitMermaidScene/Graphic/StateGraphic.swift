@@ -24,27 +24,48 @@ enum StateGraphic {
     /// its frame.
     static func graph(_ diagram: StateDiagram) -> LayeredGraphic.Graph {
         let states = diagram.states
-        // Composite states outermost first, so each group comes after the
-        // one it's in.
-        func depth(_ index: Int) -> Int {
+        /// What a group stands for: a composite state, or one of its
+        /// concurrent regions when it has more than one.
+        struct Holder: Hashable {
+            var state: Int
+            var region: Int?
+        }
+        /// The group directly holding a state: its composite state's, or
+        /// its region's.
+        func holder(_ index: Int) -> Holder? {
+            guard let parent = states[index].parent else { return nil }
+            return Holder(state: parent, region: states[parent].regions > 1 ? states[index].region : nil)
+        }
+        func outer(_ found: Holder) -> Holder? {
+            found.region == nil ? holder(found.state) : Holder(state: found.state, region: nil)
+        }
+        func depth(_ holder: Holder) -> Int {
             var depth = 0
-            var at = states[index].parent
-            while let parent = at {
+            var at = outer(holder)
+            while let found = at {
                 depth += 1
-                at = states[parent].parent
+                at = outer(found)
             }
             return depth
         }
-        let composites = states.indices.filter { states[$0].composite }
-            .sorted { (depth($0), $0) < (depth($1), $1) }
-        var group: [Int: Int] = [:]
-        for (at, index) in composites.enumerated() { group[index] = at }
+        // Groups outermost first, so each comes after the one it's in: each
+        // composite state, then its regions.
+        var holders: [Holder] = []
+        for index in states.indices where states[index].composite {
+            holders.append(Holder(state: index, region: nil))
+            if states[index].regions > 1 {
+                holders += (0..<states[index].regions).map { Holder(state: index, region: $0) }
+            }
+        }
+        holders.sort { (depth($0), $0.state, $0.region ?? -1) < (depth($1), $1.state, $1.region ?? -1) }
+        var group: [Holder: Int] = [:]
+        for (at, found) in holders.enumerated() { group[found] = at }
         let drawn = states.indices.filter { !states[$0].composite }
         // Where each state is in the graph: a node, or a group past the
         // nodes.
         var vertex = [Int](repeating: 0, count: states.count)
         for (at, index) in drawn.enumerated() { vertex[index] = at }
-        for (index, at) in group { vertex[index] = drawn.count + at }
+        for (found, at) in group where found.region == nil { vertex[found.state] = drawn.count + at }
 
         let nodes = drawn.map { index in
             let state = states[index]
@@ -56,12 +77,16 @@ enum StateGraphic {
             case .state: .box(radius: cornerRadius)
             }
             return LayeredGraphic.Node(shape: shape, lines: state.kind == .state ? state.lines : [], part: Part(.state, index),
-                                       group: state.parent.flatMap { group[$0] })
+                                       group: holder(index).flatMap { group[$0] })
         }
-        let groups = composites.map { index in
-            let state = states[index]
-            return LayeredGraphic.Group(lines: state.lines, part: Part(.state, index),
-                                        parent: state.parent.flatMap { group[$0] },
+        let groups = holders.map { found in
+            let state = states[found.state]
+            if found.region != nil {
+                return LayeredGraphic.Group(lines: [], part: Part(.state, found.state),
+                                            parent: group[Holder(state: found.state, region: nil)], region: true)
+            }
+            return LayeredGraphic.Group(lines: state.lines, part: Part(.state, found.state),
+                                        parent: outer(found).flatMap { group[$0] },
                                         direction: state.direction.map { LayeredGraphic.Direction($0) })
         }
         let edges = diagram.transitions.enumerated().map { index, transition in
@@ -78,7 +103,8 @@ enum StateGraphic {
         var summary = "State diagram"
         if !diagram.title.isEmpty { summary += ", \(diagram.title)" }
         summary += ", \(named) \(named == 1 ? "state" : "states")"
-        if !groups.isEmpty { summary += ", \(groups.count) of them composite" }
+        let composites = holders.filter { $0.region == nil }.count
+        if composites > 0 { summary += ", \(composites) of them composite" }
         summary += ", \(diagram.transitions.count) \(diagram.transitions.count == 1 ? "transition" : "transitions")"
         if !notes.isEmpty { summary += ", \(notes.count) \(notes.count == 1 ? "note" : "notes")" }
         return LayeredGraphic.Graph(nodes: nodes, edges: edges, groups: groups, notes: notes, title: diagram.title,

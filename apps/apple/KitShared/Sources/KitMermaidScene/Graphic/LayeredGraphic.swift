@@ -53,6 +53,10 @@ enum LayeredGraphic {
         var parent: Int?
         /// The way its edges flow, or nil to flow as its parent does.
         var direction: Direction?
+        /// Whether it is one of a state's concurrent regions: framed dashed,
+        /// with no title, and not pointed at itself; its part is its
+        /// parent's.
+        var region = false
     }
 
     /// A note beside a node, across the flow from it: before it (left, or
@@ -359,6 +363,10 @@ enum LayeredGraphic {
         /// pointed at by its title and along its outline, so what it holds
         /// can still be pointed at.
         func addFrame(_ drawing: inout Drawing, _ group: Int, _ frame: CGRect) {
+            if groups[group].region {
+                drawing.frames.append(.region(frame))
+                return
+            }
             drawing.frames.append(.frame(frame))
             if !groupTitles[group].isEmpty {
                 let title = CGRect(origin: CGPoint(x: frame.minX + framePadding, y: frame.minY + framePadding),

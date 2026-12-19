@@ -1,0 +1,127 @@
+drawn 46 63
+    ╭───╮
+    │ ● │
+    ╰─┬─╯
+      │
+      ▼
+┌┈┈┈┈┈┈┈┈┈┈┐
+┊ ▸ Active ┊
+└┈┈┈┈┈┬┈┈┈┈┘
+      │
+      ▼
+    ╭───╮
+    │ ◉ │
+    ╰───╯
+
+Active
+
+        ╭───╮
+        │ ● │
+        ╰─┬─╯
+          ├──────────┐
+          ▼          │
+   ╭────────────╮    │
+   │ NumLockOff │    │
+   ╰──────┬─────╯    │
+          │          │ EvNumLockPressed
+  EvNumLockPressed   │
+          ▼          │
+    ╭───────────╮    │
+    │ NumLockOn │    │
+    ╰─────┬─────╯    │
+          └──────────┘
+┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+        ╭───╮
+        │ ● │
+        ╰─┬─╯
+          ├───────────┐
+          ▼           │
+   ╭─────────────╮    │
+   │ CapsLockOff │    │
+   ╰──────┬──────╯    │
+          │           │ EvCapsLockPressed
+  EvCapsLockPressed   │
+          ▼           │
+   ╭────────────╮     │
+   │ CapsLockOn │     │
+   ╰──────┬─────╯     │
+          └───────────┘
+┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈
+         ╭───╮
+         │ ● │
+         ╰─┬─╯
+           ├────────────┐
+           ▼            │
+   ╭───────────────╮    │
+   │ ScrollLockOff │    │
+   ╰───────┬───────╯    │
+           │            │ EvScrollLockPressed
+  EvScrollLockPressed   │
+           ▼            │
+   ╭──────────────╮     │
+   │ ScrollLockOn │     │
+   ╰───────┬──────╯     │
+           └────────────┘
+    fffff
+    f l f
+    ffaff
+      a
+      a
+ffffffffffff
+f l llllll f
+ffffffafffff
+      a
+      a
+    fffff
+    f l f
+    fffff
+
+TTTTTT
+
+        fffff
+        f l f
+        ffaff
+          aaaaaaaaaaaa
+          a          a
+   ffffffffffffff    a
+   f llllllllll f    a
+   fffffffaffffff    a
+          a          a llllllllllllllll
+  llllllllllllllll   a
+          a          a
+    fffffffffffff    a
+    f lllllllll f    a
+    ffffffaffffff    a
+          aaaaaaaaaaaa
+ffffffffffffffffffffffffffffffffffffffffffffff
+        fffff
+        f l f
+        ffaff
+          aaaaaaaaaaaaa
+          a           a
+   fffffffffffffff    a
+   f lllllllllll f    a
+   fffffffafffffff    a
+          a           a lllllllllllllllll
+  lllllllllllllllll   a
+          a           a
+   ffffffffffffff     a
+   f llllllllll f     a
+   fffffffaffffff     a
+          aaaaaaaaaaaaa
+ffffffffffffffffffffffffffffffffffffffffffffff
+         fffff
+         f l f
+         ffaff
+           aaaaaaaaaaaaaa
+           a            a
+   fffffffffffffffff    a
+   f lllllllllllll f    a
+   ffffffffaffffffff    a
+           a            a lllllllllllllllllll
+  lllllllllllllllllll   a
+           a            a
+   ffffffffffffffff     a
+   f llllllllllll f     a
+   ffffffffafffffff     a
+           aaaaaaaaaaaaaa

@@ -158,6 +158,21 @@ fn stack(parts: [Canvas]) &mut Canvas {
   drawing
 }
 
+// parts drawn one under another, a dashed rule across the drawing between
+// each two.
+fn divide(parts: [Canvas]) &mut Canvas {
+  let drawing = stack(parts)
+  mut top = 0
+  for part, at in parts {
+    top =+ part.height
+    if at < parts.size() - 1 {
+      drawing.horizontal(top, 0, drawing.width - 1, Role::frame, true)
+    }
+    top =+ 1
+  }
+  drawing
+}
+
 private fn role_code(role: Role) Int {
   match role {
     Role::frame => 0,
