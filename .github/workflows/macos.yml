@@ -19,25 +19,22 @@ jobs:
           test ! -e apps/macos/dist/Kit.app/Contents/Resources/Kit.icns
       - name: Test
         id: test
-        working-directory: apps/macos
-        run: >-
-          xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath .build/xcode -skipPackagePluginValidation
-          -resultBundlePath "$RUNNER_TEMP/KitTests.xcresult" test
-      # The result bundle keeps each failure, its output, and every test's
+        run: apps/macos/script/test.sh "$RUNNER_TEMP/test-results"
+      # The result bundles keep each failure, its output, and every test's
       # duration, for a failure that only CI's runner shows.
       - name: Upload test results
         if: failure() && steps.test.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
           name: macos-test-results
-          path: ${{ runner.temp }}/KitTests.xcresult
+          path: ${{ runner.temp }}/test-results
           retention-days: 7
           if-no-files-found: ignore
       - name: Validate app packaging scripts
         run: |
           for script in build_and_run build_ghosttykit check_included_kit check_release_order check_server_archive \
             check_server_gatekeeper check_terminal_bundle include_kit make_server_bundle make_server_feed package_app \
-            package_server sign_server test_server_feed test_server_packaging; do
+            package_server sign_server test test_server_feed test_server_packaging; do
             bash -n "apps/macos/script/$script.sh"
           done
           # The server feed tools and website/server.json (ADR 0079), without keys.
