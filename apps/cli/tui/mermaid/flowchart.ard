@@ -317,6 +317,7 @@ impl Parser {
         let added = self.nodes.size()
         self.nodes.push(
           layers::Node{
+            sections: [],
             id: id,
             text: clean(id),
             shape: layers::Shape::box,
@@ -340,6 +341,7 @@ impl Parser {
         let _ = self.nodes.set(
           index,
           layers::Node{
+            sections: [],
             id: id,
             text: clean(given),
             shape: shape,
@@ -624,6 +626,9 @@ impl Parser {
                             to: to,
                             stroke: link.link.stroke,
                             head: link.link.head,
+                            tail: layers::Head::none,
+                            from_count: "",
+                            to_count: "",
                             label: link.link.label,
                           }
                           // A repeated edge is drawn once.
@@ -1056,6 +1061,7 @@ private fn child_of(chart: Flowchart, group: Int, outer: Int) Int {
 private fn group_box(chart: Flowchart, group: Int) layers::Node {
   let found = chart.groups.at(group).expect("group")
   layers::Node{
+    sections: [],
     id: found.id,
     text: clean("▸ {found.title}"),
     shape: layers::Shape::elsewhere,
@@ -1158,11 +1164,13 @@ private fn retarget(drawing: canvas::Canvas, found: Section, group: Int) canvas:
 private fn group_end(chart: Flowchart, group: Int, outer: Int) End {
   let found = chart.groups.at(group).expect("group")
   let whole = layers::Node{
+    sections: [],
     id: found.id,
     text: clean("all of {found.title}"),
     shape: layers::Shape::elsewhere,
   }
   let outside = layers::Node{
+    sections: [],
     id: found.id,
     text: place_name(chart, found.parent, found.title),
     shape: layers::Shape::elsewhere,
@@ -1214,6 +1222,7 @@ private fn node_end(chart: Flowchart, node: Int, outer: Int) End {
     false => found.text,
   }
   let outside = layers::Node{
+    sections: [],
     id: found.id,
     text: place_name(chart, group, named),
     shape: layers::Shape::elsewhere,
@@ -1293,6 +1302,9 @@ private fn section(chart: Flowchart, outer: Int, all_of: Bool) Section {
         to: add(to),
         stroke: edge.stroke,
         head: edge.head,
+        tail: edge.tail,
+        from_count: edge.from_count,
+        to_count: edge.to_count,
         label: edge.label,
       }
       if not has_edge(edges.*, mapped) {

@@ -802,6 +802,7 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
     }
     nodes.push(
       layers::Node{
+        sections: [],
         id: state.id,
         text: shown,
         shape: match state.kind {
@@ -840,6 +841,9 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
         to: transition.to,
         stroke: layers::Stroke::solid,
         head: layers::Head::arrow,
+        tail: layers::Head::none,
+        from_count: "",
+        to_count: "",
         label: flowchart::clean(joined(transition.lines)),
       },
     )

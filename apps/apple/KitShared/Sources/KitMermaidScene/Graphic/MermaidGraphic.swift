@@ -84,9 +84,11 @@ public struct MermaidGraphic: Equatable, Sendable {
     /// How an edge's line is drawn.
     public enum Stroke: Equatable, Sendable { case solid, dotted, thick }
 
-    /// What an edge ends in at its target: a filled arrowhead, an open
-    /// one, a cross, a circle, or nothing.
-    public enum Ending: Equatable, Sendable { case arrow, open, cross, circle, none }
+    /// A marker at either end of an edge.
+    public enum Ending: Equatable, Sendable {
+        case arrow, open, cross, circle, none
+        case triangle, filledDiamond, hollowDiamond
+    }
 
     /// An edge: a run of curves from start, in its stroke, with its ending
     /// at the last curve's end and its beginning, as a message both ways
@@ -252,6 +254,8 @@ public struct MermaidGraphic: Equatable, Sendable {
         /// A dashed line dividing a sequence block, from one point straight
         /// to another.
         case divider(CGPoint, CGPoint)
+        /// A solid line between two compartments of a class box.
+        case rule(CGPoint, CGPoint)
         /// The badge a sequence message's number sits on.
         case badge(CGRect)
         /// A sequence participant's activation, a narrow bar on its
@@ -288,6 +292,10 @@ public struct MermaidGraphic: Equatable, Sendable {
     /// The length and width of an arrowhead.
     public static let headLength: CGFloat = 8
     public static let headWidth: CGFloat = 7
+    /// The length and width of the UML relationship markers.
+    static let triangleLength: CGFloat = 11
+    static let diamondLength: CGFloat = 14
+    static let relationMarkerWidth: CGFloat = 10
     /// The radius of a cross or a circle ending an edge.
     public static let endingRadius: CGFloat = 4
 
@@ -473,7 +481,7 @@ extension MermaidGraphic.Element {
                 .insetBy(dx: -1, dy: -1)
         case .plate(let rect), .node(_, let rect), .frame(let rect), .note(let rect), .region(let rect),
              .band(let rect, _, _), .tag(let rect), .badge(let rect), .activation(let rect): return rect
-        case .lifeline(let from, let to), .divider(let from, let to):
+        case .lifeline(let from, let to), .divider(let from, let to), .rule(let from, let to):
             return CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y))
         case .text: return .null
         }
@@ -497,6 +505,7 @@ extension MermaidGraphic.Element {
         case .band(let rect, let hue, let depth): .band(rect.offsetBy(dx: offset.dx, dy: offset.dy), hue, depth: depth)
         case .tag(let rect): .tag(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .divider(let from, let to): .divider(from.moved(by: offset), to.moved(by: offset))
+        case .rule(let from, let to): .rule(from.moved(by: offset), to.moved(by: offset))
         case .badge(let rect): .badge(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .activation(let rect): .activation(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         }

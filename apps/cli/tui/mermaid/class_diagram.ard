@@ -1,0 +1,300 @@
+use ard/testing
+
+use kit/tui/mermaid/flowchart
+use kit/tui/mermaid/layers
+use go:regexp
+use go:strings
+
+// Keep the source grammar and limits in sync with ClassDiagram.swift.
+struct Class {
+  id: Str,
+  label: Str,
+  attributes: [Str],
+  methods: [Str],
+}
+
+struct Relation {
+  from: Int,
+  to: Int,
+  connector: Str,
+  from_count: Str,
+  to_count: Str,
+  label: Str,
+}
+
+struct Diagram {
+  title: Str,
+  flow: layers::Flow,
+  classes: [Class],
+  relations: [Relation],
+}
+
+private struct Parser {
+  classes: [Class],
+  relations: [Relation],
+  ids: [Str: Int],
+}
+
+private fn require(ok: Bool, reason: Str) Void!Str {
+  match ok {
+    true => Result::ok(()),
+    false => Result::err(reason),
+  }
+}
+
+impl Parser {
+  fn mut index(id: Str) Int!Str {
+    match self.ids.get(id) {
+      existing => Result::ok(existing),
+      _ => {
+        let at = self.classes.size()
+        try require(at < 60, "more than 60 classes")
+        self.classes.push(
+          Class{
+            id: id,
+            label: id,
+            attributes: [],
+            methods: [],
+          },
+        )
+        self.ids.set(id, at)
+        Result::ok(at)
+      },
+    }
+  }
+
+  fn mut add_member(at: Int, member: Str) Void!Str {
+    let shown = strings::TrimSpace(member)
+    mut item = self.classes.at(at).expect("class")
+    try require(shown != "", "a member of `{item.id}` is empty")
+    try require(not strings::ContainsAny(shown, "{{}};"), "unsupported class member `{shown}`")
+    let next = &mut item
+    if strings::Contains(shown, "(") {
+      next.methods.push(shown)
+    } else {
+      next.attributes.push(shown)
+    }
+    self.classes.set(at, next.*)
+    Result::ok(())
+  }
+}
+
+fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
+  try require(header == "classDiagram", "unexpected text after `classDiagram`")
+  let id = "([A-Za-z0-9_]+)"
+  let declaration = regexp::MustCompile(
+    "^class[ \t]+{id}(?:[ \t]*\\[\"([^\"]+)\"\\])?[ \t]*(\\{{)?$",
+  )
+  let member = regexp::MustCompile("^{id}[ \t]*:(.*)$")
+  let relation = regexp::MustCompile(
+    "^{id}[ \t]*(?:\"([^\"]+)\"[ \t]*)?((?:<\\||<|\\*|o)?(?:--|\\.\\.)(?:\\|>|>|\\*|o)?)([ \t]*)(?:\"([^\"]+)\"[ \t]*)?{id}[ \t]*(?::(.*))?$",
+  )
+  let parser = &mut Parser{
+    classes: [],
+    relations: [],
+    ids: [:],
+  }
+  mut flow = layers::Flow::down
+  mut opened = -1
+  mut statements = 0
+  for raw in lines {
+    let line = strings::TrimSpace(raw)
+    if line != "" and not strings::HasPrefix(line, "%%") {
+      statements =+ 1
+      try require(statements <= 200, "more than 200 statements")
+      if opened >= 0 {
+        if line == "}}" {
+          opened = -1
+        } else {
+          try parser.add_member(opened, line)
+        }
+      } else if line == "}}" {
+        try require(false, "`}}` without an open class")
+      } else if strings::HasPrefix(line, "direction ") or strings::HasPrefix(line, "direction\t") {
+        let direction = strings::TrimSpace(strings::TrimPrefix(line, "direction"))
+        let next_flow = match direction {
+          "TB" => Result::ok(layers::Flow::down),
+          "TD" => Result::ok(layers::Flow::down),
+          "BT" => Result::ok(layers::Flow::up),
+          "LR" => Result::ok(layers::Flow::right),
+          "RL" => Result::ok(layers::Flow::left),
+          _ => Result::err("unknown direction `{direction}`"),
+        }
+        flow = try next_flow
+      } else {
+        let declared = declaration.FindStringSubmatch(line)
+        let linked = relation.FindStringSubmatch(line)
+        let added = member.FindStringSubmatch(line)
+        if declared.size() > 0 {
+          let at = try parser.index(declared.at(1).or(""))
+          let label = strings::TrimSpace(declared.at(2).or(""))
+          if label != "" {
+            mut item = parser.classes.at(at).expect("class")
+            item.label = label
+            parser.classes.set(at, item)
+          }
+          if declared.at(3).or("") != "" {
+            opened = at
+          }
+        } else if linked.size() > 0 {
+          try require(parser.relations.size() < 120, "more than 120 relationships")
+          let from = try parser.index(linked.at(1).or(""))
+          mut connector = linked.at(3).or("")
+          mut target_id = linked.at(6).or("")
+          // In `A--order` the o is part of the class name. An aggregation
+          // marker before a name needs whitespace or a quoted count after it.
+          if strings::HasSuffix(connector, "o") and linked.at(4).or("") == "" and linked.at(5).or("") == "" {
+            connector = strings::TrimSuffix(connector, "o")
+            target_id = "o" + target_id
+          }
+          let to = try parser.index(target_id)
+          parser.relations.push(
+            Relation{
+              from: from,
+              to: to,
+              connector: connector,
+              from_count: strings::TrimSpace(linked.at(2).or("")),
+              to_count: strings::TrimSpace(linked.at(5).or("")),
+              label: strings::TrimSpace(linked.at(7).or("")),
+            },
+          )
+        } else if added.size() > 0 {
+          let at = try parser.index(added.at(1).or(""))
+          try parser.add_member(at, added.at(2).or(""))
+        } else {
+          try require(false, "unsupported line `{line}`")
+        }
+      }
+    }
+  }
+  if opened >= 0 {
+    let item = parser.classes.at(opened).expect("class")
+    try require(false, "class `{item.id}` isn't closed")
+  }
+  try require(parser.classes.size() > 0, "the diagram has no classes")
+  Result::ok(
+    Diagram{
+      title: title,
+      flow: flow,
+      classes: parser.classes,
+      relations: parser.relations,
+    },
+  )
+}
+
+test fn class_members_are_grouped_and_relations_preserve_source_endpoint_counts() Void!Str {
+  let parsed = try parse(
+    "classDiagram",
+    [
+      "direction LR",
+      "Order \"1\" *-- \"0..*\" Line: contains",
+      "class Order[\"Purchase order\"] {{",
+      "  +total() Money",
+      "  -number: String",
+      "}}",
+      "Line: +price Money",
+      "Line..>Money",
+    ],
+    "Sales",
+  )
+  let order = parsed.classes.at(0).expect("Order")
+  let contains = parsed.relations.at(0).expect("contains")
+  try testing::assert(parsed.flow == layers::Flow::right, "direction")
+  try testing::assert(order.label == "Purchase order", "class label")
+  try testing::assert(strings::Join(order.attributes, "|") == "-number: String", "attributes")
+  try testing::assert(strings::Join(order.methods, "|") == "+total() Money", "methods")
+  try testing::assert(contains.connector == "*--", "connector")
+  try testing::assert(contains.from_count == "1" and contains.to_count == "0..*", "endpoint counts")
+  try testing::assert(contains.label == "contains", "relationship label")
+  testing::assert(parsed.classes.size() == 3, "implicit classes")
+}
+
+test fn compact_class_names_do_not_become_aggregation_markers() Void!Str {
+  let diagram = try parse("classDiagram", ["A--order", "A --o Order"], "")
+  try testing::assert(diagram.classes.at(1).expect("target").id == "order", "compact target name")
+  try testing::assert(diagram.relations.at(0).expect("first").connector == "--", "plain relationship")
+  testing::assert(diagram.relations.at(1).expect("second").connector == "--o", "aggregation")
+}
+
+// Maps the two ends separately so the layout does not need to reverse
+// an inheritance or composition link just to draw its marker.
+private fn marker(connector: Str, start: Bool) layers::Head {
+  match {
+    start and strings::HasPrefix(connector, "<|") => layers::Head::triangle,
+    (not start) and strings::HasSuffix(connector, "|>") => layers::Head::triangle,
+    start and strings::HasPrefix(connector, "<") => layers::Head::open,
+    (not start) and strings::HasSuffix(connector, ">") => layers::Head::open,
+    start and strings::HasPrefix(connector, "*") => layers::Head::filled_diamond,
+    (not start) and strings::HasSuffix(connector, "*") => layers::Head::filled_diamond,
+    start and strings::HasPrefix(connector, "o") => layers::Head::hollow_diamond,
+    (not start) and strings::HasSuffix(connector, "o") => layers::Head::hollow_diamond,
+    _ => layers::Head::none,
+  }
+}
+
+fn graph(diagram: Diagram) layers::Graph {
+  let nodes = &mut List::new<layers::Node>()
+  for item in diagram.classes {
+    let sections = &mut List::new<[Str]>()
+    for members in [item.attributes, item.methods] {
+      if members.size() > 0 {
+        let lines = &mut List::new<Str>()
+        for member in members {
+          lines.push(flowchart::clean(member))
+        }
+        sections.push(lines.*)
+      }
+    }
+    nodes.push(
+      layers::Node{
+        id: item.id,
+        text: flowchart::clean(item.label),
+        shape: layers::Shape::box,
+        sections: sections.*,
+      },
+    )
+  }
+  let edges = &mut List::new<layers::Edge>()
+  for relation in diagram.relations {
+    edges.push(
+      layers::Edge{
+        from: relation.from,
+        to: relation.to,
+        stroke: match strings::Contains(relation.connector, "..") {
+          true => layers::Stroke::dotted,
+          false => layers::Stroke::solid,
+        },
+        head: marker(relation.connector, false),
+        tail: marker(relation.connector, true),
+        from_count: flowchart::clean(relation.from_count),
+        to_count: flowchart::clean(relation.to_count),
+        label: flowchart::clean(relation.label),
+      },
+    )
+  }
+  layers::Graph{
+    nodes: nodes.*,
+    edges: edges.*,
+    notes: [],
+  }
+}
+
+test fn class_markers_draw_at_both_ends() Void!Str {
+  let diagram = try parse("classDiagram", ["Parent <|.. Child", "Child *--o Part"], "")
+  let canvas = try layers::draw(graph(diagram), diagram.title, diagram.flow)
+  let shown = strings::Join(canvas.lines(), "\n")
+  try testing::assert(strings::Contains(shown, "△"), shown)
+  try testing::assert(strings::Contains(shown, "◆"), shown)
+  testing::assert(strings::Contains(shown, "◇"), shown)
+}
+
+test fn counts_draw_beside_markers_in_each_direction() Void!Str {
+  for direction in ["TB", "BT", "LR", "RL"] {
+    let parsed = try parse("classDiagram", ["direction {direction}", "Order \"1\" *-- \"0..*\" Line: contains"], "")
+    let drawing = try layers::draw(graph(parsed), parsed.title, parsed.flow)
+    let shown = strings::Join(drawing.lines(), "\n")
+    try testing::assert(strings::Contains(shown, "1") and strings::Contains(shown, "0..*"), shown)
+    try testing::assert(strings::Contains(shown, "contains") and strings::Contains(shown, "◆"), shown)
+  }
+  Result::ok(())
+}

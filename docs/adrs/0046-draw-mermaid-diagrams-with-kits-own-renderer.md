@@ -283,6 +283,15 @@ is, and layout keeps room for it so nothing else is drawn there. A note on
 a state inside a composite state is drawn in that composite state's
 section.
 
+### Class diagrams
+
+`classDiagram` uses the layered graph layout with a heading and separate
+attribute and method compartments in each class box. Relationships reuse the
+solid and dotted routes, with directional triangles or chevrons and filled or
+hollow diamonds at either endpoint. Quoted multiplicities sit by their own
+ports without covering the routes. The [supported syntax](../features/mermaid.md#class-diagrams)
+is shared with the Apple clients.
+
 ### Annotating a diagram
 
 A person can point at a part of a drawn diagram and comment on it, as on a

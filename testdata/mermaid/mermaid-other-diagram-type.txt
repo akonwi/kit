@@ -1,1 +1,1 @@
-not drawn: `classDiagram` diagrams aren't drawn yet
+not drawn: `erDiagram` diagrams aren't drawn yet

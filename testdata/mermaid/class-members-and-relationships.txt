@@ -1,0 +1,65 @@
+drawn 28 32
+Sales
+
+     ┌─────────────────┐
+     │ Purchase order  │
+     ├─────────────────┤
+     │ -number: String │
+     ├─────────────────┤
+     │ +total() Money  │
+     └────────┬────────┘
+              ◆ 1
+              │
+              │
+              │
+              │
+              │
+          contains
+              │
+              │
+              │
+              │
+              │ 0..*
+      ┌───────┴──────┐
+      │     Line     │
+      ├──────────────┤
+      │ +price Money │
+      └───────┬──────┘
+              ┊
+            uses
+              ⌄
+          ┌───────┐
+          │ Money │
+          └───────┘
+TTTTT
+
+     fffffffffffffffffff
+     f LLLLLLLL LLLLL  f
+     fffffffffffffffffff
+     f llllllll llllll f
+     fffffffffffffffffff
+     f llllllll lllll  f
+     fffffffffafffffffff
+              a l
+              a
+              a
+              a
+              a
+              a
+          llllllll
+              a
+              a
+              a
+              a
+              a llll
+      ffffffffafffffff
+      f     LLLL     f
+      ffffffffffffffff
+      f llllll lllll f
+      ffffffffafffffff
+              a
+            llll
+              a
+          fffffffff
+          f lllll f
+          fffffffff

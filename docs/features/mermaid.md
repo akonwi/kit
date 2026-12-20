@@ -28,8 +28,8 @@ active theme. In the macOS app, a diagram's
 ## Commenting on part of a diagram
 
 You can point at part of a drawn diagram and comment on it: a flowchart's
-nodes, edges, and subgraphs, or a sequence diagram's participants, messages,
-notes, and blocks.
+nodes, edges, and subgraphs; a sequence diagram's participants, messages,
+notes, and blocks; or a class diagram's classes and relationships.
 
 1. Turn on **Annotate**: under the diagram in the terminal, on the diagram in
    the macOS app, and in the full-screen diagram on iOS.
@@ -177,6 +177,33 @@ within 480 columns and 800 rows. Since an edge can appear in several
 sections, the sections together are also bounded: each counts as the square
 of its nodes and edges, and together they may cost no more than the largest
 flowchart without subgraphs.
+
+### Class diagrams
+
+Use `classDiagram`, then declare classes with `class Name`, optionally with a
+label (`class Name["Display name"]`). Members go on separate lines inside
+`class Name {` … `}`, or on `Name: member` lines. Members containing `(` go in
+the methods compartment; other members go in the attributes compartment.
+Relationships can name classes before they are declared.
+
+```mermaid
+classDiagram
+  class Order {
+    -number: String
+    +total() Money
+  }
+  Order "1" *-- "0..*" Line: contains
+  Line ..> Money: uses
+```
+
+Kit draws solid and dotted relationships, with inheritance (`<|--`),
+composition (`*--`), aggregation (`o--`), association (`-->`), dependency
+(`..>`), and realization (`..|>`) markers on the end that names them.
+Labels after `:` sit along the relationship, and quoted multiplicities sit
+beside their respective classes. `direction TB`, `TD`, `BT`, `LR`, and `RL`
+control the layout. Namespaces, notes, styling, and links are not supported.
+The parser limits each diagram to 60 classes, 120 relationships, and 200
+statements.
 
 ### Other diagram types
 

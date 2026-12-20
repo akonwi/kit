@@ -1,0 +1,4 @@
+0 0 4 2 box node 0 class A
+0 6 4 8 box node 1 class B
+2 2 2 6 line edge 0 relationship A <|-- B
+2 3 2 3 line edge 0 relationship A <|-- B

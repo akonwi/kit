@@ -60,6 +60,8 @@ struct FlowchartDiagramTests {
             Issue.record("\(name) read as a state diagram")
         case .success(.sequence):
             Issue.record("\(name) read as a sequence diagram")
+        case .success(.classDiagram):
+            Issue.record("\(name) read as a class diagram")
         case .success(.flowchart(let diagram)):
             /// The name an edge's end goes by in its summary.
             func end(_ node: Int) -> String {
@@ -184,8 +186,8 @@ struct FlowchartDiagramTests {
 
     /// Each type the apps draw is read; others are refused, with why.
     @Test func readsEachTypeTheAppsDraw() throws {
-        #expect(GraphDiagram.read("classDiagram\n  A <|-- B")
-            == .failure(NotDrawn(reason: "`classDiagram` diagrams aren't drawn yet")))
+        #expect(GraphDiagram.read("erDiagram\n  A ||--o{ B : has")
+            == .failure(NotDrawn(reason: "`erDiagram` diagrams aren't drawn yet")))
         #expect(GraphDiagram.read("") == .failure(NotDrawn(reason: "the diagram is empty")))
         #expect(GraphDiagram.read("---\ntitle: T\nflowchart TD")
             == .failure(NotDrawn(reason: "the frontmatter isn't closed")))

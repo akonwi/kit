@@ -1,0 +1,12 @@
+0 0 4 0 box heading 0 ?
+10 29 18 31 box node 2 class Money
+11 27 16 27 box edge 1 relationship Line ..> Money
+14 25 14 28 line edge 1 relationship Line ..> Money
+14 28 14 28 line edge 1 relationship Line ..> Money
+14 8 14 21 line edge 0 relationship Order *-- Line
+14 9 14 9 line edge 0 relationship Order *-- Line
+16 20 19 20 box edge 0 relationship Order *-- Line
+16 9 16 9 box edge 0 relationship Order *-- Line
+5 2 23 8 box node 0 class Order "Purchase order"
+6 21 21 25 box node 1 class Line
+9 15 18 15 box edge 0 relationship Order *-- Line

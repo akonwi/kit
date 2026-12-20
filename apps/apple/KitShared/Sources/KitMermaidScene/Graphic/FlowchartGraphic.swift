@@ -75,6 +75,7 @@ extension LayeredGraphic {
         case .state(let state): StateGraphic.graph(state)
         case .flowchart(let flowchart): FlowchartGraphic.graph(flowchart)
         case .sequence: nil
+        case .classDiagram(let diagram): ClassGraphic.graph(diagram)
         }
     }
 }
