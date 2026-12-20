@@ -475,6 +475,24 @@ public enum DiagramAnnotationText {
             } else {
                 known = false
             }
+        } else if Mermaid.firstWord(parts.header) == "timeline" {
+            let diagram = try TimelineDiagram.parse(parts)
+            if !diagram.title.isEmpty { lines.append("Title: \(diagram.title)") }
+            switch part.target {
+            case .node where diagram.periods.indices.contains(part.index):
+                let period = diagram.periods[part.index]
+                lines.append("Target: period \(period.label)")
+                if let section = period.section { lines.append("Section: \(diagram.sections[section].name)") }
+                known = true
+            case .note where diagram.events.indices.contains(part.index):
+                let event = diagram.events[part.index]
+                let period = diagram.periods[event.period]
+                lines.append("Target: event \(event.text)")
+                lines.append("Period: \(period.label)")
+                if let section = period.section { lines.append("Section: \(diagram.sections[section].name)") }
+                known = true
+            default: known = false
+            }
         } else if Mermaid.firstWord(parts.header) == "classDiagram" {
             let diagram = try ClassDiagram.parse(parts)
             if !diagram.title.isEmpty { lines.append("Title: \(diagram.title)") }

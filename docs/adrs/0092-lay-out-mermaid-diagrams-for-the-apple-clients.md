@@ -323,3 +323,9 @@ A Gantt chart puts task labels and optional section headings in source order,
 with a shared horizontal date axis. Tasks are measured in calendar days;
 zero-duration milestones use a diamond. The graphical mark and its label
 share the same task annotation target.
+
+### Timelines
+
+A timeline lays out periods top to bottom on a shared spine. Sections name
+groups of periods. The scene wraps period and event labels to fit narrow
+cards, retaining separate annotation targets for the period and each event.

@@ -1,0 +1,258 @@
+use cooper/ui
+use kit/tui/mermaid/canvas
+use kit/tui/mermaid/sequence
+use kit/tui/mermaid/source
+use go:strings
+
+struct Period {
+  label: Str,
+  section: Int,
+  first_event: Int,
+  event_count: Int,
+}
+
+struct Event {
+  text: Str,
+  period: Int,
+}
+
+struct Diagram {
+  title: Str,
+  sections: [Str],
+  periods: [Period],
+  events: [Event],
+}
+
+// Colons inside words, such as clocks and URL schemes, stay in the text.
+private fn parts(line: Str) [Str] {
+  let chunks = strings::Split(line, ":")
+  let split = &mut List::new<Str>()
+  mut value = chunks.at(0).or("")
+  mut left = value
+  mut index = 1
+  while index < chunks.size() {
+    let right = chunks.at(index).or("")
+    let edge = index == 1 and left == "" or index == chunks.size() - 1 and right == ""
+    if edge or strings::TrimRight(left, " \t") != left or strings::TrimLeft(right, " \t") != right {
+      split.push(strings::TrimSpace(value))
+      value = right
+    } else {
+      value = value + ":" + right
+    }
+    left = right
+    index =+ 1
+  }
+  split.push(strings::TrimSpace(value))
+  split.*
+}
+
+fn parse(header: Str, body: [Str], title: Str) Diagram!Str {
+  try require(header == "timeline", "unexpected text after `timeline`")
+  let periods = &mut List::new<Period>()
+  let sections = &mut List::new<Str>()
+  let events = &mut List::new<Event>()
+  mut heading = title
+  mut titled = false
+  mut section = -1
+  mut current = -1
+  for raw in body {
+    let line = strings::TrimSpace(raw)
+    if line != "" and not strings::HasPrefix(line, "%%") {
+      let kind = source::kind(line)
+      let rest = strings::TrimSpace(strings::TrimPrefix(line, kind))
+      match kind {
+        "title" => {
+          try require(
+            periods.size() == 0 and sections.size() == 0 and (not titled) and rest != "",
+            "expected a Timeline title before sections and periods",
+          )
+          heading = rest
+          titled = true
+        },
+        "section" => {
+          try require(rest != "", "a Timeline section needs a name")
+          section = sections.size()
+          sections.push(rest)
+          current = -1
+        },
+        _ => {
+          let fields = parts(line)
+          let label = fields.at(0).or("")
+          if label == "" {
+            try require(current >= 0, "a Timeline continuation needs a preceding period")
+          } else {
+            try require(periods.size() < 24, "more than 24 Timeline periods")
+            current = periods.size()
+            periods.push(
+              Period{
+                label: label,
+                section: section,
+                first_event: events.size(),
+                event_count: 0,
+              },
+            )
+          }
+          mut index = 1
+          while index < fields.size() {
+            let text = fields.at(index).or("")
+            try require(text != "", "a Timeline event needs text")
+            try require(events.size() < 48, "more than 48 Timeline events")
+            events.push(Event{text: text, period: current})
+            index =+ 1
+          }
+          let previous = periods.at(current).expect("current period")
+          periods.set(
+            current,
+            Period{
+              label: previous.label,
+              section: previous.section,
+              first_event: previous.first_event,
+              event_count: previous.event_count + fields.size() - 1,
+            },
+          )
+        },
+      }
+    }
+  }
+  try require(periods.size() > 0, "a Timeline needs at least one period")
+  Result::ok(
+    Diagram{
+      title: heading,
+      sections: sections.*,
+      periods: periods.*,
+      events: events.*,
+    },
+  )
+}
+
+private struct Row {
+  x: Int,
+  text: Str,
+  role: canvas::Role,
+  bold: Bool,
+  dot: Str,
+  target: canvas::Target,
+  index: Int,
+}
+
+private fn add(
+  rows: &mut [Row],
+  x: Int,
+  text: Str,
+  role: canvas::Role,
+  bold: Bool,
+  dot: Str,
+  target: canvas::Target,
+  index: Int,
+) {
+  let lines = sequence::wrap(text, 48 - x)
+  for line, offset in lines {
+    rows.push(
+      Row{
+        x: x,
+        text: line,
+        role: role,
+        bold: bold,
+        dot: match offset == 0 {
+          true => dot,
+          false => "",
+        },
+        target: target,
+        index: index,
+      },
+    )
+  }
+}
+
+fn render(diagram: Diagram) canvas::Canvas {
+  let rows = &mut List::new<Row>()
+  let no_target = canvas::Target::heading
+  if diagram.title != "" {
+    add(rows, 0, diagram.title, canvas::Role::title, true, "", no_target, -1)
+  }
+  let top = rows.size()
+  mut section = -1
+  for period, index in diagram.periods {
+    if period.section != section {
+      section = period.section
+      add(
+        rows,
+        2,
+        diagram.sections.at(section).or(""),
+        canvas::Role::keyword,
+        true,
+        "",
+        no_target,
+        -1,
+      )
+    }
+    add(rows, 2, period.label, canvas::Role::title, true, "●", canvas::Target::node, index)
+    let end = period.first_event + period.event_count
+    mut event = period.first_event
+    while event < end {
+      add(
+        rows,
+        4,
+        diagram.events.at(event).expect("timeline event").text,
+        canvas::Role::label,
+        false,
+        "├─",
+        canvas::Target::note,
+        event,
+      )
+      event =+ 1
+    }
+  }
+  let offset = match top > 0 {
+    true => 1,
+    false => 0,
+  }
+  mut width = 0
+  for row in rows.* {
+    let right = row.x + ui::text_width(row.text)
+    if right > width {
+      width = right
+    }
+  }
+  let drawing = canvas::new(width, rows.size() + offset)
+  mut first = -1
+  mut last = -1
+  for row, index in rows.* {
+    if row.dot != "" {
+      if first == -1 {
+        first = index + offset
+      }
+      last = index + offset
+    }
+  }
+  drawing.vertical(0, first, last, canvas::Role::frame, false)
+  for row, index in rows.* {
+    let y = index + (match index >= top {
+      true => offset,
+      false => 0,
+    })
+    if row.dot != "" {
+      let dot = match y == last and row.dot == "├─" {
+        true => "└─",
+        false => row.dot,
+      }
+      drawing.write(0, y, dot, canvas::Role::keyword, true)
+    }
+    drawing.write(row.x, y, row.text, row.role, row.bold)
+    if row.index >= 0 {
+      let x = match row.dot != "" {
+        true => 0,
+        false => row.x,
+      }
+      drawing.mark(row.target, row.index, x, y, row.x + ui::text_width(row.text) - 1, y, false)
+    }
+  }
+  drawing.*
+}
+
+private fn require(ok: Bool, reason: Str) Void!Str {
+  match ok {
+    true => Result::ok(()),
+    false => Result::err(reason),
+  }
+}

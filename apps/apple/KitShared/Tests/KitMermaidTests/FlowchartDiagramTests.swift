@@ -70,6 +70,8 @@ struct FlowchartDiagramTests {
             Issue.record("\(name) read as a pie chart")
         case .success(.gantt):
             Issue.record("\(name) read as a Gantt chart")
+        case .success(.timeline):
+            Issue.record("\(name) read as a timeline")
         case .success(.flowchart(let diagram)):
             /// The name an edge's end goes by in its summary.
             func end(_ node: Int) -> String {
