@@ -47,7 +47,15 @@ public struct LayoutBudget: Sendable {
 /// first rank, or leaves below its last, wherever the order of its ends
 /// allows.
 enum LayeredLayout {
+    enum End { case upstream, downstream }
+
     struct Node {
+        struct OpenEndRoom {
+            var beside: CGFloat
+            var near: CGFloat
+            var along: CGFloat
+        }
+
         /// The node's extent along the flow and across it.
         var along: CGFloat
         var across: CGFloat
@@ -59,6 +67,8 @@ enum LayeredLayout {
         /// The extent along the flow of what is kept beside it, centered on
         /// it, when that is more than its own: its rank is made that thick.
         var besideAlong: CGFloat = 0
+        /// Alternate decorations when a side along the flow has no port.
+        var openEndRoom: OpenEndRoom? = nil
         /// The outline its edges meet.
         var outline = Outline.box
         /// The innermost cluster holding it, if any.
@@ -168,6 +178,8 @@ enum LayeredLayout {
         var size: CGSize
         /// How many pairs of edges cross between neighboring ranks.
         var crossings: Int
+        /// The open end used for each node's alternate decorations, if any.
+        var openEnds: [Int: End] = [:]
         /// Each cluster's frame.
         var frames: [CGRect] = []
     }
@@ -217,8 +229,9 @@ enum LayeredLayout {
 
     private enum Kind { case node, placeholder, border }
 
-    static func place(_ nodes: [Node], _ edges: [Edge], clusters: [Cluster] = [], style: Style = .standard,
+    static func place(_ inputNodes: [Node], _ edges: [Edge], clusters: [Cluster] = [], style: Style = .standard,
                       budget: LayoutBudget) throws -> Placed {
+        var nodes = inputNodes
         let n = nodes.count
         guard n > 0 else { return Placed(centers: [], routes: [], labels: [], size: .zero, crossings: 0) }
         let grouped = !clusters.isEmpty
@@ -285,6 +298,23 @@ enum LayeredLayout {
         }
         // Each edge with its ends in the order layout runs it.
         let ends = edges.indices.map { reversed[$0] ? (edges[$0].to, edges[$0].from) : (edges[$0].from, edges[$0].to) }
+
+        // Choose after reversing cycle edges: a reversed transition uses
+        // the opposite port from the one its arrow direction would suggest.
+        var openEnds: [Int: End] = [:]
+        if nodes.contains(where: { $0.openEndRoom != nil }) {
+            let upstream = Set(ends.map { $0.1 })
+            let downstream = Set(ends.map { $0.0 })
+            for index in nodes.indices {
+                guard let room = nodes[index].openEndRoom else { continue }
+                if !upstream.contains(index) { openEnds[index] = .upstream }
+                else if !downstream.contains(index) { openEnds[index] = .downstream }
+                else { continue }
+                nodes[index].beside = room.beside
+                nodes[index].near = room.near
+                nodes[index].besideAlong = room.along
+            }
+        }
 
         // Layers. With clusters, each has a layer of its own above all it
         // holds and one below, and an edge into it from outside comes from
@@ -1073,7 +1103,7 @@ enum LayeredLayout {
             labels.append(labelVertex[index].map { CGPoint(x: x[$0], y: y[$0]) })
         }
         var placed = Placed(centers: (0..<n).map { CGPoint(x: x[$0], y: y[$0]) }, routes: routes, labels: labels,
-                            size: CGSize(width: width, height: height), crossings: fewest, frames: frames)
+                            size: CGSize(width: width, height: height), crossings: fewest, openEnds: openEnds, frames: frames)
         if grouped {
             // A cluster's first and last ranks may hold nothing drawn, its
             // title being past them; the drawing ends where what is drawn
