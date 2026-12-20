@@ -88,6 +88,7 @@ public struct MermaidGraphic: Equatable, Sendable {
     public enum Ending: Equatable, Sendable {
         case arrow, open, cross, circle, none
         case triangle, filledDiamond, hollowDiamond
+        case cardinality(ERDiagram.Cardinality)
     }
 
     /// An edge: a run of curves from start, in its stroke, with its ending

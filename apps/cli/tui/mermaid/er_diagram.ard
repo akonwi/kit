@@ -1,0 +1,193 @@
+use ard/testing
+
+use kit/tui/mermaid/layers
+use go:regexp
+use go:strings
+
+// Keep this line-oriented subset in sync with KitMermaid's ERDiagram.swift.
+enum Cardinality {
+  one,
+  optional_one,
+  many,
+  optional_many,
+}
+
+struct Entity {
+  id: Str,
+  attributes: [Str],
+}
+
+struct Relationship {
+  from: Int,
+  to: Int,
+  from_end: Cardinality,
+  to_end: Cardinality,
+  identifying: Bool,
+  label: Str,
+}
+
+struct Diagram {
+  title: Str,
+  flow: layers::Flow,
+  entities: [Entity],
+  relationships: [Relationship],
+}
+
+private struct Parser {
+  entities: [Entity],
+  ids: [Str: Int],
+}
+
+private fn require(ok: Bool, reason: Str) Void!Str {
+  match ok {
+    true => Result::ok(()),
+    false => Result::err(reason),
+  }
+}
+
+impl Parser {
+  fn mut index(id: Str) Int!Str {
+    match self.ids.get(id) {
+      existing => Result::ok(existing),
+      _ => {
+        let at = self.entities.size()
+        try require(at < 60, "more than 60 entities")
+        self.entities.push(Entity{id: id, attributes: []})
+        self.ids.set(id, at)
+        Result::ok(at)
+      },
+    }
+  }
+
+  fn mut add_attribute(at: Int, line: Str) Void {
+    mut item = self.entities.at(at).expect("entity")
+    let writable = &mut item
+    writable.attributes.push(line)
+    self.entities.set(at, writable.*)
+  }
+}
+
+private fn cardinality(token: Str) Cardinality {
+  match token {
+    "||" => Cardinality::one,
+    "|o" => Cardinality::optional_one,
+    "o|" => Cardinality::optional_one,
+    "}}|" => Cardinality::many,
+    "|{{" => Cardinality::many,
+    _ => Cardinality::optional_many,
+  }
+}
+
+fn parse(header: Str, lines: [Str], title: Str) Diagram!Str {
+  try require(header == "erDiagram", "unexpected text after `erDiagram`")
+  let id = "([A-Za-z0-9_]+)"
+  let entity = regexp::MustCompile("^{id}[ \t]*(\\{{)?$")
+  let relation = regexp::MustCompile(
+    "^{id}[ \t]*(\\|\\||\\|o|\\}}\\||\\}}o)[ \t]*(--|\\.\\.)[ \t]*(\\|\\||o\\||\\|\\{{|o\\{{)[ \t]*{id}[ \t]*:[ \t]*(\"[^\"\n]*\"|[^\"\n]+)$",
+  )
+  let attribute = regexp::MustCompile(
+    "^[A-Za-z][A-Za-z0-9_()\\[\\]-]*[ \t]+[A-Za-z][A-Za-z0-9_()\\[\\]-]*(?:[ \t]+(?:PK|FK|UK)(?:[ \t]*,[ \t]*(?:PK|FK|UK))*)?(?:[ \t]+\"[^\"\n]*\")?$",
+  )
+  let parser = &mut Parser{entities: [], ids: [:]}
+  let relationships = &mut List::new<Relationship>()
+  mut opened = -1
+  mut statements = 0
+  mut flow = layers::Flow::down
+  for raw in lines {
+    let line = strings::TrimSpace(raw)
+    if line != "" and not strings::HasPrefix(line, "%%") {
+      statements =+ 1
+      try require(statements <= 200, "more than 200 statements")
+      if opened >= 0 {
+        if line == "}}" {
+          opened = -1
+        } else {
+          try require(attribute.MatchString(line), "unsupported ER attribute `{line}`")
+          parser.add_attribute(opened, line)
+        }
+      } else if line == "}}" {
+        try require(false, "`}}` without an open entity")
+      } else if strings::HasPrefix(line, "direction ") or strings::HasPrefix(line, "direction\t") {
+        let direction = strings::TrimSpace(strings::TrimPrefix(line, "direction"))
+        let next = match direction {
+          "TB" => Result::ok(layers::Flow::down),
+          "TD" => Result::ok(layers::Flow::down),
+          "BT" => Result::ok(layers::Flow::up),
+          "LR" => Result::ok(layers::Flow::right),
+          "RL" => Result::ok(layers::Flow::left),
+          _ => Result::err("unknown direction `{direction}`"),
+        }
+        flow = try next
+      } else {
+        let linked = relation.FindStringSubmatch(line)
+        let declared = entity.FindStringSubmatch(line)
+        if linked.size() > 0 {
+          try require(relationships.size() < 120, "more than 120 relationships")
+          let from = try parser.index(linked.at(1).or(""))
+          let to = try parser.index(linked.at(5).or(""))
+          let label = strings::Trim(linked.at(6).or(""), "\"")
+          relationships.push(
+            Relationship{
+              from: from,
+              to: to,
+              from_end: cardinality(linked.at(2).or("")),
+              to_end: cardinality(linked.at(4).or("")),
+              identifying: linked.at(3).or("") == "--",
+              label: label,
+            },
+          )
+        } else if declared.size() > 0 {
+          let at = try parser.index(declared.at(1).or(""))
+          if declared.at(2).or("") != "" {
+            opened = at
+          }
+        } else {
+          try require(false, "unsupported line `{line}`")
+        }
+      }
+    }
+  }
+  if opened >= 0 {
+    let item = parser.entities.at(opened).expect("entity")
+    try require(false, "entity `{item.id}` isn't closed")
+  }
+  try require(parser.entities.size() > 0, "the diagram has no entities")
+  Result::ok(
+    Diagram{
+      title: title,
+      flow: flow,
+      entities: parser.entities,
+      relationships: relationships.*,
+    },
+  )
+}
+
+test fn reads_attributes_and_preserves_endpoint_cardinality() Void!Str {
+  let er = try parse(
+    "erDiagram",
+    [
+      "direction LR",
+      "ORDER {{",
+      "int id PK, FK \"warehouse\"",
+      "}}",
+      "ORDER ||..o{{ LINE : \"contains items\"",
+    ],
+    "Orders",
+  )
+  let order = er.entities.at(0).expect("order")
+  let relation = er.relationships.at(0).expect("relationship")
+  try testing::assert(er.flow == layers::Flow::right and er.title == "Orders", "flow and title")
+  try testing::assert(
+    order.id == "ORDER" and order.attributes.at(0).or("") == "int id PK, FK \"warehouse\"",
+    "attribute",
+  )
+  try testing::assert(relation.from == 0 and relation.to == 1, "endpoint indices")
+  try testing::assert(
+    relation.from_end == Cardinality::one and relation.to_end == Cardinality::optional_many,
+    "endpoint cardinalities",
+  )
+  testing::assert(
+    (not relation.identifying) and relation.label == "contains items",
+    "stroke and label",
+  )
+}

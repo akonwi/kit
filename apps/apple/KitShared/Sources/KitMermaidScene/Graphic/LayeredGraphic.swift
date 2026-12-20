@@ -593,6 +593,11 @@ enum LayeredGraphic {
             var style = compact ? LayeredLayout.Style.compact : .standard
             if list.contains(where: { !graph.edges[$0].fromCount.isEmpty || !graph.edges[$0].toCount.isEmpty }) {
                 style.extraLayerGap = 26
+            } else if list.contains(where: {
+                if case .cardinality = graph.edges[$0].ending { return true }
+                return false
+            }) {
+                style.extraLayerGap = 14
             }
             let placed = try LayeredLayout.place(nodes, edges, clusters: clusters, style: style, budget: budget)
             try budget.check()

@@ -68,6 +68,14 @@ public struct MermaidGraphicPicture: View {
                         context.fill(marker, with: .color(ink(.card)))
                         context.stroke(marker, with: .color(ink(.line)), style: style(.solid))
                     case .filledDiamond: context.fill(relationMarker(ending, end), with: .color(ink(.line)))
+                    case .cardinality(let value):
+                        let marker = cardinalityMarker(value, end)
+                        context.stroke(marker.lines, with: .color(ink(.line)), style: style(.solid))
+                        if let ring = marker.ring {
+                            let outline = Path(ellipseIn: ring)
+                            context.fill(outline, with: .color(ink(.card)))
+                            context.stroke(outline, with: .color(ink(.line)), style: style(.solid))
+                        }
                     case .none: break
                     }
                 }
@@ -185,7 +193,7 @@ public struct MermaidGraphicPicture: View {
         case .cross, .circle: MermaidGraphic.endingRadius
         case .triangle: MermaidGraphic.triangleLength
         case .filledDiamond, .hollowDiamond: MermaidGraphic.diamondLength
-        case .open, .none: 0
+        case .cardinality, .open, .none: 0
         }
     }
 
@@ -286,6 +294,36 @@ public struct MermaidGraphicPicture: View {
         path.addLine(to: point(wing, -half))
         path.closeSubpath()
         return path
+    }
+
+    /// The inner mark gives the minimum (bar or circle); the mark nearest
+    /// the entity gives the maximum (bar or crow's foot).
+    static func cardinalityMarker(_ value: ERDiagram.Cardinality, _ end: (tip: CGPoint, direction: CGVector))
+        -> (lines: Path, ring: CGRect?) {
+        let (tip, direction) = end
+        let halfWidth: CGFloat = 4
+        let outer: CGFloat = 2, inner: CGFloat = 11
+        func point(_ back: CGFloat, _ side: CGFloat = 0) -> CGPoint {
+            CGPoint(x: tip.x - direction.dx * back - direction.dy * side,
+                    y: tip.y - direction.dy * back + direction.dx * side)
+        }
+        var lines = Path()
+        func bar(_ back: CGFloat) {
+            lines.move(to: point(back, -halfWidth))
+            lines.addLine(to: point(back, halfWidth))
+        }
+        if value == .many || value == .optionalMany {
+            lines.move(to: point(outer, -halfWidth))
+            lines.addLine(to: point(inner - 3))
+            lines.addLine(to: point(outer, halfWidth))
+        } else {
+            bar(outer)
+        }
+        if value == .optionalOne || value == .optionalMany {
+            return (lines, circle(point(inner), 3))
+        }
+        bar(inner)
+        return (lines, nil)
     }
 
     /// An open arrowhead: the two sides of one, as an asynchronous
