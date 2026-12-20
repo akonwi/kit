@@ -968,6 +968,7 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
         texts: drawn.texts,
         cells: drawn.cells,
         tints: drawn.tints,
+        pixels: drawn.pixels,
         regions: regions.*,
       }
     },
@@ -1004,6 +1005,7 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
       texts: drawing.texts,
       cells: drawing.cells,
       tints: drawing.tints,
+      pixels: drawing.pixels,
       regions: regions.*,
     },
   )

@@ -313,9 +313,10 @@ a node's annotation names its parent when it has one.
 
 A `pie` chart has up to twelve distinct quoted labels with nonnegative
 values and a positive total. Decimal values are read in millionths so
-percentages round consistently. The terminal draws a segmented track and
-keys it to a legend without relying on color. A segment and its legend
-row annotate the same slice, and a zero slice is available in the legend.
+percentages round consistently. The terminal rasterizes a disc with two
+samples per cell and paints them as Unicode half-blocks in theme colors.
+Without color it uses lettered wedges. A wedge and its legend row annotate
+the same slice; slices too small to fill a cell are still in the legend.
 
 ### Annotating a diagram
 

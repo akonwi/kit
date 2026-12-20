@@ -1,6 +1,8 @@
 use cooper/ui
 use kit/tui/mermaid/canvas
 use kit/tui/mermaid/flowchart
+use kit/tui/mermaid/sequence
+use go:math
 use go:regexp
 use go:strconv
 use go:strings
@@ -91,60 +93,154 @@ private fn share(value: Int, total: Int, scale: Int) Int {
   (2 * scale * value + total) / (2 * total)
 }
 
-fn render(diagram: Diagram) canvas::Canvas {
-  let track = 32
-  let keys = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"]
+let keys = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"]
+let diameter = 20
+let legend_gap = 3
+
+// The samples are square when a terminal cell is twice as tall as it is wide.
+// Cutoffs are clockwise from noon. A zero slice repeats the previous cutoff
+// and therefore never receives a pixel.
+private fn sample(x: Int, y: Int, size: Int, ends: [Float64]) Int? {
+  let dx = Float64::fit(2 * x + 1 - size)
+  let dy = Float64::fit(2 * y + 1 - size)
+  let angle = math::Atan2(dx, -dy) / (2.0 * math::Pi)
+  let turn = match angle < 0.0 {
+    true => angle + 1.0,
+    false => angle,
+  }
+  mut found = Maybe::new<Int>()
+  if dx * dx + dy * dy <= Float64::fit(size * size) {
+    for end, index in ends {
+      if found.is_none() and turn < end {
+        found = Maybe::new(index)
+      }
+    }
+  }
+  found
+}
+
+fn render(diagram: Diagram, available: Int) canvas::Canvas {
   let title = flowchart::clean(diagram.title)
   let legend = &mut List::new<Str>()
-  mut width = track + 2
-  if ui::text_width(title) > width {
-    width = ui::text_width(title)
-  }
-  mut index = 0
+  let ends = &mut List::new<Float64>()
+  mut legend_width = 0
+  mut sum = 0
   for slice in diagram.slices {
     let label = flowchart::clean(slice.label)
-    let key = keys.at(index).expect("slice key")
     let percent = share(slice.value, diagram.total, 100)
     let detail = match diagram.show_data {
       true => "{slice.written}, {percent}%",
       false => "{percent}%",
     }
-    let text = "{key}  {label} ({detail})"
+    let text = "{label} ({detail})"
     legend.push(text)
-    if ui::text_width(text) > width {
-      width = ui::text_width(text)
-    }
-    index =+ 1
-  }
-  let bar_y = match title == "" {
-    true => 0,
-    false => 2,
-  }
-  let drawing = canvas::new(width, bar_y + 2 + legend.size())
-  if title != "" {
-    drawing.write(0, 0, title, canvas::Role::title, true)
-  }
-  drawing.write(0, bar_y, "▕", canvas::Role::frame, false)
-  drawing.write(track + 1, bar_y, "▏", canvas::Role::frame, false)
-  mut sum = 0
-  mut start = 0
-  index = 0
-  for slice in diagram.slices {
+    legend_width = max(legend_width, ui::text_width(text) + 2)
     sum =+ slice.value
-    let end = share(sum, diagram.total, track)
-    let key = keys.at(index).expect("slice key")
-    if end > start {
-      drawing.write(start + 1, bar_y, strings::Repeat(key, end - start), canvas::Role::label, true)
-      drawing.mark(canvas::Target::node, index, start + 1, bar_y, end, bar_y, false)
+    ends.push(Float64::fit(sum) / Float64::fit(diagram.total))
+  }
+  let size = match available > 0 and available < diameter {
+    true => max(8, available - available % 2),
+    false => diameter,
+  }
+  let rows = size / 2
+  let limit = match available > 0 {
+    true => max(4, available),
+    false => max(ui::text_width(title), legend_width),
+  }
+  let title_lines = sequence::wrap(title, limit)
+  let top = match title_lines.size() > 0 {
+    true => title_lines.size() + 1,
+    false => 0,
+  }
+  let beside = available >= size + legend_gap + legend_width
+  let legend_x = match beside {
+    true => size + legend_gap,
+    false => 0,
+  }
+  let entries = &mut List::new<[Str]>()
+  mut legend_rows = 0
+  mut width = size
+  for line in title_lines {
+    width = max(width, ui::text_width(line))
+  }
+  for text in legend.* {
+    let lines = sequence::wrap(text, limit - 2)
+    for line in lines {
+      width = max(width, legend_x + ui::text_width(line) + 2)
     }
-    let row = bar_y + 2 + index
-    let text = legend.at(index).expect("slice legend")
-    drawing.write(0, row, text, canvas::Role::label, false)
-    drawing.mark(canvas::Target::node, index, 0, row, ui::text_width(text) - 1, row, false)
-    start = end
-    index =+ 1
+    entries.push(lines)
+    legend_rows =+ lines.size()
+  }
+  let legend_y = top + (match beside {
+    true => max(0, (rows - legend_rows) / 2),
+    false => rows + 1,
+  })
+  let drawing = canvas::new(width, max(top + rows, legend_y + legend_rows))
+  for line, y in title_lines {
+    drawing.write(0, y, line, canvas::Role::title, true)
+  }
+  mut row = 0
+  while row < rows {
+    mut x = 0
+    mut start = 0
+    mut target = -1
+    while x <= size {
+      let upper = match x < size {
+        true => sample(x, 2 * row, size, ends.*),
+        false => Maybe::new<Int>(),
+      }
+      let lower = match x < size {
+        true => sample(x, 2 * row + 1, size, ends.*),
+        false => Maybe::new<Int>(),
+      }
+      // Mouse coordinates identify whole cells. Use the upper slice when a
+      // boundary shares a cell; every slice is also reachable in the legend.
+      let owner = upper.or(lower.or(-1))
+      if owner != target {
+        if target >= 0 {
+          drawing.mark(canvas::Target::node, target, start, top + row, x - 1, top + row, false)
+        }
+        target = owner
+        start = x
+      }
+      if owner >= 0 {
+        drawing.write(x, top + row, keys.at(owner).expect("slice key"), canvas::Role::label, false)
+        drawing.set_pixels(x, top + row, canvas::Pixels{top: upper, bottom: lower})
+      }
+      x =+ 1
+    }
+    row =+ 1
+  }
+  mut y = legend_y
+  for lines, index in entries.* {
+    drawing.write(legend_x, y, keys.at(index).expect("slice key"), canvas::Role::label, false)
+    drawing.set_pixels(
+      legend_x,
+      y,
+      canvas::Pixels{top: Maybe::new(index), bottom: Maybe::new(index)},
+    )
+    for line in lines {
+      drawing.write(legend_x + 2, y, line, canvas::Role::label, false)
+      drawing.mark(
+        canvas::Target::node,
+        index,
+        legend_x,
+        y,
+        legend_x + ui::text_width(line) + 1,
+        y,
+        false,
+      )
+      y =+ 1
+    }
   }
   drawing.*
+}
+
+private fn max(a: Int, b: Int) Int {
+  match a > b {
+    true => a,
+    false => b,
+  }
 }
 
 private fn require(ok: Bool, reason: Str) Void!Str {

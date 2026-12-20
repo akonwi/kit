@@ -1,17 +1,35 @@
-drawn 34 8
+drawn 20 17
 Time allocation
 
-▕AAAAAAAAAAAAAAAAAABBBBBBBBBCCCCC▏
+     CCCCCAAAAA
+  CCCCCCCCAAAAAAAA
+ BCCCCCCCCAAAAAAAAA
+BBBBBCCCCCAAAAAAAAAA
+BBBBBBBBCCAAAAAAAAAA
+BBBBBBBBBBAAAAAAAAAA
+BBBBBBBBBAAAAAAAAAAA
+ BBBBBBBBAAAAAAAAAA
+  BBBBBBAAAAAAAAAA
+     BBAAAAAAAA
 
-A  Build (5.5, 55%)
-B  Review (3, 30%)
-C  Support (1.5, 15%)
-D  Unassigned (0, 0%)
+A Build (5.5, 55%)
+B Review (3, 30%)
+C Support (1.5, 15%)
+D Unassigned (0, 0%)
 TTTT TTTTTTTTTT
 
-fLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLf
+     llllllllll
+  llllllllllllllll
+ llllllllllllllllll
+llllllllllllllllllll
+llllllllllllllllllll
+llllllllllllllllllll
+llllllllllllllllllll
+ llllllllllllllllll
+  llllllllllllllll
+     llllllllll
 
-l  lllll lllll llll
-l  llllll lll llll
-l  lllllll lllll llll
-l  llllllllll lll lll
+l lllll lllll llll
+l llllll lll llll
+l lllllll lllll llll
+l llllllllll lll lll

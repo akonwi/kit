@@ -164,7 +164,7 @@ fn text_lines(value: Str) [Str] {
   for line in strings::Split(text, "\n") {
     let trimmed = strings::TrimSpace(line)
     if trimmed != "" {
-      for part in wrap(trimmed) {
+      for part in wrap(trimmed, max_text) {
         lines.push(part)
       }
     }
@@ -174,21 +174,21 @@ fn text_lines(value: Str) [Str] {
 
 // line wrapped at spaces into pieces at most max_text cells wide; a word
 // wider than that is broken where the width runs out.
-private fn wrap(line: Str) [Str] {
+fn wrap(line: Str, limit: Int) [Str] {
   let pieces = &mut List::new<Str>()
   mut current = ""
   mut width = 0
   for word in strings::Fields(line) {
     let size = ui::text_width(word)
-    if width > 0 and width + 1 + size > max_text {
+    if width > 0 and width + 1 + size > limit {
       pieces.push(current)
       current = ""
       width = 0
     }
-    if size > max_text {
+    if size > limit {
       // A word too wide for a line of its own fills lines in turn.
       for part in ui::graphemes(word) {
-        if width + part.width > max_text {
+        if width + part.width > limit {
           pieces.push(current)
           current = ""
           width = 0

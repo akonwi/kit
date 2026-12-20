@@ -261,10 +261,11 @@ pie showData
   "Support" : 1.5
 ```
 
-The Apple apps draw wedges; the terminal shows the same proportions as a
-segmented bar. Each chart has at most 12 distinct labels and needs a positive
-total. Zero values stay in the legend. Values support up to nine digits before
-the decimal point and six after it.
+All clients draw a circular pie. The terminal uses Unicode half-blocks and
+terminal theme colors, with lettered wedges in monochrome. Its legend moves
+below the pie when space is tight. Each chart has at most 12 distinct labels
+and needs a positive total. Zero values stay in the legend. Values support
+up to nine digits before the decimal point and six after it.
 
 ### Other diagram types
 

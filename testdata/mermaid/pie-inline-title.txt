@@ -1,13 +1,31 @@
-drawn 34 6
+drawn 20 15
 Projects
 
-▕AAAABBBBBBBBBBBBBBBBBBBBBBBBBBBB▏
+     BBBBBAAAAA
+  BBBBBBBBAAAAAAAB
+ BBBBBBBBBAAAAABBBB
+BBBBBBBBBBAAABBBBBBB
+BBBBBBBBBBABBBBBBBBB
+BBBBBBBBBBBBBBBBBBBB
+BBBBBBBBBBBBBBBBBBBB
+ BBBBBBBBBBBBBBBBBB
+  BBBBBBBBBBBBBBBB
+     BBBBBBBBBB
 
-A  Active (13%)
-B  Archived (88%)
+A Active (13%)
+B Archived (88%)
 TTTTTTTT
 
-fLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLf
+     llllllllll
+  llllllllllllllll
+ llllllllllllllllll
+llllllllllllllllllll
+llllllllllllllllllll
+llllllllllllllllllll
+llllllllllllllllllll
+ llllllllllllllllll
+  llllllllllllllll
+     llllllllll
 
-l  llllll lllll
-l  llllllll lllll
+l llllll lllll
+l llllllll lllll

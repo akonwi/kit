@@ -1154,6 +1154,7 @@ private fn retarget(drawing: canvas::Canvas, found: Section, group: Int) canvas:
     texts: drawing.texts,
     cells: drawing.cells,
     tints: drawing.tints,
+    pixels: drawing.pixels,
     regions: regions.*,
   }
 }
