@@ -318,6 +318,15 @@ samples per cell and paints them as Unicode half-blocks in theme colors.
 Without color it uses lettered wedges. A wedge and its legend row annotate
 the same slice; slices too small to fill a cell are still in the legend.
 
+### Gantt charts
+
+A `gantt` chart lays out tasks in declaration order under optional sections.
+The parsers use calendar days in UTC with `YYYY-MM-DD` input. Task ends are
+exclusive. A named task's end can start a later declaration via `after ID`.
+A milestone has the same start and end. The terminal draws dated bounds, bars
+on a shared scale, and diamonds for milestones. A bar or diamond and its row
+label identify one annotation target, indexed by declaration order.
+
 ### Annotating a diagram
 
 A person can point at a part of a drawn diagram and comment on it, as on a

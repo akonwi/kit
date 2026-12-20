@@ -316,3 +316,10 @@ can still be pointed at.
   have no cell drawing: only the terminal draws on ADR 0046's grid. A
   diagram the terminal refuses as too many columns or rows for its grid
   can be drawn in the Apple clients, within their own limits.
+
+### Gantt charts
+
+A Gantt chart puts task labels and optional section headings in source order,
+with a shared horizontal date axis. Tasks are measured in calendar days;
+zero-duration milestones use a diamond. The graphical mark and its label
+share the same task annotation target.

@@ -12,6 +12,7 @@ use kit/tui/mermaid/canvas
 use kit/tui/mermaid/class_diagram
 use kit/tui/mermaid/er_diagram
 use kit/tui/mermaid/flowchart
+use kit/tui/mermaid/gantt
 use kit/tui/mermaid/layers
 use kit/tui/mermaid/mindmap
 use kit/tui/mermaid/pie
@@ -64,6 +65,7 @@ private fn render_lines(text: Str, available: Int) canvas::Canvas!Str {
       layers::draw(er_diagram::graph(diagram), flowchart::clean(diagram.title), diagram.flow)
     },
     kind == "mindmap" => mindmap::render(try mindmap::parse(header, body, title)),
+    kind == "gantt" => Result::ok(gantt::render(try gantt::parse(header, body, title))),
     kind == "pie" => Result::ok(pie::render(try pie::parse(header, body, title), available)),
     state::names(header) => state::render(header, body, title),
     _ => Result::err("`{kind}` diagrams aren't drawn yet"),
@@ -1033,5 +1035,26 @@ test fn pie_half_blocks_preserve_two_slice_colors() Void!Str {
   testing::assert(
     same_color(span.style.background, pixel_color(colors, 1, Maybe::new<Marks>())),
     "the lower slice uses the background",
+  )
+}
+
+test fn gantt_bars_and_milestones_share_targets_with_their_labels() Void!Str {
+  let drawing = try render("gantt\nPlan : plan, 2028-02-28, 2d\nShip : milestone, after plan, 0d")
+  let bar = part_at(drawing, 10, 2).expect("task bar target")
+  let label = part_at(drawing, 0, 2).expect("task label target")
+  let milestone = part_at(drawing, 45, 3).expect("milestone target")
+  let milestone_label = part_at(drawing, 0, 3).expect("milestone label target")
+  try testing::assert(drawing.shown(10, 2) == "▄", "a scheduled task is a filled bar")
+  try testing::assert(
+    drawing.shown(45, 3) == "◆",
+    "a milestone lands at the exclusive end of its dependency",
+  )
+  try testing::assert(
+    bar.target == canvas::Target::node and bar.index == 0 and label.index == bar.index,
+    "the task's label and bar annotate the same task",
+  )
+  testing::assert(
+    milestone.target == canvas::Target::node and milestone.index == 1 and milestone_label.index == milestone.index,
+    "a milestone's label and diamond annotate the same task",
   )
 }

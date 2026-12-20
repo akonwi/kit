@@ -1,0 +1,21 @@
+drawn 48 10
+Release plan
+
+           2028-02-24   2028-03-01    2028-03-07
+           ┬─────────────────┬─────────────────┬
+Build
+Sketch     ▄▄▄▄▄▄▄▄▄         ┆                 ┆
+Implement  ┆        ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄      ┆
+Ship
+Review     ┆                 ┆           ▄▄▄▄▄▄┆
+Release    ┆                 ┆                 ◆
+TTTTTTT TTTT
+
+           cccccccccc   cccccccccc    cccccccccc
+           fffffffffffffffffffffffffffffffffffff
+KKKKK
+llllll     kkkkkkkkk         f                 f
+lllllllll  f        kkkkkkkkkkkkkkkkkkkkk      f
+KKKK
+llllll     f                 f           kkkkkkf
+lllllll    f                 f                 K

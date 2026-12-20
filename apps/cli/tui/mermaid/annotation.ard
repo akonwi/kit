@@ -4,6 +4,7 @@ use kit/tui/mermaid/canvas
 use kit/tui/mermaid/class_diagram
 use kit/tui/mermaid/er_diagram
 use kit/tui/mermaid/flowchart
+use kit/tui/mermaid/gantt
 use kit/tui/mermaid/layers
 use kit/tui/mermaid/mindmap
 use kit/tui/mermaid/pie
@@ -705,6 +706,26 @@ fn describe(text: Str, target: canvas::Target, index: Int) [Str]!Str {
           }
         },
         _ => { known = false },
+      }
+    },
+    kind == "gantt" => {
+      let diagram = try gantt::parse(parts.header, parts.body, parts.title)
+      if diagram.title != "" {
+        lines.push("Title: {diagram.title}")
+      }
+      if target == canvas::Target::node and index >= 0 and index < diagram.tasks.size() {
+        let task = diagram.tasks.at(index).expect("gantt task")
+        lines.push("Target: task {task.label}")
+        if task.section >= 0 {
+          lines.push("Section: {diagram.sections.at(task.section).expect("section")}")
+        }
+        lines.push("Start: {gantt::iso(task.start)}")
+        lines.push("End: {gantt::iso(task.end)}")
+        if task.milestone {
+          lines.push("Milestone: yes")
+        }
+      } else {
+        known = false
       }
     },
     kind == "pie" => {

@@ -1,0 +1,7 @@
+drawn 46 3
+         2028-03-07
+         ┬───────────────────────────────────┬
+Release  ◆                                   ┆
+         cccccccccc
+         fffffffffffffffffffffffffffffffffffff
+lllllll  K                                   f

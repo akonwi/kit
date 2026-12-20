@@ -30,7 +30,8 @@ active theme. In the macOS app, a diagram's
 You can point at part of a drawn diagram and comment on it: a flowchart's
 nodes, edges, and subgraphs; a sequence diagram's participants, messages,
 notes, and blocks; a class diagram's classes and relationships; an ER
-diagram's entities and relationships; a mindmap's nodes; or a pie chart's slices.
+diagram's entities and relationships; a mindmap's nodes; a pie chart's slices;
+or a Gantt chart's tasks and milestones.
 
 1. Turn on **Annotate**: under the diagram in the terminal, on the diagram in
    the macOS app, and in the full-screen diagram on iOS.
@@ -266,6 +267,31 @@ terminal theme colors, with lettered wedges in monochrome. Its legend moves
 below the pie when space is tight. Each chart has at most 12 distinct labels
 and needs a positive total. Zero values stay in the legend. Values support
 up to nine digits before the decimal point and six after it.
+
+### Gantt charts
+
+Use `gantt` to plot tasks on a shared calendar. Add an optional `title` and
+`dateFormat YYYY-MM-DD` before any tasks or `section` headings.
+
+```mermaid
+gantt
+  title Release plan
+  dateFormat YYYY-MM-DD
+  section Build
+    Sketch : sketch, 2028-02-24, 3d
+    Implement : impl, after sketch, 1w
+  section Ship
+    Review : review, after impl, 2028-03-07
+    Release : milestone, after review, 0d
+```
+
+Each task takes a start and an exclusive end. Use a date or `after ID` to start
+at a previously declared task's end, and a date or a positive duration in
+calendar days (`3d`) or weeks (`1w`) to end it. IDs, when present, precede the
+start and are unique. Prefix a zero-duration milestone with `milestone,`; it
+appears as a diamond rather than a bar. Click a label, bar, or diamond to
+annotate that task. Charts support up to 36 tasks and a 3,660-day span.
+Status tags, holiday exclusions, and custom date formats aren't supported.
 
 ### Other diagram types
 

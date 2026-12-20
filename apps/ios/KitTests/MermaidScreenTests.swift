@@ -60,6 +60,14 @@ struct MermaidScreenTests {
       "Support" : 1.5
     """
 
+    nonisolated private static let gantt = """
+    gantt
+      title Release plan
+      section Build
+      Compile : compile, 2026-01-02, 3d
+      Ship : milestone, after compile, 0d
+    """
+
     /// Shows a diagram on its own in a window of `size` and returns its scroll view once laid out.
     private func open(_ source: String, in size: CGSize) async throws -> (MermaidScrollView, MermaidImage, UIWindow) {
         let diagram = MermaidDiagram(source: source)
@@ -91,7 +99,8 @@ struct MermaidScreenTests {
 
     @Test(arguments: [(wide, CGSize(width: 393, height: 852)), (wide, CGSize(width: 852, height: 393)),
                       (tall, CGSize(width: 393, height: 852)), (tall, CGSize(width: 852, height: 393)),
-                      (mindmap, CGSize(width: 393, height: 852)), (pie, CGSize(width: 393, height: 852))])
+                      (mindmap, CGSize(width: 393, height: 852)), (pie, CGSize(width: 393, height: 852)),
+                      (gantt, CGSize(width: 393, height: 852))])
     func opensWholeAndFittedToTheWidth(source: String, window: CGSize) async throws {
         let (scroll, image, host) = try await open(source, in: window)
         defer { host.isHidden = true }
