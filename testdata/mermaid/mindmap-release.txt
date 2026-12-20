@@ -1,0 +1,31 @@
+drawn 47 15
+Release plan
+
+                      ╭─────────╮
+                      │ Release │
+                      ╰────┬────╯
+            ┌──────────────┼─────────────┐
+            │              │             │
+        ┌───┴───┐      ╭───┴────╮   ┌────┴────┐
+        │ Build │      │ Verify │   │ Publish │
+        └───┬───┘      ╰────┬───╯   └─────────┘
+     ┌──────┴─────┐         │
+     │            │         │
+┌────┴────┐   ┌───┴──┐   ┌──┴─────────┐
+│ Package │   │ Sign │   │ Smoke test │
+└─────────┘   └──────┘   └────────────┘
+TTTTTTT TTTT
+
+                      fffffffffff
+                      f lllllll f
+                      fffffafffff
+            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            a              a             a
+        ffffaffff      ffffafffff   fffffafffff
+        f lllll f      f llllll f   f lllllll f
+        ffffaffff      fffffaffff   fffffffffff
+     aaaaaaaaaaaaaa         a
+     a            a         a
+fffffafffff   ffffafff   fffaffffffffff
+f lllllll f   f llll f   f lllll llll f
+fffffffffff   ffffffff   ffffffffffffff

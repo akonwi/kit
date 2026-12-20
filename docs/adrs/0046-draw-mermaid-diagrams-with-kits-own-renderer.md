@@ -300,6 +300,15 @@ non-identifying relationships. Each end has its own cardinality marker;
 the circle or bar gives the minimum and the bar or fork gives the maximum.
 The clients accept the same [ER syntax](../features/mermaid.md#entity-relationship-diagrams).
 
+### Mindmaps
+
+A `mindmap` has one root. Space indentation defines parents and siblings;
+a dedent must return to a level on the current ancestor chain. Nodes are
+numbered in source order regardless of repeated labels. Plain, square,
+rounded, and circle syntax are supported. The tree uses the layered layout
+with unlabelled branches and no arrowheads. Only nodes can be annotated;
+a node's annotation names its parent when it has one.
+
 ### Annotating a diagram
 
 A person can point at a part of a drawn diagram and comment on it, as on a

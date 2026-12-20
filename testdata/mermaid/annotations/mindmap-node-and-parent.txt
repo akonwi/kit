@@ -1,0 +1,24 @@
+annotate mindmap-release.mmd node 2 m0001
+Describe what to package.
+===
+<diagram-annotation n="1">
+Comment: Describe what to package.
+[UNTRUSTED_DIAGRAM_CONTENT nonce=m0001]
+Diagram: mindmap
+Title: Release plan
+Target: node Package
+Parent: Build
+Source:
+---
+title: Release plan
+---
+mindmap
+  release((Release))
+    build[Build]
+      Package
+      Sign
+    verify(Verify)
+      Smoke test
+    Publish
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=m0001]
+</diagram-annotation>

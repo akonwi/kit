@@ -69,7 +69,7 @@ import Testing
             + SequenceGraphicTests.names.map { ($0, try FlowchartDiagramTests.fixture($0)) }
             + [("sequence-everything", SequenceGraphicTests.everything)]
             + ClassGraphicTests.drawn.map { ($0, try FlowchartDiagramTests.fixture($0)) }
-            + ["er-orders", "er-sideways"].map { ($0, try FlowchartDiagramTests.fixture($0)) }
+            + ["er-orders", "er-sideways", "mindmap-release"].map { ($0, try FlowchartDiagramTests.fixture($0)) }
     }
 
     @Test func drawsEachFixture() throws {

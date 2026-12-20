@@ -13,6 +13,7 @@ use kit/tui/mermaid/class_diagram
 use kit/tui/mermaid/er_diagram
 use kit/tui/mermaid/flowchart
 use kit/tui/mermaid/layers
+use kit/tui/mermaid/mindmap
 use kit/tui/mermaid/sequence
 use kit/tui/mermaid/source
 use kit/tui/mermaid/state
@@ -60,6 +61,7 @@ private fn render_lines(text: Str) canvas::Canvas!Str {
       let diagram = try er_diagram::parse(header, body, title)
       layers::draw(er_diagram::graph(diagram), flowchart::clean(diagram.title), diagram.flow)
     },
+    kind == "mindmap" => mindmap::render(try mindmap::parse(header, body, title)),
     state::names(header) => state::render(header, body, title),
     _ => Result::err("`{kind}` diagrams aren't drawn yet"),
   }

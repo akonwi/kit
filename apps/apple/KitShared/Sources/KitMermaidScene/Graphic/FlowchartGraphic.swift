@@ -77,6 +77,7 @@ extension LayeredGraphic {
         case .sequence: nil
         case .classDiagram(let diagram): ClassGraphic.graph(diagram)
         case .erDiagram(let diagram): ERGraphic.graph(diagram)
+        case .mindmap(let diagram): MindmapGraphic.graph(diagram)
         }
     }
 }

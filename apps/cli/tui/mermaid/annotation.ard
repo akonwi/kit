@@ -5,6 +5,7 @@ use kit/tui/mermaid/class_diagram
 use kit/tui/mermaid/er_diagram
 use kit/tui/mermaid/flowchart
 use kit/tui/mermaid/layers
+use kit/tui/mermaid/mindmap
 use kit/tui/mermaid/sequence
 use kit/tui/mermaid/source
 use kit/tui/mermaid/state
@@ -703,6 +704,22 @@ fn describe(text: Str, target: canvas::Target, index: Int) [Str]!Str {
           }
         },
         _ => { known = false },
+      }
+    },
+    kind == "mindmap" => {
+      let diagram = try mindmap::parse(parts.header, parts.body, parts.title)
+      if diagram.title != "" {
+        lines.push("Title: {diagram.title}")
+      }
+      if target == canvas::Target::node and index >= 0 and index < diagram.nodes.size() {
+        let node = diagram.nodes.at(index).expect("mindmap node")
+        lines.push("Target: node {node.label}")
+        if node.parent >= 0 {
+          let parent = diagram.nodes.at(node.parent).expect("mindmap parent")
+          lines.push("Parent: {parent.label}")
+        }
+      } else {
+        known = false
       }
     },
     kind == "erDiagram" => {

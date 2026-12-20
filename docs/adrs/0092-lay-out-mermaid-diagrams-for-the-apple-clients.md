@@ -227,6 +227,12 @@ non-identifying relationships. Each end has its own cardinality marker;
 the circle or bar gives the minimum and the bar or fork gives the maximum.
 The clients accept the same [ER syntax](../features/mermaid.md#entity-relationship-diagrams).
 
+### Mindmaps
+
+A mindmap uses the layered graph with one vertex per source node and one
+unmarked edge per parent-child relationship. Node shapes use the flowchart
+outlines. Node hit regions follow source order; branches have no hit region.
+
 ### Layered layout
 
 Graph-shaped diagrams share a layered layout in points. Edges that close a
