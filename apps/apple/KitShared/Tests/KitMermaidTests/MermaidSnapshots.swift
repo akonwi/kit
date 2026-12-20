@@ -64,7 +64,9 @@ import Testing
         try StateGraphicTests.names.map { ($0, try StateDiagramTests.fixture($0)) }
             + [("state-at-the-limits", StateGraphicTests.atTheLimits),
                ("state-stacked-loops", StateGraphicTests.stackedLoops),
-               ("state-loops-and-notes", StateGraphicTests.loopsAndNotes)]
+               ("state-loops-and-notes", StateGraphicTests.loopsAndNotes),
+               ("state-loop-between-notes", StateGraphicTests.loopBetweenNotes),
+               ("state-loops-sharing-note-side", StateGraphicTests.loopsSharingNoteSide)]
             + FlowchartDiagramTests.drawn.map { ($0, try FlowchartDiagramTests.fixture($0)) }
             + [("flowchart-every-shape", FlowchartGraphicTests.everyShape)]
             + SequenceGraphicTests.names.map { ($0, try FlowchartDiagramTests.fixture($0)) }

@@ -121,12 +121,12 @@ sideways, as for subgraphs side by side.
 A note sits beside its state across the flow, as in the terminal: on the
 left or right flowing down or up, above or below flowing sideways. It is a
 box in the note colors around its text, wrapped as a transition's is,
-joined to the middle of the state's side by a short dotted line. A
-state's loops are drawn on the other side when it has a note only after
-it, so the note's line crosses none; with notes on both sides, the one
-after sits past the loops. Layout keeps room for a note on its side and
-makes the state's layer as thick as the note, so it sits inside the frames
-holding its state and clear of everything else.
+joined to the state's side by a short dotted line. A state's loops are
+usually drawn beside it, opposite a lone note. With notes on both sides,
+the loops use a free end along the flow. If both ends have transitions,
+the loops and the offset right-note connector use separate parts of the
+same side. Layout reserves room for the notes and loops within their
+state's layer and any enclosing frames.
 
 Parts are `state`, `transition`, and `note`, numbered in the order the
 parser meets them, `[*]` and composite states included; a composite state is pointed at

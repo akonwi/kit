@@ -32,12 +32,15 @@ struct StateGraphicTests {
     /// Every fixture, a diagram at the parser's limits, and loops stacked on
     /// one state pass the layout checks every graphic must, in every
     /// direction, standard and compact.
-    @Test(arguments: names + ["state-at-the-limits", "state-stacked-loops", "state-loops-and-notes"])
+    @Test(arguments: names + ["state-at-the-limits", "state-stacked-loops", "state-loops-and-notes",
+                               "state-loop-between-notes", "state-loops-sharing-note-side"])
     func everyLayoutIsReadable(_ name: String) throws {
         let source = switch name {
         case "state-at-the-limits": Self.atTheLimits
         case "state-stacked-loops": Self.stackedLoops
         case "state-loops-and-notes": Self.loopsAndNotes
+        case "state-loop-between-notes": Self.loopBetweenNotes
+        case "state-loops-sharing-note-side": Self.loopsSharingNoteSide
         default: try StateDiagramTests.fixture(name)
         }
         let diagram = try StateDiagramTests.read(source)
@@ -63,6 +66,22 @@ struct StateGraphicTests {
         let loop = try #require(Self.edges(graphic).first { $0.part == Part(.transition, 1) })
         #expect(loop.points().allSatisfy { $0.x >= waiting.maxX - 0.5 })
         #expect(abs(loop.start.x - waiting.maxX) < 0.01 && abs(loop.head.tip.x - waiting.maxX) < 0.01)
+    }
+
+    @Test(arguments: [StateDiagram.Direction.down, .up, .right, .left])
+    func loopBetweenNotesUsesAFreeEnd(_ direction: StateDiagram.Direction) throws {
+        for (transition, downstream) in [("", false), ("\n[*] --> Retrying", true),
+                                         ("\nRetrying --> [*]", false)] {
+            let (_, graphic) = try Self.make(Self.loopBetweenNotes + transition, direction: direction)
+            let state = try #require(Self.boxes(graphic)[Part(.state, 0)])
+            let loop = try #require(Self.edges(graphic).first { $0.part == Part(.transition, 0) })
+            let horizontal = direction == .right || direction == .left
+            let end = downstream != (direction == .left || direction == .up)
+            let side = horizontal ? (end ? state.maxX : state.minX) : (end ? state.maxY : state.minY)
+            let offsets = loop.points().map { ((horizontal ? $0.x : $0.y) - side) * (end ? 1 : -1) }
+            #expect(offsets.allSatisfy { $0 >= -0.01 })
+            #expect((offsets.max() ?? 0) > 10)
+        }
     }
 
     /// A composite state frames the states it holds, under its text, with
@@ -399,6 +418,23 @@ struct StateGraphicTests {
           Waiting --> [*]
           note right of Retrying : tries the job again
           note left of Waiting : until someone answers
+        """
+
+    static let loopBetweenNotes = """
+        stateDiagram-v2
+          Retrying --> Retrying : retry
+          note left of Retrying : Left note
+          note right of Retrying : Right note
+        """
+
+    /// Both ends along the flow are occupied. Keep the note connector clear
+    /// even when the loops take several bands beside the state.
+    static let loopsSharingNoteSide = loopBetweenNotes + """
+
+          [*] --> Retrying
+          Retrying --> Retrying : wait a little longer
+          Retrying --> Retrying
+          Retrying --> [*]
         """
 
     /// 58 states, a start and an end, and 120 transitions: a chain, with a
