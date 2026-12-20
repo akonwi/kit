@@ -97,6 +97,22 @@ public struct MermaidGraphicPicture: View {
             case .band(let rect, let hue, let depth):
                 context.fill(Path(roundedRect: rect, cornerRadius: LayeredGraphic.frameRadius, style: .continuous),
                              with: .color(bandColor(hue, depth: depth, dark: dark, card: ink(.card), neutral: ink(.secondary))))
+            case .sector(let center, let radius, let start, let end, let hue):
+                var sector = Path()
+                if end - start >= 2 * .pi {
+                    sector.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius,
+                                                 width: radius * 2, height: radius * 2))
+                } else {
+                    sector.move(to: center)
+                    sector.addArc(center: center, radius: radius, startAngle: .radians(Double(start - .pi / 2)),
+                                  endAngle: .radians(Double(end - .pi / 2)), clockwise: false)
+                    sector.closeSubpath()
+                }
+                context.fill(sector, with: .color(categoricalColor(hue, dark: dark)))
+                context.stroke(sector, with: .color(ink(.card)), lineWidth: 1)
+            case .swatch(let rect, let hue):
+                context.fill(Path(roundedRect: rect, cornerRadius: 3, style: .continuous),
+                             with: .color(categoricalColor(hue, dark: dark)))
             case .tag(let rect):
                 let shape = Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: SequenceGraphic.tagRadius,
                                  style: .continuous)
@@ -360,6 +376,11 @@ public struct MermaidGraphicPicture: View {
     /// A `rect` band's tint: the card mixed with its hue, at the theme's
     /// accents' lightness, or with the neutral color, a little more for
     /// each band it is inside, so a band inside another shows its own hue.
+    static func categoricalColor(_ hue: MermaidGraphic.Hue, dark: Bool) -> Color {
+        let rgb = OKLCH.rgb(lightness: dark ? 0.72 : 0.6, chroma: 0.15, hue: hue.angle)
+        return Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue)
+    }
+
     static func bandColor(_ hue: MermaidGraphic.Hue?, depth: Int, dark: Bool, card: Color, neutral: Color) -> Color {
         let amount = (dark ? 0.2 : 0.16) + 0.06 * Double(min(depth, 3))
         guard let hue else { return card.mix(with: neutral, by: amount * 0.6) }

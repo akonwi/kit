@@ -78,6 +78,7 @@ extension LayeredGraphic {
         case .classDiagram(let diagram): ClassGraphic.graph(diagram)
         case .erDiagram(let diagram): ERGraphic.graph(diagram)
         case .mindmap(let diagram): MindmapGraphic.graph(diagram)
+        case .pie: nil
         }
     }
 }
@@ -91,6 +92,9 @@ extension MermaidGraphic {
                      budget: LayoutBudget) throws -> MermaidGraphic {
         if case .sequence(let sequence) = diagram {
             return try SequenceGraphic.make(sequence, fonts: fonts, compact: compact, budget: budget)
+        }
+        if case .pie(let pie) = diagram {
+            return try PieGraphic.make(pie, fonts: fonts, compact: compact, budget: budget)
         }
         guard let graph = LayeredGraphic.graph(diagram) else { throw NotDrawn(reason: "the diagram isn't a graph") }
         return try LayeredGraphic.make(graph, fonts: fonts, direction: direction, compact: compact, budget: budget)

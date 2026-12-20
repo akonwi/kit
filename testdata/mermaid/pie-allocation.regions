@@ -1,0 +1,7 @@
+0 4 18 4 box node 0 slice Build
+0 5 17 5 box node 1 slice Review
+0 6 20 6 box node 2 slice Support
+0 7 20 7 box node 3 slice Unassigned
+1 2 18 2 box node 0 slice Build
+19 2 27 2 box node 1 slice Review
+28 2 32 2 box node 2 slice Support

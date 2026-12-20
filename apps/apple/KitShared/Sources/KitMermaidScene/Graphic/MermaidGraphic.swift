@@ -250,6 +250,10 @@ public struct MermaidGraphic: Equatable, Sendable {
         /// theme's neutral color, under what it holds, and how many bands
         /// it is inside, each tinting it a little more.
         case band(CGRect, Hue?, depth: Int)
+        /// A pie slice, measured clockwise from twelve o'clock.
+        case sector(center: CGPoint, radius: CGFloat, start: CGFloat, end: CGFloat, hue: Hue)
+        /// A pie legend's categorical color chip.
+        case swatch(CGRect, Hue)
         /// A sequence block's keyword's tag, at its frame's corner.
         case tag(CGRect)
         /// A dashed line dividing a sequence block, from one point straight
@@ -268,6 +272,7 @@ public struct MermaidGraphic: Equatable, Sendable {
     public enum Shape: Equatable, Sendable {
         case box(CGRect)
         case line([CGPoint])
+        case sector(center: CGPoint, radius: CGFloat, start: CGFloat, end: CGFloat)
     }
 
     public struct Hit: Equatable, Sendable {
@@ -278,6 +283,8 @@ public struct MermaidGraphic: Equatable, Sendable {
             switch shape {
             case .box(let rect): Hit(part: part, shape: .box(rect.offsetBy(dx: offset.dx, dy: offset.dy)))
             case .line(let points): Hit(part: part, shape: .line(points.map { $0.moved(by: offset) }))
+            case .sector(let center, let radius, let start, let end):
+                Hit(part: part, shape: .sector(center: center.moved(by: offset), radius: radius, start: start, end: end))
             }
         }
     }
@@ -314,6 +321,14 @@ public struct MermaidGraphic: Equatable, Sendable {
             }
         }
         if let found { return found }
+        for hit in hits {
+            guard case .sector(let center, let radius, let start, let end) = hit.shape else { continue }
+            let dx = point.x - center.x, dy = point.y - center.y
+            if dx * dx + dy * dy > radius * radius { continue }
+            let angle = atan2(dx, -dy)
+            let clockwise = angle < 0 ? angle + 2 * .pi : angle
+            if clockwise >= start && clockwise < end { return hit.part }
+        }
         var nearest = Self.lineReach
         var tie = false
         for hit in hits {
@@ -342,6 +357,18 @@ public struct MermaidGraphic: Equatable, Sendable {
                 let grown = rect.insetBy(dx: -MermaidHighlight.outset, dy: -MermaidHighlight.outset)
                 boxes.append(grown)
                 bounds = bounds.union(grown)
+            case .sector(let center, let radius, let start, let end):
+                let steps = max(1, Int(ceil((end - start) / (.pi / 24))))
+                let arc = (0...steps).map { index in
+                    let angle = start + (end - start) * CGFloat(index) / CGFloat(steps)
+                    return CGPoint(x: center.x + sin(angle) * radius, y: center.y - cos(angle) * radius)
+                }
+                let points = end - start >= 2 * .pi ? arc : [center] + arc + [center]
+                for (from, to) in zip(points, points.dropFirst()) {
+                    lines.append(MermaidHighlight.Segment(from: from, to: to))
+                    bounds = bounds.union(CGRect(x: min(from.x, to.x), y: min(from.y, to.y),
+                                                 width: abs(to.x - from.x), height: abs(to.y - from.y)))
+                }
             case .line(let points):
                 for (from, to) in zip(points, points.dropFirst()) {
                     lines.append(MermaidHighlight.Segment(from: from, to: to))
@@ -481,7 +508,9 @@ extension MermaidGraphic.Element {
             return edge.bounds.union(CGRect(x: tip.x - reach, y: tip.y - reach, width: reach * 2, height: reach * 2))
                 .insetBy(dx: -1, dy: -1)
         case .plate(let rect), .node(_, let rect), .frame(let rect), .note(let rect), .region(let rect),
-             .band(let rect, _, _), .tag(let rect), .badge(let rect), .activation(let rect): return rect
+             .band(let rect, _, _), .swatch(let rect, _), .tag(let rect), .badge(let rect), .activation(let rect): return rect
+        case .sector(let center, let radius, _, _, _):
+            return CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
         case .lifeline(let from, let to), .divider(let from, let to), .rule(let from, let to):
             return CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y))
         case .text: return .null
@@ -504,6 +533,9 @@ extension MermaidGraphic.Element {
         case .text(let text, let point, let role): .text(text, at: point.moved(by: offset), role)
         case .lifeline(let from, let to): .lifeline(from.moved(by: offset), to.moved(by: offset))
         case .band(let rect, let hue, let depth): .band(rect.offsetBy(dx: offset.dx, dy: offset.dy), hue, depth: depth)
+        case .sector(let center, let radius, let start, let end, let hue):
+            .sector(center: center.moved(by: offset), radius: radius, start: start, end: end, hue: hue)
+        case .swatch(let rect, let hue): .swatch(rect.offsetBy(dx: offset.dx, dy: offset.dy), hue)
         case .tag(let rect): .tag(rect.offsetBy(dx: offset.dx, dy: offset.dy))
         case .divider(let from, let to): .divider(from.moved(by: offset), to.moved(by: offset))
         case .rule(let from, let to): .rule(from.moved(by: offset), to.moved(by: offset))

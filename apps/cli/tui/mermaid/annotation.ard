@@ -6,6 +6,7 @@ use kit/tui/mermaid/er_diagram
 use kit/tui/mermaid/flowchart
 use kit/tui/mermaid/layers
 use kit/tui/mermaid/mindmap
+use kit/tui/mermaid/pie
 use kit/tui/mermaid/sequence
 use kit/tui/mermaid/source
 use kit/tui/mermaid/state
@@ -704,6 +705,19 @@ fn describe(text: Str, target: canvas::Target, index: Int) [Str]!Str {
           }
         },
         _ => { known = false },
+      }
+    },
+    kind == "pie" => {
+      let diagram = try pie::parse(parts.header, parts.body, parts.title)
+      if diagram.title != "" {
+        lines.push("Title: {diagram.title}")
+      }
+      if target == canvas::Target::node and index >= 0 and index < diagram.slices.size() {
+        let slice = diagram.slices.at(index).expect("pie slice")
+        lines.push("Target: slice {slice.label}")
+        lines.push("Value: {slice.written}")
+      } else {
+        known = false
       }
     },
     kind == "mindmap" => {

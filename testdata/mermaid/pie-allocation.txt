@@ -1,0 +1,17 @@
+drawn 34 8
+Time allocation
+
+▕AAAAAAAAAAAAAAAAAABBBBBBBBBCCCCC▏
+
+A  Build (5.5, 55%)
+B  Review (3, 30%)
+C  Support (1.5, 15%)
+D  Unassigned (0, 0%)
+TTTT TTTTTTTTTT
+
+fLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLf
+
+l  lllll lllll llll
+l  llllll lll llll
+l  lllllll lllll llll
+l  llllllllll lll lll

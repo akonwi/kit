@@ -14,6 +14,7 @@ import Testing
 /// iPhone's. It draws the group test graphs too, at their own size. It
 /// asserts only that each one is written;
 /// run it with `KIT_MERMAID_SNAPSHOTS=<dir> swift test --filter MermaidSnapshots`.
+/// Set `KIT_MERMAID_SNAPSHOT_FIXTURE` to a fixture name to render only it.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["KIT_MERMAID_SNAPSHOTS"] != nil))
 @MainActor struct MermaidSnapshots {
     static let fonts = MermaidGraphic.Fonts.system(size: 13)
@@ -69,14 +70,17 @@ import Testing
             + SequenceGraphicTests.names.map { ($0, try FlowchartDiagramTests.fixture($0)) }
             + [("sequence-everything", SequenceGraphicTests.everything)]
             + ClassGraphicTests.drawn.map { ($0, try FlowchartDiagramTests.fixture($0)) }
-            + ["er-orders", "er-sideways", "mindmap-release"].map { ($0, try FlowchartDiagramTests.fixture($0)) }
+            + ["er-orders", "er-sideways", "mindmap-release", "pie-allocation"].map { ($0, try FlowchartDiagramTests.fixture($0)) }
     }
 
     @Test func drawsEachFixture() throws {
         let directory = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["KIT_MERMAID_SNAPSHOTS"]))
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let cache = MermaidGraphicCache()
-        for (name, source) in try Self.sources() {
+        let fixture = ProcessInfo.processInfo.environment["KIT_MERMAID_SNAPSHOT_FIXTURE"]
+        let sources = try Self.sources().filter { fixture == nil || $0.0 == fixture }
+        try #require(!sources.isEmpty)
+        for (name, source) in sources {
             let diagram = try GraphDiagram.read(source).get()
             for width in Self.widths {
                 // A debug build can take longer than the app's budget on the

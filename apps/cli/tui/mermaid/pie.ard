@@ -1,0 +1,155 @@
+use cooper/ui
+use kit/tui/mermaid/canvas
+use kit/tui/mermaid/flowchart
+use go:regexp
+use go:strconv
+use go:strings
+
+// Fixed-point millionths preserve decimal shares and their rounding.
+struct Sector {
+  label: Str,
+  written: Str,
+  value: Int,
+}
+
+struct Diagram {
+  title: Str,
+  show_data: Bool,
+  slices: [Sector],
+  total: Int,
+}
+
+private fn units(written: Str) Int {
+  let parts = strings::Split(written, ".")
+  let whole = strconv::Atoi(parts.at(0).or("")).or(0)
+  let fraction = parts.at(1).or("")
+  let digits = fraction + strings::Repeat("0", 6 - fraction.size())
+  whole * 1000000 + strconv::Atoi(digits).or(0)
+}
+
+fn parse(header: Str, body: [Str], title: Str) Diagram!Str {
+  let show_data = header == "pie showData" or strings::HasPrefix(header, "pie showData title ")
+  let inline_title = match show_data {
+    true => strings::TrimPrefix(header, "pie showData title "),
+    false => strings::TrimPrefix(header, "pie title "),
+  }
+  let has_inline_title = inline_title != header
+  try require(
+    header == "pie" or header == "pie showData" or has_inline_title,
+    "unexpected text after `pie`",
+  )
+  let row = regexp::MustCompile("^\"([^\"\r\n]+)\"[ \t]*:[ \t]*([0-9]{{1,9}}(?:\\.[0-9]{{1,6}})?)$")
+  let slices = &mut List::new<Sector>()
+  let seen = &mut Map::new<Bool>()
+  mut total = 0
+  mut heading = match has_inline_title {
+    true => strings::TrimSpace(inline_title),
+    false => title,
+  }
+  mut titled = has_inline_title
+  for raw in body {
+    let line = strings::TrimSpace(raw)
+    if line != "" and not strings::HasPrefix(line, "%%") {
+      if strings::HasPrefix(line, "title ") {
+        try require(not titled and slices.size() == 0, "pie title must appear once before slices")
+        heading = strings::TrimSpace(strings::TrimPrefix(line, "title "))
+        titled = true
+      } else {
+        let matched = row.FindStringSubmatch(line)
+        let label = strings::TrimSpace(matched.at(1).or(""))
+        try require(label != "", "unsupported pie line `{line}`")
+        try require(not seen.get(label).or(false), "duplicate pie label `{label}`")
+        try require(slices.size() < 12, "more than 12 pie slices")
+        seen.set(label, true)
+        let written = matched.at(2).or("")
+        let value = units(written)
+        total =+ value
+        slices.push(
+          Sector{
+            label: label,
+            written: written,
+            value: value,
+          },
+        )
+      }
+    }
+  }
+  try require(total > 0, "a pie chart needs a positive total")
+  Result::ok(
+    Diagram{
+      title: heading,
+      show_data: show_data,
+      slices: slices.*,
+      total: total,
+    },
+  )
+}
+
+// Round the cumulative share to a cell boundary. Adjacent slices share the
+// same boundary, so the segments always fill exactly one track.
+private fn share(value: Int, total: Int, scale: Int) Int {
+  (2 * scale * value + total) / (2 * total)
+}
+
+fn render(diagram: Diagram) canvas::Canvas {
+  let track = 32
+  let keys = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"]
+  let title = flowchart::clean(diagram.title)
+  let legend = &mut List::new<Str>()
+  mut width = track + 2
+  if ui::text_width(title) > width {
+    width = ui::text_width(title)
+  }
+  mut index = 0
+  for slice in diagram.slices {
+    let label = flowchart::clean(slice.label)
+    let key = keys.at(index).expect("slice key")
+    let percent = share(slice.value, diagram.total, 100)
+    let detail = match diagram.show_data {
+      true => "{slice.written}, {percent}%",
+      false => "{percent}%",
+    }
+    let text = "{key}  {label} ({detail})"
+    legend.push(text)
+    if ui::text_width(text) > width {
+      width = ui::text_width(text)
+    }
+    index =+ 1
+  }
+  let bar_y = match title == "" {
+    true => 0,
+    false => 2,
+  }
+  let drawing = canvas::new(width, bar_y + 2 + legend.size())
+  if title != "" {
+    drawing.write(0, 0, title, canvas::Role::title, true)
+  }
+  drawing.write(0, bar_y, "▕", canvas::Role::frame, false)
+  drawing.write(track + 1, bar_y, "▏", canvas::Role::frame, false)
+  mut sum = 0
+  mut start = 0
+  index = 0
+  for slice in diagram.slices {
+    sum =+ slice.value
+    let end = share(sum, diagram.total, track)
+    let key = keys.at(index).expect("slice key")
+    if end > start {
+      drawing.write(start + 1, bar_y, strings::Repeat(key, end - start), canvas::Role::label, true)
+      drawing.mark(canvas::Target::node, index, start + 1, bar_y, end, bar_y, false)
+    }
+    let row = bar_y + 2 + index
+    let text = legend.at(index).expect("slice legend")
+    drawing.write(0, row, text, canvas::Role::label, false)
+    drawing.mark(canvas::Target::node, index, 0, row, ui::text_width(text) - 1, row, false)
+    start = end
+    index =+ 1
+  }
+  drawing.*
+}
+
+private fn require(ok: Bool, reason: Str) Void!Str {
+  match ok {
+    true => Result::ok(()),
+    false => Result::err(reason),
+  }
+}

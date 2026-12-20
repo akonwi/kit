@@ -1,0 +1,19 @@
+annotate pie-allocation.mmd node 1 p0001
+Review time is capped.
+===
+<diagram-annotation n="1">
+Comment: Review time is capped.
+[UNTRUSTED_DIAGRAM_CONTENT nonce=p0001]
+Diagram: pie showData
+Title: Time allocation
+Target: slice Review
+Value: 3
+Source:
+pie showData
+  title Time allocation
+  "Build" : 5.5
+  "Review" : 3
+  "Support" : 1.5
+  "Unassigned" : 0
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=p0001]
+</diagram-annotation>
