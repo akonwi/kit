@@ -292,6 +292,14 @@ hollow diamonds at either endpoint. Quoted multiplicities sit by their own
 ports without covering the routes. The [supported syntax](../features/mermaid.md#class-diagrams)
 is shared with the Apple clients.
 
+### Entity relationship diagrams
+
+`erDiagram` uses the layered layout for entity boxes with an attribute
+compartment. Solid and dotted lines distinguish identifying and
+non-identifying relationships. Each end has its own cardinality marker;
+the circle or bar gives the minimum and the bar or fork gives the maximum.
+The clients accept the same [ER syntax](../features/mermaid.md#entity-relationship-diagrams).
+
 ### Annotating a diagram
 
 A person can point at a part of a drawn diagram and comment on it, as on a

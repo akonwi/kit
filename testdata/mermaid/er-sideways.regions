@@ -1,0 +1,8 @@
+0 0 10 2 box node 0 entity LIBRARY
+10 1 25 1 line edge 0 relationship LIBRARY |o..|{ COPY
+11 1 11 1 line edge 0 relationship LIBRARY |o..|{ COPY
+12 1 12 1 line edge 0 relationship LIBRARY |o..|{ COPY
+16 1 22 1 box edge 0 relationship LIBRARY |o..|{ COPY
+24 1 24 1 line edge 0 relationship LIBRARY |o..|{ COPY
+25 1 25 1 line edge 0 relationship LIBRARY |o..|{ COPY
+26 0 33 2 box node 1 entity COPY

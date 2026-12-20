@@ -828,11 +828,11 @@ test fn streaming_mermaid_fence_shows_source_until_it_closes() Void!Str {
 }
 
 test fn undrawable_mermaid_shows_source_with_the_reason() Void!Str {
-  let terminal = mount("```mermaid\nerDiagram\n  A -- B\n```", 40, 6)
+  let terminal = mount("```mermaid\njourney\n  A -- B\n```", 40, 6)
   defer terminal.destroy()
   expect_prefix_rows(
     terminal,
-    [" erDiagram", "   A -- B", "Diagram not drawn: `erDiagram` diagrams", "aren't drawn yet", ""],
+    [" journey", "   A -- B", "Diagram not drawn: `journey` diagrams", "aren't drawn yet", ""],
   )
 }
 

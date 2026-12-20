@@ -10,6 +10,7 @@ use kit/tui/controls
 use kit/tui/diagram_notes
 use kit/tui/mermaid/canvas
 use kit/tui/mermaid/class_diagram
+use kit/tui/mermaid/er_diagram
 use kit/tui/mermaid/flowchart
 use kit/tui/mermaid/layers
 use kit/tui/mermaid/sequence
@@ -54,6 +55,10 @@ private fn render_lines(text: Str) canvas::Canvas!Str {
     kind == "classDiagram" => {
       let diagram = try class_diagram::parse(header, body, title)
       layers::draw(class_diagram::graph(diagram), flowchart::clean(diagram.title), diagram.flow)
+    },
+    kind == "erDiagram" => {
+      let diagram = try er_diagram::parse(header, body, title)
+      layers::draw(er_diagram::graph(diagram), flowchart::clean(diagram.title), diagram.flow)
     },
     state::names(header) => state::render(header, body, title),
     _ => Result::err("`{kind}` diagrams aren't drawn yet"),
@@ -648,7 +653,7 @@ test fn only_a_top_level_frontmatter_title_is_used() Void!Str {
 test fn unsupported_diagrams_explain_why_they_are_not_drawn() Void!Str {
   let reasons = [
     render("flowchart XY\n  A --> B"),
-    render("erDiagram\n  A -- B"),
+    render("journey\n  A -- B"),
     render("\n%% nothing\n"),
     render("---\ntitle: open"),
     render("sequenceDiagram autonumber\nA->>B: hi"),
@@ -656,7 +661,7 @@ test fn unsupported_diagrams_explain_why_they_are_not_drawn() Void!Str {
   ]
   let expected = [
     "unknown direction `XY`",
-    "`erDiagram` diagrams aren't drawn yet",
+    "`journey` diagrams aren't drawn yet",
     "the diagram is empty",
     "the frontmatter isn't closed",
     "unexpected text after `sequenceDiagram`",

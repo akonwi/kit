@@ -1,0 +1,14 @@
+---
+title: Orders
+---
+erDiagram
+  CUSTOMER {
+    int id PK
+    string name
+  }
+  ORDER {
+    int id PK
+    int customerId FK
+  }
+  CUSTOMER ||--o{ ORDER : places
+  ORDER }|..o| SHIPMENT : "travels in"

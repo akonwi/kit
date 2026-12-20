@@ -1,0 +1,7 @@
+drawn 34 3
+┌─────────┐               ┌──────┐
+│ LIBRARY ├│○┈┈┈ lends ┈│≺│ COPY │
+└─────────┘               └──────┘
+fffffffffff               ffffffff
+f lllllll aaaaaa lllll aaaf llll f
+fffffffffff               ffffffff

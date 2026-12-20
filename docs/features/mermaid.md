@@ -29,7 +29,8 @@ active theme. In the macOS app, a diagram's
 
 You can point at part of a drawn diagram and comment on it: a flowchart's
 nodes, edges, and subgraphs; a sequence diagram's participants, messages,
-notes, and blocks; or a class diagram's classes and relationships.
+notes, and blocks; a class diagram's classes and relationships; or an ER
+diagram's entities and relationships.
 
 1. Turn on **Annotate**: under the diagram in the terminal, on the diagram in
    the macOS app, and in the full-screen diagram on iOS.
@@ -204,6 +205,27 @@ beside their respective classes. `direction TB`, `TD`, `BT`, `LR`, and `RL`
 control the layout. Namespaces, notes, styling, and links are not supported.
 The parser limits each diagram to 60 classes, 120 relationships, and 200
 statements.
+
+### Entity relationship diagrams
+
+Use `erDiagram` and name each entity on its own line, in a relationship, or
+with a braced attribute block. Attributes take a type, a name, optional
+`PK`, `FK`, and `UK` keys (comma-separated), and an optional quoted comment.
+
+```mermaid
+erDiagram
+  CUSTOMER {
+    int id PK
+    string name
+  }
+  CUSTOMER ||--o{ ORDER : places
+```
+
+A relationship has one cardinality at each end, a solid identifying (`--`)
+or dotted non-identifying (`..`) line, and a quoted or bare label after `:`.
+Each end can be exactly one, zero or one, one or more, or zero or more.
+`direction TB`, `TD`, `BT`, `LR`, and `RL` control the layout. Entity aliases,
+word-form cardinalities, and styling are not supported.
 
 ### Other diagram types
 

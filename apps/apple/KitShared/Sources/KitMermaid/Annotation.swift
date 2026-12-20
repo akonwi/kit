@@ -383,6 +383,25 @@ public enum DiagramAnnotationText {
         return lines
     }
 
+    // MARK: Entity relationship diagrams
+
+    /// A relationship token as Mermaid writes it, including both endpoint cardinalities.
+    private static func relationshipToken(_ relationship: ERDiagram.Relationship) -> String {
+        let from = switch relationship.fromEnd {
+        case .one: "||"
+        case .optionalOne: "|o"
+        case .many: "}|"
+        case .optionalMany: "}o"
+        }
+        let to = switch relationship.toEnd {
+        case .one: "||"
+        case .optionalOne: "o|"
+        case .many: "|{"
+        case .optionalMany: "o{"
+        }
+        return from + (relationship.identifying ? "--" : "..") + to
+    }
+
     /// What Kit reads from source's diagram about a part: its type, title,
     /// and the part with what it connects to.
     public static func describe(_ source: String, _ part: Part) throws -> [String] {
@@ -403,6 +422,23 @@ public enum DiagramAnnotationText {
             known = inSequence(diagram, part)
             if diagram.title != "" { lines.append("Title: \(diagram.title)") }
             if known { lines += sequenceLines(diagram, part) }
+        } else if Mermaid.firstWord(parts.header) == "erDiagram" {
+            let diagram = try ERDiagram.parse(parts)
+            if !diagram.title.isEmpty { lines.append("Title: \(diagram.title)") }
+            switch part.target {
+            case .node where diagram.entities.indices.contains(part.index):
+                let entity = diagram.entities[part.index]
+                lines.append("Target: entity \(entity.id)")
+                if !entity.attributes.isEmpty { lines.append("Attributes: \(listed(entity.attributes))") }
+                known = true
+            case .edge where diagram.relationships.indices.contains(part.index):
+                let relationship = diagram.relationships[part.index]
+                let from = diagram.entities[relationship.from].id, to = diagram.entities[relationship.to].id
+                lines.append("Target: relationship \(from) \(relationshipToken(relationship)) \(to)")
+                if !relationship.label.isEmpty { lines.append("Label: \(relationship.label)") }
+                known = true
+            default: known = false
+            }
         } else if Mermaid.firstWord(parts.header) == "classDiagram" {
             let diagram = try ClassDiagram.parse(parts)
             if !diagram.title.isEmpty { lines.append("Title: \(diagram.title)") }
