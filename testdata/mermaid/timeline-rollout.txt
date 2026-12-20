@@ -1,0 +1,27 @@
+drawn 28 13
+Product rollout
+
+  Preview
+● Monday
+├─  Publish preview
+├─  Invite testers
+├─  Triage feedback at 09:30
+● Wednesday
+├─  Open public beta
+│ Launch
+● Friday
+├─  Ship to everyone
+● Next week
+TTTTTTT TTTTTTT
+
+  KKKKKKK
+K TTTTTT
+KK  lllllll lllllll
+KK  llllll lllllll
+KK  llllll llllllll ll lllll
+K TTTTTTTTT
+KK  llll llllll llll
+f KKKKKK
+K TTTTTT
+KK  llll ll llllllll
+K TTTT TTTT

@@ -1,0 +1,23 @@
+annotate timeline-rollout.mmd note 2 t0001
+Can we move triage earlier?
+===
+<diagram-annotation n="1">
+Comment: Can we move triage earlier?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=t0001]
+Diagram: timeline
+Title: Product rollout
+Target: event Triage feedback at 09:30
+Period: Monday
+Section: Preview
+Source:
+timeline
+  title Product rollout
+  section Preview
+    Monday : Publish preview : Invite testers
+      : Triage feedback at 09:30
+    Wednesday : Open public beta
+  section Launch
+    Friday : Ship to everyone
+    Next week
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=t0001]
+</diagram-annotation>

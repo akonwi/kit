@@ -1,0 +1,9 @@
+0 10 7 10 box node 2 period Friday
+0 11 19 11 box note 4 event Ship to everyone
+0 12 10 12 box node 3 period Next week
+0 3 7 3 box node 0 period Monday
+0 4 18 4 box note 0 event Publish preview
+0 5 17 5 box note 1 event Invite testers
+0 6 27 6 box note 2 event Triage feedback at 09:30
+0 7 10 7 box node 1 period Wednesday
+0 8 19 8 box note 3 event Open public beta

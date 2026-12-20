@@ -19,6 +19,7 @@ use kit/tui/mermaid/pie
 use kit/tui/mermaid/sequence
 use kit/tui/mermaid/source
 use kit/tui/mermaid/state
+use kit/tui/mermaid/timeline
 use kit/tui/theme
 use go:os
 use go:strings
@@ -65,6 +66,7 @@ private fn render_lines(text: Str, available: Int) canvas::Canvas!Str {
       layers::draw(er_diagram::graph(diagram), flowchart::clean(diagram.title), diagram.flow)
     },
     kind == "mindmap" => mindmap::render(try mindmap::parse(header, body, title)),
+    kind == "timeline" => Result::ok(timeline::render(try timeline::parse(header, body, title))),
     kind == "gantt" => Result::ok(gantt::render(try gantt::parse(header, body, title))),
     kind == "pie" => Result::ok(pie::render(try pie::parse(header, body, title), available)),
     state::names(header) => state::render(header, body, title),
@@ -1056,5 +1058,22 @@ test fn gantt_bars_and_milestones_share_targets_with_their_labels() Void!Str {
   testing::assert(
     milestone.target == canvas::Target::node and milestone.index == 1 and milestone_label.index == milestone.index,
     "a milestone's label and diamond annotate the same task",
+  )
+}
+
+test fn timeline_markers_keep_periods_and_events_distinct() Void!Str {
+  let drawing = try render("timeline\nMonday : Start at 09:30\n : Review\nTuesday")
+  try testing::assert(drawing.shown(0, 0) == "●", "a period starts on the spine")
+  let period = part_at(drawing, 0, 0).expect("period marker")
+  let event = part_at(drawing, 4, 1).expect("event label")
+  let continued = part_at(drawing, 0, 2).expect("continued event branch")
+  let next = part_at(drawing, 2, 3).expect("eventless period label")
+  try testing::assert(
+    period.target == canvas::Target::node and period.index == 0 and next.target == canvas::Target::node and next.index == 1,
+    "periods keep their own indices",
+  )
+  testing::assert(
+    event.target == canvas::Target::note and event.index == 0 and continued.target == canvas::Target::note and continued.index == 1,
+    "each event has its own target regardless of period",
   )
 }

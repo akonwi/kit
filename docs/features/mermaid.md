@@ -31,7 +31,7 @@ You can point at part of a drawn diagram and comment on it: a flowchart's
 nodes, edges, and subgraphs; a sequence diagram's participants, messages,
 notes, and blocks; a class diagram's classes and relationships; an ER
 diagram's entities and relationships; a mindmap's nodes; a pie chart's slices;
-or a Gantt chart's tasks and milestones.
+a Gantt chart's tasks and milestones; or a timeline's periods and events.
 
 1. Turn on **Annotate**: under the diagram in the terminal, on the diagram in
    the macOS app, and in the full-screen diagram on iOS.
@@ -292,6 +292,28 @@ start and are unique. Prefix a zero-duration milestone with `milestone,`; it
 appears as a diamond rather than a bar. Click a label, bar, or diamond to
 annotate that task. Charts support up to 36 tasks and a 3,660-day span.
 Status tags, holiday exclusions, and custom date formats aren't supported.
+
+### Timelines
+
+Use `timeline` to list periods in source order, with optional `title` and
+`section` headings. A period can stand alone or list events after ` : `.
+An event line starting with `:` stays with the preceding period in the same
+section. Colons inside a word, such as `09:30`, stay in the text.
+
+```mermaid
+timeline
+  title Product rollout
+  section Preview
+    Monday : Publish preview : Invite testers
+      : Triage feedback at 09:30
+    Wednesday : Open public beta
+  section Launch
+    Friday : Ship to everyone
+    Next week
+```
+
+Periods are labels, not dates that Kit sorts or spaces. The chart supports up
+to 24 periods and 48 events. Each period and each event can be annotated.
 
 ### Other diagram types
 

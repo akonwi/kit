@@ -11,6 +11,7 @@ use kit/tui/mermaid/pie
 use kit/tui/mermaid/sequence
 use kit/tui/mermaid/source
 use kit/tui/mermaid/state
+use kit/tui/mermaid/timeline
 use go:strings
 
 // Annotations on a drawn Mermaid diagram: the text the model gets for a
@@ -703,6 +704,35 @@ fn describe(text: Str, target: canvas::Target, index: Int) [Str]!Str {
           }
           if relation.to_count != "" {
             lines.push("To multiplicity: {relation.to_count}")
+          }
+        },
+        _ => { known = false },
+      }
+    },
+    kind == "timeline" => {
+      let diagram = try timeline::parse(parts.header, parts.body, parts.title)
+      if diagram.title != "" {
+        lines.push("Title: {diagram.title}")
+      }
+      let period = match {
+        target == canvas::Target::node and index >= 0 and index < diagram.periods.size() => {
+          let period = diagram.periods.at(index).expect("timeline period")
+          lines.push("Target: period {period.label}")
+          Maybe::new(period)
+        },
+        target == canvas::Target::note and index >= 0 and index < diagram.events.size() => {
+          let event = diagram.events.at(index).expect("timeline event")
+          let period = diagram.periods.at(event.period).expect("timeline period")
+          lines.push("Target: event {event.text}")
+          lines.push("Period: {period.label}")
+          Maybe::new(period)
+        },
+        _ => Maybe::new<timeline::Period>(),
+      }
+      match period {
+        found => {
+          if found.section >= 0 {
+            lines.push("Section: {diagram.sections.at(found.section).expect("timeline section")}")
           }
         },
         _ => { known = false },

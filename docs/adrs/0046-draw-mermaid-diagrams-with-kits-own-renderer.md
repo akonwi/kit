@@ -327,6 +327,13 @@ A milestone has the same start and end. The terminal draws dated bounds, bars
 on a shared scale, and diamonds for milestones. A bar or diamond and its row
 label identify one annotation target, indexed by declaration order.
 
+### Timelines
+
+A `timeline` draws a vertical spine with period markers and indented event
+branches in declaration order. Optional sections group periods without adding
+annotation targets. Periods and events have independent source-order indices.
+A line that starts with `:` continues the latest period in its own section.
+
 ### Annotating a diagram
 
 A person can point at a part of a drawn diagram and comment on it, as on a

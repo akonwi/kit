@@ -146,6 +146,7 @@ public enum GraphDiagram: Equatable, Sendable {
     case mindmap(MindmapDiagram)
     case pie(PieDiagram)
     case gantt(GanttDiagram)
+    case timeline(TimelineDiagram)
 
     /// The diagram source holds, or why it isn't drawn: a type the clients
     /// don't draw, a source too large to read, or the reason its type's
@@ -170,6 +171,7 @@ public enum GraphDiagram: Equatable, Sendable {
             case kind == "mindmap": return .success(.mindmap(try MindmapDiagram.parse(parts)))
             case kind == "pie": return .success(.pie(try PieDiagram.parse(parts)))
             case kind == "gantt": return .success(.gantt(try GanttDiagram.parse(parts)))
+            case kind == "timeline": return .success(.timeline(try TimelineDiagram.parse(parts)))
             default: throw NotDrawn("`\(kind)` diagrams aren't drawn yet")
             }
         } catch let notDrawn as NotDrawn {
@@ -187,7 +189,7 @@ public enum GraphDiagram: Equatable, Sendable {
         case .sequence: .down
         case .classDiagram(let diagram): diagram.direction
         case .erDiagram(let diagram): diagram.direction
-        case .mindmap, .pie, .gantt: .down
+        case .mindmap, .pie, .gantt, .timeline: .down
         }
     }
 }
