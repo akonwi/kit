@@ -1,5 +1,8 @@
+use ard/testing
+
 use cooper/ui
 use kit/tui/mermaid/canvas
+use go:strings
 
 // Layered drawings of directed graphs, flowing top to bottom.
 //
@@ -73,6 +76,8 @@ struct Node {
   id: Str,
   text: Str,
   shape: Shape,
+  // Additional rows, divided from the heading and from each other.
+  sections: [[Str]],
 }
 
 struct Edge {
@@ -746,10 +751,18 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
   let thick = &mut List::new<Int>()
   for node, index in graph.nodes {
     let bar = node.shape == Shape::bar
+    mut width = ui::text_width(node.text) + 4
+    mut height = 3
+    for section in node.sections {
+      height =+ section.size() + 1
+      for line in section {
+        width = maximum(width, ui::text_width(line) + 4)
+      }
+    }
     let size = match {
-      across => 3,
+      across => height,
       bar => bar_length,
-      _ => ui::text_width(node.text) + 4,
+      _ => width,
     }
     layer.push(get(node_layers, index))
     boxes.push(size)
@@ -757,8 +770,8 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
     thick.push(
       match {
         bar => 1,
-        across => ui::text_width(node.text) + 4,
-        _ => 3,
+        across => width,
+        _ => height,
       },
     )
   }
@@ -1661,8 +1674,9 @@ private fn route(
                     )
                   },
                   _ => {
-                    let y0 = minimum(pen.y(c, top), pen.y(c, top + 2))
-                    draw_node(drawing, node, vertex, c - box / 2, y0, box, 3)
+                    let height = get(thick, vertex)
+                    let y0 = minimum(pen.y(c, top), pen.y(c, top + height - 1))
+                    draw_node(drawing, node, vertex, c - box / 2, y0, box, height)
                   },
                 }
               },
@@ -2302,11 +2316,23 @@ private fn draw_node(
   }
   drawing.write(
     x0 + (box - ui::text_width(node.text)) / 2,
-    middle,
+    match node.sections.size() > 0 {
+      true => top + 1,
+      false => middle,
+    },
     node.text,
     canvas::Role::label,
-    false,
+    node.sections.size() > 0,
   )
+  mut row = top + 2
+  for section in node.sections {
+    drawing.horizontal(row, x0, x1, canvas::Role::frame, false)
+    row =+ 1
+    for line in section {
+      drawing.write(x0 + 2, row, line, canvas::Role::label, false)
+      row =+ 1
+    }
+  }
 }
 
 // Draws a fork or join: a heavy bar of size cells from x0, y0, down the
@@ -2525,4 +2551,28 @@ private fn port_offsets(segments: [Segment], ports: [Int], center: [Int], stems:
     offsets.push(get(offset_of.*, each))
   }
   offsets.*
+}
+
+test fn compartments_stay_upright_when_the_graph_flows_up_or_across() Void!Str {
+  let graph = Graph{
+    nodes: [
+      Node{
+        id: "Order",
+        text: "Order",
+        shape: Shape::box,
+        sections: [["-number"], ["+total()"]],
+      },
+    ],
+    edges: [],
+    notes: [],
+  }
+  for flow in [Flow::down, Flow::up, Flow::right, Flow::left] {
+    let diagram = try draw(graph, "", flow)
+    let text = strings::Join(diagram.lines(), "\n")
+    try testing::assert(
+      text == "┌──────────┐\n│  Order   │\n├──────────┤\n│ -number  │\n├──────────┤\n│ +total() │\n└──────────┘",
+      text,
+    )
+  }
+  Result::ok(())
 }

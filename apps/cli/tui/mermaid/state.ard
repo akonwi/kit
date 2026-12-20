@@ -802,6 +802,7 @@ fn render(header: Str, lines: [Str], title: Str) canvas::Canvas!Str {
     }
     nodes.push(
       layers::Node{
+        sections: [],
         id: state.id,
         text: shown,
         shape: match state.kind {

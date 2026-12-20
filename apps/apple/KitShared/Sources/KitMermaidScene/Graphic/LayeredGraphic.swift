@@ -25,6 +25,8 @@ enum LayeredGraphic {
         var part: Part
         /// The innermost group it is in, if any.
         var group: Int?
+        /// Class attributes and methods, in separate compartments below the heading.
+        var sections: [[String]] = []
     }
 
     struct Edge {
@@ -106,6 +108,7 @@ enum LayeredGraphic {
     static let padding = CGSize(width: 16, height: 9)
     static let compactPadding = CGSize(width: 10, height: 9)
     static let minimumWidth: CGFloat = 64
+    static let sectionPadding: CGFloat = 5
     /// The radius of a dot and of a ring.
     static let dotRadius: CGFloat = 7
     static let ringRadius: CGFloat = 9
@@ -179,6 +182,7 @@ enum LayeredGraphic {
         // Each node's text and size on the drawing.
         var texts: [[GraphicText.Line]] = []
         var sizes: [CGSize] = []
+        var sections: [[[GraphicText.Line]]] = []
         for node in graph.nodes {
             let round = switch node.shape {
             case .circle, .diamond: true
@@ -186,9 +190,12 @@ enum LayeredGraphic {
             }
             let lines = GraphicText.wrap(node.lines, fonts.node, limit: round ? min(nodeTextLimit, roundTextLimit)
                                                                                 : nodeTextLimit)
-            let widest = lines.map(\.width).max() ?? 0
+            let compartments = node.sections.map { GraphicText.wrap($0, fonts.node, limit: nodeTextLimit) }
+            let widest = (lines + compartments.flatMap { $0 }).map(\.width).max() ?? 0
             let tall = CGFloat(max(lines.count, 1)) * nodeLine
+                + compartments.reduce(0) { $0 + CGFloat($1.count) * nodeLine + 2 * sectionPadding }
             texts.append(lines)
+            sections.append(compartments)
             switch node.shape {
             case .dot:
                 texts[texts.count - 1] = []
@@ -720,6 +727,26 @@ enum LayeredGraphic {
                 case .dot, .ring, .bar:
                     drawing.hits.append(MermaidGraphic.Hit(part: part, shape: .box(rect.insetBy(dx: -3, dy: -3))))
                 case .box, .stadium, .circle, .cylinder, .diamond, .actor:
+                    if !sections[vertex].isEmpty {
+                        var y = rect.minY + padding.height
+                        for line in texts[vertex] {
+                            drawing.shapes.append(.text(line.text, at: CGPoint(x: center.x, y: y + nodeLine / 2), .node))
+                            y += nodeLine
+                        }
+                        y += padding.height
+                        for section in sections[vertex] {
+                            drawing.shapes.append(.rule(CGPoint(x: rect.minX, y: y), CGPoint(x: rect.maxX, y: y)))
+                            y += sectionPadding
+                            for line in section {
+                                drawing.shapes.append(.text(line.text, at: CGPoint(
+                                    x: rect.minX + padding.width + line.width / 2, y: y + nodeLine / 2), .node))
+                                y += nodeLine
+                            }
+                            y += sectionPadding
+                        }
+                        drawing.hits.append(MermaidGraphic.Hit(part: part, shape: .box(rect)))
+                        continue
+                    }
                     // A cylinder's text sits in its body, below its top.
                     var middle = center.y
                     if case .cylinder(let depth) = shape { middle += depth / 2 }

@@ -71,6 +71,11 @@ public struct MermaidGraphicPicture: View {
                 line.move(to: from)
                 line.addLine(to: to)
                 context.stroke(line, with: .color(ink(.lifeline)), lineWidth: 1)
+            case .rule(let from, let to):
+                var path = Path()
+                path.move(to: from)
+                path.addLine(to: to)
+                context.stroke(path, with: .color(ink(.nodeStroke)), lineWidth: 1)
             case .divider(let from, let to):
                 var line = Path()
                 line.move(to: from)
