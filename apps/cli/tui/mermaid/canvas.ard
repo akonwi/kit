@@ -94,6 +94,13 @@ struct Region {
   line: Bool,
 }
 
+// Two independently colored half-cell pixels for a terminal graphic. An absent
+// half is transparent. The ordinary cell text is its monochrome fallback.
+struct Pixels {
+  top: Int?,
+  bottom: Int?,
+}
+
 struct Canvas {
   width: Int,
   height: Int,
@@ -104,6 +111,7 @@ struct Canvas {
   cells: [Int],
   // Each cell's tint, packed, where 0 is none.
   tints: [Int],
+  pixels: [Pixels?],
   // Where each target was drawn, in drawing order. They never change a
   // cell, so the drawing is the same with or without them.
   regions: [Region],
@@ -118,6 +126,7 @@ fn new(width: Int, height: Int) &mut Canvas {
     texts: List::new<Str>(size),
     cells: List::new<Int>(size),
     tints: List::new<Int>(size),
+    pixels: [],
     regions: [],
   }
 }
@@ -159,6 +168,10 @@ fn stack(parts: [Canvas]) &mut Canvas {
         drawing.texts.set(to, part.texts.at(from).or(""))
         drawing.cells.set(to, part.cells.at(from).or(0))
         drawing.tints.set(to, part.tints.at(from).or(0))
+        match part.pixel_at(x, y) {
+          pixel => drawing.set_pixels(x, top + y, pixel),
+          _ => (),
+        }
         x =+ 1
       }
       y =+ 1
@@ -451,6 +464,17 @@ impl Canvas {
         self.cells.set(index, flag(self.cells.at(index).or(0), rounded_bit, rounded))
       }
     }
+  }
+
+  fn pixel_at(x: Int, y: Int) Pixels? {
+    self.pixels.at(y * self.width + x).or(Maybe::new<Pixels>())
+  }
+
+  fn mut set_pixels(x: Int, y: Int, pixel: Pixels) {
+    if self.pixels.size() == 0 {
+      self.pixels = List::new<Pixels?>(self.width * self.height)
+    }
+    self.pixels.set(y * self.width + x, Maybe::new(pixel))
   }
 
   // Writes value from x on row y, replacing what was drawn there. A wide

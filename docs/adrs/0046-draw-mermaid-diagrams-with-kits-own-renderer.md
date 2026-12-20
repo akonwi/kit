@@ -309,6 +309,15 @@ rounded, and circle syntax are supported. The tree uses the layered layout
 with unlabelled branches and no arrowheads. Only nodes can be annotated;
 a node's annotation names its parent when it has one.
 
+### Pie charts
+
+A `pie` chart has up to twelve distinct quoted labels with nonnegative
+values and a positive total. Decimal values are read in millionths so
+percentages round consistently. The terminal rasterizes a disc with two
+samples per cell and paints them as Unicode half-blocks in theme colors.
+Without color it uses lettered wedges. A wedge and its legend row annotate
+the same slice; slices too small to fill a cell are still in the legend.
+
 ### Annotating a diagram
 
 A person can point at a part of a drawn diagram and comment on it, as on a

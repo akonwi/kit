@@ -145,6 +145,7 @@ fn render(diagram: Diagram) canvas::Canvas!Str {
       texts: drawing.texts,
       cells: drawing.cells,
       tints: drawing.tints,
+      pixels: drawing.pixels,
       regions: regions.*,
     },
   )

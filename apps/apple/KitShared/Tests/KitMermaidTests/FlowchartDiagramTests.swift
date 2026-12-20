@@ -66,6 +66,8 @@ struct FlowchartDiagramTests {
             Issue.record("\(name) read as an entity relationship diagram")
         case .success(.mindmap):
             Issue.record("\(name) read as a mindmap")
+        case .success(.pie):
+            Issue.record("\(name) read as a pie chart")
         case .success(.flowchart(let diagram)):
             /// The name an edge's end goes by in its summary.
             func end(_ node: Int) -> String {

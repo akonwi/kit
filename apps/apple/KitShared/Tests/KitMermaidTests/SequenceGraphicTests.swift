@@ -300,6 +300,7 @@ enum SequenceChecks {
                 guard hit.part == part else { return false }
                 switch hit.shape {
                 case .box(let rect): return graphic.part(at: CGPoint(x: rect.midX, y: rect.midY)) == part
+                case .sector: return false
                 case .line(let points):
                     return MermaidGraphic.Edge(start: points[0], curves: zip(points, points.dropFirst()).map {
                         MermaidGraphic.Curve.straight(from: $0, to: $1)

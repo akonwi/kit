@@ -450,6 +450,17 @@ public enum DiagramAnnotationText {
             } else {
                 known = false
             }
+        } else if Mermaid.firstWord(parts.header) == "pie" {
+            let diagram = try PieDiagram.parse(parts)
+            if !diagram.title.isEmpty { lines.append("Title: \(diagram.title)") }
+            if part.target == .node, diagram.slices.indices.contains(part.index) {
+                let slice = diagram.slices[part.index]
+                lines.append("Target: slice \(slice.label)")
+                lines.append("Value: \(slice.rawValue)")
+                known = true
+            } else {
+                known = false
+            }
         } else if Mermaid.firstWord(parts.header) == "classDiagram" {
             let diagram = try ClassDiagram.parse(parts)
             if !diagram.title.isEmpty { lines.append("Title: \(diagram.title)") }

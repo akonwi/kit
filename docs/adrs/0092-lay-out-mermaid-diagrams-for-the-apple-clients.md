@@ -233,6 +233,14 @@ A mindmap uses the layered graph with one vertex per source node and one
 unmarked edge per parent-child relationship. Node shapes use the flowchart
 outlines. Node hit regions follow source order; branches have no hit region.
 
+### Pie charts
+
+Pie charts use the proportions of the parsed values as sector angles, with a
+legend listing each source label and its rounded percentage. The sector and
+legend target the same slice; a zero value has only a legend target. A chart
+places the legend beside the sectors where there is room and below them
+on a narrow card.
+
 ### Layered layout
 
 Graph-shaped diagrams share a layered layout in points. Edges that close a

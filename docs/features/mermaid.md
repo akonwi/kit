@@ -30,7 +30,7 @@ active theme. In the macOS app, a diagram's
 You can point at part of a drawn diagram and comment on it: a flowchart's
 nodes, edges, and subgraphs; a sequence diagram's participants, messages,
 notes, and blocks; a class diagram's classes and relationships; an ER
-diagram's entities and relationships; or a mindmap's nodes.
+diagram's entities and relationships; a mindmap's nodes; or a pie chart's slices.
 
 1. Turn on **Annotate**: under the diagram in the terminal, on the diagram in
    the macOS app, and in the full-screen diagram on iOS.
@@ -246,6 +246,26 @@ mindmap
 Kit draws plain labels and the `id[label]`, `id(label)`, and `id((label))`
 shapes. Labels may repeat. Each diagram can have at most 60 nodes and 12
 levels. Icons and custom classes are not supported.
+
+### Pie charts
+
+Use `pie` with one quoted label and nonnegative decimal value per line. Add
+`showData` to show the original values alongside the percentages. An optional
+`title` comes on the header line or on its own line before the slices.
+
+```mermaid
+pie showData
+  title Time allocation
+  "Build" : 5.5
+  "Review" : 3
+  "Support" : 1.5
+```
+
+All clients draw a circular pie. The terminal uses Unicode half-blocks and
+terminal theme colors, with lettered wedges in monochrome. Its legend moves
+below the pie when space is tight. Each chart has at most 12 distinct labels
+and needs a positive total. Zero values stay in the legend. Values support
+up to nine digits before the decimal point and six after it.
 
 ### Other diagram types
 

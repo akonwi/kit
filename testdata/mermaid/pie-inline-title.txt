@@ -1,0 +1,31 @@
+drawn 20 15
+Projects
+
+     BBBBBAAAAA
+  BBBBBBBBAAAAAAAB
+ BBBBBBBBBAAAAABBBB
+BBBBBBBBBBAAABBBBBBB
+BBBBBBBBBBABBBBBBBBB
+BBBBBBBBBBBBBBBBBBBB
+BBBBBBBBBBBBBBBBBBBB
+ BBBBBBBBBBBBBBBBBB
+  BBBBBBBBBBBBBBBB
+     BBBBBBBBBB
+
+A Active (13%)
+B Archived (88%)
+TTTTTTTT
+
+     llllllllll
+  llllllllllllllll
+ llllllllllllllllll
+llllllllllllllllllll
+llllllllllllllllllll
+llllllllllllllllllll
+llllllllllllllllllll
+ llllllllllllllllll
+  llllllllllllllll
+     llllllllll
+
+l llllll lllll
+l llllllll lllll
