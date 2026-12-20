@@ -1,0 +1,59 @@
+drawn 21 29
+Orders
+
+   ┌─────────────┐
+   │  CUSTOMER   │
+   ├─────────────┤
+   │ int id PK   │
+   │ string name │
+   └──────┬──────┘
+          ─
+          ─
+          │
+       places
+          ○
+          ⋔
+┌───────────────────┐
+│       ORDER       │
+├───────────────────┤
+│ int id PK         │
+│ int customerId FK │
+└─────────┬─────────┘
+          Ψ
+          ─
+          ┊
+     travels in
+          ○
+          ─
+    ┌──────────┐
+    │ SHIPMENT │
+    └──────────┘
+TTTTTT
+
+   fffffffffffffff
+   f  LLLLLLLL   f
+   fffffffffffffff
+   f lll ll ll   f
+   f llllll llll f
+   fffffffafffffff
+          a
+          a
+          a
+       llllll
+          a
+          a
+fffffffffffffffffffff
+f       LLLLL       f
+fffffffffffffffffffff
+f lll ll ll         f
+f lll llllllllll ll f
+ffffffffffaffffffffff
+          a
+          a
+          a
+     lllllll ll
+          a
+          a
+    ffffffffffff
+    f llllllll f
+    ffffffffffff

@@ -2,6 +2,7 @@ use ard/testing
 
 use kit/tui/mermaid/canvas
 use kit/tui/mermaid/class_diagram
+use kit/tui/mermaid/er_diagram
 use kit/tui/mermaid/flowchart
 use kit/tui/mermaid/layers
 use kit/tui/mermaid/sequence
@@ -88,6 +89,10 @@ private fn link(edge: layers::Edge) Str {
     layers::Head::triangle => "|>",
     layers::Head::filled_diamond => "*",
     layers::Head::hollow_diamond => "o",
+    layers::Head::er_one => "||",
+    layers::Head::er_optional_one => "o|",
+    layers::Head::er_many => "|{{",
+    layers::Head::er_optional_many => "o{{",
     layers::Head::arrow => ">",
     layers::Head::cross => "x",
     layers::Head::circle => "o",
@@ -695,6 +700,38 @@ fn describe(text: Str, target: canvas::Target, index: Int) [Str]!Str {
           }
           if relation.to_count != "" {
             lines.push("To multiplicity: {relation.to_count}")
+          }
+        },
+        _ => { known = false },
+      }
+    },
+    kind == "erDiagram" => {
+      let diagram = try er_diagram::parse(parts.header, parts.body, parts.title)
+      if diagram.title != "" {
+        lines.push("Title: {diagram.title}")
+      }
+      match {
+        target == canvas::Target::node and index >= 0 and index < diagram.entities.size() => {
+          let entity = diagram.entities.at(index).expect("entity")
+          lines.push("Target: entity {entity.id}")
+          if entity.attributes.size() > 0 {
+            lines.push("Attributes: {listed(entity.attributes)}")
+          }
+        },
+        target == canvas::Target::edge and index >= 0 and index < diagram.relationships.size() => {
+          let relationship = diagram.relationships.at(index).expect("relationship")
+          let from = diagram.entities.at(relationship.from).expect("entity").id
+          let to = diagram.entities.at(relationship.to).expect("entity").id
+          let stroke = match relationship.identifying {
+            true => "--",
+            false => "..",
+          }
+          let source_end = er_diagram::token(relationship.from_end, true)
+          let target_end = er_diagram::token(relationship.to_end, false)
+          let connector = source_end + stroke + target_end
+          lines.push("Target: relationship {from} {connector} {to}")
+          if relationship.label != "" {
+            lines.push("Label: {relationship.label}")
           }
         },
         _ => { known = false },

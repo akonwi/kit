@@ -1,0 +1,1 @@
+not drawn: entity `CUSTOMER` isn't closed

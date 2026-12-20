@@ -74,6 +74,10 @@ enum Head {
   triangle,
   filled_diamond,
   hollow_diamond,
+  er_one,
+  er_optional_one,
+  er_many,
+  er_optional_many,
 }
 
 struct Node {
@@ -537,6 +541,10 @@ private fn head_code(head: Head) Int {
     Head::triangle => 5,
     Head::filled_diamond => 6,
     Head::hollow_diamond => 7,
+    Head::er_one => 8,
+    Head::er_optional_one => 9,
+    Head::er_many => 10,
+    Head::er_optional_many => 11,
   }
 }
 
@@ -600,7 +608,7 @@ private fn assign_ports(graph: Graph, segments: [Segment], spots: [Spot]) Ports 
       true => ":e{segment.edge}",
       false => "",
     }
-    let drop_own = match is_bar(graph, segment.to) or segment.to == edge.to and edge.to_count != "" {
+    let drop_own = match is_bar(graph, segment.to) or segment.to == edge.to and (edge.to_count != "" or is_er(edge.head)) {
       true => ":e{segment.edge}",
       false => "",
     }
@@ -1599,7 +1607,7 @@ private fn route(
           }
         }
         if segment.to == edge.to {
-          let reserved = caption_lead(edge.to_count, across)
+          let reserved = caption_lead(edge.to_count, across) + extra_head_lead(edge.head)
           drop_rows.set(k, maximum(get(drop_rows.*, k), reserved))
           if spot == Spot::drop {
             drop_rows.set(k, maximum(get(drop_rows.*, k), size + reserved))
@@ -1899,6 +1907,14 @@ private fn route(
               let head_y = pen.y(to, below - 1)
               drawing.mark(canvas::Target::edge, segment.edge, head_x, head_y, head_x, head_y, true)
               head_glyphs.push(pen.head(edge.head))
+              if is_er(edge.head) {
+                let x = pen.x(to, below - 2)
+                let y = pen.y(to, below - 2)
+                heads.push(x)
+                heads.push(y)
+                drawing.mark(canvas::Target::edge, segment.edge, x, y, x, y, true)
+                head_glyphs.push(pen.minimum_mark(edge.head))
+              }
             }
             let first = segment.from == edge.from
             if first and edge.tail != Head::none {
@@ -1908,6 +1924,14 @@ private fn route(
               heads.push(y)
               drawing.mark(canvas::Target::edge, segment.edge, x, y, x, y, true)
               head_glyphs.push(pen.tail(edge.tail))
+              if is_er(edge.tail) {
+                let x = pen.x(from, start + 2)
+                let y = pen.y(from, start + 2)
+                heads.push(x)
+                heads.push(y)
+                drawing.mark(canvas::Target::edge, segment.edge, x, y, x, y, true)
+                head_glyphs.push(pen.minimum_mark(edge.tail))
+              }
             }
             if first and edge.from_count != "" {
               captions.push(
@@ -1936,7 +1960,7 @@ private fn route(
                 segment.edge,
                 to,
                 below - 1 - get(drop_rows.*, k),
-                below - 2 - caption_lead(edge.to_count, across),
+                below - 2 - caption_lead(edge.to_count, across) - extra_head_lead(edge.head),
               )
             }
             if spot == Spot::stem and first {
@@ -2206,7 +2230,19 @@ private fn place_caption(drawing: &mut canvas::Canvas, pen: Pen, caption: Captio
 }
 
 private fn tail_lead(edge: Edge) Int {
-  match edge.tail != Head::none {
+  match {
+    is_er(edge.tail) => 2,
+    edge.tail != Head::none => 1,
+    _ => 0,
+  }
+}
+
+private fn is_er(head: Head) Bool {
+  head == Head::er_one or head == Head::er_optional_one or head == Head::er_many or head == Head::er_optional_many
+}
+
+private fn extra_head_lead(head: Head) Int {
+  match is_er(head) {
     true => 1,
     false => 0,
   }
@@ -2319,6 +2355,13 @@ impl Pen {
     }
   }
 
+  fn minimum_mark(head: Head) Str {
+    match head == Head::er_optional_one or head == Head::er_optional_many {
+      true => "○",
+      false => cardinality_bar(self.flow),
+    }
+  }
+
   // A relationship marker points along the flow at its head and against
   // the flow at its tail.
   fn head(head: Head) Str {
@@ -2333,6 +2376,23 @@ impl Pen {
       Flow::left => Flow::right,
     }
     marker(head, reverse)
+  }
+}
+
+private fn cardinality_bar(flow: Flow) Str {
+  match flow == Flow::up or flow == Flow::down {
+    true => "─",
+    false => "│",
+  }
+}
+
+private fn fork_mark(flow: Flow) Str {
+  // The glyph's open end faces the entity, as a crow's foot does.
+  match flow {
+    Flow::up => "Ψ",
+    Flow::down => "⋔",
+    Flow::left => "≻",
+    Flow::right => "≺",
   }
 }
 
@@ -2364,6 +2424,10 @@ private fn marker(head: Head, flow: Flow) Str {
     },
     Head::filled_diamond => "◆",
     Head::hollow_diamond => "◇",
+    Head::er_one => cardinality_bar(flow),
+    Head::er_optional_one => cardinality_bar(flow),
+    Head::er_many => fork_mark(flow),
+    Head::er_optional_many => fork_mark(flow),
     Head::cross => "×",
     Head::circle => "○",
     Head::none => "",

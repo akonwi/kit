@@ -24,10 +24,10 @@ struct MermaidPresentationTests {
     }
 
     @Test func aDiagramThatIsNotDrawnKeepsItsSourceAndReason() {
-        let content = MarkdownContent(source: "```mermaid\nerDiagram\n  A ||--o{ B : has\n```\n", links: .kit)
-        #expect(content.blocks == [.mermaid(MermaidDiagram(source: "erDiagram\n  A ||--o{ B : has\n"))])
+        let content = MarkdownContent(source: "```mermaid\njourney\n  title A trip\n```\n", links: .kit)
+        #expect(content.blocks == [.mermaid(MermaidDiagram(source: "journey\n  title A trip\n"))])
         guard case .mermaid(let diagram) = content.blocks.first else { return }
-        #expect(diagram.graph == .failure(NotDrawn(reason: "`erDiagram` diagrams aren't drawn yet")))
+        #expect(diagram.graph == .failure(NotDrawn(reason: "`journey` diagrams aren't drawn yet")))
     }
 
     @Test func aStreamingDiagramShowsItsSourceUntilItsFenceCloses() {

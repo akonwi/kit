@@ -219,6 +219,14 @@ beside their own endpoints, apart from the relationship label. The parser
 accepts the same [class syntax](../features/mermaid.md#class-diagrams) as the
 terminal.
 
+### Entity relationship diagrams
+
+`erDiagram` uses the layered layout for entity boxes with an attribute
+compartment. Solid and dotted lines distinguish identifying and
+non-identifying relationships. Each end has its own cardinality marker;
+the circle or bar gives the minimum and the bar or fork gives the maximum.
+The clients accept the same [ER syntax](../features/mermaid.md#entity-relationship-diagrams).
+
 ### Layered layout
 
 Graph-shaped diagrams share a layered layout in points. Edges that close a

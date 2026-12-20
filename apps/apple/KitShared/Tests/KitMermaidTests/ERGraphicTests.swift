@@ -4,6 +4,14 @@ import CoreGraphics
 import Testing
 
 struct ERGraphicTests {
+    @Test(arguments: ["er-orders", "er-sideways"])
+    func sharedFixtureLayoutsAreReadable(_ name: String) throws {
+        let source = try FlowchartDiagramTests.fixture(name)
+        let parsed = try GraphDiagram.read(source).get()
+        guard case .erDiagram(let diagram) = parsed else { Issue.record("expected ER diagram"); return }
+        try GraphicChecks.expectEveryLayoutReadable(ERGraphic.graph(diagram), fonts: .system(size: 13), name)
+    }
+
     @Test(arguments: [LayeredGraphic.Direction.down, .up, .left, .right])
     func entityTablesAndEndpointsUseTheLayeredLayout(_ direction: LayeredGraphic.Direction) throws {
         let diagram = try ERDiagram.parse(Mermaid.read("""

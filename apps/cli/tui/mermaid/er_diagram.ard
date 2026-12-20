@@ -1,5 +1,6 @@
 use ard/testing
 
+use kit/tui/mermaid/flowchart
 use kit/tui/mermaid/layers
 use go:regexp
 use go:strings
@@ -190,4 +191,69 @@ test fn reads_attributes_and_preserves_endpoint_cardinality() Void!Str {
     (not relation.identifying) and relation.label == "contains items",
     "stroke and label",
   )
+}
+
+fn token(end: Cardinality, source: Bool) Str {
+  match {
+    end == Cardinality::one => "||",
+    end == Cardinality::optional_one and source => "|o",
+    end == Cardinality::optional_one => "o|",
+    end == Cardinality::many and source => "}}|",
+    end == Cardinality::many => "|{{",
+    source => "}}o",
+    _ => "o{{",
+  }
+}
+
+private fn marker(end: Cardinality) layers::Head {
+  match end {
+    Cardinality::one => layers::Head::er_one,
+    Cardinality::optional_one => layers::Head::er_optional_one,
+    Cardinality::many => layers::Head::er_many,
+    Cardinality::optional_many => layers::Head::er_optional_many,
+  }
+}
+
+fn graph(diagram: Diagram) layers::Graph {
+  let nodes = &mut List::new<layers::Node>()
+  let edges = &mut List::new<layers::Edge>()
+  for entity in diagram.entities {
+    let attributes = &mut List::new<Str>()
+    for attribute in entity.attributes {
+      attributes.push(flowchart::clean(attribute))
+    }
+    nodes.push(
+      layers::Node{
+        id: entity.id,
+        text: flowchart::clean(entity.id),
+        shape: layers::Shape::box,
+        sections: match attributes.size() > 0 {
+          true => [attributes.*],
+          false => [],
+        },
+      },
+    )
+  }
+  for relationship in diagram.relationships {
+    edges.push(
+      layers::Edge{
+        from: relationship.from,
+        to: relationship.to,
+        stroke: match relationship.identifying {
+          true => layers::Stroke::solid,
+          false => layers::Stroke::dotted,
+        },
+        head: marker(relationship.to_end),
+        tail: marker(relationship.from_end),
+        from_count: "",
+        to_count: "",
+        label: flowchart::clean(relationship.label),
+      },
+    )
+  }
+  layers::Graph{
+    nodes: nodes.*,
+    edges: edges.*,
+    notes: [],
+  }
 }

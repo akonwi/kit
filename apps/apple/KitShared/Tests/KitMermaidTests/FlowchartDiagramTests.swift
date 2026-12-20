@@ -62,6 +62,8 @@ struct FlowchartDiagramTests {
             Issue.record("\(name) read as a sequence diagram")
         case .success(.classDiagram):
             Issue.record("\(name) read as a class diagram")
+        case .success(.erDiagram):
+            Issue.record("\(name) read as an entity relationship diagram")
         case .success(.flowchart(let diagram)):
             /// The name an edge's end goes by in its summary.
             func end(_ node: Int) -> String {
@@ -186,8 +188,8 @@ struct FlowchartDiagramTests {
 
     /// Each type the apps draw is read; others are refused, with why.
     @Test func readsEachTypeTheAppsDraw() throws {
-        #expect(GraphDiagram.read("erDiagram\n  A ||--o{ B : has")
-            == .failure(NotDrawn(reason: "`erDiagram` diagrams aren't drawn yet")))
+        #expect(GraphDiagram.read("journey\n  title Pet care")
+            == .failure(NotDrawn(reason: "`journey` diagrams aren't drawn yet")))
         #expect(GraphDiagram.read("") == .failure(NotDrawn(reason: "the diagram is empty")))
         #expect(GraphDiagram.read("---\ntitle: T\nflowchart TD")
             == .failure(NotDrawn(reason: "the frontmatter isn't closed")))
@@ -203,6 +205,11 @@ struct FlowchartDiagramTests {
             return
         }
         #expect(sequence.participants.map(\.id) == ["A", "B"])
+        guard case .success(.erDiagram(let er)) = GraphDiagram.read("erDiagram\n  A ||--o{ B : has") else {
+            Issue.record("an entity relationship diagram isn't read")
+            return
+        }
+        #expect(er.entities.map(\.id) == ["A", "B"])
         #expect(GraphDiagram.read("sequenceDiagram LR\n  A->>B: hi")
             == .failure(NotDrawn(reason: "unexpected text after `sequenceDiagram`")))
         #expect(GraphDiagram.read("flowchart XY\n  A --> B") == .failure(NotDrawn(reason: "unknown direction `XY`")))
