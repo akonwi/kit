@@ -184,15 +184,23 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     /// How long a request may wait for more data before failing.
     public static let requestTimeout: TimeInterval = 45
 
+    /// How soon after a watch attaches a resync counts as rapid. A watch
+    /// resynced rapidly more than three times in a row reports a
+    /// connection failure.
+    public static let rapidResyncWindow: Duration = .seconds(5)
+    private let rapidResyncWindow: Duration
+
     /// A client for the server at `endpoint`. Only a loopback HTTP endpoint
     /// is accepted unless `remote` is set, which allows any HTTP(S) origin,
     /// as a served server's saved URL is.
     public init(endpoint: URL, token: String, instance: String, serverID: String, remote: Bool = false,
          configuration: URLSessionConfiguration = .ephemeral,
-         requestTimeout: TimeInterval = HTTPClient.requestTimeout) throws {
+         requestTimeout: TimeInterval = HTTPClient.requestTimeout,
+         rapidResyncWindow: Duration = HTTPClient.rapidResyncWindow) throws {
         guard remote ? Self.validOrigin(endpoint) : Self.validLoopback(endpoint),
               !token.isEmpty, !instance.isEmpty else { throw ClientError.invalidEndpoint }
         self.endpoint = endpoint; self.token = token; self.instance = instance; self.serverID = serverID
+        self.rapidResyncWindow = rapidResyncWindow
         let configuration = configuration.copy() as! URLSessionConfiguration
         // A loopback server is never reached through a proxy.
         if !remote { configuration.connectionProxyDictionary = [:] }
@@ -1964,7 +1972,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
                              receive: @escaping @Sendable (SessionExcerpt, _ live: Bool) async -> Void) async throws {
         var rapidResyncs = 0
         while !Task.isCancelled {
-            let started = Date()
+            let started = ContinuousClock.now
             do {
                 let generation = UUID().uuidString
                 try await watchStream(id, hosting: hosting) { snapshot, live in
@@ -1976,7 +1984,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
             } catch is StreamResync {
                 // The server can rotate or close its event stream at run boundaries.
                 // Reattach from a fresh snapshot before reporting a connection failure.
-                rapidResyncs = Date().timeIntervalSince(started) > 5 ? 1 : rapidResyncs + 1
+                rapidResyncs = ContinuousClock.now - started > rapidResyncWindow ? 1 : rapidResyncs + 1
                 guard rapidResyncs <= 3 else { throw ClientError.disconnected }
                 try await Task.sleep(for: .milliseconds(100))
             }
