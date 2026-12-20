@@ -1,0 +1,15 @@
+drawn 46 7
+Schedule
+
+         1900-02-28   1900-03-01    1900-03-02
+         ┬─────────────────┬─────────────────┬
+Phase
+A        ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┆                 ┆
+B        ┆                 ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄┆
+TTTTTTTT
+
+         cccccccccc   cccccccccc    cccccccccc
+         fffffffffffffffffffffffffffffffffffff
+KKKKK
+l        kkkkkkkkkkkkkkkkkkf                 f
+l        f                 kkkkkkkkkkkkkkkkkkf

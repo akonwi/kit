@@ -461,6 +461,20 @@ public enum DiagramAnnotationText {
             } else {
                 known = false
             }
+        } else if Mermaid.firstWord(parts.header) == "gantt" {
+            let diagram = try GanttDiagram.parse(parts)
+            if !diagram.title.isEmpty { lines.append("Title: \(diagram.title)") }
+            if part.target == .node, diagram.tasks.indices.contains(part.index) {
+                let task = diagram.tasks[part.index]
+                lines.append("Target: task \(task.label)")
+                if let section = task.section { lines.append("Section: \(diagram.sections[section].name)") }
+                lines.append("Start: \(task.start.label)")
+                lines.append("End: \(task.end.label)")
+                if task.milestone { lines.append("Milestone: yes") }
+                known = true
+            } else {
+                known = false
+            }
         } else if Mermaid.firstWord(parts.header) == "classDiagram" {
             let diagram = try ClassDiagram.parse(parts)
             if !diagram.title.isEmpty { lines.append("Title: \(diagram.title)") }

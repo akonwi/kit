@@ -1,0 +1,24 @@
+annotate gantt-release.mmd node 2 g0001
+Can we bring the review forward?
+===
+<diagram-annotation n="1">
+Comment: Can we bring the review forward?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=g0001]
+Diagram: gantt
+Title: Release plan
+Target: task Review
+Section: Ship
+Start: 2028-03-05
+End: 2028-03-07
+Source:
+gantt
+  title Release plan
+  dateFormat YYYY-MM-DD
+  section Build
+    Sketch : sketch, 2028-02-24, 3d
+    Implement : impl, after sketch, 1w
+  section Ship
+    Review : review, after impl, 2028-03-07
+    Release : milestone, after review, 0d
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=g0001]
+</diagram-annotation>
