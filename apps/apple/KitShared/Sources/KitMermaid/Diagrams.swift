@@ -141,6 +141,7 @@ public enum GraphDiagram: Equatable, Sendable {
     case state(StateDiagram)
     case flowchart(FlowchartDiagram)
     case sequence(SequenceDiagram)
+    case classDiagram(ClassDiagram)
 
     /// The diagram source holds, or why it isn't drawn: a type the clients
     /// don't draw, a source too large to read, or the reason its type's
@@ -160,6 +161,7 @@ public enum GraphDiagram: Equatable, Sendable {
             case kind == "flowchart" || kind == "graph":
                 let chart = try Flowchart.parse(header: parts.header, lines: parts.body)
                 return .success(.flowchart(FlowchartDiagram(chart, header: parts.header, title: parts.title)))
+            case kind == "classDiagram": return .success(.classDiagram(try ClassDiagram.parse(parts)))
             default: throw NotDrawn("`\(kind)` diagrams aren't drawn yet")
             }
         } catch let notDrawn as NotDrawn {
@@ -175,6 +177,7 @@ public enum GraphDiagram: Equatable, Sendable {
         case .state(let diagram): diagram.direction
         case .flowchart(let diagram): diagram.direction
         case .sequence: .down
+        case .classDiagram(let diagram): diagram.direction
         }
     }
 }

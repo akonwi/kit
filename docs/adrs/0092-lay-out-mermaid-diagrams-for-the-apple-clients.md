@@ -210,6 +210,15 @@ Lifelines leave a gap where text crosses them. Parts are `participant`,
 dividers point at their block, and a participant is pointed at by its boxes
 and along its lifeline.
 
+### Class diagrams
+
+Class diagrams use the layered layout with square boxes, a centered class
+name, and separate left-aligned attribute and method compartments. Triangles,
+diamonds, and open arrows mark endpoints independently. Multiplicities sit
+beside their own endpoints, apart from the relationship label. The parser
+accepts the same [class syntax](../features/mermaid.md#class-diagrams) as the
+terminal.
+
 ### Layered layout
 
 Graph-shaped diagrams share a layered layout in points. Edges that close a

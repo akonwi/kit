@@ -186,6 +186,7 @@ enum LayeredLayout {
         /// straight. Low, its line bends around another edge's text rather
         /// than holding the drawing wide.
         var straightness: CGFloat
+        var extraLayerGap: CGFloat = 0
 
         static let standard = Style(nodeGap: 32, mixedGap: 18, placeholderGap: 12, stagger: false, straightness: 8)
         /// For a narrow column.
@@ -928,7 +929,7 @@ enum LayeredLayout {
                 for a in ranks[r] {
                     for b in down[a] { travel = max(travel, abs(x[a] - x[b])) }
                 }
-                rankTop[r + 1] = rankTop[r] + thickness[r] + min(maxLayerGap, max(layerGap, travel * 0.3))
+                rankTop[r + 1] = rankTop[r] + thickness[r] + style.extraLayerGap + min(maxLayerGap, max(layerGap, travel * 0.3))
             }
             y = (0..<count).map { rankTop[rank[$0]] + thickness[rank[$0]] / 2 }
         }

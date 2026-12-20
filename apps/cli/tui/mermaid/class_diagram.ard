@@ -1,5 +1,6 @@
 use ard/testing
 
+use kit/tui/mermaid/flowchart
 use kit/tui/mermaid/layers
 use go:regexp
 use go:strings
@@ -213,4 +214,87 @@ test fn compact_class_names_do_not_become_aggregation_markers() Void!Str {
   try testing::assert(diagram.classes.at(1).expect("target").id == "order", "compact target name")
   try testing::assert(diagram.relations.at(0).expect("first").connector == "--", "plain relationship")
   testing::assert(diagram.relations.at(1).expect("second").connector == "--o", "aggregation")
+}
+
+// Maps the two ends separately so the layout does not need to reverse
+// an inheritance or composition link just to draw its marker.
+private fn marker(connector: Str, start: Bool) layers::Head {
+  match {
+    start and strings::HasPrefix(connector, "<|") => layers::Head::triangle,
+    (not start) and strings::HasSuffix(connector, "|>") => layers::Head::triangle,
+    start and strings::HasPrefix(connector, "<") => layers::Head::open,
+    (not start) and strings::HasSuffix(connector, ">") => layers::Head::open,
+    start and strings::HasPrefix(connector, "*") => layers::Head::filled_diamond,
+    (not start) and strings::HasSuffix(connector, "*") => layers::Head::filled_diamond,
+    start and strings::HasPrefix(connector, "o") => layers::Head::hollow_diamond,
+    (not start) and strings::HasSuffix(connector, "o") => layers::Head::hollow_diamond,
+    _ => layers::Head::none,
+  }
+}
+
+fn graph(diagram: Diagram) layers::Graph {
+  let nodes = &mut List::new<layers::Node>()
+  for item in diagram.classes {
+    let sections = &mut List::new<[Str]>()
+    for members in [item.attributes, item.methods] {
+      if members.size() > 0 {
+        let lines = &mut List::new<Str>()
+        for member in members {
+          lines.push(flowchart::clean(member))
+        }
+        sections.push(lines.*)
+      }
+    }
+    nodes.push(
+      layers::Node{
+        id: item.id,
+        text: flowchart::clean(item.label),
+        shape: layers::Shape::box,
+        sections: sections.*,
+      },
+    )
+  }
+  let edges = &mut List::new<layers::Edge>()
+  for relation in diagram.relations {
+    edges.push(
+      layers::Edge{
+        from: relation.from,
+        to: relation.to,
+        stroke: match strings::Contains(relation.connector, "..") {
+          true => layers::Stroke::dotted,
+          false => layers::Stroke::solid,
+        },
+        head: marker(relation.connector, false),
+        tail: marker(relation.connector, true),
+        from_count: flowchart::clean(relation.from_count),
+        to_count: flowchart::clean(relation.to_count),
+        label: flowchart::clean(relation.label),
+      },
+    )
+  }
+  layers::Graph{
+    nodes: nodes.*,
+    edges: edges.*,
+    notes: [],
+  }
+}
+
+test fn class_markers_draw_at_both_ends() Void!Str {
+  let diagram = try parse("classDiagram", ["Parent <|.. Child", "Child *--o Part"], "")
+  let canvas = try layers::draw(graph(diagram), diagram.title, diagram.flow)
+  let shown = strings::Join(canvas.lines(), "\n")
+  try testing::assert(strings::Contains(shown, "△"), shown)
+  try testing::assert(strings::Contains(shown, "◆"), shown)
+  testing::assert(strings::Contains(shown, "◇"), shown)
+}
+
+test fn counts_draw_beside_markers_in_each_direction() Void!Str {
+  for direction in ["TB", "BT", "LR", "RL"] {
+    let parsed = try parse("classDiagram", ["direction {direction}", "Order \"1\" *-- \"0..*\" Line: contains"], "")
+    let drawing = try layers::draw(graph(parsed), parsed.title, parsed.flow)
+    let shown = strings::Join(drawing.lines(), "\n")
+    try testing::assert(strings::Contains(shown, "1") and strings::Contains(shown, "0..*"), shown)
+    try testing::assert(strings::Contains(shown, "contains") and strings::Contains(shown, "◆"), shown)
+  }
+  Result::ok(())
 }

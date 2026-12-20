@@ -84,9 +84,11 @@ public struct MermaidGraphic: Equatable, Sendable {
     /// How an edge's line is drawn.
     public enum Stroke: Equatable, Sendable { case solid, dotted, thick }
 
-    /// What an edge ends in at its target: a filled arrowhead, an open
-    /// one, a cross, a circle, or nothing.
-    public enum Ending: Equatable, Sendable { case arrow, open, cross, circle, none }
+    /// A marker at either end of an edge.
+    public enum Ending: Equatable, Sendable {
+        case arrow, open, cross, circle, none
+        case triangle, filledDiamond, hollowDiamond
+    }
 
     /// An edge: a run of curves from start, in its stroke, with its ending
     /// at the last curve's end and its beginning, as a message both ways
@@ -290,6 +292,10 @@ public struct MermaidGraphic: Equatable, Sendable {
     /// The length and width of an arrowhead.
     public static let headLength: CGFloat = 8
     public static let headWidth: CGFloat = 7
+    /// The length and width of the UML relationship markers.
+    static let triangleLength: CGFloat = 11
+    static let diamondLength: CGFloat = 14
+    static let relationMarkerWidth: CGFloat = 10
     /// The radius of a cross or a circle ending an edge.
     public static let endingRadius: CGFloat = 4
 

@@ -63,6 +63,11 @@ public struct MermaidGraphicPicture: View {
                     case .open: context.stroke(openHead(end), with: .color(ink(.line)), style: style(.solid))
                     case .cross: context.stroke(cross(end), with: .color(ink(.line)), style: style(.solid))
                     case .circle: context.fill(Path(ellipseIn: endCircle(end)), with: .color(ink(.line)))
+                    case .triangle, .hollowDiamond:
+                        let marker = relationMarker(ending, end)
+                        context.fill(marker, with: .color(ink(.card)))
+                        context.stroke(marker, with: .color(ink(.line)), style: style(.solid))
+                    case .filledDiamond: context.fill(relationMarker(ending, end), with: .color(ink(.line)))
                     case .none: break
                     }
                 }
@@ -178,6 +183,8 @@ public struct MermaidGraphicPicture: View {
         switch ending {
         case .arrow: MermaidGraphic.headLength * 0.6
         case .cross, .circle: MermaidGraphic.endingRadius
+        case .triangle: MermaidGraphic.triangleLength
+        case .filledDiamond, .hollowDiamond: MermaidGraphic.diamondLength
         case .open, .none: 0
         }
     }
@@ -257,6 +264,26 @@ public struct MermaidGraphicPicture: View {
         path.move(to: tip)
         path.addLine(to: CGPoint(x: base.x - direction.dy * half, y: base.y + direction.dx * half))
         path.addLine(to: CGPoint(x: base.x + direction.dy * half, y: base.y - direction.dx * half))
+        path.closeSubpath()
+        return path
+    }
+
+    /// An inheritance/realization triangle or an aggregation/composition diamond.
+    static func relationMarker(_ ending: MermaidGraphic.Ending, _ end: (tip: CGPoint, direction: CGVector)) -> Path {
+        let (tip, direction) = end
+        let triangle = ending == .triangle
+        let length = triangle ? MermaidGraphic.triangleLength : MermaidGraphic.diamondLength
+        let wing = triangle ? length : length / 2
+        let half = MermaidGraphic.relationMarkerWidth / 2
+        func point(_ back: CGFloat, _ side: CGFloat) -> CGPoint {
+            CGPoint(x: tip.x - direction.dx * back - direction.dy * side,
+                    y: tip.y - direction.dy * back + direction.dx * side)
+        }
+        var path = Path()
+        path.move(to: tip)
+        path.addLine(to: point(wing, half))
+        if !triangle { path.addLine(to: point(length, 0)) }
+        path.addLine(to: point(wing, -half))
         path.closeSubpath()
         return path
     }

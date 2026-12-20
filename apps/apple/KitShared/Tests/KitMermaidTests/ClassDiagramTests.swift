@@ -2,6 +2,21 @@ import KitMermaid
 import Testing
 
 struct ClassDiagramTests {
+    @Test(arguments: ["class-rejects-an-unclosed-class", "class-rejects-namespace", "class-rejects-unknown-direction"])
+    func reportsTheTerminalRefusal(_ name: String) throws {
+        let source = try FlowchartDiagramTests.fixture(name)
+        let reason = try #require(try FlowchartDiagramTests.refusal(name))
+        #expect(GraphDiagram.read(source) == .failure(reason))
+    }
+
+    @Test func sharedRelationshipAnnotationsKeepMultiplicity() throws {
+        let source = try FlowchartDiagramTests.fixture("class-members-and-relationships")
+        #expect(try DiagramAnnotationText.describe(source, Part(.edge, 0)) == [
+            "Diagram: classDiagram", "Title: Sales", "Target: relationship Order *-- Line",
+            "Label: contains", "From multiplicity: 1", "To multiplicity: 0..*",
+        ])
+    }
+
     @Test func membersAreGroupedAndRelationshipsKeepTheirEndpoints() throws {
         let source = """
         ---

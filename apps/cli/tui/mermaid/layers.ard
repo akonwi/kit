@@ -70,6 +70,10 @@ enum Head {
   arrow,
   cross,
   circle,
+  open,
+  triangle,
+  filled_diamond,
+  hollow_diamond,
 }
 
 struct Node {
@@ -85,6 +89,9 @@ struct Edge {
   to: Int,
   stroke: Stroke,
   head: Head,
+  tail: Head,
+  from_count: Str,
+  to_count: Str,
   // Text drawn on the edge, or empty.
   label: Str,
 }
@@ -526,6 +533,10 @@ private fn head_code(head: Head) Int {
     Head::cross => 1,
     Head::circle => 2,
     Head::none => 3,
+    Head::open => 4,
+    Head::triangle => 5,
+    Head::filled_diamond => 6,
+    Head::hollow_diamond => 7,
   }
 }
 
@@ -585,11 +596,11 @@ private fn assign_ports(graph: Graph, segments: [Segment], spots: [Spot]) Ports 
     let edge = graph.edges.at(segment.edge).expect("edge")
     // Each line leaves and enters a bar at its own port, as a fork's and
     // a join's do.
-    let stem_own = match is_bar(graph, segment.from) {
+    let stem_own = match is_bar(graph, segment.from) or segment.from == edge.from and (edge.tail != Head::none or edge.from_count != "") {
       true => ":e{segment.edge}",
       false => "",
     }
-    let drop_own = match is_bar(graph, segment.to) {
+    let drop_own = match is_bar(graph, segment.to) or segment.to == edge.to and edge.to_count != "" {
       true => ":e{segment.edge}",
       false => "",
     }
@@ -774,6 +785,23 @@ fn draw(graph: Graph, title: Str, flow: Flow) canvas::Canvas!Str {
         _ => height,
       },
     )
+  }
+  // Give each endpoint count room beside its port, without widening its box.
+  if not across {
+    for edge in graph.edges {
+      for at, index in [edge.from, edge.to] {
+        let caption = match index == 0 {
+          true => edge.from_count,
+          false => edge.to_count,
+        }
+        if caption != "" {
+          widths.set(
+            at,
+            maximum(get(widths.*, at), get(boxes.*, at) + 2 * (ui::text_width(caption) + 2)),
+          )
+        }
+      }
+    }
   }
   let spots = &mut List::new<Spot>()
   for edge in graph.edges {
@@ -1557,11 +1585,25 @@ private fn route(
           true => ui::text_width(edge.label) + 2 + 2 * lead,
           false => 1,
         }
-        if spot == Spot::stem and segment.from == edge.from {
-          stem_rows.set(k, maximum(get(stem_rows.*, k), size))
+        if segment.from == edge.from {
+          let reserved = lead + tail_lead(edge) + caption_lead(edge.from_count, across)
+          stem_rows.set(k, maximum(get(stem_rows.*, k), reserved))
+          if spot == Spot::stem {
+            stem_rows.set(
+              k,
+              maximum(
+                get(stem_rows.*, k),
+                size + tail_lead(edge) + caption_lead(edge.from_count, across),
+              ),
+            )
+          }
         }
-        if spot == Spot::drop and segment.to == edge.to {
-          drop_rows.set(k, maximum(get(drop_rows.*, k), size))
+        if segment.to == edge.to {
+          let reserved = caption_lead(edge.to_count, across)
+          drop_rows.set(k, maximum(get(drop_rows.*, k), reserved))
+          if spot == Spot::drop {
+            drop_rows.set(k, maximum(get(drop_rows.*, k), size + reserved))
+          }
         }
       }
       // A layer added only to carry loops is empty and takes no room.
@@ -1774,6 +1816,7 @@ private fn route(
           // Labels: edge, first column, row, and the column of the label's
           // own line beside it, or -1 when it lies along its line.
           let labels = &mut List::new<Int>()
+          let captions = &mut List::new<Caption>()
           let exit_rows = &mut fill(graph.edges.size(), 0)
           let entry_rows = &mut fill(graph.edges.size(), 0)
           // Loops' runs beneath a diagram flowing sideways, for their labels:
@@ -1858,11 +1901,51 @@ private fn route(
               head_glyphs.push(pen.head(edge.head))
             }
             let first = segment.from == edge.from
+            if first and edge.tail != Head::none {
+              let x = pen.x(from, start + 1)
+              let y = pen.y(from, start + 1)
+              heads.push(x)
+              heads.push(y)
+              drawing.mark(canvas::Target::edge, segment.edge, x, y, x, y, true)
+              head_glyphs.push(pen.tail(edge.tail))
+            }
+            if first and edge.from_count != "" {
+              captions.push(
+                Caption{
+                  edge: segment.edge,
+                  text: edge.from_count,
+                  cross: from,
+                  along: start,
+                  into: 1,
+                },
+              )
+            }
+            if target and edge.to_count != "" {
+              captions.push(
+                Caption{
+                  edge: segment.edge,
+                  text: edge.to_count,
+                  cross: to,
+                  along: below,
+                  into: -1,
+                },
+              )
+            }
             if spot == Spot::drop and target {
-              place(segment.edge, to, below - 1 - get(drop_rows.*, k), below - 2)
+              place(
+                segment.edge,
+                to,
+                below - 1 - get(drop_rows.*, k),
+                below - 2 - caption_lead(edge.to_count, across),
+              )
             }
             if spot == Spot::stem and first {
-              place(segment.edge, from, band_end + 1, band_end + get(stem_rows.*, k))
+              place(
+                segment.edge,
+                from,
+                band_end + 1 + tail_lead(edge) + caption_lead(edge.from_count, across),
+                band_end + get(stem_rows.*, k),
+              )
             }
             if spot == Spot::middle and first {
               place(segment.edge, to, below, below + get(heights.*, k + 1) - 1)
@@ -2045,6 +2128,11 @@ private fn route(
             }
             edge_index =+ 1
           }
+          if fits {
+            for caption in captions.* {
+              try place_caption(drawing, pen, caption, across)
+            }
+          }
           match fits {
             true => Result::ok(drawing.*),
             false => Result::err("the edge labels don't fit"),
@@ -2052,6 +2140,75 @@ private fn route(
         },
       }
     },
+  }
+}
+
+private struct Caption {
+  edge: Int,
+  text: Str,
+  cross: Int,
+  along: Int,
+  // +1 leaves a source, -1 enters the target.
+  into: Int,
+}
+
+private fn caption_lead(text: Str, across: Bool) Int {
+  match {
+    text == "" => 0,
+    across => ui::text_width(text) + 3,
+    _ => 4,
+  }
+}
+
+// Try either side of the port, then step back along its line. Never cover
+// another label or route, or the class box the multiplicity belongs to.
+private fn place_caption(drawing: &mut canvas::Canvas, pen: Pen, caption: Caption, across: Bool) Void!Str {
+  let width = ui::text_width(caption.text)
+  mut found = false
+  for step in [1, 2, 3, 4] {
+    for side in [1, -1] {
+      let advance = match across {
+        true => step + (width + 1) / 2,
+        false => step,
+      }
+      let along = caption.along + caption.into * advance
+      let beside = match side == 1 {
+        true => 2,
+        false => -width - 1,
+      }
+      let horizontal = match across {
+        true => -width / 2,
+        false => beside,
+      }
+      let x = pen.x(caption.cross, along) + horizontal
+      let offset = match across {
+        true => side,
+        false => 0,
+      }
+      let y = pen.y(caption.cross, along) + offset
+      mut clear = x >= 0 and x + width <= drawing.width and y >= pen.offset and y < drawing.height
+      mut column = x
+      while clear and column < x + width {
+        clear = drawing.shown(column, y) == " " and drawing.hit(column, y).is_none()
+        column =+ 1
+      }
+      if clear and not found {
+        drawing.write(x, y, caption.text, canvas::Role::label, false)
+        drawing.mark(canvas::Target::edge, caption.edge, x, y, x + width - 1, y, false)
+        found = true
+      }
+    }
+  }
+  match found {
+    true => Result::ok(()),
+    false => Result::err("the relationship multiplicities don't fit"),
+  }
+}
+
+private fn tail_lead(edge: Edge) Int {
+  match edge.tail != Head::none {
+    true => 1,
+    false => 0,
   }
 }
 
@@ -2162,21 +2319,54 @@ impl Pen {
     }
   }
 
-  // The arrowhead pointing along the flow.
+  // A relationship marker points along the flow at its head and against
+  // the flow at its tail.
   fn head(head: Head) Str {
-    match head {
-      Head::arrow => {
-        match self.flow {
-          Flow::down => "▼",
-          Flow::up => "▲",
-          Flow::right => "►",
-          Flow::left => "◄",
-        }
-      },
-      Head::cross => "×",
-      Head::circle => "○",
-      Head::none => "",
+    marker(head, self.flow)
+  }
+
+  fn tail(head: Head) Str {
+    let reverse = match self.flow {
+      Flow::down => Flow::up,
+      Flow::up => Flow::down,
+      Flow::right => Flow::left,
+      Flow::left => Flow::right,
     }
+    marker(head, reverse)
+  }
+}
+
+private fn marker(head: Head, flow: Flow) Str {
+  match head {
+    Head::arrow => {
+      match flow {
+        Flow::down => "▼",
+        Flow::up => "▲",
+        Flow::right => "►",
+        Flow::left => "◄",
+      }
+    },
+    Head::open => {
+      match flow {
+        Flow::down => "⌄",
+        Flow::up => "⌃",
+        Flow::right => "›",
+        Flow::left => "‹",
+      }
+    },
+    Head::triangle => {
+      match flow {
+        Flow::down => "▽",
+        Flow::up => "△",
+        Flow::right => "▷",
+        Flow::left => "◁",
+      }
+    },
+    Head::filled_diamond => "◆",
+    Head::hollow_diamond => "◇",
+    Head::cross => "×",
+    Head::circle => "○",
+    Head::none => "",
   }
 }
 

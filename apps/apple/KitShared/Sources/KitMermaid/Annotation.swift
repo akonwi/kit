@@ -403,6 +403,26 @@ public enum DiagramAnnotationText {
             known = inSequence(diagram, part)
             if diagram.title != "" { lines.append("Title: \(diagram.title)") }
             if known { lines += sequenceLines(diagram, part) }
+        } else if Mermaid.firstWord(parts.header) == "classDiagram" {
+            let diagram = try ClassDiagram.parse(parts)
+            if !diagram.title.isEmpty { lines.append("Title: \(diagram.title)") }
+            switch part.target {
+            case .node where diagram.classes.indices.contains(part.index):
+                let item = diagram.classes[part.index]
+                lines.append("Target: class \(named(item.id, item.label))")
+                if !item.attributes.isEmpty { lines.append("Attributes: \(listed(item.attributes))") }
+                if !item.methods.isEmpty { lines.append("Methods: \(listed(item.methods))") }
+                known = true
+            case .edge where diagram.relations.indices.contains(part.index):
+                let relation = diagram.relations[part.index]
+                let from = diagram.classes[relation.from].id, to = diagram.classes[relation.to].id
+                lines.append("Target: relationship \(from) \(relation.connector) \(to)")
+                if !relation.label.isEmpty { lines.append("Label: \(relation.label)") }
+                if !relation.fromCount.isEmpty { lines.append("From multiplicity: \(relation.fromCount)") }
+                if !relation.toCount.isEmpty { lines.append("To multiplicity: \(relation.toCount)") }
+                known = true
+            default: known = false
+            }
         } else {
             let chart = try Flowchart.parse(header: parts.header, lines: parts.body)
             known = inFlowchart(chart, part)

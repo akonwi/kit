@@ -1,0 +1,19 @@
+drawn 5 9
+┌───┐
+│ A │
+└─┬─┘
+  △
+  │
+  │
+┌─┴─┐
+│ B │
+└───┘
+fffff
+f l f
+ffaff
+  a
+  a
+  a
+ffaff
+f l f
+fffff

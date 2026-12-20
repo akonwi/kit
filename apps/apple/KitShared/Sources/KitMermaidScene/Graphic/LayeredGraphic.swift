@@ -40,6 +40,9 @@ enum LayeredGraphic {
         var part: Part
         var stroke = MermaidGraphic.Stroke.solid
         var ending = MermaidGraphic.Ending.arrow
+        var beginning = MermaidGraphic.Ending.none
+        var fromCount = ""
+        var toCount = ""
     }
 
     /// Nodes and groups framed together under a title. A group no edge
@@ -162,6 +165,64 @@ enum LayeredGraphic {
             plates += child.plates.map { $0.moved(by: offset) }
             shapes += child.shapes.map { $0.moved(by: offset) }
             hits += child.hits.map { $0.moved(by: offset) }
+        }
+    }
+
+    /// Keep each multiplicity beside its own endpoint, never on a stroke,
+    /// another caption, or inside a class box.
+    private static func addMultiplicities(to drawing: inout Drawing, graph: Graph, font: CTFont,
+                                          budget: LayoutBudget) throws {
+        let edges = drawing.lines.compactMap { element -> MermaidGraphic.Edge? in
+            guard case .edge(let edge) = element else { return nil }
+            return edge
+        }
+        let captions = edges.filter {
+            $0.part.target == .edge && graph.edges.indices.contains($0.part.index) &&
+                (!graph.edges[$0.part.index].fromCount.isEmpty || !graph.edges[$0.part.index].toCount.isEmpty)
+        }
+        guard !captions.isEmpty else { return }
+        let lineHeight = GraphicText.lineHeight(font)
+        var occupied = (drawing.frames + drawing.plates + drawing.shapes).map(\.extent).filter { !$0.isNull }
+        let strokes = edges.flatMap { edge in
+            let points = edge.points()
+            return zip(points, points.dropFirst()).map { a, b in
+                CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+                    .insetBy(dx: -1, dy: -1)
+            }
+        }
+        for edge in captions {
+            try budget.check()
+            let relation = graph.edges[edge.part.index]
+            for (text, end, marker) in [(relation.fromCount, edge.tail, edge.beginning),
+                                        (relation.toCount, edge.head, edge.ending)] where !text.isEmpty {
+                let lines = GraphicText.wrap([text], font, limit: compactTextLimit)
+                guard !lines.isEmpty else { continue }
+                let width = (lines.map(\.width).max() ?? 0) + 4
+                let height = CGFloat(lines.count) * lineHeight + 2
+                let normal = CGVector(dx: -end.direction.dy, dy: end.direction.dx)
+                let across = abs(normal.dx) * width / 2 + abs(normal.dy) * height / 2
+                let along = abs(end.direction.dx) * width / 2 + abs(end.direction.dy) * height / 2
+                let clearance = marker == .none ? 0 : MermaidGraphic.relationMarkerWidth / 2
+                var chosen: CGRect?
+                for distance in [CGFloat(3), 9, 15, 22] where chosen == nil {
+                    for side in [CGFloat(1), -1] where chosen == nil {
+                        let x = end.tip.x - end.direction.dx * (along + distance) + normal.dx * (across + clearance + 2) * side
+                        let y = end.tip.y - end.direction.dy * (along + distance) + normal.dy * (across + clearance + 2) * side
+                        let rect = CGRect(x: x - width / 2, y: y - height / 2, width: width, height: height)
+                        if !occupied.contains(where: { $0.intersects(rect) }) && !strokes.contains(where: { $0.intersects(rect) }) {
+                            chosen = rect
+                        }
+                    }
+                }
+                guard let rect = chosen else { throw NotDrawn(reason: "the relationship multiplicities don't fit") }
+                occupied.append(rect)
+                drawing.plates.append(.plate(rect))
+                for (index, line) in lines.enumerated() {
+                    drawing.plates.append(.text(line.text, at: CGPoint(x: rect.midX,
+                        y: rect.minY + 1 + (CGFloat(index) + 0.5) * lineHeight), .label))
+                }
+                drawing.hits.append(MermaidGraphic.Hit(part: edge.part, shape: .box(rect)))
+            }
         }
     }
 
@@ -529,8 +590,11 @@ enum LayeredGraphic {
                 LayeredLayout.Edge(from: end(graph.edges[edge].from), to: end(graph.edges[edge].to),
                                    label: plates[edge].map(turned))
             }
-            let placed = try LayeredLayout.place(nodes, edges, clusters: clusters,
-                                                 style: compact ? .compact : .standard, budget: budget)
+            var style = compact ? LayeredLayout.Style.compact : .standard
+            if list.contains(where: { !graph.edges[$0].fromCount.isEmpty || !graph.edges[$0].toCount.isEmpty }) {
+                style.extraLayerGap = 26
+            }
+            let placed = try LayeredLayout.place(nodes, edges, clusters: clusters, style: style, budget: budget)
             try budget.check()
 
             /// A point in layout's terms on the drawing, from origin.
@@ -599,7 +663,8 @@ enum LayeredGraphic {
             for (order, index) in list.enumerated() {
                 let (start, pieces) = curves(placed.routes[order])
                 let edge = MermaidGraphic.Edge(start: start, curves: pieces, part: graph.edges[index].part,
-                                               stroke: graph.edges[index].stroke, ending: graph.edges[index].ending)
+                                               stroke: graph.edges[index].stroke, ending: graph.edges[index].ending,
+                                               beginning: graph.edges[index].beginning)
                 drawing.lines.append(.edge(edge))
                 drawing.hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
                 if let center = placed.labels[order] { addPlate(map(center), index) }
@@ -633,7 +698,8 @@ enum LayeredGraphic {
                     let edge = MermaidGraphic.Edge(start: map(leave), curves: [MermaidGraphic.Curve(
                         control1: map(control1), control2: map(control2), end: map(enter))],
                                                    part: graph.edges[index].part, stroke: graph.edges[index].stroke,
-                                                   ending: graph.edges[index].ending)
+                                                   ending: graph.edges[index].ending,
+                                                   beginning: graph.edges[index].beginning)
                     drawing.lines.append(.edge(edge))
                     drawing.hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
                 }
@@ -758,6 +824,7 @@ enum LayeredGraphic {
                     drawing.hits.append(MermaidGraphic.Hit(part: part, shape: .box(rect)))
                 }
             }
+            try addMultiplicities(to: &drawing, graph: graph, font: fonts.label, budget: budget)
             return drawing
         }
         let drawing = try draw(nil)

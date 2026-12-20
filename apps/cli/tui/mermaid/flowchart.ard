@@ -626,6 +626,9 @@ impl Parser {
                             to: to,
                             stroke: link.link.stroke,
                             head: link.link.head,
+                            tail: layers::Head::none,
+                            from_count: "",
+                            to_count: "",
                             label: link.link.label,
                           }
                           // A repeated edge is drawn once.
@@ -1299,6 +1302,9 @@ private fn section(chart: Flowchart, outer: Int, all_of: Bool) Section {
         to: add(to),
         stroke: edge.stroke,
         head: edge.head,
+        tail: edge.tail,
+        from_count: edge.from_count,
+        to_count: edge.to_count,
         label: edge.label,
       }
       if not has_edge(edges.*, mapped) {

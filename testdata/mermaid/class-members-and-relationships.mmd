@@ -1,0 +1,11 @@
+---
+title: Sales
+---
+classDiagram
+  class Order["Purchase order"] {
+    -number: String
+    +total() Money
+  }
+  Order "1" *-- "0..*" Line: contains
+  Line: +price Money
+  Line ..> Money: uses

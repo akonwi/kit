@@ -1,6 +1,7 @@
 use ard/testing
 
 use kit/tui/mermaid/canvas
+use kit/tui/mermaid/class_diagram
 use kit/tui/mermaid/flowchart
 use kit/tui/mermaid/layers
 use kit/tui/mermaid/sequence
@@ -83,6 +84,10 @@ private fn shape_name(shape: layers::Shape) Str {
 // An edge's link as Mermaid writes it, with its text.
 private fn link(edge: layers::Edge) Str {
   let head = match edge.head {
+    layers::Head::open => ">",
+    layers::Head::triangle => "|>",
+    layers::Head::filled_diamond => "*",
+    layers::Head::hollow_diamond => "o",
     layers::Head::arrow => ">",
     layers::Head::cross => "x",
     layers::Head::circle => "o",
@@ -659,6 +664,40 @@ fn describe(text: Str, target: canvas::Target, index: Int) [Str]!Str {
         for line in sequence_lines(diagram, target, index) {
           lines.push(line)
         }
+      }
+    },
+    kind == "classDiagram" => {
+      let diagram = try class_diagram::parse(parts.header, parts.body, parts.title)
+      if diagram.title != "" {
+        lines.push("Title: {diagram.title}")
+      }
+      match {
+        target == canvas::Target::node and index >= 0 and index < diagram.classes.size() => {
+          let item = diagram.classes.at(index).expect("class")
+          lines.push("Target: class {named(item.id, item.label)}")
+          if item.attributes.size() > 0 {
+            lines.push("Attributes: {listed(item.attributes)}")
+          }
+          if item.methods.size() > 0 {
+            lines.push("Methods: {listed(item.methods)}")
+          }
+        },
+        target == canvas::Target::edge and index >= 0 and index < diagram.relations.size() => {
+          let relation = diagram.relations.at(index).expect("relationship")
+          let from = diagram.classes.at(relation.from).expect("class").id
+          let to = diagram.classes.at(relation.to).expect("class").id
+          lines.push("Target: relationship {from} {relation.connector} {to}")
+          if relation.label != "" {
+            lines.push("Label: {relation.label}")
+          }
+          if relation.from_count != "" {
+            lines.push("From multiplicity: {relation.from_count}")
+          }
+          if relation.to_count != "" {
+            lines.push("To multiplicity: {relation.to_count}")
+          }
+        },
+        _ => { known = false },
       }
     },
     _ => {

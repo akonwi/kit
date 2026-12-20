@@ -442,9 +442,9 @@ enum GraphicChecks {
         func written(_ lines: [[String]]) -> [String] {
             lines.flatMap { $0.flatMap { $0.split(separator: " ").map(String.init) } }.sorted()
         }
-        #expect(words(graphic, .node).sorted() == written(graph.nodes.map(\.lines)),
+        #expect(words(graphic, .node).sorted() == written(graph.nodes.map { $0.lines + $0.sections.flatMap { $0 } }),
                 "\(label): node text", sourceLocation: sourceLocation)
-        #expect(words(graphic, .label).sorted() == written(graph.edges.map(\.lines)),
+        #expect(words(graphic, .label).sorted() == written(graph.edges.map { $0.lines + [$0.fromCount, $0.toCount] }),
                 "\(label): edge text", sourceLocation: sourceLocation)
         let title = graph.title.split(separator: " ").map(String.init)
         #expect(words(graphic, .title) == title, "\(label): title", sourceLocation: sourceLocation)
