@@ -1,0 +1,158 @@
+use kit/tui/mermaid/canvas
+use kit/tui/mermaid/flowchart
+use kit/tui/mermaid/layers
+use go:regexp
+use go:strings
+
+struct Node {
+  label: Str,
+  shape: layers::Shape,
+  parent: Int,
+  indent: Int,
+  depth: Int,
+}
+
+struct Diagram {
+  title: Str,
+  nodes: [Node],
+}
+
+// Indent levels belong to the active ancestor chain, not to columns used by
+// earlier branches. The first line establishes the root's indentation.
+fn parse(header: Str, body: [Str], title: Str) Diagram!Str {
+  try require(header == "mindmap", "unexpected text after `mindmap`")
+  let square = regexp::MustCompile("^[A-Za-z0-9_-]+\\[([^\\[\\]]+)\\]$")
+  let circle = regexp::MustCompile("^[A-Za-z0-9_-]+\\(\\(([^()]+)\\)\\)$")
+  let round = regexp::MustCompile("^[A-Za-z0-9_-]+\\(([^()]+)\\)$")
+  let nodes = &mut List::new<Node>()
+  for raw in body {
+    let line = strings::TrimSpace(raw)
+    if line != "" and not strings::HasPrefix(line, "%%") {
+      let prefix = strings::TrimLeft(raw, " \t")
+      let indent = raw.size() - prefix.size()
+      try require(
+        not strings::Contains(raw.slice(end: indent).or(""), "\t"),
+        "mindmap indentation uses spaces, not tabs",
+      )
+      try require(nodes.size() < 60, "more than 60 mindmap nodes")
+      mut parent = -1
+      if nodes.size() > 0 {
+        mut cursor = nodes.size() - 1
+        let previous = nodes.at(cursor).expect("previous node")
+        if indent > previous.indent {
+          parent = cursor
+        } else {
+          mut deeper = previous.indent > indent
+          while deeper {
+            cursor = nodes.at(cursor).expect("ancestor node").parent
+            try require(cursor >= 0, "mindmap dedent does not match an earlier level")
+            deeper = nodes.at(cursor).expect("ancestor node").indent > indent
+          }
+          let sibling = nodes.at(cursor).expect("sibling node")
+          try require(sibling.indent == indent, "mindmap dedent does not match an earlier level")
+          parent = sibling.parent
+          try require(parent >= 0, "a mindmap must have exactly one root")
+        }
+      }
+      let depth = match parent < 0 {
+        true => 1,
+        false => nodes.at(parent).expect("parent node").depth + 1,
+      }
+      try require(depth <= 12, "more than 12 mindmap levels")
+      let malformed = "unsupported mindmap node `{line}`"
+      try require(not strings::Contains(line, "::"), malformed)
+      mut label = line
+      mut shape = layers::Shape::box
+      if strings::ContainsAny(line, "[]()") {
+        let box_match = square.FindStringSubmatch(line)
+        let circle_match = circle.FindStringSubmatch(line)
+        let round_match = round.FindStringSubmatch(line)
+        if box_match.size() > 0 {
+          label = strings::TrimSpace(box_match.at(1).or(""))
+        } else if circle_match.size() > 0 {
+          label = strings::TrimSpace(circle_match.at(1).or(""))
+          shape = layers::Shape::circle
+        } else if round_match.size() > 0 {
+          label = strings::TrimSpace(round_match.at(1).or(""))
+          shape = layers::Shape::round
+        } else {
+          try require(false, malformed)
+        }
+        try require(label != "", malformed)
+      }
+      nodes.push(
+        Node{
+          label: label,
+          shape: shape,
+          parent: parent,
+          indent: indent,
+          depth: depth,
+        },
+      )
+    }
+  }
+  try require(nodes.size() > 0, "the mindmap has no nodes")
+  Result::ok(Diagram{title: title, nodes: nodes.*})
+}
+
+fn render(diagram: Diagram) canvas::Canvas!Str {
+  let nodes = &mut List::new<layers::Node>()
+  let edges = &mut List::new<layers::Edge>()
+  for node in diagram.nodes {
+    if node.parent >= 0 {
+      edges.push(
+        layers::Edge{
+          from: node.parent,
+          to: nodes.size(),
+          stroke: layers::Stroke::solid,
+          head: layers::Head::none,
+          tail: layers::Head::none,
+          from_count: "",
+          to_count: "",
+          label: "",
+        },
+      )
+    }
+    nodes.push(
+      layers::Node{
+        id: node.label,
+        text: flowchart::clean(node.label),
+        shape: node.shape,
+        sections: [],
+      },
+    )
+  }
+  let drawing = try layers::draw(
+    layers::Graph{
+      nodes: nodes.*,
+      edges: edges.*,
+      notes: [],
+    },
+    flowchart::clean(diagram.title),
+    layers::Flow::down,
+  )
+  // Branches show structure but aren't independent annotation targets.
+  let regions = &mut List::new<canvas::Region>()
+  for region in drawing.regions {
+    if region.target == canvas::Target::node {
+      regions.push(region)
+    }
+  }
+  Result::ok(
+    canvas::Canvas{
+      width: drawing.width,
+      height: drawing.height,
+      texts: drawing.texts,
+      cells: drawing.cells,
+      tints: drawing.tints,
+      regions: regions.*,
+    },
+  )
+}
+
+private fn require(ok: Bool, reason: Str) Void!Str {
+  match ok {
+    true => Result::ok(()),
+    false => Result::err(reason),
+  }
+}

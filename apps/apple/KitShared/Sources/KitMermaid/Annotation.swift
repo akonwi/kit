@@ -439,6 +439,17 @@ public enum DiagramAnnotationText {
                 known = true
             default: known = false
             }
+        } else if Mermaid.firstWord(parts.header) == "mindmap" {
+            let diagram = try MindmapDiagram.parse(parts)
+            if !diagram.title.isEmpty { lines.append("Title: \(diagram.title)") }
+            if part.target == .node, diagram.nodes.indices.contains(part.index) {
+                let node = diagram.nodes[part.index]
+                lines.append("Target: node \(node.label)")
+                if let parent = node.parent { lines.append("Parent: \(diagram.nodes[parent].label)") }
+                known = true
+            } else {
+                known = false
+            }
         } else if Mermaid.firstWord(parts.header) == "classDiagram" {
             let diagram = try ClassDiagram.parse(parts)
             if !diagram.title.isEmpty { lines.append("Title: \(diagram.title)") }

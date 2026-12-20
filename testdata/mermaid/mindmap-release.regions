@@ -1,0 +1,7 @@
+0 12 10 14 box node 2 node Package
+14 12 21 14 box node 3 node Sign
+22 2 32 4 box node 0 node Release
+23 7 32 9 box node 4 node Verify
+25 12 38 14 box node 5 node Smoke test
+36 7 46 9 box node 6 node Publish
+8 7 16 9 box node 1 node Build

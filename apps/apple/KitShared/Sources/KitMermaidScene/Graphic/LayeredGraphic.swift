@@ -40,6 +40,8 @@ enum LayeredGraphic {
         var part: Part
         var stroke = MermaidGraphic.Stroke.solid
         var ending = MermaidGraphic.Ending.arrow
+        /// Whether the branch is an independent annotation target.
+        var annotatable = true
         var beginning = MermaidGraphic.Ending.none
         var fromCount = ""
         var toCount = ""
@@ -671,7 +673,9 @@ enum LayeredGraphic {
                                                stroke: graph.edges[index].stroke, ending: graph.edges[index].ending,
                                                beginning: graph.edges[index].beginning)
                 drawing.lines.append(.edge(edge))
-                drawing.hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
+                if graph.edges[index].annotatable {
+                    drawing.hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
+                }
                 if let center = placed.labels[order] { addPlate(map(center), index) }
             }
             for (at, list) in loops.sorted(by: { $0.key < $1.key }) {
@@ -706,7 +710,9 @@ enum LayeredGraphic {
                                                    ending: graph.edges[index].ending,
                                                    beginning: graph.edges[index].beginning)
                     drawing.lines.append(.edge(edge))
-                    drawing.hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
+                    if graph.edges[index].annotatable {
+                        drawing.hits.append(MermaidGraphic.Hit(part: edge.part, shape: .line(edge.points())))
+                    }
                 }
                 func point(_ offset: CGFloat) -> CGPoint {
                     CGPoint(x: center.x + sign * shape.reachAcross(offset, half: half), y: center.y + offset)

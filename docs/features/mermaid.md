@@ -29,8 +29,8 @@ active theme. In the macOS app, a diagram's
 
 You can point at part of a drawn diagram and comment on it: a flowchart's
 nodes, edges, and subgraphs; a sequence diagram's participants, messages,
-notes, and blocks; a class diagram's classes and relationships; or an ER
-diagram's entities and relationships.
+notes, and blocks; a class diagram's classes and relationships; an ER
+diagram's entities and relationships; or a mindmap's nodes.
 
 1. Turn on **Annotate**: under the diagram in the terminal, on the diagram in
    the macOS app, and in the full-screen diagram on iOS.
@@ -226,6 +226,26 @@ or dotted non-identifying (`..`) line, and a quoted or bare label after `:`.
 Each end can be exactly one, zero or one, one or more, or zero or more.
 `direction TB`, `TD`, `BT`, `LR`, and `RL` control the layout. Entity aliases,
 word-form cardinalities, and styling are not supported.
+
+### Mindmaps
+
+Use `mindmap` with one root. Indent child nodes farther than their parent
+using spaces, and align siblings at the same indentation. Kit draws the
+branches as a tree without arrowheads.
+
+```mermaid
+mindmap
+  release((Release))
+    build[Build]
+      Package
+      Sign
+    verify(Verify)
+    Publish
+```
+
+Kit draws plain labels and the `id[label]`, `id(label)`, and `id((label))`
+shapes. Labels may repeat. Each diagram can have at most 60 nodes and 12
+levels. Icons and custom classes are not supported.
 
 ### Other diagram types
 
