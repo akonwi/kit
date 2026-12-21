@@ -151,3 +151,9 @@ go test ./...
 ```
 
 The macOS client lives in [`apps/macos/`](apps/macos/).
+
+Pull-request CI selects jobs from the paths changed by the PR. When a job
+starts reading files outside its own component, update the
+[routing rules](.github/scripts/pr-checks.sh) and
+[their tests](.github/scripts/test-pr-checks.sh). Release and deploy workflows
+use their own triggers.
