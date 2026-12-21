@@ -190,6 +190,7 @@ type (
 	SessionActivityEntry              = contract.SessionActivityEntry
 	SessionActivityList               = contract.SessionActivityList
 	SessionCWDChangedEvent            = contract.SessionCWDChangedEvent
+	SessionCatalogChanged             = contract.SessionCatalogChanged
 	SessionConfiguration              = contract.SessionConfiguration
 	SessionConfigurationChangedEvent  = contract.SessionConfigurationChangedEvent
 	SessionDeleted                    = contract.SessionDeleted

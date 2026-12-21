@@ -128,6 +128,7 @@ type Client struct {
 	sessions       sessionTransport
 	devices        deviceTransport
 	deletions      sessionDeletionTransport
+	sessionCatalog sessionCatalogTransport
 	providers      providerTransport
 	settings       settingsTransport
 	lifetime       context.Context
@@ -210,6 +211,7 @@ func Connect(ctx context.Context, target Target, options ...Option) (*Client, er
 	client.sessions = transport
 	client.devices = transport
 	client.deletions = transport
+	client.sessionCatalog = transport
 	client.providers = transport
 	client.settings = transport
 	return client, nil

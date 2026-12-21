@@ -214,6 +214,7 @@ type Manager struct {
 	deletions *deletionLog
 
 	mu                sync.Mutex
+	catalogChanged    chan struct{} // guarded by mu
 	scratchpadMu      sync.RWMutex
 	metadataGates     map[string]*sync.Mutex
 	sessionOperations map[string]int
@@ -860,7 +861,16 @@ func (m *Manager) Create(ctx context.Context, input CreateInput) (SessionRecord,
 		return record, nil
 	}
 	record, err := m.store.CreateSession(ctx, requested)
-	if err == nil || !clientSelectedID {
+	if err == nil {
+		m.signalCatalogChanged()
+		return record, nil
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		// Cancellation may have interrupted the readback after the insert
+		// committed. Invalidate conservatively rather than miss that row.
+		m.signalCatalogChanged()
+	}
+	if !clientSelectedID {
 		return record, err
 	}
 	existing, loadErr := m.store.GetSession(ctx, id)
@@ -1063,6 +1073,7 @@ func (m *Manager) fork(ctx context.Context, sourceSessionID string, input ForkIn
 	}
 	child.ParentSessionName = record.Name
 	published = true
+	m.signalCatalogChanged()
 	// The fork is published; a best-effort notification must not fail it.
 	informDroidOfFork(ctx, sourceSessionID, source, childID)
 	return ForkResult{Session: child, Point: forked.Point}, nil
@@ -1257,6 +1268,7 @@ func (m *Manager) Rename(ctx context.Context, sessionID, name string) (SessionRe
 	if err != nil {
 		return SessionRecord{}, err
 	}
+	m.signalCatalogChanged()
 	m.mu.Lock()
 	loaded := m.runtimes[sessionID]
 	if loaded == nil {
@@ -1444,6 +1456,7 @@ func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool, optio
 	// hear of the deletion once: from the call whose transaction removed it.
 	if removed {
 		m.deletions.publish(sessionID)
+		m.signalCatalogChanged()
 	}
 
 	cleanupErr = removeSQLiteStoreFiles(m.droidDirectory, sessionID, "session_")
@@ -1733,7 +1746,13 @@ func (m *Manager) touchSessionActivity(ctx context.Context, sessionID string, ac
 		return nil
 	}
 	m.mu.Unlock()
-	return m.store.TouchSession(ctx, sessionID, activityAt)
+	if err := m.store.TouchSession(ctx, sessionID, activityAt); err != nil {
+		return err
+	}
+	// UpdatedAt is a catalog sort key. Only activity boundaries touch it;
+	// streamed token events don't go through this path.
+	m.signalCatalogChanged()
+	return nil
 }
 
 // SubmitPrompt preserves the text-only caller contract.
@@ -2527,6 +2546,10 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 	m.mu.Lock()
 	if !m.closed {
 		m.closed = true
+		if m.catalogChanged != nil {
+			close(m.catalogChanged)
+			m.catalogChanged = nil
+		}
 		runtimes := make([]*runtime, 0, len(m.runtimes))
 		for sessionID, loaded := range m.runtimes {
 			if m.disposals[sessionID] == nil {
@@ -2797,6 +2820,7 @@ func (m *Manager) newDroid(ctx context.Context, record SessionRecord) (*runtime,
 			_ = closeStore()
 			return nil, err
 		}
+		m.signalCatalogChanged()
 	}
 	events, err := newEventLog()
 	if err != nil {

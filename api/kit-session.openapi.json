@@ -7388,6 +7388,21 @@
         ],
         "type": "object"
       },
+      "SessionCatalogChanged": {
+        "properties": {
+          "changed": {
+            "description": "Always true. Refresh the session catalog. A notification is sent on subscribe and after invalidations; notifications may be coalesced and are not replayed.",
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "type": "object"
+      },
       "SessionConfiguration": {
         "properties": {
           "configurationRevision": {
@@ -11779,6 +11794,86 @@
         "tags": [
           "server"
         ]
+      }
+    },
+    "/v1/session-catalog/events": {
+      "get": {
+        "operationId": "streamSessionCatalogEvents",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Kit-Instance-ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Kit-Protocol-Version",
+            "required": true,
+            "schema": {
+              "enum": [
+                53
+              ],
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCatalogChanged"
+                }
+              }
+            },
+            "description": "Server-sent event stream; each record's data is one payload object"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedOrSessionsCredentialExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/InstanceMismatch"
+          },
+          "421": {
+            "$ref": "#/components/responses/InvalidHost"
+          },
+          "426": {
+            "$ref": "#/components/responses/ProtocolMismatch"
+          },
+          "429": {
+            "$ref": "#/components/responses/SessionsRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "daemonBearer": []
+          }
+        ],
+        "tags": [
+          "sessions"
+        ],
+        "x-kit-stream": {
+          "maxRecordBytes": 1024,
+          "records": [
+            "session.catalog.changed"
+          ],
+          "resumable": false
+        }
       }
     },
     "/v1/session-deletions/lookup": {

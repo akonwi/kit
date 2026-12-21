@@ -1,8 +1,10 @@
 package session_test
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,8 +22,9 @@ func TestAutomaticNamingUsesPrivateForkAndPreservesExplicitNames(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	providers := &authorityProviders{}
+	renameStarted, allowRename := make(chan struct{}), make(chan struct{})
 	manager, err := session.NewManager(
-		store, providers, staticRuntimeBundleBuilder("system"),
+		&gatedAutoNameStore{Store: store, started: renameStarted, proceed: allowRename}, providers, staticRuntimeBundleBuilder("system"),
 		session.WithDroidStoreDirectory(filepath.Join(root, "droids")),
 		session.WithAutomaticNaming(),
 	)
@@ -43,17 +46,21 @@ func TestAutomaticNamingUsesPrivateForkAndPreservesExplicitNames(t *testing.T) {
 	if _, err := manager.RunPrompt(t.Context(), unnamed.ID, "then add a test"); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	var named session.SessionRecord
-	for {
-		named, err = manager.Get(t.Context(), unnamed.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if named.Name != "" || time.Now().After(deadline) {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
+	select {
+	case <-renameStarted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("automatic rename did not start")
+	}
+	changes := manager.CatalogChanges()
+	close(allowRename)
+	select {
+	case <-changes:
+	case <-time.After(5 * time.Second):
+		t.Fatal("automatic rename did not invalidate the catalog")
+	}
+	named, err := manager.Get(t.Context(), unnamed.ID)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if named.Name != "reply 3" {
 		t.Fatalf("automatic name = %q, want reply 3", named.Name)
@@ -78,7 +85,7 @@ func TestAutomaticNamingUsesPrivateForkAndPreservesExplicitNames(t *testing.T) {
 	if _, err := manager.RunPrompt(t.Context(), explicit.ID, "second"); err != nil {
 		t.Fatal(err)
 	}
-	deadline = time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(5 * time.Second)
 	for {
 		providers.mu.Lock()
 		calls := providers.calls
@@ -95,4 +102,23 @@ func TestAutomaticNamingUsesPrivateForkAndPreservesExplicitNames(t *testing.T) {
 	if got.Name != "Keep this" {
 		t.Fatalf("explicit name = %q", got.Name)
 	}
+}
+
+// Gate the first rename so the test can sample the catalog after the prompt's
+// activity signal but before the background auto-name write.
+type gatedAutoNameStore struct {
+	*storage.Store
+	started     chan<- struct{}
+	startedOnce sync.Once
+	proceed     <-chan struct{}
+}
+
+func (s *gatedAutoNameStore) RenameSession(ctx context.Context, id, name string) (session.SessionRecord, error) {
+	s.startedOnce.Do(func() { close(s.started) })
+	select {
+	case <-s.proceed:
+	case <-ctx.Done():
+		return session.SessionRecord{}, ctx.Err()
+	}
+	return s.Store.RenameSession(ctx, id, name)
 }

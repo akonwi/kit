@@ -661,6 +661,9 @@ func (m *Manager) quarantineRuntime(sessionID string, loaded *runtime, replaceme
 func (m *Manager) persistSessionConfigurationReconciled(ctx context.Context, previous SessionRecord, update ConfigurationUpdate) (SessionRecord, error) {
 	applied, err := m.persistSessionConfiguration(ctx, previous, update)
 	if err == nil {
+		if applied.Persistent {
+			m.signalCatalogChanged()
+		}
 		return applied, nil
 	}
 	reconcileContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), runtimeTransitionTimeout)
@@ -675,6 +678,9 @@ func (m *Manager) persistSessionConfigurationReconciled(ctx context.Context, pre
 	}
 	if authoritative.ConfigurationRevision == expectedRevision && authoritative.ModelProvider == update.ModelProvider &&
 		authoritative.ModelID == update.ModelID && authoritative.ThinkingLevel == update.ThinkingLevel {
+		if authoritative.Persistent && (authoritative.ConfigurationRevision != previous.ConfigurationRevision || authoritative.UpdatedAt.After(previous.UpdatedAt)) {
+			m.signalCatalogChanged()
+		}
 		return authoritative, nil
 	}
 	return SessionRecord{}, err

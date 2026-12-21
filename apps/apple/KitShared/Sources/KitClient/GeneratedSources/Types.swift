@@ -59,6 +59,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/providers/{providerID}/credentials`.
     /// - Remark: Generated from `#/paths//v1/providers/{providerID}/credentials/delete(deleteProviderCredentials)`.
     func deleteProviderCredentials(_ input: Operations.DeleteProviderCredentials.Input) async throws -> Operations.DeleteProviderCredentials.Output
+    /// - Remark: HTTP `GET /v1/session-catalog/events`.
+    /// - Remark: Generated from `#/paths//v1/session-catalog/events/get(streamSessionCatalogEvents)`.
+    func streamSessionCatalogEvents(_ input: Operations.StreamSessionCatalogEvents.Input) async throws -> Operations.StreamSessionCatalogEvents.Output
     /// - Remark: HTTP `POST /v1/session-deletions/lookup`.
     /// - Remark: Generated from `#/paths//v1/session-deletions/lookup/post(lookupSessionDeletions)`.
     func lookupSessionDeletions(_ input: Operations.LookupSessionDeletions.Input) async throws -> Operations.LookupSessionDeletions.Output
@@ -418,6 +421,11 @@ extension APIProtocol {
             path: path,
             headers: headers
         ))
+    }
+    /// - Remark: HTTP `GET /v1/session-catalog/events`.
+    /// - Remark: Generated from `#/paths//v1/session-catalog/events/get(streamSessionCatalogEvents)`.
+    public func streamSessionCatalogEvents(headers: Operations.StreamSessionCatalogEvents.Input.Headers) async throws -> Operations.StreamSessionCatalogEvents.Output {
+        try await streamSessionCatalogEvents(Operations.StreamSessionCatalogEvents.Input(headers: headers))
     }
     /// - Remark: HTTP `POST /v1/session-deletions/lookup`.
     /// - Remark: Generated from `#/paths//v1/session-deletions/lookup/post(lookupSessionDeletions)`.

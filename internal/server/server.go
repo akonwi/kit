@@ -761,7 +761,7 @@ func newHandler(options localHandlerOptions) http.Handler {
 // protocol, so a request for it must name the protocol version exactly.
 func sessionProtocolPath(path string) bool {
 	return strings.HasPrefix(path, "/v1/sessions") || strings.HasPrefix(path, "/v1/models") ||
-		path == httpapi.StreamServerEvents.Path || path == httpapi.LookupSessionDeletions.Path ||
+		path == httpapi.StreamSessionCatalogEvents.Path || path == httpapi.StreamServerEvents.Path || path == httpapi.LookupSessionDeletions.Path ||
 		path == httpapi.QueryBackgroundTasks.Path
 }
 

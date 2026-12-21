@@ -208,6 +208,8 @@ func TestSessionDeletionRoutesRequireCredentialAndProtocol(t *testing.T) {
 		body                                string
 		want                                int
 	}{
+		{"catalog without credential", http.MethodGet, httpapi.StreamSessionCatalogEvents.Path, "", strconv.Itoa(version.SessionProtocolVersion), "", http.StatusUnauthorized},
+		{"catalog with another protocol", http.MethodGet, httpapi.StreamSessionCatalogEvents.Path, connection.Token, "1", "", http.StatusUpgradeRequired},
 		{"stream without credential", http.MethodGet, httpapi.StreamServerEvents.Path, "", strconv.Itoa(version.SessionProtocolVersion), "", http.StatusUnauthorized},
 		{"lookup without credential", http.MethodPost, httpapi.LookupSessionDeletions.Path, "", strconv.Itoa(version.SessionProtocolVersion), `{"sessionIds":["session_` + strings.Repeat("0", 32) + `"]}`, http.StatusUnauthorized},
 		{"stream with another protocol", http.MethodGet, httpapi.StreamServerEvents.Path, connection.Token, "1", "", http.StatusUpgradeRequired},

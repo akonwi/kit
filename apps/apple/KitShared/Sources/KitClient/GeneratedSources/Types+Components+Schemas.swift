@@ -8069,6 +8069,23 @@ extension Components {
                 case workspace
             }
         }
+        /// - Remark: Generated from `#/components/schemas/SessionCatalogChanged`.
+        public struct SessionCatalogChanged: Codable, Hashable, Sendable {
+            /// Always true. Refresh the session catalog. A notification is sent on subscribe and after invalidations; notifications may be coalesced and are not replayed.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogChanged/changed`.
+            public var changed: Swift.Bool
+            /// Creates a new `SessionCatalogChanged`.
+            ///
+            /// - Parameters:
+            ///   - changed: Always true. Refresh the session catalog. A notification is sent on subscribe and after invalidations; notifications may be coalesced and are not replayed.
+            public init(changed: Swift.Bool) {
+                self.changed = changed
+            }
+            public enum CodingKeys: String, CodingKey {
+                case changed
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/SessionConfiguration`.
         public struct SessionConfiguration: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/SessionConfiguration/configurationRevision`.
