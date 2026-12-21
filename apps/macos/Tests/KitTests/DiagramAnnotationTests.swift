@@ -439,10 +439,67 @@ private actor SendingClient: SessionMutationClient, ComposerClient {
 /// A diagram tab's overlay lets clicks and drags through to the image,
 /// which pans, until Annotate mode takes the pointer.
 @MainActor struct ImageOverlayTests {
+    @Test func annotationEventsFollowTheDiagramAfterZoomAndPan() async throws {
+        let diagram = MermaidDiagram(source: DiagramAnnotationTests.flowchart)
+        let content = try DiagramContent.of(diagram).get()
+        let graphic = content.graphic
+        let annotator = DiagramAnnotator()
+        annotator.start()
+        let draft = DiagramAnnotationDraft()
+        let viewport = CGRect(x: 0, y: 0, width: 240, height: 190)
+        let scroll = ImageScrollView(size: graphic.size, inline: true)
+        let window = NSWindow(testContentRect: viewport)
+        defer { window.close() }
+        window.contentView = scroll
+        let document = try #require(scroll.documentView)
+        let host = ImageOverlayHost(rootView: AnyView(
+            DiagramAnnotationLayer(source: diagram.source, graphic: graphic, annotator: annotator,
+                                   draft: draft, tracksViewport: true)
+        ))
+        host.frame = document.bounds
+        host.takesPointer = { annotator.annotating }
+        document.addSubview(host)
+        window.makeKeyAndOrderFront(nil)
+        try await eventually {
+            host.layoutSubtreeIfNeeded()
+            return RenderedDiagram.allViews(in: host).contains { $0 is DiagramPointerView }
+        }
+        let pointer = try #require(RenderedDiagram.allViews(in: host).compactMap { $0 as? DiagramPointerView }.first)
+
+        for (scale, part) in [(CGFloat(1.5), Part(.node, 1)), (CGFloat(2.5), Part(.node, 2))] {
+            let node = graphic.highlight(part).bounds
+            let target = CGPoint(x: node.midX, y: node.midY)
+            scroll.setMagnification(scale, centeredAt: target)
+            let visible = scroll.documentVisibleRect
+            scroll.contentView.scroll(to: CGPoint(x: target.x - visible.width / 2, y: target.y - visible.height / 2))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            let location = document.convert(target, to: nil)
+            #expect(scroll.magnification == scale)
+            #expect(scroll.documentVisibleRect.contains(target))
+            func event(_ type: NSEvent.EventType) throws -> NSEvent {
+                try #require(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: 0,
+                                               windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                               clickCount: 1, pressure: 1))
+            }
+            pointer.mouseMoved(with: try event(.mouseMoved))
+            #expect(annotator.hovered == part)
+            pointer.mouseDown(with: try event(.leftMouseDown))
+            pointer.mouseUp(with: try event(.leftMouseUp))
+            #expect(annotator.selected == part)
+            annotator.deselect()
+        }
+    }
+
     @Test func theOverlayTakesThePointerOnlyWhenAsked() {
         var annotating = false
-        let host = ImageOverlayHost(rootView: AnyView(Color.clear.frame(width: 100, height: 100)))
-        host.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+        let host = ImageOverlayHost(rootView: AnyView(Color.blue.frame(width: 100, height: 100)))
+        let window = NSWindow(testContentRect: CGRect(x: 0, y: 0, width: 100, height: 100))
+        defer { window.close() }
+        let container = NSView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        window.contentView = container
+        host.frame = container.bounds
+        container.addSubview(host)
+        host.layoutSubtreeIfNeeded()
         host.takesPointer = { annotating }
         #expect(host.hitTest(NSPoint(x: 50, y: 50)) == nil)
         annotating = true
