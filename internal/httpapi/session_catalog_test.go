@@ -42,6 +42,14 @@ func TestSessionCatalogStreamRecords(t *testing.T) {
 			}
 		})
 	}
+	temporary, invalid := *session, *session
+	temporary.Temporary = true
+	invalid.ID = "bad"
+	for _, row := range []*protocol.SessionInfo{&temporary, &invalid} {
+		if err := op.Validate(protocol.SessionCatalogEvent{Kind: SessionCreatedRecord, Session: row}); err == nil {
+			t.Fatal("accepted a session that cannot be removed by a catalog deletion")
+		}
+	}
 	// Use a small bound so only the reload notice fits.
 	op.MaxRecordBytes = 100
 	frame, err := encodeStreamRecord(op, StreamRecord[protocol.SessionCatalogEvent]{

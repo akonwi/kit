@@ -3,6 +3,8 @@ package contract
 import (
 	"errors"
 	"fmt"
+
+	"github.com/akonwi/kit/internal/identifier"
 )
 
 const (
@@ -59,6 +61,9 @@ func (e SessionCatalogEvent) Validate() error {
 	case SessionCatalogEventCreated, SessionCatalogEventUpdated:
 		if e.Session == nil || e.SessionID != "" {
 			return errors.New("session catalog create or update requires only a session projection")
+		}
+		if e.Session.Temporary || !identifier.Valid(e.Session.ID, "session_") {
+			return errors.New("session catalog requires a canonical persisted session")
 		}
 		return e.Session.Validate()
 	case SessionCatalogEventDeleted:
