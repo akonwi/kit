@@ -51,6 +51,12 @@ until you pin a commit again. Don't follow its `ard update cooper` hint, which
 would lock the path. Push the Cooper change and pin its commit with `ard add`,
 which rewrites `ard.toml` and `ard.lock`, before committing Kit.
 
+## Pending requests
+
+Press Shift+Tab from the composer to focus a pending request. F6 switches
+between the request and the composer, leaving Tab available for choosing an
+answer or moving through guided questions inside the dock.
+
 ## Develop
 
 Run commands from this directory. A build bound to a channel uses

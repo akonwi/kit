@@ -13,10 +13,9 @@ use kit/tui/markdown
 use kit/tui/theme
 use go:strings
 
-// The interaction dock: the composer's replacement while the agent waits for
-// an answer. It presents the oldest pending request at its natural height,
-// owns keyboard input while no dialog is open, and reports one response per
-// request through `respond`.
+// The interaction dock presents the oldest pending request above the composer.
+// It owns keyboard input when focused, and reports one response per request
+// through `respond`.
 
 // Ref lets Shell return focus to the dock, for example after a dialog closes.
 struct Ref {

@@ -1854,6 +1854,11 @@ impl cui::Component for Shell {
     if not self.modal_closed() {
       self.selection_menu = Maybe::new<SelectionMenu>()
     }
+    if self.phase == Phase::ready and not self.viewing() and self.modal_closed() and (not self.docked() and self.dock_control.focused()) {
+      // The focused request is about to unmount. Return to the draft rather
+      // than leave the shell without a focus owner.
+      let _ = self.composer_control.focus_explicitly()
+    }
     let interrupt = keymap::simple_command("app.interrupt", "Clear or quit", fn() Bool {
       match self.modal_closed() {
         true => self.interrupt(),
@@ -1871,8 +1876,7 @@ impl cui::Component for Shell {
           "Switch focus between request and composer",
           fn() Bool {
             if self.dock_control.focused() {
-              self.focus_composer()
-              true
+              self.composer_control.focus_explicitly()
             } else {
               self.dock_control.focus()
             }
@@ -1880,6 +1884,15 @@ impl cui::Component for Shell {
         )
         commands.push(switch_focus)
         bindings.push(keymap::binding(keymap::key("f6"), switch_focus.with()))
+        let focus_request = keymap::simple_command(
+          "interaction.focus_request",
+          "Focus request",
+          fn() Bool {
+            self.composer_control.focused() and self.dock_control.focus()
+          },
+        )
+        commands.push(focus_request)
+        bindings.push(keymap::binding(keymap::key("tab", shift: true), focus_request.with()))
       }
       let open_palette = keymap::simple_command("palette.open", "Open command palette", fn() Bool {
         self.open_command_palette()
@@ -3873,13 +3886,17 @@ test fn a_pending_request_leaves_the_composer_visible_and_focused() Void!Str {
     "the dock uses the dialog border color",
   )
 
+  terminal.key(typed_key("tab", shift: true))
+  terminal.flush()
+  try testing::assert(subject.dock_control.focused(), "Shift+Tab enters the dock")
   terminal.key(typed_key("f6"))
   terminal.flush()
-  try testing::assert(subject.dock_control.focused(), "F6 enters the dock explicitly")
-  terminal.key(typed_key("f6"))
   terminal.flush()
+  try testing::assert(subject.composer_control.focused(), "F6 returns to the composer")
+
+  terminal.key(typed_key("tab", shift: true))
   terminal.flush()
-  try testing::assert(not subject.dock_control.focused(), "F6 returns to the composer")
+  try testing::assert(subject.dock_control.focused(), "the pending request can be focused again")
 
   renderer.update(fn() {
     subject.attached.apply_events(
@@ -3893,6 +3910,14 @@ test fn a_pending_request_leaves_the_composer_visible_and_focused() Void!Str {
     )
   })
   terminal.flush()
+  terminal.flush()
+  try testing::assert(
+    subject.composer_control.focused(),
+    "settling the focused dock returns to the composer",
+  )
+  terminal.key(typed_key("tab", shift: true))
+  terminal.flush()
+  try testing::assert(subject.composer_control.focused(), "without a dock, Shift+Tab leaves focus alone")
   testing::assert(
     terminal.frame().text().contains("\n y"),
     "the composer keeps its draft when the dock settles",
@@ -4162,13 +4187,13 @@ test fn a_secondary_click_without_selected_text_opens_nothing() Void!Str {
   testing::assert(not subject.selection_menu.is_some(), "no menu without a selection")
 }
 
-private fn typed_key(name: Str) &mut event::KeyEvent {
+private fn typed_key(name: Str, shift: Bool?) &mut event::KeyEvent {
   event::key(
     name,
     "",
     event::KeyEventType::press,
     event::Modifiers{
-      shift: false,
+      shift: shift.or(false),
       ctrl: false,
       alt: false,
       super: false,
