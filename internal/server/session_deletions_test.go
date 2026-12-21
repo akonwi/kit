@@ -197,6 +197,12 @@ func TestSessionDeletionRoutesRequireCredentialAndProtocol(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Each request checks a status in isolation. Disable connection reuse so
+	// a spare connection from the client cannot keep daemon shutdown waiting.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DisableKeepAlives = true
+	client := &http.Client{Transport: transport}
+	t.Cleanup(client.CloseIdleConnections)
 	for _, test := range []struct {
 		name, method, path, token, protocol string
 		body                                string
@@ -219,7 +225,7 @@ func TestSessionDeletionRoutesRequireCredentialAndProtocol(t *testing.T) {
 			request.Header.Set(httpapi.InstanceHeader, connection.InstanceID)
 			request.Header.Set(httpapi.ProtocolHeader, test.protocol)
 			request.Header.Set("Content-Type", "application/json")
-			response, err := http.DefaultClient.Do(request)
+			response, err := client.Do(request)
 			if err != nil {
 				t.Fatal(err)
 			}

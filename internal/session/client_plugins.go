@@ -150,6 +150,9 @@ func (m *Manager) BindClientPluginStream(ctx context.Context, sessionID, instanc
 	if err != nil {
 		return nil, err
 	}
+	// A client may prompt as soon as the stream opens. Install the catalog
+	// before acknowledging the bind, without waiting for the host's async notification.
+	loaded.refreshPluginContributions()
 	stream := &ClientPluginStream{host: host, binding: binding}
 	for _, call := range host.PendingClientPluginCalls(instanceID) {
 		if err := m.appendClientPluginCall(loaded, sessionID, EventClientPluginCallRequested, call); err != nil {

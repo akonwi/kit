@@ -88,9 +88,9 @@ type PluginToolHost interface {
 
 type pluginToolState struct{ warning atomic.Pointer[string] }
 
-// refreshPluginContributions runs on the host's serialized notification worker,
-// outside runtime authority. It atomically composes executable tools and
-// subagent prompt metadata so neither contribution class overwrites the other.
+// refreshPluginContributions runs outside runtime authority, on host
+// notifications or while opening a bound stream. It serializes refreshes and
+// composes executable tools and subagent prompt metadata together.
 func (r *runtime) refreshPluginContributions() {
 	toolHost, hasTools := r.plugins.(PluginToolHost)
 	subagentHost, hasSubagents := r.plugins.(PluginSubagentHost)
