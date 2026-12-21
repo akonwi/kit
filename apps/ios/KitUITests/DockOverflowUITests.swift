@@ -3,7 +3,7 @@ import XCTest
 /// Reads a plugin confirmation that is longer and wider than the dock, in a
 /// session on the paired server of an isolated Kit home: the whole title, a
 /// command and a table that scroll sideways, and the message's last line, then
-/// verifies the collapse control works and declines. Run by
+/// verifies the native sheet can be dismissed and expanded, then declines. Run by
 /// script/test_dock_overflow.sh, which names the session and asks the
 /// confirmation from its fixture plugin.
 final class DockOverflowUITests: XCTestCase {
@@ -33,7 +33,7 @@ final class DockOverflowUITests: XCTestCase {
         // The title wraps in full across the dock, with the plugin below it.
         let heading = dock.staticTexts[title]
         XCTAssertTrue(heading.exists)
-        XCTAssertTrue(heading.isHittable, "The expanded dock header must receive touches above the composer bar")
+        XCTAssertTrue(heading.isHittable, "The sheet heading must be reachable")
         XCTAssertGreaterThan(heading.frame.height, 3 * 20, "Expected the title on more than three lines")
         XCTAssertGreaterThanOrEqual(heading.frame.minX, dock.frame.minX)
         XCTAssertLessThanOrEqual(heading.frame.maxX, dock.frame.maxX)
@@ -50,9 +50,17 @@ final class DockOverflowUITests: XCTestCase {
         pill.buttons["expand-dock"].tap()
         XCTAssertTrue(dock.waitForExistence(timeout: 5))
 
-        // The message scrolls in the tallest area of the dock.
         let detail = app.scrollViews["interaction-dock-viewport"]
         XCTAssertTrue(detail.exists)
+        let mediumTop = detail.frame.minY
+
+        // Drag the system grabber, outside the scrollable request content.
+        dragGrabber(app, viewport: detail, by: 320)
+        XCTAssertTrue(pill.waitForExistence(timeout: 5), "Swiping down must leave the request pending")
+        pill.buttons["expand-dock"].tap()
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        dragGrabber(app, viewport: detail, by: -320)
+        XCTAssertLessThan(detail.frame.minY, mediumTop - 100, "The sheet should expand to its large detent")
 
         // The command runs off the side and scrolls to its end.
         let command = dock.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "kubectl")).firstMatch
@@ -73,7 +81,8 @@ final class DockOverflowUITests: XCTestCase {
         XCTAssertLessThan(downtime.frame.minX, downtimeStart - 20, "Expected the table to scroll sideways")
         attach(app, "Table scrolled")
 
-        // The message reads to its last line.
+        // The message reads to its last line with the response buttons still visible.
+        XCTAssertTrue(dock.buttons["Not now"].isHittable)
         let last = dock.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Line 1 of a long note")).firstMatch
         scroll(app, detail, until: { last.exists && last.frame.maxY <= detail.frame.maxY + 1 })
         XCTAssertTrue(last.label.hasSuffix("The last line of the message."))
@@ -89,6 +98,13 @@ final class DockOverflowUITests: XCTestCase {
         XCTAssertTrue(waitForAbsence(dock, timeout: 30), "Expected the dock to leave")
         let composer = app.textFields["composer"].exists ? app.textFields["composer"] : app.textViews["composer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func dragGrabber(_ app: XCUIApplication, viewport: XCUIElement, by delta: CGFloat) {
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: viewport.frame.midX, dy: viewport.frame.minY - 6))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: delta)))
     }
 
     /// Drags right to left across `area` at the height `y`.

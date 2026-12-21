@@ -42,13 +42,12 @@ struct ComposerBar: View {
     @State private var attaching: AttachmentSource?
     @AppStorage(ComposerControlStyle.storageKey) private var controlStyle = ComposerControlStyle.hold
 
-    private var dockHeightLimit: CGFloat { focused ? 112 : 232 }
+    @State private var presentsRequest = false
+    private var showsRequest: Bool { interactions.docked != nil && !interactions.collapsed }
 
     /// The session's dictation, shared by its screens' composers so a
     /// recording keeps going on screens over the session.
     private var dictation: Dictation { dictations.dictation(for: feed.identity) ?? unattached }
-
-    @State private var dockContentHeight: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 8) {
@@ -56,19 +55,6 @@ struct ComposerBar: View {
             if let flow = interactions.docked, interactions.collapsed {
                 CollapsedInteractionDock(flow: flow) { interactions.collapsed = false }
                     .transition(.opacity)
-            } else if let flow = interactions.docked {
-                ScrollView {
-                    SessionInteractionDock(flow: flow, interactions: interactions)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockContentHeight = $0 }
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                // Keep the dock's controls and content clear at its edges.
-                .scrollEdgeEffectHidden(true, for: .all)
-                .frame(height: min(dockContentHeight > 0 ? dockContentHeight : dockHeightLimit, dockHeightLimit))
-                .accessibilityIdentifier("interaction-dock-viewport")
-                .id(flow.id)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             Group {
                 // The capsule stays one view, so its field keeps the keyboard
@@ -116,6 +102,31 @@ struct ComposerBar: View {
         .animation(.snappy(duration: 0.25), value: interactions.collapsed)
         .animation(.snappy(duration: 0.2), value: search == nil)
         .animation(.snappy(duration: 0.2), value: composer.command)
+        .onChange(of: showsRequest, initial: true) { _, showing in
+            if showing { focused = false }
+            presentsRequest = showing
+        }
+        .sheet(isPresented: requestPresentation, onDismiss: {
+            // A replacement may have arrived while the old sheet was going away.
+            presentsRequest = showsRequest
+        }) {
+            if let flow = interactions.docked {
+                SessionInteractionDock(flow: flow, interactions: interactions)
+                    .id(flow.id)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                    .presentationContentInteraction(.scrolls)
+            }
+        }
+    }
+
+    private var requestPresentation: Binding<Bool> {
+        let requestID = interactions.docked?.id
+        return Binding(get: { presentsRequest }, set: { showing in
+            presentsRequest = showing
+            // Swiping down only hides the request, and never folds its replacement.
+            if !showing, interactions.docked?.id == requestID { interactions.collapsed = true }
+        })
     }
 
     // MARK: Status line

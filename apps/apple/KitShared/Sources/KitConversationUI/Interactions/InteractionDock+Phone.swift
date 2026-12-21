@@ -1,9 +1,8 @@
 #if os(iOS)
 import SwiftUI
 
-/// The iPhone's dock, above the composer: a confirmation, a typed
-/// answer, a choice, guided questions, or an authorization. The transcript
-/// stays readable above it.
+/// The iPhone's sheet for a confirmation, typed answer, choice, guided
+/// questions, or authorization.
 struct PhoneInteractionDock<Detail: View, Field: View>: View {
     @Environment(\.conversationTheme) private var theme
     @Environment(\.openURL) private var openURL
@@ -12,37 +11,41 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
     private var flow: InteractionFlow { dock.flow }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header
-                // A swipe down on the header folds it away to read the
-                // transcript; the content below may scroll.
-                .contentShape(Rectangle())
-                .simultaneousGesture(DragGesture(minimumDistance: 16).onEnded { drag in
-                    if drag.translation.height > 40, abs(drag.translation.width) < drag.translation.height {
-                        dock.collapse?()
-                    }
-                })
-            content
-            if let error = flow.error {
-                Text(error)
-                    .font(theme.font(size: 14))
-                    .foregroundStyle(theme.danger)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+                    content
+                }
+                .padding(20)
             }
-            actions
-            if flow.guided {
-                Button("Skip questions", role: .cancel) { dock.cancel() }
-                    .font(theme.font(size: 13))
-                    .foregroundStyle(theme.muted)
-                    .frame(maxWidth: .infinity)
-                    .disabled(!enabled)
+            .scrollBounceBehavior(.basedOnSize)
+            .modifier(ClearSheetScrollEdges())
+            .accessibilityIdentifier("interaction-dock-viewport")
+
+            VStack(spacing: 10) {
+                if let error = flow.error {
+                    Text(error)
+                        .font(theme.font(size: 14))
+                        .foregroundStyle(theme.danger)
+                        .lineLimit(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                actions
+                if flow.guided {
+                    Button("Skip questions", role: .cancel) { dock.cancel() }
+                        .font(theme.font(size: 13))
+                        .foregroundStyle(theme.muted)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .disabled(!enabled)
+                }
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .overlay(alignment: .top) { Divider().overlay(theme.border) }
         }
-        .padding(16)
-        .background(theme.panel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(theme.border, lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.12), radius: 20, y: -4)
+        .padding(.top, 12)
+        .presentationBackground(theme.panel)
         .animation(.snappy(duration: 0.2), value: flow.step)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("interaction-dock")
@@ -128,8 +131,7 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                 .foregroundStyle(theme.danger)
         } else {
             if !flow.detail.isEmpty {
-                // The composer scrolls the whole dock vertically; wide code
-                // and tables can still scroll sideways within the message.
+                // Wide code and tables can still scroll sideways within the message.
                 dock.detail(flow.detail)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -226,6 +228,17 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
             dock.forward { flow.confirm(value) }
         }
         .disabled(!enabled)
+    }
+}
+
+/// The app targets iOS 26, but the shared presentation package also supports older iOS.
+private struct ClearSheetScrollEdges: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectHidden(true, for: .all)
+        } else {
+            content
+        }
     }
 }
 
