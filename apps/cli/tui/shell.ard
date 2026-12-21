@@ -1884,15 +1884,21 @@ impl cui::Component for Shell {
         )
         commands.push(switch_focus)
         bindings.push(keymap::binding(keymap::key("f6"), switch_focus.with()))
-        let focus_request = keymap::simple_command(
-          "interaction.focus_request",
-          "Focus request",
+        let cycle = keymap::simple_command(
+          "interaction.cycle_focus",
+          "Cycle focus between request and composer",
           fn() Bool {
-            self.composer_control.focused() and self.dock_control.focus()
+            // Forward and backward wrap to the same destination with two stops.
+            if self.composer_control.focused() or self.dock_control.focused() {
+              switch_focus.with().invoke()
+            } else {
+              false
+            }
           },
         )
-        commands.push(focus_request)
-        bindings.push(keymap::binding(keymap::key("tab", shift: true), focus_request.with()))
+        commands.push(cycle)
+        bindings.push(keymap::binding(keymap::key("tab"), cycle.with()))
+        bindings.push(keymap::binding(keymap::key("tab", shift: true), cycle.with()))
       }
       let open_palette = keymap::simple_command("palette.open", "Open command palette", fn() Bool {
         self.open_command_palette()
@@ -3895,14 +3901,22 @@ test fn a_pending_request_leaves_the_composer_visible_and_focused() Void!Str {
   terminal.flush()
   terminal.flush()
   try testing::assert(subject.dock_control.focused(), "rerendering a pending request keeps dock focus")
-  terminal.key(typed_key("f6"))
-  terminal.flush()
-  terminal.flush()
-  try testing::assert(subject.composer_control.focused(), "F6 returns to the composer")
-
   terminal.key(typed_key("tab", shift: true))
   terminal.flush()
-  try testing::assert(subject.dock_control.focused(), "the pending request can be focused again")
+  terminal.flush()
+  try testing::assert(subject.composer_control.focused(), "Shift+Tab wraps back to the composer")
+
+  terminal.key(typed_key("tab"))
+  terminal.flush()
+  try testing::assert(subject.dock_control.focused(), "Tab wraps forward into the dock")
+  terminal.key(typed_key("tab"))
+  terminal.flush()
+  terminal.flush()
+  try testing::assert(subject.composer_control.focused(), "Tab moves forward to the composer")
+
+  terminal.key(typed_key("f6"))
+  terminal.flush()
+  try testing::assert(subject.dock_control.focused(), "F6 still enters the dock")
 
   renderer.update(fn() {
     subject.attached.apply_events(
@@ -3924,6 +3938,9 @@ test fn a_pending_request_leaves_the_composer_visible_and_focused() Void!Str {
   terminal.key(typed_key("tab", shift: true))
   terminal.flush()
   try testing::assert(subject.composer_control.focused(), "without a dock, Shift+Tab leaves focus alone")
+  terminal.key(typed_key("tab"))
+  terminal.flush()
+  try testing::assert(subject.composer_control.focused(), "without a dock, Tab leaves focus alone")
   testing::assert(
     terminal.frame().text().contains("\n y"),
     "the composer keeps its draft when the dock settles",

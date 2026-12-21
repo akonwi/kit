@@ -53,9 +53,10 @@ which rewrites `ard.toml` and `ard.lock`, before committing Kit.
 
 ## Pending requests
 
-Press Shift+Tab from the composer to focus a pending request. F6 switches
-between the request and the composer, leaving Tab available for choosing an
-answer or moving through guided questions inside the dock.
+When a request is pending, Tab cycles focus forward and Shift+Tab cycles
+backward between the dock and the composer. F6 also switches between them.
+Inside the dock, use Left/Right to switch confirmation answers and
+Page Up/Page Down to move through guided questions.
 
 ## Develop
 

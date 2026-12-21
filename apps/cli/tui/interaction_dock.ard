@@ -580,13 +580,13 @@ impl Dock {
       self.cancel()
     })
     if self.guided() {
-      bind("interaction.next_question", "Next question", [keymap::key("tab")], fn() Bool {
+      bind("interaction.next_question", "Next question", [keymap::key("page_down")], fn() Bool {
         self.next()
       })
       bind(
         "interaction.previous_question",
         "Previous question",
-        [keymap::key("tab", shift: true)],
+        [keymap::key("page_up")],
         fn() Bool {
           self.back()
         },
@@ -609,12 +609,7 @@ impl Dock {
           bind(
             "interaction.switch",
             "Switch answer",
-            [
-              keymap::key("tab"),
-              keymap::key("tab", shift: true),
-              keymap::key("left"),
-              keymap::key("right"),
-            ],
+            [keymap::key("left"), keymap::key("right")],
             fn() Bool {
               self.switch_choice()
             },
@@ -1126,7 +1121,7 @@ impl Dock {
     let base = match self.mode() {
       Mode::confirm => {
         match self.offers_choice() {
-          true => "tab switch · enter choose · y/n answer",
+          true => "←→ switch · enter choose · y/n answer",
           false => "y yes · n no",
         }
       },
@@ -1141,7 +1136,7 @@ impl Dock {
       _ => "enter submit",
     }
     match self.step > 0 {
-      true => "{base} · shift+tab back · esc cancel",
+      true => "{base} · PgUp back · esc cancel",
       false => "{base} · esc cancel",
     }
   }
