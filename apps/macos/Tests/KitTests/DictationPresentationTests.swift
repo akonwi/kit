@@ -124,6 +124,69 @@ import Testing
         }
     }
 
+    @Test func tabCyclesBetweenComposerAndTextAnswerWithoutChangingEitherDraft() async throws {
+        let state = store()
+        state.ui.draft = "Composer draft"
+        let flow = InteractionFlow(title: "Release notes", guided: true, questions: [
+            .init(prompt: "Title?", kind: .text),
+            .init(prompt: "Summary?", kind: .text),
+        ])
+        flow.answers[0].text = "Answer draft"
+        state.previewInteractions([flow])
+        let rendered = try await Rendered(SessionComposerRegion(state: state), slot: DictationSlot(), dark: false)
+        defer { rendered.close() }
+        let editor = try #require(rendered.editor)
+        #expect(rendered.window.makeFirstResponder(editor))
+        let selection = NSRange(location: 2, length: 4)
+        editor.setSelectedRange(selection)
+
+        for key in [Rendered.Key.tab, .backtab] {
+            try rendered.press(key)
+            try await eventually { rendered.answerField?.currentEditor() != nil }
+            #expect(flow.step == 0)
+            #expect(flow.answers[0].text == "Answer draft")
+            try rendered.press(key)
+            try await eventually { rendered.window.firstResponder === editor }
+            #expect(editor.selectedRange() == selection)
+            #expect(state.ui.draft == "Composer draft")
+        }
+
+        try rendered.press(.tab)
+        try await eventually { rendered.answerField?.currentEditor() != nil }
+        try rendered.press(.pageDown)
+        try await eventually { flow.step == 1 && rendered.answerField?.currentEditor() != nil }
+        flow.answers[1].text = "Second answer"
+        try await rendered.settle()
+        try rendered.press(.return)
+        try await eventually { state.dockedInteraction == nil && rendered.window.firstResponder === editor }
+        #expect(editor.selectedRange() == selection)
+        #expect(editor.focusDock == nil)
+    }
+
+    @Test func dockKeepsKeyboardFocusAcrossChoiceAndTextPages() async throws {
+        let state = store()
+        let flow = InteractionFlow(title: "Release notes", guided: true, offersChoice: true, questions: [
+            .init(prompt: "Include this?", kind: .boolean, options: ["true", "false"]),
+            .init(prompt: "Summary?", kind: .text),
+        ])
+        state.previewInteractions([flow])
+        let rendered = try await Rendered(SessionComposerRegion(state: state), slot: DictationSlot(), dark: false)
+        defer { rendered.close() }
+        let editor = try #require(rendered.editor)
+        #expect(rendered.window.makeFirstResponder(editor))
+        try rendered.press(.tab)
+        try await rendered.settle()
+        try rendered.press(.right)
+        #expect(flow.confirming == true)
+        try rendered.press(.return)
+        try await eventually { flow.step == 1 && rendered.answerField?.currentEditor() != nil }
+        try rendered.press(.pageUp)
+        try await eventually { flow.step == 0 }
+        try await rendered.settle()
+        try rendered.press(.backtab)
+        try await eventually { rendered.window.firstResponder === editor }
+    }
+
     @Test func aNewQuestionClearsWhatDictationLastSaid() async throws {
         guard #available(macOS 26, *) else { return }
         let slot = DictationSlot(engine: ScriptedDictationEngine(transcript: Self.said, access: .denied))
@@ -526,7 +589,7 @@ import Testing
 
     func close() { window.close() }
 
-    enum Key { case `return`, escape, up, down }
+    enum Key { case `return`, escape, up, down, right, pageUp, pageDown, tab, backtab }
 
     /// Presses a key as the keyboard does, to whatever has focus.
     func press(_ key: Key) throws {
@@ -535,12 +598,22 @@ import Testing
         case .escape: (53, "\u{1b}")
         case .up: (126, String(UnicodeScalar(NSUpArrowFunctionKey)!))
         case .down: (125, String(UnicodeScalar(NSDownArrowFunctionKey)!))
+        case .right: (124, String(UnicodeScalar(NSRightArrowFunctionKey)!))
+        case .pageUp: (116, String(UnicodeScalar(NSPageUpFunctionKey)!))
+        case .pageDown: (121, String(UnicodeScalar(NSPageDownFunctionKey)!))
+        case .tab: (48, "\t")
+        case .backtab: (48, "\u{19}")
         }
-        let modifiers: NSEvent.ModifierFlags = code >= 125 ? [.numericPad, .function] : []
+        let modifiers: NSEvent.ModifierFlags = switch key {
+        case .backtab: [.shift]
+        case .up, .down, .right: [.numericPad, .function]
+        case .pageUp, .pageDown: [.function]
+        default: []
+        }
         for type in [NSEvent.EventType.keyDown, .keyUp] {
             window.sendEvent(try #require(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: modifiers, timestamp: 0,
                 windowNumber: window.windowNumber, context: nil, characters: characters,
-                charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)))
+                charactersIgnoringModifiers: key == .backtab ? "\t" : characters, isARepeat: false, keyCode: code)))
         }
     }
 

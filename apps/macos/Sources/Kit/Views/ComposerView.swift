@@ -14,6 +14,7 @@ struct ComposerView: View {
     /// Square top corners where the queued tray sits on the composer.
     var joinedTop = false
     var declineRequestID: String?
+    var focusDock: (() -> Void)?
     @State private var mentions = ComposerMentionState()
     @State private var history = ComposerHistoryState()
     @State private var pickerAnchor = ComposerPickerAnchor()
@@ -232,7 +233,7 @@ struct ComposerView: View {
                                   submit: { if !dictationSlot.isActive { state.send(declining: declineRequestID) } },
                                   // A hidden Agent pane takes a focus request once it's shown.
                                   focusEnabled: state.ui.workspace.isVisible(.conversation), exitShell: exitShell,
-                                  openPalette: { state.ui.palette = true }, mentions: mentions,
+                                  openPalette: { state.ui.palette = true }, focusDock: focusDock, mentions: mentions,
                                   history: history, historySession: state.selectedID, historyClient: state.composerHistoryClient,
                                   recallQueued: {
                                       guard (state.operations.queue?.count ?? 0) > 0 else { return false }

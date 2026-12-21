@@ -13,6 +13,8 @@ struct SessionInteractionDock: View {
     var takesFocus = true
     /// The tallest the dock may grow; past it the body scrolls.
     var maxHeight: CGFloat = .infinity
+    var focusRequest: UUID?
+    var returnFocus: (() -> Void)?
     let finish: (Bool) -> Void
     @State private var ownDictation = DictationSlot()
     @Environment(\.dictationSlot) private var givenDictation
@@ -32,6 +34,7 @@ struct SessionInteractionDock: View {
             flow: flow, pendingCount: pendingCount, answerBusy: dictating, takesFocus: takesFocus,
             maxHeight: maxHeight,
             redirectHint: "Approve access at this address in Kit's browser, and Kit continues. In another browser, paste the address it ends up at.",
+            focusRequest: focusRequest, returnFocus: returnFocus,
             send: { finish(false) }, cancel: { finish(true) }
         ) { source in
             DockMarkdown(source: source)
@@ -57,7 +60,8 @@ struct SessionInteractionDock: View {
                                          previous: field.back,
                                          cancel: { if dictating { dictationSlot.reset() } else { field.cancel() } },
                                          autofocus: field.autofocus || dictatedInto,
-                                         caretAtEnd: dictatedInto)
+                                         caretAtEnd: dictatedInto,
+                                         focusRequest: field.focusRequest, returnFocus: field.returnFocus)
                     if #available(macOS 26, *), dictates {
                         DictationMic(dictation: dictation, size: 24, iconSize: 13)
                     }

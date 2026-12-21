@@ -14,6 +14,8 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     let enabled: Bool
     let answerBusy: Bool
     let takesFocus: Bool
+    let focusRequest: UUID?
+    let returnFocus: (() -> Void)?
     let maxHeight: CGFloat
     let redirectHint: String?
     let send: () -> Void
@@ -31,6 +33,8 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     ///     answer, such as with dictated words; Submit waits for it.
     ///   - takesFocus: On the Mac, whether the dock takes keyboard focus when
     ///     it appears. It waits while another part of the window is focused.
+    ///   - focusRequest: On the Mac, changes when the composer hands focus to the dock.
+    ///   - returnFocus: On the Mac, takes focus back to the composer.
     ///   - maxHeight: On the Mac, the tallest the dock may grow; past it the
     ///     body scrolls.
     ///   - redirectHint: What to do with an authorization's page when the
@@ -43,6 +47,7 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     ///   - field: The field a typed answer goes in.
     public init(flow: InteractionFlow, pendingCount: Int, enabled: Bool = true, answerBusy: Bool = false,
                 takesFocus: Bool = true, maxHeight: CGFloat = .infinity, redirectHint: String? = nil,
+                focusRequest: UUID? = nil, returnFocus: (() -> Void)? = nil,
                 send: @escaping () -> Void, cancel: @escaping () -> Void, collapse: (() -> Void)? = nil,
                 @ViewBuilder detail: @escaping (String) -> Detail,
                 @ViewBuilder field: @escaping (InteractionAnswerField) -> Field) {
@@ -51,6 +56,8 @@ public struct InteractionDock<Detail: View, Field: View>: View {
         self.enabled = enabled
         self.answerBusy = answerBusy
         self.takesFocus = takesFocus
+        self.focusRequest = focusRequest
+        self.returnFocus = returnFocus
         self.maxHeight = maxHeight
         self.redirectHint = redirectHint
         self.send = send
@@ -92,7 +99,8 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     }
 
     /// The field for the current question's typed answer.
-    func answerField(submit: @escaping () -> Void, back: @escaping () -> Void) -> Field {
+    func answerField(submit: @escaping () -> Void, back: @escaping () -> Void,
+                     focusRequest: UUID? = nil) -> Field {
         // The question it was made for, so a page sliding out keeps its text.
         let flow = flow, step = flow.step
         return field(InteractionAnswerField(
@@ -100,7 +108,8 @@ public struct InteractionDock<Detail: View, Field: View>: View {
             text: Binding(get: { flow.answers[step].text }, set: { flow.answers[step].text = $0 }),
             prompt: placeholder, pastesAddress: flow.authorizationURL != nil,
             enabled: enabled && !flow.submitting, autofocus: takesFocus,
-            submit: submit, back: back, cancel: cancel))
+            submit: submit, back: back, cancel: cancel, focusRequest: focusRequest,
+            returnFocus: returnFocus))
     }
 }
 
@@ -122,8 +131,11 @@ public struct InteractionAnswerField {
     public let autofocus: Bool
     /// Return: answers with the text, or skips an optional question.
     public let submit: () -> Void
-    /// Shift-Tab: back to the previous question.
+    /// Page Up: back to the previous question.
     public let back: () -> Void
     /// Escape: declines the request.
     public let cancel: () -> Void
+    /// Explicit Mac keyboard focus, separate from mount-time autofocus.
+    public let focusRequest: UUID?
+    public let returnFocus: (() -> Void)?
 }

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Own native editing commands so Tab navigates questions, not the key-view loop.
+/// Own native editing commands in the dock’s AppKit field editor.
 struct InteractionTextInput: NSViewRepresentable {
     @Environment(\.mica) private var theme
     @Binding var text: String
@@ -14,20 +14,25 @@ struct InteractionTextInput: NSViewRepresentable {
     /// Whether focusing puts the caret after the text instead of selecting it,
     /// as after dictating into the field.
     var caretAtEnd = false
+    var focusRequest: UUID?
+    var returnFocus: (() -> Void)?
 
     func makeNSView(context: Context) -> InteractionInputBox {
         let box = InteractionInputBox()
         box.field.delegate = context.coordinator
-        guard autofocus else { return box }
+        if autofocus { requestFocus(box) }
+        return box
+    }
+
+    private func requestFocus(_ box: InteractionInputBox) {
         let caretAtEnd = caretAtEnd
         DispatchQueue.main.async { [weak box] in
-            guard let box else { return }
+            guard let box, box.field.isEnabled else { return }
             box.window?.makeFirstResponder(box.field)
             if caretAtEnd, let editor = box.field.currentEditor() {
                 editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0)
             }
         }
-        return box
     }
 
     func updateNSView(_ box: InteractionInputBox, context: Context) {
@@ -40,20 +45,29 @@ struct InteractionTextInput: NSViewRepresentable {
         field.placeholderAttributedString = NSAttributedString(string: prompt, attributes: [
             .font: Typography.shared.font(size: 13), .foregroundColor: NSColor(theme.muted)])
         field.setAccessibilityLabel(prompt)
+        if let focusRequest, focusRequest != context.coordinator.lastFocusRequest, field.isEnabled {
+            context.coordinator.lastFocusRequest = focusRequest
+            requestFocus(box)
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var parent: InteractionTextInput
+        var lastFocusRequest: UUID?
         init(_ parent: InteractionTextInput) { self.parent = parent }
         func controlTextDidChange(_ notification: Notification) {
             if let field = notification.object as? NSTextField { parent.text = field.stringValue }
         }
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
             switch selector {
-            case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)):
+            case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.pageDown(_:)),
+                 #selector(NSResponder.scrollPageDown(_:)):
                 parent.submit()
-            case #selector(NSResponder.insertBacktab(_:)): parent.previous()
+            case #selector(NSResponder.pageUp(_:)), #selector(NSResponder.scrollPageUp(_:)): parent.previous()
+            case #selector(NSResponder.insertTab(_:)), #selector(NSResponder.insertBacktab(_:)):
+                guard !textView.hasMarkedText(), let returnFocus = parent.returnFocus else { return false }
+                if NSApp?.currentEvent?.isARepeat != true { returnFocus() }
             case #selector(NSResponder.cancelOperation(_:)): parent.cancel()
             default: return false
             }

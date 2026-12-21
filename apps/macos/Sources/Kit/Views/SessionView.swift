@@ -51,6 +51,7 @@ struct SessionComposerRegion: View {
     @Bindable var state: SessionStore
     /// The tallest the interaction dock may grow.
     var dockHeight: CGFloat = .infinity
+    @State private var dockFocusRequest: UUID?
     var body: some View {
         let docked = state.dockedInteraction
         VStack(spacing: 8) {
@@ -79,7 +80,9 @@ struct SessionComposerRegion: View {
                 // One dock for consecutive requests: the next one swaps in
                 // place instead of remounting.
                 SessionInteractionDock(flow: flow, pendingCount: max(1, state.interactions.count),
-                                       takesFocus: false, maxHeight: dockHeight) {
+                                       takesFocus: false, maxHeight: dockHeight,
+                                       focusRequest: dockFocusRequest,
+                                       returnFocus: { state.ui.composerFocus += 1 }) {
                     state.finishInteraction(cancelled: $0, expected: flow)
                 }
                     .environment(\.dictationSlot, nil)
@@ -96,7 +99,8 @@ struct SessionComposerRegion: View {
             // The tray and composer share a border line, independently of the dock.
             VStack(spacing: -1) {
                 queuedTray(joined: true)
-                ComposerView(state: state, joinedTop: showsQueue, declineRequestID: state.interactions.first?.requestID)
+                ComposerView(state: state, joinedTop: showsQueue, declineRequestID: state.interactions.first?.requestID,
+                             focusDock: state.interactions.isEmpty ? nil : { dockFocusRequest = UUID() })
             }
             .layoutPriority(1)
             // A server that can't serve the session says so across the tab.
