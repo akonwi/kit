@@ -89,7 +89,7 @@ extension MermaidGraphic {
     /// the direction. compact is for a narrow column: text the same size,
     /// wrapped sooner, and closer spacing.
     static func make(_ diagram: GraphDiagram, fonts: Fonts, direction: LayeredGraphic.Direction, compact: Bool = false,
-                     budget: LayoutBudget) throws -> MermaidGraphic {
+                     groupFit: LayeredGraphic.GroupFit = .source, budget: LayoutBudget) throws -> MermaidGraphic {
         if case .sequence(let sequence) = diagram {
             return try SequenceGraphic.make(sequence, fonts: fonts, compact: compact, budget: budget)
         }
@@ -103,6 +103,7 @@ extension MermaidGraphic {
             return try TimelineGraphic.make(timeline, fonts: fonts, compact: compact, budget: budget)
         }
         guard let graph = LayeredGraphic.graph(diagram) else { throw NotDrawn(reason: "the diagram isn't a graph") }
-        return try LayeredGraphic.make(graph, fonts: fonts, direction: direction, compact: compact, budget: budget)
+        return try LayeredGraphic.make(graph, fonts: fonts, direction: direction, compact: compact,
+                                       groupFit: groupFit, budget: budget)
     }
 }

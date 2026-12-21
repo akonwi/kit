@@ -118,9 +118,9 @@ public final class MermaidGraphicCache: Sendable {
                          natural: LayeredGraphic.Direction, fitting width: CGFloat?, budget: LayoutBudget,
                          diagram: GraphDiagram) -> Entry {
         var retry: ContinuousClock.Instant?
-        func attempt(_ flow: LayeredGraphic.Direction, compact: Bool) -> Result<MermaidGraphic, NotDrawn> {
-            let tried = layered(kind: kind, source: source, fonts: fonts, flow: flow, compact: compact, budget: budget,
-                                diagram: diagram)
+        func attempt(_ flow: LayeredGraphic.Direction, compact: Bool, groupFit: LayeredGraphic.GroupFit = .source) -> Result<MermaidGraphic, NotDrawn> {
+            let tried = layered(kind: kind, source: source, fonts: fonts, flow: flow, compact: compact, groupFit: groupFit,
+                                budget: budget, diagram: diagram)
             if let after = tried.retry { retry = min(retry ?? after, after) }
             return tried.graphic
         }
@@ -129,30 +129,33 @@ public final class MermaidGraphicCache: Sendable {
         guard let width, width > 0, case .success(var narrowest) = first, narrowest.size.width > width else {
             return done(first)
         }
-        let down: LayeredGraphic.Direction = switch natural {
-        case .left: .up
-        case .right: .down
-        default: natural
-        }
+        let down = natural.vertical
         if down != natural, case .success(let turned) = attempt(down, compact: false),
            turned.size.width < narrowest.size.width {
             if turned.size.width <= width { return done(.success(turned)) }
             narrowest = turned
         }
-        if case .success(let compact) = attempt(down, compact: true), compact.size.width <= width {
+        let groupFit: LayeredGraphic.GroupFit
+        if case .state = diagram { groupFit = .vertical } else { groupFit = .source }
+        if case .success(let compact) = attempt(down, compact: true, groupFit: groupFit), compact.size.width <= width {
             return done(.success(compact))
+        }
+        if case .state(let state) = diagram, state.states.contains(where: { $0.regions > 1 }),
+           case .success(let stacked) = attempt(down, compact: true, groupFit: .stacked), stacked.size.width <= width {
+            return done(.success(stacked))
         }
         return done(.success(narrowest))
     }
 
     private func layered(kind: String, source: String, fonts: MermaidGraphic.Fonts, flow: LayeredGraphic.Direction,
-                         compact: Bool, budget: LayoutBudget, diagram: GraphDiagram) -> Entry {
-        let key = "\(kind) \(flow)\(compact ? " compact" : "") \(fonts.key)\n\(source)" as NSString
+                         compact: Bool, groupFit: LayeredGraphic.GroupFit = .source,
+                         budget: LayoutBudget, diagram: GraphDiagram) -> Entry {
+        let key = "\(kind) \(flow)\(compact ? " compact" : "") \(groupFit.rawValue) \(fonts.key)\n\(source)" as NSString
         if let found = entry(key) { return found }
         let graphic: Result<MermaidGraphic, NotDrawn>
         do {
             graphic = .success(try MermaidGraphic.make(diagram, fonts: fonts, direction: flow, compact: compact,
-                                                       budget: budget))
+                                                       groupFit: groupFit, budget: budget))
         } catch let notDrawn as NotDrawn {
             graphic = .failure(notDrawn)
         } catch {
