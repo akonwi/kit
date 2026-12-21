@@ -24,11 +24,15 @@ struct InteractionTextInput: NSViewRepresentable {
         return box
     }
 
-    private func requestFocus(_ box: InteractionInputBox) {
+    private func requestFocus(_ box: InteractionInputBox, enteringFromComposer: Bool = false) {
         let caretAtEnd = caretAtEnd
         DispatchQueue.main.async { [weak box] in
-            guard let box, box.field.isEnabled else { return }
-            box.window?.makeFirstResponder(box.field)
+            guard let box, box.window != nil, box.field.isEnabled else { return }
+            if enteringFromComposer {
+                box.field.selectText(nil)
+            } else {
+                box.window?.makeFirstResponder(box.field)
+            }
             if caretAtEnd, let editor = box.field.currentEditor() {
                 editor.selectedRange = NSRange(location: (editor.string as NSString).length, length: 0)
             }
@@ -47,7 +51,7 @@ struct InteractionTextInput: NSViewRepresentable {
         field.setAccessibilityLabel(prompt)
         if let focusRequest, focusRequest != context.coordinator.lastFocusRequest, field.isEnabled {
             context.coordinator.lastFocusRequest = focusRequest
-            requestFocus(box)
+            requestFocus(box, enteringFromComposer: true)
         }
     }
 
