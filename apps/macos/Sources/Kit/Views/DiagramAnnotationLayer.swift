@@ -30,14 +30,17 @@ struct DiagramAnnotationLayer: View {
     let graphic: MermaidGraphic
     @Bindable var annotator: DiagramAnnotator
     let draft: DiagramAnnotationDraft
+    var tracksViewport = false
     @State private var popover = AnchoredPopover()
     @State private var anchor = DiagramAnchor()
 
-    init(source: String, graphic: MermaidGraphic, annotator: DiagramAnnotator, draft: DiagramAnnotationDraft) {
+    init(source: String, graphic: MermaidGraphic, annotator: DiagramAnnotator, draft: DiagramAnnotationDraft,
+         tracksViewport: Bool = false) {
         self.source = source
         self.graphic = graphic
         _annotator = Bindable(annotator)
         self.draft = draft
+        self.tracksViewport = tracksViewport
     }
 
     private var size: CGSize { graphic.size }
@@ -67,7 +70,7 @@ struct DiagramAnnotationLayer: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .allowsHitTesting(annotator.annotating && !readOnly)
-        .background(DiagramAnchorView(anchor: anchor))
+        .background(DiagramAnchorView(anchor: anchor, tracksViewport: tracksViewport) { moveComment() })
         .onChange(of: annotator.selected) { presentComment() }
         .onChange(of: readOnly) { if readOnly { popover.dismiss() } }
         .onDisappear { popover.dismiss() }
@@ -90,6 +93,16 @@ struct DiagramAnnotationLayer: View {
                      content: content) {
             if annotator.selected == selected { annotator.deselect() }
         }
+    }
+
+    private func moveComment() {
+        guard popover.isOpen, let selected = annotator.selected, let view = anchor.view, let window = view.window,
+              let frame = anchor.screenFrame(of: graphic.highlight(selected).bounds) else { return }
+        let visible = window.convertToScreen(view.convert(view.visibleRect, to: nil))
+        guard visible.intersects(frame) else { popover.dismiss(); return }
+        let clipped = frame.intersection(visible)
+        let roomBelow = clipped.minY - (window.screen?.visibleFrame.minY ?? 0)
+        popover.reanchor(to: clipped, edge: roomBelow < Self.roomForComment ? .above : .below)
     }
 
     /// The space below a part that the comment box needs to open there.
@@ -144,16 +157,42 @@ struct DiagramAnnotationLayer: View {
 
 private struct DiagramAnchorView: NSViewRepresentable {
     let anchor: DiagramAnchor
+    let tracksViewport: Bool
+    let moved: () -> Void
 
-    func makeNSView(context: Context) -> NSView {
+    func makeNSView(context: Context) -> PassThroughView {
         let view = PassThroughView()
         anchor.view = view
+        view.moved = tracksViewport ? moved : nil
         return view
     }
 
-    func updateNSView(_ view: NSView, context: Context) { anchor.view = view }
+    func updateNSView(_ view: PassThroughView, context: Context) {
+        anchor.view = view
+        view.moved = tracksViewport ? moved : nil
+    }
 
-    private final class PassThroughView: NSView {
+    final class PassThroughView: NSView {
+        var moved: (() -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let notifications = NotificationCenter.default
+            notifications.removeObserver(self)
+            guard window != nil, moved != nil else { return }
+            var ancestor = superview
+            while let view = ancestor {
+                if let clip = view as? NSClipView {
+                    clip.postsBoundsChangedNotifications = true
+                    notifications.addObserver(self, selector: #selector(viewportMoved),
+                                              name: NSView.boundsDidChangeNotification, object: clip)
+                }
+                ancestor = view.superview
+            }
+        }
+
+        @objc private func viewportMoved() { moved?() }
+
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }

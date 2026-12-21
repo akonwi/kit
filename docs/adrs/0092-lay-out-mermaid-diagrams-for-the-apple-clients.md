@@ -66,11 +66,17 @@ shared with the terminal; how it is *placed* is each client's own.
   size. One still too wide is laid out compact when that fits: text the same
   size but wrapped sooner, the texts between two layers staggered along the
   flow instead of side by side, lines that bend round them, and closer
-  spacing. A diagram that doesn't fit even so scrolls sideways, flowing
-  down, as one whose widest layer is wider than the column must. A sequence
+  spacing. A diagram that does not fit at full size is scaled to fit its
+  card after layout. A sequence
   diagram, which always runs down, is only laid out compact. The layouts
   tried share one time budget. Opened on its own, and on the Mac, a diagram keeps the
   direction its source gives.
+- **Inline pan and zoom.** Transcript cards fit the diagram in a bounded
+  viewport, with Zoom In, Zoom Out, and Fit controls. On Mac, trackpad
+  pinch zooms and Space-drag pans; wheel and two-finger scroll stay with
+  the transcript. On iPhone, pinch zooms and two fingers pan; one-finger
+  swipes stay with the transcript. Zoom never resizes the card. The
+  separate diagram viewer remains available.
 - **Theme and accessibility.** Elements name inks and text roles that each
   app resolves from its theme. A drawn diagram
   describes itself to VoiceOver by its kind, title and size, with its source
@@ -118,7 +124,7 @@ in one away from what it holds points at the state. If the natural
 layout is too wide for a card, compact layout turns sideways composites
 vertical. If that is still too wide it also tries stacking concurrent
 regions along the flow, subject to the ordering of their transitions.
-The card scrolls sideways when no layout fits at full text size.
+The card fits the resulting drawing in its zoomable viewport when no layout fits at full text size.
 
 A note sits beside its state across the flow, as in the terminal: on the
 left or right flowing down or up, above or below flowing sideways. It is a

@@ -130,6 +130,44 @@ struct MermaidScreenTests {
         #expect(abs(scroll.contentInset.left - max(0, (scroll.bounds.width - size.width * fit) / 2)) < 0.5)
     }
 
+    @Test func tallInlineCardFitsAndZoomsWithoutResizing() async throws {
+        let diagram = MermaidDiagram(source: Self.tall)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        let graphic = try diagram.graphic()
+        let image = MermaidImage(diagram: diagram, graphic: graphic, scheme: .light, displayScale: window.screen.scale)
+        window.rootViewController = UIHostingController(rootView: ScrollView {
+            MermaidZoomingView(image: image, inline: true).frame(width: 393, height: 440)
+        })
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var found: MermaidScrollView?
+        for _ in 0..<120 where found?.imageView.image == nil {
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(25))
+            found = find(in: window)
+        }
+        let scroll = try #require(found)
+        scroll.layoutIfNeeded()
+        let viewport = scroll.bounds.size
+        #expect(viewport.height == 440)
+        #expect(scroll.panGestureRecognizer.minimumNumberOfTouches == 2)
+        #expect(scroll.panGestureRecognizer.maximumNumberOfTouches == 2)
+        #expect(scroll.pinchGestureRecognizer?.isEnabled == true)
+        let fit = scroll.zoomScale
+        #expect(fit < 1)
+        #expect(abs(scroll.contentSize.height - viewport.height) < 1)
+        scroll.apply(.in)
+        #expect(abs(scroll.zoomScale - fit * 1.5) < 0.001)
+        #expect(scroll.contentSize.height > viewport.height)
+        #expect(scroll.bounds.size == viewport)
+        scroll.apply(.out)
+        #expect(abs(scroll.zoomScale - fit) < 0.001)
+        scroll.apply(.in)
+        scroll.apply(.fit)
+        #expect(abs(scroll.zoomScale - fit) < 0.001)
+        #expect(scroll.bounds.size == viewport)
+    }
+
     @Test func zoomingInDrawsItSharperWithinTheImageLimits() async throws {
         let (scroll, image, host) = try await open(Self.wide, in: CGSize(width: 393, height: 852))
         defer { host.isHidden = true }

@@ -40,6 +40,8 @@ struct MermaidBlock: View {
     @Environment(\.diagramAnnotations) private var annotations
     let diagram: MermaidDiagram
     @State private var annotator = DiagramAnnotator()
+    @State private var zoom = ImageZoom()
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         switch diagram.graph {
@@ -63,34 +65,47 @@ struct MermaidBlock: View {
         }
     }
 
-    /// The fence card a drawn diagram sits in, scrolling sideways when it's
-    /// wider than the card.
-    private func card<Picture: View>(@ViewBuilder _ picture: () -> Picture) -> some View {
+    private func card<Picture: View>(zoomable: Bool = false, @ViewBuilder _ picture: () -> Picture) -> some View {
         FenceCard(label: "MERMAID", copy: diagram.source,
                   open: openDiagram.map { open in { [source = diagram.source] in open(source) } },
-                  accessory: annotations.map { _ in
-                      AnyView(DiagramAnnotateButton(annotator: annotator, margin: FenceCard<EmptyView>.copyMargin))
-                  }) {
-            KitScrollView(.horizontal) {
-                picture().padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            }
+                  accessory: AnyView(HStack(spacing: 0) {
+                      if zoomable {
+                          zoomButton("Zoom out", symbol: "minus") { zoom.step(by: 1 / 1.5) }
+                          zoomButton("Zoom in", symbol: "plus") { zoom.step(by: 1.5) }
+                          Button("Fit") { zoom.fit() }
+                              .padding(.horizontal, 8)
+                              .buttonStyle(HoverFillButtonStyle())
+                              .font(.kit(size: 10)).foregroundStyle(theme.muted)
+                              .help("Zoom to fit").accessibilityLabel("Zoom to fit")
+                      }
+                      if annotations != nil {
+                          DiagramAnnotateButton(annotator: annotator, margin: FenceCard<EmptyView>.copyMargin)
+                      }
+                  })) {
+            picture()
         }
     }
 
+    private func zoomButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .medium)).frame(width: 24, height: 22)
+        }
+        .buttonStyle(HoverFillButtonStyle())
+        .foregroundStyle(theme.muted)
+        .help(title).accessibilityLabel(title)
+    }
+
     @ViewBuilder private func graphicCard(_ graphic: MermaidGraphic, fonts: MermaidGraphic.Fonts) -> some View {
-        let picture = MermaidGraphicPicture(graphic: graphic, fonts: fonts, colors: MermaidInks.colors(theme),
-                                            dark: theme.dark)
-            .accessibilityValue(diagram.source)
         if compact {
-            KitScrollView(.horizontal) { picture }.compactFence()
+            KitScrollView(.horizontal) {
+                MermaidGraphicPicture(graphic: graphic, fonts: fonts, colors: MermaidInks.colors(theme), dark: theme.dark)
+                    .accessibilityValue(diagram.source)
+            }.compactFence()
         } else {
-            card {
-                picture.overlay(alignment: .topLeading) {
-                    if let annotations {
-                        DiagramAnnotationLayer(source: diagram.source, graphic: graphic,
-                                               annotator: annotator, draft: annotations.draft)
-                    }
-                }
+            card(zoomable: true) {
+                InlineDiagramCanvas(picture: DiagramPicture(diagram: diagram, content: .init(graphic: graphic, fonts: fonts),
+                                                          theme: theme, displayScale: displayScale),
+                                    zoom: zoom, annotator: annotator)
             }
         }
     }
@@ -117,6 +132,56 @@ struct MermaidBlock: View {
             Text("Diagram not drawn: \(notDrawn.reason)")
                 .font(.kit(size: 12)).italic().foregroundStyle(theme.muted)
         }
+    }
+}
+
+/// The same magnifying canvas as the diagram pane, bounded so a zoom
+/// never changes the surrounding transcript's layout.
+private struct InlineDiagramCanvas: View {
+    let picture: DiagramPicture
+    let zoom: ImageZoom
+    let annotator: DiagramAnnotator
+    @Environment(\.diagramAnnotations) private var annotations
+    @Environment(\.sessionReadOnly) private var readOnly
+    @State private var image: CGImage?
+    @State private var width: CGFloat = 0
+
+    private var height: CGFloat { min(picture.size.height + 28, 440) }
+
+    private struct Render: Equatable {
+        let picture: DiagramPicture
+        let scale: CGFloat
+    }
+
+    var body: some View {
+        let scale = zoom.fitted || image == nil
+            ? min(1, (width - 28) / picture.size.width, (height - 28) / picture.size.height)
+            : zoom.scale
+        let render = Render(picture: picture, scale: picture.renderScale(zoom: scale, inline: true))
+        ZStack {
+            picture.theme.raised
+            if let image {
+                ImageCanvas(image: image, size: picture.size, zoom: zoom, checker: (picture.theme.raised, picture.theme.raised),
+                            smoothsEnlarged: true, overlay: overlay,
+                            overlayTakesPointer: { annotator.annotating && !readOnly }, inline: true)
+            }
+        }
+        .frame(height: height)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .task(id: render) {
+            guard scale > 0 else { return }
+            image = picture.image(scale: render.scale)
+        }
+        .accessibilityLabel("Mermaid diagram")
+        .accessibilityValue(picture.diagram.source)
+    }
+
+    private var overlay: AnyView? {
+        guard let annotations else { return nil }
+        return AnyView(DiagramAnnotationLayer(source: picture.diagram.source, graphic: picture.content.graphic,
+                                              annotator: annotator, draft: annotations.draft, tracksViewport: true)
+            .environment(\.mica, picture.theme)
+            .environment(\.sessionReadOnly, readOnly))
     }
 }
 

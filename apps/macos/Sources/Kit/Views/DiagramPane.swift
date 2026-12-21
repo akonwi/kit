@@ -176,12 +176,13 @@ struct DiagramPicture: Equatable {
     /// The pixels per point to draw the pane's image at for a zoom: enough
     /// for the screen at that zoom, in whole steps so small zoom changes
     /// reuse the image, and never more than the image limits allow.
-    func renderScale(zoom: CGFloat) -> CGFloat {
-        let wanted = max(displayScale, (zoom * displayScale).rounded(.up))
+    func renderScale(zoom: CGFloat, inline: Bool = false) -> CGFloat {
+        let wanted = inline ? max(0.1, (zoom * displayScale * 10).rounded(.up) / 10)
+            : max(displayScale, (zoom * displayScale).rounded(.up))
         guard size.width > 0, size.height > 0 else { return wanted }
         let limit = min(Self.maximumSide / max(size.width, size.height),
                         (Self.maximumPixels / (size.width * size.height)).squareRoot())
-        return max(1, min(wanted, limit.rounded(.down)))
+        return inline ? min(wanted, limit) : max(1, min(wanted, limit.rounded(.down)))
     }
 
     /// The diagram drawn at `scale` pixels per point; on a plate of the
