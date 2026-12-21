@@ -20,6 +20,11 @@ private actor MutationStub: SessionMutationClient {
         continuation?.resume(throwing: ClientError.disconnected)
         continuation = nil
     }
+    var pendingInteractions: [WireInteractionRequest] = []
+    func ask() {
+        pendingInteractions = [WireInteractionRequest(id: "interaction_shown", sessionId: "s", turnId: "run", toolCallId: "tool",
+            kind: .value1, title: "Name?", createdAt: "2026-10-12T00:00:00Z")]
+    }
     var running = false
     func beginRun() { running = true }
     var calls: [WirePromptInput] = []
@@ -37,6 +42,7 @@ private actor MutationStub: SessionMutationClient {
         value.messages = durableMessages[id] ?? []
         value.followUps = try FollowUpState(queue)
         value.activeRunID = running ? "run" : nil
+        value.pendingInteractions = pendingInteractions
         return value
     }
     func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {
@@ -135,6 +141,35 @@ private actor MutationStub: SessionMutationClient {
         #expect(state.messages == [])
         #expect(await client.calls.count == 1)
     }
+    @Test func aComposerSendTargetsTheShownRequestAndAnOldServerRefusalKeepsDraftAndAttachments() async throws {
+        _ = NSApplication.shared
+        let client = MutationStub()
+        await client.beginRun()
+        await client.ask()
+        let state = try await store(client)
+        defer { state.detach() }
+        try await wait { state.dockedInteraction?.requestID == "interaction_shown" }
+        let focus = state.ui.composerFocus
+        await client.queueFollowUp("Waiting")
+        try await wait { state.operations.queue?.count == 1 }
+        state.send()
+        #expect(await client.promotions == 0)
+        #expect(await client.calls.isEmpty)
+        state.ui.draft = "Change direction"
+        state.ui.serverAttachmentIDs = ["attachment"]
+        state.send(); state.send()
+        try await wait { await client.calls.count == 1 }
+        let sent = await client.calls.first
+        #expect(sent?.declineInteractionId == "interaction_shown")
+        #expect(sent?.attachmentIds == ["attachment"])
+        await client.reject(.http(400))
+        try await wait { state.operations.startFailure?.contains("Update Kit Server") == true }
+        #expect(state.ui.draft == "Change direction")
+        #expect(state.ui.serverAttachmentIDs == ["attachment"])
+        #expect(state.ui.composerFocus == focus)
+        #expect(state.dockedInteraction?.requestID == "interaction_shown")
+    }
+
     @Test func rejectedAndAmbiguousSubmissionsKeepDraftWithoutAutomaticRetry() async throws {
         let client = MutationStub()
         let state = try await store(client)

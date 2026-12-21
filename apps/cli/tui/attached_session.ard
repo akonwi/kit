@@ -155,6 +155,7 @@ struct Controller {
   vcs_watched_cwd: Str,
   notice: Str,
   start_pending: Bool,
+  sending_message: Bool,
   new_session_pending: Bool,
   reload_pending: Bool,
   compact_pending: Bool,
@@ -369,6 +370,7 @@ private fn controller(options: launch::Options, host: Host, scope_id: Int, locat
     vcs_watched_cwd: "",
     notice: "",
     start_pending: false,
+    sending_message: false,
     new_session_pending: false,
     reload_pending: false,
     compact_pending: false,
@@ -3623,7 +3625,7 @@ impl Controller {
   ) {
     // The session's stream reports the queue in order; this response may
     // arrive after a newer queue.
-    if submission.Queued {
+    if submission.Steered or submission.Queued {
       if optimistic {
         self.live.reset()
         self.start_pending = false
@@ -3755,8 +3757,8 @@ impl Controller {
   // Submits the composer's text with its staged attachments and pending
   // annotations, queuing it when another turn is active. Without any of
   // them, Enter sends queued follow-ups to the running turn.
-  fn mut submit(text: Str) {
-    if self.can_submit() {
+  fn mut submit(text: Str, request_id: Str) {
+    if self.can_submit() and not self.sending_message {
       let ids = attachments::prompt_ids(self.attachments)
       let sent_notes = self.pending_annotations()
       let notes = &mut List::new<Uint64>()
@@ -3770,7 +3772,9 @@ impl Controller {
       let comment_ids = text_notes::ids(comments)
       let bash = parse_bash(text)
       if text == "" and ids.size() == 0 and annotation_ids.size() == 0 and diagram_ids.size() == 0 and comment_ids.size() == 0 {
-        self.promote_follow_ups()
+        if request_id == "" and self.interaction().is_none() {
+          self.promote_follow_ups()
+        }
       } else if bash.is_some() {
         self.start_bash(bash.expect("bash command"))
       } else if self.prompt_invocation(text).is_some() {
@@ -3782,6 +3786,7 @@ impl Controller {
             match self.session {
               session => {
                 let staged = self.attachments
+                self.sending_message = true
                 self.attachments = []
                 self.sending_annotations = annotation_ids
                 self.sending_diagram_notes = diagram_ids
@@ -3800,12 +3805,14 @@ impl Controller {
                     ctx,
                     protocol::PromptInput{
                       Text: sent_text,
+                      DeclineInteractionID: request_id,
                       AttachmentIDs: ids,
                       AnnotationIDs: annotation_ids,
                     },
                   )
                   let _ = dispatch(fn() {
                     if self.active {
+                      self.sending_message = false
                       self.sending_annotations = []
                       self.sending_diagram_notes = []
                       self.sending_text_notes = []
@@ -3834,11 +3841,26 @@ impl Controller {
                           )
                         },
                         err(failure) => {
-                          (self.host.restore_draft)(text)
-                          if self.attachments.size() == 0 {
-                            self.attachments = staged
+                          (self.host.prepend_draft)(text)
+                          let restored = &mut List::new<attachments::Staged>()
+                          for item in staged {
+                            restored.push(item)
                           }
+                          for item in self.attachments {
+                            restored.push(item)
+                          }
+                          self.attachments = restored.*
                           self.reject_submission(optimistic, failure)
+                          if request_id != "" {
+                            match session_errors::server_failure(failure) {
+                              server => {
+                                if server.Code == api::ErrorInvalidRequest {
+                                  self.notice = "Server refused this send. Update Kit Server, or cancel the request and send again."
+                                }
+                              },
+                              _ => (),
+                            }
+                          }
                         },
                       }
                     }
@@ -4532,7 +4554,7 @@ test fn a_detached_controller_ignores_session_operations() Void!Str {
     alerts: [],
   }
   let subject = detached(launch::defaults(), test_host(effects))
-  subject.submit("hello")
+  subject.submit("hello", "")
   subject.reload()
   subject.create_sibling()
   subject.fork("try another approach")

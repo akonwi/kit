@@ -150,6 +150,13 @@ type PromptOptions struct {
 	// Steer requires an active turn and durably adds the input at its next model
 	// boundary. It returns ErrConflict rather than starting a new turn when idle.
 	Steer bool
+	// SteerInteraction restricts steering to one pending interaction owned by
+	// the active turn. A stale or standalone ID returns ErrInteractionNotFound without
+	// admitting the message. It requires Steer.
+	SteerInteraction InteractionID
+	// DeclineInteraction settles one standalone interaction atomically with
+	// starting a turn. A stale ID is ignored. It cannot be used with Steer.
+	DeclineInteraction InteractionID
 	// AdmissionKey makes immediate prompt admission idempotent for an embedding
 	// application crossing its own durable boundary. Reuse with different input
 	// returns ErrConflict. Steering does not accept admission keys.

@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// The iPhone's dock, in the composer's place: a confirmation, a typed
+/// The iPhone's dock, above the composer: a confirmation, a typed
 /// answer, a choice, guided questions, or an authorization. The transcript
 /// stays readable above it.
 struct PhoneInteractionDock<Detail: View, Field: View>: View {
@@ -300,7 +300,7 @@ private struct CollapseButton: View {
     }
 }
 
-/// A folded request in the composer's place: what it waits on, and Answer to
+/// A folded request above the composer: what it waits on, and Answer to
 /// open it again.
 public struct CollapsedInteractionDock: View {
     @Environment(\.conversationTheme) private var theme

@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-/// The Mac's dock, in the composer's place: a header with what's being
+/// The Mac's dock, above the composer: a header with what's being
 /// asked, the detail and answer, then buttons. Keys follow the TUI's dock;
 /// only keys a person wouldn't guess, y and n, are shown.
 struct DeskInteractionDock<Detail: View, Field: View>: View {
@@ -49,7 +49,7 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
                 }
             )
             .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(bodyHeight, max(96, dock.maxHeight - Self.chromeHeight)))
+            .frame(height: min(bodyHeight, max(44, dock.maxHeight - Self.chromeHeight)))
             if let error = flow.error {
                 DockRule()
                 Text(error).font(theme.font(size: 12)).foregroundStyle(theme.danger).lineLimit(3)
@@ -70,7 +70,7 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
         .focusEffectDisabled()
         .focused($focused)
         .onKeyPress(phases: .down, action: handle)
-        .onExitCommand { dock.cancel() }
+        .onTapGesture { if flow.mode != .text { focused = true } }
         .animation(motion, value: page)
         .task(id: page) {
             guard dock.takesFocus, flow.mode != .text else { return }
@@ -235,6 +235,7 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
 
     private func handle(_ press: KeyPress) -> KeyPress.Result {
         guard !flow.submitting, !press.modifiers.contains(.command) else { return .ignored }
+        if press.key == .escape { dock.cancel(); return .handled }
         let key = press.characters.lowercased()
         if flow.guided && press.key == .tab {
             if press.modifiers.contains(.shift) { backward() } else { forward { flow.next() } }

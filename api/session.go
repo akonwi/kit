@@ -172,9 +172,11 @@ type SessionUpdateStream struct {
 
 // PromptSubmission reports whether a prompt started immediately or was queued.
 type PromptSubmission struct {
-	Turn   *Turn
-	Queued bool
-	Queue  protocol.FollowUpQueue
+	// Steered means Turn is the existing turn that accepted the prompt.
+	Steered bool
+	Turn    *Turn
+	Queued  bool
+	Queue   protocol.FollowUpQueue
 }
 
 // StreamWatchTerminalError marks an error for which reconnecting cannot recover.
@@ -1421,7 +1423,8 @@ func (c *Session) StartPromptInput(ctx context.Context, input protocol.PromptInp
 	return c.turnFromReservation(reservation), nil
 }
 
-// SendMessage submits a typed message, either starting a turn or joining the follow-up queue.
+// SendMessage starts a turn or joins the follow-up queue. A message with an
+// exact DeclineInteractionID may instead steer the turn that owns that request.
 func (c *Session) SendMessage(ctx context.Context, message Message) (PromptSubmission, error) {
 	return c.SubmitPromptInput(ctx, message)
 }
@@ -1473,7 +1476,7 @@ func (c *Session) SubmitPromptCommand(ctx context.Context, name, args string) (P
 }
 
 func (c *Session) promptSubmission(result protocol.PromptSubmission) PromptSubmission {
-	output := PromptSubmission{Queued: result.Queued, Queue: result.Queue}
+	output := PromptSubmission{Steered: result.Steered, Queued: result.Queued, Queue: result.Queue}
 	if result.Reservation != nil {
 		output.Turn = c.turnFromReservation(*result.Reservation)
 	}

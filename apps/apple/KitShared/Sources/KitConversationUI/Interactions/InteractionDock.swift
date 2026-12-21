@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A pending request in the composer's place until it is answered or
+/// A pending request above the composer until it is answered or
 /// cancelled: what's being asked, its detail and answer, then buttons. On the
 /// Mac it follows the TUI's dock, keys included; on iOS it's a card with
 /// full-width buttons that folds away to read the transcript.

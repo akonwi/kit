@@ -428,10 +428,11 @@ func (r *runtime) signalEventChangedLocked() {
 
 // PromptInput is one ordered prompt with optional durable attachments.
 type PromptInput struct {
-	promptCommand *promptCommandInvocation
-	Text          string
-	AttachmentIDs []string
-	AnnotationIDs []uint64
+	DeclineInteractionID string
+	promptCommand        *promptCommandInvocation
+	Text                 string
+	AttachmentIDs        []string
+	AnnotationIDs        []uint64
 }
 
 // promptCommandInvocation records the prompt command whose expansion is a
@@ -479,6 +480,7 @@ type FollowUpQueue struct {
 
 // PromptSubmission reports whether a prompt started immediately or was queued.
 type PromptSubmission struct {
+	Steered     bool
 	Reservation RunReservation
 	Queued      bool
 	Queue       FollowUpQueue
@@ -2132,7 +2134,7 @@ func (m *Manager) startPrompt(ctx context.Context, sessionID string, input Promp
 			return RunReservation{}, err
 		}
 	}
-	handle, err := loaded.droid.Prompt(ctx, droids.Input{Content: content}, droids.PromptOptions{})
+	handle, err := loaded.droid.Prompt(ctx, droids.Input{Content: content}, droids.PromptOptions{DeclineInteraction: droids.InteractionID(input.DeclineInteractionID)})
 	if err != nil {
 		subscription.Close()
 		if prepared != nil {

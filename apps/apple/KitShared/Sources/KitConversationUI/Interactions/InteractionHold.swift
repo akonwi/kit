@@ -3,12 +3,12 @@ import Observation
 
 /// Keeps an answered request in the interaction dock for a moment after the
 /// server accepts it. A plugin asking its next question within that window
-/// replaces it in place, so the composer doesn't flash between the two.
+/// replaces it in place, avoiding a jump in the bottom region.
 @MainActor @Observable
 public final class InteractionHold {
     public init() {}
 
-    /// How long the dock waits for a next request before the composer returns.
+    /// How long the dock waits for a next request before the dock disappears.
     public static let window: Duration = .milliseconds(300)
 
     /// The answered request still shown, in its sending state.
@@ -31,7 +31,7 @@ public final class InteractionHold {
         }
     }
 
-    /// Ends the hold now and lets the composer return.
+    /// Ends the hold now and removes the held dock.
     public func release() {
         guard flow != nil else { return }
         let released = self.released
@@ -39,7 +39,7 @@ public final class InteractionHold {
         released?()
     }
 
-    /// Ends the hold without returning to the composer, because another
+    /// Ends the hold because another
     /// request takes the dock or the session changed.
     public func clear() {
         task?.cancel()

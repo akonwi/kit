@@ -567,7 +567,7 @@ final class SessionStore {
     var interactions: [InteractionFlow] { unavailable ? [] : demo?.interactions ?? liveInteractions[selectedID] ?? [] }
     /// Keeps an answered request docked briefly so a plugin's next one replaces it.
     let interactionHold = InteractionHold()
-    /// The request in the composer's place: the oldest pending one, or the
+    /// The request above the composer: the oldest pending one, or the
     /// answered one still held.
     var dockedInteraction: InteractionFlow? {
         interactions.first ?? (unavailable ? nil : interactionHold.flow)
@@ -578,9 +578,7 @@ final class SessionStore {
             previous.first { $0.requestID == request.id } ?? (try? InteractionFlow(request: request))
         }
         guard session.id == selectedID else { return }
-        if liveInteractions[session.id]?.isEmpty == false { interactionHold.clear(); return }
-        // A held request returns focus to the composer when its hold ends.
-        if !previous.isEmpty, interactionHold.flow == nil { ui.composerFocus += 1 }
+        if liveInteractions[session.id]?.isEmpty == false { interactionHold.clear() }
     }
 
     init(fixture: Fixture, client: (any SessionClient)? = nil, sessionID: String? = nil) {
@@ -922,7 +920,8 @@ final class SessionStore {
         openedAuthorizations.insert(id)
     }
 
-    func finishInteraction(cancelled: Bool) {
+    func finishInteraction(cancelled: Bool, expected: InteractionFlow? = nil) {
+        if let expected, interactions.first !== expected { return }
         if !isDemo {
             if let flow = interactions.first { respond(to: flow, in: selectedID, cancelled: cancelled) }
             return
@@ -933,7 +932,6 @@ final class SessionStore {
         if !cancelled {
             demo.append(TranscriptMessage(id: UUID().uuidString, role: "user", text: flow.summary, tools: []))
         }
-        if demo.interactions.isEmpty { ui.composerFocus += 1 }
     }
     /// Sends a request's answer for session `id`. Returns false when there
     /// is nothing to send or no client to send it with.
@@ -953,10 +951,7 @@ final class SessionStore {
                 // Held so the dock never empties while a plugin's next
                 // request is on its way. It stays in its sending state until
                 // something replaces it.
-                self.interactionHold.hold(flow) { [weak self] in
-                    guard let self, self.selectedID == id else { return }
-                    if self.interactions.isEmpty { self.ui.composerFocus += 1 }
-                }
+                self.interactionHold.hold(flow) {}
             } catch {
                 flow.error = error.localizedDescription
                 flow.submitting = false
@@ -967,14 +962,17 @@ final class SessionStore {
         return true
     }
 
-    func send() {
+    func send() { send(declining: interactions.first?.requestID) }
+
+    func send(declining requestID: String?) {
         if !isDemo, shellMode != nil { sendBash(); return }
-        guard let demo else { submitLive(); return }
+        guard let demo else { submitLive(declining: requestID); return }
         let browser = ui.workspace.browserAnnotations
         let diagrams = ui.workspace.diagramAnnotations
         let comments = ui.workspace.textComments
         guard !ui.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !ui.workspace.notes.isEmpty || !ui.attachments.isEmpty
             || !browser.isEmpty || !diagrams.isEmpty || !comments.isEmpty else { return }
+        if let flow = interactions.first { finishInteraction(cancelled: true, expected: flow) }
         stop()
         let suffix = ui.attachments.isEmpty ? "" : "\n\nAttachments: " + ui.attachments.joined(separator: ", ")
         let review = ui.workspace.notes.isEmpty ? "" : "\n\nReview notes:\n" + ui.workspace.notes.sorted(by: { $0.key < $1.key }).map { "- \($0.key): \($0.value)" }.joined(separator: "\n")
@@ -1028,7 +1026,7 @@ final class SessionStore {
             })
     }
 
-    private func submitLive() {
+    private func submitLive(declining requestID: String?) {
         guard let client = mutationClient, live else { return }
         guard !operations.queuePending, !operations.sending, !operations.uncertain else { return }
         let browser = ui.workspace.browserAnnotations
@@ -1062,7 +1060,7 @@ final class SessionStore {
         }
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, attachmentIDs.isEmpty, annotationIDs.isEmpty {
             // As in the TUI, Return in an empty composer sends the queue to the running turn.
-            if running, (operations.queue?.count ?? 0) > 0 { changeQueue(.promote) }
+            if dockedInteraction == nil, running, (operations.queue?.count ?? 0) > 0 { changeQueue(.promote) }
             return
         }
         let id = selectedID
@@ -1092,7 +1090,8 @@ final class SessionStore {
         diagramAnnotationsSent[id] = diagrams.items.map(\.id)
         textCommentsSent[id] = comments.items.map(\.id)
         operations.submit(client: client, session: id,
-            input: WirePromptInput(text: text, attachmentIds: attachmentIDs, annotationIds: annotationIDs),
+            input: WirePromptInput(text: text, attachmentIds: attachmentIDs, annotationIds: annotationIDs,
+                                   declineInteractionId: requestID),
             draft: .init(text: ui.draft, notes: notes, attachmentIDs: attachmentIDs),
             uncertain: { [weak self] in
                 guard let self, self.selectedID == id else { return }

@@ -826,3 +826,116 @@ func TestAForgedAnswerOnACallThatHasNotRunIsRefused(t *testing.T) {
 		})
 	}
 }
+
+func TestScopedSteeringDeclinesOnlyTheShownRequest(t *testing.T) {
+	providers := newInteractionProviders(callTools(
+		toolCall("call_shown", "danger", `{"target":"prod"}`),
+		toolCall("call_other", "danger", `{"target":"dev"}`),
+	))
+	store := &failSteeringStore{Store: droids.NewMemoryStore()}
+	var runs atomic.Int32
+	droid := spawnInteractionDroid(t, "scoped_steering", store, providers,
+		countingTool("danger", &runs, func(tool *droids.Tool[dangerArgs]) { tool.RequireConfirmation = true }))
+	handle, err := droid.Prompt(t.Context(), textInput("go"), droids.PromptOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := waitPending(t, droid, 2)
+	shown, other := pending[0], pending[1]
+	queued, err := droid.Enqueue(t.Context(), textInput("ordinary follow-up"), droids.QueueOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := droids.PromptOptions{Steer: true, SteerInteraction: shown.ID}
+	store.failNext.Store(true)
+	if _, err := droid.Prompt(t.Context(), textInput("yes, change direction"), options); err == nil {
+		t.Fatal("failure must not admit steering")
+	}
+	waitPending(t, droid, 2)
+	if got, err := droid.Prompt(t.Context(), textInput("yes, change direction"), options); err != nil || got.TurnID() != handle.TurnID() {
+		t.Fatalf("scoped steering = %v, %v", got, err)
+	}
+	if _, err := droid.Prompt(t.Context(), textInput("not admitted by scoped steering"), options); !errors.Is(err, droids.ErrInteractionNotFound) {
+		t.Fatalf("stale steering = %v", err)
+	}
+	if remaining := waitPending(t, droid, 1); remaining[0].ID != other.ID {
+		t.Fatalf("surviving request = %v, want %s", remaining, other.ID)
+	}
+	if queue, err := droid.Queue(t.Context()); err != nil || len(queue.Prompts) != 1 || queue.Prompts[0].ID != queued.Prompt.ID {
+		t.Fatalf("queue = %+v, %v", queue, err)
+	}
+	if err := droid.Respond(t.Context(), other.ID, droids.Answer{Confirmed: yes()}); err != nil {
+		t.Fatal(err)
+	}
+	settle(t, handle)
+	results := providers.results()
+	if runs.Load() != 1 || results["call_shown"] != "Not run: the user sent a message instead of answering." || results["call_other"] != "ran on dev" {
+		t.Fatalf("runs = %d, results = %v", runs.Load(), results)
+	}
+	sent := 0
+	for _, request := range providers.requestsSeen() {
+		if lastUserText(request) == "yes, change direction" {
+			sent++
+		}
+	}
+	if sent != 1 {
+		t.Fatalf("steering seen %d times, want exactly one", sent)
+	}
+}
+
+type failSteeringStore struct {
+	droids.Store
+	failNext atomic.Bool
+}
+
+func (s *failSteeringStore) Commit(ctx context.Context, request droids.CommitRequest) (droids.CommitResult, error) {
+	for _, event := range request.Events {
+		if event.Kind == "steering.accepted" && s.failNext.CompareAndSwap(true, false) {
+			return droids.CommitResult{}, errors.New("simulated steering persistence failure")
+		}
+	}
+	return s.Store.Commit(ctx, request)
+}
+
+func TestStartingAMessageDeclinesOnlyItsStandaloneRequest(t *testing.T) {
+	droid := spawnInteractionDroid(t, "standalone_steering", droids.NewMemoryStore(), newInteractionProviders())
+	ask := func(title string) <-chan droids.Settlement {
+		done := make(chan droids.Settlement, 1)
+		go func() {
+			settlement, _ := droid.Ask(t.Context(), droids.Question{Kind: droids.QuestionConfirm, Title: title}, droids.AskOptions{})
+			done <- settlement
+		}()
+		return done
+	}
+	shown := ask("Shown")
+	id := waitPending(t, droid, 1)[0].ID
+	other := ask("Other")
+	remaining := waitPending(t, droid, 2)[1].ID
+	handle, err := droid.Prompt(t.Context(), textInput("new direction"), droids.PromptOptions{DeclineInteraction: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case result := <-shown:
+		if result.Status != droids.InteractionDeclined {
+			t.Fatalf("shown = %+v", result)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("shown request did not settle")
+	}
+	if pending := waitPending(t, droid, 1); pending[0].ID != remaining {
+		t.Fatalf("pending = %v", pending)
+	}
+	if err := droid.Respond(t.Context(), remaining, droids.Answer{Confirmed: yes()}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case result := <-other:
+		if result.Status != droids.InteractionAnswered {
+			t.Fatalf("other = %+v", result)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("explicit answer did not settle")
+	}
+	settle(t, handle)
+}

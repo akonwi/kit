@@ -13,6 +13,7 @@ struct ComposerView: View {
     @Bindable var state: SessionStore
     /// Square top corners where the queued tray sits on the composer.
     var joinedTop = false
+    var declineRequestID: String?
     @State private var mentions = ComposerMentionState()
     @State private var history = ComposerHistoryState()
     @State private var pickerAnchor = ComposerPickerAnchor()
@@ -228,7 +229,7 @@ struct ComposerView: View {
                                   focusAtEndRequest: state.ui.composerFocusAtEndRequest,
                                   foreground: theme.text, placeholderColor: theme.muted,
                                   attachmentDrop: acceptAttachments, attachmentDropTargeted: { attachmentDropTargeted = $0 },
-                                  submit: { if !dictationSlot.isActive { state.send() } },
+                                  submit: { if !dictationSlot.isActive { state.send(declining: declineRequestID) } },
                                   // A hidden Agent pane takes a focus request once it's shown.
                                   focusEnabled: state.ui.workspace.isVisible(.conversation), exitShell: exitShell,
                                   openPalette: { state.ui.palette = true }, mentions: mentions,
@@ -267,7 +268,7 @@ struct ComposerView: View {
             action: Self.primaryAction(stoppable: shell || state.running || state.replaying, disabled: primaryActionDisabled),
             label: Self.primaryLabel(shell: shell, running: state.running, replaying: state.replaying),
             help: Self.primaryHelp(shell: shell, running: state.running, replaying: state.replaying),
-            send: { state.send() },
+            send: { state.send(declining: declineRequestID) },
             stop: {
                 if state.activeBashID != nil { state.stopBash() }
                 else if state.running { state.abortRun() }

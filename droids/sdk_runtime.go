@@ -412,6 +412,9 @@ func (d *Droid) Prompt(ctx context.Context, input Input, options PromptOptions) 
 	if err != nil {
 		return nil, err
 	}
+	if options.Steer && options.DeclineInteraction != "" || !options.Steer && options.SteerInteraction != "" || options.DeclineInteraction != "" && options.AdmissionKey != "" {
+		return nil, fmt.Errorf("droids: incompatible prompt options")
+	}
 	if options.Steer && options.AdmissionKey != "" {
 		return nil, fmt.Errorf("droids: steering does not accept an admission key")
 	}
@@ -443,6 +446,12 @@ func (d *Droid) Prompt(ctx context.Context, input Input, options PromptOptions) 
 			handle.complete(outcomeFromState(rt.conversation, rt.state))
 		}
 		return handle, nil
+	}
+	if options.SteerInteraction != "" {
+		interaction, pending := rt.interactions[options.SteerInteraction]
+		if !pending || interaction.TurnID == "" || interaction.TurnID != rt.state.TurnID || !isOccupied(rt.state.Status) {
+			return nil, ErrInteractionNotFound
+		}
 	}
 	if isOccupied(rt.state.Status) {
 		if !options.Steer || rt.state.Status == ExecutionInterrupted || rt.state.Status == ExecutionAborting {
@@ -484,7 +493,12 @@ func (d *Droid) Prompt(ctx context.Context, input Input, options PromptOptions) 
 		}
 		// Steering answers for the person: the turn's pending questions are
 		// declined, and a turn waiting for them continues.
-		declined := rt.turnInteractionsLocked(InteractionDeclined, reasonSteered)
+		var declined map[InteractionID]Settlement
+		if options.SteerInteraction != "" {
+			declined = map[InteractionID]Settlement{options.SteerInteraction: {Status: InteractionDeclined, Reason: reasonSteered}}
+		} else {
+			declined = rt.turnInteractionsLocked(InteractionDeclined, reasonSteered)
+		}
 		if err := rt.settleInteractionsLocked(ctx, declined, mutations, []EncodedDurableEvent{event}); err != nil {
 			rt.state = before
 			return nil, err
@@ -498,7 +512,7 @@ func (d *Droid) Prompt(ctx context.Context, input Input, options PromptOptions) 
 		return nil, ErrConflict
 	}
 
-	return rt.startTurnLocked(ctx, &message, options.AdmissionKey, admissionHash, nil, nil, "")
+	return rt.startTurnDecliningLocked(ctx, &message, options.AdmissionKey, admissionHash, nil, nil, "", options.DeclineInteraction)
 }
 
 // React durably starts a context-only turn from pending external boundaries.
@@ -634,6 +648,10 @@ func BoundaryFraming(kind, source string) string {
 // startTurnLocked admits a turn. queuedID identifies the queued prompt the
 // turn starts from, if any; the queue itself carries over unchanged.
 func (rt *sdkRuntime) startTurnLocked(ctx context.Context, message *UserMessage, admissionKey, admissionHash string, extraMutations []EncodedMutation, extraEvents []EncodedDurableEvent, queuedID QueuedPromptID) (ExecutionHandle, error) {
+	return rt.startTurnDecliningLocked(ctx, message, admissionKey, admissionHash, extraMutations, extraEvents, queuedID, "")
+}
+
+func (rt *sdkRuntime) startTurnDecliningLocked(ctx context.Context, message *UserMessage, admissionKey, admissionHash string, extraMutations []EncodedMutation, extraEvents []EncodedDurableEvent, queuedID QueuedPromptID, decline InteractionID) (ExecutionHandle, error) {
 	turnID, err := newTurnID()
 	if err != nil {
 		return nil, err
@@ -646,8 +664,16 @@ func (rt *sdkRuntime) startTurnLocked(ctx context.Context, message *UserMessage,
 	if err != nil {
 		return nil, err
 	}
+	settlements := rt.standaloneDeclineLocked(decline)
+	declineMutations, declineEvents, err := rt.settleInteractionMutationsLocked(settlements)
+	if err != nil {
+		rt.state = before
+		return nil, err
+	}
+	pendingInteractions := rt.state.Interactions
 	rt.leaveSettledBoundaryLocked(ctx)
 	rt.state = newDurableRuntime()
+	rt.state.Interactions = pendingInteractions
 	rt.state.Context = before.Context
 	rt.state.ReasoningHistory = before.ReasoningHistory
 	rt.state.PendingBoundaries = before.PendingBoundaries
@@ -760,10 +786,13 @@ func (rt *sdkRuntime) startTurnLocked(ctx context.Context, message *UserMessage,
 	events = append(events, boundaryEvents...)
 	events = append(events, started, attemptStarted)
 	mutations = append(mutations, extraMutations...)
+	mutations = append(mutations, declineMutations...)
+	events = append(declineEvents, events...)
 	if err := rt.commitLocked(ctx, mutations, events); err != nil {
 		rt.state = before
 		return nil, err
 	}
+	rt.finishSettlingLocked(settlements)
 	for _, id := range consumedBoundaryIDs {
 		rt.boundaryConsumptions[id] = turnID
 	}

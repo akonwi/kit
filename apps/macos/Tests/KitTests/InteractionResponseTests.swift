@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Kit
@@ -57,6 +58,7 @@ private actor RespondingClient: ComposerClient {
 
     /// A store watching session "a", which asks for `requests`.
     private func asking(_ requests: [String]) async throws -> (SessionStore, RespondingClient) {
+        _ = NSApplication.shared // The store consults AppKit attention without opening a window.
         let client = RespondingClient([session()])
         let store = SessionStore(fixture: Fixture(sessions: [session()]), client: client)
         store.attach()

@@ -108,9 +108,9 @@ public final class SessionOperations {
     public func submit(client: any SessionMutationClient, session: String, input: WirePromptInput,
                 draft: Draft, uncertain: @escaping @MainActor () -> Void,
                 acknowledged: @escaping @MainActor () -> Void) {
-        performSubmission(draft: draft, uncertain: uncertain, acknowledged: acknowledged) {
+        performSubmission(draft: draft, scoped: input.declineInteractionId != nil, uncertain: uncertain, acknowledged: acknowledged) {
             let result = try await client.submit(session, input: input)
-            return SubmissionReceipt(turn: result.reservation?.turnId, queued: result.queued)
+            return SubmissionReceipt(turn: result.steered == true ? nil : result.reservation?.turnId, queued: result.queued)
         }
     }
 
@@ -128,7 +128,7 @@ public final class SessionOperations {
         let queued: Bool
     }
 
-    private func performSubmission(draft: Draft, uncertain: @escaping @MainActor () -> Void,
+    private func performSubmission(draft: Draft, scoped: Bool = false, uncertain: @escaping @MainActor () -> Void,
                                    acknowledged: @escaping @MainActor () -> Void,
                                    request: @escaping @Sendable () async throws -> SubmissionReceipt) {
         guard !sending, !self.uncertain else { return }
@@ -147,8 +147,13 @@ public final class SessionOperations {
             } catch {
                 guard !Task.isCancelled, let self else { return }
                 self.submitTask = nil
-                if Self.definitelyRejected(error) { self.submission = .failed(self.refusal(error)) }
-                else {
+                if Self.definitelyRejected(error) {
+                    if scoped, case ClientError.http(400) = error {
+                        self.submission = .failed("The server refused this send. Update Kit Server, or cancel the request and send again.")
+                    } else {
+                        self.submission = .failed(self.refusal(error))
+                    }
+                } else {
                     self.submission = .uncertain
                     uncertain()
                 }

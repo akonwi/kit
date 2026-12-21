@@ -241,6 +241,9 @@ func (input ForkSessionInput) Validate() error {
 		if err := input.Prompt.Validate(); err != nil {
 			return fmt.Errorf("fork prompt: %w", err)
 		}
+		if input.Prompt.DeclineInteractionID != "" {
+			return fmt.Errorf("fork prompt cannot decline an interaction")
+		}
 		if len(input.Prompt.AnnotationIDs) > 0 {
 			return fmt.Errorf("fork prompt cannot include annotations")
 		}
@@ -514,6 +517,9 @@ func (session SessionInfo) Validate() error {
 
 // Validate checks a prompt request crossing a transport boundary.
 func (input PromptInput) Validate() error {
+	if input.DeclineInteractionID != "" && !identifier.Valid(input.DeclineInteractionID, "interaction_") {
+		return fmt.Errorf("prompt interaction id is invalid")
+	}
 	if len(input.Text) > 128<<10 || !utf8.ValidString(input.Text) || strings.IndexByte(input.Text, 0) >= 0 {
 		return fmt.Errorf("prompt text must be valid UTF-8 without NUL and at most 128 KiB")
 	}
@@ -601,6 +607,9 @@ func (result PromptSubmission) Validate() error {
 	}
 	if result.Queued == (result.Reservation != nil) {
 		return fmt.Errorf("prompt submission must be either queued or reserved")
+	}
+	if result.Queued && result.Steered {
+		return fmt.Errorf("queued prompt submission cannot also steer")
 	}
 	if result.Queued && result.Queue.Count == 0 {
 		return fmt.Errorf("queued prompt submission has an empty queue")

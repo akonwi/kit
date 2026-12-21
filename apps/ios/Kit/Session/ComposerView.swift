@@ -42,9 +42,13 @@ struct ComposerBar: View {
     @State private var attaching: AttachmentSource?
     @AppStorage(ComposerControlStyle.storageKey) private var controlStyle = ComposerControlStyle.hold
 
+    private var dockHeightLimit: CGFloat { focused ? 112 : 232 }
+
     /// The session's dictation, shared by its screens' composers so a
     /// recording keeps going on screens over the session.
     private var dictation: Dictation { dictations.dictation(for: feed.identity) ?? unattached }
+
+    @State private var dockContentHeight: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 8) {
@@ -53,10 +57,17 @@ struct ComposerBar: View {
                 CollapsedInteractionDock(flow: flow) { interactions.collapsed = false }
                     .transition(.opacity)
             } else if let flow = interactions.docked {
-                SessionInteractionDock(flow: flow, interactions: interactions)
-                    .id(flow.id)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else {
+                ScrollView {
+                    SessionInteractionDock(flow: flow, interactions: interactions)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockContentHeight = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: min(dockContentHeight > 0 ? dockContentHeight : dockHeightLimit, dockHeightLimit))
+                .id(flow.id)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            Group {
                 // The capsule stays one view, so its field keeps the keyboard
                 // as the search opens and closes.
                 if let commands, search != nil {
@@ -144,6 +155,7 @@ struct ComposerBar: View {
     /// pickers and the commands. While dictating, a recording strip takes
     /// the field's place, and the mic stays where it was pressed.
     private var capsule: some View {
+        let requestID = interactions.flows.first?.requestID
         let listening = dictation.phase == .recording || dictation.phase == .transcribing || sendingDictation
         // One session records at a time.
         let mic = dictation.isActive || (composer.canDictate && dictations.canStart(feed.identity))
@@ -201,7 +213,8 @@ struct ComposerBar: View {
                                 main: .resolve(dictating: dictation.isActive, micInSendSlot: mic && composer.dictatesInSendSlot,
                                                action: composer.action),
                                 more: more(mic: mic), dictation: dictation, press: $press,
-                                send: composer.send, stop: composer.stop, sendDictation: sendDictation)
+                                send: { composer.send(declineInteractionID: requestID) },
+                                stop: composer.stop, sendDictation: { sendDictation($0, declining: requestID) })
             }
         }
         .padding(.leading, 8)
@@ -247,8 +260,9 @@ struct ComposerBar: View {
     /// The control's menu. Dictate is there while the mic isn't the main
     /// action but could start.
     private func more(mic: Bool) -> ComposerMore {
+        let requestID = interactions.flows.first?.requestID
         let dictate: (() -> Void)? = mic && !composer.dictatesInSendSlot && !dictation.isActive
-            ? { DictationTap(dictation: dictation, press: $press, send: sendDictation).tap() }
+            ? { DictationTap(dictation: dictation, press: $press, send: { sendDictation($0, declining: requestID) }).tap() }
             : nil
         // A shell command takes no attachments or picked command.
         let shell = composer.shell != nil
@@ -368,10 +382,10 @@ struct ComposerBar: View {
         search = nil
     }
 
-    private func sendDictation(_ text: String) {
+    private func sendDictation(_ text: String, declining requestID: String?) {
         actions.dismissNotice()
         sendingDictation = true
-        composer.sendDictation(text)
+        composer.sendDictation(text, declineInteractionID: requestID)
         // It didn't go, such as while offline; the words wait in the field.
         if composer.editable { sendingDictation = false }
     }

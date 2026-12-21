@@ -5,7 +5,7 @@ import KitPresentation
 import Observation
 
 /// The requests a session is waiting on, as the interaction dock shows them:
-/// the oldest pending one in the composer's place. Requests become shared
+/// the oldest pending one above the composer. Requests become shared
 /// `InteractionFlow`s, which keep their answers across snapshots, and answers
 /// go out as the Mac sends them.
 @MainActor @Observable
@@ -27,7 +27,7 @@ final class SessionInteractions {
         self.holdWindow = holdWindow
     }
 
-    /// The request in the composer's place: the oldest pending one, or the
+    /// The request above the composer: the oldest pending one, or the
     /// answered one still held.
     var docked: InteractionFlow? { flows.first ?? hold.flow }
 

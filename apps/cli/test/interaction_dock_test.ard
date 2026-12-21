@@ -123,6 +123,8 @@ fn mount(terminal: headless::TestApp, state: &mut Model) cui::Renderer {
   let themes = theme::context(theme::store(theme::system()))
   let renderer = cui::mount(app, cui::child(host, HostProps{model: state, themes: themes}))
   settle(terminal)
+  let _ = state.control.focus()
+  settle(terminal)
   renderer
 }
 

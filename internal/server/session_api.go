@@ -1909,6 +1909,9 @@ func promptSectionKind(kind systemprompt.SectionKind) protocol.PromptSectionKind
 }
 
 func (s runtimeSessionService) StartPrompt(ctx context.Context, sessionID string, input protocol.PromptInput) (protocol.TurnReservation, error) {
+	if input.DeclineInteractionID != "" {
+		return protocol.TurnReservation{}, fmt.Errorf("%w: only submit can decline an interaction", kitsession.ErrInvalidInput)
+	}
 	reservation, err := s.manager.StartPromptInput(ctx, sessionID, kitsession.PromptInput{Text: input.Text, AttachmentIDs: input.AttachmentIDs, AnnotationIDs: input.AnnotationIDs})
 	if err != nil {
 		return protocol.TurnReservation{}, err
@@ -1919,11 +1922,11 @@ func (s runtimeSessionService) StartPrompt(ctx context.Context, sessionID string
 }
 
 func (s runtimeSessionService) SubmitPrompt(ctx context.Context, sessionID string, input protocol.PromptInput) (protocol.PromptSubmission, error) {
-	result, err := s.manager.SubmitPromptInput(ctx, sessionID, kitsession.PromptInput{Text: input.Text, AttachmentIDs: input.AttachmentIDs, AnnotationIDs: input.AnnotationIDs})
+	result, err := s.manager.SubmitPromptInput(ctx, sessionID, kitsession.PromptInput{Text: input.Text, AttachmentIDs: input.AttachmentIDs, AnnotationIDs: input.AnnotationIDs, DeclineInteractionID: input.DeclineInteractionID})
 	if err != nil {
 		return protocol.PromptSubmission{}, err
 	}
-	output := protocol.PromptSubmission{Queued: result.Queued, Queue: projectFollowUpQueue(result.Queue)}
+	output := protocol.PromptSubmission{Steered: result.Steered, Queued: result.Queued, Queue: projectFollowUpQueue(result.Queue)}
 	if !result.Queued {
 		output.Reservation = &protocol.TurnReservation{SessionID: result.Reservation.SessionID, TurnID: result.Reservation.TurnID}
 	}
@@ -1983,6 +1986,9 @@ func (s runtimeSessionService) Turn(ctx context.Context, sessionID, turnID strin
 }
 
 func (s runtimeSessionService) Prompt(ctx context.Context, sessionID string, input protocol.PromptInput) (protocol.PromptOutcome, error) {
+	if input.DeclineInteractionID != "" {
+		return protocol.PromptOutcome{}, fmt.Errorf("%w: only submit can decline an interaction", kitsession.ErrInvalidInput)
+	}
 	result, err := s.manager.RunPromptInput(ctx, sessionID, kitsession.PromptInput{Text: input.Text, AttachmentIDs: input.AttachmentIDs, AnnotationIDs: input.AnnotationIDs})
 	if err != nil {
 		return protocol.PromptOutcome{}, err

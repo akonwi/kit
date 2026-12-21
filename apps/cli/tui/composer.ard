@@ -180,7 +180,7 @@ struct Props {
   sessions: session_mentions::Source,
   load_sessions: fn(),
   // Reports when a draft that runs a shell command starts or stops. The
-  // composer then draws itself as the Bash panel, in the interaction dock's
+  // composer then draws itself as the Bash panel, in the composer's
   // frame, so the Shell drops the rules that would border it.
   bash_changed: fn(Bool),
   // Opens find in the File tab shown, whose Ctrl+F it takes from the
@@ -1032,7 +1032,7 @@ impl Composer {
 impl cui::Component for Composer {
   fn mut render() cui::View {
     let colors = self.props.themes.current()
-    // A dialog, the interaction dock, or another session takes the composer's
+    // A dialog or another session takes the composer's
     // input, closing its picker.
     if not self.props.enabled {
       self.close_history()

@@ -2,7 +2,7 @@ import KitConversationUI
 import KitDictation
 import SwiftUI
 
-/// A request the session is waiting on, in the composer's place, with Kit's
+/// A request the session is waiting on, above the composer, with Kit's
 /// Markdown and an answer field that can be dictated into. The transcript
 /// stays readable above it.
 struct SessionInteractionDock: View {

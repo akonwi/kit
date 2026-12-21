@@ -6543,6 +6543,8 @@ extension Components {
             public var annotationIds: [Swift.Int]?
             /// - Remark: Generated from `#/components/schemas/PromptInput/attachmentIds`.
             public var attachmentIds: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/PromptInput/declineInteractionId`.
+            public var declineInteractionId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/PromptInput/text`.
             public var text: Swift.String
             /// Creates a new `PromptInput`.
@@ -6550,19 +6552,23 @@ extension Components {
             /// - Parameters:
             ///   - annotationIds:
             ///   - attachmentIds:
+            ///   - declineInteractionId:
             ///   - text:
             public init(
                 annotationIds: [Swift.Int]? = nil,
                 attachmentIds: [Swift.String]? = nil,
+                declineInteractionId: Swift.String? = nil,
                 text: Swift.String
             ) {
                 self.annotationIds = annotationIds
                 self.attachmentIds = attachmentIds
+                self.declineInteractionId = declineInteractionId
                 self.text = text
             }
             public enum CodingKeys: String, CodingKey {
                 case annotationIds
                 case attachmentIds
+                case declineInteractionId
                 case text
             }
         }
@@ -6679,25 +6685,31 @@ extension Components {
             public var queued: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/PromptSubmission/reservation`.
             public var reservation: Components.Schemas.TurnReservation?
+            /// - Remark: Generated from `#/components/schemas/PromptSubmission/steered`.
+            public var steered: Swift.Bool?
             /// Creates a new `PromptSubmission`.
             ///
             /// - Parameters:
             ///   - queue:
             ///   - queued:
             ///   - reservation:
+            ///   - steered:
             public init(
                 queue: Components.Schemas.FollowUpQueue,
                 queued: Swift.Bool,
-                reservation: Components.Schemas.TurnReservation? = nil
+                reservation: Components.Schemas.TurnReservation? = nil,
+                steered: Swift.Bool? = nil
             ) {
                 self.queue = queue
                 self.queued = queued
                 self.reservation = reservation
+                self.steered = steered
             }
             public enum CodingKeys: String, CodingKey {
                 case queue
                 case queued
                 case reservation
+                case steered
             }
         }
         /// - Remark: Generated from `#/components/schemas/ProtocolMismatchError`.

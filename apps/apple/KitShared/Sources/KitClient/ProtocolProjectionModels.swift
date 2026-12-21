@@ -1245,7 +1245,10 @@ public struct WirePromptInput: Codable, Sendable {
     public let `attachmentIds`: [String]?
     public let `annotationIds`: [UInt64]?
 
-    public init(`text`: String, `attachmentIds`: [String]?, `annotationIds`: [UInt64]?) {
+    public let declineInteractionId: String?
+
+    public init(`text`: String, `attachmentIds`: [String]?, `annotationIds`: [UInt64]?, declineInteractionId: String? = nil) {
+        self.declineInteractionId = declineInteractionId
         self.`text` = `text`
         self.`attachmentIds` = `attachmentIds`
         self.`annotationIds` = `annotationIds`
@@ -1363,7 +1366,10 @@ public struct WirePromptSubmission: Codable, Sendable {
     public let `queued`: Bool
     public let `queue`: WireFollowUpQueue
 
-    public init(`reservation`: WireTurnReservation?, `queued`: Bool, `queue`: WireFollowUpQueue) {
+    public let steered: Bool?
+
+    public init(`reservation`: WireTurnReservation?, `queued`: Bool, `queue`: WireFollowUpQueue, steered: Bool? = nil) {
+        self.steered = steered
         self.`reservation` = `reservation`
         self.`queued` = `queued`
         self.`queue` = `queue`
