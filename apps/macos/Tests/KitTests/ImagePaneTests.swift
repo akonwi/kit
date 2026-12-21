@@ -121,6 +121,26 @@ struct ImagePaneTests {
         #expect(scroll.magnification == 1)
     }
 
+    @Test func inlineCanvasPassesWheelScrollAlongWithoutMovingItsDocument() throws {
+        let scroll = ImageScrollView(size: CGSize(width: 800, height: 800), inline: true)
+        let parent = ScrollReceiver(frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+        parent.addSubview(scroll)
+        scroll.frame = parent.bounds
+        scroll.magnification = 2
+        let before = scroll.documentVisibleRect
+        let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1,
+                                         wheel1: -3, wheel2: 0, wheel3: 0).flatMap(NSEvent.init(cgEvent:)))
+        scroll.scrollWheel(with: event)
+        #expect(parent.received == 1)
+        #expect(scroll.documentVisibleRect == before)
+        #expect(scroll.magnification == 2)
+    }
+
+    private final class ScrollReceiver: NSView {
+        var received = 0
+        override func scrollWheel(with event: NSEvent) { received += 1 }
+    }
+
     private func wheelCanvas() -> ImageScrollView {
         let scroll = ImageScrollView(size: CGSize(width: 2_000, height: 2_000))
         scroll.frame = CGRect(x: 30, y: 20, width: 400, height: 300)

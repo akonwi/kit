@@ -55,7 +55,7 @@ final class MermaidAnnotationOverlay: UIView {
         guard state != shown || image != shownImage else { return }
         shown = state
         shownImage = image
-        let offset = CGAffineTransform(translationX: MermaidImage.margin, y: MermaidImage.margin)
+        let offset = CGAffineTransform(translationX: image.inset, y: image.inset)
         let picked = state.annotating ? state.picked.map(image.highlight) : nil
         let hovered = state.annotating && state.hovered != state.picked ? state.hovered.map(image.highlight) : nil
         func shape(_ path: Path?) -> CGPath? {

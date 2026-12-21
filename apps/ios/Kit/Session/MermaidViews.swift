@@ -6,12 +6,14 @@ import UIKit
 
 /// A fenced Mermaid diagram, drawn as a graphic in the fence card with ⤢ to
 /// open it alone. It's laid out to fit the column where it can, turning a
-/// sideways diagram downward with its text kept full size, and scrolls
-/// sideways where it can't (ADR 0092). A diagram that can't be drawn shows
+/// sideways diagram downward where it can (ADR 0092). The inline viewport
+/// fits the result and supports pinch and two-finger pan. A diagram that can't be drawn shows
 /// its source with the reason.
 struct MermaidBlock: View {
     let diagram: MermaidDiagram
     @State private var opened = false
+    @State private var zoom: MermaidZoomRequest?
+    @Environment(\.displayScale) private var displayScale
     /// The card's width, once laid out, which a graphic fits.
     @State private var width: CGFloat?
     @Environment(\.diagramAnnotations) private var annotations
@@ -19,11 +21,17 @@ struct MermaidBlock: View {
 
     /// The space either side of a diagram in its card.
     static let inset: CGFloat = 14
+    private static let maximumViewportHeight: CGFloat = 440
 
     var body: some View {
-        switch diagram.graph {
-        case .success(let chart): graphicCard(chart)
-        case .failure(let notDrawn): notDrawnSource(notDrawn)
+        Group {
+            switch diagram.graph {
+            case .success(let chart): graphicCard(chart)
+            case .failure(let notDrawn): notDrawnSource(notDrawn)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+            if $0 > Self.inset * 2 { width = $0 }
         }
     }
 
@@ -47,12 +55,7 @@ struct MermaidBlock: View {
             } drawn: { graphic in
                 // Opened alone, it keeps the layout its source asks for.
                 let natural = (try? cache.cached(source: source, fonts: .app, fitting: nil)?.result.get()) ?? graphic
-                card(natural) {
-                    MermaidGraphicPicture(graphic: graphic, fonts: .app, colors: MermaidInks.colors(scheme),
-                                          dark: scheme == .dark)
-                        .accessibilityValue(source)
-                        .accessibilityIdentifier("mermaid-diagram")
-                }
+                card(graphic, natural: natural)
             } failed: { notDrawn in
                 notDrawnSource(notDrawn)
             } pending: {
@@ -71,7 +74,6 @@ struct MermaidBlock: View {
         } content: {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: Self.pendingHeight)
-                .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width = $0 }
                 .accessibilityLabel("Laying out the diagram")
         }
     }
@@ -81,32 +83,52 @@ struct MermaidBlock: View {
 
     /// The fence card a laid-out diagram sits in; opened alone, it shows
     /// natural, the layout its source asks for.
-    private func card<Picture: View>(_ natural: MermaidGraphic, @ViewBuilder _ picture: () -> Picture) -> some View {
-        let drawn = picture()
+    private func card(_ graphic: MermaidGraphic, natural: MermaidGraphic) -> some View {
+        let image = MermaidImage(diagram: diagram, graphic: graphic, scheme: scheme, displayScale: displayScale,
+                                 inset: Self.inset)
         return FenceCard(label: "", copy: diagram.source) {
+            zoomButton("Zoom out", symbol: "minus", action: .out)
+            zoomButton("Zoom in", symbol: "plus", action: .in)
+            Button { zoom = MermaidZoomRequest(action: .fit) } label: {
+                Text("Fit").font(.system(size: 12, weight: .medium))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Theme.muted)
+            .accessibilityLabel("Zoom to fit")
             Button { opened = true } label: {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.muted)
-                    .frame(width: 32, height: 24)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Open diagram")
             .accessibilityIdentifier("mermaid-open")
         } content: {
-            ScrollView(.horizontal) {
-                drawn
-                    .padding(.horizontal, Self.inset)
-                    .padding(.top, 4)
-                    .padding(.bottom, 8)
-            }
-            .scrollIndicators(.hidden)
-            .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width = $0 }
+            MermaidZoomingView(image: image, inline: true, zoom: zoom)
+                .frame(width: width, height: min(image.size.height, Self.maximumViewportHeight))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Mermaid diagram")
+                .accessibilityValue(diagram.source)
+                .accessibilityIdentifier("mermaid-diagram")
         }
         .fullScreenCover(isPresented: $opened) {
             MermaidScreen(diagram: diagram, graphic: natural, annotations: annotations)
         }
+    }
+
+    private func zoomButton(_ title: String, symbol: String, action: MermaidZoomRequest.Action) -> some View {
+        Button { zoom = MermaidZoomRequest(action: action) } label: {
+            Image(systemName: symbol).font(.system(size: 13, weight: .medium))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.muted)
+        .accessibilityLabel(title)
     }
 
     private func notDrawnSource(_ notDrawn: KitMermaid.NotDrawn) -> some View {
@@ -215,18 +237,19 @@ struct MermaidImage: Equatable {
 
     /// The space around the diagram, in points.
     static let margin: CGFloat = 20
+    var inset: CGFloat = Self.margin
     /// The largest image drawn, by side and by pixel count.
     static let maximumSide: CGFloat = 8192
     static let maximumPixels: CGFloat = 16_000_000
 
-    /// The image's size in points: the diagram's and its margin.
+    /// The image's size in points: the diagram's and its inset.
     var size: CGSize {
-        CGSize(width: graphic.size.width + Self.margin * 2, height: graphic.size.height + Self.margin * 2)
+        CGSize(width: graphic.size.width + inset * 2, height: graphic.size.height + inset * 2)
     }
 
     /// The part drawn under a point in the image, if any.
     func part(at point: CGPoint) -> Part? {
-        graphic.part(at: CGPoint(x: point.x - Self.margin, y: point.y - Self.margin))
+        graphic.part(at: CGPoint(x: point.x - inset, y: point.y - inset))
     }
 
     /// Where a part is drawn, in the diagram's points.
@@ -236,18 +259,19 @@ struct MermaidImage: Equatable {
 
     /// The pixels per point for a zoom: enough for the screen at that
     /// zoom, in whole steps, and no more than the image limits allow.
-    func scale(zoom: CGFloat) -> CGFloat {
-        let wanted = max(displayScale, (zoom * displayScale).rounded(.up))
+    func scale(zoom: CGFloat, inline: Bool = false) -> CGFloat {
+        let wanted = inline ? max(0.1, (zoom * displayScale * 10).rounded(.up) / 10)
+            : max(displayScale, (zoom * displayScale).rounded(.up))
         let size = size
         guard size.width > 0, size.height > 0 else { return wanted }
         let limit = min(Self.maximumSide / max(size.width, size.height),
                         (Self.maximumPixels / (size.width * size.height)).squareRoot())
-        return max(1, min(wanted, limit.rounded(.down)))
+        return inline ? min(wanted, limit) : max(1, min(wanted, limit.rounded(.down)))
     }
 
     func render(scale: CGFloat) -> UIImage? {
         let renderer = ImageRenderer(content: picture
-            .padding(Self.margin)
+            .padding(inset)
             .environment(\.colorScheme, scheme)
             .environment(\.displayScale, displayScale))
         renderer.scale = scale
@@ -261,8 +285,14 @@ struct MermaidImage: Equatable {
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.diagram == rhs.diagram && lhs.graphic == rhs.graphic && lhs.scheme == rhs.scheme
-            && lhs.displayScale == rhs.displayScale
+            && lhs.displayScale == rhs.displayScale && lhs.inset == rhs.inset
     }
+}
+
+struct MermaidZoomRequest: Equatable {
+    enum Action { case `in`, out, fit }
+    let action: Action
+    private let id = UUID()
 }
 
 /// A diagram's image in a scroll view that pans and pinches, from the
@@ -274,15 +304,31 @@ struct MermaidImage: Equatable {
 /// the part it's over; the outlines ride the zoom.
 struct MermaidZoomingView: UIViewRepresentable {
     let image: MermaidImage
+    var inline = false
+    var zoom: MermaidZoomRequest?
     var marks = MermaidMarks()
     var pick: (Part?) -> Void = { _ in }
     var hover: (Part?) -> Void = { _ in }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: MermaidScrollView, context: Context) -> CGSize? {
+        guard inline, let width = proposal.width, let height = proposal.height else { return nil }
+        return CGSize(width: width, height: height)
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> MermaidScrollView {
         let scroll = MermaidScrollView()
+        scroll.inline = inline
         scroll.delegate = context.coordinator
+        if inline {
+            // The outer transcript owns one-finger swipes, including over
+            // a zoomed diagram. The card owns two-finger gestures only.
+            scroll.panGestureRecognizer.minimumNumberOfTouches = 2
+            scroll.panGestureRecognizer.maximumNumberOfTouches = 2
+            scroll.bounces = false
+            scroll.onRefit = { [weak coordinator = context.coordinator] in coordinator?.redraw() }
+        }
         scroll.maximumZoomScale = 3
         scroll.showsHorizontalScrollIndicator = false
         scroll.showsVerticalScrollIndicator = false
@@ -307,9 +353,18 @@ struct MermaidZoomingView: UIViewRepresentable {
         coordinator.tap?.isEnabled = marks.annotating
         coordinator.pointer?.isEnabled = marks.annotating
         if coordinator.image != image {
+            let geometryChanged = coordinator.image?.size != image.size
             coordinator.image = image
-            scroll.show(size: image.size)
+            coordinator.invalidateDrawing()
+            if geometryChanged { scroll.show(size: image.size) }
             coordinator.redraw()
+        }
+        if coordinator.request != zoom {
+            coordinator.request = zoom
+            if let zoom {
+                scroll.apply(zoom.action)
+                coordinator.redraw()
+            }
         }
         scroll.overlay.show(marks, in: image)
     }
@@ -323,6 +378,9 @@ struct MermaidZoomingView: UIViewRepresentable {
         var hover: (Part?) -> Void = { _ in }
         /// The scale the shown image was drawn at.
         private(set) var drawnScale: CGFloat = 0
+        var request: MermaidZoomRequest?
+
+        func invalidateDrawing() { drawnScale = 0 }
 
         /// The part under a point in the image's own points.
         func part(at point: CGPoint) -> Part? { image?.part(at: point) }
@@ -357,7 +415,8 @@ struct MermaidZoomingView: UIViewRepresentable {
         /// than the one shown, or it's the first.
         func redraw() {
             guard let image, let scroll else { return }
-            let scale = image.scale(zoom: max(scroll.zoomScale, 1))
+            if scroll.inline && !scroll.hasViewport { return }
+            let scale = image.scale(zoom: scroll.zoomScale, inline: scroll.inline)
             guard scale != drawnScale, let drawn = image.render(scale: scale) else { return }
             drawnScale = scale
             scroll.imageView.image = drawn
@@ -371,7 +430,10 @@ final class MermaidScrollView: UIScrollView {
     let imageView = UIImageView()
     /// Annotate mode's outlines and marks, over the image in its points.
     let overlay = MermaidAnnotationOverlay()
-    private var fitted = false
+    var inline = false
+    private var fittedBounds: CGSize?
+    var hasViewport: Bool { fittedBounds != nil }
+    var onRefit: (() -> Void)?
 
     func show(size: CGSize) {
         if imageView.superview == nil {
@@ -383,7 +445,7 @@ final class MermaidScrollView: UIScrollView {
         imageView.frame = CGRect(origin: .zero, size: size)
         overlay.frame = CGRect(origin: .zero, size: size)
         contentSize = size
-        fitted = false
+        fittedBounds = nil
         setNeedsLayout()
     }
 
@@ -391,14 +453,34 @@ final class MermaidScrollView: UIScrollView {
         super.layoutSubviews()
         let natural = imageView.bounds.size
         guard bounds.width > 0, bounds.height > 0, natural.width > 0 else { return }
-        if !fitted {
-            fitted = true
-            // Opens at the width that fits, and zooms out until it all shows.
+        let firstLayout = fittedBounds == nil
+        let refits = firstLayout || (inline && fittedBounds != bounds.size)
+        if refits {
+            let wasFit = abs(zoomScale - minimumZoomScale) < 0.001
+            fittedBounds = bounds.size
             let width = min(1, bounds.width / natural.width)
             minimumZoomScale = min(width, bounds.height / natural.height)
-            zoomScale = width
+            if firstLayout || wasFit { zoomScale = inline ? minimumZoomScale : width }
         }
         center()
+        if refits { onRefit?() }
+    }
+
+    func apply(_ action: MermaidZoomRequest.Action) {
+        layoutIfNeeded()
+        if action == .fit {
+            zoomScale = minimumZoomScale
+            center()
+            contentOffset = CGPoint(x: -contentInset.left, y: -contentInset.top)
+            return
+        }
+        let factor: CGFloat = 1.5
+        let target = max(minimumZoomScale, min(maximumZoomScale, zoomScale * (action == .in ? factor : 1 / factor)))
+        guard abs(zoomScale - target) > 0.001 else { return }
+        let anchor = imageView.convert(CGPoint(x: bounds.midX, y: bounds.midY), from: self)
+        let size = CGSize(width: bounds.width / target, height: bounds.height / target)
+        zoom(to: CGRect(x: anchor.x - size.width / 2, y: anchor.y - size.height / 2,
+                        width: size.width, height: size.height), animated: false)
     }
 
     func center() {

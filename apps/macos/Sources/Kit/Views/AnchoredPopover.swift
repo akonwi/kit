@@ -71,6 +71,16 @@ import SwiftUI
         panel.makeKeyAndOrderFront(nil)
     }
 
+    /// Move an open editor with its anchor without replacing its view or focus.
+    func reanchor(to anchor: NSRect, edge: Edge) {
+        guard let panel else { return }
+        self.anchor = anchor
+        self.edge = edge
+        let frame = Self.frame(anchor: anchor, size: panel.frame.size, screen: panel.parent?.screen?.visibleFrame,
+                               edge: edge, alignment: alignment)
+        if panel.frame.origin != frame.origin { panel.setFrameOrigin(frame.origin) }
+    }
+
     func dismiss() {
         guard let panel else { return }
         observers.forEach(NotificationCenter.default.removeObserver)

@@ -1,5 +1,6 @@
 import AppKit
 import AVKit
+import Carbon.HIToolbox
 import ImageIO
 import KitClient
 import KitConversationUI
@@ -522,6 +523,7 @@ final class ImageZoom {
 
     func fit() { fitted = true; request += 1 }
     func actualSize() { set(1) }
+    func step(by factor: CGFloat) { set(scale * factor) }
     func zoomIn() { set(Self.steps.first { $0 > scale + 0.001 } ?? Self.range.upperBound) }
     func zoomOut() { set(Self.steps.last { $0 < scale - 0.001 } ?? Self.range.lowerBound) }
 
@@ -610,11 +612,13 @@ struct ImageCanvas: NSViewRepresentable {
     var overlayTakesPointer: @MainActor () -> Bool = { false }
     /// Use a mouse's vertical wheel to zoom instead of pan.
     var wheelZooms = false
+    /// Let the transcript scroll through this canvas. Space-drag pans it.
+    var inline = false
 
     func makeCoordinator() -> Coordinator { Coordinator(zoom: zoom) }
 
     func makeNSView(context: Context) -> ImageScrollView {
-        let scroll = ImageScrollView(size: size)
+        let scroll = ImageScrollView(size: size, inline: inline)
         scroll.onResize = { [weak coordinator = context.coordinator] in coordinator?.refit() }
         context.coordinator.scroll = scroll
         NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.magnified),
@@ -650,7 +654,16 @@ struct ImageCanvas: NSViewRepresentable {
         if coordinator.request != zoom.request {
             coordinator.request = zoom.request
             if zoom.fitted { coordinator.refit() }
-            else { scroll.setMagnification(zoom.scale, centeredAt: CGPoint(x: scroll.documentVisibleRect.midX, y: scroll.documentVisibleRect.midY)) }
+            else {
+                scroll.setMagnification(zoom.scale, centeredAt: CGPoint(x: scroll.documentVisibleRect.midX, y: scroll.documentVisibleRect.midY))
+                if inline, zoom.scale != scroll.magnification {
+                    let applied = scroll.magnification
+                    let request = zoom.request
+                    Task { @MainActor in
+                        if zoom.request == request { zoom.pinched(to: applied) }
+                    }
+                }
+            }
         }
         document.needsDisplay = true
     }
@@ -665,13 +678,19 @@ struct ImageCanvas: NSViewRepresentable {
         /// Fits the image inside the pane's margin, never enlarging it past 100%.
         func refit() {
             guard zoom.fitted, let scroll, let document = scroll.documentView else { return }
-            let margin: CGFloat = 20
+            let margin: CGFloat = (scroll as? ImageScrollView)?.inline == true ? 14 : 20
             let available = CGSize(width: scroll.contentSize.width - margin * 2, height: scroll.contentSize.height - margin * 2)
             let size = document.frame.size
             guard available.width > 0, available.height > 0, size.width > 0, size.height > 0 else { return }
             let scale = min(1, available.width / size.width, available.height / size.height)
             scroll.magnification = max(scale, ImageZoom.range.lowerBound)
-            if zoom.scale != scroll.magnification { zoom.scale = scroll.magnification }
+            let applied = scroll.magnification
+            if zoom.scale != applied {
+                let request = zoom.request
+                Task { @MainActor in
+                    if zoom.fitted, zoom.request == request { zoom.scale = applied }
+                }
+            }
         }
 
         @objc func magnified() {
@@ -697,7 +716,10 @@ final class ImageScrollView: NSScrollView {
     var onResize: (() -> Void)?
     var onWheelZoom: (() -> Void)?
 
-    init(size: CGSize) {
+    let inline: Bool
+
+    init(size: CGSize, inline: Bool = false) {
+        self.inline = inline
         super.init(frame: .zero)
         contentView = CenteringClipView()
         drawsBackground = false
@@ -707,7 +729,7 @@ final class ImageScrollView: NSScrollView {
         scrollerStyle = .overlay
         allowsMagnification = true
         minMagnification = ImageZoom.range.lowerBound
-        maxMagnification = ImageZoom.range.upperBound
+        maxMagnification = inline ? 3 : ImageZoom.range.upperBound
         documentView = ImageDocumentView(frame: CGRect(origin: .zero, size: size))
     }
 
@@ -719,11 +741,29 @@ final class ImageScrollView: NSScrollView {
     }
 
     override func scrollWheel(with event: NSEvent) {
+        if inline {
+            nextResponder?.scrollWheel(with: event)
+            return
+        }
         if zoomForWheel(vertical: event.scrollingDeltaY, horizontal: event.scrollingDeltaX,
                         precise: event.hasPreciseScrollingDeltas, phase: event.phase.union(event.momentumPhase),
                         shifted: event.modifierFlags.contains(.shift), inverted: event.isDirectionInvertedFromDevice,
                         at: event.locationInWindow) { return }
         super.scrollWheel(with: event)
+    }
+
+    static var spaceIsDown: Bool { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(kVK_Space)) }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let target = super.hitTest(point)
+        // Keep annotation clicks unchanged. Only a primary press with Space
+        // held bypasses the annotation layer, for the duration of that drag.
+        if inline, target != nil, NSApp.currentEvent?.type == .leftMouseDown,
+           Self.spaceIsDown,
+           let documentView, contentView.bounds.contains(contentView.convert(point, from: superview)) {
+            return documentView
+        }
+        return target
     }
 
     /// Returns whether this scroll belongs to wheel zoom. Trackpad and
@@ -771,15 +811,17 @@ private final class ImageDocumentView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext, let image else { return }
         let magnification = enclosingScrollView?.magnification ?? 1
-        let square = 8 / magnification
         context.setFillColor(checker.0.cgColor)
         context.fill(bounds)
-        context.setFillColor(checker.1.cgColor)
-        let firstColumn = Int(dirtyRect.minX / square), lastColumn = Int(dirtyRect.maxX / square)
-        let firstRow = Int(dirtyRect.minY / square), lastRow = Int(dirtyRect.maxY / square)
-        for row in firstRow...lastRow {
-            for column in firstColumn...lastColumn where (row + column) % 2 == 1 {
-                context.fill(CGRect(x: CGFloat(column) * square, y: CGFloat(row) * square, width: square, height: square))
+        if checker.0 != checker.1 {
+            let square = 8 / magnification
+            context.setFillColor(checker.1.cgColor)
+            let firstColumn = Int(dirtyRect.minX / square), lastColumn = Int(dirtyRect.maxX / square)
+            let firstRow = Int(dirtyRect.minY / square), lastRow = Int(dirtyRect.maxY / square)
+            for row in firstRow...lastRow {
+                for column in firstColumn...lastColumn where (row + column) % 2 == 1 {
+                    context.fill(CGRect(x: CGFloat(column) * square, y: CGFloat(row) * square, width: square, height: square))
+                }
             }
         }
         // Enlarged pixels stay sharp; reduced images are smoothed.
@@ -792,12 +834,15 @@ private final class ImageDocumentView: NSView {
     }
 
     override func resetCursorRects() {
-        if let scroll = enclosingScrollView, scroll.documentVisibleRect.width < bounds.width || scroll.documentVisibleRect.height < bounds.height {
+        if let scroll = enclosingScrollView, (scroll as? ImageScrollView)?.inline != true,
+           scroll.documentVisibleRect.width < bounds.width || scroll.documentVisibleRect.height < bounds.height {
             addCursorRect(visibleRect, cursor: .openHand)
         }
     }
 
     override func mouseDown(with event: NSEvent) {
+        if (enclosingScrollView as? ImageScrollView)?.inline == true,
+           !ImageScrollView.spaceIsDown { return }
         guard let clip = enclosingScrollView?.contentView else { return }
         dragStart = (event.locationInWindow, clip.bounds.origin)
         NSCursor.closedHand.push()
