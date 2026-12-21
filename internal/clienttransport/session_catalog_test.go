@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -14,7 +15,11 @@ import (
 )
 
 func TestSessionCatalogStreamUsesAuthenticatedServerRoute(t *testing.T) {
-	const instanceID = "instance_test"
+	const (
+		instanceID = "instance_test"
+		sessionID  = "session_0123456789abcdef0123456789abcdef"
+		session    = `{"id":"` + sessionID + `","cwd":"/project","model":"provider/model","thinkingLevel":"","configurationRevision":1,"createdAt":"2026-06-01T00:00:00Z","updatedAt":"2026-06-01T00:00:00Z"}`
+	)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.RequestURI() != "/v1/session-catalog/events" {
 			http.NotFound(w, r)
@@ -27,7 +32,11 @@ func TestSessionCatalogStreamUsesAuthenticatedServerRoute(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = io.WriteString(w, ": heartbeat\n\nevent: session.catalog.changed\ndata: {\"changed\":true,\"future\":1}\n\n")
+		_, _ = io.WriteString(w, "event: session.catalog.changed\ndata: {\"kind\":\"session.catalog.changed\",\"future\":1}\n\n"+
+			": heartbeat\n\n"+
+			"event: session.created\ndata: {\"kind\":\"session.created\",\"session\":"+session+"}\n\n"+
+			"event: session.updated\ndata: {\"kind\":\"session.updated\",\"session\":"+session+"}\n\n"+
+			"event: session.deleted\ndata: {\"kind\":\"session.deleted\",\"sessionId\":\""+sessionID+"\"}\n\n")
 	}))
 	defer server.Close()
 	client := fixedEndpoint(server.URL, "secret", instanceID)
@@ -36,15 +45,26 @@ func TestSessionCatalogStreamUsesAuthenticatedServerRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer body.Close()
-	var received []protocol.SessionCatalogChanged
-	if err := ReadSessionCatalogEvents(body, func(event protocol.SessionCatalogChanged) error {
-		received = append(received, event)
+	var kinds []string
+	if err := ReadSessionCatalogEvents(body, func(event protocol.SessionCatalogEvent) error {
+		kinds = append(kinds, event.Kind)
+		switch event.Kind {
+		case protocol.SessionCatalogEventCreated, protocol.SessionCatalogEventUpdated:
+			if event.Session == nil || event.Session.ID != sessionID || event.Session.CWD != "/project" {
+				t.Errorf("%s session = %+v, want metadata for %s", event.Kind, event.Session, sessionID)
+			}
+		case protocol.SessionCatalogEventDeleted:
+			if event.SessionID != sessionID {
+				t.Errorf("deleted session id = %q, want %q", event.SessionID, sessionID)
+			}
+		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if len(received) != 1 || !received[0].Changed {
-		t.Fatalf("received %v, want one invalidation", received)
+	want := []string{protocol.SessionCatalogEventChanged, protocol.SessionCatalogEventCreated, protocol.SessionCatalogEventUpdated, protocol.SessionCatalogEventDeleted}
+	if !slices.Equal(kinds, want) {
+		t.Fatalf("received event kinds %v, want %v", kinds, want)
 	}
 }
 

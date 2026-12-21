@@ -94,10 +94,8 @@ func encodeStreamRecord[Params, Payload any](op StreamOperation[Params, Payload]
 	if record.ID != "" && (!op.Resumable || strings.ContainsAny(record.ID, "\r\n\x00")) {
 		return nil, fmt.Errorf("invalid record id")
 	}
-	if op.Validate != nil {
-		if err := op.Validate(record.Payload); err != nil {
-			return nil, err
-		}
+	if err := op.validatePayload(record.Name, record.Payload); err != nil {
+		return nil, err
 	}
 	// SSE is not HTML. Avoid HTML escaping multiplying valid payload bounds.
 	var payload bytes.Buffer
@@ -119,6 +117,10 @@ func encodeStreamRecord[Params, Payload any](op StreamOperation[Params, Payload]
 	frame.Write(data)
 	frame.WriteByte('\n')
 	if frame.Len() > op.MaxRecordBytes {
+		if fallback := op.Oversize; fallback != nil {
+			op.Oversize = nil
+			return encodeStreamRecord(op, *fallback)
+		}
 		return nil, fmt.Errorf("record exceeds %d bytes", op.MaxRecordBytes)
 	}
 	frame.WriteByte('\n')

@@ -250,11 +250,11 @@ func (m *Manager) changeRuntimeCWD(ctx context.Context, sessionID string, loaded
 			if !found {
 				return ChangeCWDResult{PreviousCWD: previous}, err
 			}
-			m.signalCatalogChanged()
+			m.publishCatalog(CatalogChange{Kind: CatalogSessionUpdated, ID: sessionID})
 			return result, nil
 		}
 		// A new receipt advances UpdatedAt even when the cwd stays the same.
-		m.signalCatalogChanged()
+		m.publishCatalog(CatalogChange{Kind: CatalogSessionUpdated, ID: sessionID})
 		mutation = applied
 	}
 	loaded.workspace.publish(record.CWD)

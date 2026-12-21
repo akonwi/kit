@@ -8069,21 +8069,153 @@ extension Components {
                 case workspace
             }
         }
-        /// - Remark: Generated from `#/components/schemas/SessionCatalogChanged`.
-        public struct SessionCatalogChanged: Codable, Hashable, Sendable {
-            /// Always true. Refresh the session catalog. A notification is sent on subscribe and after invalidations; notifications may be coalesced and are not replayed.
-            ///
-            /// - Remark: Generated from `#/components/schemas/SessionCatalogChanged/changed`.
-            public var changed: Swift.Bool
-            /// Creates a new `SessionCatalogChanged`.
+        /// - Remark: Generated from `#/components/schemas/SessionCatalogChangedEvent`.
+        public struct SessionCatalogChangedEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogChangedEvent/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case session_catalog_changed = "session.catalog.changed"
+            }
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogChangedEvent/kind`.
+            public var kind: Components.Schemas.SessionCatalogChangedEvent.KindPayload
+            /// Creates a new `SessionCatalogChangedEvent`.
             ///
             /// - Parameters:
-            ///   - changed: Always true. Refresh the session catalog. A notification is sent on subscribe and after invalidations; notifications may be coalesced and are not replayed.
-            public init(changed: Swift.Bool) {
-                self.changed = changed
+            ///   - kind:
+            public init(kind: Components.Schemas.SessionCatalogChangedEvent.KindPayload) {
+                self.kind = kind
             }
             public enum CodingKeys: String, CodingKey {
-                case changed
+                case kind
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SessionCatalogCreatedEvent`.
+        public struct SessionCatalogCreatedEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogCreatedEvent/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case session_created = "session.created"
+            }
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogCreatedEvent/kind`.
+            public var kind: Components.Schemas.SessionCatalogCreatedEvent.KindPayload
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogCreatedEvent/session`.
+            public var session: Components.Schemas.SessionInfo
+            /// Creates a new `SessionCatalogCreatedEvent`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - session:
+            public init(
+                kind: Components.Schemas.SessionCatalogCreatedEvent.KindPayload,
+                session: Components.Schemas.SessionInfo
+            ) {
+                self.kind = kind
+                self.session = session
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case session
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SessionCatalogDeletedEvent`.
+        public struct SessionCatalogDeletedEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogDeletedEvent/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case session_deleted = "session.deleted"
+            }
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogDeletedEvent/kind`.
+            public var kind: Components.Schemas.SessionCatalogDeletedEvent.KindPayload
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogDeletedEvent/sessionId`.
+            public var sessionId: Swift.String
+            /// Creates a new `SessionCatalogDeletedEvent`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - sessionId:
+            public init(
+                kind: Components.Schemas.SessionCatalogDeletedEvent.KindPayload,
+                sessionId: Swift.String
+            ) {
+                self.kind = kind
+                self.sessionId = sessionId
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case sessionId
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SessionCatalogEvent`.
+        @frozen public enum SessionCatalogEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogEvent/SessionCatalogChangedEvent`.
+            case session_catalog_changed(Components.Schemas.SessionCatalogChangedEvent)
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogEvent/SessionCatalogCreatedEvent`.
+            case session_created(Components.Schemas.SessionCatalogCreatedEvent)
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogEvent/SessionCatalogDeletedEvent`.
+            case session_deleted(Components.Schemas.SessionCatalogDeletedEvent)
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogEvent/SessionCatalogUpdatedEvent`.
+            case session_updated(Components.Schemas.SessionCatalogUpdatedEvent)
+            public enum CodingKeys: String, CodingKey {
+                case kind
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                let discriminator = try container.decode(
+                    Swift.String.self,
+                    forKey: .kind
+                )
+                switch discriminator {
+                case "session.catalog.changed":
+                    self = .session_catalog_changed(try .init(from: decoder))
+                case "session.created":
+                    self = .session_created(try .init(from: decoder))
+                case "session.deleted":
+                    self = .session_deleted(try .init(from: decoder))
+                case "session.updated":
+                    self = .session_updated(try .init(from: decoder))
+                default:
+                    throw Swift.DecodingError.unknownOneOfDiscriminator(
+                        discriminatorKey: CodingKeys.kind,
+                        discriminatorValue: discriminator,
+                        codingPath: decoder.codingPath
+                    )
+                }
+            }
+            public func encode(to encoder: any Swift.Encoder) throws {
+                switch self {
+                case let .session_catalog_changed(value):
+                    try value.encode(to: encoder)
+                case let .session_created(value):
+                    try value.encode(to: encoder)
+                case let .session_deleted(value):
+                    try value.encode(to: encoder)
+                case let .session_updated(value):
+                    try value.encode(to: encoder)
+                }
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SessionCatalogUpdatedEvent`.
+        public struct SessionCatalogUpdatedEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogUpdatedEvent/kind`.
+            @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case session_updated = "session.updated"
+            }
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogUpdatedEvent/kind`.
+            public var kind: Components.Schemas.SessionCatalogUpdatedEvent.KindPayload
+            /// - Remark: Generated from `#/components/schemas/SessionCatalogUpdatedEvent/session`.
+            public var session: Components.Schemas.SessionInfo
+            /// Creates a new `SessionCatalogUpdatedEvent`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - session:
+            public init(
+                kind: Components.Schemas.SessionCatalogUpdatedEvent.KindPayload,
+                session: Components.Schemas.SessionInfo
+            ) {
+                self.kind = kind
+                self.session = session
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case session
             }
         }
         /// - Remark: Generated from `#/components/schemas/SessionConfiguration`.

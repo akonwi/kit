@@ -1082,8 +1082,8 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         throw ClientError.disconnected
     }
 
-    /// Watches the session catalog for invalidations over one connection.
-    public func watchSessionCatalog(receive: @escaping @Sendable () async -> Void) async throws {
+    /// Watches the session catalog for changes over one connection.
+    public func watchSessionCatalog(receive: @escaping @Sendable (SessionCatalogEvent) async -> Void) async throws {
         try Task.checkCancellation()
         guard let protocolVersion = Operations.StreamSessionCatalogEvents.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else {
             throw ClientError.incompatible
@@ -1105,16 +1105,15 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         case .undocumented: throw ClientError.invalidPayload
         default: throw Self.statusFailure(output)
         }
+        var initialized = false
         for try await event in body.asDecodedServerSentEvents() {
             try Task.checkCancellation()
-            if event.event == nil, event.data == nil, event.id == nil, event.retry == nil { continue }
-            guard event.event == "session.catalog.changed", event.id == nil, event.retry == nil,
-                  let data = event.data, !data.contains("\n") else { throw ClientError.invalidPayload }
-            let bytes = Data(data.utf8)
-            guard StrictJSON.uniqueMembers(bytes),
-                  let payload = try? JSONDecoder().decode(Components.Schemas.SessionCatalogChanged.self, from: bytes),
-                  payload.changed else { throw ClientError.invalidPayload }
-            await receive()
+            guard let change = try SessionCatalogEvent.decode(event) else { continue }
+            if !initialized {
+                guard case .changed = change else { throw ClientError.invalidPayload }
+                initialized = true
+            }
+            await receive(change)
         }
         try Task.checkCancellation()
         throw ClientError.disconnected

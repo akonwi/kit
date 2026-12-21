@@ -18,14 +18,14 @@ func TestSessionCatalogStream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	notices := make(chan struct{})
+	notices := make(chan protocol.SessionCatalogEvent)
 	done := make(chan struct{})
 	var readErr error
 	go func() {
 		defer close(done)
-		readErr = httpapi.ReadStream(body, httpapi.StreamSessionCatalogEvents, func(_ httpapi.StreamRecord[protocol.SessionCatalogChanged]) error {
+		readErr = httpapi.ReadStream(body, httpapi.StreamSessionCatalogEvents, func(record httpapi.StreamRecord[protocol.SessionCatalogEvent]) error {
 			select {
-			case notices <- struct{}{}:
+			case notices <- record.Payload:
 				return nil
 			case <-ctx.Done():
 				return ctx.Err()
@@ -33,25 +33,41 @@ func TestSessionCatalogStream(t *testing.T) {
 		})
 	}()
 	defer func() { cancel(); body.Close(); <-done }()
-	wait := func(action string) {
+	wait := func(action string) protocol.SessionCatalogEvent {
 		t.Helper()
 		select {
-		case <-notices:
+		case notice := <-notices:
+			if notice.Kind != action {
+				t.Fatalf("received %s, want %s", notice.Kind, action)
+			}
+			return notice
 		case <-done:
 			t.Fatalf("%s: stream ended: %v", action, readErr)
 		case <-ctx.Done():
-			t.Fatalf("%s: no invalidation", action)
+			t.Fatalf("%s: no event", action)
 		}
+		return protocol.SessionCatalogEvent{}
 	}
-	wait("subscribe")
+	wait("session.catalog.changed")
 	id := createDeletionSession(t, writer, false)
-	wait("create")
+	if got := wait("session.created").Session; got == nil || got.ID != id || got.CWD == "" {
+		t.Fatal("create did not include a usable session summary")
+	}
 	if _, err := writer.RenameSession(ctx, id, "catalog test"); err != nil {
 		t.Fatal(err)
 	}
-	wait("rename")
+	if got := wait("session.updated").Session; got == nil || got.ID != id || got.Name != "catalog test" {
+		t.Fatal("rename did not include updated summary")
+	}
 	if err := writer.DeleteSession(ctx, id, false); err != nil {
 		t.Fatal(err)
 	}
-	wait("delete")
+	if got := wait("session.deleted"); got.SessionID != id || got.Session != nil {
+		t.Fatal("delete did not identify the removed session")
+	}
+	// An ordinary deletion should not force another list read.
+	next := createDeletionSession(t, writer, false)
+	if got := wait("session.created").Session; got == nil || got.ID != next {
+		t.Fatal("missing creation after deletion")
+	}
 }

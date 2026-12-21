@@ -157,7 +157,7 @@ type sessionService interface {
 	SubscribeVCS(context.Context, string) (vcsSource, error)
 	WatchPullRequest(context.Context, string) (pullRequestSource, error)
 	WatchViewReveals(context.Context, string, string) (viewRevealSource, error)
-	CatalogChanges() <-chan struct{}
+	SubscribeCatalog() httpapi.StreamSource[protocol.SessionCatalogEvent]
 	SubscribeDeletions(context.Context) (sessionDeletionSource, error)
 	DeletedSessions(context.Context, protocol.SessionDeletionLookupInput) (protocol.SessionDeletionLookupResult, error)
 	RevealView(context.Context, string, string, protocol.ViewRevealInput) (bool, error)

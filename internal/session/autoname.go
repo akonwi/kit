@@ -300,7 +300,7 @@ func (m *Manager) renameIfUnnamed(ctx context.Context, sessionID, name string) (
 	if err != nil {
 		return SessionRecord{}, err
 	}
-	m.signalCatalogChanged()
+	m.publishCatalogRename(ctx, sessionID)
 	m.publishSessionRenamed(loaded, renamed)
 	return renamed, nil
 }

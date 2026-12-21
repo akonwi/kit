@@ -9,10 +9,15 @@ import (
 	"testing"
 	"time"
 
+	protocol "github.com/akonwi/kit/api/contract"
 	"github.com/akonwi/kit/internal/httpapi"
 )
 
-const catalogChangedRecord = "event: session.catalog.changed\ndata: {\"changed\":true}\n\n"
+const (
+	catalogChangedRecord = "event: session.catalog.changed\ndata: {\"kind\":\"session.catalog.changed\"}\n\n"
+	catalogDeletedID     = "session_0123456789abcdef0123456789abcdef"
+	catalogDeletedRecord = "event: session.deleted\ndata: {\"kind\":\"session.deleted\",\"sessionId\":\"" + catalogDeletedID + "\"}\n\n"
+)
 
 type catalogStreamFunc func(context.Context) (io.ReadCloser, error)
 
@@ -20,7 +25,7 @@ func (f catalogStreamFunc) StreamSessionCatalogEvents(ctx context.Context) (io.R
 	return f(ctx)
 }
 
-func TestSessionCatalogWatchReportsInitialLiveAndReconnectInvalidations(t *testing.T) {
+func TestSessionCatalogWatchReportsInitialLiveAndReconnectEvents(t *testing.T) {
 	client := newClient(nil, nil)
 	t.Cleanup(func() { _ = client.Close() })
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -33,18 +38,23 @@ func TestSessionCatalogWatchReportsInitialLiveAndReconnectInvalidations(t *testi
 		case 1:
 			return nil, io.ErrUnexpectedEOF
 		case 2:
-			return io.NopCloser(strings.NewReader(catalogChangedRecord + ": heartbeat\n\n" + catalogChangedRecord)), nil
+			return io.NopCloser(strings.NewReader(catalogChangedRecord + ": heartbeat\n\n" + catalogDeletedRecord)), nil
 		case 3:
 			// Only the first event on this connection should be delivered:
 			// the callback cancels before the next buffered record.
-			return io.NopCloser(strings.NewReader(catalogChangedRecord + catalogChangedRecord)), nil
+			return io.NopCloser(strings.NewReader(catalogChangedRecord + catalogDeletedRecord)), nil
 		default:
 			return nil, ErrServerChanged
 		}
 	})
-	var reported []int
-	err := client.WatchSessionCatalogChanges(ctx, func() {
-		reported = append(reported, opens)
+	type delivery struct {
+		connection int
+		kind       string
+		sessionID  string
+	}
+	var reported []delivery
+	err := client.WatchSessionCatalogChanges(ctx, func(event protocol.SessionCatalogEvent) {
+		reported = append(reported, delivery{opens, event.Kind, event.SessionID})
 		if opens == 3 {
 			cancel()
 		}
@@ -52,8 +62,13 @@ func TestSessionCatalogWatchReportsInitialLiveAndReconnectInvalidations(t *testi
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("watch ended with %v, want context.Canceled", err)
 	}
-	if want := []int{2, 2, 3}; !slices.Equal(reported, want) {
-		t.Fatalf("invalidations on connections %v, want %v", reported, want)
+	want := []delivery{
+		{2, protocol.SessionCatalogEventChanged, ""},
+		{2, protocol.SessionCatalogEventDeleted, catalogDeletedID},
+		{3, protocol.SessionCatalogEventChanged, ""},
+	}
+	if !slices.Equal(reported, want) {
+		t.Fatalf("events on connections %v, want %v", reported, want)
 	}
 }
 
@@ -79,7 +94,14 @@ func TestSessionCatalogWatchTerminalErrors(t *testing.T) {
 			},
 		},
 		{
-			name: "malformed event", body: "event: session.catalog.changed\ndata: {\"changed\":false}\n\n",
+			name: "missing initial reload", body: catalogDeletedRecord,
+			check: func(err error) bool {
+				var protocolErr *ProtocolError
+				return errors.As(err, &protocolErr)
+			},
+		},
+		{
+			name: "mismatched event name", body: "event: session.updated\ndata: {\"kind\":\"session.catalog.changed\"}\n\n",
 			check: func(err error) bool {
 				var terminal *StreamWatchTerminalError
 				var protocolErr *ProtocolError
@@ -98,7 +120,7 @@ func TestSessionCatalogWatchTerminalErrors(t *testing.T) {
 				}
 				return io.NopCloser(strings.NewReader(tc.body)), nil
 			})
-			err := client.WatchSessionCatalogChanges(ctx, func() { t.Error("unexpected invalidation") })
+			err := client.WatchSessionCatalogChanges(ctx, func(protocol.SessionCatalogEvent) { t.Error("unexpected event") })
 			if !tc.check(err) {
 				t.Fatalf("unexpected watch error: %v", err)
 			}
@@ -117,7 +139,7 @@ func TestClientCloseDetachesSessionCatalogWatch(t *testing.T) {
 	reported := make(chan struct{}, 1)
 	done := make(chan error, 1)
 	go func() {
-		done <- client.WatchSessionCatalogChanges(ctx, func() { reported <- struct{}{} })
+		done <- client.WatchSessionCatalogChanges(ctx, func(protocol.SessionCatalogEvent) { reported <- struct{}{} })
 	}()
 	if _, err := io.WriteString(writer, catalogChangedRecord); err != nil {
 		t.Fatal(err)

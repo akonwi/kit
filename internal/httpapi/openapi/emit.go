@@ -895,10 +895,6 @@ func patchSchema(components map[string]any, schema map[string]any, typ reflect.T
 			}
 		}
 	}
-	if typ == reflect.TypeFor[protocol.SessionCatalogChanged]() {
-		// Use a singleton enum: the conformance validator does not support const.
-		properties["changed"].(map[string]any)["enum"] = []bool{true}
-	}
 	if typ.PkgPath() == "github.com/akonwi/kit/api/contract" && typ.Name() == "ModelCatalog" {
 		// Collection items are not patched, so the catalog publishes its
 		// capabilities' open model API grammar.

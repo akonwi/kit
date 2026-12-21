@@ -51,12 +51,13 @@ func TestAutomaticNamingUsesPrivateForkAndPreservesExplicitNames(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("automatic rename did not start")
 	}
-	changes := manager.CatalogChanges()
+	changes := manager.SubscribeCatalog()
 	close(allowRename)
-	select {
-	case <-changes:
-	case <-time.After(5 * time.Second):
-		t.Fatal("automatic rename did not invalidate the catalog")
+	wait, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	want := session.CatalogChange{Kind: session.CatalogSessionUpdated, ID: unnamed.ID}
+	if got, err := changes.Next(wait); err != nil || got != want {
+		t.Fatalf("automatic rename notification = %+v, %v; want %+v", got, err, want)
 	}
 	named, err := manager.Get(t.Context(), unnamed.ID)
 	if err != nil {

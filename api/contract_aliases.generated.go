@@ -190,7 +190,11 @@ type (
 	SessionActivityEntry              = contract.SessionActivityEntry
 	SessionActivityList               = contract.SessionActivityList
 	SessionCWDChangedEvent            = contract.SessionCWDChangedEvent
-	SessionCatalogChanged             = contract.SessionCatalogChanged
+	SessionCatalogChangedEvent        = contract.SessionCatalogChangedEvent
+	SessionCatalogCreatedEvent        = contract.SessionCatalogCreatedEvent
+	SessionCatalogDeletedEvent        = contract.SessionCatalogDeletedEvent
+	SessionCatalogEvent               = contract.SessionCatalogEvent
+	SessionCatalogUpdatedEvent        = contract.SessionCatalogUpdatedEvent
 	SessionConfiguration              = contract.SessionConfiguration
 	SessionConfigurationChangedEvent  = contract.SessionConfigurationChangedEvent
 	SessionDeleted                    = contract.SessionDeleted
@@ -518,6 +522,10 @@ const (
 	ScratchpadUnsupported                   = contract.ScratchpadUnsupported
 	SessionActivityAwaitingResponse         = contract.SessionActivityAwaitingResponse
 	SessionActivityRunning                  = contract.SessionActivityRunning
+	SessionCatalogEventChanged              = contract.SessionCatalogEventChanged
+	SessionCatalogEventCreated              = contract.SessionCatalogEventCreated
+	SessionCatalogEventDeleted              = contract.SessionCatalogEventDeleted
+	SessionCatalogEventUpdated              = contract.SessionCatalogEventUpdated
 	SessionEventAnnotationCreated           = contract.SessionEventAnnotationCreated
 	SessionEventAnnotationDeleted           = contract.SessionEventAnnotationDeleted
 	SessionEventAnnotationSubmitted         = contract.SessionEventAnnotationSubmitted

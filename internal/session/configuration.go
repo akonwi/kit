@@ -662,7 +662,7 @@ func (m *Manager) persistSessionConfigurationReconciled(ctx context.Context, pre
 	applied, err := m.persistSessionConfiguration(ctx, previous, update)
 	if err == nil {
 		if applied.Persistent {
-			m.signalCatalogChanged()
+			m.publishCatalog(CatalogChange{Kind: CatalogSessionUpdated, ID: applied.ID})
 		}
 		return applied, nil
 	}
@@ -679,7 +679,7 @@ func (m *Manager) persistSessionConfigurationReconciled(ctx context.Context, pre
 	if authoritative.ConfigurationRevision == expectedRevision && authoritative.ModelProvider == update.ModelProvider &&
 		authoritative.ModelID == update.ModelID && authoritative.ThinkingLevel == update.ThinkingLevel {
 		if authoritative.Persistent && (authoritative.ConfigurationRevision != previous.ConfigurationRevision || authoritative.UpdatedAt.After(previous.UpdatedAt)) {
-			m.signalCatalogChanged()
+			m.publishCatalog(CatalogChange{Kind: CatalogSessionUpdated, ID: authoritative.ID})
 		}
 		return authoritative, nil
 	}

@@ -54,7 +54,7 @@ func OpenStream[Params, Payload any](ctx context.Context, transport Transport, o
 // fields, and multi-line data, decodes each payload (rejecting duplicate
 // keys, missing required fields, and trailing data, and ignoring members it
 // doesn't declare, ADR 0095), applies
-// op.Validate, and then invokes receive. Violations return *StreamError;
+// op's payload validation, and then invokes receive. Violations return *StreamError;
 // receive errors are returned unchanged. A clean end of stream returns nil
 // and a truncated record is a violation.
 func ReadStream[Params, Payload any](body io.Reader, op StreamOperation[Params, Payload], receive func(StreamRecord[Payload]) error) error {
@@ -147,10 +147,8 @@ func decodeStreamRecord[Params, Payload any](op StreamOperation[Params, Payload]
 	if err := decodePayload(data, &record.Payload); err != nil {
 		return record, &StreamError{Err: fmt.Errorf("record %q: %w", name, err)}
 	}
-	if op.Validate != nil {
-		if err := op.Validate(record.Payload); err != nil {
-			return record, &StreamError{Err: fmt.Errorf("record %q: %w", name, err)}
-		}
+	if err := op.validatePayload(name, record.Payload); err != nil {
+		return record, &StreamError{Err: fmt.Errorf("record %q: %w", name, err)}
 	}
 	record.Name, record.ID = name, id
 	return record, nil

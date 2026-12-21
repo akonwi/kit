@@ -7388,18 +7388,96 @@
         ],
         "type": "object"
       },
-      "SessionCatalogChanged": {
+      "SessionCatalogChangedEvent": {
         "properties": {
-          "changed": {
-            "description": "Always true. Refresh the session catalog. A notification is sent on subscribe and after invalidations; notifications may be coalesced and are not replayed.",
+          "kind": {
             "enum": [
-              true
+              "session.catalog.changed"
             ],
-            "type": "boolean"
+            "type": "string"
           }
         },
         "required": [
-          "changed"
+          "kind"
+        ],
+        "type": "object"
+      },
+      "SessionCatalogCreatedEvent": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "session.created"
+            ],
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionInfo"
+          }
+        },
+        "required": [
+          "session",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "SessionCatalogDeletedEvent": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "session.deleted"
+            ],
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "SessionCatalogEvent": {
+        "discriminator": {
+          "mapping": {
+            "session.catalog.changed": "#/components/schemas/SessionCatalogChangedEvent",
+            "session.created": "#/components/schemas/SessionCatalogCreatedEvent",
+            "session.deleted": "#/components/schemas/SessionCatalogDeletedEvent",
+            "session.updated": "#/components/schemas/SessionCatalogUpdatedEvent"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SessionCatalogCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SessionCatalogUpdatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SessionCatalogDeletedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SessionCatalogChangedEvent"
+          }
+        ]
+      },
+      "SessionCatalogUpdatedEvent": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "session.updated"
+            ],
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionInfo"
+          }
+        },
+        "required": [
+          "session",
+          "kind"
         ],
         "type": "object"
       },
@@ -11825,7 +11903,7 @@
             "content": {
               "text/event-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionCatalogChanged"
+                  "$ref": "#/components/schemas/SessionCatalogEvent"
                 }
               }
             },
@@ -11868,8 +11946,11 @@
           "sessions"
         ],
         "x-kit-stream": {
-          "maxRecordBytes": 1024,
+          "maxRecordBytes": 262144,
           "records": [
+            "session.created",
+            "session.updated",
+            "session.deleted",
             "session.catalog.changed"
           ],
           "resumable": false
