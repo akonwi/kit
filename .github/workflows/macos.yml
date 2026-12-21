@@ -1,7 +1,6 @@
 name: macOS
 on:
   pull_request:
-    paths: ['apps/macos/**', 'apps/apple/**', 'api/kit-session.openapi.json', 'api/contract/**', 'internal/version/**', 'internal/serverbundle/**', 'internal/apphome/**', 'apps/cli/command_line.ard', 'apps/cli/command_line/**', 'assets/kit/**', 'testdata/mermaid/**', '.github/workflows/macos.yml', '.github/actions/setup-ghostty/**']
 # The checks are independent, so they run as parallel jobs. Each restores
 # libghostty itself; after a pin change, each builds it until one saves it.
 # Xcode 26's test host keeps SwiftUI's selectable text an NSTextField, as
@@ -10,7 +9,12 @@ on:
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
 jobs:
+  changes:
+    uses: ./.github/workflows/pr-changes.yml
+
   test:
+    needs: changes
+    if: needs.changes.outputs.macos == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -46,6 +50,8 @@ jobs:
           apps/macos/script/test_server_feed.sh
 
   protocol:
+    needs: changes
+    if: needs.changes.outputs.swift_protocol == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -53,6 +59,8 @@ jobs:
         run: apps/apple/KitShared/script/generate_openapi.sh --check
 
   release-staging:
+    needs: changes
+    if: needs.changes.outputs.macos_release == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -106,6 +114,8 @@ jobs:
   # A channel's Kit Dev includes kit built for that channel, which installs
   # only in the channel's home and never into ~/.kit (ADR 0076).
   channel-bundle:
+    needs: changes
+    if: needs.changes.outputs.macos_channel == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7

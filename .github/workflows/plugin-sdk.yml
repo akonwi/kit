@@ -2,11 +2,6 @@ name: Plugin helper
 
 on:
   pull_request:
-    paths:
-      - "sdk/plugin/**"
-      - ".kit/plugins/ui-api-demo/**"
-      - "docs/plugin-protocol/v2/**"
-      - ".github/workflows/plugin-sdk.yml"
 
 permissions:
   contents: read
@@ -16,7 +11,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    uses: ./.github/workflows/pr-changes.yml
+
   check:
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     name: Check
     runs-on: ubuntu-24.04
     timeout-minutes: 10

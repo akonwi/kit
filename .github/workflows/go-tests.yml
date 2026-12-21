@@ -11,7 +11,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    uses: ./.github/workflows/pr-changes.yml
+
   openapi-compatibility:
+    needs: changes
+    if: needs.changes.outputs.openapi == 'true'
     name: OpenAPI compatibility
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -39,6 +44,8 @@ jobs:
           OASDIFF_BIN="$(go env GOPATH)/bin/oasdiff" scripts/check-openapi-compatibility.sh "$release_tag"
 
   test:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -70,7 +77,7 @@ jobs:
       - name: Check Go formatting
         shell: bash
         run: |
-          unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
+          unformatted=$(git ls-files -z '*.go' ':!apps/cli/**' | xargs -0 gofmt -l)
           if [ -n "$unformatted" ]; then
             printf 'Go files need formatting:\n%s\n' "$unformatted"
             exit 1
@@ -89,6 +96,8 @@ jobs:
         run: go test -race -count=1 ./...
 
   ard-client:
+    needs: changes
+    if: needs.changes.outputs.ard == 'true'
     name: Ard client (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -124,6 +133,14 @@ jobs:
 
       - name: Test Ard
         run: ard test
+
+      - name: Check Go bridge formatting
+        run: |
+          unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
+          if [ -n "$unformatted" ]; then
+            printf 'Go files need formatting:\n%s\n' "$unformatted"
+            exit 1
+          fi
 
       - name: Vet Go bridges
         run: go vet ./...

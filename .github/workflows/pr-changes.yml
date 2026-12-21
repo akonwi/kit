@@ -1,0 +1,54 @@
+name: Select PR checks
+
+on:
+  workflow_call:
+    outputs:
+      go:
+        value: ${{ jobs.select.outputs.go }}
+      ard:
+        value: ${{ jobs.select.outputs.ard }}
+      openapi:
+        value: ${{ jobs.select.outputs.openapi }}
+      plugin:
+        value: ${{ jobs.select.outputs.plugin }}
+      macos:
+        value: ${{ jobs.select.outputs.macos }}
+      macos_release:
+        value: ${{ jobs.select.outputs.macos_release }}
+      macos_channel:
+        value: ${{ jobs.select.outputs.macos_channel }}
+      swift_protocol:
+        value: ${{ jobs.select.outputs.swift_protocol }}
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.paths.outputs.go }}
+      ard: ${{ steps.paths.outputs.ard }}
+      openapi: ${{ steps.paths.outputs.openapi }}
+      plugin: ${{ steps.paths.outputs.plugin }}
+      macos: ${{ steps.paths.outputs.macos }}
+      macos_release: ${{ steps.paths.outputs.macos_release }}
+      macos_channel: ${{ steps.paths.outputs.macos_channel }}
+      swift_protocol: ${{ steps.paths.outputs.swift_protocol }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Test routing rules
+        run: bash .github/scripts/test-pr-checks.sh
+      - name: Select affected checks
+        id: paths
+        shell: bash
+        # PR workflows test the merge commit. Its first parent is the base
+        # actually used for that merge. Count both sides of renames and avoid
+        # GitHub's 300-file limit on workflow-level path filters.
+        run: |
+          git diff --no-renames --name-only -z HEAD^1 HEAD |
+            bash .github/scripts/pr-checks.sh | tee -a "$GITHUB_OUTPUT"
