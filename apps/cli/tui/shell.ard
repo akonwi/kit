@@ -1854,7 +1854,7 @@ impl cui::Component for Shell {
     if not self.modal_closed() {
       self.selection_menu = Maybe::new<SelectionMenu>()
     }
-    if self.phase == Phase::ready and not self.viewing() and self.modal_closed() and (not self.docked() and self.dock_control.focused()) {
+    if self.phase == Phase::ready and (not self.viewing()) and self.modal_closed() and (not self.docked()) and self.dock_control.focused() {
       // The focused request is about to unmount. Return to the draft rather
       // than leave the shell without a focus owner.
       let _ = self.composer_control.focus_explicitly()
@@ -3889,6 +3889,12 @@ test fn a_pending_request_leaves_the_composer_visible_and_focused() Void!Str {
   terminal.key(typed_key("tab", shift: true))
   terminal.flush()
   try testing::assert(subject.dock_control.focused(), "Shift+Tab enters the dock")
+  // A repaint while the request is still pending must not restore composer
+  // focus. The live terminal can repaint between Tab press and release.
+  renderer.update(fn() {})
+  terminal.flush()
+  terminal.flush()
+  try testing::assert(subject.dock_control.focused(), "rerendering a pending request keeps dock focus")
   terminal.key(typed_key("f6"))
   terminal.flush()
   terminal.flush()
