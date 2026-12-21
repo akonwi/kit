@@ -4,95 +4,48 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Kit for Mac</title>
     <item>
-      <title>Kit 0.33.0-beta.1</title>
-      <sparkle:version>1713.1</sparkle:version>
-      <sparkle:shortVersionString>0.33.0-beta.1</sparkle:shortVersionString>
+      <title>Kit 0.33.0</title>
+      <sparkle:version>1734</sparkle:version>
+      <sparkle:shortVersionString>0.33.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <sparkle:channel>beta</sparkle:channel>
-      <pubDate>Sat, 19 Dec 2026 17:16:28 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.33.0-beta.1
+      <pubDate>Mon, 21 Dec 2026 05:28:24 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.33.0
 
-- **Reasoning folds into tool groups, as in the terminal.** The model's reasoning before a tool call is shown muted and in italics, in line with the tool titles, instead of as ordinary reply text. Every batch of tool calls now has a header, a single call included ("1 tool call", "3 tool calls · 1 failed"). A batch stays open while it runs, up to five calls; it folds at six and when the turn finishes, taking its reasoning with it. Opening it shows the reasoning and calls in their original order. Opening or closing a batch yourself still wins.
-- **Code mode for MCP servers.** With Kit Server 0.77.0-rc.1, a session with MCP servers can run one JavaScript program across their read-only tools and get back only its answer, instead of making many separate calls. A run shows as a **Codemode** row naming the servers it called; its details show the program, then the answer or the error. It is on by default; turn it off with **Code mode** in Settings › Models. A session picks up the change when it next loads, or when you reload it. With Kit Server 0.77.0-rc.1, a turn also stops when the same tool call, with the same arguments, fails five times without succeeding in between.
-- **The sidebar groups sessions by server.** When the app knows more than one server, **In Sidebar** lists sessions under a header per server: This Mac first, then saved servers in the order of the server list. Click a header to fold its server; a folded header shows the most urgent marker of its hidden sessions, and those sessions leave ⌘1–⌘9 and next/previous. **+** on a header opens the launcher on that server, and a server's connection trouble and **Retry** appear in its header. With one server, the sidebar looks as before.
-- **Wrap button on code cards and diff fences.** Code cards and `diff` or `patch` fences have a **Wrap** button before Copy, so a long line can scroll sideways instead. Cards start wrapped, except code drawn with box-drawing characters, which starts unwrapped. The choice lasts while the transcript or preview is open.
-- **Animated images play.** Animated GIF, APNG and WebP images play in transcript tiles while they're on screen, as many times as the file says, with a badge naming the format. Image and file tabs play them with **Pause**/**Play** (Space while the tab has focus), and Copy keeps the animation. With Reduce Motion on, tiles show the first frame and tabs open paused.
-- **More Mermaid diagrams are drawn as graphics.** Flowcharts with subgraphs draw each subgraph as a frame, and state diagrams draw composite states as frames, notes beside their states, choice states as diamonds, and fork and join states as bars. Edges run straighter and cross less often, in flowcharts too. Forms Kit doesn't draw yet still show their source with the reason.
+- **Pan and zoom Mermaid diagrams in place.** Pinch to zoom. Hold Space and drag to pan without opening a separate view. **Annotate** follows the diagram as you move it, so you can select a part and comment at any zoom level.
+- **More Mermaid diagrams are drawn as graphics.** Kit draws sequence, class and entity relationship diagrams, mindmaps, pie charts, Gantt charts, and timelines. Flowchart subgraphs and nested states have frames, and state diagrams support notes, choice states, forks, joins, and concurrent regions. Unsupported syntax still shows its source and why it wasn't drawn.
+- **The sidebar groups sessions by server.** With more than one server, **In Sidebar** shows a section for This Mac and for each saved server. Fold a section to hide its sessions, use **+** to start a session on that server, or retry a failed connection from its header.
+- **Reasoning stays with its tool calls.** Expand a tool-call batch to see its calls and the reasoning before each one. Open an individual row for the call's details.
+- **MCP code mode.** With Kit Server 0.77.0, the agent can run a JavaScript program across read-only MCP tools and receive only the answer. The **Codemode** row in the transcript shows the servers, program, and result. Turn it off in **Settings › Models**; sessions pick up the change when they next load. The server also stops a turn when an identical tool call fails five times without succeeding in between.
+- **The in-app browser tool is ready for the first prompt.** A prompt sent immediately after connecting no longer has to wait for the tool to appear. This fix is in Kit Server 0.77.0.
+- **Choose when long lines wrap.** Use **Wrap** on code cards and diff fences to switch between wrapping and horizontal scrolling.
+- **Animated images play.** GIF, APNG, and WebP animations play in transcript tiles and can be paused in image tabs. With Reduce Motion on, tiles show the first frame and image tabs open paused.
 
 ## Compatibility
 
-Requires Apple Silicon and macOS 15 or newer. This beta includes Kit Server **0.77.0-rc.1**, a release candidate, and uses session protocol **53**, the same as Kit for Mac 0.31.0 and 0.32.0 and Kit 0.74.0 to 0.76.0, which it works with. With a server older than 0.77.0-rc.1, code mode isn't available; **Code mode** in Settings shows on, and turning it off fails. While code mode is off on a server, Kit for Mac 0.32.0 and older and Kit 0.76.0 and older can't read that server's settings; turning code mode back on restores them. Kit Server 0.77.0-rc.1 adds no database migration. Kit for Mac does not update remote servers.
+Requires Apple Silicon and macOS 15 or newer. Includes **Kit Server 0.77.0** and uses session protocol **53**, also used by Kit for Mac 0.31.0 and 0.32.0 and Kit 0.74.0 through 0.76.0. Code mode needs Kit Server 0.77.0 or newer. If you turn code mode off, Kit for Mac 0.32.0 and earlier and Kit 0.76.0 and earlier can't read that server's settings until code mode is turned back on. Kit for Mac doesn't update remote servers.
 
-Copies of Kit for Mac with **Get beta updates** on may already have installed Kit Server 0.77.0-rc.1 from the server feed. Otherwise, when it starts, the beta installs Kit Server 0.77.0-rc.1 in your Kit home to start at the next server restart (**Restart to update server**, or Settings › Servers). Until then it keeps using the server already running. Restarting stops work running there.
+On launch, the app installs the included server in your Kit home if needed. A compatible server already running stays in use until you restart it. **Restart to update server** stops work running on that server.
 
-Source commit: `b7f69be24f04fdec390bab706bed9b338781dde0` · Build `1713.1`.
-
-## Install or upgrade
-
-Download `kit_macos-v0.33.0-beta.1_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. At publication, the in-app updater doesn't offer this beta yet; once the update feed does, Kit for Mac 0.32.0 offers it to copies with **Settings › Updates › Get beta updates** on. The Homebrew cask stays on the stable release.
-
-If **Set up Kit** appears, it asks before restarting the local server onto the included version or replacing Homebrew's `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
-
-## Known issues
-
-- Reasoning the model is still writing before its next tool call shows only in the one-line activity line until that call arrives, and a message that only reasons, without calling a tool, isn't shown.
-- If a state has a self-loop and notes on both sides, the right note's line crosses the loop.
-- A reload stops every plugin instance; until a plugin registers its tool-call interceptor again, later tool calls run without it. This applies to reloads from the palette and from `reload_session`.
-- Each reload of a session that has connected to MCP servers leaves the replaced MCP connections, including the processes of local MCP servers, running until Kit Server stops.
-
-## Validation scope
-
-This beta is published for hands-on use before the stable release, without its full validation. The full macOS test suite was not run on its source. The generated API check and the packaging and server feed script tests passed. The app was built with Xcode 27.3. The signed app's notarization, Gatekeeper assessment and included Kit Server 0.77.0-rc.1, including the session protocol it serves, were checked before release. The beta wasn't tested against live compatible and incompatible servers or recovery from an incompatible one, for keeping settings, drafts and windows across the upgrade, for the update from 0.32.0, or through the Set up Kit and Homebrew migration.]]></description>
-      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.33.0-beta.1/kit_macos-v0.33.0-beta.1_darwin_arm64.zip" length="52825600" type="application/octet-stream" sparkle:edSignature="uRQp5ntx4VQUUYI0CwafUvv9sECwy3DJMRnB5VsZ2hl9ID2cUBmVZF+v1/dkbKOKWMoXlLo6Tvukyb1haHceDA=="></enclosure>
-    </item>
-    <item>
-      <title>Kit 0.32.0</title>
-      <sparkle:version>1688</sparkle:version>
-      <sparkle:shortVersionString>0.32.0</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <pubDate>Fri, 18 Dec 2026 04:55:13 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.32.0
-
-- **Background tasks.** With Kit Server 0.76.0, the agent can run a `bash` command in the background and keep working or end its turn; the outcome arrives in the session when the command ends. A background call shows as a task row in the transcript with **Stop** while it runs. Its name opens the task's Log tab, which shows the command, how long it has run, **Stop**, and its output. A short log starts at the top of the tab; a longer one opens on its end and follows it until you scroll away. The tab's icon shows whether the task is running, failed, timed out or was stopped. Deleting a session with running tasks asks first, names the tasks, and stops them.
-- **The agent can reload its own session.** With Kit Server 0.76.0, every top-level session has a `reload_session` tool, so the agent picks up `AGENTS.md` guidance, skills, prompt commands, subagents, plugins and MCP servers it has just created or changed, as **reload** in the command palette does.
-- **Sessions react to pull request changes.** With Kit Server 0.76.0, a session on a branch with a GitHub pull request takes a turn of its own, as it does for a message from another session, when a required check newly fails at the pull request's head, a reviewer newly requests changes, or the pull request becomes ready to merge. The turn keeps the session's model, tools and approvals, and grants no new permission, such as to push or merge. Status comes from `gh`; without `gh` installed and signed in, nothing changes.
-- **Long lines wrap in code and diffs.** Code cards in the transcript and in Markdown previews wrap long lines instead of scrolling sideways; a wrapped line continues just past its own indentation, and Copy, selection and find keep the code as written. Code drawn with box-drawing characters, such as tree output and ASCII diagrams, keeps its columns and scrolls sideways. Diff fences, unified diffs in tool output and an edit's changed lines wrap the same way, on their line's color, with the `+` or `−` on the first row only. The Diff tab keeps its own wrap setting.
-- **Mermaid diagrams are drawn as graphics.** `stateDiagram-v2` diagrams and flowcharts without subgraphs are drawn as laid-out graphics in the transcript, full screen and in a diagram tab: states, start and end, node shapes, labeled edges and transitions, and direction. A left-to-right diagram wider than the transcript column is turned top to bottom or drawn more compactly in its card. Several loops on one node leave and enter at their own points, each with its own text, so their arrows don't overlap. Flowcharts with subgraphs are drawn as before. Composite states and other forms Kit doesn't draw yet show their source with the reason. A diagram is laid out without holding up the transcript; a large one shows a small placeholder until it's ready.
-
-## Compatibility
-
-Requires Apple Silicon and macOS 15 or newer. This release includes **Kit Server 0.76.0** and speaks session protocol **53**, the same as Kit for Mac 0.31.0 and Kit 0.74.0 and 0.75.0, which it works with. With a server older than 0.76.0, background tasks, `reload_session` and pull request reactions aren't available. Kit for Mac does not update remote servers.
-
-When it starts, Kit for Mac installs Kit Server 0.76.0 in your Kit home to start at the next server restart (**Restart to update server**, or Settings › Servers). Until then it keeps using the server already running. Restarting stops work running there. From 0.32.0-beta.1, the update replaces Kit Server 0.76.0-rc.1 with 0.76.0.
-
-**Kit Server 0.76.0 applies database migration `0019`; Kit 0.75.0 and older can't open a Kit home it has migrated.** Going back needs a backup of the whole Kit home taken, with its server stopped, before the upgrade; changes made since then won't be in it.
-
-Source commit: `0e0bb233b5025e470318d51ee3ade5ad40d916e5` · Build `1688`.
+Source commit: `4e75ffc1bc84717f561a3ada556e44aa3d7c6283` · Build `1734`.
 
 ## Install or upgrade
 
-Download `kit_macos-v0.32.0_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. At publication, the in-app updater doesn't offer 0.32.0 yet and the Homebrew cask remains on 0.31.0.
+Download `kit_macos-v0.33.0_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. The in-app updater and Homebrew cask are published separately; at GitHub publication they may still offer the previous version.
 
-If **Set up Kit** appears, it asks before restarting the local server onto the included version or replacing Homebrew's `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
+If **Set up Kit** appears, it asks before restarting the local server or replacing Homebrew's `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
 
 ## Known issues
 
-- A reload stops every plugin instance; until a plugin registers its tool-call interceptor again, later tool calls run without it. This applies to reloads from the palette and from `reload_session`.
-- Each reload of a session that has connected to MCP servers leaves the replaced MCP connections, including the processes of local MCP servers, running until Kit Server stops. This applies to reloads from the palette and from `reload_session`.
-- After Kit Server restarts, pull request changes that were waiting only inform the agent; they don't start a turn.
-- In the in-app browser, the **Copied** confirmation in the address field can end a few points away from the end of the address.
+- Reloading stops plugin instances. Tool calls made before a plugin registers its interceptor again run without that interceptor.
+- Reloading a session that has connected to MCP servers can leave the replaced connections and local MCP server processes running until Kit Server stops.
 
 ## Validation scope
 
-The full macOS test suite failed on this release's source, and this release ships with an exception for those failures. On this Mac, in one run with Xcode 27.3, 36 of 1,980 tests failed, with 49 issues, in 12 suites of tests that draw into real windows or follow the pointer: link menus and hover in the transcript, file links, comment reveal, find in rendered Markdown, the file editor's scroll position, the image overlay, the scroller knob widening under the pointer, a sidebar drag, the release notes sheet's **Done** button, and an attachment cache test. The failures haven't been fully classified, and the suite wasn't run again. The tests for long-line wrapping, diagrams and task logs passed in that run.
-
-The Mermaid layout tests, the generated API check, the packaging and update feed script tests and an Apple Silicon Release staging build that includes Kit Server 0.76.0 passed on this source. The signed app's notarization, Gatekeeper assessment and included Kit Server 0.76.0, including the session protocol it serves, were checked before release.
-
-The release wasn't tested against live compatible and incompatible servers or recovery from an incompatible one, for keeping settings, drafts and windows across the upgrade, for the update from 0.31.0 or 0.32.0-beta.1, or through the Set up Kit and Homebrew migration.]]></description>
-      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.32.0/kit_macos-v0.32.0_darwin_arm64.zip" length="51675867" type="application/octet-stream" sparkle:edSignature="DFxTAdks7WV42W9TylAvEVID85LSynjjEoT8xp5SgEIloqvx0E6HU3GtKNfRCmvsm3zyl1pfU/YAKQIoU+7gAw=="></enclosure>
+The full Mac suite passed in CI on Xcode 26.6 for the same app inputs. The release was built with Xcode 27.3 using the verified Ghostty cache because the Metal Toolchain was unavailable. The signed app passed notarization and Gatekeeper checks, and the included Kit Server was verified to serve protocol 53. Standalone Mermaid tests were not completed. We did not manually test compatibility and recovery against live servers, whether settings, drafts, and windows carry over from the previous version, or a Homebrew install or upgrade for this release.]]></description>
+      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.33.0/kit_macos-v0.33.0_darwin_arm64.zip" length="52985055" type="application/octet-stream" sparkle:edSignature="hvLy9cpjh3BXufwn40kebbxxMZD90Kw8mHuFdGdsGo+D1a9tDyDyMXwN0IGD2gjsOaGRfWN1PX1bxYRpu5IlAg=="></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: NiqYaHIV3fQgniSPx2349P/o+3/P+eCq8WGKzGssacTFo99I8e07cHc9b1l0mGzq3MBWLALdJDsiNZQfyL7NAQ==
-length: 14244
+edSignature: TKny73WE7Jd4xfgz/TSy0/j6K67laByWSEIGCrNet9Pg2hq781ePfqiRVABis+afcxtuD3JqCK95pPQf10jACw==
+length: 5194
 -->
