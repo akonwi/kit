@@ -26,6 +26,11 @@ type StreamOperation[Params, Payload any] struct {
 	MaxRecordBytes int
 	// Validate applies the payload's semantic rules on both sides.
 	Validate func(Payload) error
+	// PayloadKind, when set, returns the payload discriminator, which must
+	// match the SSE record name.
+	PayloadKind func(Payload) string
+	// Oversize replaces a valid record too large for the wire, if supported.
+	Oversize *StreamRecord[Payload]
 	// Errors declares failures returned before the stream opens.
 	Errors []ErrorResponse
 }
@@ -52,6 +57,16 @@ func (op StreamOperation[Params, Payload]) permits(name string) bool {
 		}
 	}
 	return false
+}
+
+func (op StreamOperation[Params, Payload]) validatePayload(name string, payload Payload) error {
+	if op.PayloadKind != nil && op.PayloadKind(payload) != name {
+		return fmt.Errorf("payload kind does not match record name %q", name)
+	}
+	if op.Validate != nil {
+		return op.Validate(payload)
+	}
+	return nil
 }
 
 // StreamRecord is one record of a stream. ID is set only on resumable streams.

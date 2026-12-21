@@ -157,6 +157,7 @@ type sessionService interface {
 	SubscribeVCS(context.Context, string) (vcsSource, error)
 	WatchPullRequest(context.Context, string) (pullRequestSource, error)
 	WatchViewReveals(context.Context, string, string) (viewRevealSource, error)
+	SubscribeCatalog() httpapi.StreamSource[protocol.SessionCatalogEvent]
 	SubscribeDeletions(context.Context) (sessionDeletionSource, error)
 	DeletedSessions(context.Context, protocol.SessionDeletionLookupInput) (protocol.SessionDeletionLookupResult, error)
 	RevealView(context.Context, string, string, protocol.ViewRevealInput) (bool, error)
@@ -2562,6 +2563,7 @@ func registerSessionRoutesWithStreamShutdown(mux *http.ServeMux, service session
 	registerPluginRoutes(mux, httpOptions, service)
 	registerViewRoutes(mux, httpOptions, service)
 	registerSessionDeletionRoutes(mux, httpOptions, service)
+	registerSessionCatalogStream(mux, httpOptions, service)
 	registerBackgroundTaskRoutes(mux, httpOptions, service)
 	registerClientPluginRoutes(mux, httpOptions, service)
 	httpapi.Handle(mux, httpOptions, httpapi.GetScratchpad, func(ctx context.Context, params httpapi.SessionPath, _ httpapi.NoBody) (protocol.Scratchpad, error) {

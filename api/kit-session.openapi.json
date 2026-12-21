@@ -7388,6 +7388,99 @@
         ],
         "type": "object"
       },
+      "SessionCatalogChangedEvent": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "session.catalog.changed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "SessionCatalogCreatedEvent": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "session.created"
+            ],
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionInfo"
+          }
+        },
+        "required": [
+          "session",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "SessionCatalogDeletedEvent": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "session.deleted"
+            ],
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "SessionCatalogEvent": {
+        "discriminator": {
+          "mapping": {
+            "session.catalog.changed": "#/components/schemas/SessionCatalogChangedEvent",
+            "session.created": "#/components/schemas/SessionCatalogCreatedEvent",
+            "session.deleted": "#/components/schemas/SessionCatalogDeletedEvent",
+            "session.updated": "#/components/schemas/SessionCatalogUpdatedEvent"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SessionCatalogCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SessionCatalogUpdatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SessionCatalogDeletedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SessionCatalogChangedEvent"
+          }
+        ]
+      },
+      "SessionCatalogUpdatedEvent": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "session.updated"
+            ],
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionInfo"
+          }
+        },
+        "required": [
+          "session",
+          "kind"
+        ],
+        "type": "object"
+      },
       "SessionConfiguration": {
         "properties": {
           "configurationRevision": {
@@ -11779,6 +11872,89 @@
         "tags": [
           "server"
         ]
+      }
+    },
+    "/v1/session-catalog/events": {
+      "get": {
+        "operationId": "streamSessionCatalogEvents",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Kit-Instance-ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Kit-Protocol-Version",
+            "required": true,
+            "schema": {
+              "enum": [
+                53
+              ],
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCatalogEvent"
+                }
+              }
+            },
+            "description": "Server-sent event stream; each record's data is one payload object"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedOrSessionsCredentialExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/InstanceMismatch"
+          },
+          "421": {
+            "$ref": "#/components/responses/InvalidHost"
+          },
+          "426": {
+            "$ref": "#/components/responses/ProtocolMismatch"
+          },
+          "429": {
+            "$ref": "#/components/responses/SessionsRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "daemonBearer": []
+          }
+        ],
+        "tags": [
+          "sessions"
+        ],
+        "x-kit-stream": {
+          "maxRecordBytes": 262144,
+          "records": [
+            "session.created",
+            "session.updated",
+            "session.deleted",
+            "session.catalog.changed"
+          ],
+          "resumable": false
+        }
       }
     },
     "/v1/session-deletions/lookup": {

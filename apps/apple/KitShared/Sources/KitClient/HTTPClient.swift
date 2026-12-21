@@ -165,7 +165,7 @@ public struct ServerIdentity: Equatable, Sendable {
     }
 }
 
-public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, SubagentDismissalClient, SubagentConfigurationClient, SubagentMessagingClient, BashClient, TranscriptPagingClient, SubagentStreamingClient, SessionMutationClient, SessionCreationClient, SessionNamingClient, SessionDirectoryClient, SessionReloadClient, SessionCompactionClient, PromptCommandClient, PluginCommandClient, PluginNotificationClient, ClientPluginHostingClient, SessionDeletionClient, SessionDeletionWatchingClient, SessionDisposalClient, SessionActivityClient, SessionAttentionClient, SessionForkClient, ComposerClient, AttachmentClient, FileDownloadClient, BackgroundTaskClient {
+public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, SubagentDismissalClient, SubagentConfigurationClient, SubagentMessagingClient, BashClient, TranscriptPagingClient, SubagentStreamingClient, SessionMutationClient, SessionCreationClient, SessionNamingClient, SessionDirectoryClient, SessionReloadClient, SessionCompactionClient, PromptCommandClient, PluginCommandClient, PluginNotificationClient, ClientPluginHostingClient, SessionDeletionClient, SessionDeletionWatchingClient, SessionCatalogWatchingClient, SessionDisposalClient, SessionActivityClient, SessionAttentionClient, SessionForkClient, ComposerClient, AttachmentClient, FileDownloadClient, BackgroundTaskClient {
     public let serverID: String
     public let isDemo = false
     public let endpoint: URL
@@ -1077,6 +1077,43 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         for try await event in body.asDecodedServerSentEvents() {
             try Task.checkCancellation()
             if let notification = try PluginToastRecords.decode(event) { await receive(notification) }
+        }
+        try Task.checkCancellation()
+        throw ClientError.disconnected
+    }
+
+    /// Watches the session catalog for changes over one connection.
+    public func watchSessionCatalog(receive: @escaping @Sendable (SessionCatalogEvent) async -> Void) async throws {
+        try Task.checkCancellation()
+        guard let protocolVersion = Operations.StreamSessionCatalogEvents.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else {
+            throw ClientError.incompatible
+        }
+        let output: Operations.StreamSessionCatalogEvents.Output
+        do {
+            output = try await api.streamSessionCatalogEvents(headers: .init(xKitInstanceID: instance, xKitProtocolVersion: protocolVersion))
+        } catch let error as OpenAPIRuntime.ClientError {
+            if let failure = error.underlyingError as? ClientError { throw failure }
+            // An older server's unrouted 404 has no declared error envelope.
+            if error.response?.status.code == 404 { throw SessionCatalogNotServed() }
+            if error.response != nil { throw ClientError.invalidPayload }
+            throw error
+        }
+        let body: HTTPBody
+        switch output {
+        case .ok(let response): body = try response.body.textEventStream
+        case .notFound: throw SessionCatalogNotServed()
+        case .undocumented: throw ClientError.invalidPayload
+        default: throw Self.statusFailure(output)
+        }
+        var initialized = false
+        for try await event in body.asDecodedServerSentEvents() {
+            try Task.checkCancellation()
+            guard let change = try SessionCatalogEvent.decode(event) else { continue }
+            if !initialized {
+                guard case .changed = change else { throw ClientError.invalidPayload }
+                initialized = true
+            }
+            await receive(change)
         }
         try Task.checkCancellation()
         throw ClientError.disconnected

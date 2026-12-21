@@ -35,6 +35,7 @@ public final class OpenAPITransport: ClientTransport, @unchecked Sendable {
         "streamPluginToasts": StreamBounds(maxRecordBytes: 32 * 1024, idleTimeout: .seconds(45)),
         "streamViewReveals": StreamBounds(maxRecordBytes: 1024, idleTimeout: .seconds(45)),
         "streamServerEvents": StreamBounds(maxRecordBytes: 1024, idleTimeout: .seconds(45)),
+        Operations.StreamSessionCatalogEvents.id: StreamBounds(maxRecordBytes: 256 * 1024, idleTimeout: .seconds(45)),
         "streamSessionEvents": StreamBounds(maxRecordBytes: 540_672, idleTimeout: .seconds(45)),
     ]
 

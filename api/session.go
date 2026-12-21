@@ -422,30 +422,36 @@ func (c *Session) WatchPullRequest(ctx context.Context, receive func(protocol.Se
 	})
 }
 
-// watchLatest owns the reconnect policy of a latest-state stream: transient
-// failures reopen it with bounded backoff, and terminal ones end the watch.
-// When capability names an operation older servers may lack, a server that
-// does not serve the stream fails with an UnsupportedError for it.
 func (c *Session) watchLatest(ctx context.Context, capability string, open func(context.Context, string) (io.ReadCloser, error), read func(context.Context, io.Reader) error) error {
 	operation, cancel, err := c.operationContext(ctx)
 	if err != nil {
 		return err
 	}
 	defer cancel()
+	return watchLatestStream(operation, capability, func(ctx context.Context) (io.ReadCloser, error) {
+		return open(ctx, c.id)
+	}, read)
+}
+
+// watchLatestStream owns reconnects for streams that send an initial state or
+// invalidation on each connection. Transient failures retry with bounded
+// backoff, and terminal failures end the watch.
+func watchLatestStream(operation context.Context, capability string, open func(context.Context) (io.ReadCloser, error), read func(context.Context, io.Reader) error) error {
 	failure := 0
-	for {
-		body, err := open(operation, c.id)
-		if capability != "" && errors.Is(err, httpapi.ErrOperationNotServed) {
-			return &UnsupportedError{Capability: capability}
-		}
+	for operation.Err() == nil {
+		body, err := open(operation)
 		if err == nil {
-			watched, stop := httpapi.WatchStreamIdle(operation, body, vcsStreamIdleLimit)
-			err = read(operation, watched)
-			stop()
-			_ = body.Close()
+			err = func() error {
+				watched, stop := httpapi.WatchStreamIdle(operation, body, vcsStreamIdleLimit)
+				defer stop()
+				return read(operation, watched)
+			}()
 		}
 		if operation.Err() != nil {
 			return operation.Err()
+		}
+		if capability != "" && errors.Is(err, httpapi.ErrOperationNotServed) {
+			return &UnsupportedError{Capability: capability}
 		}
 		err = classifyStreamWatchError(err)
 		var terminal *StreamWatchTerminalError
@@ -457,6 +463,7 @@ func (c *Session) watchLatest(ctx context.Context, capability string, open func(
 			return err
 		}
 	}
+	return operation.Err()
 }
 
 func readBoundVCS(ctx context.Context, body io.Reader, sessionID string, receive func(protocol.SessionVCSStatus)) error {

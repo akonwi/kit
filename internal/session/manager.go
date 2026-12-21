@@ -214,6 +214,7 @@ type Manager struct {
 	deletions *deletionLog
 
 	mu                sync.Mutex
+	catalog           *catalogLog // guarded by mu
 	scratchpadMu      sync.RWMutex
 	metadataGates     map[string]*sync.Mutex
 	sessionOperations map[string]int
@@ -860,7 +861,16 @@ func (m *Manager) Create(ctx context.Context, input CreateInput) (SessionRecord,
 		return record, nil
 	}
 	record, err := m.store.CreateSession(ctx, requested)
-	if err == nil || !clientSelectedID {
+	if err == nil {
+		m.publishCatalog(CatalogChange{Kind: CatalogSessionCreated, ID: id})
+		return record, nil
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		// Cancellation may have interrupted the readback after the insert
+		// committed. Invalidate conservatively rather than miss that row.
+		m.publishCatalog(CatalogChange{Kind: CatalogResync})
+	}
+	if !clientSelectedID {
 		return record, err
 	}
 	existing, loadErr := m.store.GetSession(ctx, id)
@@ -1063,6 +1073,7 @@ func (m *Manager) fork(ctx context.Context, sourceSessionID string, input ForkIn
 	}
 	child.ParentSessionName = record.Name
 	published = true
+	m.publishCatalog(CatalogChange{Kind: CatalogSessionCreated, ID: child.ID})
 	// The fork is published; a best-effort notification must not fail it.
 	informDroidOfFork(ctx, sourceSessionID, source, childID)
 	return ForkResult{Session: child, Point: forked.Point}, nil
@@ -1257,6 +1268,7 @@ func (m *Manager) Rename(ctx context.Context, sessionID, name string) (SessionRe
 	if err != nil {
 		return SessionRecord{}, err
 	}
+	m.publishCatalogRename(ctx, sessionID)
 	m.mu.Lock()
 	loaded := m.runtimes[sessionID]
 	if loaded == nil {
@@ -1423,12 +1435,23 @@ func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool, optio
 		return cleanupErr
 	}
 
+	checkCatalogChildren := !leaf && m.catalogWatching()
 	m.bashMu.Lock()
 	m.scratchpadMu.Lock()
 	var removed bool
 	var deleteErr error
+	catalogResync := !leaf
 	if leaf {
 		removed, deleteErr = deleteLeafSession(ctx, m.store, sessionID)
+	} else if leafStore, ok := m.store.(leafSessionDeleter); checkCatalogChildren && ok {
+		// Use the atomic childless delete as a fast path. A preflight list
+		// would miss a child inserted before the delete commits.
+		removed, deleteErr = leafStore.DeleteLeafSession(ctx, sessionID)
+		if errors.Is(deleteErr, ErrSessionHasChildren) {
+			removed, deleteErr = m.store.DeleteSession(ctx, sessionID)
+		} else {
+			catalogResync = false
+		}
 	} else {
 		removed, deleteErr = m.store.DeleteSession(ctx, sessionID)
 	}
@@ -1444,6 +1467,13 @@ func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool, optio
 	// hear of the deletion once: from the call whose transaction removed it.
 	if removed {
 		m.deletions.publish(sessionID)
+		change := CatalogChange{Kind: CatalogSessionDeleted, ID: sessionID}
+		if catalogResync {
+			// Removing a parent can also detach children.
+			m.publishCatalog(change, CatalogChange{Kind: CatalogResync})
+		} else {
+			m.publishCatalog(change)
+		}
 	}
 
 	cleanupErr = removeSQLiteStoreFiles(m.droidDirectory, sessionID, "session_")
@@ -1710,9 +1740,7 @@ func (m *Manager) List(ctx context.Context, cwd string) ([]SessionRecord, error)
 			records[index].ParentSessionName = name
 			continue
 		}
-		if parent, lookupErr := m.store.GetSession(ctx, parentID); lookupErr == nil {
-			records[index].ParentSessionName = parent.Name
-		}
+		_ = m.populateCatalogParentName(ctx, &records[index])
 	}
 	return records, nil
 }
@@ -1733,7 +1761,13 @@ func (m *Manager) touchSessionActivity(ctx context.Context, sessionID string, ac
 		return nil
 	}
 	m.mu.Unlock()
-	return m.store.TouchSession(ctx, sessionID, activityAt)
+	if err := m.store.TouchSession(ctx, sessionID, activityAt); err != nil {
+		return err
+	}
+	// UpdatedAt is a catalog sort key. Only activity boundaries touch it;
+	// streamed token events don't go through this path.
+	m.publishCatalog(CatalogChange{Kind: CatalogSessionUpdated, ID: sessionID})
+	return nil
 }
 
 // SubmitPrompt preserves the text-only caller contract.
@@ -2527,6 +2561,10 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 	m.mu.Lock()
 	if !m.closed {
 		m.closed = true
+		if m.catalog != nil {
+			close(m.catalog.changed)
+			m.catalog = nil
+		}
 		runtimes := make([]*runtime, 0, len(m.runtimes))
 		for sessionID, loaded := range m.runtimes {
 			if m.disposals[sessionID] == nil {
@@ -2797,6 +2835,7 @@ func (m *Manager) newDroid(ctx context.Context, record SessionRecord) (*runtime,
 			_ = closeStore()
 			return nil, err
 		}
+		m.publishCatalog(CatalogChange{Kind: CatalogSessionUpdated, ID: record.ID})
 	}
 	events, err := newEventLog()
 	if err != nil {
