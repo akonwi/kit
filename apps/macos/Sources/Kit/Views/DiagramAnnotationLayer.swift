@@ -57,20 +57,16 @@ struct DiagramAnnotationLayer: View {
                 if let selected = annotator.selected {
                     highlight(graphic.highlight(selected), picked: true)
                 }
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onContinuousHover(coordinateSpace: .local) { phase in
-                        switch phase {
-                        case .active(let point): annotator.hover(part(at: point))
-                        case .ended: annotator.hover(nil)
-                        }
-                    }
-                    .onTapGesture(coordinateSpace: .local) { point in annotator.click(part(at: point)) }
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .allowsHitTesting(annotator.annotating && !readOnly)
-        .background(DiagramAnchorView(anchor: anchor, tracksViewport: tracksViewport) { moveComment() })
+        .overlay {
+            DiagramPointerBridge(anchor: anchor, enabled: annotator.annotating && !readOnly,
+                                 hover: { annotator.hover($0.flatMap(part(at:))) },
+                                 pick: { annotator.click(part(at: $0)) },
+                                 moved: tracksViewport ? { moveComment() } : nil)
+        }
         .onChange(of: annotator.selected) { presentComment() }
         .onChange(of: readOnly) { if readOnly { popover.dismiss() } }
         .onDisappear { popover.dismiss() }
@@ -155,46 +151,98 @@ struct DiagramAnnotationLayer: View {
     }
 }
 
-private struct DiagramAnchorView: NSViewRepresentable {
+private struct DiagramPointerBridge: NSViewRepresentable {
     let anchor: DiagramAnchor
-    let tracksViewport: Bool
-    let moved: () -> Void
+    let enabled: Bool
+    let hover: (CGPoint?) -> Void
+    let pick: (CGPoint) -> Void
+    let moved: (() -> Void)?
 
-    func makeNSView(context: Context) -> PassThroughView {
-        let view = PassThroughView()
-        anchor.view = view
-        view.moved = tracksViewport ? moved : nil
+    func makeNSView(context: Context) -> DiagramPointerView {
+        let view = DiagramPointerView()
+        configure(view)
         return view
     }
 
-    func updateNSView(_ view: PassThroughView, context: Context) {
+    func updateNSView(_ view: DiagramPointerView, context: Context) { configure(view) }
+
+    private func configure(_ view: DiagramPointerView) {
         anchor.view = view
-        view.moved = tracksViewport ? moved : nil
+        view.enabled = enabled
+        view.hover = hover
+        view.pick = pick
+        view.moved = moved
+    }
+}
+
+/// Convert native events into unscaled, top-left diagram points. SwiftUI's
+/// gesture locations in a hosted view don't follow NSScrollView magnification.
+final class DiagramPointerView: NSView {
+    var enabled = false
+    var hover: ((CGPoint?) -> Void)?
+    var pick: ((CGPoint) -> Void)?
+    var moved: (() -> Void)?
+    private var tracking: NSTrackingArea?
+    private var mouseDownPoint: CGPoint?
+
+    override var isFlipped: Bool { true }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        enabled ? super.hitTest(point) : nil
     }
 
-    final class PassThroughView: NSView {
-        var moved: (() -> Void)?
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .activeInKeyWindow, .mouseMoved, .mouseEnteredAndExited],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        tracking = area
+    }
 
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            let notifications = NotificationCenter.default
-            notifications.removeObserver(self)
-            guard window != nil, moved != nil else { return }
-            var ancestor = superview
-            while let view = ancestor {
-                if let clip = view as? NSClipView {
-                    clip.postsBoundsChangedNotifications = true
-                    notifications.addObserver(self, selector: #selector(viewportMoved),
-                                              name: NSView.boundsDidChangeNotification, object: clip)
-                }
-                ancestor = view.superview
-            }
+    override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+    override func mouseExited(with event: NSEvent) { if enabled { hover?(nil) } }
+
+    override func mouseMoved(with event: NSEvent) {
+        if enabled { hover?(diagramPoint(event.locationInWindow)) }
+    }
+
+    override func mouseDown(with event: NSEvent) { mouseDownPoint = event.locationInWindow }
+
+    override func mouseDragged(with event: NSEvent) {
+        if let down = mouseDownPoint, hypot(event.locationInWindow.x - down.x, event.locationInWindow.y - down.y) > 4 {
+            mouseDownPoint = nil
         }
-
-        @objc private func viewportMoved() { moved?() }
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
+
+    override func mouseUp(with event: NSEvent) {
+        defer { mouseDownPoint = nil }
+        guard enabled, mouseDownPoint != nil, let point = diagramPoint(event.locationInWindow) else { return }
+        pick?(point)
+    }
+
+    private func diagramPoint(_ windowPoint: CGPoint) -> CGPoint? {
+        let point = convert(windowPoint, from: nil)
+        return visibleRect.contains(point) ? point : nil
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        let notifications = NotificationCenter.default
+        notifications.removeObserver(self)
+        guard window != nil, moved != nil else { return }
+        var ancestor = superview
+        while let view = ancestor {
+            if let clip = view as? NSClipView {
+                clip.postsBoundsChangedNotifications = true
+                notifications.addObserver(self, selector: #selector(viewportMoved),
+                                          name: NSView.boundsDidChangeNotification, object: clip)
+            }
+            ancestor = view.superview
+        }
+    }
+
+    @objc private func viewportMoved() { moved?() }
 }
 
 /// The comment box on a picked part: what it is, the comment, which can
