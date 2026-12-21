@@ -15,7 +15,10 @@ enum LayeredGraphic {
         case down, up, right, left
 
         var sideways: Bool { self == .right || self == .left }
+        var vertical: Self { self == .left ? .up : self == .right ? .down : self }
     }
+
+    enum GroupFit: String { case source, vertical, stacked }
 
     struct Node {
         var shape: MermaidGraphic.NodeShape
@@ -233,8 +236,9 @@ enum LayeredGraphic {
     /// the same layers staggered along the flow rather than set side by
     /// side, and closer spacing.
     static func make(_ graph: Graph, fonts: MermaidGraphic.Fonts, direction: Direction,
-                     compact: Bool = false, budget: LayoutBudget) throws -> MermaidGraphic {
+                     compact: Bool = false, groupFit: GroupFit = .source, budget: LayoutBudget) throws -> MermaidGraphic {
         let padding = compact ? Self.compactPadding : Self.padding
+        let framePadding = groupFit == .stacked ? 8 : Self.framePadding
         let nodeTextLimit = compact ? Self.compactTextLimit : Self.nodeTextLimit
         let labelTextLimit = compact ? Self.compactTextLimit : Self.labelTextLimit
         let nodeLine = GraphicText.lineHeight(fonts.node)
@@ -376,7 +380,8 @@ enum LayeredGraphic {
         var directions: [Direction] = []
         for (index, group) in groups.enumerated() {
             let inherited = group.parent.map { directions[$0] } ?? direction
-            directions.append(crossed.contains(index) ? inherited : group.direction ?? inherited)
+            let flow = crossed.contains(index) ? inherited : group.direction ?? inherited
+            directions.append(groupFit == .source ? flow : flow.vertical)
         }
 
         // Where each node and group is laid out: with the nearest group
@@ -399,6 +404,14 @@ enum LayeredGraphic {
                 unitClusters[slot(unit(nodeCount + group))].append(group)
             } else {
                 unitVertices[slot(unit(nodeCount + group))].append(nodeCount + group)
+            }
+        }
+        // Group indices preserve region declaration order, including those
+        // laid out with their parent's graph because a transition crosses them.
+        var regions = [[Int]](repeating: [], count: groups.count)
+        if groupFit == .stacked {
+            for (index, group) in groups.enumerated() where group.region {
+                if let parent = group.parent { regions[parent].append(nodeCount + index) }
             }
         }
         for (index, edge) in graph.edges.enumerated() {
@@ -465,6 +478,27 @@ enum LayeredGraphic {
             var children: [Int: Drawing] = [:]
             for vertex in vertices where vertex >= nodeCount {
                 children[vertex - nodeCount] = try draw(vertex - nodeCount)
+            }
+
+            // Regions that no transition crosses are independent drawings.
+            // Center them in a single column rather than letting separate
+            // ranks drift apart as the general graph layout balances edges.
+            if let group = unit, regions[group].count > 1, regions[group] == vertices,
+               unitEdges[slot(unit)].isEmpty, unitLoops[slot(unit)].isEmpty {
+                let drawings = vertices.map { children[$0 - nodeCount]! }
+                let title = titleSize(group)
+                let width = max(title.width, drawings.map(\.size.width).max() ?? 0) + 2 * framePadding
+                let gap = LayeredLayout.Style.compact.nodeGap
+                let top = framePadding + (title.height == 0 ? 0 : title.height + frameTitleGap)
+                let height = top + drawings.map(\.size.height).reduce(0, +) + CGFloat(drawings.count - 1) * gap + framePadding
+                var drawing = Drawing(size: CGSize(width: width, height: height))
+                addFrame(&drawing, group, CGRect(origin: .zero, size: drawing.size))
+                var y = top
+                for child in drawings {
+                    drawing.add(child, at: CGPoint(x: (width - child.size.width) / 2, y: y))
+                    y += child.size.height + gap
+                }
+                return drawing
             }
 
             // A group with nothing in it is its frame around its title.
@@ -617,7 +651,12 @@ enum LayeredGraphic {
             }) {
                 style.extraLayerGap = 14
             }
-            let placed = try LayeredLayout.place(nodes, edges, clusters: clusters, style: style, budget: budget)
+            let stacks = ([unit].compactMap { $0 } + unitClusters[slot(unit)]).compactMap { group -> [Int]? in
+                guard regions[group].count > 1 else { return nil }
+                return regions[group].map(end)
+            }
+            let placed = try LayeredLayout.place(nodes, edges, clusters: clusters, stacks: stacks,
+                                                style: style, budget: budget)
             try budget.check()
 
             /// A point in layout's terms on the drawing, from origin.

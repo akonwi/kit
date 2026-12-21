@@ -11,6 +11,20 @@ import Testing
 struct GroupGraphicTests {
     static let fonts = MermaidGraphic.Fonts.system(size: 13)
 
+    @Test func stackedGroupsFollowExternalPaths() throws {
+        let nodes = (0..<4).map {
+            LayeredLayout.Node(along: 24, across: 70, cluster: $0 < 3 ? $0 : nil)
+        }
+        let clusters = (0..<3).map { _ in LayeredLayout.Cluster(parent: nil, padding: 8) }
+        // B leads to A through a node outside the regions; C is independent.
+        let edges = [LayeredLayout.Edge(from: 1, to: 3), LayeredLayout.Edge(from: 3, to: 0)]
+        let placed = try LayeredLayout.place(nodes, edges, clusters: clusters, stacks: [[4, 5, 6]],
+                                             budget: LayoutBudget(.seconds(5)))
+        #expect(placed.frames[1].maxY < placed.frames[0].minY)
+        #expect(placed.frames[0].maxY < placed.frames[2].minY)
+        #expect(placed.routes.count == edges.count)
+    }
+
     typealias Graph = LayeredGraphic.Graph
 
     static func node(_ index: Int, _ text: String, in group: Int? = nil) -> LayeredGraphic.Node {

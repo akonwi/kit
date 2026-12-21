@@ -229,7 +229,8 @@ enum LayeredLayout {
 
     private enum Kind { case node, placeholder, border }
 
-    static func place(_ inputNodes: [Node], _ edges: [Edge], clusters: [Cluster] = [], style: Style = .standard,
+    static func place(_ inputNodes: [Node], _ edges: [Edge], clusters: [Cluster] = [], stacks: [[Int]] = [],
+                      style: Style = .standard,
                       budget: LayoutBudget) throws -> Placed {
         var nodes = inputNodes
         let n = nodes.count
@@ -358,6 +359,38 @@ enum LayeredLayout {
                 gapped.append((bottom(leaving), top(entering)))
             }
             if gapped.count > links.count && acyclic(total, gapped) { links = gapped }
+            // Stack frame spans in declaration order where possible, or
+            // in the order required by paths through the rest of the graph.
+            // These are rank constraints, never edges in the drawing.
+            for stack in stacks {
+                func first(_ item: Int) -> Int { item < n ? item : top(item - n) }
+                func last(_ item: Int) -> Int { item < n ? item : bottom(item - n) }
+                var successors = [[Int]](repeating: [], count: total)
+                for (from, to) in links { successors[from].append(to) }
+                var dependencies: [Int: Set<Int>] = [:]
+                for item in stack {
+                    var reached = Set<Int>()
+                    var pending = successors[first(item)]
+                    while let next = pending.popLast() {
+                        if reached.insert(next).inserted { pending.append(contentsOf: successors[next]) }
+                    }
+                    for other in stack where other != item && reached.contains(last(other)) {
+                        dependencies[other, default: []].insert(item)
+                    }
+                }
+                var remaining = stack
+                var ordered: [Int] = []
+                while let next = remaining.firstIndex(where: { dependencies[$0, default: []].isEmpty }) {
+                    let item = remaining.remove(at: next)
+                    ordered.append(item)
+                    for other in remaining { dependencies[other]?.remove(item) }
+                }
+                // Interleaved external paths may require overlapping spans.
+                guard remaining.isEmpty else { continue }
+                let order = zip(ordered, ordered.dropFirst()).map { (last($0), first($1)) }
+                let stacked = links + order
+                if acyclic(total, stacked) { links = stacked }
+            }
             layer = layers(total, links, kept: (0..<total).map { $0 >= n })
             // Each cluster's first and last layers close around what it holds.
             for cluster in (0..<clusterCount).reversed() {

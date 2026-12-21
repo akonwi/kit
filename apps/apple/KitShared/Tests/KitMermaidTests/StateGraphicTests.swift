@@ -178,6 +178,33 @@ struct StateGraphicTests {
         #expect(upB.maxY < upA.minY)
     }
 
+    @Test(arguments: [("state-composite-nested", 252.0, false), ("state-concurrent-regions", 252.0, true),
+                      ("state-regions-flowing-across", 252.0, true), ("state-regions-entered-from-outside", 252.0, false)])
+    func nestedStatesFitANarrowCard(_ name: String, _ width: CGFloat, _ stacked: Bool) throws {
+        let source = try StateDiagramTests.fixture(name)
+        let diagram = try StateDiagramTests.read(source)
+        let cache = MermaidGraphicCache()
+        let budget = LayoutBudget(.seconds(5))
+        let natural = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, budget: budget).result.get()
+        let fitted = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: width,
+                                       budget: budget).result.get()
+        let wide = try cache.graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: natural.size.width,
+                                     budget: budget).result.get()
+        #expect(wide == natural)
+        #expect(natural.size.width > width)
+        #expect(fitted.size.width <= width, "\(name): \(natural.size) -> \(fitted.size)")
+        let graph = StateGraphic.graph(diagram)
+        GraphicChecks.expectReadable(graph, fitted, "\(name) fitted to \(width)")
+        if stacked {
+            let frames = fitted.elements.compactMap { if case .region(let rect) = $0 { rect } else { nil } }
+                .sorted { $0.minY < $1.minY }
+            #expect(frames.count == graph.groups.filter(\.region).count)
+            for (above, below) in zip(frames, frames.dropFirst()) {
+                #expect(above.maxY < below.minY)
+            }
+        }
+    }
+
     /// On a narrow column, a diagram flowing sideways that doesn't fit
     /// flows down instead, and one that fits keeps its own layout.
     @Test func turnsToFitANarrowColumn() throws {
@@ -258,7 +285,9 @@ struct StateGraphicTests {
     func theIssueDiagramFitsAnIPhoneColumn(_ width: CGFloat) throws {
         let source = try StateDiagramTests.fixture("state-issue-281-flat")
         let diagram = try StateDiagramTests.read(source)
-        let fitted = try MermaidGraphicCache().graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: width).get()
+        // Check the fitted geometry independently of the rendering deadline.
+        let fitted = try MermaidGraphicCache().graphic(.state(diagram), source: source, fonts: Self.fonts, fitting: width,
+                                                       budget: LayoutBudget(.seconds(5))).result.get()
         let compact = try StateGraphic.make(diagram, fonts: Self.fonts, direction: .down, compact: true,
                                             budget: LayoutBudget(.seconds(5)))
         #expect(fitted.size.width <= width, "fitted \(fitted.size), compact \(compact.size), column \(width)")

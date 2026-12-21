@@ -114,9 +114,11 @@ out around the frame, so such a diagram shows its source with the reason.
 A composite state's concurrent regions, as in Mermaid, are groups of their
 own inside its frame, each with a dashed frame and no title, side by side
 across the flow, under the state's title. A region isn't a part: pointing
-in one away from what it holds points at the state. On a narrow card,
-regions side by side are as wide as they need to be, and the card scrolls
-sideways, as for subgraphs side by side.
+in one away from what it holds points at the state. If the natural
+layout is too wide for a card, compact layout turns sideways composites
+vertical. If that is still too wide it also tries stacking concurrent
+regions along the flow, subject to the ordering of their transitions.
+The card scrolls sideways when no layout fits at full text size.
 
 A note sits beside its state across the flow, as in the terminal: on the
 left or right flowing down or up, above or below flowing sideways. It is a
