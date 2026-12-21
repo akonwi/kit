@@ -17,7 +17,7 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                 // A swipe down on the header folds it away to read the
                 // transcript; the content below may scroll.
                 .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 16).onEnded { drag in
+                .simultaneousGesture(DragGesture(minimumDistance: 16).onEnded { drag in
                     if drag.translation.height > 40, abs(drag.translation.width) < drag.translation.height {
                         dock.collapse?()
                     }
@@ -128,11 +128,10 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                 .foregroundStyle(theme.danger)
         } else {
             if !flow.detail.isEmpty {
-                // Wide code and tables scroll sideways inside it.
-                CappedScroll(maxHeight: flow.guided ? 160 : detailHeight) {
-                    dock.detail(flow.detail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                // The composer scrolls the whole dock vertically; wide code
+                // and tables can still scroll sideways within the message.
+                dock.detail(flow.detail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             if flow.guided {
                 VStack(alignment: .leading, spacing: 6) {
@@ -148,10 +147,8 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if !flow.question.detail.isEmpty {
-                    CappedScroll(maxHeight: detailHeight) {
-                        dock.detail(flow.question.detail)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    dock.detail(flow.question.detail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             if let url = flow.authorizationURL {
@@ -164,15 +161,6 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     .foregroundStyle(theme.muted)
             }
             answer
-        }
-    }
-
-    /// How tall the detail grows before it scrolls: taller when nothing
-    /// but the buttons follows it.
-    private var detailHeight: CGFloat {
-        switch flow.mode {
-        case .confirm, .unsupported: 320
-        case .text, .choice, .multiple: 220
         }
     }
 
@@ -241,43 +229,17 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
     }
 }
 
-/// A request's title or question, wrapped in full. A very long one scrolls
-/// after six lines rather than pushing the answer off the screen.
+/// A request's title or question, wrapped in full.
 private struct DockTitle: View {
     @Environment(\.conversationTheme) private var theme
     let text: String
 
     var body: some View {
-        CappedScroll(maxHeight: 132) {
-            Text(text)
-                .font(theme.font(size: 17, weight: .semibold))
-                .foregroundStyle(theme.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-/// Content at its own height up to `maxHeight`, then scrolling. Until it
-/// overflows it doesn't scroll, so a swipe on it reaches the dock.
-private struct CappedScroll<Content: View>: View {
-    let maxHeight: CGFloat
-    @ViewBuilder let content: Content
-    @State private var overflows = false
-
-    var body: some View {
-        ScrollView {
-            content.fixedSize(horizontal: false, vertical: true)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDisabled(!overflows)
-        .scrollIndicatorsFlash(trigger: overflows)
-        .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentSize.height > geometry.containerSize.height + 0.5
-        } action: { _, overflowing in
-            overflows = overflowing
-        }
-        .frame(maxHeight: maxHeight)
-        .fixedSize(horizontal: false, vertical: true)
+        Text(text)
+            .font(theme.font(size: 17, weight: .semibold))
+            .foregroundStyle(theme.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -404,7 +366,7 @@ private struct OptionList: View {
 
     var body: some View {
         let question = flow.question
-        let rows = VStack(spacing: 0) {
+        VStack(spacing: 0) {
             ForEach(Array(question.options.enumerated()), id: \.element) { index, option in
                 if index > 0 { Divider().padding(.leading, 48) }
                 Button { tap(index) } label: {
@@ -432,12 +394,6 @@ private struct OptionList: View {
             }
         }
         .background(theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        // Long lists scroll inside the dock.
-        if question.options.count > 5 {
-            ScrollView { rows }.frame(maxHeight: 300)
-        } else {
-            rows
-        }
     }
 
     private func selected(_ index: Int, _ option: String) -> Bool {

@@ -147,7 +147,8 @@ struct SessionScreen: View {
                     }
                 }
             }
-            .safeAreaBar(edge: .bottom, spacing: 0) {
+            // Reserve space without a scroll-edge blur the height of the approval dock.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if feed.unavailable {
                     EmptyView()
                 } else if let agent = agents.focused {

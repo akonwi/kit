@@ -63,7 +63,10 @@ struct ComposerBar: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dockContentHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                // Keep the dock's controls and content clear at its edges.
+                .scrollEdgeEffectHidden(true, for: .all)
                 .frame(height: min(dockContentHeight > 0 ? dockContentHeight : dockHeightLimit, dockHeightLimit))
+                .accessibilityIdentifier("interaction-dock-viewport")
                 .id(flow.id)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -247,7 +250,9 @@ struct ComposerBar: View {
         }
         // A session with nothing in it yet, such as one just started, waits for its first message.
         .onChange(of: feed.session?.messages.isEmpty, initial: true) { _, empty in
-            if focusesEmptySession, empty == true, composer.draft.isEmpty, composer.editable { focused = true }
+            if focusesEmptySession, empty == true, interactions.docked == nil, composer.draft.isEmpty, composer.editable {
+                focused = true
+            }
         }
     }
 
