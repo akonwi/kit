@@ -480,6 +480,9 @@ func (p *anthropicProvider) run(ctx context.Context, model Model, req Request, s
 				detail = anthropicOutdatedClientDetail
 			}
 			attachProviderResponse(&final, status, code, detail)
+			if final.Error != nil {
+				final.Error.RequestID = boundedDiagnostic(apiErr.RequestID)
+			}
 		}
 		s.final = final
 		s.emit(StreamError{Message: final})

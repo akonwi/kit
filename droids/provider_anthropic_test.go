@@ -33,6 +33,45 @@ func TestAnthropicExtraUsageIsUsageLimit(t *testing.T) {
 	}
 }
 
+func TestAnthropicStreamErrorPreservesRequestID(t *testing.T) {
+	const body = `{"type":"error","error":{"type":"invalid_request_error","message":"You're out of extra usage."}}`
+	for _, tc := range []struct {
+		name, contentType, body, requestID string
+		status                             int
+	}{
+		{"HTTP rejection", "application/json", body, "req_http", http.StatusBadRequest},
+		{"SSE error", "text/event-stream", "event: error\ndata: " + body + "\n\n", "req_sse", http.StatusOK},
+		{"no request ID", "application/json", body, "", http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if tc.requestID != "" {
+					w.Header().Set("request-id", tc.requestID)
+				}
+				w.Header().Set("Content-Type", tc.contentType)
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer server.Close()
+			providers, err := NewProviders(Anthropic{APIKey: "test-key", BaseURL: server.URL})
+			if err != nil {
+				t.Fatal(err)
+			}
+			model, ok := providers.Model("claude-haiku-4-5")
+			if !ok {
+				t.Fatal("test model did not resolve")
+			}
+			stream := providers.Stream(t.Context(), model, Request{Messages: []Message{UserMessage{Content: []InputContent{TextInput{Text: "hello"}}}}})
+			for range stream.Events() {
+			}
+			final := stream.Result()
+			if final.Error == nil || final.Error.RequestID != tc.requestID {
+				t.Fatalf("provider error = %+v, want request ID %q", final.Error, tc.requestID)
+			}
+		})
+	}
+}
+
 func TestAnthropicRejectedClaudeCodeVersion(t *testing.T) {
 	const rejection = "Claude Code 2.1.280 does not support this model; version 2.1.290 or newer is required. Run 'claude update', or update the Claude desktop app, then try again."
 	for _, test := range []struct {
