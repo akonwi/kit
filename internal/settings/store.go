@@ -20,7 +20,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Settings contains the settings currently consumed by the native application.
+// Settings contains the settings consumed by the server and clients.
 // Unrecognized JSON fields are retained internally when settings are updated.
 type Settings struct {
 	Theme           string
@@ -52,6 +52,8 @@ type Settings struct {
 	// get the mcp_run tool, which runs JavaScript programs across them. It
 	// defaults to true.
 	MCPCodeMode bool
+	// MCPResourceReactions is mcp.resourceReactions. It defaults to true.
+	MCPResourceReactions bool
 
 	fields map[string]json.RawMessage
 }
@@ -500,7 +502,7 @@ func (s *Store) load() (Settings, []Warning, error) {
 	if err != nil {
 		return Settings{}, nil, malformed(fmt.Errorf("decode settings %q: %w", s.path, err))
 	}
-	result := Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, WorkspacePanes: WorkspacePanesRex, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, MCPCodeMode: true, fields: fields}
+	result := Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, WorkspacePanes: WorkspacePanesRex, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, MCPCodeMode: true, MCPResourceReactions: true, fields: fields}
 	var warnings []Warning
 	if raw, ok := fields["theme"]; ok {
 		var name string
@@ -590,10 +592,21 @@ func (s *Store) load() (Settings, []Warning, error) {
 		var mcp map[string]json.RawMessage
 		if err := json.Unmarshal(raw, &mcp); err != nil || mcp == nil {
 			warnings = append(warnings, Warning{Field: "mcp", Err: errors.New("must be an object; ignoring")})
-		} else if encoded, ok := mcp["codeMode"]; ok {
-			if err := json.Unmarshal(encoded, &result.MCPCodeMode); err != nil {
-				warnings = append(warnings, Warning{Field: "mcp.codeMode", Err: errors.New("must be a boolean; using true")})
-				result.MCPCodeMode = true
+		} else {
+			if encoded, ok := mcp["codeMode"]; ok {
+				if err := json.Unmarshal(encoded, &result.MCPCodeMode); err != nil {
+					warnings = append(warnings, Warning{Field: "mcp.codeMode", Err: errors.New("must be a boolean; using true")})
+					result.MCPCodeMode = true
+				}
+			}
+			if encoded, ok := mcp["resourceReactions"]; ok {
+				var enabled *bool
+				if err := json.Unmarshal(encoded, &enabled); err != nil || enabled == nil {
+					warnings = append(warnings, Warning{Field: "mcp.resourceReactions", Err: errors.New("must be a boolean; using false")})
+					result.MCPResourceReactions = false
+				} else {
+					result.MCPResourceReactions = *enabled
+				}
 			}
 		}
 	}
@@ -713,7 +726,7 @@ func loadStringList(server map[string]json.RawMessage, name string, parse func(s
 }
 
 func defaultSettings() Settings {
-	return Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, MCPCodeMode: true, fields: make(map[string]json.RawMessage)}
+	return Settings{Theme: theme.SystemName, DiffLayout: DiffLayoutUnified, PromptCacheRetention: PromptCacheShort, ReadClaudeConfigs: true, MCPCodeMode: true, MCPResourceReactions: true, fields: make(map[string]json.RawMessage)}
 }
 
 func cloneSettings(source Settings) Settings {
@@ -721,7 +734,7 @@ func cloneSettings(source Settings) Settings {
 		WorkspacePanes:       source.WorkspacePanes,
 		PromptCacheRetention: source.PromptCacheRetention, ReadClaudeConfigs: source.ReadClaudeConfigs, ServerListen: source.ServerListen,
 		ServerAllowedHosts: slices.Clone(source.ServerAllowedHosts), ServerAllowedOrigins: slices.Clone(source.ServerAllowedOrigins),
-		MCPCodeMode: source.MCPCodeMode, fields: make(map[string]json.RawMessage, len(source.fields))}
+		MCPCodeMode: source.MCPCodeMode, MCPResourceReactions: source.MCPResourceReactions, fields: make(map[string]json.RawMessage, len(source.fields))}
 	if source.ModelOverrides != nil {
 		result.ModelOverrides = make(map[string]ModelOverride, len(source.ModelOverrides))
 		for selector, override := range source.ModelOverrides {

@@ -358,6 +358,20 @@ func Run(ctx context.Context, options RunOptions) error {
 		kitsession.WithAnnotationService(annotationService),
 		kitsession.WithModelContextWindow(modelContextWindow),
 		kitsession.WithCompactionModel(compactionModel),
+		kitsession.WithMCPResourceReactions(func() bool {
+			current, warnings, err := settingsStore.Load()
+			if err != nil {
+				logger.Warn("load MCP resource reactions setting", "error", err)
+				return false
+			}
+			for _, warning := range warnings {
+				if warning.Field == "mcp" || warning.Field == "mcp.resourceReactions" {
+					logger.Warn("ignoring invalid MCP resource reactions setting", "error", warning)
+					return false
+				}
+			}
+			return current.MCPResourceReactions
+		}),
 		kitsession.WithPluginHostFactory(pluginHostFactory(paths, pullRequests, logger)),
 		kitsession.WithPluginSubagentCatalogRegistry(subagentTools),
 		kitsession.WithAutomaticNaming(),

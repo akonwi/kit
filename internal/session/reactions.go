@@ -38,53 +38,63 @@ func (m *Manager) startReactionTurn(ctx context.Context, loaded *runtime, sessio
 		return false, nil
 	}
 	loaded.mu.Lock()
-	release := func() {
+	handle, subscription, started, err := m.admitNewReactionLocked(ctx, loaded, sessionID, boundary, admit)
+	if handle == nil {
 		loaded.mu.Unlock()
 		loaded.admissionMu.Unlock()
+		return started, err
 	}
+	_ = m.launchNewReactionLocked(loaded, sessionID, handle, subscription, boundary)
+	return true, nil
+}
+
+// admitNewReactionLocked attempts atomic admission without transferring lock
+// ownership, allowing the resource informer to fall back under the same mu.
+func (m *Manager) admitNewReactionLocked(ctx context.Context, loaded *runtime, sessionID string, boundary droids.BoundaryMessage, admit func() bool) (droids.ExecutionHandle, droids.Subscription, bool, error) {
 	if m.sessionDeleting(sessionID) {
-		release()
-		return false, peer.ErrDeleting
+		return nil, nil, false, peer.ErrDeleting
 	}
 	if loaded.activeRun != "" || loaded.followUps.Count > 0 || admit != nil && !admit() {
-		release()
-		return false, nil
+		return nil, nil, false, nil
 	}
 	snapshot, err := loaded.droid.Snapshot(ctx, droids.SnapshotOptions{RecentMessageLimit: 1})
 	if err != nil {
-		release()
-		return false, fmt.Errorf("%w: %v", peer.ErrUnavailable, err)
+		return nil, nil, false, fmt.Errorf("%w: %v", peer.ErrUnavailable, err)
 	}
-	if snapshot.Active != nil {
-		release()
-		return false, nil
+	if snapshot.Active != nil || snapshot.Pending.Queued > 0 {
+		return nil, nil, false, nil
 	}
 	subscription, err := loaded.droid.Subscribe(context.Background(), droids.SubscribeOptions{
 		After: loaded.eventCursor, IncludeTransient: true, Buffer: 256,
 	})
 	if err != nil {
-		release()
-		return false, fmt.Errorf("%w: %v", peer.ErrUnavailable, err)
+		return nil, nil, false, fmt.Errorf("%w: %v", peer.ErrUnavailable, err)
 	}
 	if err := m.touchSessionActivity(ctx, sessionID, time.Now().UTC()); err != nil {
 		subscription.Close()
-		release()
-		return false, fmt.Errorf("%w: %v", peer.ErrUnavailable, err)
+		return nil, nil, false, fmt.Errorf("%w: %v", peer.ErrUnavailable, err)
+	}
+	if admit != nil && !admit() {
+		subscription.Close()
+		return nil, nil, false, nil
 	}
 	handle, err := loaded.droid.ReactTo(ctx, boundary)
 	if err != nil {
 		subscription.Close()
 		if errors.Is(err, droids.ErrDuplicateBoundary) {
 			status, statusErr := loaded.droid.BoundaryStatus(context.WithoutCancel(ctx), boundary.ID)
-			release()
-			return statusErr == nil && status.TurnID != "", nil
+			return nil, nil, statusErr == nil && status.TurnID != "", nil
 		}
-		release()
 		if errors.Is(err, droids.ErrBusy) {
-			return false, nil
+			return nil, nil, false, nil
 		}
-		return false, fmt.Errorf("%w: %v", peer.ErrUnavailable, err)
+		return nil, nil, false, fmt.Errorf("%w: %v", peer.ErrUnavailable, err)
 	}
+	return handle, subscription, true, nil
+}
+
+// launchNewReactionLocked releases mu and admissionMu, like prompt admission.
+func (m *Manager) launchNewReactionLocked(loaded *runtime, sessionID string, handle droids.ExecutionHandle, subscription droids.Subscription, boundary droids.BoundaryMessage) error {
 	turnID := string(handle.TurnID())
 	events := []NewEvent{{SessionID: sessionID, TurnID: turnID, RunID: turnID, Kind: EventRunStarted, Status: RunStatusRunning}}
 	if announced, err := boundaryCreatedEvent(sessionID, boundary, time.Now()); err == nil {
@@ -93,8 +103,8 @@ func (m *Manager) startReactionTurn(ctx context.Context, loaded *runtime, sessio
 	// The droid recorded the message in the turn's history either way. A
 	// turn that fails to launch, because the server is stopping, is aborted
 	// and leaves it there, so the message counts as delivered.
-	_, _ = m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, true, events)
-	return true, nil
+	_, err := m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, true, events)
+	return err
 }
 
 // wakeReactions makes sure a turn starts for sessionID's pending reactions
@@ -190,24 +200,9 @@ func (m *Manager) reactToPending(ctx context.Context, sessionID string) bool {
 		return false
 	}
 	loaded.mu.Lock()
-	// A running turn reads pending reactions, and its end wakes the session
-	// again. A queued follow-up's turn reads them when it starts.
 	busy := loaded.activeRun != "" || loaded.followUps.Count > 0
-	var pending string
-	var err error
-	if !busy {
-		pending, err = pendingReaction(ctx, loaded.droid, loaded.pullRequestReaction)
-		if err == nil && pending == "" {
-			loaded.reactionsPending.Store(false)
-		}
-	}
 	loaded.mu.Unlock()
-	switch {
-	case busy:
-		return false
-	case err != nil:
-		return !errors.Is(err, droids.ErrClosed)
-	case pending == "":
+	if busy || !loaded.reactionsPending.Load() {
 		return false
 	}
 	if !loaded.transitionMu.TryRLock() {
@@ -222,7 +217,7 @@ func (m *Manager) reactToPending(ctx context.Context, sessionID string) bool {
 		loaded.mu.Unlock()
 		loaded.admissionMu.Unlock()
 	}
-	if m.sessionDeleting(sessionID) || m.refusesWork() {
+	if !m.runtimeCanReact(loaded, sessionID) {
 		release()
 		return false
 	}
@@ -240,8 +235,18 @@ func (m *Manager) reactToPending(ctx context.Context, sessionID string) bool {
 		release()
 		return true
 	}
-	// A pull-request transition is revalidated at admission.
-	if reaction := loaded.pullRequestReaction; reaction != nil && reaction.id == pending && !reaction.admit() {
+	if snapshot.Pending.Queued > 0 {
+		release()
+		return false
+	}
+	pending := reactionBoundaryID(snapshot, loaded.pullRequestReaction)
+	resource := ""
+	if pending == "" && len(loaded.resourceReactions.ids) > 0 {
+		resource = m.pendingResourceReaction(loaded, snapshot)
+		pending = resource
+	}
+	if pending == "" {
+		loaded.reactionsPending.Store(false)
 		release()
 		return false
 	}
@@ -249,27 +254,49 @@ func (m *Manager) reactToPending(ctx context.Context, sessionID string) bool {
 		After: loaded.eventCursor, IncludeTransient: true, Buffer: 256,
 	})
 	if err != nil {
+		retry := loaded.resourceAdmissionFailed(resource)
 		release()
-		return true
+		return retry
 	}
 	if err := m.touchSessionActivity(ctx, sessionID, time.Now().UTC()); err != nil {
 		subscription.Close()
+		retry := loaded.resourceAdmissionFailed(resource)
 		release()
-		return true
+		return retry
+	}
+	if ctx.Err() != nil || !m.runtimeCanReact(loaded, sessionID) {
+		subscription.Close()
+		release()
+		return false
+	}
+	if resource != "" && !m.resourceReactionsEnabled() {
+		loaded.resourceAdmissionFailed(resource)
+		subscription.Close()
+		release()
+		return false
 	}
 	// The admission key's prefix predates the other reactions; droids keep
 	// the key of their last admission, so it stays.
 	handle, replayed, err := loaded.droid.React(ctx, "peer:"+pending)
 	if err != nil || replayed {
 		subscription.Close()
+		retry := errors.Is(err, droids.ErrBusy) || loaded.resourceAdmissionFailed(resource)
 		release()
 		// Nothing pending any more is not worth another attempt.
-		return err != nil && !errors.Is(err, droids.ErrUnsafeContinuation) && !errors.Is(err, droids.ErrClosed)
+		return retry && err != nil && !errors.Is(err, droids.ErrUnsafeContinuation) && !errors.Is(err, droids.ErrClosed)
 	}
 	turnID := string(handle.TurnID())
-	_, _ = m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, true, []NewEvent{
+	if resource != "" {
+		loaded.resourceReactions.started(turnID)
+	}
+	_, err = m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, true, []NewEvent{
 		{SessionID: sessionID, TurnID: turnID, RunID: turnID, Kind: EventRunStarted, Status: RunStatusRunning},
 	})
+	if err != nil && resource != "" {
+		loaded.mu.Lock()
+		m.finishResourceReactionLocked(loaded, sessionID, turnID)
+		loaded.mu.Unlock()
+	}
 	return false
 }
 
@@ -281,11 +308,15 @@ func pendingReaction(ctx context.Context, droid *droids.Droid, pr *pendingPullRe
 	if err != nil {
 		return "", err
 	}
+	return reactionBoundaryID(snapshot, pr), nil
+}
+
+func reactionBoundaryID(snapshot droids.Snapshot, pr *pendingPullRequestReaction) string {
 	for _, pending := range snapshot.Pending.Boundaries {
 		if pending.Message.Kind == peer.BoundaryKind || pending.Message.Kind == subagent.PostKind || pending.Message.Kind == bgtask.BoundaryKind ||
 			pr != nil && pending.Message.ID == pr.id && pr.admit() {
-			return pending.Message.ID, nil
+			return pending.Message.ID
 		}
 	}
-	return "", nil
+	return ""
 }
