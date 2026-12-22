@@ -183,9 +183,9 @@ Palette pickers use `palette::new_picker`; inline pickers use `tui/inline_picker
 
 Examples: model- or plugin-invoked confirmation, short input, selection, and guided questions.
 
-- Sits above the always-available composer without a backdrop. A pending request never captures the composer's focus or disables drafting.
+- On macOS and in the TUI, the dock sits above the composer without a backdrop and does not capture its focus. On iPhone, the request opens in a native bottom sheet with pinned actions. Swiping it down leaves a pending pill and returns to the unchanged composer.
 - Keeps its existing frame, theme, headings, and actions. Keep the transcript visible and scrollable where room permits; bound and scroll the dock before crowding out the composer.
-- Users enter the dock explicitly (click, keyboard navigation, or F6 in the TUI). Enter and Escape act in the focused surface; Escape in the composer is not a request response.
+- On macOS and in the TUI, enter the dock by clicking or by cycling focus with Tab and Shift+Tab while a request is pending. F6 also works in the TUI. Enter and Escape act in the focused surface; Escape in the composer is not a request response.
 - A real message sent from the composer declines only the shown request, atomically with admitting the message. A turn-owned request steers its running turn without promoting queued follow-ups; a standalone request uses normal start/queue behavior. A stale request is not retargeted. This never answers or approves anything.
 - Opening, typing in, editing, or adding attachments to the composer does not settle a request. Empty Return does not implicitly promote the queue while a request is shown. Explicit dock actions and explicit Send Now keep their own behavior.
 - Guided requests show a step trail in the header meta (`●` answered, `◉` current, `○` remaining) instead of "Question i of N".
