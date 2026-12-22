@@ -107,8 +107,10 @@ struct ComposerBar: View {
             presentsRequest = showing
         }
         .sheet(isPresented: requestPresentation, onDismiss: {
-            // A replacement may have arrived while the old sheet was going away.
-            presentsRequest = showsRequest
+            // Stay on the composer after dismissing. If the visible request was
+            // replaced during the animation, its replacement still gets a pill.
+            if showsRequest { interactions.collapsed = true }
+            presentsRequest = false
         }) {
             if let flow = interactions.docked {
                 SessionInteractionDock(flow: flow, interactions: interactions)
