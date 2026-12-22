@@ -35,7 +35,7 @@ struct SessionInteractionDock: View {
             maxHeight: maxHeight,
             redirectHint: "Approve access at this address in Kit's browser, and Kit continues. In another browser, paste the address it ends up at.",
             focusRequest: focusRequest, returnFocus: returnFocus,
-            send: { finish(false) }, cancel: { finish(true) }
+            send: { finish(false) }, cancel: { finish(true) }, cancelFromKeyboard: cancelFromKeyboard
         ) { source in
             DockMarkdown(source: source)
         } field: { field in
@@ -58,7 +58,7 @@ struct SessionInteractionDock: View {
                     InteractionTextInput(text: field.text, prompt: field.prompt,
                                          submit: { if !dictating { field.submit() } },
                                          previous: field.back,
-                                         cancel: { if dictating { dictationSlot.reset() } else { field.cancel() } },
+                                         cancel: cancelFromKeyboard,
                                          autofocus: field.autofocus || dictatedInto,
                                          caretAtEnd: dictatedInto,
                                          focusRequest: field.focusRequest, returnFocus: field.returnFocus)
@@ -95,6 +95,10 @@ struct SessionInteractionDock: View {
     private var dictating: Bool {
         if #available(macOS 26, *) { return dictation.isActive }
         return false
+    }
+
+    private func cancelFromKeyboard() {
+        if dictating { dictationSlot.reset() } else { finish(true) }
     }
 
     /// Stops recording and puts the words after what's typed.

@@ -20,6 +20,7 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     let redirectHint: String?
     let send: () -> Void
     let cancel: () -> Void
+    let cancelFromKeyboard: () -> Void
     let collapse: (() -> Void)?
     let detail: (String) -> Detail
     let field: (InteractionAnswerField) -> Field
@@ -42,13 +43,14 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     ///     for the address the browser ends up at.
     ///   - send: Sends the flow's answers.
     ///   - cancel: Declines the request.
+    ///   - cancelFromKeyboard: Handles Escape when it should interrupt answer entry first.
     ///   - collapse: On iOS, folds the dock away to read the transcript.
     ///   - detail: A request's or question's detail, as Markdown.
     ///   - field: The field a typed answer goes in.
     public init(flow: InteractionFlow, pendingCount: Int, enabled: Bool = true, answerBusy: Bool = false,
                 takesFocus: Bool = true, maxHeight: CGFloat = .infinity, redirectHint: String? = nil,
                 focusRequest: UUID? = nil, returnFocus: (() -> Void)? = nil,
-                send: @escaping () -> Void, cancel: @escaping () -> Void, collapse: (() -> Void)? = nil,
+                send: @escaping () -> Void, cancel: @escaping () -> Void, cancelFromKeyboard: (() -> Void)? = nil, collapse: (() -> Void)? = nil,
                 @ViewBuilder detail: @escaping (String) -> Detail,
                 @ViewBuilder field: @escaping (InteractionAnswerField) -> Field) {
         self.flow = flow
@@ -62,6 +64,7 @@ public struct InteractionDock<Detail: View, Field: View>: View {
         self.redirectHint = redirectHint
         self.send = send
         self.cancel = cancel
+        self.cancelFromKeyboard = cancelFromKeyboard ?? cancel
         self.collapse = collapse
         self.detail = detail
         self.field = field

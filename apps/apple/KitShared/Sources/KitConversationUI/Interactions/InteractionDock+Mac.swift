@@ -246,7 +246,7 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
             return .handled
         }
         guard !flow.submitting, !press.modifiers.contains(.command) else { return .ignored }
-        if press.key == .escape { dock.cancel(); return .handled }
+        if press.key == .escape { dock.cancelFromKeyboard(); return .handled }
         let key = press.characters.lowercased()
         if flow.guided, press.modifiers.isEmpty {
             if press.key == .pageUp { backward(); return .handled }
