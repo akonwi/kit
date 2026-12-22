@@ -122,6 +122,26 @@ import Testing
         #expect(sessions(model.navigableTabs(.side)) == ["A", "B"])
     }
 
+    @Test func topPlusStaysForOneServer() {
+        let model = SessionWindowModel(id: UUID(), servers: .inert())
+        #expect(SessionSidebarChrome(model: model).showsNewTab)
+    }
+
+    @Test func groupedSidebarOnlyShowsTheTopPlusInHiddenChrome() {
+        let model = SessionWindowModel(id: UUID(), servers: directory())
+        let chrome = SessionSidebarChrome(model: model)
+        #expect(!chrome.showsNewTab)
+
+        model.setSidebarHidden(true)
+        #expect(chrome.showsNewTab)
+        model.sidebarPeek.command(held: true)
+        #expect(model.sidebarPeek.showing)
+        #expect(chrome.showsNewTab)
+
+        model.setSidebarHidden(false)
+        #expect(!chrome.showsNewTab)
+    }
+
     @Test func draggingInTheSidebarRegroupsTheTopTabsByServer() throws {
         let model = try model()
         model.rememberSidebarOrder(model.sidebarKeys(model.sidebarEntries))
