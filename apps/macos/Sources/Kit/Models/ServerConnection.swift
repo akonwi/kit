@@ -185,8 +185,13 @@ final class ServerConnection: Identifiable {
         }
     }
 
-    /// Stops checking the server.
+    /// Stops the connection monitor and its catalog subscription.
     func stop() {
+        stopMonitor()
+        catalog.disconnect()
+    }
+
+    private func stopMonitor() {
         monitor?.cancel()
         monitor = nil
         checking = false
@@ -207,6 +212,8 @@ final class ServerConnection: Identifiable {
     /// another home. Its sessions' clients follow, and it is checked afresh.
     func repoint(to connector: ServerConnector) {
         guard !retired, connector != self.connector else { return }
+        // Cancel reads before changing the address they use.
+        catalog.reset()
         client.address.repoint(to: connector)
         self.connector = connector
         route += 1
@@ -214,7 +221,6 @@ final class ServerConnection: Identifiable {
         machine = nil
         // Notices from the old route can't reach what the new one shows.
         stopWatchingDeletions()
-        catalog.reset()
         observeHost()
         if monitor != nil { checkNow() }
     }
@@ -291,7 +297,7 @@ final class ServerConnection: Identifiable {
     func checkNow() {
         guard !retired else { return }
         if case .unreachable(let reason, _) = status { status = .unreachable(reason: reason, retry: nil) }
-        stop()
+        stopMonitor()
         start()
     }
 
@@ -323,15 +329,14 @@ final class ServerConnection: Identifiable {
                 if machine != identity.machine { machine = identity.machine }
                 delay = schedule.firstRetry
                 wait = schedule.check
-                if restarted || !catalog.loaded {
-                    let catalog = catalog
-                    Task { await catalog.load() }
-                }
+                catalog.connect(instance: identity.instance, restarted: restarted)
                 watchDeletions()
             } catch {
                 // A handshake that ends early, uncancelled, is a failure like
                 // any other, so checks keep running.
-                guard let next = failed(error, delay: &delay) else {
+                let next = failed(error, delay: &delay)
+                if status.identity == nil { catalog.disconnect() }
+                guard let next else {
                     monitor = nil
                     return
                 }

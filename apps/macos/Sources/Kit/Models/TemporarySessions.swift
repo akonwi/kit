@@ -41,18 +41,37 @@ final class TemporarySessions {
         if let data = try? JSONEncoder().encode(identities) { defaults.set(data, forKey: key) }
     }
 
+    func ids(on server: String) -> Set<String> {
+        Set(identities.lazy.filter { $0.server == server }.map(\.session))
+    }
+
     func catalog(client: any SessionClient) async throws -> [SessionExcerpt] {
-        var result = try await client.sessions()
-        for identity in identities.filter({ $0.server == client.serverID }).sorted(by: { $0.session < $1.session }) {
+        let listed = try await client.sessions()
+        let temps = try await summaries(ids(on: client.serverID), client: client)
+        let replaced = Set(temps.map(\.id))
+        return listed.filter { !replaced.contains($0.id) } + temps
+    }
+
+    func summaries(_ ids: Set<String>, client: any SessionClient) async throws -> [SessionExcerpt] {
+        var result: [SessionExcerpt] = []
+        for id in ids.sorted() {
+            try Task.checkCancellation()
+            let identity = SessionIdentity(server: client.serverID, session: id)
             do {
-                var session = try await client.snapshot(identity.session)
+                var session = try await client.snapshot(id)
+                try Task.checkCancellation()
+                guard identities.contains(identity) else { continue }
                 session.isTemporary = true
                 // Catalogs carry metadata only, not another copy of the transcript.
                 session.messages = []
-                result.removeAll { $0.id == identity.session }
                 result.append(session)
-            } catch ClientError.http(404) { forget(identity) }
-            catch ClientError.missingSession { forget(identity) }
+            } catch ClientError.http(404) {
+                try Task.checkCancellation()
+                forget(identity)
+            } catch ClientError.missingSession {
+                try Task.checkCancellation()
+                forget(identity)
+            }
         }
         return result
     }

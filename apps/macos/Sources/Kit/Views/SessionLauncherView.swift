@@ -78,7 +78,10 @@ struct SessionLauncherView: View {
         .onReceive(NotificationCenter.default.publisher(for: .kitSessionDeleted)) { notification in
             if let identity = notification.object as? SessionIdentity { catalog.sessionDeleted(identity) }
         }
-        .task(id: refreshRequest) { await catalog.refresh() }
+        .task(id: refreshRequest) {
+            if refreshRequest == 0 { await catalog.refreshOnOpen() }
+            else { await catalog.refresh() }
+        }
     }
 }
 

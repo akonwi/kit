@@ -62,7 +62,7 @@ struct SessionPickerView: View {
             guard let identity = notification.object as? SessionIdentity else { return }
             servers.first { $0.name == identity.server }?.catalog.sessionDeleted(identity)
         }
-        .task(id: refreshRequest) { await refresh(connected) }
+        .task(id: refreshRequest) { await refresh(connected, explicit: refreshRequest != 0) }
     }
 
     private var targetServer: ServerConnection? {
@@ -80,12 +80,17 @@ struct SessionPickerView: View {
     }
 
     /// Reloads the servers' catalogs and their sessions' activity.
-    private func refresh(_ servers: [ServerConnection]) async {
+    private func refresh(_ servers: [ServerConnection], explicit: Bool) async {
         let catalogs = servers.map(\.catalog)
         let clients = servers.map { (server: $0.name, client: $0.client as any SessionActivityClient) }
         async let reported = Self.activity(clients)
         await withTaskGroup(of: Void.self) { group in
-            for catalog in catalogs { group.addTask { await catalog.refresh() } }
+            for catalog in catalogs {
+                group.addTask {
+                    if explicit { await catalog.refresh() }
+                    else { await catalog.refreshOnOpen() }
+                }
+            }
         }
         let statuses = await reported
         guard !Task.isCancelled else { return }

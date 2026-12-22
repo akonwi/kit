@@ -17,9 +17,13 @@ struct SessionLauncher {
         return query.split(whereSeparator: \.isWhitespace).allSatisfy { text.localizedCaseInsensitiveContains($0) }
     }
 
+    static func recency(_ session: SessionExcerpt) -> Date {
+        timestamp(session.lastActivity ?? session.date) ?? .distantPast
+    }
+
     /// Sessions by their last activity, most recent first.
     static func recent(_ sessions: [SessionExcerpt]) -> [SessionExcerpt] {
-        sessions.map { ($0, timestamp($0.lastActivity ?? $0.date) ?? .distantPast) }
+        sessions.map { ($0, recency($0)) }
             .sorted { left, right in
                 if left.1 != right.1 { return left.1 > right.1 }
                 return left.0.id < right.0.id
