@@ -1,4 +1,4 @@
-// Package droidstest provides reusable conformance suites for droids adapters.
+// Package droidstest provides test doubles and conformance suites for Droids.
 package droidstest
 
 import (

@@ -29,6 +29,46 @@ There must be one canonical wire record and one production Go client behavior.
 Do not add parallel request records, raw HTTP calls in maintained clients, or a
 second reconnect/cache implementation.
 
+## Scripted client fixtures
+
+For tests that need a real HTTP client and canonical session SSE without a Kit
+Server daemon, use `internal/kittest`. The same `kittest.Approval()` scenario
+can run directly in `droidstest.NewScriptedDroid` or behind the loopback stub:
+
+```go
+script := kittest.Approval()
+stub := kittest.NewServer(t, script)
+// AccessToken is an inert placeholder required by the Endpoint constructor.
+client, err := kit.Connect(ctx, kit.Endpoint(stub.URL, kit.AccessToken("unused-test-token")))
+if err != nil {
+    t.Fatal(err)
+}
+t.Cleanup(func() { _ = client.Close() })
+session, err := client.Attach(ctx, kittest.SessionID)
+if err != nil {
+    t.Fatal(err)
+}
+_, err = session.SendMessage(ctx, kit.Message{Text: "Draft a release note"})
+if err != nil {
+    t.Fatal(err)
+}
+// session.Watch(ctx) now starts with a snapshot containing two pending requests.
+// RespondInteraction uses their request IDs; stub.Submissions() records inputs.
+```
+
+The stub starts idle and publishes canonical events in response to each
+matched input. `kittest.Approval()` exercises scoped request settlement.
+`kittest.PartialFailure()` streams a partial reply, reports a failed turn,
+then accepts a fresh prompt in the same session. `kittest.ToolWithBoundaries()`
+exercises a canned tool call and context arriving before and during a turn.
+Or pass your own
+[`droidstest.Script`](../droids/README.md#test-a-droids-sdk-consumer).
+
+See the [SDK scenario test](../internal/kittest/scenario_test.go) and
+[Kit client test](../api/scripted_fixture_test.go). The stub covers scripted
+session behavior, not server discovery, steering, or other daemon features.
+Use client-specific presentation fixtures for rendering tests that do not need HTTP.
+
 ## Adding a capability
 
 ### 1. Decide whether the wire contract changes

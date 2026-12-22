@@ -192,12 +192,90 @@ agent, err := droids.Spawn(ctx, "example-conversation", droids.Config{
 })
 ```
 
+## Test a Droids SDK consumer
+
+Use `droidstest` to replace the Droids SDK boundary in tests, rather than
+setting up a provider or store. Give your application an interface containing
+only the `*droids.Droid` methods it uses; both `*droids.Droid` and
+`*droidstest.ScriptedDroid` can satisfy that interface.
+
+```go
+fake, err := droidstest.NewReply("Hello from the test")
+if err != nil {
+    t.Fatal(err)
+}
+t.Cleanup(func() { _ = fake.Close() })
+turn, err := fake.Prompt(t.Context(), droids.Input{Content: []droids.InputContent{
+    droids.TextInput{Text: "Hello"},
+}}, droids.PromptOptions{})
+if err != nil {
+    t.Fatal(err)
+}
+outcome, err := turn.Wait(t.Context())
+if err != nil {
+    t.Fatal(err)
+}
+// outcome.FinalMessage holds the canned assistant message.
+_ = outcome
+```
+
+Build a scripted conversation by listing expected calls and actions in order:
+
+```go
+script := droidstest.Script{
+    droidstest.ExpectPrompt{Text: "Summarize the report"},
+    droidstest.TextDelta("The report "),
+    droidstest.TextDelta("shows"),
+    droidstest.Fail("Upstream closed mid-reply"),
+    droidstest.ExpectPrompt{Text: "Try again"},
+    droidstest.TextDelta("Here is the summary."),
+    droidstest.Complete{},
+}
+fake, err := droidstest.NewScriptedDroid(script)
+```
+
+A matched call releases consecutive actions up to the next expected call; the
+fake does not sleep or run a background execution loop. `Request` with a
+script-local key can appear before or between text chunks. `ExpectResponse`
+uses that key and a `droids.Answer` to gate the next actions. The caller sees
+the generated request ID in `Snapshot` or `Subscribe`, not the key.
+
+Subscribe with `IncludeTransient: true` **before** the call that releases text
+to see its chunks. `Submissions()` records accepted calls in order. Unexpected
+calls leave the script unchanged. This fixture supports text prompts, confirm
+and text-input requests, and successful or failed turns. It does not simulate
+provider retries, queueing, or steering.
+
+Tool and context steps use existing Droids types:
+
+```go
+script := droidstest.Script{
+    droidstest.Boundary{Message: droids.BoundaryMessage{
+        ID: "note-1", Kind: "inventory_note",
+        Content: []droids.InputContent{droids.TextInput{Text: "Use the latest count."}},
+    }},
+    droidstest.ExpectPrompt{Text: "Check the inventory"},
+    droidstest.ToolCall{Call: droids.ToolCall{
+        ID: "lookup-1", Name: "lookup_inventory", Arguments: []byte(`{"item":"pencil"}`),
+    }},
+    droidstest.ToolResult{ID: "lookup-1", Result: droids.ToolText("12 pencils")},
+    droidstest.TextDelta("There are 12 pencils."),
+    droidstest.Complete{},
+}
+```
+
+Tool steps emit call, start, and completion events and persist the canned
+result. They never look up or execute a tool. A boundary starts pending and
+joins history on the next prompt or when a new assistant message starts.
+`BoundaryStatus` reports that transition; boundaries are injected by the
+script, not by calls to `Inform`.
+
 ## Package layout
 
 ```text
 droids                 runtime, domain types, providers, tools, MemoryStore
 droids/sqlitestore     CGO-free SQLite Store and migrations
-droids/droidstest      reusable Store conformance support
+droids/droidstest      scripted SDK fake and Store conformance support
 droids/mcp             MCP namespace tools and transport contracts
 droids/anthropicoauth  Anthropic OAuth protocol helpers
 droids/openaicodex     OpenAI Codex OAuth protocol helpers
