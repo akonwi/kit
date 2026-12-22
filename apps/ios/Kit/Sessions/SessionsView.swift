@@ -9,6 +9,7 @@ struct SessionsView: View {
     @Environment(SessionsStore.self) private var store
     @Environment(SessionDictation.self) private var dictations
     @Environment(\.scenePhase) private var scenePhase
+    @State private var catalogVisible = false
     @State private var filter = SessionsStore.Filter.all
     /// The open session, when one is.
     @State private var path: [SessionIdentity] = []
@@ -22,9 +23,6 @@ struct SessionsView: View {
     /// The session being deleted, until the list no longer shows it or
     /// until its failure is seen.
     @State private var deleting: ListedSession?
-
-    /// How often the list is fetched again while it's on screen.
-    static let refreshInterval: Duration = .seconds(10)
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -84,15 +82,9 @@ struct SessionsView: View {
             }
             .overlay { if let deleting, deleting.actions.deleteError == nil { DeletingOverlay() } }
             .refreshable { await store.refresh(saved) }
-            // Polls while the app is in front, and lists again as soon as it
-            // comes back, so the list isn't as it was when the app was left.
-            .task(id: Polling(addresses: saved.map(\.address), active: scenePhase == .active)) {
-                guard scenePhase == .active else { return }
-                while !Task.isCancelled {
-                    await store.refresh(saved)
-                    try? await Task.sleep(for: Self.refreshInterval)
-                }
-            }
+            .onAppear { catalogVisible = true; updateCatalogFeeds() }
+            .onChange(of: Watching(servers: saved, active: scenePhase == .active)) { updateCatalogFeeds() }
+            .onDisappear { catalogVisible = false; store.stopFeeds() }
             .onChange(of: filterChoices) { _, choices in
                 if !choices.contains(filter) { filter = .all }
             }
@@ -143,10 +135,9 @@ struct SessionsView: View {
 
     private var saved: [SavedServer] { servers.entries.map(\.server) }
 
-    /// What restarts the list's polling: other servers, or the app coming to the front.
-    private struct Polling: Equatable {
-        let addresses: [String]
-        let active: Bool
+    private func updateCatalogFeeds() {
+        if catalogVisible && scenePhase == .active { store.configureFeeds(saved) }
+        else { store.stopFeeds() }
     }
 
     /// What restarts the deletion watches: a server saved anew, under any
