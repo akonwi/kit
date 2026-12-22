@@ -1228,7 +1228,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         guard case let .accepted(response) = output else { throw Self.statusFailure(output) }
         let result: WirePromptSubmission = try generated(try response.body.json, as: WirePromptSubmission.self)
         _ = try FollowUpState(result.queue)
-        guard result.queued ? (result.reservation == nil && result.queue.count > 0) : result.reservation?.sessionId == id,
+        guard result.queued ? (result.steered != true && result.reservation == nil && result.queue.count > 0) : result.reservation?.sessionId == id,
               result.queued || !(result.reservation?.turnId ?? "").isEmpty else { throw ClientError.invalidPayload }
         rememberPlainTurn(result)
         return result
@@ -1716,7 +1716,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
 
     /// Remembers a turn this client started that has no attachments.
     private func rememberPlainTurn(_ result: WirePromptSubmission) {
-        guard !result.queued, let turn = result.reservation?.turnId, !turn.isEmpty else { return }
+        guard !result.queued, result.steered != true, let turn = result.reservation?.turnId, !turn.isEmpty else { return }
         plainTurns.withLock { turns in
             turns.append(turn)
             if turns.count > Self.plainTurnLimit { turns.removeFirst(turns.count - Self.plainTurnLimit) }

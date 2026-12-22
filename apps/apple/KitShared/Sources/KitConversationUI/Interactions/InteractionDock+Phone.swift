@@ -1,9 +1,8 @@
 #if os(iOS)
 import SwiftUI
 
-/// The iPhone's dock, in the composer's place: a confirmation, a typed
-/// answer, a choice, guided questions, or an authorization. The transcript
-/// stays readable above it.
+/// The iPhone's sheet for a confirmation, typed answer, choice, guided
+/// questions, or authorization.
 struct PhoneInteractionDock<Detail: View, Field: View>: View {
     @Environment(\.conversationTheme) private var theme
     @Environment(\.openURL) private var openURL
@@ -12,37 +11,41 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
     private var flow: InteractionFlow { dock.flow }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header
-                // A swipe down on the header folds it away to read the
-                // transcript; the content below may scroll.
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 16).onEnded { drag in
-                    if drag.translation.height > 40, abs(drag.translation.width) < drag.translation.height {
-                        dock.collapse?()
-                    }
-                })
-            content
-            if let error = flow.error {
-                Text(error)
-                    .font(theme.font(size: 14))
-                    .foregroundStyle(theme.danger)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header
+                    content
+                }
+                .padding(20)
             }
-            actions
-            if flow.guided {
-                Button("Skip questions", role: .cancel) { dock.cancel() }
-                    .font(theme.font(size: 13))
-                    .foregroundStyle(theme.muted)
-                    .frame(maxWidth: .infinity)
-                    .disabled(!enabled)
+            .scrollBounceBehavior(.basedOnSize)
+            .modifier(ClearSheetScrollEdges())
+            .accessibilityIdentifier("interaction-dock-viewport")
+
+            VStack(spacing: 10) {
+                if let error = flow.error {
+                    Text(error)
+                        .font(theme.font(size: 14))
+                        .foregroundStyle(theme.danger)
+                        .lineLimit(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                actions
+                if flow.guided {
+                    Button("Skip questions", role: .cancel) { dock.cancel() }
+                        .font(theme.font(size: 13))
+                        .foregroundStyle(theme.muted)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .disabled(!enabled)
+                }
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .overlay(alignment: .top) { Divider().overlay(theme.border) }
         }
-        .padding(16)
-        .background(theme.panel, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(theme.border, lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.12), radius: 20, y: -4)
+        .padding(.top, 12)
+        .presentationBackground(theme.panel)
         .animation(.snappy(duration: 0.2), value: flow.step)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("interaction-dock")
@@ -128,11 +131,9 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                 .foregroundStyle(theme.danger)
         } else {
             if !flow.detail.isEmpty {
-                // Wide code and tables scroll sideways inside it.
-                CappedScroll(maxHeight: flow.guided ? 160 : detailHeight) {
-                    dock.detail(flow.detail)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                // Wide code and tables can still scroll sideways within the message.
+                dock.detail(flow.detail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             if flow.guided {
                 VStack(alignment: .leading, spacing: 6) {
@@ -148,10 +149,8 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if !flow.question.detail.isEmpty {
-                    CappedScroll(maxHeight: detailHeight) {
-                        dock.detail(flow.question.detail)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    dock.detail(flow.question.detail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             if let url = flow.authorizationURL {
@@ -164,15 +163,6 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
                     .foregroundStyle(theme.muted)
             }
             answer
-        }
-    }
-
-    /// How tall the detail grows before it scrolls: taller when nothing
-    /// but the buttons follows it.
-    private var detailHeight: CGFloat {
-        switch flow.mode {
-        case .confirm, .unsupported: 320
-        case .text, .choice, .multiple: 220
         }
     }
 
@@ -241,43 +231,28 @@ struct PhoneInteractionDock<Detail: View, Field: View>: View {
     }
 }
 
-/// A request's title or question, wrapped in full. A very long one scrolls
-/// after six lines rather than pushing the answer off the screen.
+/// The app targets iOS 26, but the shared presentation package also supports older iOS.
+private struct ClearSheetScrollEdges: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectHidden(true, for: .all)
+        } else {
+            content
+        }
+    }
+}
+
+/// A request's title or question, wrapped in full.
 private struct DockTitle: View {
     @Environment(\.conversationTheme) private var theme
     let text: String
 
     var body: some View {
-        CappedScroll(maxHeight: 132) {
-            Text(text)
-                .font(theme.font(size: 17, weight: .semibold))
-                .foregroundStyle(theme.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-/// Content at its own height up to `maxHeight`, then scrolling. Until it
-/// overflows it doesn't scroll, so a swipe on it reaches the dock.
-private struct CappedScroll<Content: View>: View {
-    let maxHeight: CGFloat
-    @ViewBuilder let content: Content
-    @State private var overflows = false
-
-    var body: some View {
-        ScrollView {
-            content.fixedSize(horizontal: false, vertical: true)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDisabled(!overflows)
-        .scrollIndicatorsFlash(trigger: overflows)
-        .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentSize.height > geometry.containerSize.height + 0.5
-        } action: { _, overflowing in
-            overflows = overflowing
-        }
-        .frame(maxHeight: maxHeight)
-        .fixedSize(horizontal: false, vertical: true)
+        Text(text)
+            .font(theme.font(size: 17, weight: .semibold))
+            .foregroundStyle(theme.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -300,7 +275,7 @@ private struct CollapseButton: View {
     }
 }
 
-/// A folded request in the composer's place: what it waits on, and Answer to
+/// A folded request above the composer: what it waits on, and Answer to
 /// open it again.
 public struct CollapsedInteractionDock: View {
     @Environment(\.conversationTheme) private var theme
@@ -404,7 +379,7 @@ private struct OptionList: View {
 
     var body: some View {
         let question = flow.question
-        let rows = VStack(spacing: 0) {
+        VStack(spacing: 0) {
             ForEach(Array(question.options.enumerated()), id: \.element) { index, option in
                 if index > 0 { Divider().padding(.leading, 48) }
                 Button { tap(index) } label: {
@@ -432,12 +407,6 @@ private struct OptionList: View {
             }
         }
         .background(theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        // Long lists scroll inside the dock.
-        if question.options.count > 5 {
-            ScrollView { rows }.frame(maxHeight: 300)
-        } else {
-            rows
-        }
     }
 
     private func selected(_ index: Int, _ option: String) -> Bool {

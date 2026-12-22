@@ -66,6 +66,22 @@ struct SessionComposerTests {
         #expect(composer.editable)
     }
 
+    @Test func scopedComposerSendKeepsTheDraftAfterARefusal() async {
+        let client = FakeComposerClient()
+        client.submitError = ClientError.http(400)
+        let composer = Self.composer(client, snapshot: Self.snapshot(running: "t1"))
+        composer.send(declineInteractionID: "interaction_shown")
+        #expect(client.submitted.isEmpty)
+        composer.draft = "Change direction"
+        composer.send(declineInteractionID: "interaction_shown")
+        composer.send(declineInteractionID: "interaction_newer")
+        await Self.settle()
+        #expect(client.submitted.map(\.declineInteractionId) == ["interaction_shown"])
+        #expect(client.submitted.map(\.text) == ["Change direction"])
+        #expect(composer.draft == "Change direction")
+        #expect(composer.notice?.contains("Update Kit Server") == true)
+    }
+
     @Test func aRefusalKeepsTheDraftUntilItIsEdited() async {
         let client = FakeComposerClient()
         client.submitError = ClientError.http(429)
@@ -269,8 +285,9 @@ final class FakeComposerClient: SessionSendClient, @unchecked Sendable {
     func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {}
 
     func submit(_ session: String, input: WirePromptInput) async throws -> WirePromptSubmission {
-        if let submitError { throw submitError }
+        // Record the request even when the fake server refuses it.
         lock.withLock { _submitted.append(input) }
+        if let submitError { throw submitError }
         return WirePromptSubmission(reservation: WireTurnReservation(sessionId: session, turnId: "t9"), queued: false, queue: Self.emptyQueue)
     }
     func submitPromptCommand(_ id: String, input: WirePromptCommandInput) async throws -> WirePromptSubmission {

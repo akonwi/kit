@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-/// The Mac's dock, in the composer's place: a header with what's being
+/// The Mac's dock, above the composer: a header with what's being
 /// asked, the detail and answer, then buttons. Keys follow the TUI's dock;
 /// only keys a person wouldn't guess, y and n, are shown.
 struct DeskInteractionDock<Detail: View, Field: View>: View {
@@ -11,6 +11,8 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
     @Environment(\.openURL) private var openURL
     let dock: InteractionDock<Detail, Field>
     @FocusState private var focused: Bool
+    @State private var textFocusRequest: UUID?
+    @State private var textFocusPage: Page?
     @State private var bodyHeight: CGFloat = 0
     /// Which way the last move went, so pages slide the way the questions run.
     @State private var direction = Direction.forward
@@ -49,7 +51,7 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
                 }
             )
             .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(bodyHeight, max(96, dock.maxHeight - Self.chromeHeight)))
+            .frame(height: min(bodyHeight, max(44, dock.maxHeight - Self.chromeHeight)))
             if let error = flow.error {
                 DockRule()
                 Text(error).font(theme.font(size: 12)).foregroundStyle(theme.danger).lineLimit(3)
@@ -64,14 +66,17 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
         .foregroundStyle(theme.text)
         .background(theme.panel, in: RoundedRectangle(cornerRadius: 4))
         .clipShape(RoundedRectangle(cornerRadius: 4))
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(theme.border))
+        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(focused ? theme.strongBorder : theme.border))
         // A text question focuses its field instead.
         .focusable(flow.mode != .text)
         .focusEffectDisabled()
         .focused($focused)
         .onKeyPress(phases: .down, action: handle)
-        .onExitCommand { dock.cancel() }
+        .onTapGesture { if flow.mode != .text { focused = true } }
         .animation(motion, value: page)
+        .onChange(of: dock.focusRequest) {
+            if dock.focusRequest != nil { takeKeyboardFocus() }
+        }
         .task(id: page) {
             guard dock.takesFocus, flow.mode != .text else { return }
             await Task.yield()
@@ -142,7 +147,9 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
     @ViewBuilder private var answer: some View {
         switch flow.mode {
         case .text:
-            dock.answerField(submit: { forward { flow.submitText() } }, back: { backward() })
+            dock.answerField(submit: { forward(fromField: true) { flow.submitText() } },
+                             back: { backward(fromField: true) },
+                             focusRequest: textFocusPage == page ? textFocusRequest : nil)
         case .choice, .multiple:
             DockOptionList(flow: flow) { index in
                 focused = true
@@ -234,18 +241,23 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
     // MARK: Keys
 
     private func handle(_ press: KeyPress) -> KeyPress.Result {
-        guard !flow.submitting, !press.modifiers.contains(.command) else { return .ignored }
-        let key = press.characters.lowercased()
-        if flow.guided && press.key == .tab {
-            if press.modifiers.contains(.shift) { backward() } else { forward { flow.next() } }
+        if press.key == .tab, press.modifiers.subtracting(.shift).isEmpty, let returnFocus = dock.returnFocus {
+            returnFocus()
             return .handled
+        }
+        guard !flow.submitting, !press.modifiers.contains(.command) else { return .ignored }
+        if press.key == .escape { dock.cancelFromKeyboard(); return .handled }
+        let key = press.characters.lowercased()
+        if flow.guided, press.modifiers.isEmpty {
+            if press.key == .pageUp { backward(); return .handled }
+            if press.key == .pageDown { forward { flow.next() }; return .handled }
         }
         switch flow.mode {
         case .confirm:
             if key == "y" { forward { flow.confirm(true) }; return .handled }
             if key == "n" { forward { flow.confirm(false) }; return .handled }
             guard flow.offersChoice else { return .ignored }
-            if [.tab, .leftArrow, .rightArrow].contains(press.key) { flow.confirming.toggle(); return .handled }
+            if [.leftArrow, .rightArrow].contains(press.key) { flow.confirming.toggle(); return .handled }
             if press.key == .return { forward { flow.confirm(flow.confirming) }; return .handled }
         case .choice, .multiple:
             if press.key == .upArrow { flow.move(-1); return .handled }
@@ -265,24 +277,46 @@ struct DeskInteractionDock<Detail: View, Field: View>: View {
         return .ignored
     }
 
-    /// Answers, skips, and Next move forward; a next request also arrives as
-    /// a forward move.
-    private func forward(_ action: @escaping () -> Bool) {
-        let dock = dock
-        go(.forward) { dock.forward(action) }
+    private func takeKeyboardFocus() {
+        if flow.mode == .text {
+            textFocusPage = page
+            textFocusRequest = UUID()
+        } else {
+            focused = true
+        }
     }
 
-    private func backward() {
+    /// Answers, skips, and Next move forward; a next request also arrives as
+    /// a forward move.
+    private func forward(fromField: Bool = false, _ action: @escaping () -> Bool) {
+        let dock = dock
+        let keepFocus = fromField || focused
+        go(.forward, keepFocus: keepFocus) {
+            dock.forward {
+                let ready = action()
+                // The answer can disappear or become disabled while it sends.
+                if ready, keepFocus { dock.returnFocus?() }
+                return ready
+            }
+        }
+    }
+
+    private func backward(fromField: Bool = false) {
         let flow = flow
-        go(.backward) { flow.back() }
+        go(.backward, keepFocus: fromField || focused) { flow.back() }
     }
 
     /// An outgoing page keeps the transition it last rendered with, so a
     /// reversal renders the new direction once before the page changes.
-    private func go(_ direction: Direction, _ perform: @escaping () -> Void) {
-        guard direction != self.direction else { perform(); return }
+    private func go(_ direction: Direction, keepFocus: Bool, _ perform: @escaping () -> Void) {
+        let oldPage = page
+        let move = {
+            perform()
+            if keepFocus, oldPage != page { takeKeyboardFocus() }
+        }
+        guard direction != self.direction else { move(); return }
         self.direction = direction
-        DispatchQueue.main.async { perform() }
+        DispatchQueue.main.async { move() }
     }
 }
 

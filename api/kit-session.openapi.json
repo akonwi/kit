@@ -6388,6 +6388,9 @@
             },
             "type": "array"
           },
+          "declineInteractionId": {
+            "type": "string"
+          },
           "text": {
             "type": "string"
           }
@@ -6475,6 +6478,9 @@
           },
           "reservation": {
             "$ref": "#/components/schemas/TurnReservation"
+          },
+          "steered": {
+            "type": "boolean"
           }
         },
         "required": [

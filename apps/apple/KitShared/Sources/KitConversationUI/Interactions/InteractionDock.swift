@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A pending request in the composer's place until it is answered or
+/// A pending request above the composer until it is answered or
 /// cancelled: what's being asked, its detail and answer, then buttons. On the
 /// Mac it follows the TUI's dock, keys included; on iOS it's a card with
 /// full-width buttons that folds away to read the transcript.
@@ -14,10 +14,13 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     let enabled: Bool
     let answerBusy: Bool
     let takesFocus: Bool
+    let focusRequest: UUID?
+    let returnFocus: (() -> Void)?
     let maxHeight: CGFloat
     let redirectHint: String?
     let send: () -> Void
     let cancel: () -> Void
+    let cancelFromKeyboard: () -> Void
     let collapse: (() -> Void)?
     let detail: (String) -> Detail
     let field: (InteractionAnswerField) -> Field
@@ -31,6 +34,8 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     ///     answer, such as with dictated words; Submit waits for it.
     ///   - takesFocus: On the Mac, whether the dock takes keyboard focus when
     ///     it appears. It waits while another part of the window is focused.
+    ///   - focusRequest: On the Mac, changes when the composer hands focus to the dock.
+    ///   - returnFocus: On the Mac, takes focus back to the composer.
     ///   - maxHeight: On the Mac, the tallest the dock may grow; past it the
     ///     body scrolls.
     ///   - redirectHint: What to do with an authorization's page when the
@@ -38,12 +43,14 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     ///     for the address the browser ends up at.
     ///   - send: Sends the flow's answers.
     ///   - cancel: Declines the request.
+    ///   - cancelFromKeyboard: Handles Escape when it should interrupt answer entry first.
     ///   - collapse: On iOS, folds the dock away to read the transcript.
     ///   - detail: A request's or question's detail, as Markdown.
     ///   - field: The field a typed answer goes in.
     public init(flow: InteractionFlow, pendingCount: Int, enabled: Bool = true, answerBusy: Bool = false,
                 takesFocus: Bool = true, maxHeight: CGFloat = .infinity, redirectHint: String? = nil,
-                send: @escaping () -> Void, cancel: @escaping () -> Void, collapse: (() -> Void)? = nil,
+                focusRequest: UUID? = nil, returnFocus: (() -> Void)? = nil,
+                send: @escaping () -> Void, cancel: @escaping () -> Void, cancelFromKeyboard: (() -> Void)? = nil, collapse: (() -> Void)? = nil,
                 @ViewBuilder detail: @escaping (String) -> Detail,
                 @ViewBuilder field: @escaping (InteractionAnswerField) -> Field) {
         self.flow = flow
@@ -51,10 +58,13 @@ public struct InteractionDock<Detail: View, Field: View>: View {
         self.enabled = enabled
         self.answerBusy = answerBusy
         self.takesFocus = takesFocus
+        self.focusRequest = focusRequest
+        self.returnFocus = returnFocus
         self.maxHeight = maxHeight
         self.redirectHint = redirectHint
         self.send = send
         self.cancel = cancel
+        self.cancelFromKeyboard = cancelFromKeyboard ?? cancel
         self.collapse = collapse
         self.detail = detail
         self.field = field
@@ -92,7 +102,8 @@ public struct InteractionDock<Detail: View, Field: View>: View {
     }
 
     /// The field for the current question's typed answer.
-    func answerField(submit: @escaping () -> Void, back: @escaping () -> Void) -> Field {
+    func answerField(submit: @escaping () -> Void, back: @escaping () -> Void,
+                     focusRequest: UUID? = nil) -> Field {
         // The question it was made for, so a page sliding out keeps its text.
         let flow = flow, step = flow.step
         return field(InteractionAnswerField(
@@ -100,7 +111,8 @@ public struct InteractionDock<Detail: View, Field: View>: View {
             text: Binding(get: { flow.answers[step].text }, set: { flow.answers[step].text = $0 }),
             prompt: placeholder, pastesAddress: flow.authorizationURL != nil,
             enabled: enabled && !flow.submitting, autofocus: takesFocus,
-            submit: submit, back: back, cancel: cancel))
+            submit: submit, back: back, cancel: cancel, focusRequest: focusRequest,
+            returnFocus: returnFocus))
     }
 }
 
@@ -122,8 +134,11 @@ public struct InteractionAnswerField {
     public let autofocus: Bool
     /// Return: answers with the text, or skips an optional question.
     public let submit: () -> Void
-    /// Shift-Tab: back to the previous question.
+    /// Page Up: back to the previous question.
     public let back: () -> Void
     /// Escape: declines the request.
     public let cancel: () -> Void
+    /// Explicit Mac keyboard focus, separate from mount-time autofocus.
+    public let focusRequest: UUID?
+    public let returnFocus: (() -> Void)?
 }

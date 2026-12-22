@@ -157,20 +157,6 @@ Examples: `InlinePicker`, compact overflow pickers, toast notifications.
 - Transient pickers commonly use `pickerBg` and avoid extra framing when placement already establishes the boundary
 - Toasts are the exception: use `theme.bg` with a semantic variant-colored border and matching status icon/text
 
-### Interaction dock
-
-Examples: model and plugin confirmation, short input, selection, and guided-question requests.
-
-- Replaces the composer and pending-status row while an interaction is active
-- Spans the full content width without a modal backdrop
-- Leaves the selected Agent/workspace surface visible, selectable, and mouse-scrollable
-- Owns keyboard focus and provides explicit submit and cancel actions
-- Takes its natural height; the workspace shrinks first (to three rows), then
-  option lists window around the highlight, then details scroll
-- Preserves and restores the composer draft, cursor, attachments, and queued follow-ups
-- Shows the oldest server-owned pending request and identifies queue position when needed
-- Must not cancel a server-owned request merely because this client switches sessions or detaches
-
 ### Dialog
 
 Examples: settings, login, session exploration, command palette, workspace file finder.
@@ -197,17 +183,14 @@ Palette pickers use `palette::new_picker`; inline pickers use `tui/inline_picker
 
 Examples: model- or plugin-invoked confirmation, short input, selection, and guided questions.
 
-- Replaces the composer while input is required and spans the primary transcript column
-- Is the dialog panel docked in place: a square `borderDefault` frame on `bg`,
-  a title/meta header and a hint/action footer each separated by connected
-  rules, and no modal backdrop; the frame replaces the shell separators above
-  and below it
-- Guided requests show a step trail in the header meta (`●` answered, `◉`
-  current, `○` remaining) instead of "Question i of N"
-- Keeps the transcript visible and mouse-scrollable while the dock owns keyboard focus
-- Takes its natural height and windows or scrolls long option content only when the terminal is constrained
+- On macOS and in the TUI, the dock sits above the composer without a backdrop and does not capture its focus. On iPhone, the request opens in a native bottom sheet with pinned actions. Swiping it down leaves a pending pill and returns to the unchanged composer.
+- Keeps its existing frame, theme, headings, and actions. Keep the transcript visible and scrollable where room permits; bound and scroll the dock before crowding out the composer.
+- On macOS and in the TUI, enter the dock by clicking or by cycling focus with Tab and Shift+Tab while a request is pending. F6 also works in the TUI. Enter and Escape act in the focused surface; Escape in the composer is not a request response.
+- A real message sent from the composer declines only the shown request, atomically with admitting the message. A turn-owned request steers its running turn without promoting queued follow-ups; a standalone request uses normal start/queue behavior. A stale request is not retargeted. This never answers or approves anything.
+- Opening, typing in, editing, or adding attachments to the composer does not settle a request. Empty Return does not implicitly promote the queue while a request is shown. Explicit dock actions and explicit Send Now keep their own behavior.
+- Guided requests show a step trail in the header meta (`●` answered, `◉` current, `○` remaining) instead of "Question i of N".
 - Uses `InteractionDock.Root`, `InteractionDock.Header`, `InteractionDock.Body`, and `InteractionDock.Footer`
-- Queues concurrent requests rather than stacking multiple visible docks
+- Shows the oldest pending request and identifies queue position when needed. Switching sessions or detaching never cancels a request.
 - Public plugin `confirm`, `input`, and `select` primitives use this surface; arbitrary custom plugin UI remains a dialog
 
 ### Full-screen takeover
@@ -313,7 +296,7 @@ Do not store JSX, components, or callbacks in pane descriptors. Identity reflect
 
 - `WorkspacePaneHost` owns the full-width Agent/workspace tab strip, labeled overflow, modal pane picker, selection, and retention.
 - Agent is permanently first and contains the existing transcript presentation unchanged; omit the strip while no secondary pane is open.
-- The composer remains fixed and available beneath every selected tab of the client showing the whole session (single views have none; see below). `Tab` and `Shift+Tab` move focus between the selected Agent/workspace content and composer; active modal or interaction layers trap those focus intents locally.
+- The composer remains fixed and available beneath every selected tab of the client showing the whole session (single views have none; see below). `Tab` and `Shift+Tab` move focus between the selected Agent/workspace content and composer; only active modal layers trap those focus intents locally.
 - Directory browsing uses the modal workspace file picker, not a retained Explorer tab. Opening a file creates or selects its File tab.
 - Annotations render inline at their anchored lines or ranges and project immediately as synchronized structured chips above the fixed composer on every tab. Activating a chip reveals its resource and anchor. Review is a target-scoped workflow over annotations across File and Diff tabs, not a Review tab; target, changed-file, draft-summary, and submission flows use bounded modals.
 - The subagent roster uses a modal status picker. Only explicitly opened durable conversations, and on macOS those started while the session is attached, become retained tabs.

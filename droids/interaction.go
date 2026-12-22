@@ -498,6 +498,15 @@ func (rt *sdkRuntime) finishSettlingLocked(settlements map[InteractionID]Settlem
 	}
 }
 
+// standaloneDeclineLocked never retargets a stale ID or settles a question
+// owned by a turn, which must be handled by the steering admission path.
+func (rt *sdkRuntime) standaloneDeclineLocked(id InteractionID) map[InteractionID]Settlement {
+	if interaction, pending := rt.interactions[id]; pending && interaction.TurnID == "" {
+		return map[InteractionID]Settlement{id: {Status: InteractionDeclined, Reason: reasonSteered}}
+	}
+	return nil
+}
+
 // turnInteractionsLocked returns the pending interactions the current turn
 // owns, settled as status with reason.
 func (rt *sdkRuntime) turnInteractionsLocked(status InteractionStatus, reason string) map[InteractionID]Settlement {

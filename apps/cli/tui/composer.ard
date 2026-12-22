@@ -15,7 +15,8 @@ use go:time
 // Ref is the Shell's narrow control surface for explicit focus and draft
 // lifecycle events. Its actions always dispatch through the retained Composer.
 struct Ref {
-  focus_action: (fn() Bool)?,
+  focus_action: (fn(Bool) Bool)?,
+  focus_state: (fn() Bool)?,
   clear_action: (fn() Bool)?,
   reset_action: (fn() Bool)?,
   restore_action: (fn(Str) Bool)?,
@@ -36,7 +37,8 @@ struct HistoryEntry {
 
 fn ref() &mut Ref {
   &mut Ref{
-    focus_action: Maybe::new<fn() Bool>(),
+    focus_action: Maybe::new<fn(Bool) Bool>(),
+    focus_state: Maybe::new<fn() Bool>(),
     clear_action: Maybe::new<fn() Bool>(),
     reset_action: Maybe::new<fn() Bool>(),
     restore_action: Maybe::new<fn(Str) Bool>(),
@@ -49,9 +51,25 @@ fn ref() &mut Ref {
 }
 
 impl Ref {
+  fn focused() Bool {
+    match self.focus_state {
+      check => check(),
+      _ => false,
+    }
+  }
+
   fn mut focus() Bool {
+    self.request_focus(false)
+  }
+
+  // An explicit keyboard transfer can focus the composer on any workspace tab.
+  fn mut focus_explicitly() Bool {
+    self.request_focus(true)
+  }
+
+  private fn mut request_focus(explicit: Bool) Bool {
     match self.focus_action {
-      action => action(),
+      action => action(explicit),
       _ => false,
     }
   }
@@ -180,7 +198,7 @@ struct Props {
   sessions: session_mentions::Source,
   load_sessions: fn(),
   // Reports when a draft that runs a shell command starts or stops. The
-  // composer then draws itself as the Bash panel, in the interaction dock's
+  // composer then draws itself as the Bash panel, in the composer's
   // frame, so the Shell drops the rules that would border it.
   bash_changed: fn(Bool),
   // Opens find in the File tab shown, whose Ctrl+F it takes from the
@@ -278,8 +296,11 @@ private fn new(props: &mut Props) &mut Composer {
 impl cui::Lifecycle for Composer {
   fn mut mounted(context: cui::Context) {
     self.context = Maybe::new(context)
-    self.props.control.focus_action = Maybe::new(fn() Bool {
-      self.request_focus()
+    self.props.control.focus_action = Maybe::new(fn(explicit: Bool) Bool {
+      self.request_focus(explicit)
+    })
+    self.props.control.focus_state = Maybe::new(fn() Bool {
+      self.editor_focused()
     })
     self.props.control.clear_action = Maybe::new(fn() Bool {
       self.request_clear()
@@ -332,7 +353,8 @@ impl cui::Lifecycle for Composer {
   }
 
   fn mut unmounting(context: cui::Context) {
-    self.props.control.focus_action = Maybe::new<fn() Bool>()
+    self.props.control.focus_action = Maybe::new<fn(Bool) Bool>()
+    self.props.control.focus_state = Maybe::new<fn() Bool>()
     self.props.control.clear_action = Maybe::new<fn() Bool>()
     self.props.control.reset_action = Maybe::new<fn() Bool>()
     self.props.control.restore_action = Maybe::new<fn(Str) Bool>()
@@ -345,7 +367,7 @@ impl cui::Lifecycle for Composer {
 }
 
 impl Composer {
-  private fn mut request_focus() Bool {
+  private fn mut request_focus(explicit: Bool) Bool {
     match self.context {
       context => {
         let editor = self.editor
@@ -354,7 +376,7 @@ impl Composer {
           // one parent transition may both request focus and replace the
           // Composer with a modal or workspace focus owner.
           let _ = after_commit::once(context, fn() {
-            if self.props.enabled and self.props.focus_eligible {
+            if self.props.enabled and (explicit or self.props.focus_eligible) {
               editor.focus(context)
             }
           })
@@ -1032,7 +1054,7 @@ impl Composer {
 impl cui::Component for Composer {
   fn mut render() cui::View {
     let colors = self.props.themes.current()
-    // A dialog, the interaction dock, or another session takes the composer's
+    // A dialog or another session takes the composer's
     // input, closing its picker.
     if not self.props.enabled {
       self.close_history()

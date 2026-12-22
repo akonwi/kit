@@ -23,6 +23,7 @@ struct GrowingComposerEditor: NSViewRepresentable {
     var exitShell: (() -> Void)? = nil
     var cancel: (() -> Void)? = nil
     var openPalette: (() -> Void)? = nil
+    var focusDock: (() -> Void)? = nil
     var mentions: ComposerMentionState? = nil
     var history: ComposerHistoryState? = nil
     var historySession = ""
@@ -84,6 +85,7 @@ struct GrowingComposerEditor: NSViewRepresentable {
         }
         view.submit = submit
         view.openPalette = openPalette
+        view.focusDock = focusDock
         view.exitShell = exitShell
         view.cancel = cancel
         view.shellEnabled = shellEnabled
@@ -416,6 +418,7 @@ final class ComposerTextView: NSTextView {
 
     var submit: (() -> Void)?
     var openPalette: (() -> Void)?
+    var focusDock: (() -> Void)?
     var mentions: ComposerMentionState?
     var history: ComposerHistoryState?
     var historySession = ""
@@ -542,6 +545,15 @@ final class ComposerTextView: NSTextView {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         let plain = modifiers.isEmpty
         let queryTyping = modifiers.subtracting(.shift).isEmpty
+        if isEditable, !hasMarkedText(), queryTyping, event.keyCode == 48, let focusDock {
+            // Tab moves focus, not the caret or an inline picker selection.
+            guard !event.isARepeat else { return }
+            history?.close()
+            mentions?.close()
+            mentionChanged?()
+            focusDock()
+            return
+        }
         if isEditable, history?.isOpen == true {
             // Option/dead-key input can enter marked-text composition. Do not
             // leave the picker visible while AppKit edits the hidden draft.

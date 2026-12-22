@@ -35,15 +35,19 @@ final class InteractionTextInputTests: XCTestCase {
         let input = InteractionTextInput(text: .constant(""), prompt: "Answer",
                                          submit: { actions.append("submit") },
                                          previous: { actions.append("previous") },
-                                         cancel: { actions.append("cancel") })
+                                         cancel: { actions.append("cancel") },
+                                         returnFocus: { actions.append("focus") })
         let coordinator = input.makeCoordinator()
         let field = NSTextField()
         let editor = NSTextView()
         for selector in [#selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)),
-                         #selector(NSResponder.insertBacktab(_:)), #selector(NSResponder.cancelOperation(_:))] {
+                         #selector(NSResponder.insertBacktab(_:)), #selector(NSResponder.pageUp(_:)),
+                         #selector(NSResponder.pageDown(_:)), #selector(NSResponder.cancelOperation(_:))] {
             XCTAssertTrue(coordinator.control(field, textView: editor, doCommandBy: selector))
         }
-        XCTAssertEqual(actions, ["submit", "submit", "previous", "cancel"])
+        XCTAssertEqual(actions, ["submit", "focus", "focus", "previous", "submit", "cancel"])
+        coordinator.parent.returnFocus = nil
+        XCTAssertFalse(coordinator.control(field, textView: editor, doCommandBy: #selector(NSResponder.insertTab(_:))))
     }
 
     private func findInputBox(in view: NSView) -> InteractionInputBox? {

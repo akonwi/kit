@@ -13,21 +13,28 @@ use kit/tui/markdown
 use kit/tui/theme
 use go:strings
 
-// The interaction dock: the composer's replacement while the agent waits for
-// an answer. It presents the oldest pending request at its natural height,
-// owns keyboard input while no dialog is open, and reports one response per
-// request through `respond`.
+// The interaction dock presents the oldest pending request above the composer.
+// It owns keyboard input when focused, and reports one response per request
+// through `respond`.
 
 // Ref lets Shell return focus to the dock, for example after a dialog closes.
 struct Ref {
   focus_action: (fn() Bool)?,
+  focus_state: (fn() Bool)?,
 }
 
 fn ref() &mut Ref {
-  &mut Ref{focus_action: Maybe::new<fn() Bool>()}
+  &mut Ref{focus_action: Maybe::new<fn() Bool>(), focus_state: Maybe::new<fn() Bool>()}
 }
 
 impl Ref {
+  fn focused() Bool {
+    match self.focus_state {
+      check => check(),
+      _ => false,
+    }
+  }
+
   fn mut focus() Bool {
     match self.focus_action {
       action => action(),
@@ -139,6 +146,9 @@ private fn new(props: &mut Props) &mut Dock {
 impl cui::Lifecycle for Dock {
   fn mut mounted(ctx: cui::Context) {
     self.context = Maybe::new(ctx)
+    self.props.control.focus_state = Maybe::new(fn() Bool {
+      self.focused()
+    })
     self.props.control.focus_action = Maybe::new(fn() Bool {
       self.request_focus()
     })
@@ -149,6 +159,7 @@ impl cui::Lifecycle for Dock {
 
   fn mut unmounting(ctx: cui::Context) {
     self.props.control.focus_action = Maybe::new<fn() Bool>()
+    self.props.control.focus_state = Maybe::new<fn() Bool>()
     match self.receiver {
       receiver => (receiver.stop)(),
       _ => (),
@@ -291,6 +302,18 @@ impl Dock {
     }
   }
 
+  private fn focused() Bool {
+    let panel = match self.focus.current {
+      box => box.is_focused(),
+      _ => false,
+    }
+    let field = match self.input.current {
+      input => input.is_focused(),
+      _ => false,
+    }
+    panel or field
+  }
+
   private fn mut request_focus() Bool {
     match self.context {
       ctx => {
@@ -349,6 +372,7 @@ impl Dock {
 
   // Shows a guided question with its earlier answer, if any, restored.
   private fn mut show_step(step: Int) {
+    let retain_focus = self.focused()
     self.step = step
     self.value = ""
     self.cursor = 0
@@ -384,6 +408,9 @@ impl Dock {
       _ => (),
     }
     self.reveal()
+    if retain_focus {
+      let _ = self.request_focus()
+    }
   }
 
   private fn mut skip() Bool {
@@ -553,13 +580,13 @@ impl Dock {
       self.cancel()
     })
     if self.guided() {
-      bind("interaction.next_question", "Next question", [keymap::key("tab")], fn() Bool {
+      bind("interaction.next_question", "Next question", [keymap::key("page_down")], fn() Bool {
         self.next()
       })
       bind(
         "interaction.previous_question",
         "Previous question",
-        [keymap::key("tab", shift: true)],
+        [keymap::key("page_up")],
         fn() Bool {
           self.back()
         },
@@ -582,12 +609,7 @@ impl Dock {
           bind(
             "interaction.switch",
             "Switch answer",
-            [
-              keymap::key("tab"),
-              keymap::key("tab", shift: true),
-              keymap::key("left"),
-              keymap::key("right"),
-            ],
+            [keymap::key("left"), keymap::key("right")],
             fn() Bool {
               self.switch_choice()
             },
@@ -820,7 +842,7 @@ impl Dock {
           key: "interaction.input.{self.step}",
           styles: ui::style(flex_grow: 1.0),
           placeholder: placeholder,
-          autofocus: self.props.active,
+          autofocus: false,
           ref: self.input,
           on_input: fn(value: Str, ctx: cui::Context) {
             self.value = value
@@ -1099,7 +1121,7 @@ impl Dock {
     let base = match self.mode() {
       Mode::confirm => {
         match self.offers_choice() {
-          true => "tab switch · enter choose · y/n answer",
+          true => "←→ switch · enter choose · y/n answer",
           false => "y yes · n no",
         }
       },
@@ -1114,7 +1136,7 @@ impl Dock {
       _ => "enter submit",
     }
     match self.step > 0 {
-      true => "{base} · shift+tab back · esc cancel",
+      true => "{base} · PgUp back · esc cancel",
       false => "{base} · esc cancel",
     }
   }
@@ -1237,10 +1259,8 @@ impl cui::Component for Dock {
       true => self.bindings(),
       false => Bindings{commands: [], bindings: []},
     }
-    // The dock is the dialog panel docked in the composer's place: the same
-    // frame, header, and footer, on the terminal background. It owns input
-    // from any focus target while no dialog is open, so its keys apply at
-    // application scope beneath dialog priority.
+    // The dock is a framed sibling of the composer. Only focus within the
+    // dock enables its bindings; rendering it never transfers focus.
     cui::box(
       children.*,
       key: "interaction.dock",
@@ -1253,11 +1273,16 @@ impl cui::Component for Dock {
         border: ui::Border::single,
         border_color: colors.border,
       ),
-      autofocus: self.props.active and not self.typing(),
+      on_key: fn(received: &mut event::KeyEvent, ctx: cui::Context) {},
       ref: self.focus,
+      on_mouse: fn(received: &mut event::MouseEvent, ctx: cui::Context) {
+        if received.event_type == event::MouseEventType::up and received.button == event::MouseButton::left {
+          let _ = self.request_focus()
+        }
+      },
       commands: keys.commands,
       bindings: keys.bindings,
-      binding_scope: keymap::ScopeMode::application,
+      binding_scope: keymap::ScopeMode::focus_within,
       binding_priority: 50,
     )
   }

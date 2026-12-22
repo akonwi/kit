@@ -294,3 +294,45 @@ func TestDecodeOperationErrorCarriesTheCompactionFailureReason(t *testing.T) {
 		}
 	}
 }
+
+// Protocol 53 decoders from v0.77.0 do not know the new optional submit
+// argument. Refusal must happen at decoding, before any prompt side effect.
+func TestOldSubmitSchemaRejectsScopedSendBeforeDispatch(t *testing.T) {
+	type oldPromptInput struct {
+		Text          string   `json:"text"`
+		AttachmentIDs []string `json:"attachmentIds,omitempty"`
+		AnnotationIDs []uint64 `json:"annotationIds,omitempty"`
+	}
+	old := Operation[SessionPath, oldPromptInput, protocol.PromptSubmission]{ID: "oldSubmit", Method: SubmitPrompt.Method, Path: SubmitPrompt.Path, Success: SubmitPrompt.Success}
+	mux := http.NewServeMux()
+	calls := 0
+	Handle(mux, ServeOptions{WriteError: func(w http.ResponseWriter, err error) {
+		var got *APIError
+		if !errors.As(err, &got) || got.Code != string(ErrorInvalidRequest) {
+			t.Fatalf("old error: %v", err)
+		}
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	}}, old, func(context.Context, SessionPath, oldPromptInput) (protocol.PromptSubmission, error) {
+		calls++
+		return protocol.PromptSubmission{}, nil
+	})
+	path := strings.ReplaceAll(old.Path, "{sessionID}", "session_test")
+	for _, test := range []struct {
+		input      protocol.PromptInput
+		wantStatus int
+		wantCalls  int
+	}{
+		{protocol.PromptInput{Text: "new direction", DeclineInteractionID: "interaction_0123456789abcdef0123456789abcdef"}, http.StatusBadRequest, 0},
+		{protocol.PromptInput{Text: "plain message"}, http.StatusAccepted, 1},
+	} {
+		body, err := json.Marshal(test.input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, httptest.NewRequest(old.Method, path, strings.NewReader(string(body))))
+		if response.Code != test.wantStatus || calls != test.wantCalls {
+			t.Fatalf("status/calls = %d/%d, want %d/%d", response.Code, calls, test.wantStatus, test.wantCalls)
+		}
+	}
+}

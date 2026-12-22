@@ -105,12 +105,17 @@ Droids provides standard confirm, input, select, and guided-question tools as
 declared interactions. An application chooses whether to include them and
 what to name them.
 
-A prompt submitted to steer while one of the running turn's interactions is
-pending settles that interaction as declined, with a reason the model can
-read, and steers into the turn. This is the only rule. Queued prompts are
-unaffected: they start only after the turn settles. Whether a client lets the
-person send a prompt while an interaction is pending is the client's choice.
-Kit's clients do not; the person answers the interaction first.
+Turn steering declines pending requests owned by that turn, with a reason the
+model can read. An application can scope steering to one exact pending request.
+The decision and steering admission commit together. Kit shows the oldest
+pending request in a dock above the composer on macOS and in the TUI, or in a
+native bottom sheet on iPhone. Dismissing the sheet hides the request without
+settling it or changing the composer draft. A composer message
+carries that request's ID: for a turn-owned request it declines only that one
+and steers its turn, without promoting any queue entries. For a standalone
+request it declines only that one and admits a normal message. If the request
+has settled, the message is admitted normally without retargeting. A message
+is never an answer or approval. Other pending requests may still hold the turn.
 
 **Tool confirmation.**
 

@@ -461,17 +461,18 @@ to send again. The client never automatically resubmits prompts. Queue restorati
 returns all queued messages to the composer together; individual queue editing
 and deletion are unsupported.
 
-Queued messages sit in a tray joined to the top of the Agent composer, or above
+Queued messages sit in a tray joined to the top of the Agent composer, below
 the interaction dock while one is open. Its header reads "N queued" with Edit
 (restore to the composer), Clear, and Send now (steer the running turn). It
 shows the server's first three previews, numbered, then "N more". Rows aren't
 clickable. As in the TUI, Return in an empty composer sends the queue while a
-turn runs.
+turn runs and no request is shown. Explicit Send now remains available.
 
 ### Interaction dock
 
-A pending request takes the Agent composer's place until it is answered or
-cancelled; the draft and attachments come back after. The dock is a frame
+A pending request sits above the Agent composer, which stays mounted and
+editable. Sending a real composer message declines only the displayed request;
+it is never an answer. The dock is a frame
 surface card with a header (warning question icon, title, then the plugin id,
 the guided step trail, and "1 of N" when more wait), the muted Markdown detail
 and the answer, and a footer of buttons. Back sits on the left from the second
@@ -492,16 +493,14 @@ one. Options are lettered A, B, C with a shared label column; six rows show, the
 the list scrolls with the hidden count at each edge. A request this client can't
 present shows that it can only be cancelled.
 
-The dock takes focus when it appears only if the Agent tile is focused. It grows
-to half the pane before its body scrolls.
+The dock does not take focus when it appears. Click or navigate to it to use
+its keys. Its body scrolls when the dock reaches about half the pane.
 
 Consecutive requests share one dock. After an answer is accepted the dock stays
 in its sending state for 300 ms; a request arriving in that window, such as a
-plugin's next question, replaces it in place, and otherwise the composer
-returns. Moving forward through guided questions, or on to a plugin's next
+plugin's next question, replaces it in place, and otherwise the dock closes. Moving forward through guided questions, or on to a plugin's next
 request, slides the body in from the trailing edge; Back slides it the other
-way. The title cross-fades and the height animates; the dock rises in when it appears and fades back
-to the composer when it goes. Reduce Motion keeps only the fades.
+way. The title cross-fades and the height animates; the dock rises in when it appears and fades away when it goes. Reduce Motion keeps only the fades.
 
 ## Transcript rendering
 

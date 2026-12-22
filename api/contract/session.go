@@ -232,9 +232,12 @@ type TurnReservation struct {
 
 // PromptInput requests admission of one droid-owned turn.
 type PromptInput struct {
-	Text          string   `json:"text"`
-	AttachmentIDs []string `json:"attachmentIds,omitempty"`
-	AnnotationIDs []uint64 `json:"annotationIds,omitempty"`
+	// DeclineInteractionID is the request shown in the composer at submission.
+	// Only submit accepts this option; an already settled request is ignored.
+	DeclineInteractionID string   `json:"declineInteractionId,omitempty"`
+	Text                 string   `json:"text"`
+	AttachmentIDs        []string `json:"attachmentIds,omitempty"`
+	AnnotationIDs        []uint64 `json:"annotationIds,omitempty"`
 }
 
 // FollowUpQueue is the renderer-safe projection of deferred session prompts.
@@ -263,8 +266,10 @@ type SessionConfiguration struct {
 	ConfigurationRevision uint64           `json:"configurationRevision"`
 }
 
-// PromptSubmission reports whether a prompt started or became a follow-up.
+// PromptSubmission acknowledges a prompt that started, steered, or queued.
 type PromptSubmission struct {
+	// Steered means Reservation identifies an existing turn, not a new one.
+	Steered     bool             `json:"steered,omitempty"`
 	Reservation *TurnReservation `json:"reservation,omitempty"`
 	Queued      bool             `json:"queued"`
 	Queue       FollowUpQueue    `json:"queue"`

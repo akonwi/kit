@@ -13,6 +13,8 @@ struct SessionInteractionDock: View {
     var takesFocus = true
     /// The tallest the dock may grow; past it the body scrolls.
     var maxHeight: CGFloat = .infinity
+    var focusRequest: UUID?
+    var returnFocus: (() -> Void)?
     let finish: (Bool) -> Void
     @State private var ownDictation = DictationSlot()
     @Environment(\.dictationSlot) private var givenDictation
@@ -32,7 +34,8 @@ struct SessionInteractionDock: View {
             flow: flow, pendingCount: pendingCount, answerBusy: dictating, takesFocus: takesFocus,
             maxHeight: maxHeight,
             redirectHint: "Approve access at this address in Kit's browser, and Kit continues. In another browser, paste the address it ends up at.",
-            send: { finish(false) }, cancel: { finish(true) }
+            focusRequest: focusRequest, returnFocus: returnFocus,
+            send: { finish(false) }, cancel: { finish(true) }, cancelFromKeyboard: cancelFromKeyboard
         ) { source in
             DockMarkdown(source: source)
         } field: { field in
@@ -55,9 +58,10 @@ struct SessionInteractionDock: View {
                     InteractionTextInput(text: field.text, prompt: field.prompt,
                                          submit: { if !dictating { field.submit() } },
                                          previous: field.back,
-                                         cancel: { if dictating { dictationSlot.reset() } else { field.cancel() } },
+                                         cancel: cancelFromKeyboard,
                                          autofocus: field.autofocus || dictatedInto,
-                                         caretAtEnd: dictatedInto)
+                                         caretAtEnd: dictatedInto,
+                                         focusRequest: field.focusRequest, returnFocus: field.returnFocus)
                     if #available(macOS 26, *), dictates {
                         DictationMic(dictation: dictation, size: 24, iconSize: 13)
                     }
@@ -91,6 +95,10 @@ struct SessionInteractionDock: View {
     private var dictating: Bool {
         if #available(macOS 26, *) { return dictation.isActive }
         return false
+    }
+
+    private func cancelFromKeyboard() {
+        if dictating { dictationSlot.reset() } else { finish(true) }
     }
 
     /// Stops recording and puts the words after what's typed.

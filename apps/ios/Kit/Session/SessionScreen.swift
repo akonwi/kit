@@ -147,7 +147,7 @@ struct SessionScreen: View {
                     }
                 }
             }
-            .safeAreaBar(edge: .bottom, spacing: 0) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if feed.unavailable {
                     EmptyView()
                 } else if let agent = agents.focused {

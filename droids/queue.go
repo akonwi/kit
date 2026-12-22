@@ -26,6 +26,9 @@ type QueuedPromptID string
 
 // QueueOptions configures Enqueue.
 type QueueOptions struct {
+	// DeclineInteraction settles one standalone interaction atomically with
+	// admitting the queued prompt. A stale ID is ignored.
+	DeclineInteraction InteractionID
 	// Metadata is bounded application JSON stored with the prompt and returned
 	// with it, so an application can restore the prompt as the person wrote it.
 	// Droids does not interpret it.
@@ -118,7 +121,7 @@ func (d *Droid) Enqueue(ctx context.Context, input Input, options QueueOptions) 
 	rt.queueHeld = false
 	if rt.queueIdleLocked() && len(rt.state.Queue) == 0 {
 		accepted, _ := lifecycleEvent("queue.accepted", "", "", map[string]any{"queued_id": prompt.ID})
-		handle, err := rt.startTurnLocked(ctx, &message, "", "", mutations, []EncodedDurableEvent{accepted}, prompt.ID)
+		handle, err := rt.startTurnDecliningLocked(ctx, &message, "", "", mutations, []EncodedDurableEvent{accepted}, prompt.ID, options.DeclineInteraction)
 		if err != nil {
 			return QueueAdmission{}, err
 		}
@@ -131,9 +134,16 @@ func (d *Droid) Enqueue(ctx context.Context, input Input, options QueueOptions) 
 	}
 	rt.state.Queue = append(rt.state.Queue, prompt.ID)
 	accepted, _ := lifecycleEvent("queue.accepted", "", "", map[string]any{"queued_id": prompt.ID})
-	if err := rt.commitLocked(ctx, mutations, []EncodedDurableEvent{accepted}); err != nil {
+	settlements := rt.standaloneDeclineLocked(options.DeclineInteraction)
+	var commitErr error
+	if len(settlements) > 0 {
+		commitErr = rt.settleInteractionsLocked(ctx, settlements, mutations, []EncodedDurableEvent{accepted})
+	} else {
+		commitErr = rt.commitLocked(ctx, mutations, []EncodedDurableEvent{accepted})
+	}
+	if commitErr != nil {
 		rt.state = before
-		return QueueAdmission{}, err
+		return QueueAdmission{}, commitErr
 	}
 	rt.queued[prompt.ID] = prompt
 	admission := QueueAdmission{Prompt: queuedPromptFromDurable(prompt, message)}

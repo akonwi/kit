@@ -199,7 +199,80 @@ func (m *Manager) SubmitPromptInput(ctx context.Context, sessionID string, promp
 		return PromptSubmission{}, err
 	}
 	defer m.endAdmission()
+	if prompt.DeclineInteractionID != "" {
+		reservation, err := m.steerComposerPrompt(ctx, loaded, sessionID, prompt)
+		if err == nil {
+			loaded.mu.Lock()
+			queue := loaded.followUps
+			loaded.mu.Unlock()
+			return PromptSubmission{Steered: true, Reservation: reservation, Queue: queue}, nil
+		}
+		if !errors.Is(err, droids.ErrInteractionNotFound) {
+			return PromptSubmission{}, err
+		}
+	}
 	return m.queueFollowUp(ctx, loaded, sessionID, prompt)
+}
+
+// steerComposerPrompt attempts only scoped steering. The droid checks the ID
+// under the same lock as durable admission; ErrInteractionNotFound means nothing was
+// admitted, so the caller can use the normal send path.
+func (m *Manager) steerComposerPrompt(ctx context.Context, loaded *runtime, sessionID string, prompt PromptInput) (RunReservation, error) {
+	// Avoid reserving attachments/annotations twice for a standalone or stale
+	// request. This read is just an optimization; it never authorizes steering.
+	pending, err := loaded.droid.Interactions(ctx)
+	if err != nil {
+		return RunReservation{}, err
+	}
+	id := droids.InteractionID(prompt.DeclineInteractionID)
+	if !slices.ContainsFunc(pending, func(request droids.Interaction) bool { return request.ID == id && request.TurnID != "" }) {
+		return RunReservation{}, droids.ErrInteractionNotFound
+	}
+	prepared, err := m.prepareAnnotations(ctx, loaded, sessionID, prompt)
+	if err != nil {
+		return RunReservation{}, err
+	}
+	var records []kitannotation.Record
+	submission := ""
+	if prepared != nil {
+		defer prepared.Abort()
+		records = prepared.Records
+		submission, err = identifier.New("annotation_submission_")
+		if err != nil {
+			return RunReservation{}, err
+		}
+	}
+	content, err := m.resolvePromptContent(ctx, sessionID, loaded.model, prompt, records, submission)
+	if err != nil {
+		return RunReservation{}, err
+	}
+	if prepared != nil {
+		if err := prepared.Reserve(ctx, submission); err != nil {
+			return RunReservation{}, err
+		}
+	}
+	handle, err := loaded.droid.Prompt(ctx, droids.Input{Content: content}, droids.PromptOptions{Steer: true, SteerInteraction: id})
+	if errors.Is(err, droids.ErrBusy) {
+		return RunReservation{}, ErrBusy
+	}
+	if errors.Is(err, droids.ErrClosed) {
+		return RunReservation{}, ErrClosed
+	}
+	if err != nil {
+		return RunReservation{}, err
+	}
+	if prepared != nil {
+		// The prompt is durable. If finalizing fails, recovery uses its
+		// annotation receipt; returning failure would invite a duplicate send.
+		messageID, _ := loaded.droid.AnnotationSubmissionMessageID(context.WithoutCancel(ctx), submission)
+		_ = prepared.Commit()
+		if messageID != "" {
+			m.AnnotationsSubmitted(sessionID, string(messageID), prompt.AnnotationIDs)
+		}
+		prepared.Release()
+	}
+	turnID := string(handle.TurnID())
+	return RunReservation{SessionID: sessionID, TurnID: turnID, RunID: turnID}, nil
 }
 
 // queueFollowUp resolves prompt and admits it to the droid's queue. Its
@@ -240,7 +313,7 @@ func (m *Manager) queueFollowUp(ctx context.Context, loaded *runtime, sessionID 
 	if prepared != nil {
 		pinned = prepared.Queue()
 	}
-	admission, err := loaded.droid.Enqueue(ctx, droids.Input{Content: content}, droids.QueueOptions{})
+	admission, err := loaded.droid.Enqueue(ctx, droids.Input{Content: content}, droids.QueueOptions{DeclineInteraction: droids.InteractionID(prompt.DeclineInteractionID)})
 	if err != nil {
 		if pinned != nil {
 			pinned.Release()

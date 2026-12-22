@@ -241,7 +241,7 @@ final class SessionComposer {
 
     /// Sends the draft, runs the picked command with it, or runs a prompt
     /// command when the draft starts with one.
-    func send() {
+    func send(declineInteractionID: String? = nil) {
         guard case .send(enabled: true) = action else { return }
         noticeDismissed = false
         if let shell {
@@ -298,7 +298,8 @@ final class SessionComposer {
         diagramsSent = diagrams.items.map(\.id)
         sends += 1
         operations.submit(client: client, session: id,
-                          input: WirePromptInput(text: text, attachmentIds: attachments, annotationIds: notes.map(\.id)),
+                          input: WirePromptInput(text: text, attachmentIds: attachments, annotationIds: notes.map(\.id),
+                                                 declineInteractionId: declineInteractionID),
                           draft: sent, uncertain: uncertain, acknowledged: acknowledged)
     }
 
@@ -437,9 +438,9 @@ final class SessionComposer {
     /// Sends dictated words with the attachments and comments waiting. The
     /// mic shows only while the draft has no words, so they replace it. If
     /// the message can't go, the words stay in the draft.
-    func sendDictation(_ text: String) {
+    func sendDictation(_ text: String, declineInteractionID: String? = nil) {
         place(text)
-        send()
+        send(declineInteractionID: declineInteractionID)
     }
 
     /// Attaches a file's bytes; it uploads at once.

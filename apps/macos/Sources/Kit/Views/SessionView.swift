@@ -51,12 +51,13 @@ struct SessionComposerRegion: View {
     @Bindable var state: SessionStore
     /// The tallest the interaction dock may grow.
     var dockHeight: CGFloat = .infinity
+    @State private var dockFocusRequest: UUID?
     var body: some View {
         let docked = state.dockedInteraction
         VStack(spacing: 8) {
-            if docked == nil {
+            do {
                 let line = state.unavailable ? nil : ActivityLine.resolve(
-                    activity: state.activity,
+                    activity: docked == nil ? state.activity : nil,
                     compaction: state.compactionOperation.pending ? state.compactionOperation.title : nil,
                     retryAt: state.selected?.providerRetryAt,
                     retryAttempt: state.selected?.providerRetryCount,
@@ -75,13 +76,16 @@ struct SessionComposerRegion: View {
                 }, dismiss: { state.bashOperation.dismissError() })
             }
             if let flow = docked {
-                queuedTray(joined: false)
                 let workspace = state.ui.workspace
                 // One dock for consecutive requests: the next one swaps in
                 // place instead of remounting.
                 SessionInteractionDock(flow: flow, pendingCount: max(1, state.interactions.count),
-                                       takesFocus: workspace.tile(containing: .conversation) == workspace.focusedTile,
-                                       maxHeight: dockHeight) { state.finishInteraction(cancelled: $0) }
+                                       takesFocus: false, maxHeight: dockHeight,
+                                       focusRequest: dockFocusRequest,
+                                       returnFocus: { state.ui.composerFocus += 1 }) {
+                    state.finishInteraction(cancelled: $0, expected: flow)
+                }
+                    .environment(\.dictationSlot, nil)
                     // The authorization page's redirect answers the request,
                     .environment(\.openURL, .workspace(workspace, beside: .conversation) { [state] url in
                         url == flow.authorizationURL && state.openAuthorization(flow)
@@ -91,14 +95,14 @@ struct SessionComposerRegion: View {
                     .frame(maxWidth: .infinity)
                     .transition(reduceMotion ? .opacity
                                 : .asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
-            } else {
-                // The tray and composer share a border line.
-                VStack(spacing: -1) {
-                    queuedTray(joined: true)
-                    ComposerView(state: state, joinedTop: showsQueue)
-                }
-                .transition(.opacity)
             }
+            // The tray and composer share a border line, independently of the dock.
+            VStack(spacing: -1) {
+                queuedTray(joined: true)
+                ComposerView(state: state, joinedTop: showsQueue, declineRequestID: state.interactions.first?.requestID,
+                             focusDock: state.interactions.isEmpty ? nil : { dockFocusRequest = UUID() })
+            }
+            .layoutPriority(1)
             // A server that can't serve the session says so across the tab.
             if !state.isDemo && !state.unavailable && !state.offline && state.connectionState != .connected {
                 HStack {

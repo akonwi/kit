@@ -123,6 +123,8 @@ fn mount(terminal: headless::TestApp, state: &mut Model) cui::Renderer {
   let themes = theme::context(theme::store(theme::system()))
   let renderer = cui::mount(app, cui::child(host, HostProps{model: state, themes: themes}))
   settle(terminal)
+  let _ = state.control.focus()
+  settle(terminal)
   renderer
 }
 
@@ -613,7 +615,7 @@ test fn guided_questions_collect_every_answer_into_one_response() Void!Str {
       "│▌A   Next to the source  src/clamp.test.ts                            │",
       "│ B   Top-level tests/    tests/clamp.test.ts                          │",
       "├──────────────────────────────────────────────────────────────────────┤",
-      "│ ↑↓ move · enter/space select · shift+tab back · esc cancel   Cancel  │",
+      "│ ↑↓ move · enter/space select · PgUp back · esc cancel        Cancel  │",
       "└──────────────────────────────────────────────────────────────────────┘",
     ],
   )
@@ -662,28 +664,28 @@ test fn guided_questions_collect_every_answer_into_one_response() Void!Str {
   )
 }
 
-test fn shift_tab_returns_to_earlier_answers() Void!Str {
+test fn page_up_returns_to_earlier_answers() Void!Str {
   let terminal = headless::new(72, 14)
   defer terminal.destroy()
   let state = model(setup_questions())
   let renderer = mount(terminal, state)
   defer renderer.destroy()
   type_text(terminal, "test")
-  press(terminal, "tab")
+  press(terminal, "page_down")
   press(terminal, "down")
-  press(terminal, "tab")
+  press(terminal, "page_down")
   press(terminal, "space")
-  press(terminal, "tab", shift: true)
+  press(terminal, "page_up")
   try testing::assert(
     rows(terminal).at(6).or("") == "│ Where should test files live?                                        │" and rows(terminal).at(10).or("") == "│▌B   Top-level tests/    tests/clamp.test.ts                          │",
     "going back restores the chosen option",
   )
-  press(terminal, "tab", shift: true)
+  press(terminal, "page_up")
   try testing::assert(
     rows(terminal).at(8).or("") == "│ What should the npm script be called?                                │" and rows(terminal).at(10).or("") == "│  test                                                                │",
     "going back restores the text answer",
   )
-  press(terminal, "tab", shift: true)
+  press(terminal, "page_up")
   testing::assert(
     state.responses.size() == 0 and rows(terminal).at(8).or("") == "│ What should the npm script be called?                                │",
     "the first question has nothing before it",
@@ -697,7 +699,7 @@ test fn only_optional_questions_can_be_skipped() Void!Str {
   let renderer = mount(terminal, state)
   defer renderer.destroy()
   press(terminal, "return")
-  press(terminal, "tab")
+  press(terminal, "page_down")
   try testing::assert(
     rows(terminal).at(8).or("") == "│ What should the npm script be called?                                │",
     "a required question needs an answer",
@@ -753,8 +755,8 @@ test fn a_yes_no_question_answers_only_from_a_choice() Void!Str {
       "└──────────────────────────────────────────────────────────┘",
     ],
   )
-  press(terminal, "tab")
-  try testing::assert(state.responses.size() == 0, "Tab does not choose for the user")
+  press(terminal, "page_down")
+  try testing::assert(state.responses.size() == 0, "Page Down does not choose for the user")
   press(terminal, "n")
   let response = try only_response(state)
   let enable = try answer(response, "enable")
@@ -881,7 +883,7 @@ test fn a_plugin_confirmation_shows_its_source_labels_and_default() Void!Str {
       "│                                                          │",
       "│   Show toast     Do not show                             │",
       "├──────────────────────────────────────────────────────────┤",
-      "│ tab switch · enter choose · y/n answer · esc cancel      │",
+      "│ ←→ switch · enter choose · y/n answer · esc cancel       │",
       "└──────────────────────────────────────────────────────────┘",
     ],
   )
@@ -890,10 +892,10 @@ test fn a_plugin_confirmation_shows_its_source_labels_and_default() Void!Str {
     same(fill(terminal, 3, 8), colors.primary) and same(fill(terminal, 18, 8), colors.surface),
     "the default answer is highlighted",
   )
-  press(terminal, "tab")
+  press(terminal, "right")
   testing::assert(
     same(fill(terminal, 3, 8), colors.surface) and same(fill(terminal, 18, 8), colors.primary),
-    "Tab highlights the other answer",
+    "Right highlights the other answer",
   )
 }
 

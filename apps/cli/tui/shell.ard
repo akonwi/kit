@@ -224,9 +224,6 @@ struct Shell {
   composer_bash: Bool,
   composer_control: &mut composer::Ref,
   dock_control: &mut interaction_dock::Ref,
-  // Whether the last render presented the interaction dock, so focus can
-  // return to the composer once the last request settles.
-  dock_shown: Bool,
   // 1 at the start of copy feedback, fading to 0 over 350ms.
   selection_copy_pulse: Float64,
   selection_copy_base: ui::Color,
@@ -299,7 +296,6 @@ fn new(props: &mut Props) &mut Shell {
     composer_bash: false,
     composer_control: composer::ref(),
     dock_control: interaction_dock::ref(),
-    dock_shown: false,
     selection_copy_pulse: 0.0,
     selection_copy_base: ui::rgb(0, 0, 0),
     selection_menu: Maybe::new<SelectionMenu>(),
@@ -657,6 +653,7 @@ impl Shell {
   }
 
   fn mut session_conversation() cui::View {
+    let request = self.attached.interaction()
     let colors = self.props.themes.current()
     let children = &mut List::new<cui::View>()
     if self.workspace.shown() {
@@ -665,7 +662,7 @@ impl Shell {
     }
     // Keep the transcript retained so workspace switches preserve its virtual
     // list anchor, selection, and already-parsed message surfaces.
-    // Workspaces keep three rows when the interaction dock needs the rest.
+    // When the dock needs room, the transcript gives it up before the composer.
     children.push(
       cui::box(
         [self.transcript_view()],
@@ -673,7 +670,12 @@ impl Shell {
         styles: ui::style(
           flex_grow: 1.0,
           flex_basis: ui::cells(0),
-          min_height: ui::cells(3),
+          min_height: ui::cells(
+            match request.is_some() {
+              true => 0,
+              false => 3,
+            },
+          ),
           display: match self.workspace.on_agent() {
             true => ui::Display::flex,
             false => ui::Display::none,
@@ -686,41 +688,24 @@ impl Shell {
     // out of Scratchpad so those updates cannot resize the focused editor and
     // force its cursor back into view.
     // A dock stays presented beneath dialogs; it only stops owning input.
-    let request = self.attached.interaction()
-    let docked = self.docked()
-    // Elsewhere only the chips show, so the status line's changes don't
-    // resize the pane.
-    if not docked {
-      let pending = self.pending()
-      if pending.status or chrome::has_chips(pending) {
-        children.push(chrome::pending_row(self.props.themes, pending))
-      }
+    let pending = self.pending()
+    if pending.status or chrome::has_chips(pending) {
+      children.push(chrome::pending_row(self.props.themes, pending))
     }
-    // The dock's frame, or the Bash panel's, separates it from the
-    // workspace and footer.
-    if not self.framed() {
-      children.push(layout::divider(colors.border))
-    }
-    // The composer stays mounted behind the dock so its draft survives.
-    children.push(
-      cui::box(
-        [self.composer_view()],
-        key: "composer.host",
-        styles: ui::style(
-          flex_direction: ui::FlexDirection::column,
-          flex_shrink: 0.0,
-          display: match docked {
-            true => ui::Display::none,
-            false => ui::Display::flex,
-          },
-        ),
-      ),
-    )
     match request {
       pending => children.push(self.dock_view(pending)),
       _ => (),
     }
-    self.track_dock(docked)
+    if not self.framed() {
+      children.push(layout::divider(colors.border))
+    }
+    children.push(
+      cui::box(
+        [self.composer_view()],
+        key: "composer.host",
+        styles: ui::style(flex_direction: ui::FlexDirection::column, flex_shrink: 0.0),
+      ),
+    )
     cui::box(
       children.*,
       styles: ui::style(flex_grow: 1.0, flex_direction: ui::FlexDirection::column),
@@ -1447,7 +1432,7 @@ impl Shell {
 
   fn mut pending() chrome::Pending {
     chrome::Pending{
-      status: self.workspace.on_agent(),
+      status: self.workspace.on_agent() and (self.attached.interaction().is_none() or self.attached.notice != ""),
       notice: self.attached.notice,
       activity: self.attached.activity(),
       follow_ups: self.attached.follow_ups,
@@ -1612,6 +1597,7 @@ impl Shell {
 
   fn mut dock_view(request: protocol::InteractionRequest) cui::View {
     let attached = self.attached
+    let scope = self.session_scope_id
     interaction_dock::dock(
       interaction_dock::Props{
         themes: self.props.themes,
@@ -1620,7 +1606,7 @@ impl Shell {
         active: self.modal_closed(),
         submitting: attached.interaction_responding == request.ID,
         respond: fn(response: protocol::InteractionResponse) {
-          self.request_interaction_response(response)
+          self.request_interaction_response(response, scope)
         },
         control: self.dock_control,
         open_url: self.props.open_url,
@@ -1633,35 +1619,33 @@ impl Shell {
 
   // The dock answers through Shell's context so the attachment's submitting
   // state renders with the response.
-  fn mut request_interaction_response(response: protocol::InteractionResponse) {
+  fn mut request_interaction_response(response: protocol::InteractionResponse, scope: Int) {
     match self.context {
       context => {
         let _ = context.dispatch(fn() {
-          self.attached.respond_interaction(response)
+          if scope == self.session_scope_id {
+            self.attached.respond_interaction(response)
+          }
         })
       },
       _ => (),
     }
   }
 
-  // Returns focus to the composer once the last pending request settles. A
-  // newly shown dock takes focus itself when it mounts.
-  private fn mut track_dock(docked: Bool) {
-    if self.dock_shown and (not docked) and self.modal_closed() and self.workspace.on_agent() {
-      self.focus_composer()
-    }
-    self.dock_shown = docked
-  }
-
   fn mut composer_view() cui::View {
+    let scope = self.session_scope_id
+    let request_id = match self.attached.interaction() {
+      request => request.ID,
+      _ => "",
+    }
     composer::view(
       composer::Props{
         themes: self.props.themes,
-        enabled: self.modal_closed() and not self.attached.feedback_pending(),
+        enabled: self.modal_closed(),
         focus_eligible: self.modal_closed() and self.workspace.on_agent(),
         control: self.composer_control,
         submit: fn(text: Str) Bool {
-          self.request_composer_submit(text)
+          self.request_composer_submit(text, scope, request_id)
         },
         attach: fn(paths: [Str]) Bool {
           self.request_attachments(paths)
@@ -1714,8 +1698,8 @@ impl Shell {
 
   // Composer callbacks re-enter Shell through its owning context.
   // A draft waits while its attachments cannot be sent.
-  fn mut request_composer_submit(text: Str) Bool {
-    if self.phase != Phase::ready or not self.attached.can_submit() {
+  fn mut request_composer_submit(text: Str, scope: Int, request_id: Str) Bool {
+    if self.phase != Phase::ready or scope != self.session_scope_id or (not self.attached.can_submit() or self.attached.sending_message) {
       false
     } else {
       match self.attached.send_blocker(text) {
@@ -1729,7 +1713,9 @@ impl Shell {
           match self.context {
             context => {
               let _ = context.dispatch(fn() {
-                self.attached.submit(text)
+                if scope == self.session_scope_id {
+                  self.attached.submit(text, request_id)
+                }
               })
               true
             },
@@ -1868,6 +1854,11 @@ impl cui::Component for Shell {
     if not self.modal_closed() {
       self.selection_menu = Maybe::new<SelectionMenu>()
     }
+    if self.phase == Phase::ready and (not self.viewing()) and self.modal_closed() and (not self.docked()) and self.dock_control.focused() {
+      // The focused request is about to unmount. Return to the draft rather
+      // than leave the shell without a focus owner.
+      let _ = self.composer_control.focus_explicitly()
+    }
     let interrupt = keymap::simple_command("app.interrupt", "Clear or quit", fn() Bool {
       match self.modal_closed() {
         true => self.interrupt(),
@@ -1879,6 +1870,36 @@ impl cui::Component for Shell {
     commands.push(interrupt)
     bindings.push(keymap::binding(keymap::key("c", ctrl: true), interrupt.with()))
     if self.phase == Phase::ready and self.modal_closed() {
+      if self.docked() and not self.viewing() {
+        let switch_focus = keymap::simple_command(
+          "interaction.focus",
+          "Switch focus between request and composer",
+          fn() Bool {
+            if self.dock_control.focused() {
+              self.composer_control.focus_explicitly()
+            } else {
+              self.dock_control.focus()
+            }
+          },
+        )
+        commands.push(switch_focus)
+        bindings.push(keymap::binding(keymap::key("f6"), switch_focus.with()))
+        let cycle = keymap::simple_command(
+          "interaction.cycle_focus",
+          "Cycle focus between request and composer",
+          fn() Bool {
+            // Forward and backward wrap to the same destination with two stops.
+            if self.composer_control.focused() or self.dock_control.focused() {
+              switch_focus.with().invoke()
+            } else {
+              false
+            }
+          },
+        )
+        commands.push(cycle)
+        bindings.push(keymap::binding(keymap::key("tab"), cycle.with()))
+        bindings.push(keymap::binding(keymap::key("tab", shift: true), cycle.with()))
+      }
       let open_palette = keymap::simple_command("palette.open", "Open command palette", fn() Bool {
         self.open_command_palette()
       })
@@ -2107,7 +2128,7 @@ impl Shell {
   // 0070): while the composer isn't shown, and outside the transcript's
   // messages and output, a subagent's, and the scratchpad.
   fn mut comment_source(x: Int, y: Int) Str? {
-    match self.phase == Phase::ready and not self.docked() {
+    match self.phase == Phase::ready {
       false => Maybe::new<Str>(),
       true => self.comment_regions.at(x, y),
     }
@@ -2190,7 +2211,7 @@ impl Shell {
           if action == "copy" {
             self.copy_selection(ctx, text)
             self.restore_focus(ctx)
-          } else if action == "comment" and source.is_some() and self.modal_closed() and (not self.docked()) {
+          } else if action == "comment" and source.is_some() and self.modal_closed() {
             self.active_modal = text_comment::Request{
               quote: text,
               source: source.expect("a source"),
@@ -2251,8 +2272,7 @@ impl Shell {
     self.notifications.show(title, detail, variant, persistent)
   }
 
-  // The rule above the footer; the interaction dock's frame, or the Bash
-  // panel's, replaces it.
+  // The Bash panel frame replaces the rule above the footer.
   fn footer_rule(colors: theme::Theme) cui::View {
     match self.framed() {
       true => cui::box([], styles: ui::style(height: ui::cells(0), flex_shrink: 0.0)),
@@ -2260,15 +2280,14 @@ impl Shell {
     }
   }
 
-  // Whether the interaction dock replaces the composer.
+  // Whether the session is presenting a pending request.
   fn docked() Bool {
     self.phase == Phase::ready and self.attached.interaction().is_some()
   }
 
-  // Whether the dock or the Bash panel is drawn in its own frame, in place of
-  // the rules around the composer.
+  // Whether the composer is drawn as a Bash panel in its own frame.
   fn framed() Bool {
-    self.docked() or self.phase == Phase::ready and self.composer_bash
+    self.phase == Phase::ready and self.composer_bash
   }
 
   // Whether no root dialog is open.
@@ -2344,8 +2363,6 @@ impl Shell {
       let _ = after_commit::once(context, fn() {
         connect.focus(context)
       })
-    } else if self.phase == Phase::ready and self.attached.feedback_pending() {
-      let _ = self.dock_control.focus()
     } else if self.phase == Phase::ready {
       self.focus_selected()
     }
@@ -3806,7 +3823,7 @@ test fn ctrl_c_clears_staged_files_before_quitting() Void!Str {
   testing::assert(quits.size() == 1, "the next Ctrl+C quits")
 }
 
-test fn a_pending_request_replaces_the_composer_until_it_settles() Void!Str {
+test fn a_pending_request_leaves_the_composer_visible_and_focused() Void!Str {
   let terminal = headless::new(60, 14)
   defer terminal.destroy()
   let subject = new(
@@ -3844,48 +3861,62 @@ test fn a_pending_request_replaces_the_composer_until_it_settles() Void!Str {
   defer renderer.destroy()
   terminal.flush()
   terminal.flush()
-  let painted = &mut List::new<Str>()
-  for row in strings::Split(terminal.frame().text(), "\n") {
-    painted.push(strings::TrimRight(row, " "))
-  }
-  let shown = strings::Join(painted, "|\n")
-  let expected = [
-    "  Fix pager",
-    "────────────────────────────────────────────────────────────",
-    "                            k i t",
-    "                         ━━━━━━━━━━━",
-    "",
-    "               Ask a question or give a task.",
-    "┌──────────────────────────────────────────────────────────┐",
-    "│ Delete the generated snapshots?                          │",
-    "├──────────────────────────────────────────────────────────┤",
-    "│   Yes     No                                             │",
-    "├──────────────────────────────────────────────────────────┤",
-    "│ y yes · n no · esc cancel                        Cancel  │",
-    "└──────────────────────────────────────────────────────────┘",
-    "",
-  ]
+  let shown = terminal.frame().text()
+  let rows = strings::Split(shown, "\n")
+  mut dock_row = -1
+  mut composer_row = -1
   mut index = 0
-  while index < expected.size() {
-    try testing::assert(
-      painted.at(index).or("") == expected.at(index).or(""),
-      "row {index}; the docked panel takes the composer's place:\n{shown}|",
-    )
+  for row in rows {
+    if row.contains("Delete the generated snapshots?") {
+      dock_row = index
+    }
+    if row.contains("Ask kit to do something…") {
+      composer_row = index
+    }
     index =+ 1
   }
-  try testing::assert(
-    not terminal.frame().text().contains("Ask kit"),
-    "the composer is hidden:\n{shown}|",
-  )
+  try testing::assert(dock_row > 0 and composer_row > dock_row, "dock sits above the composer:\n{shown}")
   let frame = terminal.frame().cell(
     0,
-    6,
+    dock_row - 1,
   ).expect("dock frame").style.foreground.expect("frame color")
+  terminal.key(typed("y"))
+  terminal.flush()
+  try testing::assert(
+    terminal.frame().text().contains("\n y"),
+    "a confirmation shortcut types into the still-focused composer",
+  )
   let border = theme::system().border
   try testing::assert(
     frame.red == border.red and frame.green == border.green and frame.blue == border.blue,
     "the dock uses the dialog border color",
   )
+
+  terminal.key(typed_key("tab", shift: true))
+  terminal.flush()
+  try testing::assert(subject.dock_control.focused(), "Shift+Tab enters the dock")
+  // A repaint while the request is still pending must not restore composer
+  // focus. The live terminal can repaint between Tab press and release.
+  renderer.update(fn() {})
+  terminal.flush()
+  terminal.flush()
+  try testing::assert(subject.dock_control.focused(), "rerendering a pending request keeps dock focus")
+  terminal.key(typed_key("tab", shift: true))
+  terminal.flush()
+  terminal.flush()
+  try testing::assert(subject.composer_control.focused(), "Shift+Tab wraps back to the composer")
+
+  terminal.key(typed_key("tab"))
+  terminal.flush()
+  try testing::assert(subject.dock_control.focused(), "Tab wraps forward into the dock")
+  terminal.key(typed_key("tab"))
+  terminal.flush()
+  terminal.flush()
+  try testing::assert(subject.composer_control.focused(), "Tab moves forward to the composer")
+
+  terminal.key(typed_key("f6"))
+  terminal.flush()
+  try testing::assert(subject.dock_control.focused(), "F6 still enters the dock")
 
   renderer.update(fn() {
     subject.attached.apply_events(
@@ -3899,9 +3930,20 @@ test fn a_pending_request_replaces_the_composer_until_it_settles() Void!Str {
     )
   })
   terminal.flush()
+  terminal.flush()
+  try testing::assert(
+    subject.composer_control.focused(),
+    "settling the focused dock returns to the composer",
+  )
+  terminal.key(typed_key("tab", shift: true))
+  terminal.flush()
+  try testing::assert(subject.composer_control.focused(), "without a dock, Shift+Tab leaves focus alone")
+  terminal.key(typed_key("tab"))
+  terminal.flush()
+  try testing::assert(subject.composer_control.focused(), "without a dock, Tab leaves focus alone")
   testing::assert(
-    terminal.frame().text().contains("Ask kit to do something…"),
-    "the composer returns once the request settles",
+    terminal.frame().text().contains("\n y"),
+    "the composer keeps its draft when the dock settles",
   )
 }
 
@@ -4168,13 +4210,13 @@ test fn a_secondary_click_without_selected_text_opens_nothing() Void!Str {
   testing::assert(not subject.selection_menu.is_some(), "no menu without a selection")
 }
 
-private fn typed_key(name: Str) &mut event::KeyEvent {
+private fn typed_key(name: Str, shift: Bool?) &mut event::KeyEvent {
   event::key(
     name,
     "",
     event::KeyEventType::press,
     event::Modifiers{
-      shift: false,
+      shift: shift.or(false),
       ctrl: false,
       alt: false,
       super: false,
