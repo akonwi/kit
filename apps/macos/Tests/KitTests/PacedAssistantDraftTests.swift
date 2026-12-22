@@ -1,3 +1,4 @@
+import KitStreamingMarkdown
 import KitTranscript
 import SwiftUI
 import Testing
@@ -228,16 +229,60 @@ extension PacedAssistantDraftTests {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
         let player = StreamingPlayer(file: file)
-        #expect(player.settings == .slower)
+        #expect(player.settings == .reading)
         player.settings.phraseSize = 4
         player.settings.delivery = .instant
-        await Task.yield()
-        #expect(player.draft.paragraphs == ["What"])
+        player.togglePause()
+        #expect(player.paused)
+        #expect(player.delivered == player.source.count)
         #expect(StreamingPlayer(file: file).settings == player.settings)
         player.skip()
         #expect(player.finished)
         player.restoreDefaults()
-        #expect(player.draft.paragraphs == ["What changed"])
+        player.settings.delivery = .steady
+        player.step()
+        #expect(player.visibleCount == 24)
+        player.step()
+        #expect(player.visibleCount == 48)
+        player.useCustom("## Test\n\nHello 👋")
         player.skip()
+    }
+}
+
+extension PacedAssistantDraftTests {
+    @Test func galleryMatchesMarkdownAcrossDeliveries() {
+        for example in StreamingExample.allCases where example != .custom {
+            var stream = StreamingDocument(links: .web)
+            let source = example.source
+            var rest = source[...]
+            while !rest.isEmpty {
+                let next = rest.prefix(37)
+                stream.append(String(next))
+                rest = rest[next.endIndex...]
+                stream.reveal(phraseSize: 7, acceleration: 1, step: true)
+                let expected = MarkdownContent(source: stream.source, links: .web)
+                #expect(stream.blocks == expected.blocks, "\(example) after \(stream.visibleCount)")
+            }
+            stream.append("", final: true)
+            #expect(stream.source == source)
+            #expect(stream.finished)
+        }
+    }
+}
+
+extension PacedAssistantDraftTests {
+    @Test func playgroundUsesKitPreferencesAndTracksSystemAppearance() throws {
+        let domain = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let system = SystemAppearance(scheme: .dark)
+        let preferences = PlaygroundAppearance(defaults: defaults)
+        #expect(preferences.theme(system: system, installed: []).dark)
+        system.update(.light)
+        #expect(preferences.theme(system: system, installed: []).dark == false)
+        defaults.set("dark", forKey: "appearance")
+        #expect(PlaygroundAppearance(defaults: defaults).theme(system: system, installed: []).dark)
+        defaults.set(ThemeConfiguration(light: "mica-dark", dark: "mica-light").json, forKey: "themeConfiguration")
+        #expect(PlaygroundAppearance(defaults: defaults).theme(system: system, installed: []).dark == false)
     }
 }

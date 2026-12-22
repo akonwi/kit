@@ -18,7 +18,11 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.10.1")
     ],
     targets: [
+        .target(name: "KitStreamingMarkdown", dependencies: [
+            .product(name: "KitTranscript", package: "KitShared")
+        ]),
         .executableTarget(name: "Kit", dependencies: [
+            "KitStreamingMarkdown",
             .product(name: "CodeEditTextView", package: "CodeEditTextView"),
             .product(name: "Markdown", package: "swift-markdown"),
             .product(name: "SwiftTreeSitter", package: "SwiftTreeSitter"),
@@ -55,7 +59,7 @@ let package = Package(
         // libghostty, built by script/build_ghosttykit.sh at a pinned commit.
         .binaryTarget(name: "GhosttyKit", path: "Vendor/Ghostty/GhosttyKit.xcframework"),
         .testTarget(name: "KitTests", dependencies: [
-            "Kit",
+            "Kit", "KitStreamingMarkdown",
             .product(name: "KitClient", package: "KitShared"),
             .product(name: "KitMermaid", package: "KitShared"),
             .product(name: "KitMermaidScene", package: "KitShared"),

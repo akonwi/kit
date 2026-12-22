@@ -5,40 +5,132 @@ struct StreamingPlayground: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var player = StreamingPlayer()
 
+    @State private var comparing = false
+    @State private var editing = false
+    @State private var markdown = ""
+    @FocusState private var editorFocused: Bool
+
     var body: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    Text(player.status).foregroundStyle(theme.muted).lineLimit(1)
-                    Spacer()
-                    Button("Skip to end") { player.skip() }.disabled(player.finished)
-                    Button("Replay", systemImage: "arrow.clockwise") { player.replay() }
-                        .keyboardShortcut("r", modifiers: .command)
-                        .buttonStyle(.borderedProminent)
-                }
-                .padding(.horizontal, 20).frame(height: 56)
+                gallery
                 theme.border.frame(height: 1)
-                KitScrollView {
-                    Group {
-                        if player.finished {
-                            MarkdownView(source: player.source)
-                        } else {
-                            AssistantDraftRow(draft: player.draft)
-                        }
+                HStack(spacing: 0) {
+                    pane("Preview") { StreamingPreview(player: player) }
+                    if comparing {
+                        theme.border.frame(width: 1)
+                        pane("Reference") { MarkdownView(source: player.source) }
                     }
-                    .frame(maxWidth: TranscriptLayout.columnWidth, alignment: .leading)
-                    .padding(.horizontal, TranscriptLayout.gutter).padding(.vertical, 24)
-                    .frame(maxWidth: .infinity)
                 }
-                .id(player.revision)
+                theme.border.frame(height: 1)
+                playback
             }
             theme.border.frame(width: 1)
             controls.frame(width: 300).background(theme.raised)
         }
         .font(.kit(size: 13)).foregroundStyle(theme.text).tint(theme.accent)
         .background(theme.surface)
-        .frame(minWidth: 850, idealWidth: 990, minHeight: 560, idealHeight: 640)
+        .frame(minWidth: 990, idealWidth: 1100, minHeight: 640, idealHeight: 700)
         .onAppear { player.replay() }
+        .sheet(isPresented: $editing) { editor }
+    }
+
+    private var gallery: some View {
+        @Bindable var player = player
+        return HStack(spacing: 12) {
+            Picker(selection: $player.example) {
+                ForEach(StreamingExample.allCases, id: \.self) { example in
+                    Text(example.rawValue).tag(example)
+                }
+            } label: {
+                Label("Gallery", systemImage: "square.grid.2x2")
+            }
+            .pickerStyle(.menu).frame(maxWidth: 320)
+            Button("Edit Markdown…", systemImage: "square.and.pencil") {
+                markdown = player.source
+                editing = true
+            }
+            Spacer(minLength: 0)
+            Toggle(isOn: $comparing) {
+                Label("Compare", systemImage: "rectangle.split.2x1")
+            }
+            .toggleStyle(.button).help("Show the final Markdown beside the preview")
+        }
+        .padding(.horizontal, 20).frame(height: 56)
+    }
+
+    private var editor: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Custom Markdown").font(.kit(size: 16, weight: .semibold))
+                Spacer()
+                Text("\(markdown.count) characters").monospacedDigit().foregroundStyle(theme.muted)
+            }
+            TextEditor(text: $markdown)
+                .font(.kit(size: 13, design: .monospaced))
+                .scrollContentBackground(.hidden)
+                .autocorrectionDisabled()
+                .focused($editorFocused)
+                .accessibilityLabel("Markdown source")
+                .padding(10).background(theme.surface)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(theme.border))
+            HStack {
+                Spacer()
+                Button("Cancel") { editing = false }.keyboardShortcut(.cancelAction)
+                Button("Use Custom Markdown") {
+                    player.useCustom(markdown)
+                    editing = false
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20).frame(width: 660, height: 480)
+        .foregroundStyle(theme.text).background(theme.raised).tint(theme.accent)
+        .onAppear { editorFocused = true }
+    }
+
+    private func pane<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        let gutter = comparing ? TranscriptLayout.gutter / 2 : TranscriptLayout.gutter
+        let page = content()
+        return VStack(alignment: .leading, spacing: 0) {
+            if comparing {
+                Text(title).font(.kit(size: 12, weight: .semibold)).foregroundStyle(theme.muted)
+                    .padding(.horizontal, gutter).padding(.top, 16)
+            }
+            KitScrollView {
+                page.frame(maxWidth: TranscriptLayout.columnWidth, alignment: .leading)
+                    .padding(.horizontal, gutter).padding(.vertical, comparing ? 16 : 24)
+                    .frame(maxWidth: .infinity)
+            }
+            .id(player.revision)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var playback: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(player.status).font(.kit(size: 13, weight: .semibold))
+                Text("\(player.delivered) delivered · \(player.visibleCount) visible")
+                    .font(.kit(size: 12)).monospacedDigit().foregroundStyle(theme.muted)
+                    .accessibilityLabel("\(player.delivered) characters delivered, \(player.visibleCount) visible")
+            }
+            .lineLimit(1)
+            Spacer(minLength: 4)
+            Button { player.togglePause() } label: {
+                Label(player.paused ? "Resume" : "Pause", systemImage: player.paused ? "play.fill" : "pause.fill")
+                    .frame(width: 76)
+            }
+            .disabled(player.finished)
+            Button("Step", systemImage: "forward.frame") { player.step() }
+                .disabled(player.finished).help("Advance one delivery")
+            Button("Skip to end") { player.skip() }.disabled(player.finished)
+            Button("Replay", systemImage: "arrow.clockwise") { player.replay() }
+                .keyboardShortcut("r", modifiers: .command)
+                .buttonStyle(.borderedProminent)
+        }
+        .padding(.horizontal, 20).frame(height: 64)
     }
 
     private var controls: some View {

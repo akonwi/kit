@@ -1,11 +1,51 @@
+import KitPresentation
+import KitStreamingMarkdown
+import KitTranscript
 import SwiftUI
 
 struct StreamingPlaygroundApp: App {
     init() { Typography.registerFonts() }
     var body: some Scene {
         Window("Streaming Playground", id: "streaming-playground") {
-            StreamingPlayground()
-        }.defaultSize(width: 990, height: 640)
+            PlaygroundWindow()
+        }.defaultSize(width: 1100, height: 700)
+    }
+}
+
+/// Read only Kit's appearance preferences and theme definitions. The playground
+/// keeps its own defaults, home, and playback state, and needs no server.
+private struct PlaygroundWindow: View {
+    @Environment(\.scenePhase) private var phase
+    @State private var library = NativeThemeLibrary(directory: FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".kit/themes", isDirectory: true))
+    @State private var preferences = PlaygroundAppearance()
+
+    var body: some View {
+        let theme = preferences.theme(system: .shared, installed: library.themes)
+        StreamingPlayground()
+            .environment(\.installedThemes, library.themes)
+            .environment(\.mica, theme)
+            .preferredColorScheme(theme.dark ? .dark : .light)
+            .onChange(of: phase) { _, phase in
+                if phase == .active {
+                    preferences = PlaygroundAppearance()
+                    library.reload()
+                }
+            }
+    }
+}
+
+struct PlaygroundAppearance {
+    private let mode: String
+    private let configuration: ThemeConfiguration
+
+    init(defaults: UserDefaults? = UserDefaults(suiteName: "com.akonwi.kit")) {
+        mode = defaults?.string(forKey: "appearance") ?? "system"
+        configuration = ThemeConfiguration.decode(defaults?.string(forKey: "themeConfiguration") ?? "")
+    }
+
+    @MainActor func theme(system: SystemAppearance, installed: [InstalledTheme]) -> MicaTheme {
+        configuration.theme(dark: system.resolve(mode) == .dark, installed: installed)
     }
 }
 
@@ -25,29 +65,29 @@ struct StreamingSettings: Codable, Equatable {
 }
 
 @MainActor @Observable final class StreamingPlayer {
-    let source = """
-    ## What changed
-
-    I found the delay in the transcript. Every time a new phrase arrived, the app measured the entire answer again, including paragraphs you had already read.
-
-    The fix keeps those paragraphs in place. Only **the newest text** needs a fresh measurement, so you can keep reading the first sentence while the rest of the answer arrives.
-
-    ## How I checked it
-
-    I ran `swift test` and replayed the same reply at two window sizes. The narrow window wrapped earlier, but the line I was reading stayed in view.
-
-    The last check was a burst of text just before completion. Instead of filling the window in one step, the remaining words now appear *a phrase at a time*.
-    """
-    let draft = PacedAssistantDraft(fadeEnabled: true)
+    var example = StreamingExample.prose { didSet { replay() } }
+    private var custom = StreamingExample.prose.source
+    var source: String { example == .custom ? custom : example.source }
+    private(set) var document = StreamingDocument(links: .kit)
+    private(set) var fades = DraftFades()
+    private(set) var paused = false
+    private var deliveryIndex = 0
+    private var remaining: Substring = ""
+    private(set) var delivered = 0
+    var visibleCount: Int { document.visibleCount }
+    func useCustom(_ source: String) {
+        custom = source
+        example = .custom
+    }
     private(set) var revision = 0
     private(set) var saveError: String?
     private let file: URL
     private var playback: Task<Void, Never>?
-    var finished: Bool { draft.id == nil }
-    var status: String { finished ? "Complete" : draft.finishing ? "Catching up" : "Streaming" }
+    var finished: Bool { document.finished }
+    var status: String { finished ? "Complete" : paused ? "Paused" : document.ended ? "Catching up" : "Streaming" }
     var settings: StreamingSettings {
         didSet {
-            draft.tuning = settings
+            fades.configure(settings)
             save()
             if settings.delivery != oldValue.delivery { replay() }
         }
@@ -55,8 +95,8 @@ struct StreamingSettings: Codable, Equatable {
 
     init(file: URL = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support/Kit Streaming Playground/settings.json")) {
         self.file = file
-        settings = (try? JSONDecoder().decode(StreamingSettings.self, from: Data(contentsOf: file))) ?? .slower
-        draft.tuning = settings
+        settings = (try? JSONDecoder().decode(StreamingSettings.self, from: Data(contentsOf: file))) ?? .reading
+        fades.configure(settings)
         save()
     }
 
@@ -70,7 +110,7 @@ struct StreamingSettings: Codable, Equatable {
         } catch { saveError = error.localizedDescription }
     }
 
-    func restoreDefaults() { preset(StreamingSettings()) }
+    func restoreDefaults() { preset(.reading) }
     func slowerPreset() { preset(.slower) }
     private func preset(_ value: StreamingSettings) {
         var next = value
@@ -79,35 +119,111 @@ struct StreamingSettings: Codable, Equatable {
         replay()
     }
 
+    private var pattern: [(size: Int, delay: Int)] {
+        switch settings.delivery {
+        case .steady: [(24, 180)]
+        case .bursts: [(38, 600), (120, 100), (52, 800), (96, 300)]
+        case .instant: [(Int.max, 0)]
+        }
+    }
+
     func skip() {
         playback?.cancel()
-        playback = nil
-        draft.reset()
+        paused = false
+        if !document.ended { deliver(all: true) }
+        reveal(step: true)
     }
 
     func replay() {
-        skip()
+        playback?.cancel()
         revision += 1
-        let id = String(revision)
-        let pattern: [(Int, Int)]
-        switch settings.delivery {
-        case .steady: pattern = [(24, 180)]
-        case .bursts: pattern = [(38, 600), (120, 100), (52, 800), (96, 300)]
-        case .instant: pattern = [(source.count, 0)]
+        deliveryIndex = 0
+        delivered = 0
+        remaining = source[...]
+        document = StreamingDocument(links: .kit)
+        fades = DraftFades()
+        fades.configure(settings)
+        paused = false
+        deliver()
+        reveal()
+        play()
+    }
+
+    func togglePause() {
+        if finished { replay(); return }
+        paused.toggle()
+        if paused { playback?.cancel() } else { play() }
+    }
+
+    func step() {
+        if finished { replay() }
+        playback?.cancel()
+        if delivered == visibleCount && !document.ended { deliver() }
+        reveal(step: true)
+        paused = !finished
+    }
+
+    private func deliver(all: Bool = false) {
+        let chunk = all ? remaining : remaining.prefix(pattern[deliveryIndex].size)
+        delivered += chunk.count
+        remaining = remaining[chunk.endIndex...]
+        document.append(String(chunk), final: remaining.isEmpty)
+    }
+
+    private func reveal(step: Bool = false) {
+        let previous = document.blocks
+        document.reveal(phraseSize: Int(settings.phraseSize), acceleration: Int(settings.acceleration), step: step)
+        if step || previous.count > document.blocks.count {
+            fades = DraftFades()
+            fades.configure(settings)
+            return
         }
-        let final = TranscriptMessage(id: id, role: "assistant", text: source, tools: [])
-        draft.receive(AssistantDraft(id: id, text: String(source.prefix(pattern[0].0))), generation: id)
-        playback = Task { [draft, source] in
-            var count = pattern[0].0, index = 0
-            while count < source.count {
-                do { try await Task.sleep(for: .milliseconds(pattern[index].1)) } catch { return }
-                guard !Task.isCancelled else { return }
-                index = (index + 1) % pattern.count
-                count += pattern[index].0
-                draft.receive(AssistantDraft(id: id, text: String(source.prefix(count))), generation: id)
+        let date = Date()
+        for (index, block) in document.blocks.enumerated() {
+            let old = index < previous.count ? previous[index] : nil
+            if old != block { fades.append(block, at: index, replacing: old, date: date) }
+        }
+    }
+
+    private func play() {
+        playback = Task { [weak self] in
+            var beat = ContinuousClock.now + .milliseconds(self?.settings.intervalMS ?? 120)
+            var delivery = ContinuousClock.now + .milliseconds(self?.pattern[self?.deliveryIndex ?? 0].delay ?? 0)
+            while !Task.isCancelled, self?.finished == false {
+                let next = self?.document.ended == true ? beat : min(beat, delivery)
+                do { try await Task.sleep(until: next, clock: .continuous) } catch { return }
+                guard let self, !Task.isCancelled else { return }
+                let now = ContinuousClock.now
+                if !document.ended && now >= delivery {
+                    deliveryIndex = (deliveryIndex + 1) % pattern.count
+                    deliver()
+                    delivery = now + .milliseconds(pattern[deliveryIndex].delay)
+                }
+                if now >= beat {
+                    reveal()
+                    beat = now + .milliseconds(settings.intervalMS)
+                }
             }
-            guard !Task.isCancelled else { return }
-            draft.complete(final, generation: id)
         }
+    }
+}
+
+struct StreamingPreview: View {
+    let player: StreamingPlayer
+    @Environment(\.mica) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let blocks = player.document.blocks
+        let fades = player.fades
+        Group {
+            if !reduceMotion, let start = fades.latest {
+                TimelineView(.explicit((0...fades.frames).map { start.addingTimeInterval(Double($0) / 60) })) { tick in
+                    MarkdownBlocks(blocks: fades.paint(blocks, at: tick.date, color: theme.text))
+                }
+            } else {
+                MarkdownBlocks(blocks: blocks)
+            }
+        }.font(.kit(size: 14)).textSelection(.enabled)
     }
 }
