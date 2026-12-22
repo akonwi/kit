@@ -121,20 +121,24 @@ struct SessionSidebarPeekView: View {
     }
 }
 
-/// The sidebar's toggle and New tab, over the title row. The toggle stays
-/// just after the traffic lights; New tab sits at the sidebar's trailing
-/// edge, and beside the toggle while the sidebar is hidden, moving between
-/// them as the sidebar hides and shows.
+/// The sidebar's toggle and optional New tab, over the title row. The toggle
+/// stays just after the traffic lights; New tab sits at the sidebar's trailing
+/// edge when ungrouped, or beside the toggle when the sidebar is hidden.
 struct SessionSidebarChrome: View {
     let model: SessionWindowModel
 
+    /// A grouped sidebar has server section controls. A temporary peek
+    /// doesn't replace the hidden title row's persistent launcher.
+    var showsNewTab: Bool { model.sidebarHidden || !model.groupsByServer }
+
     var body: some View {
-        let hidden = model.sidebarHidden
         ZStack(alignment: .leading) {
             SessionSidebarToggle(model: model)
                 .padding(.leading, SessionChrome.sidebarToggleLeading)
-            ChromeIconButton(icon: .plus, help: "New session tab (⌘T)") { model.openLauncher() }
-                .padding(.leading, Self.newTabLeading(hidden: hidden, width: model.sidebarWidth))
+            if showsNewTab {
+                ChromeIconButton(icon: .plus, help: "New session tab (⌘T)") { model.openLauncher() }
+                    .padding(.leading, Self.newTabLeading(hidden: model.sidebarHidden, width: model.sidebarWidth))
+            }
         }
         .frame(height: SessionChrome.rowHeight)
     }
