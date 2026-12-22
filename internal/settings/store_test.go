@@ -980,3 +980,45 @@ func TestUpdateWorkspacePanesRejectsUnknownValuesWithoutWriting(t *testing.T) {
 		t.Fatalf("settings file exists after rejected update: %v", err)
 	}
 }
+
+func TestMCPResourceReactionsSetting(t *testing.T) {
+	t.Parallel()
+	store := newTestStore(t, filepath.Join(t.TempDir(), "settings.json"))
+	check := func(enabled bool, warning string) {
+		t.Helper()
+		current, warnings, err := store.Load()
+		if err != nil || current.MCPResourceReactions != enabled {
+			t.Fatalf("resource reactions = %v, want %v; load error = %v", current.MCPResourceReactions, enabled, err)
+		}
+		if warning == "" && len(warnings) != 0 || warning != "" && (len(warnings) != 1 || warnings[0].Field != warning) {
+			t.Fatalf("warnings = %v, want %q", warnings, warning)
+		}
+	}
+	check(true, "")
+	for _, tc := range []struct {
+		json string
+		want bool
+		warn string
+	}{
+		{`{}`, true, ""},
+		{`{"mcp":{"codeMode":false}}`, true, ""},
+		{`{"mcp":{"resourceReactions":true}}`, true, ""},
+		{`{"mcp":{"resourceReactions":false}}`, false, ""},
+		{`{"mcp":{"resourceReactions":null}}`, false, "mcp.resourceReactions"},
+		{`{"mcp":{"resourceReactions":"false"}}`, false, "mcp.resourceReactions"},
+	} {
+		if err := os.WriteFile(store.path, []byte(tc.json), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		check(tc.want, tc.warn)
+	}
+	if err := os.WriteFile(store.path, []byte(`{"mcp":{"resourceReactions":false}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	codeMode := false
+	updated, err := store.Update(Patch{MCPCodeMode: &codeMode})
+	if err != nil || updated.MCPResourceReactions || updated.MCPCodeMode {
+		t.Fatalf("unrelated MCP patch did not preserve the opt-out: %+v (%v)", updated, err)
+	}
+	check(false, "")
+}

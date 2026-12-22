@@ -188,6 +188,7 @@ type Manager struct {
 	cancelPlugins         context.CancelFunc
 	modelContextWindow    func(string) int
 	compactionModel       func() string
+	mcpResourceReactions  func() bool
 	autoName              bool
 	attachments           attachment.Store
 	videos                attachment.Store
@@ -258,6 +259,7 @@ type Manager struct {
 	resourceUpdatesMu     sync.Mutex
 	resourceUpdatesClosed bool
 	resourceUpdates       sync.WaitGroup
+	resourceUpdatesActive int
 	// follows tracks the goroutines that follow turns droids start from their
 	// queues; followClosed stops new ones once shutdown has closed the droids.
 	followMu     sync.Mutex
@@ -370,10 +372,11 @@ type runtime struct {
 	// immutable bundle snapshot together with run bookkeeping. transitionMu is
 	// shared only by operations that keep the current droid in place and may
 	// overlap: explicit compaction and forks.
-	transitionMu sync.RWMutex
-	admissionMu  admissionLock
-	mu           sync.Mutex
-	activeRun    string
+	transitionMu      sync.RWMutex
+	admissionMu       admissionLock
+	mu                sync.Mutex
+	activeRun         string
+	resourceReactions resourceReactionState
 	// reactionsPending reports that the droid may hold reactions no turn
 	// has read yet; a wake worker clears it once none is pending. It is
 	// written under mu and read without it, so hooks that run while other
@@ -509,16 +512,26 @@ type liveRun struct {
 
 type ManagerOption func(*managerOptions) error
 type managerOptions struct {
-	pluginFactory      PluginHostFactory
-	pluginSubagents    PluginSubagentCatalogRegistry
-	droidDirectory     string
-	attachments        attachment.Store
-	videos             attachment.Store
-	annotations        *kitannotation.Service
-	modelContextWindow func(string) int
-	compactionModel    func() string
-	autoName           bool
-	taskLogDirectory   string
+	pluginFactory        PluginHostFactory
+	pluginSubagents      PluginSubagentCatalogRegistry
+	droidDirectory       string
+	attachments          attachment.Store
+	videos               attachment.Store
+	annotations          *kitannotation.Service
+	modelContextWindow   func(string) int
+	compactionModel      func() string
+	mcpResourceReactions func() bool
+	autoName             bool
+	taskLogDirectory     string
+}
+
+// WithMCPResourceReactions supplies the server's current resource reaction
+// setting. Without a resolver, resource reactions are enabled.
+func WithMCPResourceReactions(enabled func() bool) ManagerOption {
+	return func(options *managerOptions) error {
+		options.mcpResourceReactions = enabled
+		return nil
+	}
 }
 
 // WithAutomaticNaming names an unnamed session from a private in-memory fork
@@ -671,7 +684,7 @@ func NewManager(store Repository, providers droids.Providers, bundleBuilder Runt
 		droidDirectory: options.droidDirectory, temporaryDroids: temporary,
 		pluginFactory: options.pluginFactory, pluginSubagents: options.pluginSubagents, pluginContext: pluginContext, cancelPlugins: cancelPlugins,
 		bashContext: bashContext, cancelBash: cancelBash,
-		mailboxContext: mailboxContext, cancelMailbox: cancelMailbox,
+		mailboxContext: mailboxContext, cancelMailbox: cancelMailbox, mcpResourceReactions: options.mcpResourceReactions,
 		runtimes: make(map[string]*runtime), loading: make(map[string]*runtimeLoad), deleting: make(map[string]bool), creating: make(map[string]*sessionCreation), temporary: make(map[string]SessionRecord), disposals: make(map[string]*temporaryDisposal), disposedTemporary: make(map[string]struct{}),
 		shutdownDone: make(chan struct{}), deletions: newDeletionLog(), mailboxWorkers: make(map[string]*mailboxReactionWorker), mailboxSlots: make(chan struct{}, maxConcurrentReactions),
 		boundaryDeliveries: make(map[string]int), reactionWakers: make(map[string]*mailboxReactionWorker),
@@ -2221,7 +2234,7 @@ func (m *Manager) launchAdmittedRunLocked(loaded *runtime, sessionID string, han
 	// Callers hold loaded.mu, and runtime locks may be held while taking
 	// Manager.mu. Once StopIfIdle stops the server no turn starts.
 	m.mu.Lock()
-	if m.stopping {
+	if m.stopping || m.closed {
 		m.mu.Unlock()
 		subscription.Close()
 		abortAbandonedPluginTurn(loaded, turnID)
@@ -2239,27 +2252,27 @@ func (m *Manager) launchAdmittedRunLocked(loaded *runtime, sessionID string, han
 	run := &liveRun{record: RunProjection{
 		ID: turnID, SessionID: sessionID, TurnID: turnID, Status: RunStatusRunning,
 	}, done: make(chan struct{}), completeStream: true, autonomous: autonomous}
-	pruneRuns(loaded.runs, 128)
-	loaded.activeRun = turnID
-	loaded.runs[turnID] = run
 	if err := loaded.events.append(initialEvents); err != nil {
 		subscription.Close()
 		abortAbandonedPluginTurn(loaded, turnID)
 		release()
 		return RunReservation{}, err
 	}
-	loaded.mu.Unlock()
-
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
 		subscription.Close()
 		abortAbandonedPluginTurn(loaded, turnID)
-		loaded.admissionMu.Unlock()
+		release()
 		return RunReservation{}, ErrClosed
 	}
 	m.runs.Add(1)
 	m.mu.Unlock()
+	// Only install live bookkeeping once no launch step can fail.
+	pruneRuns(loaded.runs, 128)
+	loaded.activeRun = turnID
+	loaded.runs[turnID] = run
+	loaded.mu.Unlock()
 	go m.executePrompt(loaded, run, handle, subscription, sessionID)
 	return RunReservation{SessionID: sessionID, TurnID: turnID, RunID: turnID}, nil
 }
@@ -2382,6 +2395,7 @@ func (m *Manager) executePrompt(loaded *runtime, run *liveRun, handle droids.Exe
 	run.record.Error = result.ErrorMessage
 	run.record.CompactionFailure = result.CompactionFailure
 	run.result = result
+	m.finishResourceReactionLocked(loaded, sessionID, turnID)
 	if loaded.activeRun == turnID {
 		loaded.activeRun = ""
 		loaded.signalEventChangedLocked()

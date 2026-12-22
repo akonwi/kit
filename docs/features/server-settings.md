@@ -1,8 +1,8 @@
 # Server settings
 
 The settings that govern what a Kit server does live in the server's
-`$KIT_HOME/settings.json`, and clients read and change them through the
-session API. A client attached to a server on another machine changes that
+`$KIT_HOME/settings.json`. Clients read and change the settings in the table
+through the session API. A client attached to a server on another machine changes that
 server's settings, not its own.
 
 | Setting | Key | Effect |
@@ -28,6 +28,40 @@ Client preferences in the same file, such as `theme`, `diffWrapLines`,
 see [workspace views in panes](workspace-views.md)), stay with each client. The server's
 access settings under `server` are changed with `kit server expose` or by
 editing the file, not through the API.
+
+## MCP resource reactions
+
+In the **server's** `$KIT_HOME/settings.json`, set `mcp.resourceReactions` to
+`false` to stop subscribed resource updates from starting turns. This setting
+is file-only. Keep any other keys already in the `mcp` object:
+
+```json
+{
+  "mcp": {
+    "resourceReactions": false
+  }
+}
+```
+
+Omit the key or set it to `true` to enable reactions. No session reload or
+server restart is needed. If Kit can't read the setting or it isn't a boolean,
+Kit leaves updates Inform-only until the setting can be read again.
+
+When on, a resource update can start a context-only turn in an idle, loaded
+session. Updates during an ordinary turn are available to its next model step.
+If still unread at turn end, eligible updates are read together by a single
+follow-up, behind any queued user prompt. Kit coalesces unread updates from the
+same MCP server. Turning the setting off suppresses new admissions without
+canceling a reaction that already started or losing the pending context.
+
+To prevent a resource reaction from feeding itself, Kit holds updates that
+arrive during that reaction until it settles. Those updates and batches that
+arrive within two seconds after settlement are Inform-only, not delayed starts.
+Only the current loaded session's subscriptions can wake it; updates are
+untrusted resource metadata, and normal tool permissions and approvals apply.
+See [ADR 0098](../adrs/0098-react-to-subscribed-mcp-resource-updates.md).
+
+## Server settings API
 
 The API names code mode `mcpCodeMode`, and reports it only while it's off, so
 clients from before [ADR 0095](../adrs/0095-let-clients-ignore-members-they-dont-know.md),

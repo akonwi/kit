@@ -285,10 +285,8 @@ keep seeing an empty roots capability.
   to go-sdk's cache, would make lists refresh without notifications.
 - **Resources and subscriptions:** `resources/subscribe` is gone in
   `2026-07-28`, and go-sdk's `ClientSession.Subscribe` opens one
-  `subscriptions/listen` per URI instead. Nothing in droids would consume
-  `resources/updated` today. The natural route is droids' "inform a future
-  turn" boundary message, but there's no use case yet, so subscriptions
-  should wait.
+  `subscriptions/listen` per URI instead. See §C below for the implemented
+  resource-update boundary and Kit’s reaction policy.
 - **Progress:** request-scoped, on the request's own stream, so it works the
   same on both revisions once droids sends a `progressToken` (see §7).
 - **Cancellation:** droids cancels the call's context on abort and on namespace
@@ -595,16 +593,19 @@ reconnect re-subscribes them, and a restart drops them. Decisions:
 
 - **Who subscribes:** the model, through the namespace tool (proposed), or
   the user too.
-- **What an update does:** inform the next turn (proposed: it never starts
-  work on its own), or start a turn like a peer message.
+- **What an update does:** deliver the update as context, optionally starting
+  a reaction under [ADR 0098](../adrs/0098-react-to-subscribed-mcp-resource-updates.md).
 - **UI:** a transcript row like "docs MCP server: `notes://today` changed",
   designed in Paper first. Released clients hide the row.
 
 As built:
-- The user chose that only the model subscribes, and that an update informs
-  the session's next model step and never starts a turn. Only the session's
-  own conversation can subscribe; subagents borrowing a namespace can't.
-  A namespace holds at most 32 subscriptions; logging out drops them.
+- Only the session's own model can subscribe; subagents borrowing a namespace
+  can't. A namespace holds at most 32 subscriptions; logging out drops them.
+- Kit informs the next model step and can start a context-only turn when an
+  eligible update would otherwise sit unread and no user prompt is queued.
+  Unread updates can share one follow-up. `mcp.resourceReactions: false` in
+  the server settings selects Inform-only delivery. See ADR 0098 for admission
+  and feedback suppression.
 - droids/mcp collects a server's updates for a second and hands them to
   `Manager.SetResourceUpdates` as one `ResourceUpdate`: at most 100 URIs,
   each once, and a count of the rest. An update counts only for a
