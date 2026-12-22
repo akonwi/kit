@@ -116,6 +116,7 @@ type operationTransport interface {
 	ListSessions(context.Context, string) ([]SessionInfo, error)
 	ListSessionsByAttention(context.Context, string) (SessionList, error)
 	GetSessionActivity(context.Context) ([]SessionActivityEntry, error)
+	GetSessionActivityReport(context.Context, SessionActivityDetail) (SessionActivityList, error)
 	ListModels(context.Context) (ModelCatalog, error)
 	RefreshModels(context.Context) (ModelCatalog, error)
 }
@@ -338,6 +339,25 @@ func (c *Client) SessionActivity(ctx context.Context) ([]SessionActivityEntry, e
 	}
 	defer cancel()
 	return projectResult(c.transport.GetSessionActivity(operation))
+}
+
+// SessionActivityByAttention reports non-idle sessions by ID, including
+// when each waiting session's oldest pending interaction was created. An
+// older server that does not confirm the detail returns UnsupportedError.
+func (c *Client) SessionActivityByAttention(ctx context.Context) ([]SessionActivityEntry, error) {
+	operation, cancel, err := c.operationContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	report, err := c.transport.GetSessionActivityReport(operation, SessionActivityDetailAttention)
+	if err != nil {
+		return nil, projectError(err)
+	}
+	if report.Detail != SessionActivityDetailAttention {
+		return nil, &UnsupportedError{Capability: "sessionActivityByAttention"}
+	}
+	return report.Sessions, nil
 }
 
 // CreateSession creates one persisted or temporary session.

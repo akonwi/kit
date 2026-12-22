@@ -451,6 +451,32 @@ func TestSanitizeErrorMessage(t *testing.T) {
 	}
 }
 
+func TestSessionActivityDetailValidatesWaitingTimestamp(t *testing.T) {
+	waiting := SessionActivityEntry{SessionID: "session_0123456789abcdef0123456789abcdef", Status: SessionActivityAwaitingResponse, Since: "2026-03-23T12:10:00.123456789Z"}
+	if err := (SessionActivityList{Detail: SessionActivityDetailAttention, Sessions: []SessionActivityEntry{waiting}}).Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		detail SessionActivityDetail
+		status SessionActivity
+		since  string
+	}{
+		{"legacy has since", "", SessionActivityAwaitingResponse, waiting.Since},
+		{"unknown detail", "unknown", SessionActivityAwaitingResponse, waiting.Since},
+		{"waiting without since", SessionActivityDetailAttention, SessionActivityAwaitingResponse, ""},
+		{"invalid timestamp", SessionActivityDetailAttention, SessionActivityAwaitingResponse, "later"},
+		{"running with since", SessionActivityDetailAttention, SessionActivityRunning, waiting.Since},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			entry := SessionActivityEntry{SessionID: waiting.SessionID, Status: tc.status, Since: tc.since}
+			if err := (SessionActivityList{Detail: tc.detail, Sessions: []SessionActivityEntry{entry}}).Validate(); err == nil {
+				t.Fatal("accepted malformed activity report")
+			}
+		})
+	}
+}
+
 func TestSessionActivityListValidateRequiresOrderedReportedSessions(t *testing.T) {
 	t.Parallel()
 

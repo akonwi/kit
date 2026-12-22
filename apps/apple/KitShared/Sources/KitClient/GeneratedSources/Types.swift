@@ -462,8 +462,14 @@ extension APIProtocol {
     }
     /// - Remark: HTTP `GET /v1/sessions/activity`.
     /// - Remark: Generated from `#/paths//v1/sessions/activity/get(getSessionActivity)`.
-    public func getSessionActivity(headers: Operations.GetSessionActivity.Input.Headers) async throws -> Operations.GetSessionActivity.Output {
-        try await getSessionActivity(Operations.GetSessionActivity.Input(headers: headers))
+    public func getSessionActivity(
+        query: Operations.GetSessionActivity.Input.Query = .init(),
+        headers: Operations.GetSessionActivity.Input.Headers
+    ) async throws -> Operations.GetSessionActivity.Output {
+        try await getSessionActivity(Operations.GetSessionActivity.Input(
+            query: query,
+            headers: headers
+        ))
     }
     /// - Remark: HTTP `GET /v1/sessions/{sessionID}`.
     /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/get(getSession)`.

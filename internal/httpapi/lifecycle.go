@@ -14,6 +14,11 @@ type ListSessionsPath struct {
 	Order protocol.SessionListOrder `query:"order,omitempty"`
 }
 
+// SessionActivityPath binds the optional attention detail projection.
+type SessionActivityPath struct {
+	Detail protocol.SessionActivityDetail `query:"detail,omitempty"`
+}
+
 // compactingErrors are the failures of a lifecycle operation that may compact
 // context. A failed compaction is compaction_failed, with its classified
 // reason.
@@ -57,7 +62,7 @@ var (
 	// GetSessionActivity reports the saved sessions that are working or
 	// waiting on their user. It is separate from ListSessions so listing
 	// stays a catalog read; a session it omits is idle.
-	GetSessionActivity = Operation[ServerPath, NoBody, protocol.SessionActivityList]{ID: "getSessionActivity", Tag: "sessions", Method: http.MethodGet, Path: "/v1/sessions/activity", Success: http.StatusOK, Errors: lifecycleErrors(503, 500)}
+	GetSessionActivity = Operation[SessionActivityPath, NoBody, protocol.SessionActivityList]{ID: "getSessionActivity", Tag: "sessions", Method: http.MethodGet, Path: "/v1/sessions/activity", Success: http.StatusOK, Errors: lifecycleErrors(400, 503, 500)}
 	// CreateSession creates a persisted or temporary session.
 	CreateSession = Operation[NoBody, protocol.CreateSessionInput, protocol.SessionInfo]{ID: "createSession", Tag: "sessions", Method: http.MethodPost, Path: "/v1/sessions", Success: http.StatusCreated, Errors: lifecycleErrors(400, 413, 409, 503, 500)}
 	// GetSession reads an authoritative session snapshot.

@@ -7996,37 +7996,55 @@ extension Components {
         public struct SessionActivityEntry: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/SessionActivityEntry/sessionId`.
             public var sessionId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SessionActivityEntry/since`.
+            public var since: Swift.String?
             /// - Remark: Generated from `#/components/schemas/SessionActivityEntry/status`.
             public var status: Swift.String
             /// Creates a new `SessionActivityEntry`.
             ///
             /// - Parameters:
             ///   - sessionId:
+            ///   - since:
             ///   - status:
             public init(
                 sessionId: Swift.String,
+                since: Swift.String? = nil,
                 status: Swift.String
             ) {
                 self.sessionId = sessionId
+                self.since = since
                 self.status = status
             }
             public enum CodingKeys: String, CodingKey {
                 case sessionId
+                case since
                 case status
             }
         }
         /// - Remark: Generated from `#/components/schemas/SessionActivityList`.
         public struct SessionActivityList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SessionActivityList/detail`.
+            @frozen public enum DetailPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case attention = "attention"
+            }
+            /// - Remark: Generated from `#/components/schemas/SessionActivityList/detail`.
+            public var detail: Components.Schemas.SessionActivityList.DetailPayload?
             /// - Remark: Generated from `#/components/schemas/SessionActivityList/sessions`.
             public var sessions: [Components.Schemas.SessionActivityEntry]
             /// Creates a new `SessionActivityList`.
             ///
             /// - Parameters:
+            ///   - detail:
             ///   - sessions:
-            public init(sessions: [Components.Schemas.SessionActivityEntry]) {
+            public init(
+                detail: Components.Schemas.SessionActivityList.DetailPayload? = nil,
+                sessions: [Components.Schemas.SessionActivityEntry]
+            ) {
+                self.detail = detail
                 self.sessions = sessions
             }
             public enum CodingKeys: String, CodingKey {
+                case detail
                 case sessions
             }
         }

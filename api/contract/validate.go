@@ -441,6 +441,9 @@ func (list SessionList) Validate() error {
 
 // Validate checks a session activity report received across a transport boundary.
 func (list SessionActivityList) Validate() error {
+	if list.Detail != "" && list.Detail != SessionActivityDetailAttention {
+		return fmt.Errorf("unsupported session activity detail %q", list.Detail)
+	}
 	if list.Sessions == nil {
 		return fmt.Errorf("session activity list is null")
 	}
@@ -450,6 +453,13 @@ func (list SessionActivityList) Validate() error {
 		}
 		if !entry.Status.Valid() {
 			return fmt.Errorf("session activity %d has unsupported status %q", index, entry.Status)
+		}
+		if list.Detail == SessionActivityDetailAttention && entry.Status == SessionActivityAwaitingResponse {
+			if _, err := time.Parse(time.RFC3339Nano, entry.Since); err != nil {
+				return fmt.Errorf("session activity %d has invalid waiting timestamp", index)
+			}
+		} else if entry.Since != "" {
+			return fmt.Errorf("session activity %d must not include a waiting timestamp", index)
 		}
 		if index > 0 && list.Sessions[index-1].SessionID >= entry.SessionID {
 			return fmt.Errorf("session activity %d is duplicated or out of order", index)

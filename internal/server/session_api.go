@@ -147,7 +147,7 @@ type sessionService interface {
 	DisposeTemporary(context.Context, string) error
 	List(context.Context, string) ([]protocol.SessionInfo, error)
 	ListByAttention(context.Context, string) ([]protocol.SessionInfo, error)
-	Activity(context.Context) (protocol.SessionActivityList, error)
+	Activity(context.Context, protocol.SessionActivityDetail) (protocol.SessionActivityList, error)
 	Models(context.Context) (protocol.ModelCatalog, error)
 	RefreshModels(context.Context) (protocol.ModelCatalog, error)
 	Snapshot(context.Context, string) (protocol.SessionSnapshot, error)
@@ -412,14 +412,18 @@ func (s runtimeSessionService) ListByAttention(ctx context.Context, cwd string) 
 	return result, nil
 }
 
-func (s runtimeSessionService) Activity(ctx context.Context) (protocol.SessionActivityList, error) {
+func (s runtimeSessionService) Activity(ctx context.Context, detail protocol.SessionActivityDetail) (protocol.SessionActivityList, error) {
 	entries, err := s.manager.Activity(ctx)
 	if err != nil {
 		return protocol.SessionActivityList{}, err
 	}
-	result := protocol.SessionActivityList{Sessions: make([]protocol.SessionActivityEntry, 0, len(entries))}
+	result := protocol.SessionActivityList{Detail: detail, Sessions: make([]protocol.SessionActivityEntry, 0, len(entries))}
 	for _, entry := range entries {
-		result.Sessions = append(result.Sessions, protocol.SessionActivityEntry{SessionID: entry.SessionID, Status: protocol.SessionActivity(entry.Status)})
+		reported := protocol.SessionActivityEntry{SessionID: entry.SessionID, Status: protocol.SessionActivity(entry.Status)}
+		if detail == protocol.SessionActivityDetailAttention && entry.Status == kitsession.ActivityAwaitingResponse {
+			reported.Since = entry.Since.UTC().Format(time.RFC3339Nano)
+		}
+		result.Sessions = append(result.Sessions, reported)
 	}
 	return result, nil
 }
@@ -2213,8 +2217,11 @@ func registerSessionRoutesWithStreamShutdown(mux *http.ServeMux, service session
 		}
 		return result, nil
 	})
-	httpapi.Handle(mux, httpOptions, httpapi.GetSessionActivity, func(ctx context.Context, _ httpapi.ServerPath, _ httpapi.NoBody) (protocol.SessionActivityList, error) {
-		result, err := service.Activity(ctx)
+	httpapi.Handle(mux, httpOptions, httpapi.GetSessionActivity, func(ctx context.Context, params httpapi.SessionActivityPath, _ httpapi.NoBody) (protocol.SessionActivityList, error) {
+		if params.Detail != "" && params.Detail != protocol.SessionActivityDetailAttention {
+			return protocol.SessionActivityList{}, invalidAPIError()
+		}
+		result, err := service.Activity(ctx, params.Detail)
 		if err != nil {
 			return protocol.SessionActivityList{}, lifecycleAPIError(err)
 		}

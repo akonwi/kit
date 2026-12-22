@@ -7336,6 +7336,9 @@
           "sessionId": {
             "type": "string"
           },
+          "since": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           }
@@ -7348,6 +7351,12 @@
       },
       "SessionActivityList": {
         "properties": {
+          "detail": {
+            "enum": [
+              "attention"
+            ],
+            "type": "string"
+          },
           "sessions": {
             "items": {
               "$ref": "#/components/schemas/SessionActivityEntry"
@@ -12250,6 +12259,17 @@
               ],
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "detail",
+            "required": false,
+            "schema": {
+              "enum": [
+                "attention"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12262,6 +12282,9 @@
               }
             },
             "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedOrSessionsCredentialExpired"

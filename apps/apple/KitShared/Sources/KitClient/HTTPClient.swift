@@ -1804,6 +1804,39 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         return try Self.activity(try response.body.json.sessions)
     }
 
+    /// Gets the oldest pending interaction timestamp without listing sessions.
+    public func sessionActivityByAttention() async throws -> [String: SessionAttentionActivity] {
+        let output = try await generatedOperation {
+            try await api.getSessionActivity(query: .init(detail: .attention),
+                headers: .init(xKitInstanceID: instance, xKitProtocolVersion: ._53))
+        }
+        guard case let .ok(response) = output else { throw Self.statusFailure(output) }
+        let report = try response.body.json
+        let statuses = try Self.activity(report.sessions)
+        guard report.detail == .attention else {
+            guard report.sessions.allSatisfy({ $0.since == nil }) else { throw ClientError.invalidPayload }
+            throw SessionActivityDetailNotServed()
+        }
+        var result: [String: SessionAttentionActivity] = [:]
+        var previous: String?
+        for entry in report.sessions {
+            guard previous.map({ $0 < entry.sessionId }) != false, let status = statuses[entry.sessionId] else {
+                throw ClientError.invalidPayload
+            }
+            let waitingSince: Date?
+            if status == .awaitingResponse {
+                guard let since = entry.since, let date = Self.date(since) else { throw ClientError.invalidPayload }
+                waitingSince = date
+            } else {
+                guard entry.since == nil else { throw ClientError.invalidPayload }
+                waitingSince = nil
+            }
+            result[entry.sessionId] = .init(status: status, waitingSince: waitingSince)
+            previous = entry.sessionId
+        }
+        return result
+    }
+
     /// Validates a reported activity list: distinct, well-formed session IDs,
     /// each working or awaiting a response.
     private static func activity(_ entries: [Components.Schemas.SessionActivityEntry]) throws -> [String: SessionTabStatus] {

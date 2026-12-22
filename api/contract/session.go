@@ -418,16 +418,31 @@ func (SessionActivity) EnumValues() []string {
 	return []string{string(SessionActivityRunning), string(SessionActivityAwaitingResponse)}
 }
 
+// SessionActivityDetail names an optional projection of the activity report.
+type SessionActivityDetail string
+
+// SessionActivityDetailAttention adds the oldest pending interaction timestamp.
+const SessionActivityDetailAttention SessionActivityDetail = "attention"
+
+// EnumValues returns the wire vocabulary used by contract generation.
+func (SessionActivityDetail) EnumValues() []string {
+	return []string{string(SessionActivityDetailAttention)}
+}
+
 // SessionActivityEntry reports one session that is not idle.
 type SessionActivityEntry struct {
 	SessionID string          `json:"sessionId"`
 	Status    SessionActivity `json:"status"`
+	// Since is present only for awaitingResponse in an attention report.
+	Since string `json:"since,omitempty"`
 }
 
 // SessionActivityList is a point-in-time report of the saved sessions that
 // are not idle, ordered by session ID. A session it omits is idle.
 type SessionActivityList struct {
 	Sessions []SessionActivityEntry `json:"sessions"`
+	// Detail echoes the applied projection even when Sessions is empty.
+	Detail SessionActivityDetail `json:"detail,omitempty"`
 }
 
 // SessionInfo is the client-facing projection of authoritative session metadata.
