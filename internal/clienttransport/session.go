@@ -132,14 +132,21 @@ func (c *Client) ListSessionsByAttention(ctx context.Context, cwd string) (proto
 
 // GetSessionActivity reports the saved sessions that are not idle.
 func (c *Client) GetSessionActivity(ctx context.Context) ([]protocol.SessionActivityEntry, error) {
-	output, err := httpapi.Call(ctx, c, httpapi.GetSessionActivity, httpapi.ServerPath{}, httpapi.NoBody{})
+	output, err := c.GetSessionActivityReport(ctx, "")
+	return output.Sessions, err
+}
+
+// GetSessionActivityReport asks for an activity report with the given detail.
+// Older servers answer without the detail marker.
+func (c *Client) GetSessionActivityReport(ctx context.Context, detail protocol.SessionActivityDetail) (protocol.SessionActivityList, error) {
+	output, err := httpapi.Call(ctx, c, httpapi.GetSessionActivity, httpapi.SessionActivityPath{Detail: detail}, httpapi.NoBody{})
 	if err != nil {
-		return nil, err
+		return protocol.SessionActivityList{}, err
 	}
 	if err := output.Validate(); err != nil {
-		return nil, protocolErrorf("validate daemon session activity: %w", err)
+		return protocol.SessionActivityList{}, protocolErrorf("validate daemon session activity: %w", err)
 	}
-	return output.Sessions, nil
+	return output, nil
 }
 
 // ListModels returns the selectable model catalog and authentication availability.

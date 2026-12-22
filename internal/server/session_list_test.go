@@ -103,3 +103,37 @@ func TestListSessionsRejectsAnUnknownOrder(t *testing.T) {
 		t.Fatalf("calls = %q, want none", calls)
 	}
 }
+
+type activityRouteTestService struct{ sessionService }
+
+func (activityRouteTestService) Activity(_ context.Context, detail protocol.SessionActivityDetail) (protocol.SessionActivityList, error) {
+	entry := protocol.SessionActivityEntry{SessionID: "session_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Status: protocol.SessionActivityAwaitingResponse}
+	if detail == protocol.SessionActivityDetailAttention {
+		entry.Since = "2026-03-23T12:10:00Z"
+	}
+	return protocol.SessionActivityList{Detail: detail, Sessions: []protocol.SessionActivityEntry{entry}}, nil
+}
+
+func TestSessionActivityDetailRoute(t *testing.T) {
+	t.Parallel()
+	mux := http.NewServeMux()
+	registerSessionRoutes(mux, activityRouteTestService{})
+	for _, tc := range []struct {
+		query string
+		code  int
+		body  string
+	}{
+		{"", http.StatusOK, `{"sessions":[{"sessionId":"session_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","status":"awaitingResponse"}]}`},
+		{"?detail=attention", http.StatusOK, `{"sessions":[{"sessionId":"session_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","status":"awaitingResponse","since":"2026-03-23T12:10:00Z"}],"detail":"attention"}`},
+		{"?detail=unknown", http.StatusBadRequest, `"invalid_request"`},
+	} {
+		request := httptest.NewRequest(http.MethodGet, "/v1/sessions/activity"+tc.query, nil)
+		addContractRequestHeaders(request)
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		body := strings.TrimSpace(response.Body.String())
+		if response.Code != tc.code || (tc.code == http.StatusOK && body != tc.body) || !strings.Contains(body, tc.body) {
+			t.Errorf("GET activity%s = %d %s, want %d %s", tc.query, response.Code, body, tc.code, tc.body)
+		}
+	}
+}

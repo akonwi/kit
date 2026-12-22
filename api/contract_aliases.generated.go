@@ -187,6 +187,7 @@ type (
 	ScratchpadRevision                = contract.ScratchpadRevision
 	ServerSettings                    = contract.ServerSettings
 	SessionActivity                   = contract.SessionActivity
+	SessionActivityDetail             = contract.SessionActivityDetail
 	SessionActivityEntry              = contract.SessionActivityEntry
 	SessionActivityList               = contract.SessionActivityList
 	SessionCWDChangedEvent            = contract.SessionCWDChangedEvent
@@ -521,6 +522,7 @@ const (
 	ScratchpadUnavailable                   = contract.ScratchpadUnavailable
 	ScratchpadUnsupported                   = contract.ScratchpadUnsupported
 	SessionActivityAwaitingResponse         = contract.SessionActivityAwaitingResponse
+	SessionActivityDetailAttention          = contract.SessionActivityDetailAttention
 	SessionActivityRunning                  = contract.SessionActivityRunning
 	SessionCatalogEventChanged              = contract.SessionCatalogEventChanged
 	SessionCatalogEventCreated              = contract.SessionCatalogEventCreated

@@ -24,8 +24,9 @@ import (
 )
 
 type fakeClientBackend struct {
-	list          func(context.Context, string) ([]protocol.SessionInfo, error)
-	listAttention func(context.Context, string) (protocol.SessionList, error)
+	list           func(context.Context, string) ([]protocol.SessionInfo, error)
+	listAttention  func(context.Context, string) (protocol.SessionList, error)
+	activityReport func(context.Context, protocol.SessionActivityDetail) (protocol.SessionActivityList, error)
 }
 
 func (f *fakeClientBackend) CreateSession(context.Context, protocol.CreateSessionInput) (protocol.SessionInfo, error) {
@@ -57,6 +58,9 @@ func (f *fakeClientBackend) ListSessionsByAttention(ctx context.Context, cwd str
 }
 func (f *fakeClientBackend) GetSessionActivity(context.Context) ([]protocol.SessionActivityEntry, error) {
 	return nil, errors.New("unexpected GetSessionActivity")
+}
+func (f *fakeClientBackend) GetSessionActivityReport(ctx context.Context, detail protocol.SessionActivityDetail) (protocol.SessionActivityList, error) {
+	return f.activityReport(ctx, detail)
 }
 func (f *fakeClientBackend) ListModels(context.Context) (protocol.ModelCatalog, error) {
 	return protocol.ModelCatalog{}, errors.New("unexpected ListModels")
@@ -113,6 +117,29 @@ func TestClientListSessionsByAttentionIsUnsupportedByAnOlderServer(t *testing.T)
 	var unsupported *UnsupportedError
 	if !errors.As(err, &unsupported) || unsupported.Capability != "listSessionsByAttention" {
 		t.Fatalf("error = %#v, want UnsupportedError for listSessionsByAttention", err)
+	}
+}
+
+func TestClientSessionActivityByAttentionChecksDetailOnAnEmptyList(t *testing.T) {
+	for _, detail := range []protocol.SessionActivityDetail{"", protocol.SessionActivityDetailAttention} {
+		t.Run(string(detail)+" report", func(t *testing.T) {
+			client := newClient(&fakeClientBackend{activityReport: func(_ context.Context, want protocol.SessionActivityDetail) (protocol.SessionActivityList, error) {
+				if want != protocol.SessionActivityDetailAttention {
+					t.Fatalf("asked for detail %q", want)
+				}
+				return protocol.SessionActivityList{Detail: detail, Sessions: []protocol.SessionActivityEntry{}}, nil
+			}}, nil)
+			t.Cleanup(func() { _ = client.Close() })
+			entries, err := client.SessionActivityByAttention(t.Context())
+			if detail == "" {
+				var unsupported *UnsupportedError
+				if !errors.As(err, &unsupported) || unsupported.Capability != "sessionActivityByAttention" {
+					t.Fatalf("error = %v, want UnsupportedError", err)
+				}
+			} else if err != nil || entries == nil || len(entries) != 0 {
+				t.Fatalf("entries = %#v, error = %v, want empty report", entries, err)
+			}
+		})
 	}
 }
 

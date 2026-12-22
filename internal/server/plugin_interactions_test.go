@@ -282,6 +282,14 @@ func TestPendingPluginDialogReportsSessionAwaitingResponse(t *testing.T) {
 	if since, err := time.Parse(time.RFC3339Nano, list.Sessions[0].Activity.Since); err != nil || !since.Equal(asked) {
 		t.Fatalf("waiting since %q, want the dialog's creation %q", list.Sessions[0].Activity.Since, request.CreatedAt)
 	}
+	detail, err := client.GetSessionActivityReport(ctx, protocol.SessionActivityDetailAttention)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want[0].Since = list.Sessions[0].Activity.Since
+	if detail.Detail != protocol.SessionActivityDetailAttention || !reflect.DeepEqual(detail.Sessions, want) {
+		t.Fatalf("detailed activity = %#v, want %#v", detail, want)
+	}
 	if err := client.RespondInteraction(ctx, id, protocol.InteractionResponse{RequestID: request.ID, Cancelled: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -299,6 +307,10 @@ func TestPendingPluginDialogReportsSessionAwaitingResponse(t *testing.T) {
 	}
 	if !reflect.DeepEqual(activity, []protocol.SessionActivityEntry{}) {
 		t.Fatalf("activity after the dialog settled = %#v, want none", activity)
+	}
+	detail, err = client.GetSessionActivityReport(ctx, protocol.SessionActivityDetailAttention)
+	if err != nil || detail.Detail != protocol.SessionActivityDetailAttention || !reflect.DeepEqual(detail.Sessions, []protocol.SessionActivityEntry{}) {
+		t.Fatalf("detailed activity after settlement = %#v, %v", detail, err)
 	}
 	list, err = client.ListSessionsByAttention(ctx, "")
 	if err != nil {

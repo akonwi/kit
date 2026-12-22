@@ -11,6 +11,8 @@ protocol SessionsNetwork: Sendable {
     /// Which sessions are working or awaiting a response; the rest are idle.
     /// Asked only of a server that predates the attention order.
     func activity(on server: SavedServer) async throws -> [String: SessionTabStatus]
+    func catalog(on server: SavedServer) -> (any SessionCatalogWatchingClient)?
+    func attentionDetail(on server: SavedServer) async throws -> [String: SessionAttentionActivity]
     func snapshot(_ id: String, on server: SavedServer) async throws -> SessionExcerpt
     /// A client for one server, for screens that watch a session.
     func client(for server: SavedServer) -> ServerClient
@@ -47,12 +49,23 @@ final class LiveSessionsNetwork: SessionsNetwork {
         try await client(for: server).sessionActivity()
     }
 
+    func catalog(on server: SavedServer) -> (any SessionCatalogWatchingClient)? { client(for: server) }
+
+    func attentionDetail(on server: SavedServer) async throws -> [String: SessionAttentionActivity] {
+        try await client(for: server).sessionActivityByAttention()
+    }
+
     func snapshot(_ id: String, on server: SavedServer) async throws -> SessionExcerpt {
         try await client(for: server).snapshot(id)
     }
 }
 
 extension SessionsNetwork {
+    func catalog(on server: SavedServer) -> (any SessionCatalogWatchingClient)? { nil }
+    func attentionDetail(on server: SavedServer) async throws -> [String: SessionAttentionActivity] {
+        throw SessionActivityDetailNotServed()
+    }
+
     func deletions(on server: SavedServer) -> any SessionDeletionWatchingClient { client(for: server) }
 }
 
@@ -237,7 +250,9 @@ final class SessionsStore {
         var activity: [String: SessionTabStatus] = [:]
         var waitingSince: [String: Date] = [:]
         var listedAt: Date?
-        var problem: ServerState?
+        var catalogProblem: ServerState?
+        var attentionProblem: ServerState?
+        var problem: ServerState? { catalogProblem ?? attentionProblem }
     }
 
     private struct CachedPreview {
@@ -259,7 +274,23 @@ final class SessionsStore {
     @ObservationIgnored var onScreen: SessionIdentity?
     /// Each server's latest listing request, so an older one that answers
     /// later doesn't replace what a newer one listed.
-    @ObservationIgnored private var listing: [String: Int] = [:]
+    @ObservationIgnored private var listing: [String: UUID] = [:]
+    private enum FeedMode { case checking, live, legacy }
+    private struct Feed {
+        let id: UUID
+        let server: SavedServer
+        let task: Task<Void, Never>
+        let interval: Duration
+        let sleep: @Sendable (Duration) async throws -> Void
+        var mode: FeedMode = .checking
+    }
+    @MainActor private final class FeedOwner {
+        weak var store: SessionsStore?
+        init(_ store: SessionsStore) { self.store = store }
+    }
+    @ObservationIgnored private var feeds: [String: Feed] = [:]
+    @ObservationIgnored private var sampling: [String: UUID] = [:]
+    @ObservationIgnored private var previewing = false
     /// Each server's recently deleted sessions, so a list or preview read
     /// meanwhile doesn't bring one back. A server saved anew starts afresh.
     @ObservationIgnored private var deleted: [String: DeletionFence] = [:]
@@ -284,6 +315,8 @@ final class SessionsStore {
         self.drafts = drafts
         self.now = now
     }
+
+    deinit { for feed in feeds.values { feed.task.cancel() } }
 
     static func live() -> SessionsStore { SessionsStore(network: LiveSessionsNetwork()) }
 
@@ -390,40 +423,261 @@ final class SessionsStore {
 
     // MARK: Loading
 
-    /// Lists every server's sessions, then fetches the previews that are due.
-    func refresh(_ saved: [SavedServer]) async {
+    private func reconcile(_ saved: [SavedServer]) {
         servers = saved.map(\.name)
+        for (name, feed) in feeds where !saved.contains(feed.server) { stopFeed(name) }
         for server in saved where listings[server.name]?.server != server {
             listings[server.name] = Listing(server: server)
+            listing[server.name] = nil
             deleted[server.name] = nil
             drafts.repointed(server.name)
         }
         for name in listings.keys where !servers.contains(name) {
             listings[name] = nil
+            listing[name] = nil
             deleted[name] = nil
             seen.forget(name)
             drafts.forget(name)
         }
-        await withTaskGroup(of: Void.self) { group in
-            for server in saved {
-                group.addTask { await self.list(server) }
+    }
+
+    /// A foreground feed belongs to a saved address, not to a poll or row.
+    /// Changing one route leaves all other servers' feeds alone.
+    func configureFeeds(_ saved: [SavedServer], interval: Duration = .seconds(10),
+                        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
+        reconcile(saved)
+        if saved.isEmpty { loaded = true }
+        for server in saved where feeds[server.name] == nil { startFeed(server, interval: interval, sleep: sleep) }
+    }
+
+    private func startFeed(_ server: SavedServer, interval: Duration,
+                           sleep: @escaping @Sendable (Duration) async throws -> Void) {
+        let id = UUID(), owner = FeedOwner(self), network = self.network
+        // A manual list begun before subscribing is no longer authoritative.
+        listing[server.name] = nil
+        let task = Task {
+            await Self.runFeed(owner, network: network, server, id: id, interval: interval, sleep: sleep)
+        }
+        feeds[server.name] = Feed(id: id, server: server, task: task, interval: interval, sleep: sleep)
+    }
+
+    func stopFeeds() { for name in Array(feeds.keys) { stopFeed(name) } }
+
+    private func stopFeed(_ name: String) {
+        feeds.removeValue(forKey: name)?.task.cancel()
+        listing[name] = nil
+        sampling[name] = nil
+    }
+
+    private func ownsFeed(_ server: SavedServer, _ id: UUID) -> Bool {
+        !Task.isCancelled && feeds[server.name]?.id == id && listings[server.name]?.server == server
+    }
+
+    private static func runFeed(_ owner: FeedOwner, network: any SessionsNetwork, _ server: SavedServer, id: UUID,
+                                interval: Duration, sleep: @escaping @Sendable (Duration) async throws -> Void) async {
+        let name = server.name
+        if let catalog = network.catalog(on: server) {
+            // Confirm detail before opening SSE: older servers keep exactly
+            // their previous poll, not an unused catalog subscription.
+            while owner.store?.ownsFeed(server, id) == true {
+                do {
+                    let attention = try await network.attentionDetail(on: server)
+                    guard owner.store?.ownsFeed(server, id) == true else { return }
+                    owner.store?.applyAttention(attention, on: server, markSeen: false)
+                    owner.store?.feeds[name]?.mode = .live
+                    await withTaskGroup(of: Void.self) { group in
+                        group.addTask { await followCatalog(owner, catalog, on: server, id: id, sleep: sleep) }
+                        group.addTask {
+                            while !Task.isCancelled {
+                                do { try await sleep(interval) } catch { return }
+                                if await owner.store?.sampleAttention(server, id: id) != true { return }
+                                await owner.store?.fetchPreviews()
+                            }
+                        }
+                        // Only cancellation or a missing capability ends a child.
+                        await group.next()
+                        group.cancelAll()
+                    }
+                    break
+                } catch is SessionActivityDetailNotServed {
+                    break
+                } catch {
+                    guard owner.store?.ownsFeed(server, id) == true else { return }
+                    owner.store?.attentionFailed(error, on: name)
+                    do { try await sleep(interval) } catch { return }
+                }
             }
         }
-        loaded = true
+        guard owner.store?.ownsFeed(server, id) == true else { return }
+        owner.store?.feeds[name]?.mode = .legacy
+        while owner.store?.ownsFeed(server, id) == true {
+            if owner.store?.listing[name] == nil { await owner.store?.list(server) }
+            owner.store?.finishLoading()
+            await owner.store?.fetchPreviews()
+            do { try await sleep(interval) } catch { return }
+        }
+    }
+
+    private static func followCatalog(_ owner: FeedOwner, _ catalog: any SessionCatalogWatchingClient,
+                                      on server: SavedServer, id: UUID,
+                                      sleep: @escaping @Sendable (Duration) async throws -> Void) async {
+        let floor = Duration.seconds(1), ceiling = Duration.seconds(30)
+        var delay = floor
+        while owner.store?.ownsFeed(server, id) == true {
+            let started = ContinuousClock.now
+            do {
+                try await catalog.watchSessionCatalog { event in
+                    guard case .changed = event else {
+                        await owner.store?.receiveDelta(event, on: server, id: id)
+                        return
+                    }
+                    // The transport awaits this callback before delivering another
+                    // record, so no delta can be overwritten by a late snapshot.
+                    var readDelay = floor
+                    while await owner.store?.ownsFeed(server, id) == true {
+                        if await owner.store?.readCatalog(catalog, on: server, id: id) != false { return }
+                        do { try await sleep(readDelay) } catch { return }
+                        readDelay = min(readDelay * 2, ceiling)
+                    }
+                }
+            } catch is SessionCatalogNotServed { return }
+            catch {
+                guard owner.store?.ownsFeed(server, id) == true else { return }
+                owner.store?.catalogFailed(error, on: server.name)
+            }
+            if started.duration(to: .now) >= ceiling { delay = floor }
+            do { try await sleep(delay) } catch { return }
+            delay = min(delay * 2, ceiling)
+        }
+    }
+
+    private func catalogFailed(_ error: any Error, on name: String) {
+        listings[name]?.catalogProblem = ServerState.from(error, at: now())
+        finishLoading()
+    }
+
+    private func attentionFailed(_ error: any Error, on name: String) {
+        listings[name]?.attentionProblem = ServerState.from(error, at: now())
+        finishLoading()
+    }
+
+    /// Returns false to retry a failed or overrun baseline on this stream.
+    private func readCatalog(_ catalog: any SessionCatalogWatchingClient, on server: SavedServer, id: UUID) async -> Bool {
+        let name = server.name
+        let mark = fence(name).mark
+        do {
+            let snapshot = try await catalog.sessions()
+            guard ownsFeed(server, id) else { return true }
+            let recent = fence(name)
+            guard recent.covers(mark) else { return false }
+            listings[name]?.sessions = snapshot.filter { !recent.contains($0.id) }
+            listings[name]?.catalogProblem = nil
+            listings[name]?.listedAt = now()
+            if listings[name]?.attentionProblem == nil { recordSeen(on: name) }
+            finishLoading()
+            await fetchPreviews()
+            return true
+        } catch {
+            guard ownsFeed(server, id) else { return true }
+            catalogFailed(error, on: name)
+            return false
+        }
+    }
+
+    private func receiveDelta(_ event: SessionCatalogEvent, on server: SavedServer, id: UUID) {
+        guard ownsFeed(server, id) else { return }
+        let name = server.name
+        switch event {
+        case .changed: break
+        case .created(let session), .updated(let session):
+            guard !wasDeleted(SessionIdentity(server: name, session: session.id)) else { return }
+            if let index = listings[name]?.sessions.firstIndex(where: { $0.id == session.id }) {
+                if listings[name]?.sessions[index] != session { listings[name]?.sessions[index] = session }
+            } else { listings[name]?.sessions.append(session) }
+        case .deleted(let id):
+            // Catalog removal is not durable deletion confirmation.
+            listings[name]?.sessions.removeAll { $0.id == id }
+        }
+    }
+
+    /// Returns false only when the server no longer confirms the capability.
+    private func sampleAttention(_ server: SavedServer, id: UUID) async -> Bool {
+        let name = server.name
+        guard ownsFeed(server, id), sampling[name] == nil else { return true }
+        let request = UUID()
+        let mark = fence(name).mark
+        sampling[name] = request
+        defer { if sampling[name] == request { sampling[name] = nil } }
+        do {
+            let detail = try await network.attentionDetail(on: server)
+            guard ownsFeed(server, id), feeds[name]?.mode == .live, fence(name).covers(mark) else { return true }
+            applyAttention(detail, on: server, markSeen: true)
+        } catch is SessionActivityDetailNotServed { return false }
+        catch {
+            if ownsFeed(server, id) { listings[name]?.attentionProblem = ServerState.from(error, at: now()) }
+        }
+        return true
+    }
+
+    private func applyAttention(_ detail: [String: SessionAttentionActivity], on server: SavedServer, markSeen: Bool) {
+        let name = server.name
+        let current = detail.filter { !fence(name).contains($0.key) }
+        listings[name]?.activity = current.mapValues(\.status)
+        listings[name]?.waitingSince = current.compactMapValues(\.waitingSince)
+        listings[name]?.attentionProblem = nil
+        if markSeen, listings[name]?.listedAt != nil {
+            recordSeen(on: name)
+            if listings[name]?.catalogProblem == nil { listings[name]?.listedAt = now() }
+        }
+    }
+
+    private func recordSeen(on name: String) {
+        guard let entry = listings[name] else { return }
+        seen.listed(name, sessions: entry.sessions.map {
+            ($0.id, SessionFormat.date($0.lastActivity ?? $0.date), entry.activity[$0.id, default: .idle] != .idle)
+        }, at: now(), showing: { self.onScreen == SessionIdentity(server: name, session: $0) })
+    }
+
+    private func finishLoading() {
+        if !loaded {
+            loaded = servers.allSatisfy { listings[$0]?.listedAt != nil || listings[$0]?.problem != nil }
+        }
+    }
+
+    /// Pull-to-refresh samples attention on live feeds and lists legacy servers.
+    func refresh(_ saved: [SavedServer]) async {
+        reconcile(saved)
+        await withTaskGroup(of: Void.self) { group in
+            for server in saved { group.addTask { await self.refreshServer(server) } }
+        }
+        finishLoading()
         await fetchPreviews()
     }
 
-    /// Lists one server's sessions again.
     func retry(_ name: String) async {
         guard let server = listings[name]?.server else { return }
-        await list(server)
+        await refreshServer(server)
+        finishLoading()
         await fetchPreviews()
+    }
+
+    private func refreshServer(_ server: SavedServer) async {
+        if let feed = feeds[server.name], feed.mode != .legacy {
+            if feed.mode == .live { _ = await sampleAttention(server, id: feed.id) }
+            else if listings[server.name]?.attentionProblem != nil {
+                stopFeed(server.name)
+                listings[server.name]?.attentionProblem = nil
+                startFeed(server, interval: feed.interval, sleep: feed.sleep)
+            }
+        } else { await list(server) }
     }
 
     private func list(_ server: SavedServer) async {
         let network = self.network
-        let request = listing[server.name, default: 0] + 1
+        guard !Task.isCancelled, listings[server.name]?.server == server else { return }
+        let request = UUID()
         listing[server.name] = request
+        defer { if listing[server.name] == request { listing[server.name] = nil } }
         do {
             var list: [SessionExcerpt]
             var statuses: [String: SessionTabStatus] = [:]
@@ -440,29 +694,30 @@ final class SessionsStore {
                 list = sessions
                 statuses = try await network.activity(on: server)
             }
-            guard listings[server.name]?.server == server, listing[server.name] == request else { return }
+            guard !Task.isCancelled, listings[server.name]?.server == server, listing[server.name] == request else { return }
             // A list read across more deletions than are remembered is
             // dropped; the next one replaces it.
             let recent = fence(server.name)
             guard recent.covers(mark) else { return }
             let name = server.name
             list.removeAll { recent.contains($0.id) }
-            seen.listed(name, sessions: list.map { ($0.id, SessionFormat.date($0.lastActivity ?? $0.date), statuses[$0.id, default: .idle] != .idle) },
-                        at: now(), showing: { self.onScreen == SessionIdentity(server: name, session: $0) })
             listings[server.name]?.sessions = list
             listings[server.name]?.activity = statuses
             listings[server.name]?.waitingSince = since
             listings[server.name]?.listedAt = now()
-            listings[server.name]?.problem = nil
+            listings[name]?.catalogProblem = nil
+            listings[name]?.attentionProblem = nil
+            recordSeen(on: name)
         } catch {
-            guard !isCancellation(error), listings[server.name]?.server == server, listing[server.name] == request else { return }
-            listings[server.name]?.problem = ServerState.from(error, at: now())
+            guard !Task.isCancelled, !isCancellation(error), listings[server.name]?.server == server, listing[server.name] == request else { return }
+            listings[server.name]?.catalogProblem = ServerState.from(error, at: now())
         }
     }
 
     /// Fetches a snapshot for each standing row whose preview is missing or
     /// out of date, in the list's order, a few at a time.
     private func fetchPreviews() async {
+        guard !previewing, !Task.isCancelled else { return }
         let date = now()
         let due = rows.filter { $0.stands && !$0.stale }.prefix(Self.previewLimit).filter { row in
             guard !fetching.contains(row.id) else { return false }
@@ -470,8 +725,12 @@ final class SessionsStore {
             return row.status == .running && date.timeIntervalSince(cached.fetchedAt) >= Self.workingPreviewInterval
         }
         guard !due.isEmpty else { return }
+        previewing = true
         fetching.formUnion(due.map(\.id))
-        defer { fetching.subtract(due.map(\.id)) }
+        defer {
+            previewing = false
+            fetching.subtract(due.map(\.id))
+        }
         let network = self.network
         let requests = due.compactMap { row in listings[row.server].map { (row.id, signature(row), $0.server) } }
         let marks = Dictionary(requests.map { ($0.2.name, fence($0.2.name).mark) }) { first, _ in first }
@@ -488,6 +747,7 @@ final class SessionsStore {
             for await (id, signature, preview) in group {
                 // A preview read across a deletion of its session, or across
                 // more deletions than are remembered, is dropped.
+                guard !Task.isCancelled else { return }
                 if let preview, let mark = marks[id.server], fence(id.server).covers(mark), !wasDeleted(id) {
                     previews[id] = CachedPreview(signature: signature, preview: preview, fetchedAt: now())
                 }

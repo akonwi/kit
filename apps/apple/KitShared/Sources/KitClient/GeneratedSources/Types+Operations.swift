@@ -6541,6 +6541,23 @@ public enum Operations {
     public enum GetSessionActivity {
         public static let id: Swift.String = "getSessionActivity"
         public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/sessions/activity/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/sessions/activity/GET/query/detail`.
+                @frozen public enum DetailPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case attention = "attention"
+                }
+                /// - Remark: Generated from `#/paths/v1/sessions/activity/GET/query/detail`.
+                public var detail: Operations.GetSessionActivity.Input.Query.DetailPayload?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - detail:
+                public init(detail: Operations.GetSessionActivity.Input.Query.DetailPayload? = nil) {
+                    self.detail = detail
+                }
+            }
+            public var query: Operations.GetSessionActivity.Input.Query
             /// - Remark: Generated from `#/paths/v1/sessions/activity/GET/header`.
             public struct Headers: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/sessions/activity/GET/header/X-Kit-Instance-ID`.
@@ -6572,8 +6589,13 @@ public enum Operations {
             /// Creates a new `Input`.
             ///
             /// - Parameters:
+            ///   - query:
             ///   - headers:
-            public init(headers: Operations.GetSessionActivity.Input.Headers) {
+            public init(
+                query: Operations.GetSessionActivity.Input.Query = .init(),
+                headers: Operations.GetSessionActivity.Input.Headers
+            ) {
+                self.query = query
                 self.headers = headers
             }
         }
@@ -6624,6 +6646,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Bad Request
+            ///
+            /// - Remark: Generated from `#/paths//v1/sessions/activity/get(getSessionActivity)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses.InvalidRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses.InvalidRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
                             response: self
                         )
                     }
