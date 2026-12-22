@@ -8,12 +8,11 @@ use cooper/terminal_progress
 use cooper/testing as headless
 use kit/tui/terminal_status
 use go:strings
-use go:time
 
 struct Status {
   session_name: Str,
+  cwd: Str,
   running: Bool,
-  work_id: Str,
   feedback: Bool,
   program: terminal_status::Program,
 }
@@ -21,7 +20,6 @@ struct Status {
 struct HostProps {
   status: &mut Status,
   terminal: terminal_status::Terminal,
-  frame_duration: time::Duration,
 }
 
 struct Host {
@@ -38,12 +36,10 @@ impl cui::Component for Host {
       terminal_status::Props{
         terminal: self.props.terminal,
         session_name: self.props.status.session_name,
-        cwd: "/work/kit",
+        cwd: self.props.status.cwd,
         running: self.props.status.running,
-        work_id: self.props.status.work_id,
         feedback: self.props.status.feedback,
         program: self.props.status.program,
-        frame_duration: Maybe::new(self.props.frame_duration),
       },
     )
   }
@@ -78,19 +74,9 @@ fn host_terminal(terminal: headless::TestApp) terminal_status::Terminal {
   }
 }
 
-fn mount(terminal: headless::TestApp, status: &mut Status, frame_duration: time::Duration) cui::Renderer {
+fn mount(terminal: headless::TestApp, status: &mut Status) cui::Renderer {
   let app = cooper::App{context: terminal.context, root: terminal.root}
-  cui::mount(
-    app,
-    cui::child(
-      host,
-      HostProps{
-        status: status,
-        terminal: host_terminal(terminal),
-        frame_duration: frame_duration,
-      },
-    ),
-  )
+  cui::mount(app, cui::child(host, HostProps{status: status, terminal: host_terminal(terminal)}))
 }
 
 fn expect_titles(terminal: headless::TestApp, expected: [Str]) Void!Str {
@@ -120,18 +106,17 @@ fn expect_progress(terminal: headless::TestApp, expected: [terminal_progress::St
   testing::pass()
 }
 
-test fn the_title_and_progress_follow_running_work() Void!Str {
+test fn the_title_tracks_session_context_without_changing_for_running_work() Void!Str {
   let terminal = headless::new(10, 1)
   defer terminal.destroy()
   let status = &mut Status{
     session_name: "Fix pager",
+    cwd: "/work/kit",
     running: false,
-    work_id: "",
     feedback: false,
     program: terminal_status::idle_program(),
   }
-  // The animation never advances, so every published title is deterministic.
-  let renderer = mount(terminal, status, time::Hour)
+  let renderer = mount(terminal, status)
   defer renderer.destroy()
   terminal.flush()
   try expect_titles(terminal, ["kit - Fix pager - kit"])
@@ -139,10 +124,10 @@ test fn the_title_and_progress_follow_running_work() Void!Str {
 
   renderer.update(fn() {
     status.running = true
-    status.work_id = "turn-1"
+    status.program.working = true
   })
   terminal.flush()
-  try expect_titles(terminal, ["kit - Fix pager - kit", "⠋ kit - Fix pager - kit"])
+  try expect_titles(terminal, ["kit - Fix pager - kit"])
   try expect_progress(
     terminal,
     [terminal_progress::State::remove, terminal_progress::State::indeterminate],
@@ -152,25 +137,22 @@ test fn the_title_and_progress_follow_running_work() Void!Str {
     status.session_name = "Renamed"
   })
   terminal.flush()
-  try expect_titles(
-    terminal,
-    ["kit - Fix pager - kit", "⠋ kit - Fix pager - kit", "⠋ kit - Renamed - kit"],
-  )
+  try expect_titles(terminal, ["kit - Fix pager - kit", "kit - Renamed - kit"])
+
+  renderer.update(fn() {
+    status.cwd = "/work/cooper"
+  })
+  terminal.flush()
+  let titles = ["kit - Fix pager - kit", "kit - Renamed - kit", "kit - Renamed - cooper"]
+  try expect_titles(terminal, titles)
 
   renderer.update(fn() {
     status.running = false
-    status.work_id = ""
+    status.program.working = false
   })
   terminal.flush()
-  try expect_titles(
-    terminal,
-    [
-      "kit - Fix pager - kit",
-      "⠋ kit - Fix pager - kit",
-      "⠋ kit - Renamed - kit",
-      "kit - Renamed - kit",
-    ],
-  )
+  try expect_titles(terminal, titles)
+  try expect_program(terminal, ["kit idle", "kit working", "kit idle"])
   expect_progress(
     terminal,
     [
@@ -181,65 +163,21 @@ test fn the_title_and_progress_follow_running_work() Void!Str {
   )
 }
 
-test fn the_running_marker_animates_and_restarts_for_new_work() Void!Str {
-  let terminal = headless::new(10, 1)
-  defer terminal.destroy()
-  let status = &mut Status{
-    session_name: "Animate",
-    running: true,
-    work_id: "turn-1",
-    feedback: false,
-    program: terminal_status::idle_program(),
-  }
-  let renderer = mount(terminal, status, 40 * time::Millisecond)
-  defer renderer.destroy()
-  terminal.flush()
-  time::Sleep(100 * time::Millisecond)
-  terminal.flush()
-  // Frames that elapse between renders coalesce, so the second title may skip
-  // ahead; it must still be a later running frame for the same session.
-  let animated = terminal.terminal_titles()
-  let shown = strings::Join(animated, " | ")
-  try testing::assert(
-    animated.at(0).or("") == "⠋ kit - Animate - kit",
-    "running starts at the first frame: {shown}",
-  )
-  let advanced = animated.at(1).or("")
-  mut later_frame = false
-  for marker in ["⠹", "⠼", "⠦", "⠇"] {
-    later_frame = later_frame or advanced == "{marker} kit - Animate - kit"
-  }
-  try testing::assert(later_frame, "the marker advances to a later frame: {shown}")
-
-  renderer.update(fn() {
-    status.work_id = "turn-2"
-  })
-  terminal.flush()
-  let restarted = terminal.terminal_titles()
-  testing::assert(
-    restarted.at(restarted.size() - 1).or("") == "⠋ kit - Animate - kit",
-    "new work restarts at the first frame: {strings::Join(restarted, " | ")}",
-  )
-}
-
 test fn unmounting_leaves_an_idle_title_without_progress() Void!Str {
   let terminal = headless::new(10, 1)
   defer terminal.destroy()
   let status = &mut Status{
     session_name: "Exit",
+    cwd: "/work/kit",
     running: true,
-    work_id: "turn-1",
-    feedback: false,
+    feedback: true,
     program: terminal_status::idle_program(),
   }
-  let renderer = mount(terminal, status, time::Hour)
+  let renderer = mount(terminal, status)
   terminal.flush()
   renderer.destroy()
-  try expect_titles(terminal, ["⠋ kit - Exit - kit", "kit - Exit - kit"])
-  expect_progress(
-    terminal,
-    [terminal_progress::State::indeterminate, terminal_progress::State::remove],
-  )
+  try expect_titles(terminal, ["? kit - Exit - kit", "kit - Exit - kit"])
+  expect_progress(terminal, [terminal_progress::State::paused, terminal_progress::State::remove])
 }
 
 test fn waiting_for_an_answer_marks_the_title_and_pauses_progress() Void!Str {
@@ -247,12 +185,12 @@ test fn waiting_for_an_answer_marks_the_title_and_pauses_progress() Void!Str {
   defer terminal.destroy()
   let status = &mut Status{
     session_name: "Ask",
+    cwd: "/work/kit",
     running: true,
-    work_id: "turn-1",
     feedback: false,
     program: terminal_status::idle_program(),
   }
-  let renderer = mount(terminal, status, time::Hour)
+  let renderer = mount(terminal, status)
   defer renderer.destroy()
   terminal.flush()
   renderer.update(fn() {
@@ -263,7 +201,7 @@ test fn waiting_for_an_answer_marks_the_title_and_pauses_progress() Void!Str {
     status.feedback = false
   })
   terminal.flush()
-  try expect_titles(terminal, ["⠋ kit - Ask - kit", "? kit - Ask - kit", "⠋ kit - Ask - kit"])
+  try expect_titles(terminal, ["kit - Ask - kit", "? kit - Ask - kit", "kit - Ask - kit"])
   expect_progress(
     terminal,
     [
@@ -323,12 +261,12 @@ test fn the_root_record_follows_turns_requests_and_sign_in() Void!Str {
   defer terminal.destroy()
   let status = &mut Status{
     session_name: "Status",
+    cwd: "/work/kit",
     running: false,
-    work_id: "",
     feedback: false,
     program: terminal_status::idle_program(),
   }
-  let renderer = mount(terminal, status, time::Hour)
+  let renderer = mount(terminal, status)
   defer renderer.destroy()
   terminal.flush()
   // A turn runs, asks permission, and completes.

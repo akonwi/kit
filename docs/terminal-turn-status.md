@@ -1,20 +1,19 @@
 # Terminal status
 
 Kit reflects the attached session's state in terminal chrome without consuming
-space inside the TUI. The title keeps the session context used by the production
-client while using compact monochrome markers instead of emoji:
+space inside the TUI. The title keeps the session and directory visible, with a
+static `?` marker when the session is waiting for an answer:
 
 ```text
 idle       kit - <session name> - <cwd basename>
-running    ⠋ kit - <session name> - <cwd basename>
+running    kit - <session name> - <cwd basename>
 feedback   ? kit - <session name> - <cwd basename>
 ```
 
-An unnamed session omits the session-name segment. Status markers remain at the
-start so narrow terminal tabs preserve the most important state. While running,
-the leading marker cycles through `⠋ ⠹ ⠼ ⠦ ⠇` every 160 ms. Entering or
-resuming running starts from the first frame; feedback stays static so motion
-always means active work.
+An unnamed session omits the session-name segment. The feedback marker goes
+first so it remains visible in narrow tabs, including in terminals without
+Program Status Protocol support. The title stays the same between idle and
+running; the terminal can show active work through progress or program status.
 
 ## State and precedence
 
@@ -29,8 +28,7 @@ subagent work:
    turn restored after reconnecting.
 3. **Idle** is used otherwise.
 
-Resolving feedback returns the title to running when the parent turn continues,
-or to idle when no turn remains. Session rename, switching, and cwd changes
+Resolving feedback removes the marker. Session rename, switching, and cwd changes
 update the contextual title without losing the current state. Delayed events
 from detached sessions cannot update the attached title because title state is
 projected only from the active TUI state.
@@ -44,8 +42,7 @@ On Ghostty, Kit also emits OSC 9;4 surface progress:
 - idle removes progress.
 
 Raw OSC 9;4 output is disabled inside tmux and screen until explicit passthrough
-wrapping is supported. Terminal titles remain available there, with animation
-slowed to one frame per second to reduce multiplexer status-line redraws.
+wrapping is supported. Terminal titles remain available there.
 
 ## Program Status Protocol
 

@@ -1,4 +1,3 @@
-use ard/async
 use ard/testing
 use ard/unsafe
 
@@ -7,35 +6,18 @@ use cooper/cui
 use cooper/program_status
 use cooper/terminal_progress
 use cooper/ui
-use kit/tui/spinner
-use go:os
 use go:path/filepath
 use go:strings
-use go:time
 use go:unicode
 
 // Reports Kit's status to the hosting terminal: the window or tab title and,
 // where the terminal supports them, its progress indicator and the Program
-// Status Protocol (OSC 7501). A running turn animates a spinner ahead of the
-// title, a turn waiting for an answer shows `?` with paused progress, and idle
-// sessions have no marker. The protocol's root record, with `app=kit`, is
+// Status Protocol (OSC 7501). The title stays steady while working. A turn
+// waiting for an answer shows `?` with paused progress. The protocol's root
+// record, with `app=kit`, is
 // `working` while a turn or compaction runs, `blocked` while Kit waits for the
 // user, and reports how the last turn finished: `done` when it completed,
 // `error` when it failed or was interrupted, and `idle` when it was aborted.
-
-// Every other spinner frame keeps the title readable while it animates.
-let running_frames = [
-  spinner::frames.at(0).expect("spinner frame"),
-  spinner::frames.at(2).expect("spinner frame"),
-  spinner::frames.at(4).expect("spinner frame"),
-  spinner::frames.at(6).expect("spinner frame"),
-  spinner::frames.at(8).expect("spinner frame"),
-]
-
-let title_frame_duration = 160 * time::Millisecond
-// Multiplexers redraw their status line for every title change, so the
-// animation slows down inside them.
-let multiplexer_frame_duration = time::Second
 
 // Terminal is the host capability that publishes status and alerts. Each
 // operation reports whether the terminal accepted it.
@@ -223,31 +205,14 @@ struct Props {
   cwd: Str,
   // Whether the session is doing work the user is waiting for.
   running: Bool,
-  // Identifies the running work; a new identity restarts the animation.
-  work_id: Str,
   // Whether the running work is waiting for an answer from the user.
   feedback: Bool,
   // What the Program Status Protocol reports.
   program: Program,
-  // Overrides the animation cadence derived from the environment.
-  frame_duration: time::Duration?,
-}
-
-enum Status {
-  idle,
-  running,
-  feedback,
 }
 
 struct Reporter {
   props: &mut Props,
-  context: cui::Context?,
-  frame_duration: time::Duration,
-  frame: Int,
-  status: Status,
-  work_id: Str,
-  // Stops the current animation worker; absent while idle.
-  ticker: Chan<Void>?,
   progress: terminal_progress::State?,
   // The key of the last program status report; empty before the first.
   program_key: Str,
@@ -263,12 +228,6 @@ fn reporter(props: Props) cui::View {
 private fn new(props: &mut Props) &mut Reporter {
   &mut Reporter{
     props: props,
-    context: Maybe::new<cui::Context>(),
-    frame_duration: props.frame_duration.or(frame_duration(os::Getenv)),
-    frame: 0,
-    status: Status::idle,
-    work_id: "",
-    ticker: Maybe::new<Chan<Void>>(),
     progress: Maybe::new<terminal_progress::State>(),
     program_key: "",
     superseded: "",
@@ -277,16 +236,13 @@ private fn new(props: &mut Props) &mut Reporter {
 
 impl cui::Lifecycle for Reporter {
   fn mut mounted(ctx: cui::Context) {
-    self.context = Maybe::new(ctx)
     self.publish()
   }
 
   fn mut unmounting(ctx: cui::Context) {
     // Leave the terminal with the idle title and no progress.
-    self.stop_ticker()
-    let _ = (self.props.terminal.set_title)(title(self.props.session_name, self.props.cwd, ""))
+    let _ = (self.props.terminal.set_title)(title(self.props.session_name, self.props.cwd, false))
     let _ = (self.props.terminal.progress)(terminal_progress::State::remove)
-    self.context = Maybe::new<cui::Context>()
   }
 }
 
@@ -301,31 +257,12 @@ impl cui::Component for Reporter {
 
 impl Reporter {
   private fn mut publish() {
-    let status = match {
-      not self.props.running => Status::idle,
-      self.props.feedback => Status::feedback,
-      _ => Status::running,
-    }
-    let replaced = status != Status::idle and self.props.work_id != self.work_id
-    if status != self.status or replaced {
-      self.status = status
-      self.work_id = self.props.work_id
-      self.frame = 0
-      self.stop_ticker()
-    }
-    if self.status == Status::running and self.ticker.is_none() {
-      self.start_ticker()
-    }
-    let marker = match self.status {
-      Status::running => running_frames.at(self.frame % running_frames.size()).expect("running frame"),
-      Status::feedback => "?",
-      Status::idle => "",
-    }
-    let _ = (self.props.terminal.set_title)(title(self.props.session_name, self.props.cwd, marker))
-    let progress = match self.status {
-      Status::running => terminal_progress::State::indeterminate,
-      Status::feedback => terminal_progress::State::paused,
-      Status::idle => terminal_progress::State::remove,
+    let waiting = self.props.running and self.props.feedback
+    let _ = (self.props.terminal.set_title)(title(self.props.session_name, self.props.cwd, waiting))
+    let progress = match {
+      waiting => terminal_progress::State::paused,
+      self.props.running => terminal_progress::State::indeterminate,
+      _ => terminal_progress::State::remove,
     }
     let reported = match self.progress {
       current => current == progress,
@@ -333,7 +270,7 @@ impl Reporter {
     }
     if not reported {
       // Unsupported terminals reject progress; remember the request anyway so
-      // each frame does not retry it.
+      // subsequent renders do not retry it.
       let _ = (self.props.terminal.progress)(progress)
       self.progress = Maybe::new(progress)
     }
@@ -355,54 +292,11 @@ impl Reporter {
       let _ = (self.props.terminal.program_status)(planned.report)
     }
   }
-
-  // Advances the running marker until stopped or unmounted. Frames dispatch to
-  // this component alone, so animation does not re-render the shell.
-  private fn mut start_ticker() {
-    match self.context {
-      ctx => {
-        let stop = Chan::new<Void>(1)
-        self.ticker = Maybe::new(stop)
-        let cancellation = ctx.cancellation
-        let dispatch = ctx.dispatch
-        let duration = self.frame_duration
-        async::start(fn() {
-          mut active = true
-          while active {
-            select {
-              cancellation.recv() => { active = false },
-              stop.recv() => { active = false },
-              time::After(duration).recv() => {
-                if dispatch(fn() {
-                  if self.status == Status::running {
-                    self.frame = self.frame + 1
-                  }
-                }).is_err() {
-                  active = false
-                }
-              },
-            }
-          }
-        })
-      },
-      _ => (),
-    }
-  }
-
-  private fn mut stop_ticker() {
-    match self.ticker {
-      stop => {
-        stop.send(())
-        self.ticker = Maybe::new<Chan<Void>>()
-      },
-      _ => (),
-    }
-  }
 }
 
-// title formats `kit - <session> - <directory>`, omitting unknown parts, with
-// an optional status marker in front.
-fn title(session_name: Str, cwd: Str, marker: Str) Str {
+// title formats `kit - <session> - <directory>`, omitting unknown parts and
+// showing a static `?` while waiting for an answer.
+fn title(session_name: Str, cwd: Str, waiting: Bool) Str {
   let parts = &mut List::new<Str>()
   parts.push("kit")
   let name = sanitize(session_name)
@@ -422,9 +316,9 @@ fn title(session_name: Str, cwd: Str, marker: Str) Str {
       false => "{joined} - {part}",
     }
   }
-  match marker == "" {
-    true => joined,
-    false => "{marker} {joined}",
+  match waiting {
+    true => "? {joined}",
+    false => joined,
   }
 }
 
@@ -443,51 +337,20 @@ private fn sanitize(value: Str) Str {
   strings::TrimSpace(output.String())
 }
 
-private fn frame_duration(getenv: fn(Str) Str) time::Duration {
-  match getenv("TMUX") != "" or getenv("STY") != "" {
-    true => multiplexer_frame_duration,
-    false => title_frame_duration,
-  }
-}
-
 test fn titles_show_the_session_and_directory() Void!Str {
-  try testing::assert(title("Fix pager", "/work/kit", "") == "kit - Fix pager - kit", "idle")
-  try testing::assert(title("Fix pager", "/work/kit", "⠋") == "⠋ kit - Fix pager - kit", "running")
-  try testing::assert(title("", "/work/kit", "⠋") == "⠋ kit - kit", "unnamed")
-  try testing::assert(title("Setup", "", "") == "kit - Setup", "unknown directory")
-  testing::assert(title("", "", "") == "kit", "nothing known")
+  try testing::assert(
+    title("Fix pager", "/work/kit", false) == "kit - Fix pager - kit",
+    "session and directory",
+  )
+  try testing::assert(title("Fix pager", "/work/kit", true) == "? kit - Fix pager - kit", "waiting")
+  try testing::assert(title("", "/work/kit", false) == "kit - kit", "unnamed")
+  try testing::assert(title("Setup", "", false) == "kit - Setup", "unknown directory")
+  testing::assert(title("", "", false) == "kit", "nothing known")
 }
 
 test fn titles_remove_control_characters() Void!Str {
-  let got = title("Review\x1b]2;ow\u202ened\a", "/work/ki\nt", "")
+  let got = title("Review\x1b]2;ow\u202ened\a", "/work/ki\nt", false)
   testing::assert(got == "kit - Review]2;owned - kit", "got {got}")
-}
-
-test fn multiplexers_slow_the_running_animation() Void!Str {
-  try testing::assert(
-    frame_duration(fn(name: Str) Str {
-      match name == "TMUX" {
-        true => "/tmp/tmux-501/default,1,0",
-        false => "",
-      }
-    }) == multiplexer_frame_duration,
-    "tmux",
-  )
-  try testing::assert(
-    frame_duration(fn(name: Str) Str {
-      match name == "STY" {
-        true => "1.pts-0",
-        false => "",
-      }
-    }) == multiplexer_frame_duration,
-    "screen",
-  )
-  testing::assert(
-    frame_duration(fn(name: Str) Str {
-      ""
-    }) == title_frame_duration,
-    "direct",
-  )
 }
 
 private struct Alerts {
