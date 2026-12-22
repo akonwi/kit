@@ -2079,10 +2079,6 @@ impl Shell {
         session_name: info.Name,
         cwd: cwd,
         running: self.attached.working() or self.attached.feedback_pending(),
-        work_id: match self.attached.run_id != "" {
-          true => self.attached.run_id,
-          false => self.attached.bash_id,
-        },
         feedback: self.attached.feedback_pending(),
         program: terminal_status::Program{
           auth: self.phase == Phase::auth or self.auth_open(),
@@ -2099,7 +2095,6 @@ impl Shell {
           finished_turn: self.attached.finished_turn,
           finished_status: self.attached.finished_status,
         },
-        frame_duration: Maybe::new<time::Duration>(),
       },
     )
   }
