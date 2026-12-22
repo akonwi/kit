@@ -1668,6 +1668,65 @@ fn same_color(left: ui::Color?, right: ui::Color) Bool {
   }
 }
 
+test fn a_snapshot_can_place_a_shell_row_between_a_tool_plan_and_its_result() Void!Str {
+  let plan = protocol::TranscriptMessage{
+    ID: "message-plan",
+    TurnID: "turn-1",
+    Sequence: Int64::from(1),
+    Role: "assistant",
+    Content: [protocol::NewTranscriptContent(protocol::ToolCallContent{ToolCallID: "call-1", ToolName: "read"})],
+    CreatedAt: "2026-01-01T00:00:01Z",
+  }
+  let result = protocol::TranscriptMessage{
+    ID: "message-result",
+    TurnID: "turn-1",
+    Sequence: Int64::from(2),
+    Role: "tool",
+    ToolCallID: "call-1",
+    ToolName: "read",
+    Content: [protocol::TextBlock("synthetic result")],
+    CreatedAt: "2026-01-01T00:00:03Z",
+  }
+  let model = bash_model(transcript::project([plan]))
+  let terminal = headless::new(64, 10)
+  defer terminal.destroy()
+  let renderer = mount_messages(terminal, model)
+  defer renderer.destroy()
+  settle(terminal)
+
+  // The snapshot splices a command kept out of context in at its start time.
+  renderer.update(fn() {
+    mut exit_code = 0
+    model.messages = transcript::project_snapshot(
+      protocol::SessionSnapshot{
+        Messages: [plan, result],
+        BashExecutions: [
+          protocol::BashExecution{
+            ID: "bash_1",
+            Command: "example command",
+            Status: protocol::BashExecutionCompleted,
+            ExitCode: &mut exit_code,
+            ExcludeFromContext: true,
+            StartedAt: "2026-01-01T00:00:02Z",
+            CompletedAt: "2026-01-01T00:00:02Z",
+          },
+        ],
+      },
+    )
+  })
+  settle(terminal)
+  try expect_rows(
+    rows(terminal),
+    ["", "", "", "", " ▸ 1 tool call", "", " │ ✓ example command", "", " ▸ 1 tool call", ""],
+  )
+  terminal.click(3, 8)
+  settle(terminal)
+  testing::assert(
+    model.open_work.get("work-result:turn-1:call-1").or(false) and not model.open_work.get("work:turn-1:call-1").or(false),
+    "the result has its own disclosure state",
+  )
+}
+
 test fn bash_runs_show_their_outcome_command_and_output_beside_a_rule() Void!Str {
   let terminal = headless::new(32, 12)
   defer terminal.destroy()
