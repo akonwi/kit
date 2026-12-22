@@ -31,12 +31,12 @@ struct SessionView: View {
                          resumeRequest: resumeRequest, latestOutOfView: $latestOutOfView,
                          loadHistory: { state.loadHistory() }, theme: theme, attachmentClient: state.attachmentClient, attachmentSession: state.selectedID, reading: reading,
                          hasLoadedHistory: state.hasLoadedHistory, releaseHistory: { state.releaseLoadedHistory() },
-                         historyReleaseDelay: state.historyReleaseDelay, fullWidth: fullWidth)
+                         historyReleaseDelay: state.historyReleaseDelay, fullWidth: fullWidth, draft: state.assistantDraft, draftID: state.assistantDraft.id)
             .id(state.selectedID)
             .onChange(of: state.selectedID) { latestOutOfView = false }
             .overlay(alignment: .bottomTrailing) {
-                if latestOutOfView {
-                    Button("Latest", icon: .arrowDown) { resumeRequest += 1 }
+                if latestOutOfView || state.assistantDraft.finishing {
+                    Button("Latest", icon: .arrowDown) { state.assistantDraft.skipCompletion(); resumeRequest += 1 }
                         .buttonStyle(MicaButtonStyle(compact: true)).padding(16)
                 }
             }
@@ -67,13 +67,14 @@ struct SessionComposerRegion: View {
                     shellRetryable: state.bashOperation.unresolved,
                     command: state.runningPluginCommand,
                     notice: state.notice)
-                PendingActivityView(line: line, retry: {
+                PendingActivityView(line: line, pacesThinking: true, retry: {
                     switch line {
                     case .failedToStop: state.abortRun()
                     case .shellFailed: state.retryBash()
                     default: state.send()
                     }
                 }, dismiss: { state.bashOperation.dismissError() })
+                .id(state.selectedID)
             }
             if let flow = docked {
                 let workspace = state.ui.workspace

@@ -25,6 +25,36 @@ times in 300 pt steps. It runs only with `KIT_PERF_BENCH` set.
   - `perf/buckets.py TRACE PID PASSES`: the same time by cause.
   - `perf/callers.py TRACE PID NEEDLE`: the commonest call paths into a frame.
 
+## Arrival replay (windowless)
+
+`Tests/KitTests/TranscriptArrivalBench.swift` measures short, long, and mixed
+Markdown with the production event projection, detached native table, and
+Markdown view. It separates buffered deltas, completion, row append, history
+loading/prepend, cache misses/hits, and an isolated warm-cache fitting pass.
+The table timings do not include row materialization in a live viewport. The
+fitting pass does not wait for async work such as syntax highlighting. Neither
+measures display, scrolling, network, or end-to-end frame latency.
+
+From `apps/macos`, use the Mac heavy slot for the Release test run:
+
+```sh
+out="$PWD/perf/.out/arrival"
+mkdir -p "$out/home" "$out/dev-home"
+export KIT_HOME="$out/home" KIT_DEV_HOME="$out/dev-home"
+export TEST_RUNNER_KIT_HOME="$KIT_HOME" TEST_RUNNER_KIT_DEV_HOME="$KIT_DEV_HOME"
+export TEST_RUNNER_KIT_PERF_ARRIVAL=1
+sysctl vm.loadavg
+/Users/akonwi/.local/share/kit-heavy-slot/bin/kit-heavy-slot -- xcodebuild \
+  -scheme Kit -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath "$out/xcode" -configuration Release ENABLE_TESTABILITY=YES \
+  -skipPackagePluginValidation -parallel-testing-enabled NO \
+  -only-testing:KitTests/TranscriptArrivalBench test
+```
+
+Compare `ARRIVAL` lines across runs on the same toolchain. Keep the same
+fixture code in the baseline and candidate. Use `test-without-building` for
+repeats with the same binary.
+
 ## Live app (needs the screen; ask before running)
 
 - `perf/seed/main.go`: seeds and serves a session on a protocol-matched

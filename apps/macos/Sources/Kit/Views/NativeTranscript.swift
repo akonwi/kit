@@ -32,6 +32,8 @@ struct NativeTranscript: NSViewRepresentable {
     var historyReleaseDelay: Duration = .seconds(30)
     /// Whether rows fill the pane rather than the reading column. See `TranscriptLayout`.
     var fullWidth = TranscriptLayout.fullWidthDefault
+    var draft: PacedAssistantDraft? = nil
+    var draftID: String? = nil
     @AppStorage("interfaceFont") private var interfaceFont = ""
     @AppStorage("monoFont") private var monoFont = ""
     @AppStorage("interfaceFontSize") private var interfaceSize = 0.0
@@ -76,7 +78,9 @@ struct NativeTranscript: NSViewRepresentable {
     private var measurementFlushQueued = false
     private(set) var indices: [String: Int] = [:]
     private var sections: [String: [TranscriptReadingSection]] = [:]
-    private var arrival: String?
+    private(set) var arrival: String?
+    private var awaitingDraftCompletionHeight = false
+    private var handledDraftOverflowID: String?
     /// Source messages behind the current rows. Unchanged leading messages
     /// keep their rows, so live updates do work proportional to the changed tail.
     private var source: [TranscriptMessage] = []
@@ -122,6 +126,7 @@ struct NativeTranscript: NSViewRepresentable {
             guard let self else { return }
             self.insertionAnchor = nil
             self.arrival = nil
+            self.awaitingDraftCompletionHeight = false
             // Unpin before AppKit lays out newly exposed rows during the gesture.
             if event.scrollingDeltaY > 0 {
                 self.follow.userScrolled(distanceFromBottom: max(9, self.distanceFromBottom))
@@ -185,6 +190,8 @@ struct NativeTranscript: NSViewRepresentable {
         let content: AnyView
         if message.id == Self.headerID {
             content = AnyView(header)
+        } else if message.role == "assistant-draft", let draft = input.draft {
+            content = AnyView(AssistantDraftRow(draft: draft))
         } else {
             content = AnyView(NativeMessageRow(message: message, presentation: input.presentation,
                                                workspace: input.workspace, inProgress: liveGroups.contains(message.id),
@@ -302,18 +309,33 @@ struct NativeTranscript: NSViewRepresentable {
             table.layoutSubtreeIfNeeded()
             if let id = arrival, let row = indices[id], changed.contains(row) {
                 arrival = nil
-                if follow.followsBottom, table.rect(ofRow: row).height > scroll.contentSize.height {
-                    follow.userScrolled(distanceFromBottom: 9)
-                    let start = Anchor(id: id, inset: 0)
-                    insertionAnchor = start
-                    restore(start)
+                awaitingDraftCompletionHeight = false
+                if follow.followsBottom, handledDraftOverflowID != id,
+                   table.rect(ofRow: row).height > scroll.contentSize.height {
+                    startReading(id)
                 }
             }
+            startReadingOverflowingDraft()
             if follow.followsBottom { positionAtBottom() }
             else if let target = insertionAnchor ?? saved { restore(target) }
         }
         CATransaction.commit()
         publishVisibility()
+    }
+
+    /// The first measured overflow starts reading at the reply's beginning.
+    /// Do not claim it again if the reader has chosen Latest or scrolled.
+    private func startReadingOverflowingDraft() {
+        guard let draft = messages.last, draft.role == "assistant-draft", handledDraftOverflowID != draft.id,
+              let height = heights[draft.id], scroll.contentSize.height > 0,
+              height > scroll.contentSize.height else { return }
+        handledDraftOverflowID = draft.id
+        if follow.followsBottom { startReading(draft.id) }
+    }
+
+    private func startReading(_ id: String) {
+        follow.userScrolled(distanceFromBottom: 9)
+        insertionAnchor = Anchor(id: id, inset: 0)
     }
 
     struct Anchor {
@@ -402,12 +424,30 @@ struct NativeTranscript: NSViewRepresentable {
         defer { updating = false }
         let saved = insertionAnchor ?? anchor()
         let old = messages
+        var presented = next.messages
+        if let id = next.draftID {
+            if next.draft?.finishing == true, presented.last?.id == id, presented.last?.role == "assistant" {
+                presented.removeLast()
+            }
+            if !presented.contains(where: { $0.id == id }) {
+                PacedAssistantDraft.traceRow()
+                presented.append(TranscriptMessage(id: id, role: "assistant-draft", text: "", tools: []))
+            }
+        }
         // Only a newly delivered response during a live turn initiates reading.
         // Snapshot/history loads retain the existing restoration behavior.
-        if old.contains(where: { $0.id != Self.headerID }), input.active || next.active, follow.followsBottom,
-           let last = next.messages.last, last.role == "assistant", !last.text.isEmpty,
-           indices["message:" + last.id] == nil {
-            arrival = "message:" + last.id
+        if old.contains(where: { $0.id != Self.headerID }), input.active || next.active || old.last?.role == "assistant-draft", follow.followsBottom,
+           let last = presented.last, last.role == "assistant", !last.text.isEmpty {
+            let id = "message:" + last.id
+            if let row = indices[id] {
+                if old[row].role == "assistant-draft" {
+                    arrival = id
+                    awaitingDraftCompletionHeight = true
+                }
+            } else {
+                arrival = id
+                awaitingDraftCompletionHeight = false
+            }
         }
         let styleChanged = input.theme != next.theme || typography != next.typography
             || input.fullWidth != next.fullWidth
@@ -435,8 +475,8 @@ struct NativeTranscript: NSViewRepresentable {
             text: "\(next.hasHistory)|\(next.historyLoading)|\(next.historyError ?? "")", tools: [])
         // Namespace message identities separately from container-owned rows.
         let headers = next.hasHistory || next.historyError != nil ? [header] : []
-        let base = rebuildRows(from: next.messages, headers: headers)
-        source = next.messages
+        let base = rebuildRows(from: presented, headers: headers)
+        source = presented
         // Rows before `base` are unchanged in identity, position, and value.
         let diff = messages[base...].map(\.id).difference(from: old[min(base, old.count)...].map(\.id))
         var removals = IndexSet(), insertions = IndexSet()
@@ -476,9 +516,17 @@ struct NativeTranscript: NSViewRepresentable {
             }
         }
         sections = sections.filter { indices[$0.key] != nil }
-        if resume { arrival = nil; insertionAnchor = nil; follow.resume() }
+        if resume {
+            arrival = nil
+            awaitingDraftCompletionHeight = false
+            insertionAnchor = nil
+            if let draft = messages.last, draft.role == "assistant-draft" {
+                handledDraftOverflowID = draft.id
+            }
+            follow.resume()
+        }
         if styleChanged { invalidateHeights() }
-        if follow.followsBottom { positionAtBottom() }
+        if follow.followsBottom && !awaitingDraftCompletionHeight { positionAtBottom() }
         else if !diff.isEmpty, let saved { restore(saved) }
         publishVisibility()
         updateHistoryRelease(turnFinished: turnFinished)
@@ -577,7 +625,9 @@ struct NativeTranscript: NSViewRepresentable {
         }
         if newHeight != viewport {
             viewport = newHeight
-            if follow.followsBottom { positionAtBottom() }
+            startReadingOverflowingDraft()
+            if follow.followsBottom && !awaitingDraftCompletionHeight { positionAtBottom() }
+            else if let insertionAnchor { restore(insertionAnchor) }
         }
         publishVisibility()
     }
@@ -586,6 +636,7 @@ struct NativeTranscript: NSViewRepresentable {
         guard !stopped else { return }
         insertionAnchor = nil
         arrival = nil
+        awaitingDraftCompletionHeight = false
         follow.userScrolled(distanceFromBottom: distanceFromBottom)
         publishVisibility()
         if scroll.contentView.bounds.minY < 240, !follow.followsBottom,
@@ -604,7 +655,8 @@ struct NativeTranscript: NSViewRepresentable {
             let frame = table.rect(ofRow: messages.count - 1)
             let viewport = scroll.contentView.bounds
             outOfView = frame.maxY <= viewport.minY || frame.minY >= viewport.maxY
-                || (messages.last?.role == "assistant" && frame.height > viewport.height && distanceFromBottom > 8)
+                || (messages.last.map { $0.role == "assistant" || $0.role == "assistant-draft" } == true
+                    && frame.height > viewport.height && distanceFromBottom > 8)
         }
         guard outOfView != lastOutOfView else { return }
         lastOutOfView = outOfView
@@ -643,6 +695,7 @@ struct NativeTranscript: NSViewRepresentable {
         guard let location = input.reading?.location,
               let target = location.sections.first(where: { $0.id == section }) else { return }
         arrival = nil
+        awaitingDraftCompletionHeight = false
         follow.userScrolled(distanceFromBottom: 9)
         let destination = Anchor(id: location.message, inset: target.offset + 12)
         insertionAnchor = destination
@@ -702,6 +755,7 @@ extension NativeTranscriptCoordinator: TextCommentRevealer {
         guard current(), let target = commentRow(scope) else { return nil }
         target.open()
         arrival = nil
+        awaitingDraftCompletionHeight = false
         follow.userScrolled(distanceFromBottom: 9)
         // The row is built once it's in view; then its words can be found.
         if let row = indices[target.id] {

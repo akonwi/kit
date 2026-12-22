@@ -98,6 +98,26 @@ public protocol ClientPluginHostingClient: SessionClient {
                                   result: WireCompleteClientPluginCallInput) async throws
 }
 
+/// Opt-in presentation feed, forwarded through the app's server connector.
+public protocol AssistantDraftWatchingClient: SessionClient {
+    func watchWithAssistantDraft(_ id: String, hosting: ClientPluginHosting?,
+        receive: @escaping @Sendable (SessionExcerpt, AssistantDraft?) async -> Void) async throws
+}
+
+extension ServerClient: AssistantDraftWatchingClient {
+    public func watchWithAssistantDraft(_ id: String, hosting: ClientPluginHosting?,
+        receive: @escaping @Sendable (SessionExcerpt, AssistantDraft?) async -> Void) async throws {
+        try await resolve().watchWithAssistantDraft(id, hosting: hosting, receive: receive)
+    }
+}
+
+extension HTTPClient: AssistantDraftWatchingClient {
+    public func watchWithAssistantDraft(_ id: String, hosting: ClientPluginHosting?,
+        receive: @escaping @Sendable (SessionExcerpt, AssistantDraft?) async -> Void) async throws {
+        try await watch(id, hosting: hosting, includeAssistantDraft: true, receive: receive)
+    }
+}
+
 extension ServerClient: ClientPluginHostingClient {
     public func watch(_ id: String, hosting: ClientPluginHosting?,
                receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {

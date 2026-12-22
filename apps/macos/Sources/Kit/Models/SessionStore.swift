@@ -496,6 +496,7 @@ final class SessionStore {
         bashOperation.merge(into: demo?.messages ?? replica.messages)
     }
     var activity: String? { replica.activity }
+    var assistantDraft: PacedAssistantDraft { replica.assistantDraft }
     /// The running turn's streamed thinking, for the activity card.
     var model: String { demo?.model ?? selected?.model ?? "" }
     /// The active model's label when its session inputs are known to exclude images.

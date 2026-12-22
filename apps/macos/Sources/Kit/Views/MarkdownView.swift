@@ -33,7 +33,7 @@ struct MarkdownView: View {
     }
 }
 
-private struct MarkdownBlocks: View {
+struct MarkdownBlocks: View {
     @Environment(\.mica) private var theme
     @Environment(\.fenceWrapPosition) private var position
     let blocks: [MarkdownContent.Block]

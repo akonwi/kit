@@ -54,13 +54,15 @@ enum ActivityLine: Equatable {
 struct PendingActivityView: View {
     @Environment(\.mica) private var theme
     let line: ActivityLine?
+    private var pacesThinking = false
     /// Retries the failed send, stop, or shell command.
     var retry: () -> Void = {}
     /// Clears a failure that has nothing to retry.
     var dismiss: () -> Void = {}
 
-    init(line: ActivityLine?, retry: @escaping () -> Void = {}, dismiss: @escaping () -> Void = {}) {
+    init(line: ActivityLine?, pacesThinking: Bool = false, retry: @escaping () -> Void = {}, dismiss: @escaping () -> Void = {}) {
         self.line = line
+        self.pacesThinking = pacesThinking
         self.retry = retry
         self.dismiss = dismiss
     }
@@ -121,9 +123,13 @@ struct PendingActivityView: View {
             Spacer(minLength: 0)
         case .thinking(let thought):
             spinner
-            Text(ActivityMarkdown.attributed(thought, color: theme.muted, theme: theme))
-                .lineLimit(1).truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if pacesThinking {
+                PacedThinkingLine(thought: thought)
+            } else {
+                Text(ActivityMarkdown.attributed(thought, color: theme.muted, theme: theme))
+                    .lineLimit(1).truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         case .notice(let text):
             Text(text).lineLimit(1).truncationMode(.tail).help(text)
             Spacer(minLength: 0)
@@ -153,6 +159,27 @@ struct PendingActivityView: View {
     private var spinner: some View { KitSpinner().foregroundStyle(theme.accent) }
 
     static let height: CGFloat = 30
+}
+
+private struct PacedThinkingLine: View {
+    @Environment(\.mica) private var theme
+    let thought: String
+    @State private var pacing = ThinkingLinePace()
+
+    var body: some View {
+        Text(ActivityMarkdown.attributed(pacing.visible ?? "Thinking…", color: theme.muted, theme: theme))
+            .lineLimit(1).truncationMode(.tail)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onChange(of: thought, initial: true) { pacing.receive(thought) }
+            // Further deltas update the target without restarting the clock.
+            .task(id: pacing.pending) {
+                while !Task.isCancelled, pacing.pending {
+                    do { try await Task.sleep(for: PacedAssistantDraft.phraseInterval) } catch { return }
+                    guard !Task.isCancelled else { return }
+                    pacing.reveal()
+                }
+            }
+    }
 }
 
 /// Inline markdown for activity text: code spans become small monospace chips.

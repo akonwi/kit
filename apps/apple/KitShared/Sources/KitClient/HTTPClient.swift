@@ -1,5 +1,6 @@
 import Foundation
 import OpenAPIRuntime
+import OSLog
 import Synchronization
 
 private struct ChildTranscriptCursorUnavailable: Error {}
@@ -2005,7 +2006,9 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         !id.isEmpty && id.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
     }
 
-    private struct StreamResync: Error {}
+    private struct StreamResync: Error {
+        var idleStream: String? = nil
+    }
 
     /// Upper bound on live transcript publication frequency. Each publication
     /// drives main-thread transcript projection, so per-batch delivery during
@@ -2021,15 +2024,21 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
     /// (ADR 0051).
     public func watch(_ id: String, hosting: ClientPluginHosting?,
                receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {
-        // Shell commands start and settle on the stream like everything else
-        // (ADR 0072).
-        let publisher = LatestValuePublisher<SessionExcerpt>(interval: Self.liveDeliveryInterval) {
-            await receive($0)
+        try await watch(id, hosting: hosting, includeAssistantDraft: false) { session, _ in await receive(session) }
+    }
+
+    /// Optionally delivers provisional assistant prose beside, never inside, the transcript.
+    public func watch(_ id: String, hosting: ClientPluginHosting?, includeAssistantDraft: Bool,
+                      receive: @escaping @Sendable (SessionExcerpt, AssistantDraft?) async -> Void) async throws {
+        let publisher = LatestValuePublisher<(SessionExcerpt, AssistantDraft?)>(interval: Self.liveDeliveryInterval) {
+            await receive($0.0, $0.1)
         }
         try await withThrowingTaskGroup(of: Void.self) { group in
             group.addTask { await publisher.run() }
             group.addTask {
-                try await self.watchEvents(id, hosting: hosting) { session, live in await publisher.send(session, coalesce: live) }
+                try await self.watchEvents(id, hosting: hosting, includeAssistantDraft: includeAssistantDraft) {
+                    session, draft, live in await publisher.send((session, draft), coalesce: live)
+                }
             }
             defer { group.cancelAll() }
             try await group.next()
@@ -2038,20 +2047,23 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
 
     /// `live` marks per-batch event projections that may be coalesced;
     /// authoritative snapshots are delivered with `live == false`.
-    private func watchEvents(_ id: String, hosting: ClientPluginHosting? = nil,
-                             receive: @escaping @Sendable (SessionExcerpt, _ live: Bool) async -> Void) async throws {
+    private func watchEvents(_ id: String, hosting: ClientPluginHosting?, includeAssistantDraft: Bool,
+                             receive: @escaping @Sendable (SessionExcerpt, AssistantDraft?, _ live: Bool) async -> Void) async throws {
         var rapidResyncs = 0
+        var idleStream: String?
         while !Task.isCancelled {
             let started = ContinuousClock.now
             do {
                 let generation = UUID().uuidString
-                try await watchStream(id, hosting: hosting) { snapshot, live in
+                try await watchStream(id, hosting: hosting, includeAssistantDraft: includeAssistantDraft,
+                                      replacingIdleStream: idleStream) { snapshot, draft, live in
                     var snapshot = snapshot
                     snapshot.watchGeneration = generation
-                    await receive(snapshot, live)
+                    await receive(snapshot, draft, live)
                 }
                 return
-            } catch is StreamResync {
+            } catch let resync as StreamResync {
+                idleStream = resync.idleStream
                 // The server can rotate or close its event stream at run boundaries.
                 // Reattach from a fresh snapshot before reporting a connection failure.
                 rapidResyncs = ContinuousClock.now - started > rapidResyncWindow ? 1 : rapidResyncs + 1
@@ -2103,15 +2115,31 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
         return Task { await self.readUnlistedTasks(id) { input.yield(.tasks(generation: generation, $0)) } }
     }
 
-    private func watchStream(_ id: String, hosting: ClientPluginHosting? = nil,
-                             receive: @escaping @Sendable (SessionExcerpt, _ live: Bool) async -> Void) async throws {
+    private func watchStream(_ id: String, hosting: ClientPluginHosting?, includeAssistantDraft: Bool,
+                             replacingIdleStream: String?,
+                             receive: @escaping @Sendable (SessionExcerpt, AssistantDraft?, _ live: Bool) async -> Void) async throws {
         // A plugin the server refuses doesn't stop the session's own stream.
         let bound = await attachHosting(hosting, session: id)
         var snapshot = try await wireSnapshot(id, validate: false)
         var projection = try SessionEventProjection(snapshot)
-        await receive(projection.session, false)
+        await receive(projection.session, nil, false)
         var annotationGate = LiveAnnotationGate()
+        var drafts = AssistantDraftEligibility()
+        let traceDraft = includeAssistantDraft && ProcessInfo.processInfo.environment["KIT_TRACE_ASSISTANT_DRAFT"] == "1"
+        let draftLog = Logger(subsystem: "com.akonwi.kit.transcript", category: "draft")
+        func deliverLive() async {
+            let draft = drafts.draftID.flatMap { projection.assistantDraft(for: $0) }
+            if traceDraft, let draft { draftLog.notice("watch delivered draft bytes=\(draft.text.utf8.count, privacy: .public)") }
+            await receive(projection.session, draft, true)
+        }
         let stream = snapshot.eventStreamId ?? ""
+        // A new run rotates the idle journal. Its start can already be in the
+        // replacement snapshot's replay even on a continuously attached watch.
+        let newTurnReplay = includeAssistantDraft && replacingIdleStream.map { $0 != stream } == true
+            && !stream.isEmpty && snapshot.activeTurnId != nil && snapshot.eventReplayAvailable == true
+        func resyncAtRotation() -> StreamResync {
+            StreamResync(idleStream: !stream.isEmpty && snapshot.activeTurnId == nil ? stream : nil)
+        }
         var cursor = snapshot.eventReplayAvailable == true ? snapshot.eventReplayFrom ?? 0 : snapshot.eventCursor ?? 0
         guard let after = Int(exactly: cursor) else { throw ClientError.invalidPayload }
         // The last sequence this connection received. A refresh can move
@@ -2158,12 +2186,12 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
             case .userMessage(let turn, let message):
                 reads[turn] = nil
                 if projection.acceptUserMessage(message, turn: turn), !annotationGate.holding {
-                    await receive(projection.session, true)
+                    await deliverLive()
                 }
                 continue
             case .tasks(let generation, let tasks):
                 if generation == listingGeneration, projection.noteTasks(tasks), !annotationGate.holding {
-                    await receive(projection.session, true)
+                    await deliverLive()
                 }
                 continue
             case .chunk(let value):
@@ -2173,7 +2201,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
             for byte in chunk {
                 try Task.checkCancellation()
                 guard let frame = try parser.append(byte) else { continue }
-                if frame.event == "session.resync" { throw StreamResync() }
+                if frame.event == "session.resync" { throw resyncAtRotation() }
                 guard frame.event == "session.events" else { throw ClientError.invalidPayload }
                 let batch = try JSONDecoder().decode(WireSessionEventBatch.self, from: frame.data)
                 let updated: Int64
@@ -2194,7 +2222,7 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
                 }
                 streamed = max(streamed, batch.events?.last?.sequence ?? streamed, updated)
                 guard updated > cursor else {
-                    if requested { await receive(projection.session, true) }
+                    if requested { await deliverLive() }
                     continue
                 }
                 var refresh = false
@@ -2222,6 +2250,12 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
                     refreshSubagents = refreshSubagents || event.kind.rawValue == "subagent.changed"
                     let newEvent = event.sequence > (snapshot.eventCursor ?? 0)
                     try projection.apply(event, receivedAt: newEvent ? Date() : nil)
+                    if includeAssistantDraft {
+                        drafts.apply(event, after: snapshot.eventCursor, newTurnReplay: newTurnReplay)
+                        if traceDraft && ["assistant.started", "assistant.text.delta", "assistant.completed"].contains(event.kind.rawValue) {
+                            draftLog.notice("watch event \(event.kind.rawValue, privacy: .public) sequence=\(event.sequence, privacy: .public) boundary=\(snapshot.eventCursor ?? -1, privacy: .public) rotated=\(newTurnReplay, privacy: .public) eligible=\(drafts.draftID != nil, privacy: .public)")
+                        }
+                    }
                     cursor = event.sequence
                     refresh = refresh || (newEvent
                         && ["turn.completed", "compaction.completed"].contains(event.kind.rawValue))
@@ -2247,12 +2281,12 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
                 }
                 // Hold a possible synthetic user preview across frames. The
                 // accepted message above replaces it before any publication.
-                if publish { await receive(projection.session, true) }
+                if publish { await deliverLive() }
                 if refreshSubagents && !refresh {
                     let metadata = try await wireSnapshot(id)
                     guard metadata.eventStreamId == stream, (metadata.eventCursor ?? 0) >= cursor else { throw ClientError.disconnected }
                     try projection.updateSubagents(metadata)
-                    await receive(projection.session, false)
+                    await receive(projection.session, drafts.draftID.flatMap { projection.assistantDraft(for: $0) }, false)
                 }
                 if refresh {
                     snapshot = try await wireSnapshot(id, validate: false)
@@ -2262,11 +2296,12 @@ public final class HTTPClient: ScratchpadClient, DiffClient, AnnotationClient, S
                     projection = try SessionEventProjection(snapshot, turnEnd: projection.turnEnd,
                         liveCompletions: projection.liveCompletions, requestedPages: projection.session.requestedPages)
                     annotationGate = LiveAnnotationGate()
+                    drafts = AssistantDraftEligibility()
                     cursor = snapshot.eventCursor ?? cursor
                     listing?.cancel()
                     listingGeneration += 1
                     listing = listUnlistedTasks(id, after: snapshot, generation: listingGeneration, into: input)
-                    await receive(projection.session, false)
+                    await receive(projection.session, nil, false)
                 }
                 let plain = plainTurns.withLock { $0 }
                 for turn in userTurns where !readTurns.contains(turn) && !plain.contains(turn)

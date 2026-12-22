@@ -16,6 +16,7 @@ final class SessionReplica {
     private(set) var metadata: SessionExcerpt?
     private(set) var messages: [TranscriptMessage] = []
     private(set) var activity: String?
+    let assistantDraft = PacedAssistantDraft()
     /// The latest raw delivery for the selected session; cached into its
     /// catalog row when another session is selected.
     @ObservationIgnored private var lastReceived: SessionExcerpt?
@@ -400,6 +401,7 @@ final class SessionReplica {
     }
 
     func detach() {
+        assistantDraft.reset()
         vcsTask?.cancel(); vcsTask = nil
         stopPullRequestStream()
         vcsGeneration = UUID()
@@ -449,7 +451,11 @@ final class SessionReplica {
                     let receive: @Sendable (SessionExcerpt) async -> Void = { [weak self] snapshot in
                         await self?.receive(snapshot, generation: generation)
                     }
-                    if let hostingClient, let hosting {
+                    if let draftClient = client as? any AssistantDraftWatchingClient {
+                        try await draftClient.watchWithAssistantDraft(identity.session, hosting: hosting) { [weak self] snapshot, draft in
+                            await self?.receive(snapshot, generation: generation, draft: draft)
+                        }
+                    } else if let hostingClient, let hosting {
                         try await hostingClient.watch(identity.session, hosting: hosting, receive: receive)
                     } else {
                         try await client.watch(identity.session, receive: receive)
@@ -457,6 +463,7 @@ final class SessionReplica {
                     return
                 } catch {
                     guard !Task.isCancelled, let self, self.attachmentGeneration == generation else { return }
+                    self.assistantDraft.reset()
                     if Self.isMissing(error) { self.markMissing(); return }
                     if self.connectionState == .connected { delay = 1 }
                     self.connectionState = .failed(error.localizedDescription)
@@ -525,8 +532,13 @@ final class SessionReplica {
         return value
     }
 
-    private func receive(_ snapshot: SessionExcerpt, generation: UUID) {
+    private func receive(_ snapshot: SessionExcerpt, generation: UUID, draft: AssistantDraft? = nil) {
         guard attachmentGeneration == generation, snapshot.id == selectedID else { return }
+        if draft == nil, assistantDraft.id != nil {
+            assistantDraft.complete(snapshot.messages.last, generation: snapshot.watchGeneration)
+        } else {
+            assistantDraft.receive(draft, generation: snapshot.watchGeneration)
+        }
         if self.current?.title != snapshot.title { titleRevision += 1 }
         if refreshingSessions, self.current?.title != snapshot.title {
             titlesReceivedDuringRefresh[snapshot.id] = snapshot.title

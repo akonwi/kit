@@ -1,4 +1,5 @@
 import Foundation
+import KitClient
 import Testing
 @testable import Kit
 
@@ -24,6 +25,7 @@ private final class LiveUserMessageResponse: FakeURLProtocol, @unchecked Sendabl
         var reads: [Int: [String]] = [:]
         /// Message reads answered, by port.
         var answered: [Int: Int] = [:]
+        var finishDraft = false
     }
     static let state = FakeServerState(State())
     static func reads(_ port: Int) -> [String]? { state.withLock { $0.reads[port] } }
@@ -37,6 +39,7 @@ private final class LiveUserMessageResponse: FakeURLProtocol, @unchecked Sendabl
         19264: Scenario(text: "Attachment", stored: "[\(image.replacingOccurrences(of: "shot.png", with: "late.png"))]",
                         lateAfterRefresh: true),
         19265: Scenario(text: "Annotations", stored: "[\(note)]", annotations: true),
+        19266: Scenario(text: "", stored: nil),
     ]
     static let messageID = "message_0123456789abcdef0123456789abcdef"
 
@@ -58,6 +61,7 @@ private final class LiveUserMessageResponse: FakeURLProtocol, @unchecked Sendabl
     override func startLoading() {
         let url = request.url!
         let port = url.port!
+        if port == 19266, url.path.hasSuffix("/events/stream") { return assistantStream(url) }
         let scenario = Self.scenarios[port]!
         if url.path.hasSuffix("/events/stream") {
             stream(url, scenario)
@@ -112,6 +116,23 @@ private final class LiveUserMessageResponse: FakeURLProtocol, @unchecked Sendabl
         }
     }
 
+    private func assistantStream(_ url: URL) {
+        let events = Self.frame([
+            Self.event(1, #""turnId":"t","kind":"turn.started","status":"running""#),
+            Self.event(2, #""turnId":"t","kind":"assistant.started","messageId":"a""#),
+            Self.event(3, #""turnId":"t","kind":"assistant.text.delta","messageId":"a","delta":"A provisional phrase. ","contentIndex":0"#),
+        ], first: 1, last: 3)
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+            headerFields: ["Content-Type": "text/event-stream"])!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(events.utf8))
+        Self.state.when({ $0.finishDraft }, for: self) { [self] in
+            let final = Self.frame([
+                Self.event(4, ###""turnId":"t","kind":"assistant.completed","messageId":"a","text":"## Exact **Markdown**\n\nWith a final newline.\n""###),
+            ], first: 4, last: 4)
+            deliver { client?.urlProtocol(self, didLoad: Data(final.utf8)) }
+        }
+    }
+
     private func read(_ url: URL, _ scenario: Scenario) {
         let port = url.port!
         let limit = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems?
@@ -151,6 +172,13 @@ private actor Deliveries {
     var wentOn: Bool { all.last?.requestedPages?.isEmpty == false }
 }
 
+private actor AssistantDeliveries {
+    var latest: (SessionExcerpt, AssistantDraft?)?
+    func record(_ session: SessionExcerpt, _ draft: AssistantDraft?) { latest = (session, draft) }
+    var preview: AssistantDraft? { latest?.1 }
+    var messages: [TranscriptMessage] { latest?.0.messages ?? [] }
+}
+
 struct LiveUserMessageTransportTests {
     private func watch(_ port: Int) throws -> (Task<Void, any Error>, Deliveries) {
         let configuration = URLSessionConfiguration.ephemeral
@@ -159,6 +187,32 @@ struct LiveUserMessageTransportTests {
                                     instance: "test", serverID: "test", configuration: configuration)
         let deliveries = Deliveries()
         return (Task { try await client.watch("s") { await deliveries.record($0) } }, deliveries)
+    }
+
+    @Test func serverConnectorForwardsDraftWithoutReplacingTheCanonicalTranscript() async throws {
+        let url = try #require(URL(string: "http://127.0.0.1:19266"))
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [LiveUserMessageResponse.self]
+        let transport = try HTTPClient(endpoint: url, token: "test", instance: "test", serverID: "test",
+                                       configuration: configuration)
+        let server = ServerClient(serverID: "test", connector: .ssh("unused"))
+        server.address.remember(transport, for: server.connector)
+        let client: any SessionClient = server
+        let draftClient = try #require(client as? any AssistantDraftWatchingClient)
+        let deliveries = AssistantDeliveries()
+        let task = Task {
+            try await draftClient.watchWithAssistantDraft("s", hosting: nil) {
+                await deliveries.record($0, $1)
+            }
+        }
+        defer { task.cancel() }
+        try await eventually { await deliveries.preview?.text == "A provisional phrase. " }
+        #expect(await deliveries.preview?.id == "a")
+        #expect(await deliveries.messages.isEmpty)
+        LiveUserMessageResponse.state.withLock { $0.finishDraft = true }
+        try await eventually { await deliveries.messages.last?.id == "a" }
+        #expect(await deliveries.preview == nil)
+        #expect(await deliveries.messages.map(\.text) == ["## Exact **Markdown**\n\nWith a final newline.\n"])
     }
 
     @Test func anImageAloneShowsBeforeTheTurnEnds() async throws {

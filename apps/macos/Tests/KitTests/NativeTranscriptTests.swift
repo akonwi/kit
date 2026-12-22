@@ -371,6 +371,116 @@ import Testing
         #expect(restored.distanceFromBottom < 1)
     }
 
+    @Test func fadingDraftGrowsThroughIntermediateHeights() async throws {
+        let draft = PacedAssistantDraft(fadeEnabled: true)
+        let text = "# The art of making software feel fast\n\n" + String(repeating:
+            "There's an interesting distinction between software that **is fast** and software that **feels fast**. They are surprisingly different engineering problems.\n\n", count: 12)
+        draft.receive(AssistantDraft(id: "long", text: text), generation: "live")
+        let presentation = TranscriptPresentationState(), workspace = WorkspaceState(demo: false)
+        func input(_ messages: [TranscriptMessage] = [], resume: Int = 0) -> NativeTranscript {
+            NativeTranscript(messages: messages, hasHistory: false, historyLoading: false, historyError: nil,
+                active: messages.isEmpty, presentation: presentation, workspace: workspace,
+                resumeRequest: resume, latestOutOfView: .constant(false), loadHistory: {}, theme: MicaTheme(dark: false),
+                draft: draft, draftID: draft.id)
+        }
+        let adapter = NativeTranscriptCoordinator(input())
+        let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 540, height: 340))
+        window.contentView = adapter.scroll
+        window.orderFront(nil)
+        defer { draft.reset(); adapter.stop(); window.close() }
+        adapter.receive(input())
+        let final = TranscriptMessage(id: "long", role: "assistant", text: text, tools: [])
+        draft.complete(final, generation: "live")
+        adapter.receive(input([final]))
+        #expect(adapter.messages.last?.role == "assistant-draft")
+        var heights: [CGFloat] = []
+        for _ in 0..<160 {
+            try await Task.sleep(for: .milliseconds(50))
+            let height = adapter.table.rect(ofRow: 0).height
+            if heights.last != height { heights.append(height) }
+            if height > 340 { break }
+        }
+        #expect(heights.filter { $0 > 60 && $0 < 340 }.count >= 5)
+        #expect((heights.last ?? 0) > 340)
+        draft.skipCompletion()
+        adapter.receive(input([final], resume: 1))
+        #expect(adapter.messages.last?.text == text)
+        try await eventually { adapter.distanceFromBottom < 1 }
+    }
+
+    enum LatestRequest: CaseIterable { case none, beforeOverflow, afterOverflow }
+
+    @Test(arguments: LatestRequest.allCases)
+    func streamingOverflowHoldsTheStartUnlessLatestIsRequested(latest: LatestRequest) async throws {
+        let draft = PacedAssistantDraft()
+        let presentation = TranscriptPresentationState()
+        let workspace = WorkspaceState(demo: false)
+        var rows = [TranscriptMessage(id: "question", role: "user", text: "Tell me more.", tools: [])]
+        var request = 0
+        var active = true
+        func input() -> NativeTranscript {
+            NativeTranscript(messages: rows, hasHistory: false, historyLoading: false, historyError: nil,
+                active: active, presentation: presentation, workspace: workspace, resumeRequest: request,
+                latestOutOfView: .constant(false), loadHistory: {}, theme: MicaTheme(dark: false),
+                draft: draft, draftID: draft.id)
+        }
+        let adapter = NativeTranscriptCoordinator(input())
+        let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 900, height: 340))
+        window.contentView = adapter.scroll
+        window.orderFront(nil)
+        defer { adapter.stop(); window.close() }
+        func publish(_ text: String) {
+            draft.receive(AssistantDraft(id: "answer", text: text), generation: "live", schedule: false)
+            while draft.reveal(id: "answer") {}
+            adapter.receive(input())
+        }
+        func replyHeight() -> CGFloat {
+            guard let row = adapter.indices["message:answer"] else { return 0 }
+            return adapter.table.rect(ofRow: row).height
+        }
+        func atStart() -> Bool {
+            adapter.anchor()?.id == "message:answer" && abs(adapter.anchor()?.inset ?? -100) < 1
+        }
+        adapter.receive(input())
+        let opening = "An opening sentence."
+        publish(opening)
+        try await eventually { replyHeight() > 0 && replyHeight() < 89 && adapter.distanceFromBottom < 1 }
+
+        if latest == .beforeOverflow {
+            request += 1
+            adapter.receive(input())
+        }
+        let tall = opening + String(repeating: "\n\nA full paragraph of streamed text.", count: 32)
+        publish(tall)
+        try await eventually {
+            replyHeight() > adapter.scroll.contentSize.height + 20
+                && (latest == .beforeOverflow ? adapter.distanceFromBottom < 1 : atStart())
+        }
+        if latest == .afterOverflow {
+            request += 1
+            adapter.receive(input())
+            try await eventually { adapter.distanceFromBottom < 1 }
+        }
+
+        let previousHeight = replyHeight()
+        let longer = tall + String(repeating: "\n\nAnother paragraph.", count: 6)
+        publish(longer)
+        try await eventually {
+            replyHeight() > previousHeight + 20 && (latest == .none ? atStart() : adapter.distanceFromBottom < 1)
+        }
+
+        let markdown = "## An opening sentence\n\n" + longer + "\n\n```swift\nlet done = true\n```"
+        draft.receive(nil, generation: "live", schedule: false)
+        rows.append(TranscriptMessage(id: "answer", role: "assistant", text: markdown, tools: []))
+        active = false
+        adapter.receive(input())
+        try await eventually {
+            replyHeight() > adapter.scroll.contentSize.height + 20 && adapter.arrival == nil
+                && (latest == .none ? atStart() : adapter.distanceFromBottom < 1)
+        }
+        #expect(adapter.messages.last?.text == markdown)
+    }
+
     @Test func nestedWheelScrollingChainsAtBoundaries() {
         let outer = NativeTranscriptScrollView(frame: NSRect(x: 0, y: 0, width: 500, height: 400))
         let body = FlippedDocument(frame: NSRect(x: 0, y: 0, width: 500, height: 1200))
