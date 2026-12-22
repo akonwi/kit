@@ -13,7 +13,8 @@ use go:strings
 // written as an id or with text in a box `[]`, round `()`, stadium `([])`,
 // circle `(())`, database `[()]`, or decision `{}` shape; solid `-->`,
 // dotted `-.->`, and thick `==>` links of any length, ending in an arrow,
-// a cross `x`, a circle `o`, or nothing; link text as `-->|text|` or
+// a cross `x`, a circle `o`, or nothing; solid `<-->` with arrows at both
+// ends; link text as `-->|text|` or
 // `-- text -->`; chains such as `A --> B --> C`; `&` groups such as
 // `A & B --> C`; `;` between statements; and `:::class` suffixes. Edges may
 // loop back, including from a node to itself. `subgraph` blocks, nested and
@@ -143,7 +144,7 @@ private fn within(ok: Bool, reason: Str) Void!Str {
 private fn has_edge(edges: [layers::Edge], edge: layers::Edge) Bool {
   mut found = false
   for other in edges {
-    if other.from == edge.from and other.to == edge.to and other.stroke == edge.stroke and other.head == edge.head and other.label == edge.label {
+    if other.from == edge.from and other.to == edge.to and other.stroke == edge.stroke and other.head == edge.head and other.tail == edge.tail and other.label == edge.label {
       found = true
     }
   }
@@ -196,13 +197,14 @@ private struct Scan {
   next: Int,
   // The node indexes of a group.
   nodes: [Int],
-  // A link's stroke, head, and label.
+  // A link's stroke, ends, and label.
   link: Link,
 }
 
 private struct Link {
   stroke: layers::Stroke,
   head: layers::Head,
+  tail: layers::Head,
   label: Str,
 }
 
@@ -210,6 +212,7 @@ private fn no_link() Link {
   Link{
     stroke: layers::Stroke::solid,
     head: layers::Head::none,
+    tail: layers::Head::none,
     label: "",
   }
 }
@@ -259,11 +262,22 @@ private fn classify(token: Str) Link!Str {
   let inner = line.slice(start: 1, end: line.size() - 1).or("")
   let dotted = line.size() >= 3 and strings::HasPrefix(line, "-") and strings::HasSuffix(line, "-") and inner != "" and strings::Trim(inner, ".") == ""
   match {
+    token == "<-->" => {
+      Result::ok(
+        Link{
+          stroke: layers::Stroke::solid,
+          head: layers::Head::arrow,
+          tail: layers::Head::arrow,
+          label: "",
+        },
+      )
+    },
     dashes and (headed or line.size() >= 3) => {
       Result::ok(
         Link{
           stroke: layers::Stroke::solid,
           head: head,
+          tail: layers::Head::none,
           label: "",
         },
       )
@@ -273,6 +287,7 @@ private fn classify(token: Str) Link!Str {
         Link{
           stroke: layers::Stroke::thick,
           head: head,
+          tail: layers::Head::none,
           label: "",
         },
       )
@@ -282,6 +297,7 @@ private fn classify(token: Str) Link!Str {
         Link{
           stroke: layers::Stroke::dotted,
           head: head,
+          tail: layers::Head::none,
           label: "",
         },
       )
@@ -626,7 +642,7 @@ impl Parser {
                             to: to,
                             stroke: link.link.stroke,
                             head: link.link.head,
-                            tail: layers::Head::none,
+                            tail: link.link.tail,
                             from_count: "",
                             to_count: "",
                             label: link.link.label,
@@ -2311,7 +2327,7 @@ test fn unsupported_flowchart_syntax_is_rejected() Void!Str {
   try expect_rejected("flowchart XY\nA --> B", "unknown direction `XY`")
   try expect_rejected("flowchart TD\nA{{{{hex}}}} --> B", "`{{{{` nodes aren't drawn yet")
   try expect_rejected("flowchart TD\nA[[sub]] --> B", "`[[` nodes aren't drawn yet")
-  try expect_rejected("flowchart TD\nA <--> B", "`<-->` links aren't drawn yet")
+  try expect_rejected("flowchart TD\nA <---> B", "`<--->` links aren't drawn yet")
   try expect_rejected("flowchart TD\nA -->|open B", "unclosed `|` in `A -->|open B`")
   try expect_rejected("flowchart TD\nA -- open B", "unsupported link in `A -- open B`")
   try expect_rejected("flowchart TD\nA -->\nB", "unsupported line `A -->`")
@@ -2412,6 +2428,13 @@ private fn pointed(drawing: canvas::Canvas, x: Int, y: Int) Str {
     },
     _ => "none",
   }
+}
+
+test fn both_arrowheads_point_at_the_same_edge() Void!Str {
+  let drawing = try drawn("flowchart TD\nA <-->|sync| B --> C")
+  // Drawn as testdata/mermaid/flowchart-bidirectional-vertical.txt.
+  try testing::assert(pointed(drawing, 4, 3) == "edge 0", "source arrowhead")
+  testing::assert(pointed(drawing, 4, 6) == "edge 0", "target arrowhead")
 }
 
 // A node's box, an edge's own line and its text point at them; where edges

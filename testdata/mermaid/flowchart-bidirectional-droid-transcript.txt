@@ -1,0 +1,7 @@
+drawn 97 3
+┌────────┐    ┌─────────────────────────────┐     ╓──────────────────────────────╖    ┌─────────┐
+│ Client ├───►│ Droids session key = thread ├◄───►║ transcript PG-backed Storage ║───►│ History │
+└────────┘    └─────────────────────────────┘     ╙──────────────────────────────╜    └─────────┘
+ffffffffff    fffffffffffffffffffffffffffffff     ffffffffffffffffffffffffffffffff    fffffffffff
+f llllll aaaaaf llllll lllllll lll l llllll aaaaaaf llllllllll lllllllll lllllll faaaaf lllllll f
+ffffffffff    fffffffffffffffffffffffffffffff     ffffffffffffffffffffffffffffffff    fffffffffff

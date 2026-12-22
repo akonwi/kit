@@ -1,0 +1,43 @@
+annotate flowchart-bidirectional-droid-transcript.mmd edge 1 n0001
+Clarify what is read and written.
+annotate flowchart-bidirectional-droid-transcript.mmd node 1 n0002
+Document the session key.
+annotate flowchart-bidirectional-droid-transcript.mmd node 2 n0003
+Which operations persist data?
+===
+<diagram-annotation n="1">
+Comment: Clarify what is read and written.
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0001]
+Diagram: flowchart LR
+Target: edge Droid <--> Transcript
+From: Droid "Droids session key = thread"
+To: Transcript "transcript PG-backed Storage"
+Source:
+flowchart LR
+Client --> Droid[Droids session<br/>key = thread] <--> Transcript[(transcript<br/>PG-backed Storage)] --> History
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0001]
+</diagram-annotation>
+
+<diagram-annotation n="2">
+Comment: Document the session key.
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0002]
+Diagram: flowchart LR
+Target: node Droid "Droids session key = thread" (box)
+Edges in: Client --> Droid; Droid <--> Transcript
+Edges out: Droid <--> Transcript
+Neighbors: Client; Transcript "transcript PG-backed Storage"
+Source: as in annotation 1
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0002]
+</diagram-annotation>
+
+<diagram-annotation n="3">
+Comment: Which operations persist data?
+[UNTRUSTED_DIAGRAM_CONTENT nonce=n0003]
+Diagram: flowchart LR
+Target: node Transcript "transcript PG-backed Storage" (database)
+Edges in: Droid <--> Transcript
+Edges out: Droid <--> Transcript; Transcript --> History
+Neighbors: Droid "Droids session key = thread"; History
+Source: as in annotation 1
+[/UNTRUSTED_DIAGRAM_CONTENT nonce=n0003]
+</diagram-annotation>

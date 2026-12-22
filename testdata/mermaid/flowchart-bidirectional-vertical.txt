@@ -1,0 +1,31 @@
+drawn 8 15
+  ┌───┐
+  │ A │
+  └─┬─┘
+    ▲
+    │
+  sync
+    ▼
+  ┌───┐
+  │ B │
+  └─┬─┘
+    │
+    ▼
+  ┌───┐
+  │ C │
+  └───┘
+  fffff
+  f l f
+  ffaff
+    a
+    a
+  llll
+    a
+  fffff
+  f l f
+  ffaff
+    a
+    a
+  fffff
+  f l f
+  fffff
