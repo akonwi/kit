@@ -4,7 +4,7 @@ import KitMermaid
 
 /// A flowchart laid out as a graphic (ADR 0092), drawn by `LayeredGraphic`:
 /// each node in the shape its brackets name, each edge in its stroke, with
-/// its own ending, and each subgraph as a frame around what it holds.
+/// its own endpoint markers, and each subgraph as a frame around what it holds.
 enum FlowchartGraphic {
     /// The radius of a box's corners, and of a rounded node's.
     static let boxRadius: CGFloat = 3
@@ -41,14 +41,9 @@ enum FlowchartGraphic {
             case .dotted: .dotted
             case .thick: .thick
             }
-            let ending: MermaidGraphic.Ending = switch edge.head {
-            case .arrow: .arrow
-            case .cross: .cross
-            case .circle: .circle
-            case .none: .none
-            }
             return LayeredGraphic.Edge(from: vertex[edge.from], to: vertex[edge.to], lines: edge.lines,
-                                       part: Part(.edge, index), stroke: stroke, ending: ending)
+                                       part: Part(.edge, index), stroke: stroke, ending: marker(edge.head),
+                                       beginning: marker(edge.tail))
         }
         let groups = diagram.subgraphs.enumerated().map { index, subgraph in
             LayeredGraphic.Group(lines: subgraph.lines, part: Part(.subgraph, index), parent: subgraph.parent,
@@ -59,6 +54,15 @@ enum FlowchartGraphic {
         summary += ", \(counted(nodes.count, "node")), \(counted(edges.count, "edge"))"
         if !groups.isEmpty { summary += ", \(counted(groups.count, "subgraph"))" }
         return LayeredGraphic.Graph(nodes: nodes, edges: edges, groups: groups, title: diagram.title, summary: summary)
+    }
+
+    private static func marker(_ head: FlowchartDiagram.Head) -> MermaidGraphic.Ending {
+        switch head {
+        case .arrow: .arrow
+        case .cross: .cross
+        case .circle: .circle
+        case .none: .none
+        }
     }
 
     /// A count of things, named singly or plurally.

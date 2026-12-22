@@ -24,7 +24,7 @@ public struct FlowchartDiagram: Equatable, Sendable {
 
     public enum Stroke: Equatable, Sendable { case solid, dotted, thick }
 
-    /// What an edge ends in at its target.
+    /// What an edge ends in at either endpoint.
     public enum Head: Equatable, Sendable { case arrow, cross, circle, none }
 
     public struct Node: Equatable, Sendable {
@@ -60,6 +60,7 @@ public struct FlowchartDiagram: Equatable, Sendable {
         public let to: Int
         public let stroke: Stroke
         public let head: Head
+        public let tail: Head
         /// Its text, a line for each `<br/>`, or none.
         public let lines: [String]
     }
@@ -103,17 +104,21 @@ public struct FlowchartDiagram: Equatable, Sendable {
             case .dotted: .dotted
             case .thick: .thick
             }
-            let head: Head = switch edge.head {
-            case .arrow: .arrow
-            case .cross: .cross
-            case .circle: .circle
-            case .none: .none
-            }
-            return Edge(from: edge.from, to: edge.to, stroke: stroke, head: head, lines: Self.lines(chart.labels[index]))
+            return Edge(from: edge.from, to: edge.to, stroke: stroke, head: Self.head(edge.head),
+                        tail: Self.head(edge.tail), lines: Self.lines(chart.labels[index]))
         }
         subgraphs = chart.groups.map { group in
             Subgraph(id: group.id, lines: Self.lines(group.text), parent: group.parent < 0 ? nil : group.parent,
                      direction: group.flow.map(Self.direction))
+        }
+    }
+
+    private static func head(_ marker: Layers.Head) -> Head {
+        switch marker {
+        case .arrow: .arrow
+        case .cross: .cross
+        case .circle: .circle
+        case .none: .none
         }
     }
 

@@ -1,0 +1,9 @@
+1 5 6 5 box edge 0 edge A <-->|sync| B
+2 0 6 2 box node 0 node A (box)
+2 12 6 14 box node 2 node C (box)
+2 7 6 9 box node 1 node B (box)
+4 11 4 11 line edge 1 edge B --> C
+4 2 4 6 line edge 0 edge A <-->|sync| B
+4 3 4 3 line edge 0 edge A <-->|sync| B
+4 6 4 6 line edge 0 edge A <-->|sync| B
+4 9 4 11 line edge 1 edge B --> C

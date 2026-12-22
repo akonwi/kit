@@ -25,6 +25,7 @@ enum Layers {
         var to: Int
         var stroke: Stroke
         var head: Head
+        var tail: Head = .none
         /// The edge's text, or empty.
         var label: String
     }

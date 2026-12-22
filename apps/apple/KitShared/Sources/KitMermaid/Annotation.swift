@@ -73,7 +73,8 @@ public enum DiagramAnnotationText {
         case .dotted: head == "" ? "-.-" : "-.-\(head)"
         case .thick: head == "" ? "===" : "==\(head)"
         }
-        return edge.label == "" ? line : "\(line)|\(edge.label)|"
+        let connector = edge.tail == .arrow ? "<" + line : line
+        return edge.label == "" ? connector : "\(connector)|\(edge.label)|"
     }
 
     private static func endName(_ chart: Flowchart.Chart, _ node: Int) -> String {
@@ -113,8 +114,10 @@ public enum DiagramAnnotationText {
             lines.append("Target: node \(named(node.id, node.text)) (\(shapeName(node.shape)))")
             let group = chart.member.at(index) ?? -1
             if group >= 0 { lines.append("In subgraph: \(groupName(chart, group))") }
-            let into = chart.edges.filter { $0.to == index }.map { edgeText(chart, $0) }
-            let out = chart.edges.filter { $0.from == index }.map { edgeText(chart, $0) }
+            let into = chart.edges.filter { $0.to == index || ($0.tail == .arrow && $0.from == index) }
+                .map { edgeText(chart, $0) }
+            let out = chart.edges.filter { $0.from == index || ($0.tail == .arrow && $0.to == index) }
+                .map { edgeText(chart, $0) }
             var neighbors: [String] = []
             var seen: [Int] = []
             for edge in chart.edges where edge.to == index && edge.from != index && !seen.contains(edge.from) {
@@ -144,8 +147,11 @@ public enum DiagramAnnotationText {
             var into: [String] = []
             var out: [String] = []
             for edge in chart.edges {
-                if chart.alias.at(edge.to) ?? -1 == index { into.append(edgeText(chart, edge)) }
-                if chart.alias.at(edge.from) ?? -1 == index { out.append(edgeText(chart, edge)) }
+                let from = (chart.alias.at(edge.from) ?? -1) == index
+                let to = (chart.alias.at(edge.to) ?? -1) == index
+                let twoWay = edge.tail == .arrow
+                if to || (twoWay && from) { into.append(edgeText(chart, edge)) }
+                if from || (twoWay && to) { out.append(edgeText(chart, edge)) }
             }
             if !into.isEmpty { lines.append("Edges in: \(listed(into))") }
             if !out.isEmpty { lines.append("Edges out: \(listed(out))") }

@@ -74,6 +74,38 @@ struct FlowchartGraphicTests {
                                         .arrow, .arrow, .arrow, .cross, .circle, .arrow, .none])
     }
 
+    @Test(arguments: [DiagramDirection.right, .left, .down, .up])
+    func bidirectionalEdgeHasTwoHeadsAndOnePart(_ direction: DiagramDirection) throws {
+        let across = direction == .right || direction == .left
+        let fixture = across ? "flowchart-bidirectional-droid-transcript" : "flowchart-bidirectional-vertical"
+        let source = try FlowchartDiagramTests.fixture(fixture)
+        let (diagram, graphic) = try Self.make(source, direction: direction)
+        let index = across ? 1 : 0
+        let part = Part(.edge, index)
+        let edges = GraphicChecks.edges(graphic).sorted { $0.part.index < $1.part.index }
+        let count = across ? 3 : 2
+        #expect(diagram.edges.count == count)
+        #expect(edges.map(\.part) == (0..<count).map { Part(.edge, $0) })
+        #expect(edges.map(\.beginning) == (0..<count).map { $0 == index ? .arrow : .none })
+        #expect(edges.map(\.ending) == Array(repeating: .arrow, count: count))
+        let edge = try #require(edges.first { $0.part == part })
+        let forward: CGVector = switch direction {
+        case .right: CGVector(dx: 1, dy: 0)
+        case .left: CGVector(dx: -1, dy: 0)
+        case .down: CGVector(dx: 0, dy: 1)
+        case .up: CGVector(dx: 0, dy: -1)
+        }
+        #expect(edge.head.direction == forward)
+        #expect(edge.tail.direction == CGVector(dx: -forward.dx, dy: -forward.dy))
+        #expect(try DiagramAnnotationText.summary(source, part) ==
+                (across ? "edge Droid <--> Transcript" : "edge A <-->|sync| B"))
+        // Both ends point at the same edge a little way in from the node borders.
+        for end in [edge.tail, edge.head] {
+            let point = CGPoint(x: end.tip.x - end.direction.dx * 8, y: end.tip.y - end.direction.dy * 8)
+            #expect(graphic.part(at: point) == part)
+        }
+    }
+
     /// A loop leaves and enters its node on its outline, whatever its
     /// shape, and runs outside it.
     @Test(arguments: [DiagramDirection.down, .right])

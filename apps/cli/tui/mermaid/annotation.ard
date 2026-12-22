@@ -122,9 +122,13 @@ private fn link(edge: layers::Edge) Str {
       }
     },
   }
+  let connector = match edge.tail == layers::Head::arrow {
+    true => "<{line}",
+    false => line,
+  }
   match edge.label == "" {
-    true => line,
-    false => "{line}|{edge.label}|",
+    true => connector,
+    false => "{connector}|{edge.label}|",
   }
 }
 
@@ -174,12 +178,12 @@ private fn flowchart_lines(chart: flowchart::Flowchart, target: canvas::Target, 
       let neighbors = &mut List::new<Str>()
       let seen = &mut List::new<Int>()
       for edge in chart.edges {
-        if edge.to == index {
+        if edge.to == index or edge.tail == layers::Head::arrow and edge.from == index {
           into.push(edge_text(chart, edge))
         }
       }
       for edge in chart.edges {
-        if edge.from == index {
+        if edge.from == index or edge.tail == layers::Head::arrow and edge.to == index {
           out.push(edge_text(chart, edge))
         }
       }
@@ -224,10 +228,13 @@ private fn flowchart_lines(chart: flowchart::Flowchart, target: canvas::Target, 
       let into = &mut List::new<Str>()
       let out = &mut List::new<Str>()
       for edge in chart.edges {
-        if chart.alias.at(edge.to).or(-1) == index {
+        let from = chart.alias.at(edge.from).or(-1) == index
+        let to = chart.alias.at(edge.to).or(-1) == index
+        let two_way = edge.tail == layers::Head::arrow
+        if to or two_way and from {
           into.push(edge_text(chart, edge))
         }
-        if chart.alias.at(edge.from).or(-1) == index {
+        if from or two_way and to {
           out.push(edge_text(chart, edge))
         }
       }

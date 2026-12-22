@@ -54,7 +54,7 @@ enum Flowchart {
 
     private static func hasEdge(_ edges: [Layers.Edge], _ edge: Layers.Edge) -> Bool {
         edges.contains { $0.from == edge.from && $0.to == edge.to && $0.stroke == edge.stroke
-            && $0.head == edge.head && $0.label == edge.label }
+            && $0.head == edge.head && $0.tail == edge.tail && $0.label == edge.label }
     }
 
     /// A line of source as bytes, read as the reference reads it.
@@ -141,6 +141,7 @@ enum Flowchart {
     private struct Link {
         var stroke = Layers.Stroke.solid
         var head = Layers.Head.none
+        var tail = Layers.Head.none
         var label = ""
         /// The label uncut.
         var text = ""
@@ -155,6 +156,7 @@ enum Flowchart {
 
     /// The stroke and head of a whole link token such as `-->`, `-.-`, or `==>`.
     private static func classify(_ token: String) throws -> Link {
+        if token == "<-->" { return Link(head: .arrow, tail: .arrow) }
         let last = token.slice(start: token.size - 1) ?? ""
         let head: Layers.Head
         switch last {
@@ -377,7 +379,7 @@ enum Flowchart {
                 for from in previous {
                     for to in next.nodes {
                         let edge = Layers.Edge(from: from, to: to, stroke: link.link.stroke, head: link.link.head,
-                                               label: link.link.label)
+                                               tail: link.link.tail, label: link.link.label)
                         // A repeated edge is drawn once.
                         if !hasEdge(edges, edge) {
                             edges.append(edge)

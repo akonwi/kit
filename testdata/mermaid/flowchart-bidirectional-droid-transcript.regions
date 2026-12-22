@@ -1,0 +1,11 @@
+0 0 9 2 box node 0 node Client (box)
+13 1 13 1 line edge 0 edge Client --> Droid
+14 0 44 2 box node 1 node Droid "Droids session key = thread" (box)
+44 1 49 1 line edge 1 edge Droid <--> Transcript
+45 1 45 1 line edge 1 edge Droid <--> Transcript
+49 1 49 1 line edge 1 edge Droid <--> Transcript
+50 0 81 2 box node 2 node Transcript "transcript PG-backed Storage" (database)
+81 1 85 1 line edge 2 edge Transcript --> History
+85 1 85 1 line edge 2 edge Transcript --> History
+86 0 96 2 box node 3 node History (box)
+9 1 13 1 line edge 0 edge Client --> Droid

@@ -121,6 +121,7 @@ participants and 200 statements, and the drawing fits within 480 columns and
 | `A[(text)]` | A box with `║` sides, for a database |
 | `A{text}` | A box with `<` `>` sides, for a decision; branches sharing a line fork at a `◆` |
 | `A --> B`, `A ---> B` | An arrow into the target |
+| `A <--> B`, `A <-->\|text\| B` | One solid, annotatable edge with an arrowhead at each end; laid out from `A` to `B` |
 | `A --- B` | A line joining the target |
 | `A -.-> B`, `A -.- B` | A dotted arrow or line |
 | `A ==> B`, `A === B` | A thick arrow or line |
@@ -135,8 +136,9 @@ Keywords match exactly, as in Mermaid, so `End` or `Style` can name a node.
 
 Nodes appear in layers by their longest path from a start node, and an edge
 that skips layers runs straight past them. Edges from one node with the same
-line style branch from a shared line, and edges into one node with the same
-line style and end merge into one arrow, as long as every source on the
+line style can branch from a shared line, unless the edge has a source
+arrowhead. Edges into one node with the same line style and end can merge
+into one arrow, as long as every source on the
 joined lines leads to every target on them. Otherwise edges get their own
 lines and arrows, and a node grows to fit them. An edge that loops back, including one from a node to itself,
 runs around the outside of the diagram, to the right of a diagram flowing up
