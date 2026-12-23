@@ -92,10 +92,16 @@ private struct Created {
 fn detect(getenv: fn(Str) Str) (&mut Placer)? {
   // Another multiplexer between Kit and Rex owns the layout the user sees.
   let nested = getenv("TMUX") != "" or getenv("STY") != "" or getenv("ZELLIJ") != ""
-  let session = getenv("REX_SESSION")
   let block = getenv("REX_BLOCK")
   let directory = getenv("REX_BIN_DIR")
-  match getenv("TERM_PROGRAM") == "rex" and (not nested) and session != "" and block != "" and directory != "" {
+  let named = getenv("REX_SESSION")
+  // Rex also accepts a full block ID as a session selector. Some Rex
+  // terminals export the block but not the session.
+  let session = match named == "" {
+    true => block,
+    false => named,
+  }
+  match getenv("TERM_PROGRAM") == "rex" and (not nested) and block != "" and directory != "" {
     true => Maybe::new(new(session, block, command_runner(filepath::Join(directory, "rex")))),
     false => Maybe::new<&mut Placer>(),
   }
@@ -603,6 +609,21 @@ test fn detect_requires_a_rex_terminal_without_another_multiplexer() Void!Str {
   testing::assert(
     detect(environment(one("REX_BIN_DIR", ""))).is_none(),
     "nor one without the rex tool",
+  )
+}
+
+test fn rex_can_target_the_session_without_rex_session_in_the_environment() Void!Str {
+  let detected = detect(environment(one("REX_SESSION", "")))
+  try testing::assert(detected.is_some(), "a Rex terminal with just the block still places views")
+  let placer = detected.expect("detected Rex terminal")
+  let fake = fake_rex()
+  placer.run = fake.runner()
+  try placer.open_task_log(context::Background(), "lint", ["/kit", "--view", "task-log"])
+  assert_commands(
+    fake,
+    [
+      "split -s block:agent -b block:agent --split right --shell none --focus=false --keep-open --label Task: lint -- /kit --view task-log",
+    ],
   )
 }
 
