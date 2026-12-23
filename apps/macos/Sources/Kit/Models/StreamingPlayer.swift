@@ -60,6 +60,17 @@ struct StreamingSettings: Codable, Equatable {
     var opacity = 12.0
     var acceleration = 12.0
     var delivery = StreamingDelivery.steady
+    // Older tuning files contain only prose settings.
+    var pulse: Bool? = nil
+    var richDuration: Double? = nil
+    var placeholderAnimated: Bool {
+        get { pulse ?? true }
+        set { pulse = newValue }
+    }
+    var richFadeMS: Double {
+        get { richDuration ?? 320 }
+        set { richDuration = newValue }
+    }
     static let reading = Self(intervalMS: 120, phraseSize: 7, fadeMS: 300, opacity: 20, acceleration: 1)
     static let slower = Self(intervalMS: 135, phraseSize: 10, fadeMS: 360, opacity: 16, acceleration: 0)
 }
@@ -171,15 +182,16 @@ struct StreamingSettings: Codable, Equatable {
     }
 
     private func reveal(step: Bool = false) {
-        let previous = document.blocks
+        let previous = document.preview.blocks
         document.reveal(phraseSize: Int(settings.phraseSize), acceleration: Int(settings.acceleration), step: step)
-        if step || previous.count > document.blocks.count {
+        let displayed = document.preview.blocks
+        if step || previous.count > displayed.count {
             fades = DraftFades()
             fades.configure(settings)
             return
         }
         let date = Date()
-        for (index, block) in document.blocks.enumerated() {
+        for (index, block) in displayed.enumerated() {
             let old = index < previous.count ? previous[index] : nil
             if old != block { fades.append(block, at: index, replacing: old, date: date) }
         }
@@ -214,9 +226,9 @@ struct StreamingPreview: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let blocks = player.document.blocks
+        let (blocks, pending) = player.document.preview
         let fades = player.fades
-        Group {
+        VStack(alignment: .leading, spacing: MarkdownDocumentRow.blockSpacing) {
             if !reduceMotion, let start = fades.latest {
                 TimelineView(.explicit((0...fades.frames).map { start.addingTimeInterval(Double($0) / 60) })) { tick in
                     MarkdownBlocks(blocks: fades.paint(blocks, at: tick.date, color: theme.text))
@@ -224,6 +236,15 @@ struct StreamingPreview: View {
             } else {
                 MarkdownBlocks(blocks: blocks)
             }
-        }.font(.kit(size: 14)).textSelection(.enabled)
+            switch pending {
+            case .diagram, .figure:
+                StreamingRichPlaceholder(label: pending == .diagram ? "MERMAID" : player.document.figureLabel,
+                                         animated: player.settings.placeholderAnimated)
+            default: EmptyView()
+            }
+        }
+        .environment(\.streamingPulse, player.settings.placeholderAnimated)
+        .environment(\.streamingRichFade, reduceMotion ? 0 : player.settings.richFadeMS / 1000)
+        .font(.kit(size: 14)).textSelection(.enabled)
     }
 }

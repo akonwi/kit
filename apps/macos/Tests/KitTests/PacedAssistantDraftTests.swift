@@ -286,3 +286,48 @@ extension PacedAssistantDraftTests {
         #expect(PlaygroundAppearance(defaults: defaults).theme(system: system, installed: []).dark == false)
     }
 }
+
+extension PacedAssistantDraftTests {
+    @Test func richFencePreviewWaitsForClosure() {
+        for (language, kind) in [("mermaid", StreamingDocument.Pending.diagram), ("stat", .figure)] {
+            var stream = StreamingDocument(links: .web)
+            let body = language == "mermaid" ? "graph TD\nA --> B" : "120 reviews"
+            let opening = "```" + language
+            for character in opening + "\n" + body + "\n``" {
+                stream.append(String(character))
+                stream.reveal(phraseSize: 1, acceleration: 0, step: true)
+                #expect(stream.preview.blocks.isEmpty)
+                if stream.visibleCount >= opening.count { #expect(stream.preview.pending == kind) }
+            }
+            stream.append("`\n")
+            stream.reveal(phraseSize: 1, acceleration: 0, step: true)
+            #expect(stream.preview.pending == nil)
+            #expect(stream.preview.blocks == MarkdownContent(source: stream.source, links: .web).blocks)
+        }
+    }
+
+    @Test func ordinaryCodeStreamsAndUnclosedFencesFallBack() {
+        var stream = StreamingDocument(links: .web)
+        stream.append("```swift\nlet value = 1\n")
+        stream.reveal(phraseSize: 1, acceleration: 0, step: true)
+        #expect(stream.preview.blocks == [.code("swift", "let value = 1\n")])
+        stream.append("```\n\n> ```mermaid\n> graph TD\n")
+        stream.reveal(phraseSize: 1, acceleration: 0, step: true)
+        #expect(stream.preview.pending == .diagram)
+        stream.append("", final: true)
+        #expect(stream.preview.blocks == MarkdownContent(source: stream.source, links: .web).blocks)
+        #expect(stream.preview.pending == nil)
+    }
+}
+
+extension PacedAssistantDraftTests {
+    @Test func figureCardUsesKindUntilTitleIsComplete() {
+        var stream = StreamingDocument(links: .web)
+        stream.append("```stat title=\"This")
+        stream.reveal(phraseSize: 1, acceleration: 0, step: true)
+        #expect(stream.figureLabel == "STAT")
+        stream.append(" week\"\n120 reviews\n")
+        stream.reveal(phraseSize: 1, acceleration: 0, step: true)
+        #expect(stream.figureLabel == "THIS WEEK")
+    }
+}

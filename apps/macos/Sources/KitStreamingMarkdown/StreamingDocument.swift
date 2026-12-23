@@ -1,5 +1,6 @@
 import Foundation
 import KitTranscript
+import KitFigures
 
 /// Append-only Markdown source. Delivery and reading are independent: a host
 /// may inspect the exact delivered prefix, or advance it in paced phrases.
@@ -74,5 +75,70 @@ public struct StreamingDocument {
             }
         }
         blocks = settled + MarkdownContent(source: tail, links: links).blocks
+    }
+
+    /// Use the figure kind until the opening line supplies a complete title.
+    public var figureLabel: String {
+        for line in tail.split(whereSeparator: \.isNewline).reversed() {
+            guard let match = line.firstMatch(of: /^(?:[ \t>]|[-+*] |[0-9]+[.)] )*(?:`{3,}|~{3,})[ \t]*(.+)$/),
+                  Figure.isFigure(String(match.1)) else { continue }
+            if let title = match.1.firstMatch(of: /\stitle="([^"]+)"/) {
+                return title.1.uppercased()
+            }
+            return FigureBlock(info: String(match.1), source: "").name.uppercased()
+        }
+        return "FIGURE"
+    }
+
+    public enum Pending: Equatable { case marker, diagram, figure }
+
+    /// Keep the parser output intact for comparison. Only the display copy
+    /// suppresses unfinished rich fences, including those in containers.
+    public var preview: (blocks: [MarkdownContent.Block], pending: Pending?) {
+        guard !finished else { return (blocks, nil) }
+        let line = tail[(tail.lastIndex(where: \.isNewline).map { tail.index(after: $0) } ?? tail.startIndex)...]
+        let trimmed = line.drop(while: { $0.isWhitespace || $0 == ">" })
+        let marker = trimmed.first
+        if (marker == "`" || marker == "~"), trimmed.count < 3,
+           trimmed.allSatisfy({ $0 == marker }), !MarkdownContent.endsInsideFence(tail) {
+            return (settled + MarkdownContent(source: String(tail.dropLast(line.count)), links: links).blocks, .marker)
+        }
+        guard MarkdownContent.endsInsideFence(tail) else { return (blocks, nil) }
+        var copy = blocks
+        let pending = Self.hideTrailingCode(&copy)
+        return (copy, pending)
+    }
+
+    private static func hideTrailingCode(_ blocks: inout [MarkdownContent.Block]) -> Pending? {
+        guard let last = blocks.last else { return nil }
+        let index = blocks.count - 1
+        switch last {
+        case .code(let language, let body):
+            let kind: Pending
+            if language.lowercased() == "mermaid" { kind = .diagram }
+            else if Figure.isFigure(language) { kind = .figure }
+            else if body.isEmpty && (language.isEmpty || "mermaid".hasPrefix(language.lowercased())
+                || Figure.kinds.contains(where: { $0.hasPrefix(language) })) { kind = .marker }
+            else { return nil }
+            blocks.removeLast()
+            return kind
+        case .quote(var children):
+            guard let kind = hideTrailingCode(&children) else { return nil }
+            if children.isEmpty { blocks.removeLast() } else { blocks[index] = .quote(children) }
+            return kind
+        case .callout(let callout):
+            var children = callout.blocks
+            guard let kind = hideTrailingCode(&children) else { return nil }
+            blocks[index] = .callout(.init(kind: callout.kind, title: callout.title, blocks: children))
+            return kind
+        case .list(var items):
+            guard let item = items.popLast() else { return nil }
+            var children = item.blocks
+            guard let kind = hideTrailingCode(&children) else { return nil }
+            if !children.isEmpty { items.append(.init(marker: item.marker, blocks: children, lines: item.lines)) }
+            if items.isEmpty { blocks.removeLast() } else { blocks[index] = .list(items) }
+            return kind
+        default: return nil
+        }
     }
 }

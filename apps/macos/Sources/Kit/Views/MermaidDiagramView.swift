@@ -38,6 +38,7 @@ struct MermaidBlock: View {
     @Environment(\.compactCodeBlocks) private var compact
     @Environment(\.openMermaidDiagram) private var openDiagram
     @Environment(\.diagramAnnotations) private var annotations
+    @Environment(\.streamingPulse) private var streamingPulse
     let diagram: MermaidDiagram
     @State private var annotator = DiagramAnnotator()
     @State private var zoom = ImageZoom()
@@ -106,6 +107,7 @@ struct MermaidBlock: View {
                 InlineDiagramCanvas(picture: DiagramPicture(diagram: diagram, content: .init(graphic: graphic, fonts: fonts),
                                                           theme: theme, displayScale: displayScale),
                                     zoom: zoom, annotator: annotator)
+                    .modifier(StreamingRichReveal())
             }
         }
     }
@@ -118,7 +120,10 @@ struct MermaidBlock: View {
         if compact {
             progress.compactFence()
         } else {
-            card { progress }
+            card {
+                if let streamingPulse { StreamingRichSkeleton(animated: streamingPulse) }
+                else { progress }
+            }
         }
     }
 

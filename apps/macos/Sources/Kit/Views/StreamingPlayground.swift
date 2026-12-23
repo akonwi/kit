@@ -155,8 +155,11 @@ struct StreamingPlayground: View {
                     theme.border.frame(height: 1)
                     slider("Fade duration", $player.settings.fadeMS, 0...1200, 20, " ms")
                     slider("Starting opacity", $player.settings.opacity, 0...100, 1, "%")
+                    theme.border.frame(height: 1)
+                    Toggle("Pulse placeholders", isOn: $player.settings.placeholderAnimated)
+                    slider("Rich block fade", $player.settings.richFadeMS, 0...1000, 20, " ms")
                     if reduceMotion {
-                        Text("Reduce Motion is on. The preview skips fades.")
+                        Text("Reduce Motion is on. The preview skips fades and pulses.")
                             .foregroundStyle(theme.muted)
                     }
                     if let error = player.saveError {

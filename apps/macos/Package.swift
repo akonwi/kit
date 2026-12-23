@@ -19,6 +19,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "KitStreamingMarkdown", dependencies: [
+            .product(name: "KitFigures", package: "KitShared"),
             .product(name: "KitTranscript", package: "KitShared")
         ]),
         .executableTarget(name: "Kit", dependencies: [
