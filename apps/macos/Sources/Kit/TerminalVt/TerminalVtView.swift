@@ -15,8 +15,15 @@ import SwiftUI
 @MainActor final class TerminalVtView: NSView {
     private(set) var grid: TerminalVtGrid?
     private var theme: MicaTheme
-    private var fontSize: CGFloat = 12
+    private var fontFamily: String
+    private var fontSize: CGFloat
     private var padding = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+    /// Draw the terminal cursor (false for read-only task logs, true for interactive terminals).
+    var showsCursor: Bool = false {
+        didSet {
+            if showsCursor != oldValue { requestDisplay() }
+        }
+    }
 
     private var regularFont: CTFont
     private var boldFont: CTFont
@@ -32,20 +39,24 @@ import SwiftUI
     private var selectionAnchor: VtGridPoint?
     private var hasSelection = false
     private var lastFrame: [[VtCell]] = []
+    private var lastCursor: VtCursor?
     private var needsSnapshot = true
     private var isOccluded = false
+    private var isHoveringScrollbar = false
+    private var isDraggingScrollbar = false
+    private var scrollbarDragOffset: CGFloat = 0
+    private var trackingArea: NSTrackingArea?
     nonisolated(unsafe) private var windowObservers: [NSObjectProtocol] = []
 
-    /// Accessibility summary updated after draws / ingestion.
-    private var accessibilityText: String = ""
-
-    init(theme: MicaTheme, fontSize: CGFloat = 12, grid: TerminalVtGrid? = nil) {
+    init(theme: MicaTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil, grid: TerminalVtGrid? = nil) {
         self.theme = theme
-        self.fontSize = fontSize
-        self.regularFont = CTFontCreateWithName("Menlo-Regular" as CFString, fontSize, nil)
-        self.boldFont = CTFontCreateWithName("Menlo-Bold" as CFString, fontSize, nil)
-        self.italicFont = CTFontCreateWithName("Menlo-Italic" as CFString, fontSize, nil)
-        self.boldItalicFont = CTFontCreateWithName("Menlo-BoldItalic" as CFString, fontSize, nil)
+        self.fontFamily = fontFamily ?? "Menlo"
+        self.fontSize = fontSize ?? 12
+        let base = Self.makeFont(family: self.fontFamily, size: self.fontSize)
+        self.regularFont = base
+        self.boldFont = Self.fontWithTraits(base, traits: .boldTrait)
+        self.italicFont = Self.fontWithTraits(base, traits: .italicTrait)
+        self.boldItalicFont = Self.fontWithTraits(base, traits: [.boldTrait, .italicTrait])
         self.grid = grid
         super.init(frame: .zero)
         wantsLayer = true
@@ -73,13 +84,31 @@ import SwiftUI
         refresh()
     }
 
-    func update(theme: MicaTheme) {
-        guard theme.dark != self.theme.dark ||
-                NSColor(theme.surface) != NSColor(self.theme.surface) ||
-                NSColor(theme.text) != NSColor(self.theme.text) else { return }
-        self.theme = theme
-        grid?.apply(palette: Self.palette(from: theme))
-        requestDisplay()
+    func update(theme: MicaTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil) {
+        var fontChanged = false
+        if let fontFamily, fontFamily != self.fontFamily {
+            self.fontFamily = fontFamily
+            fontChanged = true
+        }
+        if let fontSize, abs(fontSize - self.fontSize) > 0.01 {
+            self.fontSize = fontSize
+            fontChanged = true
+        }
+        if fontChanged {
+            recomputeFontMetrics()
+            updateGridSize()
+        }
+
+        let themeChanged = theme.dark != self.theme.dark ||
+            NSColor(theme.surface) != NSColor(self.theme.surface) ||
+            NSColor(theme.text) != NSColor(self.theme.text)
+        if themeChanged {
+            self.theme = theme
+            grid?.apply(palette: Self.palette(from: theme))
+        }
+        if fontChanged || themeChanged {
+            requestDisplay()
+        }
     }
 
     func setAccessibilityDescription(_ label: String) {
@@ -168,10 +197,11 @@ import SwiftUI
     }
 
     private func recomputeFontMetrics() {
-        regularFont = CTFontCreateWithName("Menlo-Regular" as CFString, fontSize, nil)
-        boldFont = CTFontCreateWithName("Menlo-Bold" as CFString, fontSize, nil)
-        italicFont = CTFontCreateWithName("Menlo-Italic" as CFString, fontSize, nil)
-        boldItalicFont = CTFontCreateWithName("Menlo-BoldItalic" as CFString, fontSize, nil)
+        let base = Self.makeFont(family: fontFamily, size: fontSize)
+        regularFont = base
+        boldFont = Self.fontWithTraits(base, traits: .boldTrait)
+        italicFont = Self.fontWithTraits(base, traits: .italicTrait)
+        boldItalicFont = Self.fontWithTraits(base, traits: [.boldTrait, .italicTrait])
 
         var glyph: CGGlyph = 0
         var char: UniChar = 0x4D // 'M'
@@ -186,6 +216,52 @@ import SwiftUI
         descent = ceil(rawDescent)
         let lineHeight = max(1, ceil(rawAscent + rawDescent + leading) + 2)
         cellSize = CGSize(width: max(1, advance.width), height: lineHeight)
+    }
+
+    private static func makeFont(family: String, size: CGFloat) -> CTFont {
+        let attrs: [CFString: Any] = [
+            kCTFontFamilyNameAttribute: family,
+            kCTFontSizeAttribute: size
+        ]
+        let descriptor = CTFontDescriptorCreateWithAttributes(attrs as CFDictionary)
+        let font = CTFontCreateWithFontDescriptor(descriptor, size, nil)
+        let resolvedName = CTFontCopyFamilyName(font) as String
+        if resolvedName.caseInsensitiveCompare(family) == .orderedSame {
+            return font
+        }
+        return CTFontCreateWithName("Menlo-Regular" as CFString, size, nil)
+    }
+
+    private static func fontWithTraits(_ font: CTFont, traits: CTFontSymbolicTraits) -> CTFont {
+        CTFontCreateCopyWithSymbolicTraits(font, CTFontGetSize(font), nil, traits, traits) ?? font
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let hovering = isPointInScrollbarZone(convert(event.locationInWindow, from: nil))
+        if hovering != isHoveringScrollbar {
+            isHoveringScrollbar = hovering
+            requestDisplay()
+        }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if isHoveringScrollbar && !isDraggingScrollbar {
+            isHoveringScrollbar = false
+            requestDisplay()
+        }
     }
 
     private func updateGridSize() {
@@ -224,42 +300,81 @@ import SwiftUI
         context.fill(bounds)
 
         if let grid, needsSnapshot {
-            lastFrame = (try? grid.snapshot()) ?? []
+            if let snapshot = try? grid.frameSnapshot() {
+                lastFrame = snapshot.rows
+                lastCursor = snapshot.cursor
+            }
             needsSnapshot = false
         }
 
         // Flip text matrix for upright Core Text drawing in a flipped NSView.
         context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
 
-        // Pass 1: cell backgrounds and selection fills.
+        // Pass 1: merged cell backgrounds and selection fills (eliminates hairline seams).
         for (rowIndex, row) in lastFrame.enumerated() {
             let y = padding.top + CGFloat(rowIndex) * cellSize.height
+            var spanColor: CGColor?
+            var spanStartX: CGFloat = 0
+            var spanWidth: CGFloat = 0
+
+            func flushBackground() {
+                if let spanColor, spanWidth > 0 {
+                    context.setFillColor(spanColor)
+                    context.fill(CGRect(x: spanStartX, y: y, width: spanWidth, height: cellSize.height))
+                }
+                spanColor = nil
+                spanWidth = 0
+            }
+
             for (colIndex, cell) in row.enumerated() {
                 if cell.isSpacerTail { continue }
                 let width = cell.isWide ? cellSize.width * 2 : cellSize.width
-                let rect = CGRect(
-                    x: padding.left + CGFloat(colIndex) * cellSize.width,
-                    y: y,
-                    width: width,
-                    height: cellSize.height
-                )
+                let x = padding.left + CGFloat(colIndex) * cellSize.width
 
-                var cellBG: CGColor?
+                let cellBG: CGColor?
                 if cell.style.inverse {
                     cellBG = cell.foreground.map(Self.cgColor) ?? fgColor
                 } else if let bg = cell.background {
                     cellBG = Self.cgColor(bg)
+                } else {
+                    cellBG = nil
                 }
 
-                if let cellBG {
-                    context.setFillColor(cellBG)
-                    context.fill(rect)
-                }
-                if cell.selected {
-                    context.setFillColor(selectionColor)
-                    context.fill(rect)
+                if cellBG == spanColor, spanColor != nil {
+                    spanWidth += width
+                } else {
+                    flushBackground()
+                    if let cellBG {
+                        spanColor = cellBG
+                        spanStartX = x
+                        spanWidth = width
+                    }
                 }
             }
+            flushBackground()
+
+            var selStartX: CGFloat?
+            var selWidth: CGFloat = 0
+            func flushSelection() {
+                if let selStartX, selWidth > 0 {
+                    context.setFillColor(selectionColor)
+                    context.fill(CGRect(x: selStartX, y: y, width: selWidth, height: cellSize.height))
+                }
+                selStartX = nil
+                selWidth = 0
+            }
+            for (colIndex, cell) in row.enumerated() {
+                if cell.isSpacerTail { continue }
+                let width = cell.isWide ? cellSize.width * 2 : cellSize.width
+                let x = padding.left + CGFloat(colIndex) * cellSize.width
+                if cell.selected {
+                    if selStartX == nil { selStartX = x }
+                    selWidth += width
+                } else {
+                    flushSelection()
+                }
+            }
+            flushSelection()
         }
 
         // Pass 2: glyphs, underlines, and strikethroughs.
@@ -303,15 +418,45 @@ import SwiftUI
             }
         }
 
+        if showsCursor, let cursor = lastCursor {
+            drawCursor(cursor, in: context)
+        }
         drawScrollbar(in: context)
     }
 
-    private func drawScrollbar(in context: CGContext) {
-        guard let scrollbar = grid?.scrollbar(), scrollbar.isScrollable, scrollbar.total > 0 else { return }
+    private func drawCursor(_ cursor: VtCursor, in context: CGContext) {
+        let col = cursor.wideTail ? max(0, cursor.column - 1) : cursor.column
+        let x = padding.left + CGFloat(col) * cellSize.width
+        let y = padding.top + CGFloat(cursor.row) * cellSize.height
+        let width = (cursor.wideTail || (cursor.row < lastFrame.count && col < lastFrame[cursor.row].count && lastFrame[cursor.row][col].isWide))
+            ? cellSize.width * 2
+            : cellSize.width
+        let rect = CGRect(x: x, y: y, width: width, height: cellSize.height)
+        let color = NSColor(theme.accent.opacity(0.85)).cgColor
+        context.setFillColor(color)
+        context.setStrokeColor(color)
+
+        switch cursor.style {
+        case .bar:
+            context.fill(CGRect(x: rect.minX, y: rect.minY, width: 2, height: rect.height))
+        case .underline:
+            context.fill(CGRect(x: rect.minX, y: rect.maxY - 2, width: rect.width, height: 2))
+        case .blockHollow:
+            context.setLineWidth(1)
+            context.stroke(rect.insetBy(dx: 0.5, dy: 0.5))
+        case .block:
+            context.setFillColor(NSColor(theme.accent.opacity(0.35)).cgColor)
+            context.fill(rect)
+        }
+    }
+
+    private func scrollbarThumbRect(for scrollbar: VtScrollbar) -> CGRect? {
+        guard scrollbar.isScrollable, scrollbar.total > 0 else { return nil }
         let trackInset: CGFloat = 3
-        let thumbWidth: CGFloat = 6
+        let active = isHoveringScrollbar || isDraggingScrollbar
+        let thumbWidth: CGFloat = active ? 9 : 6
         let trackHeight = max(0, bounds.height - trackInset * 2)
-        guard trackHeight > 12 else { return }
+        guard trackHeight > 12 else { return nil }
 
         let visibleFraction = CGFloat(scrollbar.len) / CGFloat(scrollbar.total)
         let thumbHeight = max(24, trackHeight * visibleFraction)
@@ -319,11 +464,21 @@ import SwiftUI
         let progress = CGFloat(scrollbar.offset) / CGFloat(maxOffset)
         let thumbY = trackInset + (trackHeight - thumbHeight) * progress
         let thumbX = bounds.width - trackInset - thumbWidth
+        return CGRect(x: thumbX, y: thumbY, width: thumbWidth, height: thumbHeight)
+    }
 
-        let rect = CGRect(x: thumbX, y: thumbY, width: thumbWidth, height: thumbHeight)
-        let path = CGPath(roundedRect: rect, cornerWidth: thumbWidth / 2, cornerHeight: thumbWidth / 2, transform: nil)
+    private func isPointInScrollbarZone(_ point: NSPoint) -> Bool {
+        guard let scrollbar = grid?.scrollbar(), scrollbar.isScrollable else { return false }
+        return point.x >= bounds.width - 18
+    }
+
+    private func drawScrollbar(in context: CGContext) {
+        guard let scrollbar = grid?.scrollbar(), let rect = scrollbarThumbRect(for: scrollbar) else { return }
+        let active = isHoveringScrollbar || isDraggingScrollbar
+        let path = CGPath(roundedRect: rect, cornerWidth: rect.width / 2, cornerHeight: rect.width / 2, transform: nil)
         context.addPath(path)
-        context.setFillColor(NSColor(theme.muted.opacity(theme.dark ? 0.55 : 0.45)).cgColor)
+        let opacity: CGFloat = active ? 0.9 : (theme.dark ? 0.55 : 0.45)
+        context.setFillColor(NSColor(theme.muted.opacity(opacity)).cgColor)
         context.fillPath()
     }
 
@@ -362,18 +517,41 @@ import SwiftUI
     override var acceptsFirstResponder: Bool { true }
 
     override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .iBeam)
+        let scrollbarWidth: CGFloat = (grid?.scrollbar().isScrollable == true) ? 18 : 0
+        let textRect = NSRect(x: 0, y: 0, width: max(0, bounds.width - scrollbarWidth), height: bounds.height)
+        addCursorRect(textRect, cursor: .iBeam)
+        if scrollbarWidth > 0 {
+            addCursorRect(NSRect(x: textRect.maxX, y: 0, width: scrollbarWidth, height: bounds.height), cursor: .arrow)
+        }
     }
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         guard let grid else { return }
+        let local = convert(event.locationInWindow, from: nil)
+        let scrollbar = grid.scrollbar()
+        if isPointInScrollbarZone(local), let thumb = scrollbarThumbRect(for: scrollbar) {
+            isDraggingScrollbar = true
+            if thumb.contains(local) {
+                scrollbarDragOffset = local.y - thumb.minY
+            } else {
+                scrollbarDragOffset = thumb.height / 2
+                scrollToTrackY(local.y - scrollbarDragOffset, scrollbar: scrollbar, thumbHeight: thumb.height)
+            }
+            refresh()
+            return
+        }
+
         let point = gridPoint(for: event)
         if event.clickCount == 3 {
             let maxCol = max(0, Int(grid.columns) - 1)
             grid.setSelection(from: VtGridPoint(column: 0, row: point.row),
                               to: VtGridPoint(column: maxCol, row: point.row))
             hasSelection = true
+            selectionAnchor = nil
+        } else if event.clickCount == 2 {
+            grid.selectWord(at: point)
+            hasSelection = grid.selectedText() != nil
             selectionAnchor = nil
         } else {
             selectionAnchor = point
@@ -384,7 +562,17 @@ import SwiftUI
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let grid, let anchor = selectionAnchor else { return }
+        guard let grid else { return }
+        if isDraggingScrollbar {
+            let local = convert(event.locationInWindow, from: nil)
+            let scrollbar = grid.scrollbar()
+            if let thumb = scrollbarThumbRect(for: scrollbar) {
+                scrollToTrackY(local.y - scrollbarDragOffset, scrollbar: scrollbar, thumbHeight: thumb.height)
+            }
+            refresh()
+            return
+        }
+        guard let anchor = selectionAnchor else { return }
         let current = gridPoint(for: event)
         grid.setSelection(from: anchor, to: current)
         hasSelection = true
@@ -393,6 +581,22 @@ import SwiftUI
 
     override func mouseUp(with event: NSEvent) {
         selectionAnchor = nil
+        if isDraggingScrollbar {
+            isDraggingScrollbar = false
+            isHoveringScrollbar = isPointInScrollbarZone(convert(event.locationInWindow, from: nil))
+            requestDisplay()
+        }
+    }
+
+    private func scrollToTrackY(_ topY: CGFloat, scrollbar: VtScrollbar, thumbHeight: CGFloat) {
+        guard let grid, scrollbar.total > scrollbar.len else { return }
+        let trackInset: CGFloat = 3
+        let usable = max(1, bounds.height - trackInset * 2 - thumbHeight)
+        let progress = min(1, max(0, (topY - trackInset) / usable))
+        let maxOffset = scrollbar.total - scrollbar.len
+        let targetRow = UInt64(round(progress * Double(maxOffset)))
+        grid.scroll(toRow: targetRow)
+        pinnedToBottom = grid.scrollbar().isAtBottom
     }
 
     private func gridPoint(for event: NSEvent) -> VtGridPoint {
@@ -450,9 +654,50 @@ import SwiftUI
         VtPalette(
             foreground: rgb(NSColor(theme.text), fallback: VtRGB(r: 230, g: 230, b: 230)),
             background: rgb(NSColor(theme.surface), fallback: VtRGB(r: 24, g: 24, b: 24)),
-            cursor: rgb(NSColor(theme.accent), fallback: VtRGB(r: 120, g: 160, b: 255))
+            cursor: rgb(NSColor(theme.accent), fallback: VtRGB(r: 120, g: 160, b: 255)),
+            ansi16: theme.dark ? darkANSI16 : lightANSI16
         )
     }
+
+    /// Theme-tuned 16-color ANSI palettes matching Kit's muted editorial contrast
+    /// on both dark and light surfaces.
+    private static let darkANSI16: [VtRGB] = [
+        VtRGB(r: 28, g: 27, b: 26),    // black
+        VtRGB(r: 209, g: 77, b: 65),   // red
+        VtRGB(r: 135, g: 154, b: 57),  // green
+        VtRGB(r: 208, g: 162, b: 21),  // yellow
+        VtRGB(r: 67, g: 133, b: 190),  // blue
+        VtRGB(r: 206, g: 93, b: 151),  // magenta
+        VtRGB(r: 58, g: 169, b: 159),  // cyan
+        VtRGB(r: 206, g: 205, b: 195), // white
+        VtRGB(r: 111, g: 110, b: 105), // bright black
+        VtRGB(r: 226, g: 105, b: 94),  // bright red
+        VtRGB(r: 160, g: 175, b: 84),  // bright green
+        VtRGB(r: 224, g: 184, b: 64),  // bright yellow
+        VtRGB(r: 102, g: 160, b: 208), // bright blue
+        VtRGB(r: 221, g: 126, b: 176), // bright magenta
+        VtRGB(r: 91, g: 191, b: 182),  // bright cyan
+        VtRGB(r: 242, g: 240, b: 229)  // bright white
+    ]
+
+    private static let lightANSI16: [VtRGB] = [
+        VtRGB(r: 16, g: 15, b: 15),    // black
+        VtRGB(r: 175, g: 48, b: 41),   // red
+        VtRGB(r: 102, g: 128, b: 11),  // green
+        VtRGB(r: 173, g: 131, b: 1),   // yellow
+        VtRGB(r: 32, g: 94, b: 166),   // blue
+        VtRGB(r: 160, g: 47, b: 111),  // magenta
+        VtRGB(r: 36, g: 131, b: 123),  // cyan
+        VtRGB(r: 135, g: 133, b: 128), // white
+        VtRGB(r: 87, g: 86, b: 83),    // bright black
+        VtRGB(r: 209, g: 77, b: 65),   // bright red
+        VtRGB(r: 135, g: 154, b: 57),  // bright green
+        VtRGB(r: 208, g: 162, b: 21),  // bright yellow
+        VtRGB(r: 67, g: 133, b: 190),  // bright blue
+        VtRGB(r: 206, g: 93, b: 151),  // bright magenta
+        VtRGB(r: 58, g: 169, b: 159),  // bright cyan
+        VtRGB(r: 40, g: 39, b: 38)     // bright white (dark ink on light surface)
+    ]
 
     private static func rgb(_ color: NSColor, fallback: VtRGB) -> VtRGB {
         guard let converted = color.usingColorSpace(.sRGB) else { return fallback }

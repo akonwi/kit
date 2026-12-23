@@ -14,7 +14,13 @@ struct TaskTerminalView: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> TerminalVtView {
-        let view = TerminalVtView(theme: theme, grid: context.coordinator.grid)
+        let typography = Typography.shared
+        let view = TerminalVtView(
+            theme: theme,
+            fontFamily: typography.monoFamily,
+            fontSize: typography.monoSize,
+            grid: context.coordinator.grid
+        )
         view.setAccessibilityDescription(accessibilityLabel)
         context.coordinator.view = view
         let coordinator = context.coordinator
@@ -26,7 +32,8 @@ struct TaskTerminalView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: TerminalVtView, context: Context) {
-        view.update(theme: theme)
+        let typography = Typography.shared
+        view.update(theme: theme, fontFamily: typography.monoFamily, fontSize: typography.monoSize)
         view.setAccessibilityDescription(accessibilityLabel)
         context.coordinator.sync(generation: follower.generation)
     }

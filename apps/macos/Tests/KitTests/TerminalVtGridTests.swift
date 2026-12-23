@@ -70,6 +70,30 @@ import Testing
         #expect(grid.selectedText() == nil)
     }
 
+    @Test func supportsWordSelection() throws {
+        let grid = try TerminalVtGrid(columns: 30, lines: 3)
+        grid.write(Array("build failed: retry_now".utf8))
+        grid.selectWord(at: VtGridPoint(column: 8, row: 0))
+        #expect(grid.selectedText() == "failed")
+    }
+
+    @Test func reportsCursorPositionAndAppliesANSI16Palette() throws {
+        let ansi = (0..<16).map { VtRGB(r: UInt8($0 * 10), g: 120, b: 200) }
+        let palette = VtPalette(
+            foreground: VtRGB(r: 240, g: 240, b: 240),
+            background: VtRGB(r: 20, g: 20, b: 20),
+            cursor: VtRGB(r: 100, g: 180, b: 255),
+            ansi16: ansi
+        )
+        let grid = try TerminalVtGrid(columns: 20, lines: 4, palette: palette)
+        grid.write(Array("\u{1B}[32mG\u{1B}[0mhi".utf8))
+
+        let frame = try grid.frameSnapshot()
+        #expect(frame.rows[0][0].foreground == VtRGB(r: 20, g: 120, b: 200))
+        #expect(frame.cursor?.column == 3)
+        #expect(frame.cursor?.row == 0)
+    }
+
     @Test func resetClearsContentAndScrollback() throws {
         let grid = try TerminalVtGrid(columns: 16, lines: 3)
         grid.write(Array("one\r\ntwo\r\nthree\r\nfour".utf8))

@@ -83,11 +83,51 @@ struct VtGridPoint: Equatable, Sendable {
     let row: Int
 }
 
+/// Cursor visual style reported by `libghostty-vt`.
+enum VtCursorStyle: Equatable, Sendable {
+    case bar
+    case block
+    case underline
+    case blockHollow
+
+    init(_ style: GhosttyRenderStateCursorVisualStyle) {
+        switch style {
+        case GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_BAR: self = .bar
+        case GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_UNDERLINE: self = .underline
+        case GHOSTTY_RENDER_STATE_CURSOR_VISUAL_STYLE_BLOCK_HOLLOW: self = .blockHollow
+        default: self = .block
+        }
+    }
+}
+
+/// Cursor state in viewport coordinates.
+struct VtCursor: Equatable, Sendable {
+    let column: Int
+    let row: Int
+    let wideTail: Bool
+    let style: VtCursorStyle
+}
+
+/// Complete viewport snapshot: rows of cells plus optional cursor.
+struct VtFrame: Equatable, Sendable {
+    let rows: [[VtCell]]
+    let cursor: VtCursor?
+}
+
 /// Default palette colors applied to the VT grid.
 struct VtPalette: Equatable, Sendable {
     let foreground: VtRGB
     let background: VtRGB
     let cursor: VtRGB
+    /// Optional 16 standard/bright ANSI colors (indices 0...15).
+    let ansi16: [VtRGB]?
+
+    init(foreground: VtRGB, background: VtRGB, cursor: VtRGB, ansi16: [VtRGB]? = nil) {
+        self.foreground = foreground
+        self.background = background
+        self.cursor = cursor
+        self.ansi16 = ansi16
+    }
 }
 
 /// Errors returned by `libghostty-vt`.
@@ -178,6 +218,21 @@ struct TerminalVtError: Error, CustomStringConvertible {
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_FOREGROUND, &fg)
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_BACKGROUND, &bg)
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_CURSOR, &cursor)
+
+        if let ansi16 = palette.ansi16, ansi16.count == 16 {
+            var table = [GhosttyColorRgb](repeating: GhosttyColorRgb(), count: 256)
+            let got = table.withUnsafeMutableBufferPointer { buffer -> GhosttyResult in
+                ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_COLOR_PALETTE, buffer.baseAddress)
+            }
+            if got == GHOSTTY_SUCCESS {
+                for index in 0..<16 {
+                    table[index] = ansi16[index].ghostty
+                }
+                _ = table.withUnsafeMutableBufferPointer { buffer in
+                    ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_PALETTE, buffer.baseAddress)
+                }
+            }
+        }
     }
 
     func scrollbar() -> VtScrollbar {
@@ -247,6 +302,29 @@ struct TerminalVtError: Error, CustomStringConvertible {
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SELECTION, &selection)
     }
 
+    func selectWord(at point: VtGridPoint) {
+        guard let terminal else { return }
+        var ref = Self.sizedGridRef()
+        let maxCol = Int(max(1, columns)) - 1
+        let maxRow = Int(max(1, lines)) - 1
+        let target = GhosttyPoint(
+            tag: GHOSTTY_POINT_TAG_VIEWPORT,
+            value: .init(coordinate: GhosttyPointCoordinate(
+                x: UInt16(clamping: min(max(0, point.column), maxCol)),
+                y: UInt32(clamping: min(max(0, point.row), maxRow))
+            ))
+        )
+        guard ghostty_terminal_grid_ref(terminal, target, &ref) == GHOSTTY_SUCCESS else { return }
+        var options = GhosttyTerminalSelectWordOptions()
+        options.size = MemoryLayout<GhosttyTerminalSelectWordOptions>.size
+        options.ref = ref
+        options.boundary_codepoints = nil
+        options.boundary_codepoints_len = 0
+        var selection = Self.sizedSelection()
+        guard ghostty_terminal_select_word(terminal, &options, &selection) == GHOSTTY_SUCCESS else { return }
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_SELECTION, &selection)
+    }
+
     func selectAll() {
         guard let terminal else { return }
         var selection = Self.sizedSelection()
@@ -280,8 +358,26 @@ struct TerminalVtError: Error, CustomStringConvertible {
     // MARK: - Snapshot
 
     func snapshot() throws -> [[VtCell]] {
-        guard let terminal, let renderState else { return [] }
+        try frameSnapshot().rows
+    }
+
+    func frameSnapshot() throws -> VtFrame {
+        guard let terminal, let renderState else { return VtFrame(rows: [], cursor: nil) }
         try Self.check(ghostty_render_state_update(renderState, terminal))
+
+        var cursorInfo = GhosttyRenderStateCursor()
+        cursorInfo.size = MemoryLayout<GhosttyRenderStateCursor>.size
+        var cursor: VtCursor?
+        if ghostty_render_state_get(renderState, GHOSTTY_RENDER_STATE_DATA_CURSOR, &cursorInfo) == GHOSTTY_SUCCESS,
+           cursorInfo.visible, cursorInfo.viewport_has_value {
+            cursor = VtCursor(
+                column: Int(cursorInfo.viewport_x),
+                row: Int(cursorInfo.viewport_y),
+                wideTail: cursorInfo.wide_tail,
+                style: VtCursorStyle(cursorInfo.visual_style)
+            )
+        }
+
         try Self.check(ghostty_render_state_get(renderState, GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &rowIterator))
         var frame: [[VtCell]] = []
         frame.reserveCapacity(Int(lines))
@@ -346,7 +442,7 @@ struct TerminalVtError: Error, CustomStringConvertible {
             }
             frame.append(row)
         }
-        return frame
+        return VtFrame(rows: frame, cursor: cursor)
     }
 
     private static func sizedGridRef() -> GhosttyGridRef {
