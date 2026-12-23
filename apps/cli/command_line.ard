@@ -267,7 +267,7 @@ private fn bind_view_flags(command: &mut cobra::Command, options: &mut interacti
     &mut options.view.kind,
     "view",
     "",
-    "show only one view of the session: diff, file, host-file, subagent, or scratchpad",
+    "show only one view of the session: diff, file, host-file, subagent, scratchpad, or task-log",
   )
   flags.StringVar(
     &mut options.view.path,
@@ -282,6 +282,7 @@ private fn bind_view_flags(command: &mut cobra::Command, options: &mut interacti
     "",
     "with --view subagent, the conversation to show",
   )
+  flags.StringVar(&mut options.view.task, "task", "", "with --view task-log, the task ID to follow")
   flags.Uint64Var(
     &mut options.view.annotation,
     "annotation",
@@ -323,6 +324,7 @@ fn validate_view(view: launch::View, options: interactive::Options) Str {
     launch::view_host_file,
     launch::view_subagent,
     launch::view_scratchpad,
+    launch::view_task_log,
   ]
   mut known = false
   for kind in kinds {
@@ -335,10 +337,12 @@ fn validate_view(view: launch::View, options: interactive::Options) Str {
     view.kind == "" and view.line != 0 => "--line requires --view",
     view.kind == "" and view.conversation != "" => "--conversation requires --view",
     view.kind == "" and view.annotation != Uint64::from(0) => "--annotation requires --view",
+    view.task != "" and view.kind != launch::view_task_log => "--task requires --view task-log",
     view.kind == "" and view.id != "" => "--view-id requires --view",
     view.kind == "" => "",
-    not known => "--view must be diff, file, host-file, subagent, or scratchpad",
+    not known => "--view must be diff, file, host-file, subagent, scratchpad, or task-log",
     options.session_id == "" => "--view requires --session",
+    view.kind == launch::view_task_log and view.task == "" => "--view task-log requires --task",
     files and view.path == "" => "--view {view.kind} requires --path",
     view.path != "" and not files => "--path is only valid with --view file or host-file",
     view.line != 0 and not files => "--line is only valid with --view file or host-file",

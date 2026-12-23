@@ -341,6 +341,24 @@ it reports a breaking change, this decision is reopened before the protocol
 version changes. The contract, Go client, OpenAPI document and Swift clients
 change together, as that document describes.
 
+### Rex log viewers
+
+With Rex workspace panes enabled, a newly started task opens a split to the
+right of the terminal client without taking focus. If a tiled block already
+touches the client’s right edge, the split opens below the lowest such
+block in the same window. The split closes when its
+reader reaches the end of the settled log. Clicking a task chip opens the
+exact run in Rex; a replay opened after settlement stays until the user
+closes it. Kit falls back to its built-in log tab when Rex placement is
+unavailable. Kit never starts Rex. Unlike the managed workspace panes in
+[ADR 0067](0067-place-workspace-views-in-rex-panes.md), task blocks aren't
+closed when their launching client exits.
+
+The block runs a log-only client, not a shell. It attaches to the existing
+server using the same Kit home or remote attachment route and credentials,
+then reads byte ranges for the exact session and task IDs. Closing the block
+ends only the reader. The operation needs no session API change.
+
 ## Consequences
 
 ### Positive

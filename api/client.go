@@ -56,7 +56,8 @@ type Target struct {
 	credential Credential
 	// prompts receives ssh's diagnostics while an SSH target connects
 	// interactively; nil connects without prompting.
-	prompts io.Writer
+	prompts         io.Writer
+	sshExistingOnly bool
 }
 
 // Local discovers the registered daemon under the effective Kit home.
@@ -94,6 +95,13 @@ func (t Target) WithSSHPrompts(stderr io.Writer) Target {
 		stderr = io.Discard
 	}
 	t.prompts = stderr
+	return t
+}
+
+// WithSSHExistingServer only connects to a running server. It has no effect
+// on non-SSH targets, which already never start a server.
+func (t Target) WithSSHExistingServer() Target {
+	t.sshExistingOnly = true
 	return t
 }
 
@@ -188,7 +196,7 @@ func Connect(ctx context.Context, target Target, options ...Option) (*Client, er
 		transport = clienttransport.NewEndpoint(address, target.credential.token)
 	case targetSSH:
 		tunnel, err := sshtunnel.Open(ctx, sshtunnel.Options{
-			Destination: target.address, Start: true, Interactive: target.prompts != nil, Stderr: target.prompts,
+			Destination: target.address, Start: !target.sshExistingOnly, Interactive: target.prompts != nil, Stderr: target.prompts,
 		})
 		if err != nil {
 			return nil, projectError(err)

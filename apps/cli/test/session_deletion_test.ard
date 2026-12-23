@@ -16,9 +16,9 @@ use go:kit/ffi/acptest
 use kit/test/support
 use kit/tui
 use kit/tui/bootstrap
+use kit/tui/external_views
 use kit/tui/launch
 use kit/tui/modal
-use kit/tui/rex_panes
 use kit/tui/sessions
 use kit/tui/shell
 use kit/tui/terminal_status
@@ -201,7 +201,7 @@ fn mount_client(
         },
         attach: bootstrap::attach,
         terminal: terminal_status::detached(),
-        panes: Maybe::new<&mut rex_panes::Placer>(),
+        external_views: Maybe::new<external_views::Host>(),
         open_url: fn(target: Str) Void!Error {
           Result::ok(())
         },

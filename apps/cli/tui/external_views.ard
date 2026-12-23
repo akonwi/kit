@@ -1,0 +1,37 @@
+use go:context
+
+// Optional host for views displayed outside Kit's tab strip. Shell owns the
+// preference, attachment lifetime, and fallback; the host owns placement,
+// reuse, and external resources. Calls may block and may run concurrently.
+struct Host {
+  open_workspace: fn(context::Context, WorkspaceView) Void!Str,
+  open_task_log: fn(context::Context, TaskLogView) Void!Str,
+  // Closes managed workspace views, not user-owned task log viewers.
+  close_workspace_views: fn(context::Context),
+}
+
+struct WorkspaceView {
+  id: Str,
+  label: Str,
+  // A suggested working directory for the viewer, when available locally.
+  cwd: Str,
+  // The viewer's executable and arguments, never shell source.
+  command: [Str],
+  // If retarget is set, reveal tries to update a viewer already showing id.
+  // The host can replace that viewer if the request can't be delivered.
+  retarget: Bool,
+  reveal: fn(context::Context) Bool,
+}
+
+enum TaskLogLifetime {
+  follow_until_done,
+  keep_replay,
+}
+
+struct TaskLogView {
+  task_id: Str,
+  label: Str,
+  // Launches the read-only Kit log reader, never the task itself.
+  command: [Str],
+  lifetime: TaskLogLifetime,
+}

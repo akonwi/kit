@@ -78,3 +78,17 @@ Clients see tasks through the session API:
 - Deleting a session with running tasks fails with `conflict` unless the
   request sets `cancelTasks=true`. A client lists the session's running tasks
   and asks the person first.
+
+## Watching in Rex
+
+In Rex, when workspace panes are enabled, new tasks open to the right of
+Kit without taking focus. If a tiled block is already directly to the right,
+the task opens below it instead. The split follows the running task and closes
+when its log is complete. Click a task chip to open its log in Rex. A replay
+of a finished task stays open until you close it.
+
+Kit uses its built-in log tab when Rex placement is unavailable. Closing
+either viewer doesn't stop the task.
+
+The split reads the task by ID through the same Kit server attachment. It
+never runs the task's command or reads the task's log path on the client.

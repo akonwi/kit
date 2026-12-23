@@ -1,0 +1,138 @@
+use ard/testing
+
+use go:api/contract as protocol
+use go:bytes
+use go:context
+use go:io
+use kit/cancellation
+use go:strings
+use go:unicode
+use go:unicode/utf8
+
+// Follows the server's byte ranges starting at zero. A settled reply can
+// still have more output; only stop once that final size has been read.
+fn follow(
+  ctx: context::Context,
+  writer: io::Writer,
+  read: fn(context::Context, Int64) protocol::BackgroundTaskLog!Error,
+) Void!Str {
+  mut offset = Int64::from(0)
+  mut pending = ""
+  mut complete = false
+  while not complete and not cancellation::done(ctx) {
+    let request = cancellation::with_timeout(ctx, 10000)
+    let result = read(request.context, offset)
+    request.cancel()
+    let chunk = try result -> failure { Result::err(failure.error()) }
+    let next = chunk.NextOffset
+    let check = match chunk.Offset != offset or next < offset or next > chunk.Size or next == offset and next < chunk.Size {
+      true => Result::err("invalid task log range"),
+      false => Result::ok(()),
+    }
+    try check
+    complete = chunk.Settled and next == chunk.Size
+    let text = pending + Str::from(chunk.Data)
+    let end = match complete {
+      true => text.size(),
+      false => complete_prefix(text),
+    }
+    pending = text.slice(end, text.size()).or("")
+    let output = printable(text.slice(0, end).or(""))
+    if output != "" {
+      let _ = try io::WriteString(writer, output) -> failure { Result::err(failure.error()) }
+    }
+    if not complete and next == chunk.Size {
+      let _ = cancellation::wait(ctx, 500)
+    }
+    offset = next
+  }
+  match complete {
+    true => Result::ok(()),
+    false => Result::err("cancelled"),
+  }
+}
+
+// Hold back only an incomplete UTF-8 sequence, not a whole line, so
+// partial output is visible live and buffering stays bounded.
+private fn complete_prefix(text: Str) Int {
+  let end = text.size()
+  mut start = end - 1
+  let floor = end - 4
+  mut prefix = end
+  while start >= 0 and start >= floor and prefix == end {
+    let tail = text.slice(start, end).or("")
+    if utf8::FullRuneInString(tail) {
+      start = start - 1
+    } else {
+      prefix = start
+    }
+  }
+  prefix
+}
+
+// Output is task data, never PTY instructions. Preserve tabs and newlines
+// but don't allow any other control byte (including C1 escapes) through.
+fn printable(text: Str) Str {
+  strings::Map(
+    fn(r: Int32) Int32 {
+      match unicode::IsControl(r) and r != 9 and r != 10 {
+        true => Int32::from(-1),
+        false => r,
+      }
+    },
+    text,
+  )
+}
+
+private fn chunk(data: Str, offset: Int, size: Int, settled: Bool) protocol::BackgroundTaskLog {
+  protocol::BackgroundTaskLog{
+    Data: data.bytes(),
+    Offset: Int64::from(offset),
+    NextOffset: Int64::from(offset + data.size()),
+    Size: Int64::from(size),
+    Settled: settled,
+  }
+}
+
+test fn follows_live_output_and_drains_after_settlement() Void!Str {
+  let writer = &mut bytes::Buffer{}
+  let calls = &mut List::new<Str>()
+  try follow(
+    context::Background(),
+    writer,
+    fn(ctx: context::Context, at: Int64) protocol::BackgroundTaskLog!Error {
+      calls.push("{at}")
+      match calls.size() {
+        1 => Result::ok(chunk("start\n", 0, 6, false)),
+        2 => {
+          if writer.String() != "start\n" {
+            try Result::err(Error::new("first output was not streamed live"))
+          }
+          Result::ok(chunk("next", 6, 11, true))
+        },
+        3 => Result::ok(chunk("!", 10, 11, true)),
+        _ => Result::err(Error::new("read past the final offset")),
+      }
+    },
+  )
+  try testing::assert(writer.String() == "start\nnext!", writer.String())
+  testing::assert(strings::Join(calls, ",") == "0,6,10", "reads each range once")
+}
+
+test fn replays_a_settled_log_without_terminal_controls_or_broken_utf8() Void!Str {
+  let writer = &mut bytes::Buffer{}
+  let first = "\x1bX\aé".slice(0, 4).or("")
+  let last = "é\n\x00".slice(1, 4).or("")
+  try follow(
+    context::Background(),
+    writer,
+    fn(ctx: context::Context, at: Int64) protocol::BackgroundTaskLog!Error {
+      match Int::fit(at) {
+        0 => Result::ok(chunk(first, 0, 7, true)),
+        4 => Result::ok(chunk(last, 4, 7, true)),
+        _ => Result::err(Error::new("unexpected offset")),
+      }
+    },
+  )
+  testing::assert(writer.String() == "Xé\n", writer.String())
+}

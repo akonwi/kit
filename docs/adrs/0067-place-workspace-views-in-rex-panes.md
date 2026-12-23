@@ -62,13 +62,21 @@ host path, the conversation, or `scratchpad`.
 
 ### Rex placement
 
+The TUI shell uses an optional external-view host to open workspace views and
+background task logs. The TUI entry point supplies the Rex adapter when it
+recognizes a Rex terminal. The shell owns the placement preference and tab
+fallback; the adapter owns external layout, reuse, and cleanup. With no host,
+views open in Kit's tab strip. This is an internal TUI boundary, not a plugin
+or session API.
+
 By default, the client opens views in Rex panes when all of these hold. The
 client setting `workspacePanes` can be `rex` (the default) or `tabs`, which
 keeps views in the client's own tabs even in Rex. In Rex, the Settings dialog
 offers it as a toggle, and a change applies to the views opened after it:
 
-1. `TERM_PROGRAM` is `rex`, and `REX_SESSION`, `REX_BLOCK`, and `REX_BIN_DIR`
-   are set.
+1. `TERM_PROGRAM` is `rex`, and `REX_BLOCK` and `REX_BIN_DIR` are set.
+   If `REX_SESSION` is unset, Rex accepts the full block ID as the session
+   selector.
 2. `TMUX`, `STY`, and `ZELLIJ` are unset, because another multiplexer
    between Kit and Rex owns the layout.
 3. On the first opening, `$REX_BIN_DIR/rex whoami` reports this client's own

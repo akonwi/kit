@@ -5,12 +5,15 @@ use go:api/contract as protocol
 use go:bytes
 use go:context
 use go:github.com/akonwi/kit/internal/version
+use go:io
 use kit/command_line/interactive
 use kit/command_line/saved_servers
 use kit/command_line/servers
 use go:kit/ffi/servertest
 use kit/test/support
 use kit/tui/launch
+use go:net/http
+use go:net/http/httptest
 use go:os
 use go:path/filepath
 use go:strings
@@ -348,6 +351,7 @@ fn file_view() launch::View {
     path: "internal/x.go",
     line: 40,
     conversation: "",
+    task: "",
     annotation: Uint64::from(3),
     id: view_id(),
   }
@@ -481,4 +485,67 @@ test fn a_relaunch_records_the_request() Void!Str {
     relaunch.requested and relaunch.session_id == "session_1" and relaunch.launcher == "/opt/homebrew/opt/kit/bin/kit" and relaunch.restart_server,
     "request: {relaunch.requested} {relaunch.session_id} {relaunch.launcher} {relaunch.restart_server}",
   )
+}
+
+test fn task_log_reuses_saved_url_auth_and_requests_only_the_exact_task() Void!Str {
+  let root = try support::temp_dir("kit-task-viewer-")
+  defer os::RemoveAll(root)
+  let home = try support::home_in(root, "client")
+  let restore = support::setenv("KIT_HOME", home)
+  defer restore()
+  let token = "kit_device_{strings::Repeat("A", 43)}"
+  let routes = http::NewServeMux()
+  routes.HandleFunc("/", fn(writer: http::ResponseWriter, request: &mut http::Request) {
+    if request.Method == http::MethodGet and request.Header.Get("Authorization") == "Bearer {token}" {
+      let machine = strings::Repeat("a", 64)
+      let body = match request.URL.Path {
+        "/v1/health" => {
+          `{{"instanceId":"view-instance","serverId":"server_0123456789abcdef0123456789abcdef","machineId":"{machine}","home":"/remote/home","pid":42,"kitVersion":"test","protocolVersion":{version::SessionProtocolVersion},"databaseReady":true}}`
+        },
+        "/v1/sessions/session_1" => {
+          `{{"session":{{"id":"session_1","name":"Remote","cwd":"/remote/project","model":"test/model","thinkingLevel":"low","configurationRevision":1,"createdAt":"2026-12-01T00:00:00Z","updatedAt":"2026-12-01T00:00:00Z"}}}}`
+        },
+        "/v1/sessions/session_1/background-tasks/task_1/log" => {
+          `{{"data":"cmVtb3RlCg==","offset":0,"nextOffset":7,"size":7,"settled":true}}`
+        },
+        _ => "",
+      }
+      if body != "" {
+        writer.Header().Set("Content-Type", "application/json")
+        let _ = io::WriteString(writer, body)
+      } else {
+        http::NotFound(writer, request)
+      }
+    } else {
+      http::Error(writer, "unexpected request", http::StatusBadRequest)
+    }
+  })
+  let fake = httptest::NewServer(routes)
+  defer fake.Close()
+  let saved = try servers::stores() -> failure { Result::err(failure.error()) }
+  try saved.servers.add(saved_servers::server("devbox", saved_servers::kind_url, fake.URL)) -> failure {
+    Result::err(failure.error())
+  }
+  try saved.tokens.set("devbox", fake.URL, token) -> failure { Result::err(failure.error()) }
+  mut requested = interactive::defaults()
+  requested.session_id = "session_1"
+  requested.view.kind = launch::view_task_log
+  requested.view.task = "task_1"
+  let invocation, failure = attach_server(requested, fake.URL)
+  try testing::assert(invocation.kind == interactive::kind_interactive, failure)
+  let command = interactive::view_command(
+    "/kit",
+    home,
+    invocation.options.server,
+    requested.session_id,
+    requested.view,
+  )
+  try testing::assert(
+    strings::Join(command, " ") == "/usr/bin/env KIT_HOME={home} /kit attach {fake.URL} --session session_1 --view task-log --task task_1",
+    "only attachment routing and IDs in argv",
+  )
+  let stdout = &mut bytes::Buffer{}
+  let stderr = &mut bytes::Buffer{}
+  let code = interactive::follow_task_log(context::Background(), invocation.options, stdout, stderr)
+  testing::assert(code == 0 and stdout.String() == "remote\n", stderr.String())
 }

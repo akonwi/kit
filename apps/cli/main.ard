@@ -9,6 +9,7 @@ use kit/command_line/interactive
 use kit/command_line/servers
 use kit/tui
 use kit/tui/kit_update
+use kit/tui/launch
 use go:os
 use go:os/signal
 use go:syscall
@@ -61,6 +62,11 @@ fn main() {
 
   let args = os::Args.slice(start: 1).expect("process arguments").to_list()
   let invocation = command_line::parse(lifetime.context, args, os::Stdout, os::Stderr)
+  // A closed Rex split may hang up its viewer. Close the attachment (and
+  // any SSH tunnel it owns) as on Ctrl+C; no task is interrupted.
+  if invocation.options.view.kind == launch::view_task_log {
+    signal::Notify(signals.sender(), syscall::SIGHUP)
+  }
   mut exit_code = match invocation.kind == interactive::kind_exit {
     true => invocation.exit_code,
     false => interactive(lifetime.context, invocation),
@@ -103,7 +109,12 @@ fn interactive(ctx: context::Context, invocation: interactive::Invocation) Int {
         err(failure) => interactive::picker_failure(ctx, failure.error(), os::Stderr),
       }
     },
-    false => attach(ctx, invocation),
+    false => {
+      match invocation.options.view.kind == launch::view_task_log {
+        true => interactive::follow_task_log(ctx, invocation.options, os::Stdout, os::Stderr),
+        false => attach(ctx, invocation),
+      }
+    },
   }
 }
 

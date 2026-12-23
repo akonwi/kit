@@ -17,6 +17,7 @@ let view_file = "file"
 let view_host_file = "host-file"
 let view_subagent = "subagent"
 let view_scratchpad = "scratchpad"
+let view_task_log = "task-log"
 
 // A new view identifier for a view the client opens, or empty if the
 // system has no randomness to give, in which case the view can't be
@@ -37,6 +38,8 @@ struct View {
   line: Int,
   // A Subagent view's conversation.
   conversation: Str,
+  // The exact background task a Task Log view follows.
+  task: Str,
   // The annotation a Diff or File view reveals, or 0.
   annotation: Uint64,
   // The view identifier the view watches for reveals, so the client that
@@ -52,6 +55,7 @@ fn whole_session() View {
     path: "",
     line: 0,
     conversation: "",
+    task: "",
     annotation: Uint64::from(0),
     id: "",
   }

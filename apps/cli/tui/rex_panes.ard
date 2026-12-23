@@ -4,6 +4,8 @@ use go:bytes
 use go:context
 use go:encoding/json
 use kit/cancellation
+use kit/tui/external_views
+use go:math
 use go:os
 use go:os/exec
 use go:path/filepath
@@ -20,24 +22,6 @@ use go:sync
 
 // The oldest Rex API revision Kit has been checked against.
 let min_api_revision = 12
-
-// A workspace view to show in a pane.
-struct View {
-  // Identifies the view: opening an ID that has an open pane reuses it.
-  id: Str,
-  // Names the pane.
-  label: Str,
-  // The pane's working directory, used when it exists here.
-  cwd: Str,
-  // Runs the view.
-  command: [Str],
-  // Shows this opening's line or annotation in an open pane for `id`:
-  // `reveal` asks the running view to show it and reports whether the view
-  // was told (ADR 0068). When it wasn't, the pane is replaced with a new one
-  // in the same place.
-  retarget: Bool,
-  reveal: fn(context::Context) Bool,
-}
 
 // Opens views in panes beside the client's own pane, and remembers the panes
 // it opened, by view ID, for the life of the client. Its methods may run on
@@ -56,6 +40,8 @@ struct Placer {
   // The block showing each view; `order` lists the blocks in the order they
   // were opened, and `last` is the newest.
   panes: [Str: Str],
+  // Live and replay viewers are separate; a replay stays open after exit.
+  task_blocks: [Str: Str],
   order: [Str],
   last: Str,
 }
@@ -72,6 +58,27 @@ private struct ViewBlock {
 
 private struct ViewLayer {
   blocks: [ViewBlock],
+  kind: Str,
+  layout: json::RawMessage,
+}
+
+private struct LayoutNode {
+  block_id: Str,
+  rect: [Float64],
+  split: LayoutSplit,
+}
+
+private struct LayoutSplit {
+  before: json::RawMessage,
+  after: json::RawMessage,
+}
+
+private struct LayoutBlock {
+  id: Str,
+  left: Float64,
+  top: Float64,
+  right: Float64,
+  bottom: Float64,
 }
 
 private struct ViewWindow {
@@ -92,10 +99,16 @@ private struct Created {
 fn detect(getenv: fn(Str) Str) (&mut Placer)? {
   // Another multiplexer between Kit and Rex owns the layout the user sees.
   let nested = getenv("TMUX") != "" or getenv("STY") != "" or getenv("ZELLIJ") != ""
-  let session = getenv("REX_SESSION")
   let block = getenv("REX_BLOCK")
   let directory = getenv("REX_BIN_DIR")
-  match getenv("TERM_PROGRAM") == "rex" and (not nested) and session != "" and block != "" and directory != "" {
+  let named = getenv("REX_SESSION")
+  // Rex also accepts a full block ID as a session selector. Some Rex
+  // terminals export the block but not the session.
+  let session = match named == "" {
+    true => block,
+    false => named,
+  }
+  match getenv("TERM_PROGRAM") == "rex" and (not nested) and block != "" and directory != "" {
     true => Maybe::new(new(session, block, command_runner(filepath::Join(directory, "rex")))),
     false => Maybe::new<&mut Placer>(),
   }
@@ -112,6 +125,7 @@ fn new(session: Str, block: Str, run: fn(context::Context, [Str]) Str!Str) &mut 
     detected: false,
     failure: "",
     panes: Map::new<Str>(),
+    task_blocks: Map::new<Str>(),
     order: [],
     last: "",
   }
@@ -148,6 +162,99 @@ fn command_runner(path: Str) fn(context::Context, [Str]) Str!Str {
 }
 
 impl Placer {
+  // Adapts Rex's placement and cleanup to the TUI's external-view host.
+  fn mut host() external_views::Host {
+    external_views::Host{
+      open_workspace: fn(ctx: context::Context, view: external_views::WorkspaceView) Void!Str {
+        self.open(ctx, view)
+      },
+      open_task_log: fn(ctx: context::Context, view: external_views::TaskLogView) Void!Str {
+        let keep = view.lifetime == external_views::TaskLogLifetime::keep_replay
+        self.open_task_log(ctx, view.task_id, view.label, keep, view.command)
+      },
+      close_workspace_views: fn(ctx: context::Context) {
+        self.close(ctx)
+      },
+    }
+  }
+
+  // A live viewer closes when its log reader finishes. A settled replay
+  // stays open for the user. Neither belongs to workspace-pane cleanup.
+  private fn mut open_task_log(
+    ctx: context::Context,
+    id: Str,
+    key: Str,
+    settled: Bool,
+    command: [Str],
+  ) Void!Str {
+    self.lock.Lock()
+    defer self.lock.Unlock()
+    let check = match {
+      cancellation::done(ctx) => Result::err("canceled"),
+      command.size() == 0 => Result::err("Kit executable unavailable"),
+      _ => Result::ok(()),
+    }
+    try check
+    let output = try (self.run)(ctx, ["whoami", "--json"])
+    try check_location(output, self.block)
+    let target = "{id}:{settled}"
+    let kept = &mut Map::new<Str>()
+    let view = try self.session_view(ctx)
+    let open = session_blocks(view)
+    for identity, block in self.task_blocks {
+      if open.get(block).or(false) {
+        kept.set(identity, block)
+      }
+    }
+    self.task_blocks = kept.*
+    match kept.has(target) {
+      true => Result::ok(()),
+      false => {
+        let neighbor = right_neighbor(view, self.block)
+        let anchor = neighbor.or(self.block)
+        let direction = match neighbor.is_some() {
+          true => "below",
+          false => "right",
+        }
+        let args = &mut [
+          "split",
+          "-s",
+          self.session,
+          "-b",
+          anchor,
+          "--split",
+          direction,
+          "--shell",
+          "none",
+          "--focus=false",
+          "--json",
+          "--label",
+          "Task: {key}",
+        ]
+        if settled {
+          args.push("--keep-open")
+        }
+        args.push("--")
+        for part in command {
+          args.push(part)
+        }
+        let output = try (self.run)(ctx, args.*)
+        let block = try split_block(output)
+        match cancellation::done(ctx) {
+          true => {
+            self.discard(block)
+            Result::err("canceled")
+          },
+          false => {
+            kept.set(target, block)
+            self.task_blocks = kept.*
+            Result::ok(())
+          },
+        }
+      },
+    }
+  }
+
   // Shows `view` in a pane. A pane already showing its ID is focused; when
   // `view.retarget` is set, the view in it is first told to show the new
   // target, and if it can't be, the pane is replaced in place. Otherwise the
@@ -158,7 +265,7 @@ impl Placer {
   // After one opening fails, every later one fails the same way. An opening
   // canceled through `ctx` is not a failure, and a pane it made but no longer
   // needs is closed.
-  fn mut open(ctx: context::Context, view: View) Void!Str {
+  private fn mut open(ctx: context::Context, view: external_views::WorkspaceView) Void!Str {
     self.lock.Lock()
     defer self.lock.Unlock()
     if not self.detected {
@@ -184,7 +291,7 @@ impl Placer {
   }
 
   // Closes every pane this Placer opened that is still open.
-  fn mut close(ctx: context::Context) {
+  private fn mut close(ctx: context::Context) {
     self.lock.Lock()
     defer self.lock.Unlock()
     if self.detected and self.order.size() > 0 {
@@ -209,18 +316,9 @@ impl Placer {
   private fn mut detect(ctx: context::Context) Void!Str {
     let failure = match (self.run)(ctx, ["whoami", "--json"]) {
       ok(output) => {
-        let location = &mut Location{block_id: "", api_revision: 0}
-        match json::Unmarshal(output.bytes(), location) {
-          err(_) => "rex whoami: unreadable reply",
-          ok(_) => {
-            match {
-              location.block_id != self.block => "the Rex server doesn't know this terminal",
-              location.api_revision < min_api_revision => {
-                "Rex API revision {location.api_revision} is older than {min_api_revision}; update Rex"
-              },
-              _ => "",
-            }
-          },
+        match check_location(output, self.block) {
+          ok(_) => "",
+          err(message) => message,
         }
       },
       err(message) => message,
@@ -238,7 +336,7 @@ impl Placer {
     }
   }
 
-  private fn mut place(ctx: context::Context, view: View) Void!Str {
+  private fn mut place(ctx: context::Context, view: external_views::WorkspaceView) Void!Str {
     let open = try self.open_blocks(ctx)
     let existing = self.panes.get(view.id).or("")
     match {
@@ -275,7 +373,7 @@ impl Placer {
   // Shows `view` in a new pane that splits `existing`, which then closes and
   // leaves the new one its whole space. If the old pane can't close, the new
   // one closes instead, so one pane still shows the view.
-  private fn mut replace(ctx: context::Context, existing: Str, view: View) Void!Str {
+  private fn mut replace(ctx: context::Context, existing: Str, view: external_views::WorkspaceView) Void!Str {
     let replacement = try self.split(ctx, existing, "right", view)
     match (self.run)(ctx, ["block", "close", "-s", self.session, existing]) {
       err(message) => {
@@ -291,27 +389,23 @@ impl Placer {
 
   // Lists the blocks placed in the session's windows.
   private fn open_blocks(ctx: context::Context) [Str: Bool]!Str {
+    let view = try self.session_view(ctx)
+    Result::ok(session_blocks(view))
+  }
+
+  private fn session_view(ctx: context::Context) SessionView!Str {
     let output = try (self.run)(ctx, ["api", "call", "-s", self.session, "session.view"])
-    let view = &mut SessionView{windows: []}
-    match json::Unmarshal(output.bytes(), view) {
-      err(_) => Result::err("rex session.view: unreadable reply"),
-      ok(_) => {
-        let open = &mut Map::new<Bool>()
-        for window in view.windows {
-          for layer in window.layers {
-            for block in layer.blocks {
-              open.set(block.block_id, true)
-            }
-          }
-        }
-        Result::ok(open.*)
-      },
-    }
+    decode_session_view(output)
   }
 
   // Opens `view` in a new pane on the `direction` side of `anchor`; Rex
   // focuses it.
-  private fn split(ctx: context::Context, anchor: Str, direction: Str, view: View) Str!Str {
+  private fn split(
+    ctx: context::Context,
+    anchor: Str,
+    direction: Str,
+    view: external_views::WorkspaceView,
+  ) Str!Str {
     let args = &mut List::new<Str>()
     for arg in ["split", "-s", self.session, "-b", anchor, "--split", direction, "--shell", "none", "--json"] {
       args.push(arg)
@@ -329,15 +423,7 @@ impl Placer {
       args.push(part)
     }
     let output = try (self.run)(ctx, args.*)
-    let created = &mut Created{block_ids: []}
-    let block = match json::Unmarshal(output.bytes(), created) {
-      ok(_) => created.block_ids.at(0).or(""),
-      err(_) => "",
-    }
-    match block == "" {
-      true => Result::err("rex split: unreadable reply"),
-      false => Result::ok(block),
-    }
+    split_block(output)
   }
 
   // Closes a pane this Placer won't keep, without the context of the opening
@@ -373,6 +459,118 @@ impl Placer {
   }
 }
 
+private fn decode_session_view(output: Str) SessionView!Str {
+  let view = &mut SessionView{windows: []}
+  match json::Unmarshal(output.bytes(), view) {
+    err(_) => Result::err("rex session.view: unreadable reply"),
+    ok(_) => Result::ok(view.*),
+  }
+}
+
+private fn session_blocks(view: SessionView) [Str: Bool] {
+  let open = &mut Map::new<Bool>()
+  for window in view.windows {
+    for layer in window.layers {
+      for block in layer.blocks {
+        open.set(block.block_id, true)
+      }
+    }
+  }
+  open.*
+}
+
+// Rex reports each node's rectangle in fractions of the window. Only leaf
+// blocks with a usable rectangle can be split beside or below.
+private fn collect_blocks(raw: json::RawMessage, blocks: &mut [LayoutBlock]) {
+  if raw.size() > 0 {
+    let node = &mut LayoutNode{
+      block_id: "",
+      rect: [],
+      split: LayoutSplit{before: "".bytes(), after: "".bytes()},
+    }
+    if json::Unmarshal(raw, node).is_ok() {
+      if node.block_id == "" {
+        collect_blocks(node.split.before, blocks)
+        collect_blocks(node.split.after, blocks)
+      } else if node.rect.size() == 4 {
+        let x = node.rect.at(0).or(0.0)
+        let y = node.rect.at(1).or(0.0)
+        let w = node.rect.at(2).or(0.0)
+        let h = node.rect.at(3).or(0.0)
+        if w > 0.0 and h > 0.0 {
+          blocks.push(
+            LayoutBlock{
+              id: node.block_id,
+              left: x,
+              top: y,
+              right: x + w,
+              bottom: y + h,
+            },
+          )
+        }
+      }
+    }
+  }
+}
+
+// Use only the Kit block's tiled layer. If several blocks touch its right
+// edge, use the lowest one to append to the existing stack.
+private fn right_neighbor(view: SessionView, anchor: Str) Str? {
+  let epsilon = 0.000001
+  mut found = Maybe::new<Str>()
+  mut bottom = -1.0
+  for window in view.windows {
+    for layer in window.layers {
+      if layer.kind == "tiled" {
+        let blocks = &mut List::new<LayoutBlock>()
+        collect_blocks(layer.layout, blocks)
+        for kit in blocks.* {
+          if kit.id == anchor {
+            for candidate in blocks.* {
+              let overlap = math::Min(kit.bottom, candidate.bottom) - math::Max(kit.top, candidate.top)
+              if candidate.id != anchor and math::Abs(candidate.left - kit.right) <= epsilon and overlap > epsilon and candidate.bottom > bottom {
+                bottom = candidate.bottom
+                found = Maybe::new(candidate.id)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  found
+}
+
+private fn split_block(output: Str) Str!Str {
+  let created = &mut Created{block_ids: []}
+  let block = match json::Unmarshal(output.bytes(), created) {
+    ok(_) => created.block_ids.at(0).or(""),
+    err(_) => "",
+  }
+  match block == "" {
+    true => Result::err("rex split: unreadable reply"),
+    false => Result::ok(block),
+  }
+}
+
+private fn check_location(output: Str, block: Str) Void!Str {
+  let location = &mut Location{block_id: "", api_revision: 0}
+  match json::Unmarshal(output.bytes(), location) {
+    err(_) => Result::err("rex whoami: unreadable reply"),
+    ok(_) => {
+      match {
+        location.block_id != block => Result::err("the Rex server doesn't know this terminal"),
+        location.api_revision < min_api_revision => {
+          Result::err(
+            "Rex API revision {location.api_revision} is older than {min_api_revision}; update Rex",
+          )
+        },
+        _ => Result::ok(()),
+      }
+    },
+  }
+}
+
 // Whether `path` names a directory on this machine.
 private fn is_directory(path: Str) Bool {
   match path == "" {
@@ -392,6 +590,7 @@ private struct FakeRex {
   calls: [[Str]],
   whoami: Str,
   open: [Str],
+  layout_reply: Str,
   next: Int,
   // Fails invocations by subcommand with a message.
   failures: [Str: Str],
@@ -404,6 +603,7 @@ private fn fake_rex() &mut FakeRex {
     calls: [],
     whoami: `{{"block_id":"block:agent","session_id":"session:s","api_revision":12}}`,
     open: ["block:agent"],
+    layout_reply: "",
     next: 0,
     failures: Map::new<Str>(),
     cancel_after_split: Maybe::new<fn()>(),
@@ -430,6 +630,7 @@ impl FakeRex {
       _ => {
         match {
           name == "whoami" => Result::ok(self.whoami),
+          name == "api" and self.layout_reply != "" => Result::ok(self.layout_reply),
           name == "api" => {
             let blocks = &mut List::new<Str>()
             for block in self.open {
@@ -501,8 +702,8 @@ impl FakeRex {
   }
 }
 
-private fn view(id: Str) View {
-  View{
+private fn view(id: Str) external_views::WorkspaceView {
+  external_views::WorkspaceView{
     id: id,
     label: id,
     cwd: "",
@@ -558,6 +759,21 @@ test fn detect_requires_a_rex_terminal_without_another_multiplexer() Void!Str {
   testing::assert(
     detect(environment(one("REX_BIN_DIR", ""))).is_none(),
     "nor one without the rex tool",
+  )
+}
+
+test fn rex_can_target_the_session_without_rex_session_in_the_environment() Void!Str {
+  let detected = detect(environment(one("REX_SESSION", "")))
+  try testing::assert(detected.is_some(), "a Rex terminal with just the block still places views")
+  let placer = detected.expect("detected Rex terminal")
+  let fake = fake_rex()
+  placer.run = fake.runner()
+  try placer.open_task_log(context::Background(), "task_1", "lint", true, ["/kit", "--view", "task-log"])
+  assert_commands(
+    fake,
+    [
+      "split -s block:agent -b block:agent --split right --shell none --focus=false --json --label Task: lint --keep-open -- /kit --view task-log",
+    ],
   )
 }
 
@@ -771,5 +987,79 @@ test fn the_command_runner_never_starts_a_server_and_reports_rex_errors() Void!S
   testing::assert(
     failure == "rex fail: block not found",
     "the failure carries rex's message: {failure}",
+  )
+}
+
+test fn explicit_task_log_splits_right_without_focus_and_is_user_owned() Void!Str {
+  let fake = fake_rex()
+  let placer = new("session:s", "block:agent", fake.runner())
+  let ctx = context::Background()
+  try placer.open_task_log(
+    ctx,
+    "task_1",
+    "lint",
+    true,
+    ["/kit", "attach", "devbox", "--session", "session_1", "--view", "task-log", "--task", "task_1"],
+  )
+  placer.close(ctx)
+  assert_commands(
+    fake,
+    [
+      "split -s session:s -b block:agent --split right --shell none --focus=false --json --label Task: lint --keep-open -- /kit attach devbox --session session_1 --view task-log --task task_1",
+    ],
+  )
+}
+
+test fn a_stale_rex_environment_cannot_open_a_task_view() Void!Str {
+  let fake = fake_rex()
+  let placer = new("session:s", "block:missing", fake.runner())
+  try testing::assert(
+    placer.open_task_log(context::Background(), "task_1", "lint", true, ["/kit"]).is_err(),
+    "Rex can't find the caller",
+  )
+  assert_commands(fake, [])
+}
+
+test fn a_live_task_reuses_its_block_and_a_settled_replay_is_retained() Void!Str {
+  let fake = fake_rex()
+  let placer = new("session:s", "block:agent", fake.runner())
+  let ctx = context::Background()
+  try placer.open_task_log(ctx, "task_1", "lint", false, ["/kit"])
+  try placer.open_task_log(ctx, "task_1", "lint", false, ["/kit"])
+  // The follower exits after reading the final bytes; Rex closes the live block.
+  fake.close_block("block:view1")
+  try placer.open_task_log(ctx, "task_1", "lint", true, ["/kit"])
+  try placer.open_task_log(ctx, "task_1", "lint", true, ["/kit"])
+  assert_commands(
+    fake,
+    [
+      "split -s session:s -b block:agent --split right --shell none --focus=false --json --label Task: lint -- /kit",
+      "split -s session:s -b block:agent --split right --shell none --focus=false --json --label Task: lint --keep-open -- /kit",
+    ],
+  )
+}
+
+test fn a_task_splits_below_the_lowest_block_touching_kits_right_edge() Void!Str {
+  let fake = fake_rex()
+  // The right column was opened by the user. Ignore floating layers and
+  // blocks in other windows, even when their rectangles would also fit.
+  fake.layout_reply = `{{"windows":[{{"layers":[{{"kind":"tiled","layout":{{"rect":[0,0,1,1],"split":{{"before":{{"block_id":"block:agent","rect":[0,0,0.6,0.9]}},"after":{{"rect":[0.6,0,0.4,1],"split":{{"before":{{"block_id":"block:editor","rect":[0.6,0,0.4,0.55]}},"after":{{"block_id":"block:terminal","rect":[0.6,0.55,0.4,0.4]}}}}}}}}}}}},{{"kind":"floating","layout":{{"block_id":"block:floating","rect":[0.6,0,0.4,1]}}}}]}},{{"layers":[{{"kind":"tiled","layout":{{"block_id":"block:other-window","rect":[0.6,0,0.4,1]}}}}]}}]}}`
+  let placer = new("session:s", "block:agent", fake.runner())
+  try placer.open_task_log(context::Background(), "task_1", "lint", false, ["/kit"])
+  assert_commands(
+    fake,
+    [
+      "split -s session:s -b block:terminal --split below --shell none --focus=false --json --label Task: lint -- /kit",
+    ],
+  )
+}
+
+test fn a_block_touching_only_the_corner_is_not_a_right_neighbor() Void!Str {
+  let view = try decode_session_view(
+    `{{"windows":[{{"layers":[{{"kind":"tiled","layout":{{"split":{{"before":{{"block_id":"block:agent","rect":[0,0,0.5,0.5]}},"after":{{"block_id":"block:diagonal","rect":[0.5,0.5,0.5,0.5]}}}}}}}}]}}]}}`,
+  )
+  testing::assert(
+    right_neighbor(view, "block:agent").is_none(),
+    "the panes have no vertical overlap",
   )
 }
