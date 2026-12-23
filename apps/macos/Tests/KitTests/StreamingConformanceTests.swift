@@ -1,0 +1,68 @@
+import Foundation
+import KitPresentation
+import KitStreamingMarkdown
+import KitTranscript
+import Testing
+@testable import Kit
+
+struct StreamingConformanceTests {
+    @Test(arguments: StreamingExample.allCases.filter { $0 != .custom })
+    func pacedFramesMatchKit(_ example: StreamingExample) {
+        let text = example.source
+        var document = StreamingDocument(links: .kit)
+        var rest = text[...]
+        // Stagger deliveries independently of visible phrase boundaries.
+        for tick in 0...text.count {
+            if !rest.isEmpty && tick.isMultiple(of: 3) {
+                let chunk = rest.prefix([38, 120, 52, 96][tick / 3 % 4])
+                rest = rest[chunk.endIndex...]
+                document.append(String(chunk), final: rest.isEmpty)
+            }
+            document.reveal(phraseSize: 7, acceleration: 1)
+            let prefix = String(text.prefix(document.visibleCount))
+            let reference = MarkdownContent(source: prefix, links: .kit)
+            guard document.blocks == reference.blocks else {
+                Issue.record("\(example) diverged at character \(document.visibleCount)")
+                return
+            }
+            if document.preview.pending == nil {
+                #expect(document.preview.blocks == reference.blocks)
+            }
+            if document.finished { break }
+        }
+        #expect(document.finished)
+        #expect(document.source == text)
+        #expect(document.visibleCount == text.count)
+    }
+
+    @MainActor @Test func interruptionUsesVisibleSourceAndReplayRestoresOriginal() {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let player = StreamingPlayer(file: file)
+        let full = "```mermaid\nflowchart LR\nA --> B\n```\n\nAfter the diagram."
+        player.useCustom(full)
+        player.step()
+        #expect(player.document.preview.pending == .diagram)
+        player.interrupt()
+        let prefix = String(full.prefix(24))
+        #expect(player.reference == prefix)
+        #expect(player.document.preview.blocks == MarkdownContent(source: prefix, links: .kit).blocks)
+        #expect(player.status == "Interrupted")
+        player.replay()
+        player.skip()
+        #expect(player.reference == full)
+        #expect(player.document.source == full)
+        #expect(player.status == "Complete")
+    }
+}
+
+extension StreamingConformanceTests {
+    @MainActor @Test func bundledImageResolvesInGallery() throws {
+        let match = try #require(PlaygroundImage.resolve(StreamingExample.imagesHTML.source))
+        #expect(match.index == 0)
+        #expect(match.alt == "Kit app icon")
+        let icon = try #require(PlaygroundImage.icon)
+        #expect(icon.isValid)
+        #expect(PlaygroundImage.resolve("```\n![Kit](kit-icon.png)\n```") == nil)
+    }
+}

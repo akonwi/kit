@@ -1,11 +1,20 @@
 enum StreamingExample: String, CaseIterable, Hashable {
     case prose = "Prose"
     case formatting = "Formatting & links"
+    case kitLinks = "Kit links"
+    case imagesHTML = "Images & HTML fallback"
+    case nestedFormatting = "Nested formatting"
     case lists = "Lists & tasks"
     case tables = "Tables"
+    case tableAlignment = "Table alignment & wrapping"
     case callouts = "Quotes & callouts"
     case code = "Code & diff"
+    case codeWrapping = "Code wrapping & box drawing"
+    case unfinished = "Unfinished input"
     case diagrams = "Diagrams"
+    case modelDiagrams = "Class & ER diagrams"
+    case planningDiagrams = "Mindmap & pie diagrams"
+    case scheduleDiagrams = "Gantt & timeline diagrams"
     case figures = "Kit figures"
     case stress = "Long response"
     case mixed = "Mixed response"
@@ -41,6 +50,40 @@ enum StreamingExample: String, CaseIterable, Hashable {
 
             Review the [accessibility guide](https://example.com/accessibility) with the team.
             """
+        case .kitLinks:
+            return """
+            ## Links in context
+
+            Open `/tmp/a.go`, inspect [the renderer](src/b.go#L7), or view [a local page](file:///tmp/p.html).
+            Follow up in #[session:ses_a], email [the team](mailto:me@example.com), or visit https://example.com.
+
+            These fixture paths and the session mention are examples; their destinations may not exist.
+            """
+        case .imagesHTML:
+            return """
+            ![Kit app icon](kit-icon.png)
+
+            ## Fallback content
+
+            A Markdown image is represented by its alt text: ![A diagram of the delivery path](https://example.com/diagram.png).
+            Inline HTML stays visible as text: <span>release candidate</span>.
+
+            <div class="notice">
+              Raw HTML is shown as code rather than rendered.
+            </div>
+            """
+        case .nestedFormatting:
+            return """
+            ## Review notes
+
+            **The *first sentence* is important**, and *this has `inline code` inside emphasis*.
+            A [**bold link** with *emphasis*](https://example.com/review) keeps its destination.
+
+            > **Decision:** keep the *existing behavior*.
+            >
+            > - Check `render()` in the **narrow view**.
+            > - Read the [*review notes*](https://example.com/notes).
+            """
         case .lists:
             return """
             ## Release checklist
@@ -66,6 +109,16 @@ enum StreamingExample: String, CaseIterable, Hashable {
             | Production | 1.3 | Current |
 
             The staging build is the next candidate for promotion.
+            """
+        case .tableAlignment:
+            return """
+            ## Alignment and wrapping
+
+            | Left | Center | Right |
+            | :--- | :---: | ---: |
+            | A short label | Ready | 12 |
+            | This deliberately long description wraps across multiple lines when the transcript is narrow, while the other columns remain readable. | In review | 1,240 |
+            | **Emphasized** text and `inline code` | [Details](https://example.com/details) | 98 |
             """
         case .callouts:
             return """
@@ -108,6 +161,31 @@ enum StreamingExample: String, CaseIterable, Hashable {
              updateViewport()
             ```
             """
+        case .codeWrapping:
+            return """
+            ## Long lines and box drawing
+
+            ```text
+            A deliberately long log line: the renderer should preserve indentation and make the entire message readable when this line extends beyond the available transcript width.
+            ┌──────────────┬──────────────┐
+            │ Input        │ Output       │
+            ├──────────────┼──────────────┤
+            │ draft delta  │ visible text │
+            └──────────────┴──────────────┘
+                Indentation stays aligned with the surrounding code.
+            ```
+            """
+        case .unfinished:
+            return """
+            ## Still arriving
+
+            A partially written [link](https://example.com/review and **unfinished emphasis
+
+            ```swift
+            let message = "Still arriving"
+            if message.isEmpty {
+                print(message)
+            """
         case .diagrams:
             return """
             ## Delivery path
@@ -126,6 +204,77 @@ enum StreamingExample: String, CaseIterable, Hashable {
                 Server->>Client: Draft delta
                 Client->>Client: Update transcript
                 Server->>Client: Complete
+            ```
+            """
+        case .modelDiagrams:
+            return """
+            ## Data model
+
+            ```mermaid
+            classDiagram
+              class Order {
+                -number: String
+                +total() Money
+              }
+              Order "1" *-- "0..*" Line: contains
+              Line ..> Money: uses
+            ```
+
+            ```mermaid
+            erDiagram
+              CUSTOMER {
+                int id PK
+                string name
+              }
+              CUSTOMER ||--o{ ORDER : places
+            ```
+            """
+        case .planningDiagrams:
+            return """
+            ## Planning
+
+            ```mermaid
+            mindmap
+              release((Release))
+                build[Build]
+                  Package
+                  Sign
+                verify(Verify)
+                Publish
+            ```
+
+            ```mermaid
+            pie showData
+              title Time allocation
+              "Build" : 5.5
+              "Review" : 3
+              "Support" : 1.5
+            ```
+            """
+        case .scheduleDiagrams:
+            return """
+            ## Release schedule
+
+            ```mermaid
+            gantt
+              title Release plan
+              dateFormat YYYY-MM-DD
+              section Build
+                Sketch : sketch, 2028-02-24, 3d
+                Implement : impl, after sketch, 1w
+              section Ship
+                Review : review, after impl, 2028-03-07
+                Release : milestone, after review, 0d
+            ```
+
+            ```mermaid
+            timeline
+              title Product rollout
+              section Preview
+                Monday : Publish preview : Invite testers
+                Wednesday : Open public beta
+              section Launch
+                Friday : Ship to everyone
             ```
             """
         case .figures:

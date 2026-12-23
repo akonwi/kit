@@ -19,7 +19,7 @@ struct StreamingPlayground: View {
                     pane("Preview") { StreamingPreview(player: player) }
                     if comparing {
                         theme.border.frame(width: 1)
-                        pane("Reference") { MarkdownView(source: player.source) }
+                        pane("Reference") { MarkdownView(source: player.reference) }
                     }
                 }
                 theme.border.frame(height: 1)
@@ -125,6 +125,8 @@ struct StreamingPlayground: View {
             .disabled(player.finished)
             Button("Step", systemImage: "forward.frame") { player.step() }
                 .disabled(player.finished).help("Advance one delivery")
+            Button("Stop here") { player.interrupt() }
+                .disabled(player.finished).help("Finish at the visible text and compare that fragment")
             Button("Skip to end") { player.skip() }.disabled(player.finished)
             Button("Replay", systemImage: "arrow.clockwise") { player.replay() }
                 .keyboardShortcut("r", modifiers: .command)

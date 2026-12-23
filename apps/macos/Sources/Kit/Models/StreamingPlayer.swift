@@ -82,6 +82,8 @@ struct StreamingSettings: Codable, Equatable {
     private(set) var document = StreamingDocument(links: .kit)
     private(set) var fades = DraftFades()
     private(set) var paused = false
+    private(set) var interrupted = false
+    var reference: String { interrupted ? document.source : source }
     private var deliveryIndex = 0
     private var remaining: Substring = ""
     private(set) var delivered = 0
@@ -95,7 +97,7 @@ struct StreamingSettings: Codable, Equatable {
     private let file: URL
     private var playback: Task<Void, Never>?
     var finished: Bool { document.finished }
-    var status: String { finished ? "Complete" : paused ? "Paused" : document.ended ? "Catching up" : "Streaming" }
+    var status: String { interrupted ? "Interrupted" : finished ? "Complete" : paused ? "Paused" : document.ended ? "Catching up" : "Streaming" }
     var settings: StreamingSettings {
         didSet {
             fades.configure(settings)
@@ -138,6 +140,17 @@ struct StreamingSettings: Codable, Equatable {
         }
     }
 
+    func interrupt() {
+        guard !finished else { return }
+        playback?.cancel()
+        paused = false
+        interrupted = true
+        let prefix = String(document.source.prefix(visibleCount))
+        document = StreamingDocument(links: .kit)
+        document.append(prefix, final: true)
+        reveal(step: true)
+    }
+
     func skip() {
         playback?.cancel()
         paused = false
@@ -147,6 +160,7 @@ struct StreamingSettings: Codable, Equatable {
 
     func replay() {
         playback?.cancel()
+        interrupted = false
         revision += 1
         deliveryIndex = 0
         delivered = 0
@@ -169,7 +183,10 @@ struct StreamingSettings: Codable, Equatable {
     func step() {
         if finished { replay() }
         playback?.cancel()
-        if delivered == visibleCount && !document.ended { deliver() }
+        if delivered == visibleCount && !document.ended {
+            deliveryIndex = (deliveryIndex + 1) % pattern.count
+            deliver()
+        }
         reveal(step: true)
         paused = !finished
     }
@@ -220,6 +237,24 @@ struct StreamingSettings: Codable, Equatable {
     }
 }
 
+/// The playground resolves only a bundled fixture, never arbitrary paths or URLs.
+@MainActor enum PlaygroundImage {
+    static let icon = Bundle.module.url(forResource: "kit-icon", withExtension: "png").flatMap(NSImage.init(contentsOf:))
+
+    static func resolve(_ source: String) -> (index: Int, alt: String)? {
+        guard source.contains("(kit-icon.png)") else { return nil }
+        let lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let content = MarkdownContent(source: source, links: .kit)
+        for (index, range) in content.lines.enumerated() {
+            guard case .paragraph = content.blocks[index], let range, range.count == 1,
+                  lines.indices.contains(range.lowerBound - 1),
+                  let match = lines[range.lowerBound - 1].wholeMatch(of: /!\[([^\]]*)\]\(kit-icon\.png\)/) else { continue }
+            return (index, String(match.1))
+        }
+        return nil
+    }
+}
+
 struct StreamingPreview: View {
     let player: StreamingPlayer
     @Environment(\.mica) private var theme
@@ -228,13 +263,18 @@ struct StreamingPreview: View {
     var body: some View {
         let (blocks, pending) = player.document.preview
         let fades = player.fades
+        let image = PlaygroundImage.resolve(String(player.document.source.prefix(player.visibleCount)))
         VStack(alignment: .leading, spacing: MarkdownDocumentRow.blockSpacing) {
-            if !reduceMotion, let start = fades.latest {
-                TimelineView(.explicit((0...fades.frames).map { start.addingTimeInterval(Double($0) / 60) })) { tick in
-                    MarkdownBlocks(blocks: fades.paint(blocks, at: tick.date, color: theme.text))
+            if let image, blocks.indices.contains(image.index), let icon = PlaygroundImage.icon {
+                if image.index > 0 { prose(blocks, fades, range: 0..<image.index) }
+                // Keep the image mounted independently of the text fade schedule.
+                Image(nsImage: icon).resizable().scaledToFit().frame(width: 128, height: 128)
+                    .accessibilityLabel(image.alt).modifier(StreamingRichReveal())
+                if image.index + 1 < blocks.count {
+                    prose(blocks, fades, range: (image.index + 1)..<blocks.count)
                 }
             } else {
-                MarkdownBlocks(blocks: blocks)
+                prose(blocks, fades, range: blocks.indices)
             }
             switch pending {
             case .diagram, .figure:
@@ -246,5 +286,16 @@ struct StreamingPreview: View {
         .environment(\.streamingPulse, player.settings.placeholderAnimated)
         .environment(\.streamingRichFade, reduceMotion ? 0 : player.settings.richFadeMS / 1000)
         .font(.kit(size: 14)).textSelection(.enabled)
+    }
+
+    @ViewBuilder private func prose(_ blocks: [MarkdownContent.Block], _ fades: DraftFades, range: Range<Int>) -> some View {
+        if !reduceMotion, let start = fades.latest {
+            TimelineView(.explicit((0...fades.frames).map { start.addingTimeInterval(Double($0) / 60) })) { tick in
+                let painted = fades.paint(blocks, at: tick.date, color: theme.text)
+                MarkdownBlocks(blocks: Array(painted[range]))
+            }
+        } else {
+            MarkdownBlocks(blocks: Array(blocks[range]))
+        }
     }
 }
