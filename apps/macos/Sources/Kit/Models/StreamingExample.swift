@@ -1,3 +1,4 @@
+#if DEBUG || KIT_STREAMING_PLAYGROUND
 enum StreamingExample: String, CaseIterable, Hashable {
     case prose = "Prose"
     case formatting = "Formatting & links"
@@ -389,3 +390,4 @@ enum StreamingExample: String, CaseIterable, Hashable {
         }
     }
 }
+#endif

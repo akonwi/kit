@@ -85,11 +85,11 @@ enum KitMain {
             LaunchMetrics.mark(.main)
             LaunchMetrics.observeWindows()
         }
-        if Bundle.main.bundleIdentifier == "com.akonwi.kit.dev.streaming-playground" {
-            StreamingPlaygroundApp.main()
-        } else {
-            KitApp.main()
-        }
+        #if KIT_STREAMING_PLAYGROUND
+        StreamingPlaygroundApp.main()
+        #else
+        KitApp.main()
+        #endif
     }
 }
 

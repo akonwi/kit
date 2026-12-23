@@ -123,6 +123,7 @@ extension PacedAssistantDraftTests {
     }
 }
 
+#if DEBUG || KIT_STREAMING_PLAYGROUND
 extension PacedAssistantDraftTests {
     @Test func playgroundReplaysAndPersistsTuning() async throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -185,6 +186,7 @@ extension PacedAssistantDraftTests {
         #expect(PlaygroundAppearance(defaults: defaults).theme(system: system, installed: []).dark == false)
     }
 }
+#endif
 
 extension PacedAssistantDraftTests {
     @Test func richFencePreviewWaitsForClosure() {

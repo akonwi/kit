@@ -1,3 +1,4 @@
+#if DEBUG || KIT_STREAMING_PLAYGROUND
 import SwiftUI
 
 struct PlaygroundTranscript: View {
@@ -32,3 +33,4 @@ struct PlaygroundTranscript: View {
             }
     }
 }
+#endif

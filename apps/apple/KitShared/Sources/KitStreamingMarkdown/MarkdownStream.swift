@@ -33,6 +33,8 @@ import SwiftUI
     @_spi(Testing) public var testFades: DraftFades { fades }
     @ObservationIgnored private var clock: Task<Void, Never>?
 
+    /// `links` is the host's Markdown link policy; Kit passes `.kit`. The
+    /// default keeps the library usable without Kit's link rules.
     public init(links: MarkdownLinks = .web, configuration: Configuration = .init()) {
         self.links = links
         self.configuration = configuration

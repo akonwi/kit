@@ -62,6 +62,9 @@ else
   build_args+=(-skipPackagePluginValidation)
 fi
 if [[ -n "${KIT_MACOS_ARCH:-}" ]]; then build_args+=("ARCHS=$KIT_MACOS_ARCH" ONLY_ACTIVE_ARCH=NO); fi
+if [[ "$BUNDLE_ID" == com.akonwi.kit.dev.streaming-playground ]]; then
+  build_args+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) KIT_STREAMING_PLAYGROUND')
+fi
 xcodebuild "${build_args[@]}" build
 BIN_DIR="$DERIVED_DATA/Build/Products/$CONFIGURATION"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
@@ -103,6 +106,11 @@ cp "$ICON_OUTPUT/Assets.car" "$APP_BUNDLE/Contents/Resources/Assets.car"
 # Preserve the graphite fallback for older macOS releases.
 rm -f "$APP_BUNDLE/Contents/Resources/Kit.icns" "$APP_BUNDLE/Contents/Resources/KitDev.icns"
 cp "$APP_ROOT/../../assets/kit/$ICON_NAME.icns" "$APP_BUNDLE/Contents/Resources/$ICON_NAME.icns"
+# The playground fixture isn't a SwiftPM resource: normal Kit builds never need it.
+rm -f "$APP_BUNDLE/Contents/Resources/kit-icon.png" "$APP_BUNDLE/Contents/Resources/Kit_Kit.bundle/Contents/Resources/kit-icon.png"
+if [[ "$BUNDLE_ID" == com.akonwi.kit.dev.streaming-playground ]]; then
+  cp "$APP_ROOT/script/kit-icon.png" "$APP_BUNDLE/Contents/Resources/"
+fi
 # Private recordings are never part of the normal app bundle.
 rm -f "$APP_BUNDLE/Contents/Resources/fixture.json" "$APP_BUNDLE/Contents/Resources/workspace.json"
 commit_entry=""

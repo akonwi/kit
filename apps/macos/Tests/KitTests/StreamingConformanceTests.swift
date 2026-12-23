@@ -6,6 +6,10 @@ import Testing
 @testable import Kit
 
 struct StreamingConformanceTests {
+}
+
+#if DEBUG || KIT_STREAMING_PLAYGROUND
+extension StreamingConformanceTests {
     @Test(arguments: StreamingExample.allCases.filter { $0 != .custom })
     func pacedFramesMatchKit(_ example: StreamingExample) {
         let text = example.source
@@ -68,6 +72,7 @@ extension StreamingConformanceTests {
         #expect(MarkdownImageResolver.references(code, content: MarkdownContent(source: code, links: .kit)).isEmpty)
     }
 }
+#endif
 
 extension StreamingConformanceTests {
     @MainActor @Test func streamDrainsAfterDeliveryWithoutAView() async throws {

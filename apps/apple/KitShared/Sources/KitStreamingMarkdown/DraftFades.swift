@@ -46,7 +46,7 @@ import SwiftUI
 
     public func paint(_ blocks: [MarkdownContent.Block], at date: Date, color: Color) -> [MarkdownContent.Block] {
         var result = blocks
-        for run in runs {
+        for run in runs where result.indices.contains(run.block) {
             let progress = max(0, date.timeIntervalSince(run.start) / duration)
             guard progress < 1 else { continue }
             func painted(_ text: AttributedString) -> AttributedString {

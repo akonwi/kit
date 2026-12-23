@@ -1,3 +1,4 @@
+#if DEBUG || KIT_STREAMING_PLAYGROUND
 import KitClient
 
 /// A deterministic conversation for exercising transcript arrival and tool groups.
@@ -35,3 +36,4 @@ enum PlaygroundConversation {
         return messages
     }
 }
+#endif

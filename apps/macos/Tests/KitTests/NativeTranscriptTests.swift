@@ -643,6 +643,7 @@ import Testing
     }
 }
 
+#if DEBUG || KIT_STREAMING_PLAYGROUND
 extension NativeTranscriptTests {
     @Test func playgroundConversationHandsOffToMeasuredFinalRow() async throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -707,3 +708,4 @@ extension NativeTranscriptTests {
         if let loaded { #expect(date == loaded) }
     }
 }
+#endif

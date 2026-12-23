@@ -1,3 +1,4 @@
+#if DEBUG || KIT_STREAMING_PLAYGROUND
 import AppKit
 import Darwin
 import QuartzCore
@@ -129,3 +130,4 @@ struct StreamingMetricsPanel: View {
         .accessibilityElement(children: .combine)
     }
 }
+#endif

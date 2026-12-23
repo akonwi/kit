@@ -1,3 +1,4 @@
+#if DEBUG || KIT_STREAMING_PLAYGROUND
 import KitPresentation
 import KitStreamingMarkdown
 import KitTranscript
@@ -246,7 +247,12 @@ struct StreamingSettings: Codable, Equatable {
 
 /// The playground resolves only a bundled fixture, never arbitrary paths or URLs.
 @MainActor enum PlaygroundImage {
-    static let icon = Bundle.module.url(forResource: "kit-icon", withExtension: "png").flatMap(NSImage.init(contentsOf:))
+    static let icon: NSImage? = {
+        // The standalone bundle carries the fixture. Xcode tests run from source.
+        let fixture = Bundle.main.url(forResource: "kit-icon", withExtension: "png")
+            ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../script/kit-icon.png").standardizedFileURL
+        return NSImage(contentsOf: fixture)
+    }()
 
     static func resolver(_ mode: StreamingPlayer.ImageMode) -> MarkdownImageResolver {
         MarkdownImageResolver { path in
@@ -266,3 +272,4 @@ struct StreamingPreview: View {
                                  richFadeMS: player.settings.richFadeMS)
     }
 }
+#endif

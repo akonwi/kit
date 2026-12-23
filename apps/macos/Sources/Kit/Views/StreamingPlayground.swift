@@ -1,3 +1,4 @@
+#if DEBUG || KIT_STREAMING_PLAYGROUND
 import SwiftUI
 
 struct StreamingPlayground: View {
@@ -214,3 +215,4 @@ struct StreamingPlayground: View {
         }
     }
 }
+#endif
