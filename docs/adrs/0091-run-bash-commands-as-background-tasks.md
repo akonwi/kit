@@ -343,12 +343,14 @@ change together, as that document describes.
 
 ### Rex log viewers
 
-The terminal client keeps its built-in log tab. In Rex, that tab offers an
-explicit **Open in Rex** action. It splits the invoking block to the right
-without taking focus and keeps the output visible after the reader exits.
-Kit never starts Rex or opens a viewer automatically when a task starts.
-Unlike the managed workspace panes in [ADR 0067](0067-place-workspace-views-in-rex-panes.md),
-the split belongs to the user, not the Kit client that opened it.
+With Rex workspace panes enabled, a newly started task opens a split to the
+right of the terminal client without taking focus. The split closes when its
+reader reaches the end of the settled log. Clicking a task chip opens the
+exact run in Rex; a replay opened after settlement stays until the user
+closes it. Kit falls back to its built-in log tab when Rex placement is
+unavailable. Kit never starts Rex. Unlike the managed workspace panes in
+[ADR 0067](0067-place-workspace-views-in-rex-panes.md), task blocks aren't
+closed when their launching client exits.
 
 The block runs a log-only client, not a shell. It attaches to the existing
 server using the same Kit home or remote attachment route and credentials,

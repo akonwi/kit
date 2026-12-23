@@ -81,10 +81,13 @@ Clients see tasks through the session API:
 
 ## Watching in Rex
 
-Open a task's log in the terminal client and choose **Open in Rex** to follow
-it in a split to the right. The split doesn't take focus, and the final output
-stays in Rex until you close it. The existing Kit log stays available if Rex
-can't open the split. Closing either viewer doesn't stop the task.
+In Rex, when workspace panes are enabled, new tasks open a split to the
+right without taking focus. The split follows the running task and closes
+when its log is complete. Click a task chip to open its log in Rex. A replay
+of a finished task stays open until you close it.
+
+Kit uses its built-in log tab when Rex placement is unavailable. Closing
+either viewer doesn't stop the task.
 
 The split reads the task by ID through the same Kit server attachment. It
 never runs the task's command or reads the task's log path on the client.

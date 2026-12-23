@@ -56,6 +56,8 @@ struct Placer {
   // The block showing each view; `order` lists the blocks in the order they
   // were opened, and `last` is the newest.
   panes: [Str: Str],
+  // Live and replay viewers are separate; a replay stays open after exit.
+  task_blocks: [Str: Str],
   order: [Str],
   last: Str,
 }
@@ -118,6 +120,7 @@ fn new(session: Str, block: Str, run: fn(context::Context, [Str]) Str!Str) &mut 
     detected: false,
     failure: "",
     panes: Map::new<Str>(),
+    task_blocks: Map::new<Str>(),
     order: [],
     last: "",
   }
@@ -154,40 +157,70 @@ fn command_runner(path: Str) fn(context::Context, [Str]) Str!Str {
 }
 
 impl Placer {
-  // Explicit task viewers are user-owned. Unlike workspace panes, they
-  // aren't tracked for moves or closure when the launching client exits.
-  fn mut open_task_log(ctx: context::Context, key: Str, command: [Str]) Void!Str {
+  // A live viewer closes when its log reader finishes. A settled replay
+  // stays open for the user. Neither belongs to workspace-pane cleanup.
+  fn mut open_task_log(ctx: context::Context, id: Str, key: Str, settled: Bool, command: [Str]) Void!Str {
     self.lock.Lock()
     defer self.lock.Unlock()
-    let check = match command.size() == 0 {
-      true => Result::err("Kit executable unavailable"),
-      false => Result::ok(()),
+    let check = match {
+      cancellation::done(ctx) => Result::err("canceled"),
+      command.size() == 0 => Result::err("Kit executable unavailable"),
+      _ => Result::ok(()),
     }
     try check
-    // Check independently of workspace placement, including its failure cache.
     let output = try (self.run)(ctx, ["whoami", "--json"])
     try check_location(output, self.block)
-    let args = &mut [
-      "split",
-      "-s",
-      self.session,
-      "-b",
-      self.block,
-      "--split",
-      "right",
-      "--shell",
-      "none",
-      "--focus=false",
-      "--keep-open",
-      "--label",
-      "Task: {key}",
-      "--",
-    ]
-    for part in command {
-      args.push(part)
+    let target = "{id}:{settled}"
+    let kept = &mut Map::new<Str>()
+    if self.task_blocks.size() > 0 {
+      let open = try self.open_blocks(ctx)
+      for identity, block in self.task_blocks {
+        if open.get(block).or(false) {
+          kept.set(identity, block)
+        }
+      }
     }
-    let _ = try (self.run)(ctx, args.*)
-    Result::ok(())
+    self.task_blocks = kept.*
+    match kept.has(target) {
+      true => Result::ok(()),
+      false => {
+        let args = &mut [
+          "split",
+          "-s",
+          self.session,
+          "-b",
+          self.block,
+          "--split",
+          "right",
+          "--shell",
+          "none",
+          "--focus=false",
+          "--json",
+          "--label",
+          "Task: {key}",
+        ]
+        if settled {
+          args.push("--keep-open")
+        }
+        args.push("--")
+        for part in command {
+          args.push(part)
+        }
+        let output = try (self.run)(ctx, args.*)
+        let block = try split_block(output)
+        match cancellation::done(ctx) {
+          true => {
+            self.discard(block)
+            Result::err("canceled")
+          },
+          false => {
+            kept.set(target, block)
+            self.task_blocks = kept.*
+            Result::ok(())
+          },
+        }
+      },
+    }
   }
 
   // Shows `view` in a pane. A pane already showing its ID is focused; when
@@ -362,15 +395,7 @@ impl Placer {
       args.push(part)
     }
     let output = try (self.run)(ctx, args.*)
-    let created = &mut Created{block_ids: []}
-    let block = match json::Unmarshal(output.bytes(), created) {
-      ok(_) => created.block_ids.at(0).or(""),
-      err(_) => "",
-    }
-    match block == "" {
-      true => Result::err("rex split: unreadable reply"),
-      false => Result::ok(block),
-    }
+    split_block(output)
   }
 
   // Closes a pane this Placer won't keep, without the context of the opening
@@ -403,6 +428,18 @@ impl Placer {
       self.last = block
     }
     self.order = order.*
+  }
+}
+
+private fn split_block(output: Str) Str!Str {
+  let created = &mut Created{block_ids: []}
+  let block = match json::Unmarshal(output.bytes(), created) {
+    ok(_) => created.block_ids.at(0).or(""),
+    err(_) => "",
+  }
+  match block == "" {
+    true => Result::err("rex split: unreadable reply"),
+    false => Result::ok(block),
   }
 }
 
@@ -618,11 +655,11 @@ test fn rex_can_target_the_session_without_rex_session_in_the_environment() Void
   let placer = detected.expect("detected Rex terminal")
   let fake = fake_rex()
   placer.run = fake.runner()
-  try placer.open_task_log(context::Background(), "lint", ["/kit", "--view", "task-log"])
+  try placer.open_task_log(context::Background(), "task_1", "lint", true, ["/kit", "--view", "task-log"])
   assert_commands(
     fake,
     [
-      "split -s block:agent -b block:agent --split right --shell none --focus=false --keep-open --label Task: lint -- /kit --view task-log",
+      "split -s block:agent -b block:agent --split right --shell none --focus=false --json --label Task: lint --keep-open -- /kit --view task-log",
     ],
   )
 }
@@ -846,14 +883,16 @@ test fn explicit_task_log_splits_right_without_focus_and_is_user_owned() Void!St
   let ctx = context::Background()
   try placer.open_task_log(
     ctx,
+    "task_1",
     "lint",
+    true,
     ["/kit", "attach", "devbox", "--session", "session_1", "--view", "task-log", "--task", "task_1"],
   )
   placer.close(ctx)
   assert_commands(
     fake,
     [
-      "split -s session:s -b block:agent --split right --shell none --focus=false --keep-open --label Task: lint -- /kit attach devbox --session session_1 --view task-log --task task_1",
+      "split -s session:s -b block:agent --split right --shell none --focus=false --json --label Task: lint --keep-open -- /kit attach devbox --session session_1 --view task-log --task task_1",
     ],
   )
 }
@@ -862,8 +901,27 @@ test fn a_stale_rex_environment_cannot_open_a_task_view() Void!Str {
   let fake = fake_rex()
   let placer = new("session:s", "block:missing", fake.runner())
   try testing::assert(
-    placer.open_task_log(context::Background(), "lint", ["/kit"]).is_err(),
+    placer.open_task_log(context::Background(), "task_1", "lint", true, ["/kit"]).is_err(),
     "Rex can't find the caller",
   )
   assert_commands(fake, [])
+}
+
+test fn a_live_task_reuses_its_block_and_a_settled_replay_is_retained() Void!Str {
+  let fake = fake_rex()
+  let placer = new("session:s", "block:agent", fake.runner())
+  let ctx = context::Background()
+  try placer.open_task_log(ctx, "task_1", "lint", false, ["/kit"])
+  try placer.open_task_log(ctx, "task_1", "lint", false, ["/kit"])
+  // The follower exits after reading the final bytes; Rex closes the live block.
+  fake.close_block("block:view1")
+  try placer.open_task_log(ctx, "task_1", "lint", true, ["/kit"])
+  try placer.open_task_log(ctx, "task_1", "lint", true, ["/kit"])
+  assert_commands(
+    fake,
+    [
+      "split -s session:s -b block:agent --split right --shell none --focus=false --json --label Task: lint -- /kit",
+      "split -s session:s -b block:agent --split right --shell none --focus=false --json --label Task: lint --keep-open -- /kit",
+    ],
+  )
 }

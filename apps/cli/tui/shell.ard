@@ -2983,15 +2983,12 @@ impl Shell {
     }
   }
 
-  // A task that starts opens its tab beside Agent without taking focus; a
-  // key that runs again reuses its tab, which starts its log over. A tab
-  // nobody has shown closes itself a while after its task settles.
+  // New tasks use an unfocused Rex split when possible. Only fall back to
+  // a background tab if no split can open.
   private fn mut task_changed(task: tasks::Task, started: Bool) {
     let id = workspace::task_tab_id(task.key)
     if started and not self.viewing() {
-      let _ = self.touched_tasks.delete(id)
-      // At the tab limit, a task opens no tab; its rows still open one.
-      let _ = self.workspace.add(workspace::task(task.key, task.id))
+      self.show_task(task, false)
     } else if (not task.running()) and self.shows_task(id, task.id) and (not self.touched_tasks.get(id).or(false)) {
       let scope = self.session_scope_id
       async::start(fn() {
@@ -3016,15 +3013,62 @@ impl Shell {
     found
   }
 
-  // Opens a task's tab from a row that names it, and keeps it.
+  // A task chip opens its exact run, not the latest run of the same key.
   fn mut open_task(task_id: Str) {
     match self.attached.tasks.get(task_id) {
-      task => {
-        let tab = workspace::task(task.key, task.id)
-        self.touched_tasks.set(tab.id, true)
-        self.open_tab_here(tab)
-      },
+      task => self.show_task(task, true),
       _ => (),
+    }
+  }
+
+  private fn mut show_task(task: tasks::Task, selected: Bool) {
+    match self.task_log_in_rex(task) {
+      open => {
+        let scope = self.session_scope_id
+        let dispatch = self.context.expect("mounted shell").dispatch
+        async::start(fn() {
+          match open() {
+            ok(_) => (),
+            err(reason) => {
+              let _ = dispatch(fn() {
+                if scope == self.session_scope_id {
+                  if selected {
+                    self.notify(
+                      "Couldn't open a Rex task block",
+                      reason,
+                      toast::Variant::warning,
+                      false,
+                    )
+                    self.show_task_tab(task, true)
+                  } else {
+                    // While Rex was opening, the task may have finished or
+                    // the same key may have started another run.
+                    let current = tasks::latest(self.attached.tasks, task.key).or(task)
+                    if current.id == task.id {
+                      self.show_task_tab(current, false)
+                      if not current.running() {
+                        self.task_changed(current, false)
+                      }
+                    }
+                  }
+                }
+              })
+            },
+          }
+        })
+      },
+      _ => self.show_task_tab(task, selected),
+    }
+  }
+
+  private fn mut show_task_tab(task: tasks::Task, selected: Bool) {
+    let tab = workspace::task(task.key, task.id)
+    if selected {
+      self.touched_tasks.set(tab.id, true)
+      self.open_tab_here(tab)
+    } else if not self.shows_task(tab.id, task.id) {
+      let _ = self.touched_tasks.delete(tab.id)
+      let _ = self.workspace.add(tab)
     }
   }
 
@@ -3049,7 +3093,6 @@ impl Shell {
                       })
                     },
                     stopping: self.attached.stopping_tasks.get(id).or(false),
-                    open_rex: self.task_log_in_rex(task),
                   },
                 ),
               ],
@@ -3075,23 +3118,39 @@ impl Shell {
 
   // The separate log viewer receives only routing and the exact task ID.
   private fn task_log_in_rex(task: tasks::Task) (fn() Void!Str)? {
-    match self.props.panes {
-      rex => {
-        match self.props.options.views {
-          views => {
-            let session = self.attached.info.or(protocol::SessionInfo{}).ID
-            mut view = launch::whole_session()
-            view.kind = launch::view_task_log
-            view.task = task.id
-            let command = views(session, view)
-            Maybe::new(fn() Void!Str {
-              rex.open_task_log(context::Background(), task.key, command)
-            })
+    match self.panes_enabled and self.context.is_some() {
+      false => Maybe::new<fn() Void!Str>(),
+      true => {
+        match self.props.panes {
+          rex => {
+            match self.props.options.views {
+              views => {
+                match self.attached.lifetime {
+                  lifetime => {
+                    let session = self.attached.info.or(protocol::SessionInfo{}).ID
+                    mut view = launch::whole_session()
+                    view.kind = launch::view_task_log
+                    view.task = task.id
+                    let command = views(session, view)
+                    Maybe::new(fn() Void!Str {
+                      rex.open_task_log(
+                        lifetime.context,
+                        task.id,
+                        task.key,
+                        not task.running(),
+                        command,
+                      )
+                    })
+                  },
+                  _ => Maybe::new<fn() Void!Str>(),
+                }
+              },
+              _ => Maybe::new<fn() Void!Str>(),
+            }
           },
           _ => Maybe::new<fn() Void!Str>(),
         }
       },
-      _ => Maybe::new<fn() Void!Str>(),
     }
   }
 
@@ -5003,4 +5062,66 @@ test fn the_image_viewer_takes_over_the_screen_until_escape() Void!Str {
   terminal.flush()
   terminal.flush()
   testing::assert(subject.modal_closed(), "Escape returns to the transcript")
+}
+
+private fn sample_rex_task() tasks::Task {
+  tasks::Task{
+    id: "task_1",
+    key: "lint-demo",
+    command: "lint .",
+    status: tasks::running_status,
+    exit_code: 0,
+    has_exit_code: false,
+    signal: "",
+    cancelled_by: "",
+    started_at: "",
+    completed_at: "",
+    log_path: "/task.log",
+  }
+}
+
+test fn task_chip_uses_the_builtin_tab_when_rex_refuses() Void!Str {
+  let terminal = headless::new(70, 24)
+  defer terminal.destroy()
+  let subject = ready_shell()
+  subject.attached.lifetime = Maybe::new(cancellation::with_cancel(context::Background()))
+  subject.props.options.views = Maybe::new(fn(session: Str, view: launch::View) [Str] {
+    ["/kit", session, view.task]
+  })
+  subject.props.panes = Maybe::new(
+    rex_panes::new("session:s", "block:kit", fn(ctx: context::Context, args: [Str]) Str!Str {
+      Result::err("Rex unavailable")
+    }),
+  )
+  let renderer = mount_ready(terminal, subject)
+  defer renderer.destroy()
+  let task = sample_rex_task()
+  renderer.update(fn() {
+    subject.attached.note_task(task, false)
+    subject.task_changed(task, true)
+    mut settled = task
+    settled.status = "completed"
+    subject.attached.note_task(settled, false)
+  })
+  mut attempt = 0
+  let tab = workspace::task_tab_id(task.key)
+  while not subject.workspace.has(tab) and attempt < 200 {
+    terminal.flush()
+    time::Sleep(5 * time::Millisecond)
+    attempt =+ 1
+  }
+  try testing::assert(subject.shows_task(tab, task.id), "a fast task still gets a fallback tab")
+  try testing::assert(subject.workspace.selected != tab, "automatic fallback keeps focus")
+  renderer.update(fn() {
+    subject.open_task(task.id)
+  })
+  attempt = 0
+  while subject.workspace.selected != tab and attempt < 200 {
+    terminal.flush()
+    time::Sleep(5 * time::Millisecond)
+    attempt =+ 1
+  }
+  terminal.flush()
+  try testing::assert(subject.workspace.selected == tab, "failed Rex placement selects the in-app viewer")
+  testing::assert(terminal.frame().text().contains("lint-demo"), terminal.frame().text())
 }

@@ -43,7 +43,6 @@ struct Props {
   // Asks the server to stop the task; stopping is true until it settles.
   stop: fn(),
   stopping: Bool,
-  open_rex: (fn() Void!Str)?,
 }
 
 struct Pane {
@@ -63,8 +62,6 @@ struct Pane {
   // Whether the log has been read to its end after the task settled.
   complete: Bool,
   failure: Str,
-  opening_rex: Bool,
-  rex_failure: Str,
   reading: cancellation::Cancellation?,
   // Advances when reading stops or the task changes, so reads begun
   // before then are dropped.
@@ -89,8 +86,6 @@ private fn new(props: &mut Props) &mut Pane {
     skip_line: false,
     complete: false,
     failure: "",
-    opening_rex: false,
-    rex_failure: "",
     reading: Maybe::new<cancellation::Cancellation>(),
     epoch: 0,
     viewport: 0,
@@ -125,8 +120,6 @@ impl Pane {
         self.skip_line = false
         self.complete = false
         self.failure = ""
-        self.rex_failure = ""
-        self.opening_rex = false
       }
       if not self.props.shown {
         self.failure = ""
@@ -308,33 +301,6 @@ fn printable(line: Str) Str {
 }
 
 impl Pane {
-  private fn mut open_rex(open: fn() Void!Str) Bool {
-    match self.context {
-      context => {
-        if not self.opening_rex {
-          let id = self.task_id
-          let dispatch = context.dispatch
-          self.opening_rex = true
-          self.rex_failure = ""
-          async::start(fn() {
-            let result = open()
-            let _ = dispatch(fn() {
-              if self.task_id == id {
-                self.opening_rex = false
-                self.rex_failure = match result {
-                  ok(_) => "",
-                  err(error) => error,
-                }
-              }
-            })
-          })
-        }
-        true
-      },
-      _ => false,
-    }
-  }
-
   private fn mut header() cui::View {
     let colors = self.props.themes.current()
     let task = self.props.task
@@ -396,25 +362,6 @@ impl Pane {
           ),
         )
       },
-    }
-    match self.props.open_rex {
-      open => {
-        children.push(
-          controls::button(
-            self.props.themes,
-            match self.opening_rex {
-              true => "Opening…",
-              false => "Open in Rex",
-            },
-            keymap::simple_command("task.open-rex", "Open in Rex", fn() Bool {
-              self.open_rex(open)
-            }),
-            variant: controls::ButtonVariant::ghost,
-            compact: true,
-          ),
-        )
-      },
-      _ => (),
     }
     cui::box(
       children.*,
@@ -542,22 +489,10 @@ impl cui::Component for Pane {
   fn mut render() cui::View {
     self.sync()
     let colors = self.props.themes.current()
-    let rex_notice = match self.rex_failure == "" {
-      true => cui::box([]),
-      false => {
-        cui::text(
-          " Couldn't open in Rex: {self.rex_failure}",
-          styles: ui::style(flex_shrink: 0.0),
-          text_style: ui::text_style(foreground: colors.warning_text),
-          overflow: ui::TextOverflow::ellipsis,
-        )
-      },
-    }
     cui::box(
       [
         self.header(),
         layout::divider(colors.border),
-        rex_notice,
         cui::box(
           [self.log_view()],
           styles: ui::style(
