@@ -983,7 +983,7 @@ func (d *Droid) Inform(ctx context.Context, message BoundaryMessage) error {
 // receipts, its acceptance time, and its place among pending boundaries; its
 // kind and source must not change. It reports false, changing nothing, when
 // no boundary with that ID is pending, because a turn has consumed it or it
-// was never informed.
+// was never accepted. A pending FIFO item can also be revised in place.
 func (d *Droid) ReviseBoundary(ctx context.Context, message BoundaryMessage) (bool, error) {
 	if d == nil || d.sdk == nil {
 		return false, fmt.Errorf("droids: ReviseBoundary requires a droid opened with droids.Spawn")
@@ -1015,7 +1015,7 @@ func (d *Droid) ReviseBoundary(ctx context.Context, message BoundaryMessage) (bo
 		}
 	}
 	if index < 0 {
-		return false, nil
+		return rt.reviseQueuedBoundaryLocked(ctx, wire)
 	}
 	current := rt.state.PendingBoundaries[index].Message
 	if current.Kind != wire.Kind || current.Source != wire.Source {
@@ -1077,6 +1077,14 @@ func (d *Droid) BoundaryStatus(ctx context.Context, id string) (BoundaryStatus, 
 		}
 		if status.Pending {
 			break
+		}
+	}
+	if !status.Pending {
+		for _, queueID := range d.sdk.state.Queue {
+			if b := d.sdk.queued[queueID].Boundary; b != nil && slices.Contains(boundaryReceiptIDs(*b), id) {
+				status.Pending = true
+				break
+			}
 		}
 	}
 	return status, nil

@@ -134,9 +134,9 @@ func (m *Manager) busy(ctx context.Context) (ActivityCount, error) {
 		// A queue whose first prompt couldn't start waits on its user to
 		// restore it, and it is kept across a restart.
 		// Unread reactions behind such a queue wait with it.
-		queueBlocked := candidate.followUps.Count > 0 && candidate.followUps.AdmissionFailure != ""
+		queueBlocked := candidate.queueBlocked
 		active := candidate.activeRun != "" ||
-			candidate.followUps.Count > 0 && !queueBlocked ||
+			len(candidate.queuedFollowUps) > 0 && !queueBlocked ||
 			(candidate.reactionsPending.Load() || candidate.taskOutcomesPending.Load()) && !queueBlocked
 		candidate.mu.Unlock()
 		if active {

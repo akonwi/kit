@@ -54,7 +54,7 @@ func (m *Manager) admitNewReactionLocked(ctx context.Context, loaded *runtime, s
 	if m.sessionDeleting(sessionID) {
 		return nil, nil, false, peer.ErrDeleting
 	}
-	if loaded.activeRun != "" || loaded.followUps.Count > 0 || admit != nil && !admit() {
+	if loaded.activeRun != "" || len(loaded.queuedFollowUps) > 0 || admit != nil && !admit() {
 		return nil, nil, false, nil
 	}
 	snapshot, err := loaded.droid.Snapshot(ctx, droids.SnapshotOptions{RecentMessageLimit: 1})
@@ -200,7 +200,7 @@ func (m *Manager) reactToPending(ctx context.Context, sessionID string) bool {
 		return false
 	}
 	loaded.mu.Lock()
-	busy := loaded.activeRun != "" || loaded.followUps.Count > 0
+	busy := loaded.activeRun != "" || len(loaded.queuedFollowUps) > 0
 	loaded.mu.Unlock()
 	if busy || !loaded.reactionsPending.Load() {
 		return false
@@ -221,7 +221,7 @@ func (m *Manager) reactToPending(ctx context.Context, sessionID string) bool {
 		release()
 		return false
 	}
-	if loaded.activeRun != "" || loaded.followUps.Count > 0 {
+	if loaded.activeRun != "" || len(loaded.queuedFollowUps) > 0 {
 		release()
 		return false
 	}

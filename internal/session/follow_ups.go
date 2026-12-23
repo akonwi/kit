@@ -27,6 +27,8 @@ type queuedFollowUp struct {
 	input PromptInput
 	// annotationSubmission identifies the annotations the prompt submits.
 	annotationSubmission string
+	boundary             *droids.BoundaryMessage
+	queuedAt             time.Time
 }
 
 // followUpFromContent reconstructs a queued prompt's composer form from its
@@ -58,6 +60,13 @@ func followUpFromContent(content []droids.InputContent) queuedFollowUp {
 		}
 	}
 	return followUp
+}
+
+func followUpFromQueued(prompt droids.QueuedPrompt) queuedFollowUp {
+	if prompt.Boundary != nil {
+		return queuedFollowUp{boundary: prompt.Boundary, queuedAt: prompt.QueuedAt}
+	}
+	return followUpFromContent(prompt.Input.Content)
 }
 
 // restoredPrompt is the prompt a client puts back in its composer. A prompt
@@ -111,7 +120,7 @@ func livePromptText(input PromptInput) string {
 //
 // A prompt whose turn the droid started stays first in the projection until
 // Kit follows that turn, so no snapshot shows the session idle in between.
-func (loaded *runtime) refreshFollowUpsLocked(ctx context.Context, sessionID string, announce bool) FollowUpQueue {
+func (loaded *runtime) refreshFollowUpsLocked(ctx context.Context, sessionID string, announce bool, following ...droids.TurnID) FollowUpQueue {
 	queue, err := loaded.droid.Queue(ctx)
 	if err != nil {
 		return loaded.followUps
@@ -131,14 +140,31 @@ func (loaded *runtime) refreshFollowUpsLocked(ctx context.Context, sessionID str
 	for _, prompt := range queue.Prompts {
 		followUp, ok := known[prompt.ID]
 		if !ok {
-			followUp = followUpFromContent(prompt.Input.Content)
+			followUp = followUpFromQueued(prompt)
 		}
 		entries = append(entries, queuedFollowUpEntry{id: prompt.ID, followUp: followUp})
 	}
+	// A context-only item started at once may not have appeared in Queue.
+	// Retain it until the queue follower announces its turn.
+	if started, err := loaded.droid.StartedPrompts(ctx); err == nil {
+		for _, entry := range started {
+			id := entry.Prompt.ID
+			if entry.Prompt.Boundary != nil && !slices.Contains(following, entry.TurnID) && loaded.runs[string(entry.TurnID)] == nil && !slices.ContainsFunc(entries, func(existing queuedFollowUpEntry) bool { return existing.id == id }) {
+				entries = append(entries, queuedFollowUpEntry{id: id, followUp: followUpFromQueued(entry.Prompt)})
+			}
+		}
+	}
+	loaded.queueBlocked = queue.Blocked != ""
 	loaded.queuedFollowUps = entries
 	inputs := make([]PromptInput, 0, len(entries))
 	for _, entry := range entries {
-		inputs = append(inputs, entry.followUp.input)
+		if entry.followUp.boundary == nil {
+			inputs = append(inputs, entry.followUp.input)
+		} else if queue.Blocked != "" && len(queue.Prompts) > 0 && queue.Prompts[0].ID == entry.id {
+			// Make the existing queue recovery action available, without exposing
+			// alarm context as editable composer content.
+			inputs = append(inputs, PromptInput{Text: "Alarm"})
+		}
 	}
 	projection := projectFollowUpQueue(inputs)
 	if projection.Count > 0 && queue.Blocked != "" {
@@ -336,7 +362,8 @@ func (m *Manager) queueFollowUp(ctx context.Context, loaded *runtime, sessionID 
 }
 
 // RestoreFollowUps atomically withdraws every queued prompt, in queue order,
-// and returns each to its composer form.
+// and returns each to its composer form. If an external boundary blocked
+// the queue, it is dismissed rather than returned as user input.
 func (m *Manager) RestoreFollowUps(ctx context.Context, sessionID string) (FollowUpRestore, error) {
 	if err := m.beginOperation(); err != nil {
 		return FollowUpRestore{}, err
@@ -351,7 +378,20 @@ func (m *Manager) RestoreFollowUps(ctx context.Context, sessionID string) (Follo
 	if err := m.validateQueueRuntime(sessionID, loaded); err != nil {
 		return FollowUpRestore{}, err
 	}
-	withdrawn, err := loaded.droid.Withdraw(ctx)
+	sdkQueue, err := loaded.droid.Queue(ctx)
+	if err != nil {
+		return FollowUpRestore{}, err
+	}
+	var restoreIDs []droids.QueuedPromptID
+	for _, prompt := range sdkQueue.Prompts {
+		if prompt.Boundary == nil || sdkQueue.Blocked != "" && prompt.ID == sdkQueue.Prompts[0].ID {
+			restoreIDs = append(restoreIDs, prompt.ID)
+		}
+	}
+	var withdrawn []droids.QueuedPrompt
+	if len(restoreIDs) > 0 {
+		withdrawn, err = loaded.droid.Withdraw(ctx, restoreIDs...)
+	}
 	if err != nil {
 		return FollowUpRestore{}, err
 	}
@@ -360,8 +400,11 @@ func (m *Manager) RestoreFollowUps(ctx context.Context, sessionID string) (Follo
 	messages := make([]PromptInput, 0, len(withdrawn))
 	for _, prompt := range withdrawn {
 		followUp, known := loaded.takeQueuedFollowUpLocked(prompt.ID)
+		if prompt.Boundary != nil {
+			continue
+		}
 		if !known {
-			followUp = followUpFromContent(prompt.Input.Content)
+			followUp = followUpFromQueued(prompt)
 		}
 		if m.annotations != nil && len(followUp.input.AnnotationIDs) > 0 {
 			m.annotations.UnpinQueued(sessionID, followUp.input.AnnotationIDs)
@@ -410,7 +453,7 @@ func (m *Manager) PromoteFollowUps(ctx context.Context, sessionID string) (Follo
 	for _, prompt := range promoted {
 		followUp, known := loaded.takeQueuedFollowUpLocked(prompt.ID)
 		if !known {
-			followUp = followUpFromContent(prompt.Input.Content)
+			followUp = followUpFromQueued(prompt)
 		}
 		followUps = append(followUps, followUp)
 	}
@@ -521,7 +564,7 @@ func (m *Manager) restoreFollowUpsLocked(ctx context.Context, loaded *runtime, s
 // Kit resumes an interrupted turn when the session loads.
 func (m *Manager) startRestoredQueue(loaded *runtime, sessionID string) {
 	loaded.mu.Lock()
-	queued := loaded.followUps.Count > 0
+	queued := len(loaded.queuedFollowUps) > 0
 	loaded.mu.Unlock()
 	if !queued {
 		return
@@ -684,7 +727,7 @@ func (m *Manager) followQueueTurn(loaded *runtime, sessionID string, turnID droi
 		if started, err := loaded.droid.StartedPrompts(ctx); err == nil {
 			for _, prompt := range started {
 				if prompt.TurnID == turnID {
-					followUp = followUpFromContent(prompt.Prompt.Input.Content)
+					followUp = followUpFromQueued(prompt.Prompt)
 				}
 			}
 		}
@@ -698,9 +741,13 @@ func (m *Manager) followQueueTurn(loaded *runtime, sessionID string, turnID droi
 		return
 	}
 	_ = m.touchSessionActivity(ctx, sessionID, time.Now().UTC())
-	initialEvents := []NewEvent{
-		{SessionID: sessionID, TurnID: string(turnID), RunID: string(turnID), Kind: EventRunStarted, Status: RunStatusRunning},
-		{SessionID: sessionID, TurnID: string(turnID), RunID: string(turnID), Kind: EventUserMessage, Text: boundedLiveText(livePromptText(followUp.input))},
+	initialEvents := []NewEvent{{SessionID: sessionID, TurnID: string(turnID), RunID: string(turnID), Kind: EventRunStarted, Status: RunStatusRunning}}
+	if followUp.boundary != nil {
+		if event, err := boundaryCreatedEvent(sessionID, *followUp.boundary, followUp.queuedAt); err == nil {
+			initialEvents = append(initialEvents, event)
+		}
+	} else {
+		initialEvents = append(initialEvents, NewEvent{SessionID: sessionID, TurnID: string(turnID), RunID: string(turnID), Kind: EventUserMessage, Text: boundedLiveText(livePromptText(followUp.input))})
 	}
 	acceptedMessageID, consumeErr := m.consumeQueuedAnnotations(ctx, loaded, sessionID, followUp)
 	if acceptedMessageID != "" {
@@ -711,10 +758,10 @@ func (m *Manager) followQueueTurn(loaded *runtime, sessionID string, turnID droi
 	}
 	// The queue leaves the prompt in the same step that announces its turn,
 	// so no snapshot shows it both queued and running.
-	queue := loaded.refreshFollowUpsLocked(ctx, sessionID, false)
+	queue := loaded.refreshFollowUpsLocked(ctx, sessionID, false, turnID)
 	initialEvents = append(initialEvents, NewEvent{SessionID: sessionID, Kind: EventFollowUpsChanged, FollowUps: &queue})
 	// launchAdmittedRunLocked releases loaded.mu, and admission on failure.
-	if _, err := m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, false, initialEvents); err == nil && consumeErr == nil {
+	if _, err := m.launchAdmittedRunLocked(loaded, sessionID, handle, subscription, followUp.boundary != nil, initialEvents); err == nil && consumeErr == nil {
 		// The prompt is followed and its drafts are consumed. Until this, a
 		// session that reloads settles them again.
 		_ = loaded.droid.AcknowledgeStarted(ctx, execution.QueuedPromptID)

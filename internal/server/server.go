@@ -22,6 +22,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/akonwi/kit/droids"
+	"github.com/akonwi/kit/droids/alarm"
 	kitannotation "github.com/akonwi/kit/internal/annotation"
 	"github.com/akonwi/kit/internal/apphome"
 	"github.com/akonwi/kit/internal/attachment"
@@ -135,6 +136,7 @@ func Run(ctx context.Context, options RunOptions) error {
 		pullRequests   *githubpr.Cache
 		store          *storage.Store
 		sessionManager *kitsession.Manager
+		alarms         *alarm.Scheduler
 		subagents      *subagent.Supervisor
 		listener       net.Listener
 		instanceID     string
@@ -143,6 +145,13 @@ func Run(ctx context.Context, options RunOptions) error {
 	defer func() {
 		if listener != nil {
 			_ = listener.Close()
+		}
+		if alarms != nil {
+			shutdownContext, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			if err := alarms.Close(shutdownContext); err != nil {
+				logger.Error("stop alarm scheduler", "error", err)
+			}
+			cancel()
 		}
 		if subagents != nil {
 			shutdownContext, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -349,9 +358,25 @@ func Run(ctx context.Context, options RunOptions) error {
 		return fmt.Errorf("configure annotation service: %w", err)
 	}
 	pullRequests = githubpr.NewCache(ctx)
+	// Publish the manager to the dispatcher only after its startup wiring is ready.
+	alarmsReady := make(chan struct{})
+	alarms, err = alarm.Open(ctx, alarm.Options{Path: filepath.Join(paths.Droids, "alarms.sqlite"), Logger: logger,
+		WithDroid: func(deliveryCtx context.Context, id droids.ConversationID, deliver func(*droids.Droid) error) error {
+			select {
+			case <-deliveryCtx.Done():
+				return deliveryCtx.Err()
+			case <-alarmsReady:
+				return sessionManager.WithAlarmDroid(deliveryCtx, id, deliver)
+			}
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("open alarm scheduler: %w", err)
+	}
 	sessionManager, err = kitsession.NewManager(
 		store, providers, bundleBuilder,
 		kitsession.WithDroidStoreDirectory(paths.Droids),
+		kitsession.WithAlarmTools(alarms.Tools()),
 		kitsession.WithTaskLogDirectory(paths.Tasks),
 		kitsession.WithAttachmentStore(attachmentStore),
 		kitsession.WithVideoStore(videoStore),
@@ -567,6 +592,7 @@ func Run(ctx context.Context, options RunOptions) error {
 		}
 	}
 
+	close(alarmsReady)
 	serveResult := make(chan error, 1)
 	go func() {
 		err := server.Serve(listener)

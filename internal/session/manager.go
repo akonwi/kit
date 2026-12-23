@@ -188,6 +188,7 @@ type Manager struct {
 	cancelPlugins         context.CancelFunc
 	modelContextWindow    func(string) int
 	compactionModel       func() string
+	alarmTools            []droids.AnyTool
 	mcpResourceReactions  func() bool
 	autoName              bool
 	attachments           attachment.Store
@@ -402,7 +403,8 @@ type runtime struct {
 	configurationWarnings []string
 	// followUps projects the droid's queue for clients. It changes, under
 	// mu, whenever Kit changes the queue or follows a turn the queue started.
-	followUps FollowUpQueue
+	followUps    FollowUpQueue
+	queueBlocked bool
 	// queuedFollowUps are the composer forms of the droid's queued prompts, in
 	// order, kept until a prompt is withdrawn, promoted, or its turn is followed.
 	queuedFollowUps []queuedFollowUpEntry
@@ -520,6 +522,7 @@ type managerOptions struct {
 	annotations          *kitannotation.Service
 	modelContextWindow   func(string) int
 	compactionModel      func() string
+	alarmTools           []droids.AnyTool
 	mcpResourceReactions func() bool
 	autoName             bool
 	taskLogDirectory     string
@@ -684,7 +687,7 @@ func NewManager(store Repository, providers droids.Providers, bundleBuilder Runt
 		droidDirectory: options.droidDirectory, temporaryDroids: temporary,
 		pluginFactory: options.pluginFactory, pluginSubagents: options.pluginSubagents, pluginContext: pluginContext, cancelPlugins: cancelPlugins,
 		bashContext: bashContext, cancelBash: cancelBash,
-		mailboxContext: mailboxContext, cancelMailbox: cancelMailbox, mcpResourceReactions: options.mcpResourceReactions,
+		mailboxContext: mailboxContext, cancelMailbox: cancelMailbox, mcpResourceReactions: options.mcpResourceReactions, alarmTools: options.alarmTools,
 		runtimes: make(map[string]*runtime), loading: make(map[string]*runtimeLoad), deleting: make(map[string]bool), creating: make(map[string]*sessionCreation), temporary: make(map[string]SessionRecord), disposals: make(map[string]*temporaryDisposal), disposedTemporary: make(map[string]struct{}),
 		shutdownDone: make(chan struct{}), deletions: newDeletionLog(), mailboxWorkers: make(map[string]*mailboxReactionWorker), mailboxSlots: make(chan struct{}, maxConcurrentReactions),
 		boundaryDeliveries: make(map[string]int), reactionWakers: make(map[string]*mailboxReactionWorker),
@@ -1409,7 +1412,7 @@ func (m *Manager) delete(ctx context.Context, sessionID string, leaf bool, optio
 		defer loaded.mu.Unlock()
 		loaded.workspace.mutationMu.Lock()
 		defer loaded.workspace.mutationMu.Unlock()
-		active := loaded.activeRun != "" || loaded.followUps.Count > 0
+		active := loaded.activeRun != "" || len(loaded.queuedFollowUps) > 0
 		if active {
 			return ErrDeleteBusy
 		}
@@ -2095,7 +2098,7 @@ func (m *Manager) startPrompt(ctx context.Context, sessionID string, input Promp
 		release()
 		return RunReservation{}, ErrDeleteBusy
 	}
-	if loaded.followUps.Count > 0 {
+	if len(loaded.queuedFollowUps) > 0 {
 		failure := loaded.followUps.AdmissionFailure
 		release()
 		if failure != "" {
