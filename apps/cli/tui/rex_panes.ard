@@ -4,6 +4,7 @@ use go:bytes
 use go:context
 use go:encoding/json
 use kit/cancellation
+use go:math
 use go:os
 use go:os/exec
 use go:path/filepath
@@ -74,6 +75,27 @@ private struct ViewBlock {
 
 private struct ViewLayer {
   blocks: [ViewBlock],
+  kind: Str,
+  layout: json::RawMessage,
+}
+
+private struct LayoutNode {
+  block_id: Str,
+  rect: [Float64],
+  split: LayoutSplit,
+}
+
+private struct LayoutSplit {
+  before: json::RawMessage,
+  after: json::RawMessage,
+}
+
+private struct LayoutBlock {
+  id: Str,
+  left: Float64,
+  top: Float64,
+  right: Float64,
+  bottom: Float64,
 }
 
 private struct ViewWindow {
@@ -172,26 +194,31 @@ impl Placer {
     try check_location(output, self.block)
     let target = "{id}:{settled}"
     let kept = &mut Map::new<Str>()
-    if self.task_blocks.size() > 0 {
-      let open = try self.open_blocks(ctx)
-      for identity, block in self.task_blocks {
-        if open.get(block).or(false) {
-          kept.set(identity, block)
-        }
+    let view = try self.session_view(ctx)
+    let open = session_blocks(view)
+    for identity, block in self.task_blocks {
+      if open.get(block).or(false) {
+        kept.set(identity, block)
       }
     }
     self.task_blocks = kept.*
     match kept.has(target) {
       true => Result::ok(()),
       false => {
+        let neighbor = right_neighbor(view, self.block)
+        let anchor = neighbor.or(self.block)
+        let direction = match neighbor.is_some() {
+          true => "below",
+          false => "right",
+        }
         let args = &mut [
           "split",
           "-s",
           self.session,
           "-b",
-          self.block,
+          anchor,
           "--split",
-          "right",
+          direction,
           "--shell",
           "none",
           "--focus=false",
@@ -357,22 +384,13 @@ impl Placer {
 
   // Lists the blocks placed in the session's windows.
   private fn open_blocks(ctx: context::Context) [Str: Bool]!Str {
+    let view = try self.session_view(ctx)
+    Result::ok(session_blocks(view))
+  }
+
+  private fn session_view(ctx: context::Context) SessionView!Str {
     let output = try (self.run)(ctx, ["api", "call", "-s", self.session, "session.view"])
-    let view = &mut SessionView{windows: []}
-    match json::Unmarshal(output.bytes(), view) {
-      err(_) => Result::err("rex session.view: unreadable reply"),
-      ok(_) => {
-        let open = &mut Map::new<Bool>()
-        for window in view.windows {
-          for layer in window.layers {
-            for block in layer.blocks {
-              open.set(block.block_id, true)
-            }
-          }
-        }
-        Result::ok(open.*)
-      },
-    }
+    decode_session_view(output)
   }
 
   // Opens `view` in a new pane on the `direction` side of `anchor`; Rex
@@ -431,6 +449,88 @@ impl Placer {
   }
 }
 
+private fn decode_session_view(output: Str) SessionView!Str {
+  let view = &mut SessionView{windows: []}
+  match json::Unmarshal(output.bytes(), view) {
+    err(_) => Result::err("rex session.view: unreadable reply"),
+    ok(_) => Result::ok(view.*),
+  }
+}
+
+private fn session_blocks(view: SessionView) [Str: Bool] {
+  let open = &mut Map::new<Bool>()
+  for window in view.windows {
+    for layer in window.layers {
+      for block in layer.blocks {
+        open.set(block.block_id, true)
+      }
+    }
+  }
+  open.*
+}
+
+// Rex reports each node's rectangle in fractions of the window. Only leaf
+// blocks with a usable rectangle can be split beside or below.
+private fn collect_blocks(raw: json::RawMessage, blocks: &mut [LayoutBlock]) {
+  if raw.size() > 0 {
+    let node = &mut LayoutNode{
+      block_id: "",
+      rect: [],
+      split: LayoutSplit{before: "".bytes(), after: "".bytes()},
+    }
+    if json::Unmarshal(raw, node).is_ok() {
+      if node.block_id == "" {
+        collect_blocks(node.split.before, blocks)
+        collect_blocks(node.split.after, blocks)
+      } else if node.rect.size() == 4 {
+        let x = node.rect.at(0).or(0.0)
+        let y = node.rect.at(1).or(0.0)
+        let w = node.rect.at(2).or(0.0)
+        let h = node.rect.at(3).or(0.0)
+        if w > 0.0 and h > 0.0 {
+          blocks.push(
+            LayoutBlock{
+              id: node.block_id,
+              left: x,
+              top: y,
+              right: x + w,
+              bottom: y + h,
+            },
+          )
+        }
+      }
+    }
+  }
+}
+
+// Use only the Kit block's tiled layer. If several blocks touch its right
+// edge, use the lowest one to append to the existing stack.
+private fn right_neighbor(view: SessionView, anchor: Str) Str? {
+  let epsilon = 0.000001
+  mut found = Maybe::new<Str>()
+  mut bottom = -1.0
+  for window in view.windows {
+    for layer in window.layers {
+      if layer.kind == "tiled" {
+        let blocks = &mut List::new<LayoutBlock>()
+        collect_blocks(layer.layout, blocks)
+        for kit in blocks.* {
+          if kit.id == anchor {
+            for candidate in blocks.* {
+              let overlap = math::Min(kit.bottom, candidate.bottom) - math::Max(kit.top, candidate.top)
+              if candidate.id != anchor and math::Abs(candidate.left - kit.right) <= epsilon and overlap > epsilon and candidate.bottom > bottom {
+                bottom = candidate.bottom
+                found = Maybe::new(candidate.id)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  found
+}
+
 private fn split_block(output: Str) Str!Str {
   let created = &mut Created{block_ids: []}
   let block = match json::Unmarshal(output.bytes(), created) {
@@ -480,6 +580,7 @@ private struct FakeRex {
   calls: [[Str]],
   whoami: Str,
   open: [Str],
+  layout_reply: Str,
   next: Int,
   // Fails invocations by subcommand with a message.
   failures: [Str: Str],
@@ -492,6 +593,7 @@ private fn fake_rex() &mut FakeRex {
     calls: [],
     whoami: `{{"block_id":"block:agent","session_id":"session:s","api_revision":12}}`,
     open: ["block:agent"],
+    layout_reply: "",
     next: 0,
     failures: Map::new<Str>(),
     cancel_after_split: Maybe::new<fn()>(),
@@ -518,6 +620,7 @@ impl FakeRex {
       _ => {
         match {
           name == "whoami" => Result::ok(self.whoami),
+          name == "api" and self.layout_reply != "" => Result::ok(self.layout_reply),
           name == "api" => {
             let blocks = &mut List::new<Str>()
             for block in self.open {
@@ -923,5 +1026,30 @@ test fn a_live_task_reuses_its_block_and_a_settled_replay_is_retained() Void!Str
       "split -s session:s -b block:agent --split right --shell none --focus=false --json --label Task: lint -- /kit",
       "split -s session:s -b block:agent --split right --shell none --focus=false --json --label Task: lint --keep-open -- /kit",
     ],
+  )
+}
+
+test fn a_task_splits_below_the_lowest_block_touching_kits_right_edge() Void!Str {
+  let fake = fake_rex()
+  // The right column was opened by the user. Ignore floating layers and
+  // blocks in other windows, even when their rectangles would also fit.
+  fake.layout_reply = `{{"windows":[{{"layers":[{{"kind":"tiled","layout":{{"rect":[0,0,1,1],"split":{{"before":{{"block_id":"block:agent","rect":[0,0,0.6,0.9]}},"after":{{"rect":[0.6,0,0.4,1],"split":{{"before":{{"block_id":"block:editor","rect":[0.6,0,0.4,0.55]}},"after":{{"block_id":"block:terminal","rect":[0.6,0.55,0.4,0.4]}}}}}}}}}}}},{{"kind":"floating","layout":{{"block_id":"block:floating","rect":[0.6,0,0.4,1]}}}}]}},{{"layers":[{{"kind":"tiled","layout":{{"block_id":"block:other-window","rect":[0.6,0,0.4,1]}}}}]}}]}}`
+  let placer = new("session:s", "block:agent", fake.runner())
+  try placer.open_task_log(context::Background(), "task_1", "lint", false, ["/kit"])
+  assert_commands(
+    fake,
+    [
+      "split -s session:s -b block:terminal --split below --shell none --focus=false --json --label Task: lint -- /kit",
+    ],
+  )
+}
+
+test fn a_block_touching_only_the_corner_is_not_a_right_neighbor() Void!Str {
+  let view = try decode_session_view(
+    `{{"windows":[{{"layers":[{{"kind":"tiled","layout":{{"split":{{"before":{{"block_id":"block:agent","rect":[0,0,0.5,0.5]}},"after":{{"block_id":"block:diagonal","rect":[0.5,0.5,0.5,0.5]}}}}}}}}]}}]}}`,
+  )
+  testing::assert(
+    right_neighbor(view, "block:agent").is_none(),
+    "the panes have no vertical overlap",
   )
 }

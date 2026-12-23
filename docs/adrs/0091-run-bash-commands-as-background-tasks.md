@@ -344,7 +344,9 @@ change together, as that document describes.
 ### Rex log viewers
 
 With Rex workspace panes enabled, a newly started task opens a split to the
-right of the terminal client without taking focus. The split closes when its
+right of the terminal client without taking focus. If a tiled block already
+touches the client’s right edge, the split opens below the lowest such
+block in the same window. The split closes when its
 reader reaches the end of the settled log. Clicking a task chip opens the
 exact run in Rex; a replay opened after settlement stays until the user
 closes it. Kit falls back to its built-in log tab when Rex placement is

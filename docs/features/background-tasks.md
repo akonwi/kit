@@ -81,8 +81,9 @@ Clients see tasks through the session API:
 
 ## Watching in Rex
 
-In Rex, when workspace panes are enabled, new tasks open a split to the
-right without taking focus. The split follows the running task and closes
+In Rex, when workspace panes are enabled, new tasks open to the right of
+Kit without taking focus. If a tiled block is already directly to the right,
+the task opens below it instead. The split follows the running task and closes
 when its log is complete. Click a task chip to open its log in Rex. A replay
 of a finished task stays open until you close it.
 
