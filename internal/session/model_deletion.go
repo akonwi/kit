@@ -54,7 +54,7 @@ func (m *Manager) DeletionBlocker(ctx context.Context, sessionID string) error {
 			}
 			return busy("another operation on it is in progress")
 		}
-		running, queued := loaded.activeRun != "", loaded.followUps.Count > 0
+		running, queued := loaded.activeRun != "", len(loaded.queuedFollowUps) > 0
 		loaded.mu.Unlock()
 		if running {
 			return busy("it is running a turn")

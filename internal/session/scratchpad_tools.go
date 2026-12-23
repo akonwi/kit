@@ -43,6 +43,9 @@ func (m *Manager) boundSessionTools(record SessionRecord, scope *workspaceScope)
 	// reload_session reloads only this session's runtime; subagent runtimes
 	// have no reload of their own and never reload their parent.
 	tools := append([]droids.AnyTool{m.changeCWDTool(record.ID, scope), m.reloadSessionTool(record.ID), openurl.New()}, memoryTools()...)
+	if record.Persistent {
+		tools = append(tools, m.alarmTools...)
+	}
 	if record.Persistent && m.scratchpads != nil {
 		tools = append(tools, m.scratchpadTools(record.ID)...)
 	}

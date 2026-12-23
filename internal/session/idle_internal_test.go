@@ -59,7 +59,8 @@ func TestStopIfIdleCountsUnreadPeerMessagesAsWorking(t *testing.T) {
 	if err != nil || count != (ActivityCount{Working: 1}) {
 		t.Fatalf("busy() with unread peer messages = %+v, %v; want 1 working", count, err)
 	}
-	loaded.followUps = FollowUpQueue{Count: 1, AdmissionFailure: "policy stop"}
+	loaded.queuedFollowUps = []queuedFollowUpEntry{{id: "queued_test"}}
+	loaded.queueBlocked = true
 	if count, err = manager.busy(t.Context()); err != nil || !count.Idle() {
 		t.Fatalf("busy() behind a blocked queue = %+v, %v; want idle", count, err)
 	}

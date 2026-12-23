@@ -139,7 +139,9 @@ admission, err := agent.Enqueue(ctx, droids.Input{
 ```
 
 `Queue` lists the waiting prompts with their metadata, `Withdraw` removes
-them, and `Promote` steers them into the running turn. The queue is durable.
+them, and `Promote` steers queued user prompts into the running turn. The queue
+is durable. `EnqueueBoundary` puts external context in the same FIFO without
+treating it as user input or allowing it to be promoted to steering.
 A queue that `Spawn` restores, or that a provider policy stop leaves behind,
 is held until the application calls `StartQueue` or queues another prompt.
 
@@ -160,6 +162,38 @@ deleteTool := droids.MustTool(droids.Tool[DeleteArgs]{
 pending questions and `Respond` answers them. Code that is already running
 asks with `Ask`, and `ConfirmTool`, `InputTool`, `SelectTool`, and `GuidedTool`
 let the model ask.
+
+## Set alarms
+
+Opt in with `droids/alarm` to let a Droid schedule a future turn. Give the
+scheduler its own SQLite file and a host callback that finds or reopens a
+conversation by ID:
+
+```go
+scheduler, err := alarm.Open(ctx, alarm.Options{
+    Path:      "./alarms.sqlite",
+    WithDroid: conversations.WithDroid,
+})
+if err != nil {
+    return err
+}
+config.Tools = append(config.Tools, scheduler.Tools()...)
+```
+
+`WithDroid` calls the provided delivery function on the live Droid and returns
+its result. The host keeps any admitted turn alive after the callback returns.
+Close the scheduler before shutting down the host's Droids.
+
+`set_alarm` takes a delay in seconds and a note, with an optional fixed repeat
+interval. `list_alarms` and `cancel_alarm` only operate on the calling
+conversation's alarms. A firing enters the same durable FIFO as user
+follow-ups, but starts a context-only turn, not a user turn. An idle Droid
+with an empty queue starts the alarm turn immediately. The host manages queue
+recovery with `StartQueue`, as it does for user follow-ups. Reopening the alarm
+database delivers overdue alarms; a recurring alarm fires once for missed
+occurrences and then resumes its original cadence. The host must be running to deliver alarms. Use a durable
+Droid store too if firing retries must not start duplicate turns across process
+restarts.
 
 ## Recall memory
 
@@ -274,6 +308,7 @@ script, not by calls to `Inform`.
 
 ```text
 droids                 runtime, domain types, providers, tools, MemoryStore
+droids/alarm           opt-in durable conversation alarms
 droids/sqlitestore     CGO-free SQLite Store and migrations
 droids/droidstest      scripted SDK fake and Store conformance support
 droids/mcp             MCP namespace tools and transport contracts

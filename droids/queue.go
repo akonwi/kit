@@ -35,10 +35,12 @@ type QueueOptions struct {
 	Metadata json.RawMessage
 }
 
-// QueuedPrompt is one prompt waiting to start a turn.
+// QueuedPrompt is one follow-up waiting to start a turn.
+// It carries either user Input or an external Boundary.
 type QueuedPrompt struct {
 	ID       QueuedPromptID
 	Input    Input
+	Boundary *BoundaryMessage
 	Metadata json.RawMessage
 	QueuedAt time.Time
 }
@@ -65,10 +67,11 @@ type QueueSnapshot struct {
 }
 
 type durableQueuedPrompt struct {
-	ID       QueuedPromptID  `json:"id"`
-	Message  wireMessage     `json:"message"`
-	Metadata json.RawMessage `json:"metadata,omitempty"`
-	QueuedAt time.Time       `json:"queued_at"`
+	ID       QueuedPromptID       `json:"id"`
+	Message  wireMessage          `json:"message"`
+	Boundary *BoundaryMessageWire `json:"boundary,omitempty"`
+	Metadata json.RawMessage      `json:"metadata,omitempty"`
+	QueuedAt time.Time            `json:"queued_at"`
 }
 
 // Enqueue durably admits input to start the droid's next turn. Queued prompts
@@ -90,6 +93,29 @@ func (d *Droid) Enqueue(ctx context.Context, input Input, options QueueOptions) 
 	if err != nil {
 		return QueueAdmission{}, err
 	}
+	return d.enqueueFollowUp(ctx, &message, durableQueuedPrompt{Message: wire}, options)
+}
+
+// EnqueueBoundary admits external context to the same durable FIFO as Enqueue.
+// It starts a context-only turn when its item reaches the head and the droid
+// is idle. It does not steer an active turn. The boundary must have an ID;
+// retries of accepted receipts return ErrDuplicateBoundary (or ErrConflict
+// for partially accepted receipt sets).
+func (d *Droid) EnqueueBoundary(ctx context.Context, message BoundaryMessage) (QueueAdmission, error) {
+	if d == nil || d.sdk == nil {
+		return QueueAdmission{}, fmt.Errorf("droids: EnqueueBoundary requires a droid opened with droids.Spawn")
+	}
+	if message.ID == "" {
+		return QueueAdmission{}, fmt.Errorf("droids: EnqueueBoundary requires a boundary id")
+	}
+	wire, err := boundaryToWire(message)
+	if err != nil {
+		return QueueAdmission{}, err
+	}
+	return d.enqueueFollowUp(ctx, nil, durableQueuedPrompt{Boundary: &wire}, QueueOptions{})
+}
+
+func (d *Droid) enqueueFollowUp(ctx context.Context, message *UserMessage, prompt durableQueuedPrompt, options QueueOptions) (QueueAdmission, error) {
 	if len(options.Metadata) > 0 && !json.Valid(options.Metadata) {
 		return QueueAdmission{}, fmt.Errorf("droids: queued prompt metadata is not valid JSON")
 	}
@@ -102,6 +128,27 @@ func (d *Droid) Enqueue(ctx context.Context, input Input, options QueueOptions) 
 	if rt.closed {
 		return QueueAdmission{}, ErrClosed
 	}
+	var receipts []string
+	if prompt.Boundary != nil {
+		receipts = boundaryReceiptIDs(*prompt.Boundary)
+		seen := make(map[string]struct{}, len(receipts))
+		accepted := 0
+		for _, id := range receipts {
+			if _, ok := seen[id]; ok {
+				return QueueAdmission{}, fmt.Errorf("droids: duplicate boundary receipt id %q", id)
+			}
+			seen[id] = struct{}{}
+			if _, ok := rt.boundaryReceipts[id]; ok {
+				accepted++
+			}
+		}
+		if accepted == len(receipts) {
+			return QueueAdmission{}, ErrDuplicateBoundary
+		}
+		if accepted != 0 {
+			return QueueAdmission{}, ErrConflict
+		}
+	}
 	if len(rt.state.Queue) >= maxQueuedPrompts {
 		return QueueAdmission{}, fmt.Errorf("%w: queue capacity reached", ErrBusy)
 	}
@@ -109,44 +156,64 @@ func (d *Droid) Enqueue(ctx context.Context, input Input, options QueueOptions) 
 	if err != nil {
 		return QueueAdmission{}, err
 	}
-	prompt := durableQueuedPrompt{
-		ID: QueuedPromptID(id), Message: wire,
-		Metadata: append(json.RawMessage(nil), options.Metadata...), QueuedAt: time.Now().UTC(),
+	prompt.ID = QueuedPromptID(id)
+	prompt.Metadata = append(json.RawMessage(nil), options.Metadata...)
+	prompt.QueuedAt = time.Now().UTC()
+	public, err := queuedPromptFromDurable(prompt)
+	if err != nil {
+		return QueueAdmission{}, err
 	}
 	body, err := queuedPromptMutation(prompt)
 	if err != nil {
 		return QueueAdmission{}, err
 	}
 	mutations := []EncodedMutation{body}
-	rt.queueHeld = false
+	accepted, _ := lifecycleEvent("queue.accepted", "", "", map[string]any{"queued_id": prompt.ID})
+	events := []EncodedDurableEvent{accepted}
+	if prompt.Boundary != nil {
+		for _, id := range receipts {
+			payload, err := json.Marshal(map[string]any{"id": id, "accepted_at": prompt.QueuedAt})
+			if err != nil {
+				return QueueAdmission{}, err
+			}
+			mutations = append(mutations, EncodedMutation{Operation: MutationPut, RecordKind: boundaryReceiptKind, RecordID: id, Scope: RecordHistory, Version: recordVersion, Payload: payload})
+		}
+		boundary, _ := lifecycleEvent("boundary.accepted", "", "", map[string]any{"id": prompt.Boundary.ID, "kind": prompt.Boundary.Kind, "source": prompt.Boundary.Source})
+		events = append(events, boundary)
+	}
+	remember := func() {
+		rt.queued[prompt.ID] = prompt
+		for _, id := range receipts {
+			rt.boundaryReceipts[id] = struct{}{}
+		}
+		rt.queueHeld = false
+	}
 	if rt.queueIdleLocked() && len(rt.state.Queue) == 0 {
-		accepted, _ := lifecycleEvent("queue.accepted", "", "", map[string]any{"queued_id": prompt.ID})
-		handle, err := rt.startTurnDecliningLocked(ctx, &message, "", "", mutations, []EncodedDurableEvent{accepted}, prompt.ID, options.DeclineInteraction)
+		handle, err := rt.startQueuedTurnLocked(ctx, prompt, message, mutations, events, options.DeclineInteraction)
 		if err != nil {
 			return QueueAdmission{}, err
 		}
-		rt.queued[prompt.ID] = prompt
-		return QueueAdmission{Prompt: queuedPromptFromDurable(prompt, message), Execution: handle}, nil
+		remember()
+		return QueueAdmission{Prompt: public, Execution: handle}, nil
 	}
 	before, err := cloneDurableRuntime(rt.state)
 	if err != nil {
 		return QueueAdmission{}, err
 	}
 	rt.state.Queue = append(rt.state.Queue, prompt.ID)
-	accepted, _ := lifecycleEvent("queue.accepted", "", "", map[string]any{"queued_id": prompt.ID})
 	settlements := rt.standaloneDeclineLocked(options.DeclineInteraction)
 	var commitErr error
 	if len(settlements) > 0 {
-		commitErr = rt.settleInteractionsLocked(ctx, settlements, mutations, []EncodedDurableEvent{accepted})
+		commitErr = rt.settleInteractionsLocked(ctx, settlements, mutations, events)
 	} else {
-		commitErr = rt.commitLocked(ctx, mutations, []EncodedDurableEvent{accepted})
+		commitErr = rt.commitLocked(ctx, mutations, events)
 	}
 	if commitErr != nil {
 		rt.state = before
 		return QueueAdmission{}, commitErr
 	}
-	rt.queued[prompt.ID] = prompt
-	admission := QueueAdmission{Prompt: queuedPromptFromDurable(prompt, message)}
+	remember()
+	admission := QueueAdmission{Prompt: public}
 	rt.advanceQueueLocked(ctx)
 	if rt.state.QueuedPromptID == prompt.ID && rt.handle != nil && rt.handle.turnID == rt.state.TurnID {
 		admission.Execution = rt.handle
@@ -241,7 +308,8 @@ func (d *Droid) Withdraw(ctx context.Context, ids ...QueuedPromptID) ([]QueuedPr
 
 // Promote moves the identified queued prompts, in queue order, into the
 // running turn as steering. Identifiers that are no longer queued are skipped.
-// With no identifiers it promotes every queued prompt. Like steering, it
+// External boundaries are never promoted. With no identifiers it promotes
+// every queued user prompt. Like steering, it
 // returns ErrConflict when no turn is running and ErrBusy when the turn cannot
 // accept steering or its steering capacity would be exceeded.
 func (d *Droid) Promote(ctx context.Context, ids ...QueuedPromptID) ([]QueuedPrompt, error) {
@@ -263,7 +331,17 @@ func (d *Droid) Promote(ctx context.Context, ids ...QueuedPromptID) ([]QueuedPro
 	if rt.state.Status == ExecutionInterrupted || rt.state.Status == ExecutionAborting {
 		return nil, ErrBusy
 	}
-	removed, kept := partitionQueue(rt.state.Queue, ids)
+	// A boundary must not enter user steering or settle an interaction.
+	eligible := make([]QueuedPromptID, 0, len(rt.state.Queue))
+	for _, id := range rt.state.Queue {
+		if rt.queued[id].Boundary == nil && (len(ids) == 0 || slices.Contains(ids, id)) {
+			eligible = append(eligible, id)
+		}
+	}
+	if len(eligible) == 0 {
+		return nil, nil
+	}
+	removed, kept := partitionQueue(rt.state.Queue, eligible)
 	if len(removed) == 0 {
 		return nil, nil
 	}
@@ -400,18 +478,25 @@ func (rt *sdkRuntime) advanceQueueLocked(ctx context.Context) {
 	}
 	ctx = context.WithoutCancel(ctx)
 	head := rt.queued[rt.state.Queue[0]]
-	decoded, err := messageFromWire(head.Message)
-	message, ok := decoded.(UserMessage)
-	if err == nil && !ok {
-		err = fmt.Errorf("droids: queued prompt %q is not a user message", head.ID)
+	var message *UserMessage
+	var err error
+	if head.Boundary == nil {
+		var decoded Message
+		decoded, err = messageFromWire(head.Message)
+		user, ok := decoded.(UserMessage)
+		if err == nil && !ok {
+			err = fmt.Errorf("droids: queued prompt %q is not a user message", head.ID)
+		}
+		if err == nil {
+			user.Timestamp = time.Now().UnixMilli()
+			message = &user
+		}
 	}
 	if err == nil {
-		message.Timestamp = time.Now().UnixMilli()
 		before := rt.state.Queue
 		rt.state.Queue = slices.Clone(before[1:])
-		// The prompt's body stays until its turn settles, so the application
-		// can still read the prompt that started the turn after a restart.
-		_, err = rt.startTurnLocked(ctx, &message, "", "", nil, nil, head.ID)
+		// The body stays until settlement so applications can follow started turns.
+		_, err = rt.startQueuedTurnLocked(ctx, head, message, nil, nil, "")
 		if err != nil {
 			rt.state.Queue = before
 		}
@@ -425,6 +510,46 @@ func (rt *sdkRuntime) advanceQueueLocked(ctx context.Context) {
 	// The blocked reason stays in memory if it cannot be recorded; the queue
 	// waits either way.
 	_ = rt.commitLocked(ctx, nil, []EncodedDurableEvent{event})
+}
+
+// startQueuedTurnLocked makes a queued boundary visible only to the turn that
+// starts from that queue item, not to unrelated in-flight model steps.
+func (rt *sdkRuntime) startQueuedTurnLocked(ctx context.Context, prompt durableQueuedPrompt, message *UserMessage, mutations []EncodedMutation, events []EncodedDurableEvent, decline InteractionID) (ExecutionHandle, error) {
+	pending := rt.state.PendingBoundaries
+	if prompt.Boundary != nil {
+		rt.state.PendingBoundaries = append(slices.Clone(pending), durableBoundary{Message: *prompt.Boundary, Accepted: prompt.QueuedAt})
+	}
+	handle, err := rt.startTurnDecliningLocked(ctx, message, "", "", mutations, events, prompt.ID, decline)
+	if err != nil {
+		rt.state.PendingBoundaries = pending
+	}
+	return handle, err
+}
+
+func (rt *sdkRuntime) reviseQueuedBoundaryLocked(ctx context.Context, wire BoundaryMessageWire) (bool, error) {
+	for _, id := range rt.state.Queue {
+		prompt := rt.queued[id]
+		if prompt.Boundary == nil || prompt.Boundary.ID != wire.ID {
+			continue
+		}
+		if prompt.Boundary.Kind != wire.Kind || prompt.Boundary.Source != wire.Source {
+			return false, fmt.Errorf("droids: ReviseBoundary cannot change a boundary's kind or source")
+		}
+		wire.ReceiptIDs = slices.Clone(prompt.Boundary.ReceiptIDs)
+		prompt.Boundary = &wire
+		body, err := queuedPromptMutation(prompt)
+		if err != nil {
+			return false, err
+		}
+		body.Operation = MutationPut
+		event, _ := lifecycleEvent("boundary.revised", "", "", map[string]any{"id": wire.ID, "kind": wire.Kind, "source": wire.Source})
+		if err := rt.commitLocked(ctx, []EncodedMutation{body}, []EncodedDurableEvent{event}); err != nil {
+			return false, err
+		}
+		rt.queued[id] = prompt
+		return true, nil
+	}
+	return false, nil
 }
 
 func partitionQueue(queue []QueuedPromptID, ids []QueuedPromptID) (removed, kept []QueuedPromptID) {
@@ -480,25 +605,42 @@ func deleteQueuedPromptMutations(ids []QueuedPromptID) []EncodedMutation {
 	return mutations
 }
 
-func queuedPromptFromDurable(prompt durableQueuedPrompt, message UserMessage) QueuedPrompt {
-	return QueuedPrompt{
-		ID: prompt.ID, Input: Input{Content: slices.Clone(message.Content)},
-		Metadata: append(json.RawMessage(nil), prompt.Metadata...), QueuedAt: prompt.QueuedAt,
+func queuedPromptFromDurable(prompt durableQueuedPrompt) (QueuedPrompt, error) {
+	public := QueuedPrompt{ID: prompt.ID, Metadata: append(json.RawMessage(nil), prompt.Metadata...), QueuedAt: prompt.QueuedAt}
+	if b := prompt.Boundary; b != nil {
+		if prompt.Message.Role != "" || b.ID == "" {
+			return QueuedPrompt{}, fmt.Errorf("droids: invalid queued boundary %q", prompt.ID)
+		}
+		content, err := inputFromWire(b.Content)
+		if err != nil {
+			return QueuedPrompt{}, err
+		}
+		public.Boundary = &BoundaryMessage{ID: b.ID, ReceiptIDs: slices.Clone(b.ReceiptIDs), Kind: b.Kind, Source: b.Source, Content: content, Details: append(json.RawMessage(nil), b.Details...)}
+		if _, err := boundaryToWire(*public.Boundary); err != nil {
+			return QueuedPrompt{}, err
+		}
+		return public, nil
 	}
+	decoded, err := messageFromWire(prompt.Message)
+	if err != nil {
+		return QueuedPrompt{}, fmt.Errorf("droids: decode queued prompt %q: %w", prompt.ID, err)
+	}
+	message, ok := decoded.(UserMessage)
+	if !ok {
+		return QueuedPrompt{}, fmt.Errorf("droids: queued prompt %q is not a user message", prompt.ID)
+	}
+	public.Input = Input{Content: message.Content}
+	return public, nil
 }
 
 func queuedPromptsFromDurable(queue []durableQueuedPrompt) ([]QueuedPrompt, error) {
 	prompts := make([]QueuedPrompt, 0, len(queue))
 	for _, prompt := range queue {
-		decoded, err := messageFromWire(prompt.Message)
+		public, err := queuedPromptFromDurable(prompt)
 		if err != nil {
-			return nil, fmt.Errorf("droids: decode queued prompt %q: %w", prompt.ID, err)
+			return nil, err
 		}
-		message, ok := decoded.(UserMessage)
-		if !ok {
-			return nil, fmt.Errorf("droids: queued prompt %q is not a user message", prompt.ID)
-		}
-		prompts = append(prompts, queuedPromptFromDurable(prompt, message))
+		prompts = append(prompts, public)
 	}
 	return prompts, nil
 }
