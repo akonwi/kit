@@ -1,4 +1,5 @@
 use go:api
+use go:api/contract as protocol
 use go:context
 use go:errors
 use go:github.com/akonwi/kit/internal/apphome
@@ -7,10 +8,12 @@ use go:github.com/akonwi/kit/internal/selfupdate
 use go:github.com/akonwi/kit/internal/settings
 use go:github.com/akonwi/kit/internal/theme as kittheme
 use go:io
+use kit/cancellation
 use kit/command_line/local_kit
 use kit/command_line/pair
 use kit/command_line/saved_servers
 use kit/command_line/servers
+use kit/command_line/task_log
 use kit/command_line/update
 use kit/command_line/workdir
 use kit/tui/kit_update
@@ -133,8 +136,11 @@ private fn refused(stderr: io::Writer, failure: servers::Failure) Invocation {
 // server that can't be resolved, or no saved servers to pick from, is
 // reported to stderr and exits with its code.
 fn attach_server(ctx: context::Context, options: Options, server: Str, stderr: io::Writer) Invocation {
-  match server == "" {
-    true => {
+  match {
+    options.view.kind == launch::view_task_log and (server == "" or servers::is_pairing_link(server)) => {
+      refused(stderr, servers::usage_failure("a task log needs an existing server attachment"))
+    },
+    server == "" => {
       match servers::choices(ctx) {
         err(failure) => refused(stderr, servers::failure("{failure}")),
         ok(choices) => {
@@ -160,7 +166,7 @@ fn attach_server(ctx: context::Context, options: Options, server: Str, stderr: i
         },
       }
     },
-    false => {
+    _ => {
       match servers::resolve(ctx, server, stderr) {
         err(failure) => refused(stderr, failure),
         ok(target) => {
@@ -770,6 +776,60 @@ private fn relaunch(ctx: context::Context, prepared: Prepared, stderr: io::Write
   }
 }
 
+// A log-only command: connect to the existing server, attach by exact ID,
+// and read the log. No TUI session lifecycle, mutations, or settings writes.
+fn follow_task_log(ctx: context::Context, options: Options, stdout: io::Writer, stderr: io::Writer) Int {
+  match task_log_output(ctx, options, stdout) {
+    ok(_) => 0,
+    err(reason) => {
+      if not cancellation::done(ctx) {
+        write(stderr, "kit: couldn't follow task log: {task_log::printable(reason)}\n")
+      }
+      interrupted(ctx, 1)
+    },
+  }
+}
+
+private fn task_log_output(ctx: context::Context, options: Options, stdout: io::Writer) Void!Str {
+  let target = options.server
+  let connect = cancellation::with_timeout(ctx, 10000)
+  let attached = match {
+    servers::is_own(target) => {
+      match servers::connect_own(connect.context) {
+        ok(connection) => {
+          let client, paths = connection
+          Result::ok(client)
+        },
+        err(reason) => Result::err(reason),
+      }
+    },
+    target.ssh != "" => {
+      api::Connect(
+        connect.context,
+        api::SSH(target.ssh).WithSSHExistingServer(),
+      ).map_err(fn(failure: Error) Str {
+        failure.error()
+      })
+    },
+    _ => servers::connect_attached(connect.context, target),
+  }
+  connect.cancel()
+  let client = try attached
+  defer client.Close()
+  let attach = cancellation::with_timeout(ctx, 10000)
+  let attached_session = client.Attach(attach.context, options.session_id)
+  attach.cancel()
+  let session = try attached_session -> failure { Result::err(failure.error()) }
+  let id = options.view.task
+  task_log::follow(
+    ctx,
+    stdout,
+    fn(ctx: context::Context, offset: Int64) protocol::BackgroundTaskLog!Error {
+      session.ReadBackgroundTaskLog(ctx, id, offset, 0)
+    },
+  )
+}
+
 // Starts a view with an explicit Kit home, since Rex starts commands with
 // the login shell's environment rather than the caller's.
 let env_executable = "/usr/bin/env"
@@ -806,6 +866,10 @@ fn view_command(
   if view.conversation != "" {
     command.push("--conversation")
     command.push(view.conversation)
+  }
+  if view.task != "" {
+    command.push("--task")
+    command.push(view.task)
   }
   if view.annotation != Uint64::from(0) {
     command.push("--annotation")

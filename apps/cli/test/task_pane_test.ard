@@ -48,6 +48,14 @@ struct Shown {
 }
 
 fn show(reads: &mut Reads, answer: fn(Int64) protocol::BackgroundTaskLog!Error) Shown {
+  show_with_rex(reads, answer, Maybe::new<fn() Void!Str>())
+}
+
+fn show_with_rex(
+  reads: &mut Reads,
+  answer: fn(Int64) protocol::BackgroundTaskLog!Error,
+  open_rex: (fn() Void!Str)?,
+) Shown {
   let terminal = headless::new(60, 8)
   let renderer = cui::mount(
     cooper::App{context: terminal.context, root: terminal.root},
@@ -62,6 +70,7 @@ fn show(reads: &mut Reads, answer: fn(Int64) protocol::BackgroundTaskLog!Error) 
         },
         stop: fn() {},
         stopping: false,
+        open_rex: open_rex,
       },
     ),
   )
@@ -273,4 +282,27 @@ test fn a_log_scrolled_back_stays_where_it_is_read_as_it_grows() Void!Str {
     attempts =+ 1
   }
   expect_log(shown.terminal, scrolled)
+}
+
+test fn unavailable_rex_leaves_the_existing_log_visible() Void!Str {
+  let shown = show_with_rex(
+    &mut Reads{offsets: []},
+    fn(offset: Int64) protocol::BackgroundTaskLog!Error {
+      Result::ok(chunk("existing output\n", 0, 16, true))
+    },
+    Maybe::new(fn() Void!Str {
+      Result::err("Rex isn't running")
+    }),
+  )
+  defer shown.renderer.destroy()
+  wait_for(shown.terminal, "existing output")
+  let button = strings::Index(rows(shown.terminal).at(0).or(""), "Open in Rex")
+  try testing::assert(button >= 0, "explicit Rex action")
+  shown.terminal.click(button + 2, 0)
+  wait_for(shown.terminal, "Rex isn't running")
+  try testing::assert(
+    shows(shown.terminal, "Couldn't open in Rex: Rex isn't running"),
+    shown.terminal.frame().text(),
+  )
+  testing::assert(shows(shown.terminal, "existing output"), shown.terminal.frame().text())
 }

@@ -114,6 +114,7 @@ fn interactive_fields(options: interactive::Options) [[Str]] {
     text("View.Path", options.view.path),
     number("View.Line", options.view.line),
     text("View.Conversation", options.view.conversation),
+    text("View.Task", options.view.task),
     annotation,
     text("View.ID", options.view.id),
   ]
@@ -472,6 +473,7 @@ test fn kit_and_attach_project_a_view() Void!Str {
       ["--view", "subagent", "--conversation", "conversation_1"],
       "View.Kind=\"subagent\" View.Conversation=\"conversation_1\"",
     ),
+    (["--view", "task-log", "--task", "task_1"], "View.Kind=\"task-log\" View.Task=\"task_1\""),
     (["--view", "scratchpad"], "View.Kind=\"scratchpad\""),
     (["--view", "diff", "--view-id", view_id()], "View.Kind=\"diff\" View.ID=\"{view_id()}\""),
   ]
@@ -507,7 +509,7 @@ test fn kit_and_attach_refuse_invalid_views() Void!Str {
   let refusals: [([Str], Str)] = [
     (
       ["--session", "s", "--view", "transcript"],
-      "--view must be diff, file, host-file, subagent, or scratchpad",
+      "--view must be diff, file, host-file, subagent, scratchpad, or task-log",
     ),
     (["--view", "diff"], "--view requires --session"),
     (["--session", "s", "--path", "x.go"], "--path requires --view"),

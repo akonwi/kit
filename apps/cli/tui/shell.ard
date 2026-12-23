@@ -3049,6 +3049,7 @@ impl Shell {
                       })
                     },
                     stopping: self.attached.stopping_tasks.get(id).or(false),
+                    open_rex: self.task_log_in_rex(task),
                   },
                 ),
               ],
@@ -3069,6 +3070,28 @@ impl Shell {
         }
       },
       _ => cui::box([], key: "workspace:{tab.id}"),
+    }
+  }
+
+  // The separate log viewer receives only routing and the exact task ID.
+  private fn task_log_in_rex(task: tasks::Task) (fn() Void!Str)? {
+    match self.props.panes {
+      rex => {
+        match self.props.options.views {
+          views => {
+            let session = self.attached.info.or(protocol::SessionInfo{}).ID
+            mut view = launch::whole_session()
+            view.kind = launch::view_task_log
+            view.task = task.id
+            let command = views(session, view)
+            Maybe::new(fn() Void!Str {
+              rex.open_task_log(context::Background(), task.key, command)
+            })
+          },
+          _ => Maybe::new<fn() Void!Str>(),
+        }
+      },
+      _ => Maybe::new<fn() Void!Str>(),
     }
   }
 
@@ -3245,6 +3268,7 @@ impl Shell {
       path: tab.path,
       line: tab.line,
       conversation: tab.conversation_id.or(""),
+      task: "",
       annotation: annotation.or(Uint64::from(0)),
       id: view_id,
     }

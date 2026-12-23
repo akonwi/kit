@@ -148,6 +148,42 @@ fn command_runner(path: Str) fn(context::Context, [Str]) Str!Str {
 }
 
 impl Placer {
+  // Explicit task viewers are user-owned. Unlike workspace panes, they
+  // aren't tracked for moves or closure when the launching client exits.
+  fn mut open_task_log(ctx: context::Context, key: Str, command: [Str]) Void!Str {
+    self.lock.Lock()
+    defer self.lock.Unlock()
+    let check = match command.size() == 0 {
+      true => Result::err("Kit executable unavailable"),
+      false => Result::ok(()),
+    }
+    try check
+    // Check independently of workspace placement, including its failure cache.
+    let output = try (self.run)(ctx, ["whoami", "--json"])
+    try check_location(output, self.block)
+    let args = &mut [
+      "split",
+      "-s",
+      self.session,
+      "-b",
+      self.block,
+      "--split",
+      "right",
+      "--shell",
+      "none",
+      "--focus=false",
+      "--keep-open",
+      "--label",
+      "Task: {key}",
+      "--",
+    ]
+    for part in command {
+      args.push(part)
+    }
+    let _ = try (self.run)(ctx, args.*)
+    Result::ok(())
+  }
+
   // Shows `view` in a pane. A pane already showing its ID is focused; when
   // `view.retarget` is set, the view in it is first told to show the new
   // target, and if it can't be, the pane is replaced in place. Otherwise the
@@ -209,18 +245,9 @@ impl Placer {
   private fn mut detect(ctx: context::Context) Void!Str {
     let failure = match (self.run)(ctx, ["whoami", "--json"]) {
       ok(output) => {
-        let location = &mut Location{block_id: "", api_revision: 0}
-        match json::Unmarshal(output.bytes(), location) {
-          err(_) => "rex whoami: unreadable reply",
-          ok(_) => {
-            match {
-              location.block_id != self.block => "the Rex server doesn't know this terminal",
-              location.api_revision < min_api_revision => {
-                "Rex API revision {location.api_revision} is older than {min_api_revision}; update Rex"
-              },
-              _ => "",
-            }
-          },
+        match check_location(output, self.block) {
+          ok(_) => "",
+          err(message) => message,
         }
       },
       err(message) => message,
@@ -370,6 +397,24 @@ impl Placer {
       self.last = block
     }
     self.order = order.*
+  }
+}
+
+private fn check_location(output: Str, block: Str) Void!Str {
+  let location = &mut Location{block_id: "", api_revision: 0}
+  match json::Unmarshal(output.bytes(), location) {
+    err(_) => Result::err("rex whoami: unreadable reply"),
+    ok(_) => {
+      match {
+        location.block_id != block => Result::err("the Rex server doesn't know this terminal"),
+        location.api_revision < min_api_revision => {
+          Result::err(
+            "Rex API revision {location.api_revision} is older than {min_api_revision}; update Rex",
+          )
+        },
+        _ => Result::ok(()),
+      }
+    },
   }
 }
 
@@ -772,4 +817,32 @@ test fn the_command_runner_never_starts_a_server_and_reports_rex_errors() Void!S
     failure == "rex fail: block not found",
     "the failure carries rex's message: {failure}",
   )
+}
+
+test fn explicit_task_log_splits_right_without_focus_and_is_user_owned() Void!Str {
+  let fake = fake_rex()
+  let placer = new("session:s", "block:agent", fake.runner())
+  let ctx = context::Background()
+  try placer.open_task_log(
+    ctx,
+    "lint",
+    ["/kit", "attach", "devbox", "--session", "session_1", "--view", "task-log", "--task", "task_1"],
+  )
+  placer.close(ctx)
+  assert_commands(
+    fake,
+    [
+      "split -s session:s -b block:agent --split right --shell none --focus=false --keep-open --label Task: lint -- /kit attach devbox --session session_1 --view task-log --task task_1",
+    ],
+  )
+}
+
+test fn a_stale_rex_environment_cannot_open_a_task_view() Void!Str {
+  let fake = fake_rex()
+  let placer = new("session:s", "block:missing", fake.runner())
+  try testing::assert(
+    placer.open_task_log(context::Background(), "lint", ["/kit"]).is_err(),
+    "Rex can't find the caller",
+  )
+  assert_commands(fake, [])
 }
