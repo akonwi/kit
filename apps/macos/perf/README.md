@@ -55,6 +55,25 @@ Compare `ARRIVAL` lines across runs on the same toolchain. Keep the same
 fixture code in the baseline and candidate. Use `test-without-building` for
 repeats with the same binary.
 
+## Streaming engine bench (windowless)
+
+`Tests/KitTests/StreamingBench.swift` feeds short, long, table-heavy and huge
+Markdown through `MarkdownStream` in 40-character deliveries and times each
+reveal against reparsing the whole visible prefix, the shape the provisional
+renderer had before. It runs only with `KIT_PERF_STREAM=1`:
+
+```sh
+export TEST_RUNNER_KIT_PERF_STREAM=1
+kit-heavy-slot -- xcodebuild -scheme Kit -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath "$PWD/perf/.out/arrival/xcode" -configuration Release \
+  ENABLE_TESTABILITY=YES -skipPackagePluginValidation -parallel-testing-enabled NO \
+  -only-testing:KitTests/StreamingBench test
+```
+
+Compare `STREAM` lines: `total`, `median`, `p95` and `max` are the reveal
+cost, and `naiveTotal` the same beats reparsing everything. A 120 ms beat
+budget is what matters. It measures no rendering, scrolling or display.
+
 ## Live app (needs the screen; ask before running)
 
 - `perf/seed/main.go`: seeds and serves a session on a protocol-matched

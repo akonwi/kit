@@ -64,20 +64,41 @@ public struct StreamingDocument {
             tail = String(source.prefix(visibleCount))
             settled.removeAll()
         }
-        if !inlineReferences, let separator = tail.range(of: "\n\n", options: .backwards) {
+        if !inlineReferences, !MarkdownContent.endsInsideFence(tail),
+           let separator = tail.range(of: "\n\n", options: .backwards) {
             let prefix = String(tail[..<separator.lowerBound])
             let candidates = MarkdownContent(source: prefix, links: links).blocks
-            if candidates.allSatisfy({ block in
-                switch block {
-                case .paragraph, .heading, .rule: true
-                default: false
-                }
-            }) {
+            if Self.settles(candidates, before: String(tail[separator.upperBound...])) {
                 settled += candidates
                 tail.removeSubrange(..<separator.upperBound)
             }
         }
         blocks = settled + MarkdownContent(source: tail, links: links).blocks
+    }
+
+    /// Whether the next lines clearly start a new block, so parsing them alone
+    /// gives the same document as parsing the whole tail. A paragraph, list,
+    /// quote, table or callout can continue, and an open fence needs its
+    /// context; closed fences, headings and rules settle.
+    static func settles(_ candidates: [MarkdownContent.Block], before rest: String) -> Bool {
+        guard let last = candidates.last else { return true }
+        switch last {
+        case .heading, .code, .mermaid, .figure, .rule: break
+        case .paragraph, .quote, .list, .table, .callout, .properties: return false
+        }
+        guard let next = rest.split(whereSeparator: \.isNewline).first else { return true }
+        let line = next.drop(while: { $0 == " " || $0 == "\t" })
+        guard !line.isEmpty else { return true }
+        if line.hasPrefix(">") || line.hasPrefix("|") { return false }
+        // A setext underline, fence, list marker, definition or indented line
+        // can continue or reinterpret the block above it.
+        if line.allSatisfy({ $0 == "=" || $0 == "-" }) { return false }
+        if line.hasPrefix("```") || line.hasPrefix("~~~") { return false }
+        if line.hasPrefix("- ") || line.hasPrefix("* ") || line.hasPrefix("+ ") { return false }
+        if let first = line.first, first.isNumber, line.contains(". ") || line.contains(") ") { return false }
+        if line.hasPrefix("[") && line.contains("]:") { return false }
+        if line.hasPrefix("\t") || line.hasPrefix("    ") { return false }
+        return true
     }
 
     /// Use the figure kind until the opening line supplies a complete title.
