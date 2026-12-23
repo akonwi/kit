@@ -15,7 +15,7 @@ struct TranscriptRow: View {
     static func draws(_ message: TranscriptMessage) -> Bool {
         message.bash != nil || message.marker != nil || message.inbox != nil || message.peer != nil || message.agentMessage != nil
             || message.task != nil
-            || message.role == "tools"
+            || message.role == "assistant-draft" || message.role == "tools"
             || message.role == "user" || message.plugin != nil
             || !message.text.isEmpty || !(message.attachments ?? []).isEmpty
     }

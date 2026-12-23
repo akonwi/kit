@@ -1,3 +1,4 @@
+import KitPresentation
 /// Presentation state for one ephemeral thought line. A new line supersedes
 /// unfinished text, but the visible line stays put until there is a replacement.
 @MainActor struct ThinkingLinePace {

@@ -4,8 +4,7 @@ import PackageDescription
 let package = Package(
     name: "Kit",
     platforms: [.macOS(.v15)],
-    products: [.library(name: "KitStreamingMarkdown", targets: ["KitStreamingMarkdown"]),
-               .executable(name: "Kit", targets: ["Kit"])],
+    products: [.executable(name: "Kit", targets: ["Kit"])],
     dependencies: [
         .package(path: "../apple/KitShared"),
         .package(path: "Vendor/CodeEditTextView"),
@@ -19,12 +18,8 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.10.1")
     ],
     targets: [
-        .target(name: "KitStreamingMarkdown", dependencies: [
-            .product(name: "KitFigures", package: "KitShared"),
-            .product(name: "KitTranscript", package: "KitShared")
-        ]),
         .executableTarget(name: "Kit", dependencies: [
-            "KitStreamingMarkdown",
+            .product(name: "KitStreamingMarkdown", package: "KitShared"),
             .product(name: "CodeEditTextView", package: "CodeEditTextView"),
             .product(name: "Markdown", package: "swift-markdown"),
             .product(name: "SwiftTreeSitter", package: "SwiftTreeSitter"),
@@ -61,7 +56,7 @@ let package = Package(
         // libghostty, built by script/build_ghosttykit.sh at a pinned commit.
         .binaryTarget(name: "GhosttyKit", path: "Vendor/Ghostty/GhosttyKit.xcframework"),
         .testTarget(name: "KitTests", dependencies: [
-            "Kit", "KitStreamingMarkdown",
+            "Kit", .product(name: "KitStreamingMarkdown", package: "KitShared"),
             .product(name: "KitClient", package: "KitShared"),
             .product(name: "KitMermaid", package: "KitShared"),
             .product(name: "KitMermaidScene", package: "KitShared"),

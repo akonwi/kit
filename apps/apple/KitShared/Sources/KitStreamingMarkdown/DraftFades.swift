@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Only append-only changes to displayed characters can animate. Markdown
 /// reinterpretation settles that block rather than dimming earlier words.
-package struct DraftFades {
-    package init() {}
+@_spi(Testing) public struct DraftFades {
+    public init() {}
     private struct Run {
         let block: Int
         let range: Range<Int>
@@ -13,16 +13,16 @@ package struct DraftFades {
     private var runs: [Run] = []
     private var duration = 0.18
     private var initialOpacity = 0.12
-    package var frames: Int { Int(ceil(duration * 60)) + 1 }
+    public var frames: Int { Int(ceil(duration * 60)) + 1 }
 
-    package mutating func configure(duration: Double, initialOpacity: Double) {
+    public mutating func configure(duration: Double, initialOpacity: Double) {
         self.duration = duration
         self.initialOpacity = initialOpacity
         if duration == 0 || initialOpacity == 1 { runs = [] }
     }
-    package var latest: Date? { runs.last?.start }
+    public var latest: Date? { runs.last?.start }
 
-    package mutating func append(_ block: MarkdownContent.Block, at index: Int,
+    public mutating func append(_ block: MarkdownContent.Block, at index: Int,
                          replacing old: MarkdownContent.Block?, date: Date) {
         guard duration > 0, initialOpacity < 1 else { return }
         runs.removeAll { date.timeIntervalSince($0.start) >= duration }
@@ -44,7 +44,7 @@ package struct DraftFades {
         }
     }
 
-    package func paint(_ blocks: [MarkdownContent.Block], at date: Date, color: Color) -> [MarkdownContent.Block] {
+    public func paint(_ blocks: [MarkdownContent.Block], at date: Date, color: Color) -> [MarkdownContent.Block] {
         var result = blocks
         for run in runs {
             let progress = max(0, date.timeIntervalSince(run.start) / duration)

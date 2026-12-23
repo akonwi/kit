@@ -1,5 +1,6 @@
 import KitClient
 import KitPresentation
+import KitStreamingMarkdown
 import KitTranscript
 import SwiftUI
 
@@ -9,6 +10,25 @@ struct MarkdownBlocks: View {
 
     var body: some View {
         BlockList(blocks: MarkdownContentCache.kit.content(for: source).blocks)
+    }
+}
+
+struct StreamingReply: View {
+    let stream: MarkdownStream
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            StreamingMarkdownView(stream: stream, color: Theme.text) { blocks in
+                BlockList(blocks: blocks)
+            }
+            let pending = stream.document.preview.pending
+            if pending == .diagram || pending == .figure {
+                ProgressView(pending == .diagram ? "Mermaid" : stream.document.figureLabel)
+                    .frame(maxWidth: .infinity, minHeight: 96)
+                    .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

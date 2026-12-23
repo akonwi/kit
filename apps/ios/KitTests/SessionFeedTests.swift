@@ -177,3 +177,22 @@ final class FakeTranscriptClient: TranscriptPagingClient, @unchecked Sendable {
         return page
     }
 }
+
+extension SessionFeedTests {
+    @Test func liveReplyKeepsItsRowThroughCompletion() {
+        let feed = SessionFeed(identity: id, client: FakeTranscriptClient())
+        let start = Self.snapshot(["a"])
+        feed.receiveLive(start, preview: AssistantDraft(id: "m", text: "Hello from the stream"))
+        let rows = TranscriptTail.presenting(start.messages, draft: feed.draft)
+        #expect(rows.filter(TranscriptRow.draws).map(\.id) == ["a", "m"])
+        #expect(feed.session?.messages.map(\.id) == ["a"])
+        #expect(feed.draft.stream.document.visibleCount == 6)
+        var final = start
+        final.messages.append(Self.message("m", "Hello from the stream."))
+        feed.receiveLive(final, preview: nil)
+        #expect(feed.draft.finishing)
+        #expect(TranscriptTail.presenting(final.messages, draft: feed.draft).map(\.role) == ["assistant", "assistant-draft"])
+        feed.draft.skipCompletion()
+        #expect(TranscriptTail.presenting(final.messages, draft: feed.draft) == final.messages)
+    }
+}

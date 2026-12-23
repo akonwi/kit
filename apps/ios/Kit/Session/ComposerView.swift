@@ -13,6 +13,8 @@ struct ComposerBar: View {
     let actions: SessionActions
     let interactions: SessionInteractions
     let feed: SessionFeed
+    var latest: TranscriptJump? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Shows a comment in Changes or its file when its chip is tapped.
     var revealComment: ((FileAnnotation) -> Void)? = nil
     /// Which comments a chip tap can show from here.
@@ -83,7 +85,24 @@ struct ComposerBar: View {
                     AttachmentStrip(composer: composer)
                 }
                 // The list gives way first, so the field stays above the keyboard.
-                capsule
+                HStack(alignment: .bottom, spacing: 8) {
+                    if let latest, latest.visible {
+                        Button { latest.jump() } label: {
+                            Image(systemName: "arrow.down")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(Theme.text)
+                                .frame(width: 48, height: 48)
+                                .contentShape(Circle())
+                        }
+                            .accessibilityLabel("Jump to latest")
+                            .buttonStyle(.plain)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                            .padding(.vertical, 4)
+                            .transition(.opacity)
+                    }
+                    capsule
+                }
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: latest?.visible)
                     .layoutPriority(1)
                     .onAppear {
                         dictations.composerAppeared(feed.identity)

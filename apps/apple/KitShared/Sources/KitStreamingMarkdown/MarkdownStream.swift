@@ -29,7 +29,8 @@ import SwiftUI
     package var onFinish: (() -> Void)?
     public var onParse: ((Duration) -> Void)?
     private let links: MarkdownLinks
-    package private(set) var fades = DraftFades()
+    fileprivate var fades = DraftFades()
+    @_spi(Testing) public var testFades: DraftFades { fades }
     @ObservationIgnored private var clock: Task<Void, Never>?
 
     public init(links: MarkdownLinks = .web, configuration: Configuration = .init()) {
@@ -103,7 +104,9 @@ import SwiftUI
         configureFade()
     }
 
-    package func reveal(step: Bool, date: Date = .now) {
+    package func revealPhrase() { reveal(step: false) }
+
+    @_spi(Testing) public func reveal(step: Bool, date: Date = .now) {
         guard document.hasPending else { return }
         defer { if finished { onFinish?() } }
         let previous = document.preview.blocks

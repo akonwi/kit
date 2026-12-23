@@ -3,6 +3,12 @@ import KitPresentation
 import KitTranscript
 import SwiftUI
 
+@MainActor @Observable final class TranscriptJump {
+    var visible = false
+    private(set) var request = 0
+    func jump() { request += 1 }
+}
+
 /// A transcript that opens at its end and follows new output while the
 /// reader is there: Main's, or a subagent's. A reply too tall to see whole
 /// shows from its top: one that arrives while it follows, as on the Mac, and
@@ -13,6 +19,8 @@ struct TranscriptList<Header: View>: View {
     let active: Bool
     /// Bumped when the reader sends, which shows the end wherever they were.
     var sends = 0
+    var draft: PacedAssistantDraft? = nil
+    var latest: TranscriptJump? = nil
     /// Rows shown above the messages, such as Show earlier messages.
     @ViewBuilder let header: () -> Header
 
@@ -30,6 +38,7 @@ struct TranscriptList<Header: View>: View {
     @State private var opened = false
 
     var body: some View {
+        let messages = TranscriptTail.presenting(messages, draft: draft)
         let live = ToolGroupActivity.liveGroups(in: messages, active: active)
         // A list, which sizes its own rows: under the composer's bar, a lazy
         // stack of rows this uneven can lay itself out without end as the
@@ -38,7 +47,13 @@ struct TranscriptList<Header: View>: View {
             List {
                 header()
                 ForEach(messages.filter(TranscriptRow.draws)) { message in
-                    TranscriptRow(message: message, live: live.contains(message.id))
+                    Group {
+                        if message.role == "assistant-draft", let draft {
+                            StreamingReply(stream: draft.stream)
+                        } else {
+                            TranscriptRow(message: message, live: live.contains(message.id))
+                        }
+                    }
                         .transcriptRow()
                         // So a reply can be shown from its top.
                         .id(message.id)
@@ -46,6 +61,15 @@ struct TranscriptList<Header: View>: View {
                 Color.clear.frame(height: 0).transcriptRow(bottom: 0).id(Self.endRow)
             }
             .listStyle(.plain)
+            .onChange(of: latest?.request) {
+                draft?.skipCompletion()
+                reading = nil
+                following = true
+                scrollToEnd(proxy)
+            }
+            .onChange(of: scrolling ? nil : !atEnd && !following, initial: true) { _, visible in
+                if let visible { latest?.visible = visible }
+            }
             .scrollContentBackground(.hidden)
             .environment(\.defaultMinListRowHeight, 0)
             // A button in a row takes only its own taps.
@@ -53,7 +77,7 @@ struct TranscriptList<Header: View>: View {
             .contentMargins(.top, 8, for: .scrollContent)
             // Open at the end, or at the top of the last reply when idle.
             .onAppear {
-                if !opened, let reply = TranscriptTail.openingReply(TranscriptTail.of(messages, active: active)) {
+                if !opened, let reply = draft?.id ?? TranscriptTail.openingReply(TranscriptTail.of(messages, active: active)) {
                     following = false
                     reading = reply
                 }
@@ -101,13 +125,17 @@ struct TranscriptList<Header: View>: View {
                     // reconnect: follow the end again.
                     reading = nil
                     following = true
+                } else if let reading, reading == new.last, reading == new.reply {
+                    // The run can end while the preview still fits. Keep its
+                    // anchor through catch-up and the swap to final Markdown.
+                    return
                 } else if reading != nil, atEnd {
                     // The held reply fits, so what follows it shows as usual.
                     reading = nil
                     following = true
                 }
                 guard following else { return }
-                if let reply = TranscriptTail.arrivedReply(after: old, in: new) {
+                if let reply = draft?.id ?? TranscriptTail.arrivedReply(after: old, in: new) {
                     // Shown from its top; what comes after it follows on
                     // only if it fits.
                     following = false
@@ -177,6 +205,17 @@ struct TranscriptTail: Equatable {
     var active = false
     var counts: [Int] = []
 
+    /// Keep the same list identity through completion without writing the
+    /// preview into session history or observing each phrase in the List.
+    @MainActor static func presenting(_ messages: [TranscriptMessage], draft: PacedAssistantDraft?) -> [TranscriptMessage] {
+        guard let id = draft?.id else { return messages }
+        var rows = messages
+        let row = TranscriptMessage(id: id, role: "assistant-draft", text: "", tools: [])
+        if let index = rows.lastIndex(where: { $0.id == id }) { rows[index] = row }
+        else { rows.append(row) }
+        return rows
+    }
+
     static func of(_ messages: [TranscriptMessage], active: Bool) -> TranscriptTail {
         guard let last = messages.last else { return TranscriptTail(active: active) }
         return TranscriptTail(last: last.id, reply: messages.last(where: shows)?.id, active: active,
@@ -201,6 +240,6 @@ struct TranscriptTail: Equatable {
     }
 
     private static func shows(_ message: TranscriptMessage) -> Bool {
-        message.role == "assistant" && !message.text.isEmpty
+        message.role == "assistant-draft" || (message.role == "assistant" && !message.text.isEmpty)
     }
 }

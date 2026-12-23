@@ -1,4 +1,5 @@
-import KitStreamingMarkdown
+import KitPresentation
+@_spi(Testing) import KitStreamingMarkdown
 import KitTranscript
 import SwiftUI
 import Testing
@@ -101,7 +102,7 @@ extension PacedAssistantDraftTests {
                 draft.receive(AssistantDraft(id: "a", text: text), generation: "a")
             }
             if i % 3 == 0 { draft.stream.reveal(step: false, date: date) }
-            let painted = draft.stream.fades.paint(draft.stream.document.preview.blocks, at: date, color: theme.text)
+            let painted = draft.stream.testFades.paint(draft.stream.document.preview.blocks, at: date, color: theme.text)
             let view = HStack(alignment: .top, spacing: 24) {
                 ForEach([false, true], id: \.self) { fade in
                     VStack(alignment: .leading, spacing: 18) {
