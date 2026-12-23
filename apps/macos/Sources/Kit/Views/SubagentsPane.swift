@@ -1,4 +1,5 @@
 import KitConversationUI
+import KitPresentation
 import SwiftUI
 
 struct AgentPane: View {
@@ -14,6 +15,7 @@ struct AgentPane: View {
     @State private var resumeRequest = 0
     @State private var reading = TranscriptReadingState()
     @State private var retry = 0
+    @State private var draft = PacedAssistantDraft()
 
     private var agent: SubagentRoster.Item? { state.selected?.subagents?.items.first { $0.name == name } }
     private var conversationID: String? { agent?.conversationID ?? state.subagentSend(name).conversationID }
@@ -63,7 +65,9 @@ struct AgentPane: View {
                     historyLoading: false, historyError: nil, active: conversation.activity != nil, presentation: presentation,
                     workspace: state.ui.workspace, resumeRequest: resumeRequest,
                     latestOutOfView: $latestOutOfView, loadHistory: {}, theme: theme, attachmentClient: state.attachmentClient, attachmentSession: state.selectedID, pane: .agent(name), reading: reading,
-                    fullWidth: fullWidth)
+                    fullWidth: fullWidth, draft: draft, draftID: draft.id)
+                    .onChange(of: conversation.preview, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
+                    .onChange(of: conversation.messages.count, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
                     .overlay(alignment: .bottomTrailing) {
                         if latestOutOfView {
                             Button("Latest", icon: .arrowDown) { resumeRequest += 1 }

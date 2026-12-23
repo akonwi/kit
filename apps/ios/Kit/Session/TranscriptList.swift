@@ -61,6 +61,18 @@ struct TranscriptList<Header: View>: View {
                 Color.clear.frame(height: 0).transcriptRow(bottom: 0).id(Self.endRow)
             }
             .listStyle(.plain)
+            .toolbar {
+                if latest == nil, draft?.finishing == true {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Latest", systemImage: "arrow.down") {
+                            draft?.skipCompletion()
+                            reading = nil
+                            following = true
+                            scrollToEnd(proxy)
+                        }
+                    }
+                }
+            }
             .onChange(of: latest?.request) {
                 draft?.skipCompletion()
                 reading = nil

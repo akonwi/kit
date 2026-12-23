@@ -70,3 +70,19 @@ import Observation
     }
 
 }
+
+public extension PacedAssistantDraft {
+    /// Follow a conversation's provisional reply in a view: pace it while it
+    /// arrives, then let the durable message catch it up.
+    func follow(_ preview: AssistantDraft?, in messages: [TranscriptMessage]) {
+        if let preview {
+            receive(preview, generation: preview.id)
+        } else if id != nil {
+            if messages.last?.role == "assistant" {
+                complete(messages.last, generation: id ?? "")
+            } else if !messages.contains(where: { $0.id == id }) {
+                reset()
+            }
+        }
+    }
+}

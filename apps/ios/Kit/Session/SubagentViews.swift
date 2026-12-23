@@ -1,5 +1,6 @@
 import KitClient
 import KitConversationUI
+import KitPresentation
 import SwiftUI
 
 extension EnvironmentValues {
@@ -178,6 +179,7 @@ struct SubagentTranscript: View {
     let focus: SubagentFocus
     let visible: Bool
     @State private var retry = 0
+    @State private var draft = PacedAssistantDraft()
 
     private struct Request: Equatable {
         let conversation: String?
@@ -189,7 +191,10 @@ struct SubagentTranscript: View {
         Group {
             if conversation.loaded && !conversation.messages.isEmpty {
                 TranscriptList(messages: conversation.messages,
-                               active: agent.status == "running" || conversation.activity != nil) { EmptyView() }
+                               active: agent.status == "running" || conversation.activity != nil,
+                               draft: draft) { EmptyView() }
+                    .onChange(of: conversation.preview, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
+                    .onChange(of: conversation.messages.count, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
                     .environment(\.userMessageCaption, "Task from the main agent")
             } else {
                 placeholder
