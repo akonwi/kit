@@ -25,7 +25,7 @@ func (s *Scheduler) Tools() []droids.AnyTool {
 	return []droids.AnyTool{
 		droids.MustTool(droids.Tool[setArgs]{
 			Name: "set_alarm", Mode: droids.ModeSequential,
-			Description: "Schedule a one-shot or recurring alarm that wakes this conversation for a new turn when it is idle.",
+			Description: "Schedule a one-shot or recurring alarm to get woken up or reminded about something.",
 			Execute: func(ctx context.Context, call droids.ToolContext, args setArgs, _ droids.ToolUpdate) (droids.ToolResult, error) {
 				if maxSeconds := int64(maxInterval / time.Second); args.InSeconds < 1 || args.InSeconds > maxSeconds || args.RepeatSeconds < 0 || args.RepeatSeconds > maxSeconds {
 					return droids.ToolResult{}, errors.New("droids alarm: invalid delay or repeat interval")
@@ -39,7 +39,7 @@ func (s *Scheduler) Tools() []droids.AnyTool {
 		}),
 		droids.MustTool(droids.Tool[struct{}]{
 			Name: "list_alarms", Mode: droids.ModeSequential,
-			Description: "List pending alarms for this conversation, including IDs and next firing times.",
+			Description: "List pending alarms, including IDs and next firing times.",
 			Execute: func(ctx context.Context, call droids.ToolContext, _ struct{}, _ droids.ToolUpdate) (droids.ToolResult, error) {
 				alarms, err := s.List(ctx, call.ConversationID)
 				if err != nil {
@@ -50,7 +50,7 @@ func (s *Scheduler) Tools() []droids.AnyTool {
 		}),
 		droids.MustTool(droids.Tool[cancelArgs]{
 			Name: "cancel_alarm", Mode: droids.ModeSequential,
-			Description: "Cancel a pending alarm for this conversation by ID. It cannot undo a firing already handed to the conversation.",
+			Description: "Cancel a pending alarm by ID. This does not undo a firing that has already been delivered.",
 			Execute: func(ctx context.Context, call droids.ToolContext, args cancelArgs, _ droids.ToolUpdate) (droids.ToolResult, error) {
 				cancelled, err := s.Cancel(ctx, call.ConversationID, args.ID)
 				if err != nil {
