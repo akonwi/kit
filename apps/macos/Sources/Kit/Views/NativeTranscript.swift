@@ -34,6 +34,9 @@ struct NativeTranscript: NSViewRepresentable {
     var fullWidth = TranscriptLayout.fullWidthDefault
     var draft: PacedAssistantDraft? = nil
     var draftID: String? = nil
+    var markdownImages: MarkdownImageResolver? = nil
+    var previewRow: (() -> AnyView)? = nil
+    var measuredRow: ((String, CGFloat, Bool) -> Void)? = nil
     @AppStorage("interfaceFont") private var interfaceFont = ""
     @AppStorage("monoFont") private var monoFont = ""
     @AppStorage("interfaceFontSize") private var interfaceSize = 0.0
@@ -190,6 +193,8 @@ struct NativeTranscript: NSViewRepresentable {
         let content: AnyView
         if message.id == Self.headerID {
             content = AnyView(header)
+        } else if message.role == "assistant-draft", let preview = input.previewRow {
+            content = preview()
         } else if message.role == "assistant-draft", let draft = input.draft {
             content = AnyView(AssistantDraftRow(draft: draft))
         } else {
@@ -213,6 +218,7 @@ struct NativeTranscript: NSViewRepresentable {
         cell.host.rootView = AnyView(content
             .transaction { $0.animation = nil; $0.disablesAnimations = true }
             .id(message.id).environment(\.mica, input.theme)
+            .environment(\.markdownImages, input.markdownImages)
             .environment(\.transcriptAttachments, attachments)
             .environment(\.transcriptImages, images)
             .environment(\.transcriptImageActions, TranscriptImageActions(
@@ -288,6 +294,7 @@ struct NativeTranscript: NSViewRepresentable {
                   value.cell?.configuration == value.configuration,
                   let row = indices[id], abs((heights[id] ?? 90) - value.height) > 0.5 else { continue }
             heights[id] = value.height
+            input.measuredRow?(id, value.height, messages[row].role == "assistant")
             heightOrder.removeAll { $0 == id }
             heightOrder.append(id)
             changed.insert(row)

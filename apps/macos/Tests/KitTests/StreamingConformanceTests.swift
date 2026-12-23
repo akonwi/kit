@@ -58,11 +58,13 @@ struct StreamingConformanceTests {
 
 extension StreamingConformanceTests {
     @MainActor @Test func bundledImageResolvesInGallery() throws {
-        let match = try #require(PlaygroundImage.resolve(StreamingExample.imagesHTML.source))
-        #expect(match.index == 0)
+        let source = StreamingExample.imagesHTML.source
+        let match = try #require(MarkdownImageResolver.references(source, content: MarkdownContent(source: source, links: .kit))[0])
         #expect(match.alt == "Kit app icon")
+        #expect(match.path == "kit-icon.png")
         let icon = try #require(PlaygroundImage.icon)
         #expect(icon.isValid)
-        #expect(PlaygroundImage.resolve("```\n![Kit](kit-icon.png)\n```") == nil)
+        let code = "```\n![Kit](kit-icon.png)\n```"
+        #expect(MarkdownImageResolver.references(code, content: MarkdownContent(source: code, links: .kit)).isEmpty)
     }
 }

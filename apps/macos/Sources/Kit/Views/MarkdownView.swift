@@ -6,6 +6,7 @@ import OSLog
 import SwiftUI
 
 struct MarkdownView: View {
+    @Environment(\.markdownImages) private var resolver
     let source: String
     var onSections: (([TranscriptReadingSection]) -> Void)? = nil
     /// Body text size; the transcript reads at 14 pt, docked details at 12.
@@ -14,7 +15,8 @@ struct MarkdownView: View {
     var compactHeadings = false
 
     var body: some View {
-        MarkdownBlocks(blocks: MarkdownContentCache.kit.content(for: source).blocks, measureSections: onSections != nil,
+        let content = MarkdownContentCache.kit.content(for: source)
+        MarkdownBlocks(blocks: content.blocks, images: resolver == nil ? [:] : MarkdownImageResolver.references(source, content: content), measureSections: onSections != nil,
                        compactHeadings: compactHeadings, size: size)
             .coordinateSpace(name: "markdownSections")
             .onPreferenceChange(MarkdownSectionFrames.self) { frames in
@@ -37,6 +39,8 @@ struct MarkdownBlocks: View {
     @Environment(\.mica) private var theme
     @Environment(\.fenceWrapPosition) private var position
     let blocks: [MarkdownContent.Block]
+    @Environment(\.markdownImages) private var resolver
+    var images: [Int: MarkdownImageResolver.Reference] = [:]
     var measureSections = false
     var compactHeadings = false
     var size: CGFloat = 14
@@ -46,7 +50,10 @@ struct MarkdownBlocks: View {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                 Group {
                     switch block {
-                    case .paragraph(let value): MarkdownInline(value: value).lineSpacing(5)
+                    case .paragraph(let value):
+                        if let resolver, let image = images[index] {
+                            MarkdownImageView(resolver: resolver, reference: image, fallback: value)
+                        } else { MarkdownInline(value: value).lineSpacing(5) }
                     case .heading(let level, let value):
                         MarkdownInline(value: value)
                             .font(.kit(size: compactHeadings ? size : level == 1 ? 20 : level == 2 ? 17 : 15, weight: .semibold))

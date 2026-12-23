@@ -16,10 +16,19 @@ struct StreamingPlayground: View {
                 gallery
                 theme.border.frame(height: 1)
                 HStack(spacing: 0) {
-                    pane("Preview") { StreamingPreview(player: player) }
+                    if player.transcript {
+                        PlaygroundTranscript(player: player).id(player.revision)
+                    } else {
+                        pane("Preview") {
+                            StreamingPreview(player: player)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                                    player.metrics.recordHeight($0, final: false)
+                                }
+                        }
+                    }
                     if comparing {
                         theme.border.frame(width: 1)
-                        pane("Reference") { MarkdownView(source: player.reference) }
+                        pane("Reference") { MarkdownView(source: player.reference).environment(\.markdownImages, player.comparisonImages) }
                     }
                 }
                 theme.border.frame(height: 1)
@@ -126,6 +135,7 @@ struct StreamingPlayground: View {
             Button("Step", systemImage: "forward.frame") { player.step() }
                 .disabled(player.finished).help("Advance one delivery")
             Button("Stop here") { player.interrupt() }
+                .disabled(player.presentingHistory)
                 .disabled(player.finished).help("Finish at the visible text and compare that fragment")
             Button("Skip to end") { player.skip() }.disabled(player.finished)
             Button("Replay", systemImage: "arrow.clockwise") { player.replay() }
@@ -140,6 +150,14 @@ struct StreamingPlayground: View {
         return VStack(spacing: 0) {
             KitScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    Toggle("Transcript", isOn: $player.transcript)
+                    if player.example == .imagesHTML || player.example == .custom {
+                        Picker("Image", selection: $player.imageMode) {
+                            ForEach(StreamingPlayer.ImageMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                    }
+                    StreamingMetricsPanel(metrics: player.metrics, running: !player.finished && !player.paused)
+                    theme.border.frame(height: 1)
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Delivery").font(.kit(size: 13, weight: .semibold))
                         Picker("Delivery", selection: $player.settings.delivery) {

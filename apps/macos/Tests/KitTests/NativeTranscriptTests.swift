@@ -641,3 +641,68 @@ import Testing
         try png.write(to: URL(fileURLWithPath: "/tmp/kit-native-transcript.png"))
     }
 }
+
+extension NativeTranscriptTests {
+    @Test func playgroundConversationHandsOffToMeasuredFinalRow() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let player = StreamingPlayer(file: file)
+        player.transcript = true
+        player.togglePause()
+        for _ in 0..<4 { player.step() }
+        #expect(PlaygroundConversation.history(phase: player.phase).map(\.role) ==
+                ["user", "assistant", "user", "assistant", "tools", "assistant"])
+        let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 660, height: 450))
+        window.contentView = NSHostingView(rootView: PlaygroundTranscript(player: player))
+        window.orderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(450))
+        player.skip()
+        try await eventually { player.metrics.handoff != nil }
+        #expect(player.status == "Complete")
+        #expect(player.reference == StreamingExample.prose.source)
+    }
+}
+
+extension NativeTranscriptTests {
+    @Test(arguments: [StreamingPlayer.ImageMode.loaded, .delayed, .failed])
+    func imageSurvivesCompletion(mode: StreamingPlayer.ImageMode) async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let player = StreamingPlayer(file: file)
+        player.example = .imagesHTML
+        player.imageMode = mode
+        player.transcript = true
+        player.togglePause()
+        for _ in 0..<6 { player.step() }
+        let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 660, height: 600))
+        window.contentView = NSHostingView(rootView: PlaygroundTranscript(player: player))
+        window.orderFront(nil)
+        defer { window.close() }
+        let images = player.images
+        try await eventually { images.phases.count == 1 }
+        let key = try #require(images.phases.keys.first)
+        var loaded: Date?
+        if mode == .loaded {
+            try await eventually { if case .loaded = images.phases[key] { return true }; return false }
+            if case .loaded(_, let date) = images.phases[key] { loaded = date }
+        } else if mode == .failed {
+            try await eventually { if case .failed = images.phases[key] { return true }; return false }
+        } else {
+            guard case .loading = images.phases[key] else { Issue.record("Expected pending image"); return }
+        }
+        try await Task.sleep(for: .milliseconds(350))
+        player.interrupt()
+        try await eventually { player.metrics.handoff != nil }
+        if mode == .delayed { try await Task.sleep(for: .milliseconds(2100)) }
+        #expect(player.images === images)
+        #expect(player.metrics.handoff == 0)
+        if mode == .failed {
+            guard case .failed = images.phases[key] else { Issue.record("Expected alt text fallback"); return }
+            return
+        }
+        guard case .loaded(let icon, let date) = images.phases[key] else { Issue.record("Expected loaded image"); return }
+        #expect(icon.isValid)
+        if let loaded { #expect(date == loaded) }
+    }
+}
