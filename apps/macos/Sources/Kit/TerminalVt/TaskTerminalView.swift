@@ -8,11 +8,13 @@ import SwiftUI
 final class TaskTerminalSearchController {
     var isPresented = false
     var query = ""
+    private(set) var focusRequest: UInt64 = 0
     private(set) var state = VtSearchState.empty
     @ObservationIgnored weak var view: TerminalVtView?
 
     func open() {
         isPresented = true
+        focusRequest &+= 1
         if !query.isEmpty {
             state = view?.search(for: query) ?? .empty
         }
@@ -38,6 +40,13 @@ final class TaskTerminalSearchController {
     func previous() {
         guard !query.isEmpty else { return }
         state = view?.searchPrevious() ?? .empty
+    }
+
+    func useSelection() {
+        guard let text = view?.grid?.selectedText(), !text.isEmpty else { return }
+        isPresented = true
+        focusRequest &+= 1
+        updateQuery(text)
     }
 
     func syncState(_ next: VtSearchState) {

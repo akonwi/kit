@@ -13,9 +13,9 @@ struct TaskLogPane: View {
     let state: SessionStore
     let key: String
     @State private var follower = TaskLogByteFollower()
-    @State private var search = TaskTerminalSearchController()
     @FocusState private var searchFocused: Bool
 
+    private var search: TaskTerminalSearchController? { state.ui.workspace.taskFind(for: .task(key)) }
     private var task: BackgroundTaskRecord? { state.selected?.latestTask(key: key) }
     private var active: Bool { state.ui.workspace.isVisible(.task(key)) }
     private var followKey: String { "\(state.selectedID)|\(task?.id ?? "")" }
@@ -23,9 +23,9 @@ struct TaskLogPane: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if search.isPresented {
+            if let search, search.isPresented {
                 Rule()
-                findBar
+                findBar(search)
             }
             Rule()
             log
@@ -35,8 +35,9 @@ struct TaskLogPane: View {
         .onChange(of: followKey, initial: true) {
             follower.follow(task, session: state.selectedID, client: state.backgroundTaskClient)
         }
-        .onChange(of: search.isPresented) { _, presented in
-            if presented { searchFocused = true }
+        .onChange(of: search?.focusRequest ?? 0) {
+            guard search?.isPresented == true else { return }
+            DispatchQueue.main.async { searchFocused = true }
         }
         .onDisappear { follower.stop() }
     }
@@ -73,27 +74,11 @@ struct TaskLogPane: View {
                         .foregroundStyle(task.mark == .failed || task.mark == .timedOut ? theme.danger : theme.muted)
                 }
             }
-            Button {
-                if search.isPresented {
-                    search.close()
-                } else {
-                    search.open()
-                    searchFocused = true
-                }
-            } label: {
-                IconView(.magnifyingGlass, size: 11)
-                    .foregroundStyle(search.isPresented ? theme.text : theme.muted)
-                    .frame(width: 20, height: 20)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Find in log (⌘F)")
-            .accessibilityLabel("Find in \(key)")
         }
         .padding(.horizontal, 12).frame(height: 32)
     }
 
-    private var findBar: some View {
+    private func findBar(_ search: TaskTerminalSearchController) -> some View {
         HStack(spacing: 6) {
             IconView(.magnifyingGlass, size: 11)
                 .foregroundStyle(theme.muted)
@@ -105,6 +90,9 @@ struct TaskLogPane: View {
             .font(.kit(size: 12, design: .monospaced))
             .foregroundStyle(theme.text)
             .focused($searchFocused)
+            .onAppear {
+                DispatchQueue.main.async { searchFocused = true }
+            }
             .onSubmit {
                 if NSEvent.modifierFlags.contains(.shift) {
                     search.previous()
@@ -166,13 +154,15 @@ struct TaskLogPane: View {
                     .padding(.top, 6)
             }
             ZStack(alignment: .topLeading) {
-                TaskTerminalView(
-                    follower: follower,
-                    search: search,
-                    theme: theme,
-                    accessibilityLabel: "Task output · \(key)"
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if let search {
+                    TaskTerminalView(
+                        follower: follower,
+                        search: search,
+                        theme: theme,
+                        accessibilityLabel: "Task output · \(key)"
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
                 if follower.complete && !follower.hasOutput && follower.failure == nil {
                     note("No output")
                         .padding(12)
