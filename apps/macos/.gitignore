@@ -4,3 +4,5 @@ dist/
 __pycache__/
 Vendor/Ghostty/
 Vendor/.ghostty.*/
+Vendor/GhosttyVt/
+Vendor/.ghosttyvt.*/

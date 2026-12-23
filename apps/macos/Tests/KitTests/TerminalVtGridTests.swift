@@ -1,0 +1,81 @@
+import Foundation
+import Testing
+@testable import Kit
+
+@MainActor struct TerminalVtGridTests {
+    private func text(of row: [VtCell]) -> String {
+        row.compactMap { $0.isSpacerTail ? nil : $0.text }.joined()
+    }
+
+    @Test func parsesStylesColorsAndReset() throws {
+        let grid = try TerminalVtGrid(columns: 40, lines: 4)
+        let input = "\u{1B}[1;3;4;9;38;2;20;168;95;48;2;10;40;80mA\u{1B}[0m\u{1B}[2;7;8mB\u{1B}[0mC"
+        grid.write(Array(input.utf8))
+        let frame = try grid.snapshot()
+
+        let a = frame[0][0]
+        #expect(a.text == "A")
+        #expect(a.style.bold)
+        #expect(a.style.italic)
+        #expect(a.style.underline)
+        #expect(a.style.strikethrough)
+        #expect(a.foreground == VtRGB(r: 20, g: 168, b: 95))
+        #expect(a.background == VtRGB(r: 10, g: 40, b: 80))
+
+        let b = frame[0][1]
+        #expect(b.text == "B")
+        #expect(b.style.faint)
+        #expect(b.style.inverse)
+        #expect(b.style.invisible)
+
+        let c = frame[0][2]
+        #expect(c.text == "C")
+        #expect(c.style == VtCellStyle())
+        #expect(c.foreground == nil)
+        #expect(c.background == nil)
+    }
+
+    @Test func handlesCarriageReturnRedrawsAndScrollback() throws {
+        let grid = try TerminalVtGrid(columns: 16, lines: 3)
+        var stream = DisplayOnlyANSIStream()
+        let raw = "old\n0%\r42%\nline 2\nline 3\nline 4"
+        grid.write(stream.filter(Data(raw.utf8), complete: true))
+
+        let bar = grid.scrollbar()
+        #expect(bar.isScrollable)
+        #expect(bar.isAtBottom)
+
+        grid.scrollToTop()
+        #expect(!grid.scrollbar().isAtBottom)
+        let topFrame = try grid.snapshot()
+        #expect(text(of: topFrame[0]) == "old")
+        #expect(text(of: topFrame[1]) == "42%")
+
+        grid.scrollToBottom()
+        #expect(grid.scrollbar().isAtBottom)
+        let bottomFrame = try grid.snapshot()
+        #expect(text(of: bottomFrame[2]) == "line 4")
+    }
+
+    @Test func supportsSelectionAndPlainTextExtraction() throws {
+        let grid = try TerminalVtGrid(columns: 20, lines: 3)
+        grid.write(Array("hello world\r\nsecond line".utf8))
+        grid.setSelection(from: VtGridPoint(column: 6, row: 0), to: VtGridPoint(column: 10, row: 0))
+        #expect(grid.selectedText() == "world")
+
+        grid.selectAll()
+        #expect(grid.selectedText() == "hello world\nsecond line")
+
+        grid.clearSelection()
+        #expect(grid.selectedText() == nil)
+    }
+
+    @Test func resetClearsContentAndScrollback() throws {
+        let grid = try TerminalVtGrid(columns: 16, lines: 3)
+        grid.write(Array("one\r\ntwo\r\nthree\r\nfour".utf8))
+        grid.reset()
+        let frame = try grid.snapshot()
+        #expect(frame.allSatisfy { text(of: $0).isEmpty })
+        #expect(!grid.scrollbar().isScrollable)
+    }
+}
