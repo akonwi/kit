@@ -67,7 +67,7 @@ extension StreamingConformanceTests {
         #expect(match.alt == "Kit app icon")
         #expect(match.path == "kit-icon.png")
         let icon = try #require(PlaygroundImage.icon)
-        #expect(icon.isValid)
+        #expect(icon.width > 0)
         let code = "```\n![Kit](kit-icon.png)\n```"
         #expect(MarkdownImageResolver.references(code, content: MarkdownContent(source: code, links: .kit)).isEmpty)
     }

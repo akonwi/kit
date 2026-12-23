@@ -247,18 +247,17 @@ struct StreamingSettings: Codable, Equatable {
 
 /// The playground resolves only a bundled fixture, never arbitrary paths or URLs.
 @MainActor enum PlaygroundImage {
-    static let icon: NSImage? = {
-        // The standalone bundle carries the fixture. Xcode tests run from source.
-        let fixture = Bundle.main.url(forResource: "kit-icon", withExtension: "png")
-            ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../script/kit-icon.png").standardizedFileURL
-        return NSImage(contentsOf: fixture)
-    }()
+    /// The standalone bundle carries the fixture. Xcode tests run from source.
+    static var icon: CGImage? { (try? Data(contentsOf: fixture)).flatMap(MarkdownImageLoader.decode) }
+
+    nonisolated static let fixture = Bundle.main.url(forResource: "kit-icon", withExtension: "png")
+        ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../script/kit-icon.png").standardizedFileURL
 
     static func resolver(_ mode: StreamingPlayer.ImageMode) -> MarkdownImageResolver {
         MarkdownImageResolver { path in
             guard path == "kit-icon.png", mode != .failed else { return nil }
             if mode == .delayed { try? await Task.sleep(for: .seconds(2)) }
-            return icon
+            return (try? Data(contentsOf: fixture)).flatMap(MarkdownImageLoader.decode)
         }
     }
 }
@@ -267,7 +266,7 @@ struct StreamingPreview: View {
     let player: StreamingPlayer
 
     var body: some View {
-        KitStreamingMarkdownView(stream: player.stream, images: player.images,
+        KitStreamingMarkdownView(stream: player.stream,
                                  placeholderAnimated: player.settings.placeholderAnimated,
                                  richFadeMS: player.settings.richFadeMS)
     }

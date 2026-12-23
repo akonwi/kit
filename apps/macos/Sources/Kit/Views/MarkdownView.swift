@@ -16,7 +16,7 @@ struct MarkdownView: View {
 
     var body: some View {
         let content = MarkdownContentCache.kit.content(for: source)
-        MarkdownBlocks(blocks: content.blocks, images: resolver == nil ? [:] : MarkdownImageResolver.references(source, content: content), measureSections: onSections != nil,
+        MarkdownBlocks(blocks: content.blocks, images: MarkdownImageResolver.references(source, content: content), measureSections: onSections != nil,
                        compactHeadings: compactHeadings, size: size)
             .coordinateSpace(name: "markdownSections")
             .onPreferenceChange(MarkdownSectionFrames.self) { frames in
@@ -51,8 +51,10 @@ struct MarkdownBlocks: View {
                 Group {
                     switch block {
                     case .paragraph(let value):
-                        if let resolver, let image = images[index] {
-                            MarkdownImageView(resolver: resolver, reference: image, fallback: value)
+                        if let image = images[index] {
+                            MarkdownImageView(resolver: resolver ?? .shared, reference: image, maxWidth: 480) {
+                                MarkdownInline(value: value).lineSpacing(5)
+                            }.loadsOnAppear()
                         } else { MarkdownInline(value: value).lineSpacing(5) }
                     case .heading(let level, let value):
                         MarkdownInline(value: value)

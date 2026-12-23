@@ -7,7 +7,7 @@ struct AssistantDraftRow: View {
     let draft: PacedAssistantDraft
 
     var body: some View {
-        KitStreamingMarkdownView(stream: draft.stream, images: nil, placeholderAnimated: true, richFadeMS: 320)
+        KitStreamingMarkdownView(stream: draft.stream, placeholderAnimated: true, richFadeMS: 320)
             .allowsHitTesting(false)
     }
 }
