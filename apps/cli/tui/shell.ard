@@ -27,6 +27,7 @@ use kit/tui/controls
 use kit/tui/diagram_comment
 use kit/tui/diagram_notes
 use kit/tui/diff_pane
+use kit/tui/external_views
 use kit/tui/file_pane
 use kit/tui/file_picker
 use kit/tui/format
@@ -46,7 +47,6 @@ use kit/tui/model
 use kit/tui/model_refresh
 use kit/tui/pairing
 use kit/tui/rename
-use kit/tui/rex_panes
 use kit/tui/scratchpad
 use kit/tui/selection_menu
 use kit/tui/session_annotations
@@ -203,8 +203,8 @@ struct Props {
   terminal: terminal_status::Terminal,
   // Opens a file or URL with the system's default application.
   open_url: fn(Str) Void!Error,
-  // Opens workspace views in Rex panes, or none to keep them in tabs here.
-  panes: (&mut rex_panes::Placer)?,
+  // Opens views outside Kit, or none to keep them in tabs here.
+  external_views: external_views::Host?,
 }
 
 struct Shell {
@@ -2582,7 +2582,7 @@ impl Shell {
         selection: selection,
         diff_split: self.diff_split,
         diff_wrap: self.diff_wrap,
-        rex_panes_available: self.props.panes.is_some(),
+        rex_panes_available: self.props.external_views.is_some(),
         rex_panes: self.panes_enabled,
         theme_name: self.theme.committed_name,
         dismiss: keymap::simple_command("settings.dismiss", "Close", fn() Bool {
@@ -3022,7 +3022,7 @@ impl Shell {
   }
 
   private fn mut show_task(task: tasks::Task, selected: Bool) {
-    match self.task_log_in_rex(task) {
+    match self.external_task_log(task) {
       open => {
         let scope = self.session_scope_id
         let dispatch = self.context.expect("mounted shell").dispatch
@@ -3033,15 +3033,10 @@ impl Shell {
               let _ = dispatch(fn() {
                 if scope == self.session_scope_id {
                   if selected {
-                    self.notify(
-                      "Couldn't open a Rex task block",
-                      reason,
-                      toast::Variant::warning,
-                      false,
-                    )
+                    self.notify("Opening task log in Kit", reason, toast::Variant::warning, false)
                     self.show_task_tab(task, true)
                   } else {
-                    // While Rex was opening, the task may have finished or
+                    // While the viewer was opening, the task may have finished or
                     // the same key may have started another run.
                     let current = tasks::latest(self.attached.tasks, task.key).or(task)
                     if current.id == task.id {
@@ -3117,12 +3112,12 @@ impl Shell {
   }
 
   // The separate log viewer receives only routing and the exact task ID.
-  private fn task_log_in_rex(task: tasks::Task) (fn() Void!Str)? {
+  private fn external_task_log(task: tasks::Task) (fn() Void!Str)? {
     match self.panes_enabled and self.context.is_some() {
       false => Maybe::new<fn() Void!Str>(),
       true => {
-        match self.props.panes {
-          rex => {
+        match self.props.external_views {
+          host => {
             match self.props.options.views {
               views => {
                 match self.attached.lifetime {
@@ -3131,15 +3126,17 @@ impl Shell {
                     mut view = launch::whole_session()
                     view.kind = launch::view_task_log
                     view.task = task.id
-                    let command = views(session, view)
+                    let request = external_views::TaskLogView{
+                      task_id: task.id,
+                      label: task.key,
+                      command: views(session, view),
+                      lifetime: match task.running() {
+                        true => external_views::TaskLogLifetime::follow_until_done,
+                        false => external_views::TaskLogLifetime::keep_replay,
+                      },
+                    }
                     Maybe::new(fn() Void!Str {
-                      rex.open_task_log(
-                        lifetime.context,
-                        task.id,
-                        task.key,
-                        not task.running(),
-                        command,
-                      )
+                      (host.open_task_log)(lifetime.context, request)
                     })
                   },
                   _ => Maybe::new<fn() Void!Str>(),
@@ -3311,7 +3308,7 @@ impl Shell {
   // Whether `tab` opens in a pane: this client opens views in panes, none
   // has failed to open, and the tab is neither this view's own nor open here.
   private fn places(tab: workspace::Tab) Bool {
-    tab.kind != workspace::Kind::task and self.props.panes.is_some() and self.panes_enabled and self.props.options.views.is_some() and (not self.panes_failed) and tab.id != self.view_id and (not self.workspace.has(tab.id)) and self.attached.info.is_some()
+    tab.kind != workspace::Kind::task and self.props.external_views.is_some() and self.panes_enabled and self.props.options.views.is_some() and (not self.panes_failed) and tab.id != self.view_id and (not self.workspace.has(tab.id)) and self.attached.info.is_some()
   }
 
   // Opens `tab` in a pane, in the background. If that fails, it opens here,
@@ -3335,7 +3332,7 @@ impl Shell {
       views => views(info.ID, view),
       _ => List::new<Str>(),
     }
-    let request = rex_panes::View{
+    let request = external_views::WorkspaceView{
       id: pane,
       label: tab.label,
       cwd: info.CWD,
@@ -3343,11 +3340,11 @@ impl Shell {
       retarget: tab.line > 0 or annotation.is_some(),
       reveal: self.view_revealer(view_id, tab.line, annotation),
     }
-    let panes = self.props.panes.expect("panes to place in")
+    let host = self.props.external_views.expect("external view host")
     match self.attached.lifetime {
       lifetime => {
         async::start(fn() {
-          match panes.open(lifetime.context, request) {
+          match (host.open_workspace)(lifetime.context, request) {
             ok(_) => (),
             err(error) => {
               self.dispatch(fn() {
@@ -3632,7 +3629,7 @@ test fn a_new_session_scope_disposes_the_attachment_and_resets_root_presentation
       quit: fn() {},
       attach: bootstrap::attach,
       terminal: terminal_status::detached(),
-      panes: Maybe::new<&mut rex_panes::Placer>(),
+      external_views: Maybe::new<external_views::Host>(),
       open_url: fn(target: Str) Void!Error {
         Result::ok(())
       },
@@ -3668,7 +3665,7 @@ test fn a_deleted_session_quits_the_client_once_unless_its_attachment_was_replac
       },
       attach: bootstrap::attach,
       terminal: terminal_status::detached(),
-      panes: Maybe::new<&mut rex_panes::Placer>(),
+      external_views: Maybe::new<external_views::Host>(),
       open_url: fn(target: Str) Void!Error {
         Result::ok(())
       },
@@ -3783,7 +3780,7 @@ test fn rename_requests_carry_their_opening_settings_with_the_dialog() Void!Str 
       quit: fn() {},
       attach: bootstrap::attach,
       terminal: terminal_status::detached(),
-      panes: Maybe::new<&mut rex_panes::Placer>(),
+      external_views: Maybe::new<external_views::Host>(),
       open_url: fn(target: Str) Void!Error {
         Result::ok(())
       },
@@ -3843,7 +3840,7 @@ test fn ctrl_c_clears_staged_files_before_quitting() Void!Str {
       },
       attach: bootstrap::attach,
       terminal: terminal_status::detached(),
-      panes: Maybe::new<&mut rex_panes::Placer>(),
+      external_views: Maybe::new<external_views::Host>(),
       open_url: fn(target: Str) Void!Error {
         Result::ok(())
       },
@@ -3911,7 +3908,7 @@ test fn a_pending_request_leaves_the_composer_visible_and_focused() Void!Str {
       quit: fn() {},
       attach: bootstrap::attach,
       terminal: terminal_status::detached(),
-      panes: Maybe::new<&mut rex_panes::Placer>(),
+      external_views: Maybe::new<external_views::Host>(),
       open_url: fn(target: Str) Void!Error {
         Result::ok(())
       },
@@ -4033,7 +4030,7 @@ private fn ready_shell() &mut Shell {
       quit: fn() {},
       attach: bootstrap::attach,
       terminal: terminal_status::detached(),
-      panes: Maybe::new<&mut rex_panes::Placer>(),
+      external_views: Maybe::new<external_views::Host>(),
       open_url: fn(target: Str) Void!Error {
         Result::ok(())
       },
@@ -4323,7 +4320,7 @@ test fn logout_outcomes_raise_toasts_from_their_worker() Void!Str {
       quit: fn() {},
       attach: bootstrap::attach,
       terminal: terminal_status::detached(),
-      panes: Maybe::new<&mut rex_panes::Placer>(),
+      external_views: Maybe::new<external_views::Host>(),
       open_url: fn(target: Str) Void!Error {
         Result::ok(())
       },
@@ -4400,7 +4397,7 @@ private fn viewing_subject_of(quits: &mut [Int], view: launch::View) &mut Shell 
       },
       attach: bootstrap::attach,
       terminal: terminal_status::detached(),
-      panes: Maybe::new<&mut rex_panes::Placer>(),
+      external_views: Maybe::new<external_views::Host>(),
       open_url: fn(target: Str) Void!Error {
         Result::ok(())
       },
@@ -4657,15 +4654,15 @@ test fn each_pane_keeps_one_view_identifier() Void!Str {
   testing::assert(subject.pane_view_id("session-1:scratchpad") != diff, "another pane gets its own")
 }
 
-test fn views_open_in_rex_panes_only_while_the_setting_allows() Void!Str {
+test fn workspace_views_use_the_external_host_only_while_the_setting_allows() Void!Str {
   let quits = &mut List::new<Int>()
   let subject = viewing_subject(quits)
   subject.props.options.views = Maybe::new(fn(session_id: Str, view: launch::View) [Str] {
     []
   })
-  subject.props.panes = Maybe::new(
-    rex_panes::new("session:s", "block:kit", fn(ctx: context::Context, args: [Str]) Str!Str {
-      Result::err("rex {args.at(0).or("")}: not running")
+  subject.props.external_views = Maybe::new(
+    test_external_host(fn(ctx: context::Context, view: external_views::TaskLogView) Void!Str {
+      Result::ok(())
     }),
   )
   let notes = workspace::host_file("/srv/notes.md", 0)
@@ -5064,7 +5061,7 @@ test fn the_image_viewer_takes_over_the_screen_until_escape() Void!Str {
   testing::assert(subject.modal_closed(), "Escape returns to the transcript")
 }
 
-private fn sample_rex_task() tasks::Task {
+private fn sample_external_task() tasks::Task {
   tasks::Task{
     id: "task_1",
     key: "lint-demo",
@@ -5080,7 +5077,7 @@ private fn sample_rex_task() tasks::Task {
   }
 }
 
-test fn task_chip_uses_the_builtin_tab_when_rex_refuses() Void!Str {
+test fn task_chip_uses_the_builtin_tab_when_the_external_host_refuses() Void!Str {
   let terminal = headless::new(70, 24)
   defer terminal.destroy()
   let subject = ready_shell()
@@ -5088,14 +5085,14 @@ test fn task_chip_uses_the_builtin_tab_when_rex_refuses() Void!Str {
   subject.props.options.views = Maybe::new(fn(session: Str, view: launch::View) [Str] {
     ["/kit", session, view.task]
   })
-  subject.props.panes = Maybe::new(
-    rex_panes::new("session:s", "block:kit", fn(ctx: context::Context, args: [Str]) Str!Str {
-      Result::err("Rex unavailable")
+  subject.props.external_views = Maybe::new(
+    test_external_host(fn(ctx: context::Context, view: external_views::TaskLogView) Void!Str {
+      Result::err("viewer unavailable")
     }),
   )
   let renderer = mount_ready(terminal, subject)
   defer renderer.destroy()
-  let task = sample_rex_task()
+  let task = sample_external_task()
   renderer.update(fn() {
     subject.attached.note_task(task, false)
     subject.task_changed(task, true)
@@ -5122,6 +5119,64 @@ test fn task_chip_uses_the_builtin_tab_when_rex_refuses() Void!Str {
     attempt =+ 1
   }
   terminal.flush()
-  try testing::assert(subject.workspace.selected == tab, "failed Rex placement selects the in-app viewer")
+  try testing::assert(
+    subject.workspace.selected == tab,
+    "failed external placement selects the in-app viewer",
+  )
   testing::assert(terminal.frame().text().contains("lint-demo"), terminal.frame().text())
+}
+
+private fn test_external_host(open_task: fn(context::Context, external_views::TaskLogView) Void!Str) external_views::Host {
+  external_views::Host{
+    open_workspace: fn(ctx: context::Context, view: external_views::WorkspaceView) Void!Str {
+      Result::ok(())
+    },
+    open_task_log: open_task,
+    close_workspace_views: fn(ctx: context::Context) {},
+  }
+}
+
+test fn task_chip_sends_an_exact_replay_to_an_external_host() Void!Str {
+  let terminal = headless::new(70, 24)
+  defer terminal.destroy()
+  let subject = ready_shell()
+  subject.attached.lifetime = Maybe::new(cancellation::with_cancel(context::Background()))
+  subject.props.options.views = Maybe::new(fn(session: Str, view: launch::View) [Str] {
+    ["/kit", "--session", session, "--view", view.kind, "--task", view.task]
+  })
+  let requests = Chan::new<external_views::TaskLogView>(1)
+  subject.props.external_views = Maybe::new(
+    test_external_host(fn(ctx: context::Context, view: external_views::TaskLogView) Void!Str {
+      requests.send(view)
+      Result::ok(())
+    }),
+  )
+  let renderer = mount_ready(terminal, subject)
+  defer renderer.destroy()
+  mut settled = sample_external_task()
+  settled.status = "completed"
+  let task = settled
+  renderer.update(fn() {
+    subject.attached.note_task(task, false)
+    subject.open_task(task.id)
+  })
+  terminal.flush()
+  let timer = time::NewTimer(time::Second * 2)
+  defer timer.Stop()
+  select {
+    let received = requests.recv() => {
+      let request = received.expect("external view request")
+      try testing::assert(request.task_id == task.id and request.label == task.key, "exact task replay")
+      try testing::assert(
+        request.lifetime == external_views::TaskLogLifetime::keep_replay,
+        "keep the settled replay",
+      )
+      try testing::assert(
+        strings::Join(request.command, " ") == "/kit --session session-1 --view task-log --task task_1",
+        "only the log reader is launched",
+      )
+      testing::assert(subject.workspace.selected == workspace::agent, "Agent remains selected")
+    },
+    let _ = timer.C.recv() => testing::assert(false, "no external view request"),
+  }
 }

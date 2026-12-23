@@ -4,6 +4,7 @@ use go:bytes
 use go:context
 use go:encoding/json
 use kit/cancellation
+use kit/tui/external_views
 use go:math
 use go:os
 use go:os/exec
@@ -21,24 +22,6 @@ use go:sync
 
 // The oldest Rex API revision Kit has been checked against.
 let min_api_revision = 12
-
-// A workspace view to show in a pane.
-struct View {
-  // Identifies the view: opening an ID that has an open pane reuses it.
-  id: Str,
-  // Names the pane.
-  label: Str,
-  // The pane's working directory, used when it exists here.
-  cwd: Str,
-  // Runs the view.
-  command: [Str],
-  // Shows this opening's line or annotation in an open pane for `id`:
-  // `reveal` asks the running view to show it and reports whether the view
-  // was told (ADR 0068). When it wasn't, the pane is replaced with a new one
-  // in the same place.
-  retarget: Bool,
-  reveal: fn(context::Context) Bool,
-}
 
 // Opens views in panes beside the client's own pane, and remembers the panes
 // it opened, by view ID, for the life of the client. Its methods may run on
@@ -179,9 +162,31 @@ fn command_runner(path: Str) fn(context::Context, [Str]) Str!Str {
 }
 
 impl Placer {
+  // Adapts Rex's placement and cleanup to the TUI's external-view host.
+  fn mut host() external_views::Host {
+    external_views::Host{
+      open_workspace: fn(ctx: context::Context, view: external_views::WorkspaceView) Void!Str {
+        self.open(ctx, view)
+      },
+      open_task_log: fn(ctx: context::Context, view: external_views::TaskLogView) Void!Str {
+        let keep = view.lifetime == external_views::TaskLogLifetime::keep_replay
+        self.open_task_log(ctx, view.task_id, view.label, keep, view.command)
+      },
+      close_workspace_views: fn(ctx: context::Context) {
+        self.close(ctx)
+      },
+    }
+  }
+
   // A live viewer closes when its log reader finishes. A settled replay
   // stays open for the user. Neither belongs to workspace-pane cleanup.
-  fn mut open_task_log(ctx: context::Context, id: Str, key: Str, settled: Bool, command: [Str]) Void!Str {
+  private fn mut open_task_log(
+    ctx: context::Context,
+    id: Str,
+    key: Str,
+    settled: Bool,
+    command: [Str],
+  ) Void!Str {
     self.lock.Lock()
     defer self.lock.Unlock()
     let check = match {
@@ -260,7 +265,7 @@ impl Placer {
   // After one opening fails, every later one fails the same way. An opening
   // canceled through `ctx` is not a failure, and a pane it made but no longer
   // needs is closed.
-  fn mut open(ctx: context::Context, view: View) Void!Str {
+  private fn mut open(ctx: context::Context, view: external_views::WorkspaceView) Void!Str {
     self.lock.Lock()
     defer self.lock.Unlock()
     if not self.detected {
@@ -286,7 +291,7 @@ impl Placer {
   }
 
   // Closes every pane this Placer opened that is still open.
-  fn mut close(ctx: context::Context) {
+  private fn mut close(ctx: context::Context) {
     self.lock.Lock()
     defer self.lock.Unlock()
     if self.detected and self.order.size() > 0 {
@@ -331,7 +336,7 @@ impl Placer {
     }
   }
 
-  private fn mut place(ctx: context::Context, view: View) Void!Str {
+  private fn mut place(ctx: context::Context, view: external_views::WorkspaceView) Void!Str {
     let open = try self.open_blocks(ctx)
     let existing = self.panes.get(view.id).or("")
     match {
@@ -368,7 +373,7 @@ impl Placer {
   // Shows `view` in a new pane that splits `existing`, which then closes and
   // leaves the new one its whole space. If the old pane can't close, the new
   // one closes instead, so one pane still shows the view.
-  private fn mut replace(ctx: context::Context, existing: Str, view: View) Void!Str {
+  private fn mut replace(ctx: context::Context, existing: Str, view: external_views::WorkspaceView) Void!Str {
     let replacement = try self.split(ctx, existing, "right", view)
     match (self.run)(ctx, ["block", "close", "-s", self.session, existing]) {
       err(message) => {
@@ -395,7 +400,12 @@ impl Placer {
 
   // Opens `view` in a new pane on the `direction` side of `anchor`; Rex
   // focuses it.
-  private fn split(ctx: context::Context, anchor: Str, direction: Str, view: View) Str!Str {
+  private fn split(
+    ctx: context::Context,
+    anchor: Str,
+    direction: Str,
+    view: external_views::WorkspaceView,
+  ) Str!Str {
     let args = &mut List::new<Str>()
     for arg in ["split", "-s", self.session, "-b", anchor, "--split", direction, "--shell", "none", "--json"] {
       args.push(arg)
@@ -692,8 +702,8 @@ impl FakeRex {
   }
 }
 
-private fn view(id: Str) View {
-  View{
+private fn view(id: Str) external_views::WorkspaceView {
+  external_views::WorkspaceView{
     id: id,
     label: id,
     cwd: "",

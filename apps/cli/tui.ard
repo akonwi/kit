@@ -15,6 +15,7 @@ use go:github.com/akonwi/kit/internal/theme as kittheme
 use kit/cancellation
 use kit/command_line/servers
 use kit/tui/bootstrap
+use kit/tui/external_views
 use kit/tui/launch
 use kit/tui/modal
 use kit/tui/palette
@@ -36,7 +37,10 @@ fn run(options: launch::Options) Void!Error {
   let themes = theme::context(theme::store(theme::resolve(options.theme_definition, system)))
   // Panes are available whenever Kit runs in Rex, so Settings can turn them
   // on; the shell opens views in them only while workspacePanes allows.
-  let panes = rex_panes::detect(os::Getenv)
+  let external = match rex_panes::detect(os::Getenv) {
+    placer => Maybe::new(placer.host()),
+    _ => Maybe::new<external_views::Host>(),
+  }
   let props = shell::Props{
     // A single view leaves the session's status to the client showing the
     // whole session, so the multiplexer shows one status per session.
@@ -53,7 +57,7 @@ fn run(options: launch::Options) Void!Error {
     open_url: fn(target: Str) Void!Error {
       application.context.open_url(target)
     },
-    panes: panes,
+    external_views: external,
   }
   let renderer = cui::mount(application, cui::child(shell::new, props))
   defer renderer.destroy()
@@ -61,8 +65,8 @@ fn run(options: launch::Options) Void!Error {
   // The client showing the whole session closes the panes it opened; a
   // single view leaves its panes to the user.
   if options.view.kind == "" {
-    match panes {
-      placer => placer.close(context::Background()),
+    match external {
+      host => (host.close_workspace_views)(context::Background()),
       _ => (),
     }
   }
