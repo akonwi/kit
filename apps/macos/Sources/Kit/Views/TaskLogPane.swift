@@ -13,6 +13,8 @@ struct TaskLogPane: View {
     let state: SessionStore
     let key: String
     @State private var follower = TaskLogByteFollower()
+    @State private var search = TaskTerminalSearchController()
+    @FocusState private var searchFocused: Bool
 
     private var task: BackgroundTaskRecord? { state.selected?.latestTask(key: key) }
     private var active: Bool { state.ui.workspace.isVisible(.task(key)) }
@@ -21,6 +23,10 @@ struct TaskLogPane: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if search.isPresented {
+                Rule()
+                findBar
+            }
             Rule()
             log
         }
@@ -28,6 +34,9 @@ struct TaskLogPane: View {
         .onChange(of: active, initial: true) { _, shown in if shown { state.touchTaskTab(key) } }
         .onChange(of: followKey, initial: true) {
             follower.follow(task, session: state.selectedID, client: state.backgroundTaskClient)
+        }
+        .onChange(of: search.isPresented) { _, presented in
+            if presented { searchFocused = true }
         }
         .onDisappear { follower.stop() }
     }
@@ -64,8 +73,89 @@ struct TaskLogPane: View {
                         .foregroundStyle(task.mark == .failed || task.mark == .timedOut ? theme.danger : theme.muted)
                 }
             }
+            Button {
+                if search.isPresented {
+                    search.close()
+                } else {
+                    search.open()
+                    searchFocused = true
+                }
+            } label: {
+                IconView(.magnifyingGlass, size: 11)
+                    .foregroundStyle(search.isPresented ? theme.text : theme.muted)
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Find in log (⌘F)")
+            .accessibilityLabel("Find in \(key)")
         }
         .padding(.horizontal, 12).frame(height: 32)
+    }
+
+    private var findBar: some View {
+        HStack(spacing: 6) {
+            IconView(.magnifyingGlass, size: 11)
+                .foregroundStyle(theme.muted)
+            TextField("Find in log…", text: Binding(
+                get: { search.query },
+                set: { search.updateQuery($0) }
+            ))
+            .textFieldStyle(.plain)
+            .font(.kit(size: 12, design: .monospaced))
+            .foregroundStyle(theme.text)
+            .focused($searchFocused)
+            .onSubmit {
+                if NSEvent.modifierFlags.contains(.shift) {
+                    search.previous()
+                } else {
+                    search.next()
+                }
+            }
+            .onExitCommand { search.close() }
+
+            if !search.countLabel.isEmpty {
+                Text(search.countLabel)
+                    .font(.kit(size: 11, design: .monospaced))
+                    .foregroundStyle(theme.muted)
+                    .fixedSize()
+            }
+
+            Button { search.previous() } label: {
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 10, weight: .medium))
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(search.state.total > 0 ? theme.text : theme.muted)
+            .disabled(search.state.total == 0)
+            .accessibilityLabel("Previous match")
+
+            Button { search.next() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .medium))
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(search.state.total > 0 ? theme.text : theme.muted)
+            .disabled(search.state.total == 0)
+            .accessibilityLabel("Next match")
+
+            Button { search.close() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .medium))
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(theme.muted)
+            .accessibilityLabel("Close find")
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 28)
+        .background(theme.surface)
     }
 
     private var log: some View {
@@ -78,6 +168,7 @@ struct TaskLogPane: View {
             ZStack(alignment: .topLeading) {
                 TaskTerminalView(
                     follower: follower,
+                    search: search,
                     theme: theme,
                     accessibilityLabel: "Task output · \(key)"
                 )

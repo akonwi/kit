@@ -24,6 +24,8 @@ import SwiftUI
             if showsCursor != oldValue { requestDisplay() }
         }
     }
+    var onSearchStateChanged: ((VtSearchState) -> Void)?
+    var onFindRequested: (() -> Void)?
 
     private var regularFont: CTFont
     private var boldFont: CTFont
@@ -40,6 +42,7 @@ import SwiftUI
     private var hasSelection = false
     private var lastFrame: [[VtCell]] = []
     private var lastCursor: VtCursor?
+    private var lastSearchMatches: [VtSearchMatch] = []
     private var needsSnapshot = true
     private var isOccluded = false
     private var isHoveringScrollbar = false
@@ -124,7 +127,47 @@ import SwiftUI
         if wasPinned {
             grid.scrollToBottom()
         }
+        onSearchStateChanged?(grid.currentSearchState())
         refresh()
+    }
+
+    // MARK: - Search
+
+    @discardableResult
+    func search(for query: String) -> VtSearchState {
+        guard let grid else { return .empty }
+        let state = grid.search(for: query)
+        pinnedToBottom = grid.scrollbar().isAtBottom
+        refresh()
+        onSearchStateChanged?(state)
+        return state
+    }
+
+    @discardableResult
+    func searchNext() -> VtSearchState {
+        guard let grid else { return .empty }
+        let state = grid.searchNext()
+        pinnedToBottom = grid.scrollbar().isAtBottom
+        refresh()
+        onSearchStateChanged?(state)
+        return state
+    }
+
+    @discardableResult
+    func searchPrevious() -> VtSearchState {
+        guard let grid else { return .empty }
+        let state = grid.searchPrevious()
+        pinnedToBottom = grid.scrollbar().isAtBottom
+        refresh()
+        onSearchStateChanged?(state)
+        return state
+    }
+
+    func clearSearch() {
+        grid?.clearSearch()
+        lastSearchMatches = []
+        refresh()
+        onSearchStateChanged?(.empty)
     }
 
     func resetContent() {
@@ -133,6 +176,8 @@ import SwiftUI
         selectionAnchor = nil
         pinnedToBottom = true
         accumulatedScrollDelta = 0
+        lastSearchMatches = []
+        onSearchStateChanged?(grid?.currentSearchState() ?? .empty)
         refresh()
     }
 
@@ -303,6 +348,7 @@ import SwiftUI
             if let snapshot = try? grid.frameSnapshot() {
                 lastFrame = snapshot.rows
                 lastCursor = snapshot.cursor
+                lastSearchMatches = grid.visibleSearchMatches()
             }
             needsSnapshot = false
         }
@@ -375,6 +421,27 @@ import SwiftUI
                 }
             }
             flushSelection()
+        }
+
+        if !lastSearchMatches.isEmpty {
+            let matchColor = NSColor(theme.accent.opacity(theme.dark ? 0.24 : 0.18)).cgColor
+            let activeMatchColor = NSColor(theme.accent.opacity(theme.dark ? 0.56 : 0.42)).cgColor
+            let maxCol = max(0, (lastFrame.first?.count ?? 1) - 1)
+            for match in lastSearchMatches {
+                context.setFillColor(match.isSelected ? activeMatchColor : matchColor)
+                for row in match.start.row...match.end.row {
+                    let startCol = (row == match.start.row) ? match.start.column : 0
+                    let endCol = (row == match.end.row) ? match.end.column : maxCol
+                    guard endCol >= startCol else { continue }
+                    let rect = CGRect(
+                        x: padding.left + CGFloat(startCol) * cellSize.width,
+                        y: padding.top + CGFloat(row) * cellSize.height,
+                        width: CGFloat(endCol - startCol + 1) * cellSize.width,
+                        height: cellSize.height
+                    )
+                    context.fill(rect)
+                }
+            }
         }
 
         // Pass 2: glyphs, underlines, and strikethroughs.
@@ -621,6 +688,18 @@ import SwiftUI
         grid.selectAll()
         hasSelection = true
         refresh()
+    }
+
+    @objc func performFindPanelAction(_ sender: Any?) {
+        onFindRequested?()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers?.lowercased() == "f" {
+            onFindRequested?()
+            return
+        }
+        super.keyDown(with: event)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {

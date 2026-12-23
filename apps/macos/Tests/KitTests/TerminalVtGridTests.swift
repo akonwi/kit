@@ -94,6 +94,35 @@ import Testing
         #expect(frame.cursor?.row == 0)
     }
 
+    @Test func searchesAcrossScrollbackAndCyclesMatches() throws {
+        let grid = try TerminalVtGrid(columns: 24, lines: 3)
+        var stream = DisplayOnlyANSIStream()
+        let raw = "first Error here\nline 2\nline 3\nline 4\nsecond error there\nline 6"
+        grid.write(stream.filter(Data(raw.utf8), complete: true))
+
+        // Search is case-insensitive ASCII and orders matches newest -> oldest.
+        let initial = grid.search(for: "error")
+        #expect(initial.total == 2)
+        #expect(initial.selectedIndex == 0)
+
+        let visible = grid.visibleSearchMatches()
+        #expect(visible.contains(where: { $0.isSelected }))
+
+        // Next moves toward older match (scrolls up to row with "first Error").
+        let next = grid.searchNext()
+        #expect(next.selectedIndex == 1)
+        #expect(!grid.scrollbar().isAtBottom)
+
+        // Previous moves back toward newest match.
+        let prev = grid.searchPrevious()
+        #expect(prev.selectedIndex == 0)
+
+        // Clearing removes highlights and resets state.
+        grid.clearSearch()
+        #expect(grid.currentSearchState() == .empty)
+        #expect(grid.visibleSearchMatches().isEmpty)
+    }
+
     @Test func resetClearsContentAndScrollback() throws {
         let grid = try TerminalVtGrid(columns: 16, lines: 3)
         grid.write(Array("one\r\ntwo\r\nthree\r\nfour".utf8))

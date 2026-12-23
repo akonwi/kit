@@ -114,6 +114,21 @@ struct VtFrame: Equatable, Sendable {
     let cursor: VtCursor?
 }
 
+/// A visible search match in viewport coordinates.
+struct VtSearchMatch: Equatable, Sendable {
+    let start: VtGridPoint
+    let end: VtGridPoint
+    let isSelected: Bool
+}
+
+/// Summary of the active terminal search.
+struct VtSearchState: Equatable, Sendable {
+    let total: Int
+    let selectedIndex: Int?
+
+    static let empty = VtSearchState(total: 0, selectedIndex: nil)
+}
+
 /// Default palette colors applied to the VT grid.
 struct VtPalette: Equatable, Sendable {
     let foreground: VtRGB
@@ -147,6 +162,8 @@ struct TerminalVtError: Error, CustomStringConvertible {
     nonisolated(unsafe) private var renderState: GhosttyRenderState?
     nonisolated(unsafe) private var rowIterator: GhosttyRenderStateRowIterator?
     nonisolated(unsafe) private var rowCells: GhosttyRenderStateRowCells?
+    nonisolated(unsafe) private var searchHandle: GhosttySearch?
+    private var activeQuery: String = ""
 
     private(set) var columns: UInt16
     private(set) var lines: UInt16
@@ -170,7 +187,8 @@ struct TerminalVtError: Error, CustomStringConvertible {
 
     deinit {
         // Callers own TerminalVtGrid on the main actor; release handles in
-        // reverse borrow order.
+        // reverse borrow order (search and render borrows before terminal).
+        if let searchHandle { ghostty_search_free(searchHandle) }
         if let rowCells { ghostty_render_state_row_cells_free(rowCells) }
         if let rowIterator { ghostty_render_state_row_iterator_free(rowIterator) }
         if let renderState { ghostty_render_state_free(renderState) }
@@ -178,10 +196,12 @@ struct TerminalVtError: Error, CustomStringConvertible {
     }
 
     private func release() {
+        if let searchHandle { ghostty_search_free(searchHandle) }
         if let rowCells { ghostty_render_state_row_cells_free(rowCells) }
         if let rowIterator { ghostty_render_state_row_iterator_free(rowIterator) }
         if let renderState { ghostty_render_state_free(renderState) }
         if let terminal { ghostty_terminal_free(terminal) }
+        searchHandle = nil
         rowCells = nil
         rowIterator = nil
         renderState = nil
@@ -194,11 +214,17 @@ struct TerminalVtError: Error, CustomStringConvertible {
         bytes.withUnsafeBufferPointer {
             ghostty_terminal_vt_write(terminal, $0.baseAddress, $0.count)
         }
+        if searchHandle != nil && !activeQuery.isEmpty {
+            refreshSearch()
+        }
     }
 
     func reset() {
         guard let terminal else { return }
         ghostty_terminal_reset(terminal)
+        if searchHandle != nil && !activeQuery.isEmpty {
+            refreshSearch()
+        }
     }
 
     func resize(columns: UInt16, lines: UInt16, cellWidthPx: UInt32 = 0, cellHeightPx: UInt32 = 0) {
@@ -267,6 +293,131 @@ struct TerminalVtError: Error, CustomStringConvertible {
     private func scroll(_ viewport: GhosttyTerminalScrollViewport) {
         guard let terminal else { return }
         ghostty_terminal_scroll_viewport(terminal, viewport)
+    }
+
+    // MARK: - Search
+
+    @discardableResult
+    func search(for query: String) -> VtSearchState {
+        guard let terminal else { return .empty }
+        guard !query.isEmpty else {
+            clearSearch()
+            return .empty
+        }
+        if searchHandle == nil {
+            var created: GhosttySearch?
+            guard ghostty_search_new(nil, &created, terminal) == GHOSTTY_SUCCESS, let created else {
+                return .empty
+            }
+            searchHandle = created
+        }
+        guard let searchHandle else { return .empty }
+
+        let changed = query.caseInsensitiveCompare(activeQuery) != .orderedSame
+        activeQuery = query
+        query.utf8CString.withUnsafeBufferPointer { buffer in
+            // Exclude trailing NUL byte.
+            let len = max(0, buffer.count - 1)
+            buffer.baseAddress?.withMemoryRebound(to: UInt8.self, capacity: len) { ptr in
+                var needle = GhosttyString(ptr: ptr, len: len)
+                _ = ghostty_search_set(searchHandle, GHOSTTY_SEARCH_OPT_NEEDLE, &needle)
+            }
+        }
+        _ = ghostty_search_run(searchHandle)
+        if changed {
+            _ = ghostty_search_set(searchHandle, GHOSTTY_SEARCH_OPT_SELECT_NEXT, nil)
+        }
+        return currentSearchState()
+    }
+
+    @discardableResult
+    func searchNext() -> VtSearchState {
+        guard let searchHandle, !activeQuery.isEmpty else { return .empty }
+        _ = ghostty_search_set(searchHandle, GHOSTTY_SEARCH_OPT_SELECT_NEXT, nil)
+        _ = ghostty_search_run(searchHandle)
+        return currentSearchState()
+    }
+
+    @discardableResult
+    func searchPrevious() -> VtSearchState {
+        guard let searchHandle, !activeQuery.isEmpty else { return .empty }
+        _ = ghostty_search_set(searchHandle, GHOSTTY_SEARCH_OPT_SELECT_PREV, nil)
+        _ = ghostty_search_run(searchHandle)
+        return currentSearchState()
+    }
+
+    func refreshSearch() {
+        guard let searchHandle, !activeQuery.isEmpty else { return }
+        _ = ghostty_search_run(searchHandle)
+    }
+
+    func clearSearch() {
+        activeQuery = ""
+        guard let searchHandle else { return }
+        _ = ghostty_search_set(searchHandle, GHOSTTY_SEARCH_OPT_NEEDLE, nil)
+    }
+
+    func currentSearchState() -> VtSearchState {
+        guard let searchHandle, !activeQuery.isEmpty else { return .empty }
+        var total: Int = 0
+        _ = ghostty_search_get(searchHandle, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES, &total)
+        var selected: Int = 0
+        let hasSelected = ghostty_search_get(searchHandle, GHOSTTY_SEARCH_DATA_SELECTED_INDEX, &selected) == GHOSTTY_SUCCESS
+        return VtSearchState(total: total, selectedIndex: hasSelected ? selected : nil)
+    }
+
+    func visibleSearchMatches() -> [VtSearchMatch] {
+        guard let terminal, let searchHandle, !activeQuery.isEmpty else { return [] }
+
+        var selectedMatch = Self.sizedSelection()
+        let hasSelected = ghostty_search_get(searchHandle, GHOSTTY_SEARCH_DATA_SELECTED_MATCH, &selectedMatch) == GHOSTTY_SUCCESS
+        let selectedCoords = hasSelected ? viewportBounds(of: selectedMatch, in: terminal) : nil
+
+        var buffer = GhosttySelectionBuffer(ptr: nil, cap: 0, len: 0)
+        let sizeResult = ghostty_search_get(searchHandle, GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES, &buffer)
+        guard sizeResult == GHOSTTY_OUT_OF_SPACE || sizeResult == GHOSTTY_SUCCESS, buffer.len > 0 else {
+            if let selectedCoords {
+                return [VtSearchMatch(start: selectedCoords.start, end: selectedCoords.end, isSelected: true)]
+            }
+            return []
+        }
+
+        var selections = [GhosttySelection](repeating: Self.sizedSelection(), count: buffer.len)
+        let got = selections.withUnsafeMutableBufferPointer { ptr -> GhosttyResult in
+            var filled = GhosttySelectionBuffer(ptr: ptr.baseAddress, cap: ptr.count, len: 0)
+            let result = ghostty_search_get(searchHandle, GHOSTTY_SEARCH_DATA_VIEWPORT_MATCHES, &filled)
+            buffer.len = filled.len
+            return result
+        }
+        guard got == GHOSTTY_SUCCESS else { return [] }
+
+        var results: [VtSearchMatch] = []
+        results.reserveCapacity(buffer.len)
+        for index in 0..<min(buffer.len, selections.count) {
+            guard let coords = viewportBounds(of: selections[index], in: terminal) else { continue }
+            let isSelected = selectedCoords.map { $0.start == coords.start && $0.end == coords.end } ?? false
+            results.append(VtSearchMatch(start: coords.start, end: coords.end, isSelected: isSelected))
+        }
+        return results
+    }
+
+    private func viewportBounds(of selection: GhosttySelection, in terminal: GhosttyTerminal) -> (start: VtGridPoint, end: VtGridPoint)? {
+        var startCoord = GhosttyPointCoordinate()
+        var endCoord = GhosttyPointCoordinate()
+        var startRef = selection.start
+        var endRef = selection.end
+        guard ghostty_terminal_point_from_grid_ref(terminal, &startRef, GHOSTTY_POINT_TAG_VIEWPORT, &startCoord) == GHOSTTY_SUCCESS,
+              ghostty_terminal_point_from_grid_ref(terminal, &endRef, GHOSTTY_POINT_TAG_VIEWPORT, &endCoord) == GHOSTTY_SUCCESS else {
+            return nil
+        }
+        let maxRow = Int(lines)
+        let startRow = Int(startCoord.y)
+        let endRow = Int(endCoord.y)
+        guard startRow >= 0, endRow >= 0, startRow < maxRow, endRow < maxRow else { return nil }
+        return (
+            VtGridPoint(column: Int(startCoord.x), row: startRow),
+            VtGridPoint(column: Int(endCoord.x), row: endRow)
+        )
     }
 
     // MARK: - Selection

@@ -1,11 +1,65 @@
 import AppKit
+import Observation
 import SwiftUI
+
+/// Observable bridge for the find bar in `TaskLogPane`, backed by
+/// `libghostty-vt`'s native full-scrollback `GhosttySearch`.
+@MainActor @Observable
+final class TaskTerminalSearchController {
+    var isPresented = false
+    var query = ""
+    private(set) var state = VtSearchState.empty
+    @ObservationIgnored weak var view: TerminalVtView?
+
+    func open() {
+        isPresented = true
+        if !query.isEmpty {
+            state = view?.search(for: query) ?? .empty
+        }
+    }
+
+    func close() {
+        isPresented = false
+        query = ""
+        state = .empty
+        view?.clearSearch()
+    }
+
+    func updateQuery(_ value: String) {
+        query = value
+        state = view?.search(for: value) ?? .empty
+    }
+
+    func next() {
+        guard !query.isEmpty else { return }
+        state = view?.searchNext() ?? .empty
+    }
+
+    func previous() {
+        guard !query.isEmpty else { return }
+        state = view?.searchPrevious() ?? .empty
+    }
+
+    func syncState(_ next: VtSearchState) {
+        if state != next {
+            state = next
+        }
+    }
+
+    var countLabel: String {
+        guard !query.isEmpty else { return "" }
+        guard state.total > 0 else { return "No matches" }
+        let current = (state.selectedIndex ?? 0) + 1
+        return "\(current) of \(state.total)"
+    }
+}
 
 /// Narrow SwiftUI bridge around the reusable `TerminalVtView` + `TerminalVtGrid`.
 /// Owns a single `TerminalVtGrid` instance per representable coordinator and
 /// resets its display when `follower.generation` advances.
 struct TaskTerminalView: NSViewRepresentable {
     let follower: TaskLogByteFollower
+    let search: TaskTerminalSearchController
     let theme: MicaTheme
     let accessibilityLabel: String
 
@@ -22,6 +76,13 @@ struct TaskTerminalView: NSViewRepresentable {
             grid: context.coordinator.grid
         )
         view.setAccessibilityDescription(accessibilityLabel)
+        view.onSearchStateChanged = { [weak search] next in
+            search?.syncState(next)
+        }
+        view.onFindRequested = { [weak search] in
+            search?.open()
+        }
+        search.view = view
         context.coordinator.view = view
         let coordinator = context.coordinator
         coordinator.onDetach = { [follower] in follower.detachConsumer() }
@@ -35,6 +96,7 @@ struct TaskTerminalView: NSViewRepresentable {
         let typography = Typography.shared
         view.update(theme: theme, fontFamily: typography.monoFamily, fontSize: typography.monoSize)
         view.setAccessibilityDescription(accessibilityLabel)
+        search.view = view
         context.coordinator.sync(generation: follower.generation)
     }
 
