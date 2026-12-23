@@ -4,7 +4,8 @@ import PackageDescription
 let package = Package(
     name: "Kit",
     platforms: [.macOS(.v15)],
-    products: [.executable(name: "Kit", targets: ["Kit"])],
+    products: [.library(name: "KitStreamingMarkdown", targets: ["KitStreamingMarkdown"]),
+               .executable(name: "Kit", targets: ["Kit"])],
     dependencies: [
         .package(path: "../apple/KitShared"),
         .package(path: "Vendor/CodeEditTextView"),

@@ -71,6 +71,10 @@ struct StreamingSettings: Codable, Equatable {
         get { richDuration ?? 320 }
         set { richDuration = newValue }
     }
+    var configuration: MarkdownStream.Configuration {
+        .init(interval: .milliseconds(intervalMS), phraseSize: Int(phraseSize), fadeDuration: .milliseconds(fadeMS),
+              initialOpacity: opacity / 100, acceleration: Int(acceleration))
+    }
     static let reading = Self(intervalMS: 120, phraseSize: 7, fadeMS: 300, opacity: 20, acceleration: 1)
     static let slower = Self(intervalMS: 135, phraseSize: 10, fadeMS: 360, opacity: 16, acceleration: 0)
 }
@@ -87,8 +91,8 @@ struct StreamingSettings: Codable, Equatable {
     var example = StreamingExample.prose { didSet { replay() } }
     private var custom = StreamingExample.prose.source
     var source: String { example == .custom ? custom : example.source }
-    private(set) var document = StreamingDocument(links: .kit)
-    private(set) var fades = DraftFades()
+    private(set) var stream = MarkdownStream(links: .kit)
+    var document: StreamingDocument { stream.document }
     private(set) var paused = false
     private(set) var interrupted = false
     var reference: String { interrupted ? document.source : source }
@@ -108,7 +112,7 @@ struct StreamingSettings: Codable, Equatable {
     var status: String { presentingHistory && !paused ? "Conversation" : interrupted ? "Interrupted" : finished ? "Complete" : paused ? "Paused" : document.ended ? "Catching up" : "Streaming" }
     var settings: StreamingSettings {
         didSet {
-            fades.configure(settings)
+            stream.configuration = settings.configuration
             save()
             if settings.delivery != oldValue.delivery { replay() }
         }
@@ -117,7 +121,7 @@ struct StreamingSettings: Codable, Equatable {
     init(file: URL = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support/Kit Streaming Playground/settings.json")) {
         self.file = file
         settings = (try? JSONDecoder().decode(StreamingSettings.self, from: Data(contentsOf: file))) ?? .reading
-        fades.configure(settings)
+        stream.configuration = settings.configuration
         save()
     }
 
@@ -154,10 +158,7 @@ struct StreamingSettings: Codable, Equatable {
         paused = false
         phase = 4
         interrupted = true
-        let prefix = String(document.source.prefix(visibleCount))
-        document = StreamingDocument(links: .kit)
-        document.append(prefix, final: true)
-        reveal(step: true)
+        stream.interrupt()
     }
 
     func skip() {
@@ -165,7 +166,7 @@ struct StreamingSettings: Codable, Equatable {
         paused = false
         phase = 4
         if !document.ended { deliver(all: true) }
-        reveal(step: true)
+        stream.flush()
     }
 
     func replay() {
@@ -179,61 +180,52 @@ struct StreamingSettings: Codable, Equatable {
         deliveryIndex = 0
         delivered = 0
         remaining = source[...]
-        document = StreamingDocument(links: .kit)
-        fades = DraftFades()
-        fades.configure(settings)
+        stream.pause()
+        stream = MarkdownStream(links: .kit, configuration: settings.configuration)
+        stream.onParse = { [weak metrics] in metrics?.recordParse($0) }
         paused = false
-        if !presentingHistory { deliver(); reveal() }
+        if !presentingHistory { deliver() }
         play()
     }
 
     func togglePause() {
         if finished { replay(); return }
         paused.toggle()
-        if paused { playback?.cancel() } else { play() }
+        if paused { playback?.cancel(); stream.pause() } else { stream.resume(); play() }
     }
 
     func step() {
         if finished { replay() }
         playback?.cancel()
-        if presentingHistory { advanceHistory(); paused = !finished; return }
+        stream.pause()
+        if presentingHistory {
+            advanceHistory()
+            if !presentingHistory { stream.flush() }
+            paused = !finished
+            return
+        }
         if delivered == visibleCount && !document.ended {
             deliveryIndex = (deliveryIndex + 1) % pattern.count
             deliver()
         }
-        reveal(step: true)
+        stream.flush()
         paused = !finished
     }
 
     private func advanceHistory() {
         phase += 1
-        if !presentingHistory { deliver(); reveal() }
+        if !presentingHistory { deliver() }
     }
 
     private func deliver(all: Bool = false) {
         let chunk = all ? remaining : remaining.prefix(pattern[deliveryIndex].size)
         delivered += chunk.count
         remaining = remaining[chunk.endIndex...]
-        document.append(String(chunk), final: remaining.isEmpty)
+        stream.append(String(chunk))
+        if remaining.isEmpty { stream.finish() }
     }
 
-    private func reveal(step: Bool = false) {
-        let previous = document.preview.blocks
-        let started = ContinuousClock.now
-        document.reveal(phraseSize: Int(settings.phraseSize), acceleration: Int(settings.acceleration), step: step)
-        let displayed = document.preview.blocks
-        if previous != displayed { metrics.recordParse(started.duration(to: .now)) }
-        if step || previous.count > displayed.count {
-            fades = DraftFades()
-            fades.configure(settings)
-            return
-        }
-        let date = Date()
-        for (index, block) in displayed.enumerated() {
-            let old = index < previous.count ? previous[index] : nil
-            if old != block { fades.append(block, at: index, replacing: old, date: date) }
-        }
-    }
+    private var nextDeliveryDelay: Int? { document.ended ? nil : pattern[deliveryIndex].delay }
 
     private func play() {
         playback = Task { [weak self] in
@@ -242,22 +234,11 @@ struct StreamingSettings: Codable, Equatable {
                 guard !Task.isCancelled else { return }
                 self?.advanceHistory()
             }
-            var beat = ContinuousClock.now + .milliseconds(self?.settings.intervalMS ?? 120)
-            var delivery = ContinuousClock.now + .milliseconds(self?.pattern[self?.deliveryIndex ?? 0].delay ?? 0)
-            while !Task.isCancelled, self?.finished == false {
-                let next = self?.document.ended == true ? beat : min(beat, delivery)
-                do { try await Task.sleep(until: next, clock: .continuous) } catch { return }
-                guard let self, !Task.isCancelled else { return }
-                let now = ContinuousClock.now
-                if !document.ended && now >= delivery {
-                    deliveryIndex = (deliveryIndex + 1) % pattern.count
-                    deliver()
-                    delivery = now + .milliseconds(pattern[deliveryIndex].delay)
-                }
-                if now >= beat {
-                    reveal()
-                    beat = now + .milliseconds(settings.intervalMS)
-                }
+            while let delay = self?.nextDeliveryDelay {
+                do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+                guard !Task.isCancelled, let self else { return }
+                deliveryIndex = (deliveryIndex + 1) % pattern.count
+                deliver()
             }
         }
     }
@@ -278,32 +259,10 @@ struct StreamingSettings: Codable, Equatable {
 
 struct StreamingPreview: View {
     let player: StreamingPlayer
-    @Environment(\.mica) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let (blocks, pending) = player.document.preview
-        let fades = player.fades
-        let source = String(player.document.source.prefix(player.visibleCount))
-        let images = source.contains("![") ? MarkdownImageResolver.references(source, content: MarkdownContent(source: source, links: .kit)) : [:]
-        VStack(alignment: .leading, spacing: MarkdownDocumentRow.blockSpacing) {
-            if !reduceMotion, let start = fades.latest {
-                TimelineView(.explicit((0...fades.frames).map { start.addingTimeInterval(Double($0) / 60) })) { tick in
-                    MarkdownBlocks(blocks: fades.paint(blocks, at: tick.date, color: theme.text), images: images)
-                }
-            } else {
-                MarkdownBlocks(blocks: blocks, images: images)
-            }
-            switch pending {
-            case .diagram, .figure:
-                StreamingRichPlaceholder(label: pending == .diagram ? "MERMAID" : player.document.figureLabel,
-                                         animated: player.settings.placeholderAnimated)
-            default: EmptyView()
-            }
-        }
-        .environment(\.markdownImages, player.images)
-        .environment(\.streamingPulse, player.settings.placeholderAnimated)
-        .environment(\.streamingRichFade, reduceMotion ? 0 : player.settings.richFadeMS / 1000)
-        .font(.kit(size: 14)).textSelection(.enabled)
+        KitStreamingMarkdownView(stream: player.stream, images: player.images,
+                                 placeholderAnimated: player.settings.placeholderAnimated,
+                                 richFadeMS: player.settings.richFadeMS)
     }
 }

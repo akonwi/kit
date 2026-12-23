@@ -7,6 +7,7 @@ import KitFigures
 public struct StreamingDocument {
     private let links: MarkdownLinks
     private var pending = ""
+    var hasPending: Bool { !pending.isEmpty }
     private var tail = ""
     private var settled: [MarkdownContent.Block] = []
     private var inlineReferences = false
@@ -36,12 +37,14 @@ public struct StreamingDocument {
         var end = chunk.endIndex
         if step || (ended && end == pending.endIndex) {
             end = pending.endIndex
+        } else if chunk.endIndex == pending.endIndex, let last = chunk.last, ".,!?;:…。！？、，；：".contains(last) {
+            end = pending.endIndex
         } else if let space = chunk.lastIndex(where: \.isWhitespace) {
             end = pending.index(after: space)
         } else if let space = pending.prefix(40).firstIndex(where: \.isWhitespace) {
             end = pending.index(after: space)
         } else if pending.prefix(40).count < 40 {
-            guard ended else { return }
+            guard ended || pending.last.map({ ".,!?;:…。！？、，；：".contains($0) }) == true else { return }
             end = pending.endIndex
         }
         let addition = String(pending[..<end])

@@ -13,124 +13,33 @@ import Testing
         #expect(PacedAssistantDraft.revealCount(in: repeated[...]) == 40)
     }
 
-    @Test func deliverySpansThreeBeatsThenBacklogRampsGradually() {
-        let draft = PacedAssistantDraft(settings: StreamingSettings())
-        let delivery = String(repeating: "one two ", count: 6)
-        draft.receive(AssistantDraft(id: "m", text: delivery), generation: "a", schedule: false)
-        for count in [16, 32, 48] {
-            draft.reveal(id: "m")
-            #expect(draft.paragraphs == [String(delivery.prefix(count))])
+    @Test func snapshotsStreamFencesAndReplaceCorrections() {
+        let draft = PacedAssistantDraft()
+        for text in ["Intro.\n\n```swift\nlet n = 1\n", "Intro.\n\n```swift\nlet n = 1\n```\n\nAfter.", "Corrected reply."] {
+            draft.receive(AssistantDraft(id: "m", text: text), generation: "a")
+            draft.stream.flush()
+            #expect(draft.stream.document.preview.blocks == MarkdownContent(source: text, links: .kit).blocks)
         }
-        let burst = delivery + String(repeating: "a ", count: 120)
-        draft.receive(AssistantDraft(id: "m", text: burst), generation: "a", schedule: false)
-        for count in [64, 82, 102, 124] {
-            draft.reveal(id: "m")
-            #expect(draft.paragraphs == [String(burst.prefix(count))])
-        }
+        draft.receive(AssistantDraft(id: "m", text: "New generation."), generation: "b")
+        #expect(draft.stream.document.source == "New generation.")
+        draft.complete(nil, generation: "b")
+        #expect(draft.id == nil)
     }
 
-    @Test func paragraphGapWaitsForVisibleTextAcrossDeliveries() {
-        let draft = PacedAssistantDraft(settings: StreamingSettings())
-        for suffix in ["\n", "\n\n", "\n\n\nNext."] {
-            draft.receive(AssistantDraft(id: "m", text: "First." + suffix), generation: "a", schedule: false)
-            draft.reveal(id: "m")
-            #expect(draft.paragraphs == (suffix.hasSuffix("Next.") ? ["First.", "Next."] : ["First."]))
-        }
-    }
-
-    @Test func softWrapAndBlankLineAcrossReveals() {
-        let draft = PacedAssistantDraft(settings: StreamingSettings())
-        var source = ""
-        for delta in ["First line.\n", "Soft wrap.\n", "\nNext block."] {
-            source += delta
-            draft.receive(AssistantDraft(id: "m", text: source), generation: "a", schedule: false)
-            draft.reveal(id: "m")
-        }
-        #expect(draft.paragraphs == ["First line. Soft wrap.", "Next block."])
-        let blocks = "Intro.\n## Title\nBody\nwrap.\n```swift\ncode\n```\nAfter."
-        #expect(PacedAssistantDraft.prosePrefix(blocks) == "Intro.\n## Title\nBody wrap.\nAfter.")
-    }
-
-    @Test func wordJoinersWaitForTheRestOfTheToken() {
-        for (start, end) in [("well-", "paced."), ("don'", "t!"), ("we’", "re."), ("longerthanonebeat-", "word.")] {
-            let draft = PacedAssistantDraft(settings: StreamingSettings())
-            draft.receive(AssistantDraft(id: "m", text: start), generation: "a", schedule: false)
-            #expect(!draft.reveal(id: "m"))
-            draft.receive(AssistantDraft(id: "m", text: start + end), generation: "a", schedule: false)
-            draft.reveal(id: "m")
-            #expect(draft.paragraphs == [start + end])
-        }
-    }
-
-    @Test func headingAndProseRemainReadableAcrossSplitFences() {
-        #expect(PacedAssistantDraft.prosePrefix("## Overview\nHere is **the change**.\n``") == "## Overview\nHere is **the change**.")
-        #expect(PacedAssistantDraft.prosePrefix("## Overview\nHere is **the change**.\n```swift\nprivate code\n``") == "## Overview\nHere is **the change**.")
-        #expect(PacedAssistantDraft.prosePrefix("## Overview\nHere is **the change**.\n```swift\nprivate code\n```\nAfter the code.") == "## Overview\nHere is **the change**.\nAfter the code.")
-    }
-
-    @Test func newGenerationAndCompletionClearProvisionalText() {
-        let draft = PacedAssistantDraft(settings: StreamingSettings())
-        draft.receive(AssistantDraft(id: "m", text: "First phrase."), generation: "a", schedule: false)
-        draft.reveal(id: "m")
+    @Test func matchingCompletionDrainsThenReleasesDraft() async throws {
+        let draft = PacedAssistantDraft()
+        draft.receive(AssistantDraft(id: "m", text: "First words"), generation: "a")
+        let final = TranscriptMessage(id: "m", role: "assistant", text: "First words here.", tools: [])
+        draft.complete(final, generation: "a")
+        #expect(draft.finishing)
         #expect(draft.id == "m")
-        #expect(draft.paragraphs == ["First phrase."])
-        draft.receive(AssistantDraft(id: "m", text: "Different phrase."), generation: "b", schedule: false)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while draft.finishing && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         #expect(draft.id == nil)
-        draft.reveal(id: "m")
-        #expect(draft.paragraphs == ["Different "])
-        draft.reveal(id: "m")
-        #expect(draft.paragraphs == ["Different phrase."])
-        draft.receive(nil, generation: "b", schedule: false)
-        #expect(draft.id == nil)
-        #expect(draft.paragraphs.isEmpty)
-    }
-
-    @Test func formattedTailKeepsTheHeadingAndClosesOpenSpansForDisplay() throws {
-        let draft = PacedAssistantDraft(settings: StreamingSettings())
-        var source = "## Overview\n\nA **clear "
-        func drain() {
-            draft.receive(AssistantDraft(id: "m", text: source), generation: "a", schedule: false)
-            while draft.reveal(id: "m") {}
-        }
-        drain()
-        #expect(draft.blocks == MarkdownContent(source: "## Overview\n\nA **clear**", links: .web).blocks)
-        source += "choice** is `swift "
-        drain()
-        #expect(draft.blocks == MarkdownContent(source: "## Overview\n\nA **clear choice** is `swift`", links: .web).blocks)
-        source += "test` with *emphasis*."
-        drain()
-        #expect(draft.blocks == MarkdownContent(source: source, links: .web).blocks)
-        let plain = VStack(alignment: .leading, spacing: MarkdownDocumentRow.blockSpacing) {
-            Text(verbatim: "Overview")
-            Text(verbatim: "A clear choice is swift test with emphasis.")
-        }.font(.kit(size: 14)).lineSpacing(5)
-        for width in [240.0, 480.0] {
-            let preview = ImageRenderer(content: AssistantDraftRow(draft: draft).frame(width: width))
-            let final = ImageRenderer(content: MarkdownView(source: source).frame(width: width))
-            let baseline = ImageRenderer(content: plain.frame(width: width))
-            let height = try #require(preview.cgImage?.height)
-            #expect(height == final.cgImage?.height)
-            print("draft width=\(width) plain=\(try #require(baseline.cgImage?.height)) rich=\(height)")
-        }
-    }
-
-    @Test func settledBlocksStayInertAcrossLaterFormatting() {
-        let draft = PacedAssistantDraft(settings: StreamingSettings())
-        for suffix in ["", "\n\nNew **phrase**.", "\n\nNew **phrase**. More."] {
-            draft.receive(AssistantDraft(id: "m", text: "## [Guide](https://example.com) " + suffix),
-                          generation: "a", schedule: false)
-            while draft.reveal(id: "m") {}
-            #expect(draft.blocks.first == .heading(2, AttributedString("Guide")))
-        }
-    }
-
-    @Test func quotedFencesWaitForCompletion() {
-        let source = "Intro.\n> ```swift\n> let x = 2\n> ```\nAfter."
-        #expect(PacedAssistantDraft.prosePrefix(source) == "Intro.\nAfter.")
     }
 
     @Test func authoritativeCompletionKeepsRowIDAndMarksFinalArrival() {
-        let draft = PacedAssistantDraft(settings: StreamingSettings()), workspace = WorkspaceState(demo: false)
+        let draft = PacedAssistantDraft(), workspace = WorkspaceState(demo: false)
         let presentation = TranscriptPresentationState()
         let prompt = TranscriptMessage(id: "q", role: "user", text: "Question", tools: [])
         func input(_ messages: [TranscriptMessage]) -> NativeTranscript {
@@ -142,12 +51,12 @@ import Testing
         let initial = input([prompt]), adapter = NativeTranscriptCoordinator(initial)
         defer { adapter.stop() }
         adapter.receive(initial)
-        draft.receive(AssistantDraft(id: "m", text: "Overview."), generation: "a", schedule: false)
-        draft.reveal(id: "m")
+        draft.receive(AssistantDraft(id: "m", text: "Overview."), generation: "a")
+        draft.stream.flush()
         adapter.receive(input([prompt]))
         #expect(adapter.indices["message:m"] == 1)
         #expect(adapter.messages.last?.role == "assistant-draft")
-        draft.receive(nil, generation: "a", schedule: false)
+        draft.receive(nil, generation: "a")
         let final = TranscriptMessage(id: "m", role: "assistant", text: TranscriptScrollBench.reply(4), tools: [])
         adapter.receive(input([prompt, final]))
         #expect(adapter.indices == ["message:q": 0, "message:m": 1])
@@ -155,17 +64,6 @@ import Testing
         #expect(adapter.arrival == "message:m")
     }
 
-}
-
-private extension PacedAssistantDraft {
-    var paragraphs: [String] {
-        blocks.map {
-            switch $0 {
-            case .paragraph(let text), .heading(_, let text): String(text.characters)
-            default: "unsupported"
-            }
-        }
-    }
 }
 
 extension PacedAssistantDraftTests {
@@ -193,23 +91,23 @@ extension PacedAssistantDraftTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["KIT_DRAFT_FRAMES"] != nil))
     func renderComparison() throws {
         let folder = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["KIT_DRAFT_FRAMES"]))
-        let draft = PacedAssistantDraft(fadeEnabled: true)
+        let draft = PacedAssistantDraft()
         let theme = MicaTheme(dark: false)
         let source = "## A softer arrival\n\nThe first words stay still while **each new phrase** comes into focus. You can keep reading without losing your place.\n\nTry running `swift test` in the project directory. The output will show which checks passed and where to look next.\n\n### One more detail\n\nWhen the reply finishes, the final Markdown takes over *immediately*."
         for i in 0..<200 {
             let date = Date(timeIntervalSinceReferenceDate: Double(i) / 40)
             if i % 12 == 0 {
                 let text = String(source.prefix((i / 12 + 1) * 32))
-                draft.receive(AssistantDraft(id: "a", text: text), generation: "a", schedule: false)
+                draft.receive(AssistantDraft(id: "a", text: text), generation: "a")
             }
-            if i % 3 == 0 { draft.reveal(id: "a", at: date) }
-            let painted = draft.fades.paint(draft.blocks, at: date, color: theme.text)
+            if i % 3 == 0 { draft.stream.reveal(step: false, date: date) }
+            let painted = draft.stream.fades.paint(draft.stream.document.preview.blocks, at: date, color: theme.text)
             let view = HStack(alignment: .top, spacing: 24) {
                 ForEach([false, true], id: \.self) { fade in
                     VStack(alignment: .leading, spacing: 18) {
                         Text(fade ? "B   /   Soft arrival" : "A   /   Full contrast").foregroundStyle(theme.muted)
                         if i >= 160 { MarkdownView(source: source) }
-                        else { MarkdownBlocks(blocks: fade ? painted : draft.blocks) }
+                        else { MarkdownBlocks(blocks: fade ? painted : draft.stream.document.preview.blocks) }
                     }.frame(width: 380, alignment: .leading)
                 }
             }.font(.kit(size: 14)).foregroundStyle(theme.text).environment(\.mica, theme)
@@ -220,7 +118,7 @@ extension PacedAssistantDraftTests {
             let data = try #require(bitmap.representation(using: .png, properties: [:]))
             try data.write(to: folder.appendingPathComponent(String(format: "%04d.png", i)))
         }
-        #expect(draft.blocks == MarkdownContent(source: source, links: .web).blocks)
+        #expect(draft.stream.document.preview.blocks == MarkdownContent(source: source, links: .web).blocks)
     }
 }
 

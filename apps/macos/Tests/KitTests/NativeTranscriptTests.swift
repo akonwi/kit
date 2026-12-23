@@ -372,7 +372,7 @@ import Testing
     }
 
     @Test func fadingDraftGrowsThroughIntermediateHeights() async throws {
-        let draft = PacedAssistantDraft(fadeEnabled: true)
+        let draft = PacedAssistantDraft()
         let text = "# The art of making software feel fast\n\n" + String(repeating:
             "There's an interesting distinction between software that **is fast** and software that **feels fast**. They are surprisingly different engineering problems.\n\n", count: 12)
         draft.receive(AssistantDraft(id: "long", text: text), generation: "live")
@@ -430,8 +430,8 @@ import Testing
         window.orderFront(nil)
         defer { adapter.stop(); window.close() }
         func publish(_ text: String) {
-            draft.receive(AssistantDraft(id: "answer", text: text), generation: "live", schedule: false)
-            while draft.reveal(id: "answer") {}
+            draft.receive(AssistantDraft(id: "answer", text: text), generation: "live")
+            draft.stream.flush()
             adapter.receive(input())
         }
         func replyHeight() -> CGFloat {
@@ -470,7 +470,7 @@ import Testing
         }
 
         let markdown = "## An opening sentence\n\n" + longer + "\n\n```swift\nlet done = true\n```"
-        draft.receive(nil, generation: "live", schedule: false)
+        draft.receive(nil, generation: "live")
         rows.append(TranscriptMessage(id: "answer", role: "assistant", text: markdown, tools: []))
         active = false
         adapter.receive(input())

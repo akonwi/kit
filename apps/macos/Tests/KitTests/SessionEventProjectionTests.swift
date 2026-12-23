@@ -665,10 +665,10 @@ struct SessionEventProjectionTests {
             if item.sequence == 3 { #expect(draft.id == nil) }
             if item.sequence == 4 {
                 #expect(draft.id == "progress")
-                #expect(draft.blocks == [.paragraph(AttributedString("Checking "))])
+                #expect(draft.stream.document.preview.blocks == [.paragraph(AttributedString("Checking"))])
             }
         }
-        #expect(draft.blocks.isEmpty)
+        #expect(draft.stream.document.preview.blocks.isEmpty)
         #expect(state.session.messages.map(\.role) == ["tools", "assistant", "tools"])
         #expect(state.session.messages[1].text == "Checking the next **file** now.")
     }

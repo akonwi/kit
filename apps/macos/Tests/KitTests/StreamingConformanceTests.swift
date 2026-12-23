@@ -68,3 +68,33 @@ extension StreamingConformanceTests {
         #expect(MarkdownImageResolver.references(code, content: MarkdownContent(source: code, links: .kit)).isEmpty)
     }
 }
+
+extension StreamingConformanceTests {
+    @MainActor @Test func streamDrainsAfterDeliveryWithoutAView() async throws {
+        let stream = MarkdownStream(configuration: .init(interval: .milliseconds(10)))
+        stream.pause()
+        stream.append("Hello **world")
+        stream.append("** and goodbye.")
+        stream.finish()
+        #expect(stream.document.ended)
+        #expect(stream.document.visibleCount == 0)
+        stream.resume()
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !stream.finished && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(stream.finished)
+        #expect(stream.document.preview.blocks == MarkdownContent(source: "Hello **world** and goodbye.", links: .web).blocks)
+    }
+
+    @MainActor @Test func interruptionCancelsPendingReveal() async throws {
+        let stream = MarkdownStream(configuration: .init(interval: .milliseconds(10)))
+        stream.append("Visible")
+        stream.flush()
+        stream.append(" but still buffered")
+        stream.interrupt()
+        stream.append(" late delivery")
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(stream.finished)
+        #expect(stream.document.source == "Visible")
+        #expect(stream.document.visibleCount == 7)
+    }
+}
