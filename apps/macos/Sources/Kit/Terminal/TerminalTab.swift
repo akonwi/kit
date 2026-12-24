@@ -55,7 +55,7 @@ final class TerminalTab: Identifiable {
         do {
             let cwd = Self.startingDirectory(directory)
             let transport = LocalPtyTransport(directory: cwd, initialInput: initialInput)
-            let resolvedTheme = theme ?? MicaTheme(dark: TerminalTheme.shared.current.dark)
+            let resolvedTheme = theme ?? MicaTheme(dark: NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
             let interactive = try InteractiveTerminalView(theme: resolvedTheme, transport: transport)
             interactive.owner = self
             try interactive.start()

@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Builds libghostty-vt as a dynamic macOS arm64 framework into Vendor/GhosttyVt
-# (not committed), at the same pinned Ghostty commit as build_ghosttykit.sh:
+# (not committed), at a pinned Ghostty commit:
 #
 #   GhosttyVt.xcframework    dynamic libghostty-vt framework for macOS arm64
 #
 # Dynamic linkage keeps libghostty-vt's internal symbols (wuffs, simdutf,
-# highway, compiler-rt) isolated from static libghostty-internal.a in
-# GhosttyKit.xcframework via Mach-O two-level namespaces. Only public
+# highway, compiler-rt) isolated behind Mach-O two-level namespaces. Only public
 # _ghostty_* VT entry points are exported.
 #
 #   build_ghosttyvt.sh            build if missing or out of date
@@ -17,8 +16,8 @@ APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:-build}"
 case "$MODE" in build|--check|--force) ;; *) echo "usage: $0 [--check|--force]" >&2; exit 2 ;; esac
 
-GHOSTTY_COMMIT="$(sed -n 's/^GHOSTTY_COMMIT=//p' "$APP_ROOT/script/build_ghosttykit.sh")"
-ZIG_VERSION="$(sed -n 's/^ZIG_VERSION=//p' "$APP_ROOT/script/build_ghosttykit.sh")"
+GHOSTTY_COMMIT=83edd491e3024ae5e50393d62877b8897da1cccd
+ZIG_VERSION=0.16.0
 BUILD_FLAGS=(-Demit-lib-vt=true -Doptimize=ReleaseFast -Di18n=false -Dsentry=false -Demit-xcframework=false)
 
 OUT="$APP_ROOT/Vendor/GhosttyVt"
@@ -26,7 +25,7 @@ SRC="${GHOSTTY_SRC:-$APP_ROOT/.build/ghostty-src}"
 stamp="$(
   {
     echo "$GHOSTTY_COMMIT $ZIG_VERSION ${BUILD_FLAGS[*]}"
-    shasum -a 256 "${BASH_SOURCE[0]}" "$APP_ROOT/script/build_ghosttykit.sh" | awk '{print $1}'
+    shasum -a 256 "${BASH_SOURCE[0]}" | awk '{print $1}'
   } | shasum -a 256 | awk '{print $1}'
 )"
 

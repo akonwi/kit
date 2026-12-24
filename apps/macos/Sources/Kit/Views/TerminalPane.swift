@@ -1,8 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// A terminal tab's pane: the shell, drawn edge to edge in the Kit theme,
-/// which `TerminalTheme` keeps every terminal in.
+/// A terminal tab's pane: the shell, drawn edge to edge in the active Kit theme.
 /// The terminal is in a window only while its tab is on screen, so a
 /// hidden terminal stops drawing while its shell keeps running.
 struct TerminalPane: View {

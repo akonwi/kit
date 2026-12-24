@@ -27,7 +27,6 @@ let package = Package(
             .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
             .product(name: "HTTPTypes", package: "swift-http-types"),
             .product(name: "HTTPTypesFoundation", package: "swift-http-types"),
-            "GhosttyKit",
             "GhosttyVt",
             .product(name: "KitClient", package: "KitShared"),
             .product(name: "KitMermaid", package: "KitShared"),
@@ -53,10 +52,8 @@ let package = Package(
             .linkedFramework("UserNotifications"),
             .linkedLibrary("c++")
         ]),
-        // libghostty, built by script/build_ghosttykit.sh at a pinned commit.
-        .binaryTarget(name: "GhosttyKit", path: "Vendor/Ghostty/GhosttyKit.xcframework"),
         // libghostty-vt, built as a dynamic framework by script/build_ghosttyvt.sh
-        // at the same pinned commit so its internal symbols stay isolated from GhosttyKit.
+        // at a pinned Ghostty commit.
         .binaryTarget(name: "GhosttyVt", path: "Vendor/GhosttyVt/GhosttyVt.xcframework"),
         .testTarget(name: "KitTests", dependencies: [
             "Kit",

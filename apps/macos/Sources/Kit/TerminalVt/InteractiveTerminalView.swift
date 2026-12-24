@@ -291,3 +291,20 @@ import Foundation
         return []
     }
 }
+
+extension NSPasteboard {
+    /// Plain text for a terminal: files become shell-quoted paths.
+    func terminalText() -> String? {
+        if let urls = readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
+           !urls.isEmpty {
+            return urls.map { Self.shellQuoted($0.path) }.joined(separator: " ")
+        }
+        return string(forType: .string)
+    }
+
+    nonisolated private static func shellQuoted(_ value: String) -> String {
+        let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "/._-+@%:,"))
+        if !value.isEmpty, value.unicodeScalars.allSatisfy({ safe.contains($0) }) { return value }
+        return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+}
