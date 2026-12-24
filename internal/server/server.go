@@ -886,6 +886,8 @@ func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportPr
 	configs = append(configs, droids.OpenCode{APIKey: openCodeKey, APIKeySource: openCodeKeySource, ErrorReporter: reportProviderError})
 	googleKey, googleKeySource, googleSource := providerAPIKey(store, auth.GoogleProviderID, googleAPIKeyFromEnvironment())
 	configs = append(configs, droids.Google{APIKey: googleKey, APIKeySource: googleKeySource, ErrorReporter: reportProviderError})
+	subqKey, subqKeySource, subqSource := providerAPIKey(store, auth.SubQProviderID, os.Getenv("SUBQ_API_KEY"))
+	configs = append(configs, droids.SubQ{APIKey: subqKey, APIKeySource: subqKeySource, ErrorReporter: reportProviderError})
 	providers, err := droids.NewProvidersWithOptions(ctx, droids.RegistryOptions{
 		ModelCatalogCache:   droids.FileModelCatalogCache{Path: paths.ModelCatalogCache},
 		ModelListingFailure: reportListingFailure,
@@ -899,6 +901,7 @@ func providersFromEnvironment(ctx context.Context, paths apphome.Paths, reportPr
 		auth.OpenCodeProviderID:    openCodeSource,
 		auth.OpenCodeGoProviderID:  openCodeGoSource,
 		auth.GoogleProviderID:      googleSource,
+		auth.SubQProviderID:        subqSource,
 		auth.OpenAICodexProviderID: codexSource,
 	}, nil
 }
@@ -955,6 +958,12 @@ func availableProviderIDs(ctx context.Context, paths apphome.Paths, sources map[
 	} else {
 		record, err := store.LoadAPIKey(ctx, auth.OpenCodeGoProviderID)
 		set[auth.OpenCodeGoProviderID] = err == nil && record.APIKey != ""
+	}
+	if sources[auth.SubQProviderID] == localdiscovery.CredentialSourceEnvironment {
+		set[auth.SubQProviderID] = os.Getenv("SUBQ_API_KEY") != ""
+	} else {
+		record, err := store.LoadAPIKey(ctx, auth.SubQProviderID)
+		set[auth.SubQProviderID] = err == nil && record.APIKey != ""
 	}
 	if sources[auth.GoogleProviderID] == localdiscovery.CredentialSourceEnvironment {
 		set[auth.GoogleProviderID] = googleAPIKeyFromEnvironment() != ""

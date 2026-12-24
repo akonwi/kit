@@ -28,7 +28,7 @@ type providerAccess struct {
 	sources map[string]localdiscovery.CredentialSource
 	// configured lists the providers the server has credentials for.
 	configured func(context.Context) []string
-	// resetModels drops a provider's account model listing, as at logout; it
+	// resetModels drops a provider's account model listing when credentials change; it
 	// may be nil.
 	resetModels func(string)
 }
@@ -220,7 +220,13 @@ func registerProviderRoutes(mux *http.ServeMux, p providerAccess, logger *slog.L
 		if err != nil {
 			return httpapi.NoBody{}, err
 		}
-		return httpapi.NoBody{}, login.Login(ctx, provider.ID, input.APIKey)
+		if err := login.Login(ctx, provider.ID, input.APIKey); err != nil {
+			return httpapi.NoBody{}, err
+		}
+		if p.resetModels != nil {
+			p.resetModels(provider.ID)
+		}
+		return httpapi.NoBody{}, nil
 	})
 	httpapi.Handle(mux, options, httpapi.DeleteProviderCredentials, func(ctx context.Context, path httpapi.ProviderPath, _ httpapi.NoBody) (httpapi.NoBody, error) {
 		provider, err := p.changeable(path.ProviderID)

@@ -3307,7 +3307,7 @@ func validateThinkingLevel(model droids.Model, level string) error {
 	if level == "none" || level == "off" {
 		// These APIs turn reasoning off only on models that list "none".
 		if (model.API != droids.ModelAPIOpenAIResponses && model.API != droids.ModelAPIOpenAICodexResponses &&
-			model.API != droids.ModelAPIGoogleInteractions) || !model.Reasoning {
+			model.API != droids.ModelAPIGoogleInteractions && model.ReasoningMode != droids.ReasoningModeRequired) || !model.Reasoning {
 			return nil
 		}
 		for _, supported := range model.ReasoningLevels {

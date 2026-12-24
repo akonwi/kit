@@ -186,10 +186,12 @@ type providerEntry struct {
 	// listed, but Resolve and Stream still serve them by namespaced selector.
 	retired map[string]Model
 	// listing optionally fetches the provider's own model listing.
-	listing         providerModelListing
-	canonicalModels bool
-	stream          streamFn
-	validateReplay  func(context.Context, Model, []Message) error
+	listing providerModelListing
+	// allowEmptyListing permits an authoritative account listing with no agent models.
+	allowEmptyListing bool
+	canonicalModels   bool
+	stream            streamFn
+	validateReplay    func(context.Context, Model, []Message) error
 	// validateRequestReplay optionally supersedes validateReplay with the exact
 	// request projection.
 	validateRequestReplay func(context.Context, Model, Request) error
@@ -615,7 +617,8 @@ func (r *registry) listingTargets() []listingTarget {
 // applyListing makes a provider list exactly the listed models and serve,
 // unlisted, every model it served before and the listing's unlisted models.
 // Models whose metadata the provider's image policy rejects are left out, and
-// a listing with no usable models changes nothing. Like applyCatalogUpdates,
+// a listing with no usable models changes nothing unless the entry explicitly
+// accepts authoritative empty listings. Like applyCatalogUpdates,
 // it replaces the entry's maps rather than mutating them.
 func (r *registry) applyListing(providerID string, listedModels, unlistedModels []Model) {
 	entry, ok := r.entries[providerID]
@@ -631,7 +634,7 @@ func (r *registry) applyListing(providerID string, listedModels, unlistedModels 
 			listed[model.ID] = cloneModel(model)
 		}
 	}
-	if len(listed) == 0 {
+	if len(listed) == 0 && !entry.allowEmptyListing {
 		return
 	}
 	retired := make(map[string]Model, len(entry.retired)+len(entry.models)+len(unlistedModels))

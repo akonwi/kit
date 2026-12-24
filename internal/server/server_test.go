@@ -324,3 +324,43 @@ func TestRunRejectsAnUnreachableListenOverride(t *testing.T) {
 		t.Fatalf("Run() error = %v, want the listen address rule", err)
 	}
 }
+
+func TestSubQRegistrationAndCredentialPrecedence(t *testing.T) {
+	t.Setenv("SUBQ_API_KEY", "")
+	paths := apphome.FromHome(filepath.Join(t.TempDir(), "kit"))
+	store := auth.NewStore(paths.Auth)
+	if err := store.ReplaceAPIKey(t.Context(), auth.SubQProviderID, "synthetic-stored"); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		environment string
+		source      localdiscovery.CredentialSource
+		key         string
+	}{
+		{"", localdiscovery.CredentialSourceStore, "synthetic-stored"},
+		{"synthetic-env", localdiscovery.CredentialSourceEnvironment, "synthetic-env"},
+	} {
+		t.Setenv("SUBQ_API_KEY", test.environment)
+		providers, sources, err := providersFromEnvironment(t.Context(), paths, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		model, ok := providers.Model("subq/subq-savant-latest")
+		if !ok || model.Provider != "subq" || model.API != droids.ModelAPIOpenAIChat {
+			t.Fatalf("model=%#v ok=%v", model, ok)
+		}
+		if sources[auth.SubQProviderID] != test.source || !slices.Contains(availableProviderIDs(t.Context(), paths, sources), auth.SubQProviderID) {
+			t.Fatalf("sources=%v", sources)
+		}
+		key, source, _ := providerAPIKey(store, auth.SubQProviderID, test.environment)
+		if source != nil {
+			key, err = source(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if key != test.key {
+			t.Fatalf("key source returned unexpected credential")
+		}
+	}
+}

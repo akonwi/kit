@@ -430,6 +430,7 @@ test fn a_browser_login_without_the_redirect_takes_one_pasted_code() Void!Str {
   press(terminal, "down")
   press(terminal, "down")
   press(terminal, "down")
+  press(terminal, "down")
   press(terminal, "return")
   try testing::assert(
     wait_for_text(terminal, "https://claude.example.test/authorize"),
@@ -499,6 +500,7 @@ test fn ctrl_d_logs_out_of_the_selected_rows_server_provider() Void!Str {
 
   try testing::assert(shows(terminal, "ctrl+d log out"), "the picker teaches the logout binding")
   // Claude shares the anthropic credential with the Anthropic API-key row.
+  press(terminal, "down")
   press(terminal, "down")
   press(terminal, "down")
   press(terminal, "down")
@@ -581,4 +583,34 @@ test fn closing_the_flow_lets_a_logout_finish_and_report() Void!Str {
   model.logout_gate.send("done")
   let report = wait_for_logout_report(terminal, model)
   testing::assert(report == "OpenAI Codex|", "the outcome is still reported: {report}")
+}
+
+test fn subq_search_opens_api_key_login_and_submits_its_provider_id() Void!Str {
+  let terminal = headless::new(80, 32)
+  defer terminal.destroy()
+  let model = new_model()
+  let renderer = mount(terminal, model)
+  defer renderer.destroy()
+  terminal.flush()
+
+  type_text(terminal, "subq")
+  try testing::assert(
+    selected_row(terminal) == "SubQ           API key",
+    "search selects SubQ: {selected_row(terminal)}",
+  )
+  press(terminal, "return")
+  try testing::assert(wait_for_text(terminal, "Connect SubQ"), "activation opens SubQ API-key login")
+  type_text(terminal, "synthetic-subq")
+  press(terminal, "return")
+  mut attempts = 0
+  while model.authenticated == 0 and attempts < 200 {
+    terminal.flush()
+    time::Sleep(time::Millisecond * 2)
+    attempts =+ 1
+  }
+  try testing::assert(model.authenticated == 1, "the installed credential is reported once")
+  testing::assert(
+    model.api_provider == "subq" and model.api_key == "synthetic-subq",
+    "the SubQ provider ID and key are submitted: {model.api_provider}",
+  )
 }

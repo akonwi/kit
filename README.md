@@ -104,8 +104,9 @@ kit auth logout openai-codex
 ```
 
 A normal `kit` invocation starts the native terminal client. It
-starts or discovers the daemon, offers OpenAI, Anthropic, OpenCode Zen, and OpenCode Go API-key
-login plus OpenAI Codex and Claude Pro/Max subscription login when credentials are
+starts or discovers the daemon, offers OpenAI, Anthropic, OpenCode Zen,
+OpenCode Go, SubQ, and Google Gemini API-key login plus OpenAI Codex and
+Claude Pro/Max subscription login when credentials are
 missing, resumes the latest usable session
 for the selected working directory, and restores its persisted transcript snapshot. `kit sessions` opens a bounded
 primary-screen session manager before transitioning to the normal TUI for an
@@ -129,7 +130,11 @@ managed Claude subscription access token. `OPENCODE_API_KEY` enables both the `o
 `https://opencode.ai/zen/go/v1`; models are routed to Responses, Chat Completions,
 Anthropic Messages, or Google's Interactions API according to their models.dev metadata, which the server keeps fresh ([model catalog](docs/features/model-catalog.md)). `GEMINI_API_KEY`, or
 `GOOGLE_API_KEY`, enables the `google/*` Gemini catalog through Google's
-Interactions API. Without explicit provider environment credentials, the
+Interactions API. `SUBQ_API_KEY` enables the `subq/*` Savant catalog using
+SubQ's Chat Completions endpoint at `https://api.subq.ai/v1`; use
+`subq/subq-savant-latest` or a reviewed versioned model. SubQ is also available
+through standard API-key login ([SubQ provider](docs/features/subq-provider.md)).
+Without explicit provider environment credentials, the
 daemon uses the locked, atomic `~/.kit/auth.json` store and
 persists refresh-token rotations. Provider environment is read only at daemon
 startup, takes precedence over the file store, and refreshes only in memory, so

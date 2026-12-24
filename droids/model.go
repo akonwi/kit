@@ -23,6 +23,8 @@ type OutputLimitMode string
 type ReasoningMode string
 
 const (
+	// ReasoningModeRequired exposes effort choices without an off setting.
+	ReasoningModeRequired ReasoningMode = "required"
 	ReasoningModeBudget   ReasoningMode = "budget"
 	ReasoningModeAdaptive ReasoningMode = "adaptive"
 )
@@ -33,7 +35,7 @@ const (
 	OutputLimitProviderControlled OutputLimitMode = "provider-controlled"
 )
 
-// TemperaturePolicy describes temperature compatibility for Responses requests.
+// TemperaturePolicy describes temperature compatibility for provider requests.
 // The zero value preserves forwarding behavior; it is not verified support.
 type TemperaturePolicy string
 
@@ -209,7 +211,7 @@ func validateReasoning(model Model, level string) error {
 		return nil
 	}
 	if level == "none" || level == "off" {
-		if !reasoningOffRequiresNoneLevel(model.API) || !model.Reasoning || containsString(model.ReasoningLevels, "none") {
+		if (!reasoningOffRequiresNoneLevel(model.API) && model.ReasoningMode != ReasoningModeRequired) || !model.Reasoning || containsString(model.ReasoningLevels, "none") {
 			return nil
 		}
 		return fmt.Errorf("droids: model %q does not support disabling reasoning", model.ID)
