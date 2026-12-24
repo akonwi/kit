@@ -177,6 +177,7 @@ final class WorkspaceState {
     /// File tabs' find bars, made as they're first asked for. Each is
     /// observed itself; making one doesn't re-render the workspace.
     @ObservationIgnored private var finds: [WorkspacePane: FileFind] = [:]
+    @ObservationIgnored private var taskFinds: [WorkspacePane: TaskTerminalSearchController] = [:]
     /// Makes the engine behind each browser tab.
     @ObservationIgnored var makeBrowserEngine: @MainActor () -> any BrowserEngine = WebKitBrowserEngine.make
     /// Where browser downloads and terminal notifications are reported.
@@ -368,6 +369,7 @@ final class WorkspaceState {
         markdownSources.remove(pane)
         lineReveals.removeValue(forKey: pane)
         finds.removeValue(forKey: pane)
+        taskFinds.removeValue(forKey: pane)
         panes.removeAll { $0 == pane }
         tile.panes.remove(at: index)
         if tile.panes.isEmpty {
@@ -553,6 +555,7 @@ final class WorkspaceState {
         markdownSources = Set(panes.filter { $0.isMarkdown && sources.contains($0.id) })
         lineReveals = [:]
         finds = [:]
+        taskFinds = [:]
         let order = tree.tiles
         focusedTile = order[min(max(arrangement.focused, 0), order.count - 1)]
         zoomedTile = arrangement.zoomed && order.count > 1 ? focusedTile : nil
@@ -669,6 +672,15 @@ final class WorkspaceState {
         if let find = finds[pane] { return find }
         let find = FileFind()
         finds[pane] = find
+        return find
+    }
+
+    /// A background task log tab's find bar; nil for other tabs.
+    func taskFind(for pane: WorkspacePane) -> TaskTerminalSearchController? {
+        guard case .task = pane else { return nil }
+        if let find = taskFinds[pane] { return find }
+        let find = TaskTerminalSearchController()
+        taskFinds[pane] = find
         return find
     }
 

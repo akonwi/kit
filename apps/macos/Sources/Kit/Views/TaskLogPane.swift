@@ -4,28 +4,40 @@ import KitPresentation
 import SwiftUI
 
 /// A background task's Log tab (ADR 0091): the command, its clock and Stop
-/// while it runs or how it ended once it settles, then its log, which stays
-/// pinned to the end until scrolled away from. One tab per key shows the
-/// key's latest run; when the key runs again, the log starts over.
+/// while it runs or how it ended once it settles, then its log rendered in a
+/// process-free `libghostty-vt` grid view, which stays pinned to the end until
+/// scrolled away from. One tab per key shows the key's latest run; when the
+/// key runs again, the log starts over.
 struct TaskLogPane: View {
     @Environment(\.mica) private var theme
     let state: SessionStore
     let key: String
-    @State private var follower = TaskLogFollower()
+    @State private var follower = TaskLogByteFollower()
+    @FocusState private var searchFocused: Bool
 
+    private var search: TaskTerminalSearchController? { state.ui.workspace.taskFind(for: .task(key)) }
     private var task: BackgroundTaskRecord? { state.selected?.latestTask(key: key) }
     private var active: Bool { state.ui.workspace.isVisible(.task(key)) }
+    private var followKey: String { "\(state.selectedID)|\(task?.id ?? "")" }
 
     var body: some View {
         VStack(spacing: 0) {
             header
+            if let search, search.isPresented {
+                Rule()
+                findBar(search)
+            }
             Rule()
             log
         }
         .background(theme.surface)
         .onChange(of: active, initial: true) { _, shown in if shown { state.touchTaskTab(key) } }
-        .onChange(of: task?.id, initial: true) {
+        .onChange(of: followKey, initial: true) {
             follower.follow(task, session: state.selectedID, client: state.backgroundTaskClient)
+        }
+        .onChange(of: search?.focusRequest ?? 0) {
+            guard search?.isPresented == true else { return }
+            DispatchQueue.main.async { searchFocused = true }
         }
         .onDisappear { follower.stop() }
     }
@@ -66,45 +78,105 @@ struct TaskLogPane: View {
         .padding(.horizontal, 12).frame(height: 32)
     }
 
-    private var log: some View {
-        ScrollView([.vertical, .horizontal]) {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if follower.log.clipped {
-                    note("Earlier output isn’t shown.")
-                }
-                ForEach(Array(follower.lines.enumerated()), id: \.offset) { _, line in
-                    Text(line.isEmpty ? " " : line)
-                        .font(.kit(size: 12, design: .monospaced)).foregroundStyle(theme.text)
-                        .lineLimit(1).fixedSize()
-                }
-                if let failure = follower.failure {
-                    note("Couldn’t read the log: " + failure)
-                } else if follower.complete && follower.lines.isEmpty {
-                    note("No output")
+    private func findBar(_ search: TaskTerminalSearchController) -> some View {
+        HStack(spacing: 6) {
+            IconView(.magnifyingGlass, size: 11)
+                .foregroundStyle(theme.muted)
+            TextField("Find in log…", text: Binding(
+                get: { search.query },
+                set: { search.updateQuery($0) }
+            ))
+            .textFieldStyle(.plain)
+            .font(.kit(size: 12, design: .monospaced))
+            .foregroundStyle(theme.text)
+            .focused($searchFocused)
+            .onAppear {
+                DispatchQueue.main.async { searchFocused = true }
+            }
+            .onSubmit {
+                if NSEvent.modifierFlags.contains(.shift) {
+                    search.previous()
+                } else {
+                    search.next()
                 }
             }
-            .textSelection(.enabled)
-            .padding(12)
-            .fillingScrollViewHeight()
+            .onExitCommand { search.close() }
+
+            if !search.countLabel.isEmpty {
+                Text(search.countLabel)
+                    .font(.kit(size: 11, design: .monospaced))
+                    .foregroundStyle(theme.muted)
+                    .fixedSize()
+            }
+
+            Button { search.previous() } label: {
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 10, weight: .medium))
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(search.state.total > 0 ? theme.text : theme.muted)
+            .disabled(search.state.total == 0)
+            .accessibilityLabel("Previous match")
+
+            Button { search.next() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .medium))
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(search.state.total > 0 ? theme.text : theme.muted)
+            .disabled(search.state.total == 0)
+            .accessibilityLabel("Next match")
+
+            Button { search.close() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .medium))
+                    .frame(width: 18, height: 18)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(theme.muted)
+            .accessibilityLabel("Close find")
         }
-        .defaultScrollAnchor(.bottomLeading)
-        .defaultScrollAnchor(.bottomLeading, for: .sizeChanges)
-        .accessibilityLabel("Task output · \(key)")
+        .padding(.horizontal, 12)
+        .frame(height: 28)
+        .background(theme.surface)
+    }
+
+    private var log: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if follower.clipped {
+                note("Earlier output isn’t shown.")
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+            }
+            ZStack(alignment: .topLeading) {
+                if let search {
+                    TaskTerminalView(
+                        follower: follower,
+                        search: search,
+                        theme: theme,
+                        accessibilityLabel: "Task output · \(key)"
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                if follower.complete && !follower.hasOutput && follower.failure == nil {
+                    note("No output")
+                        .padding(12)
+                }
+            }
+            if let failure = follower.failure {
+                note("Couldn’t read the log: " + failure)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 6)
+            }
+        }
     }
 
     private func note(_ text: String) -> some View {
         Text(text).font(.kit(size: 12)).foregroundStyle(theme.muted)
-    }
-}
-
-private extension View {
-    /// Lays the view out from the top and at least as tall as the scroll
-    /// view it's in, so content shorter than the scroll view starts at its
-    /// top even where the scroll view is anchored to its end.
-    func fillingScrollViewHeight() -> some View {
-        ZStack(alignment: .topLeading) {
-            Color.clear.frame(width: 0).containerRelativeFrame(.vertical)
-            self
-        }
     }
 }

@@ -48,8 +48,8 @@ fi
 # Stop only a previous launch of this bundle, never an installed Kit.app.
 if [[ "$MODE" != --build ]]; then pkill -f "^$APP_BUNDLE/Contents/MacOS/Kit\$" 2>/dev/null || true; fi
 cd "$APP_ROOT"
-# libghostty is built from source at a pinned commit; this is a no-op when current.
-"$APP_ROOT/script/build_ghosttykit.sh"
+# libghostty-vt is built from source at a pinned commit; this is a no-op when current.
+"$APP_ROOT/script/build_ghosttyvt.sh"
 # SwiftLintPlugin declares these output directories but does not create them.
 PLUGIN_OUTPUT="$DERIVED_DATA/Build/Intermediates.noindex/BuildToolPluginIntermediates"
 mkdir -p "$PLUGIN_OUTPUT/codeeditsourceeditor.output/CodeEditSourceEditor/SwiftLint/Output" \
@@ -84,9 +84,8 @@ mkdir -p "$APP_BUNDLE/Contents/Frameworks"
 ditto --arch arm64 "$BIN_DIR/Sparkle.framework" "$APP_BUNDLE/Contents/Frameworks/Sparkle.framework"
 rm -rf "$APP_BUNDLE/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" \
   "$APP_BUNDLE/Contents/Frameworks/Sparkle.framework/XPCServices"
-# libghostty finds xterm-ghostty and its shell integration in Contents/Resources.
-rm -rf "$APP_BUNDLE/Contents/Resources/terminfo" "$APP_BUNDLE/Contents/Resources/ghostty" "$APP_BUNDLE/Contents/Resources/Licenses"
-ditto "$APP_ROOT/Vendor/Ghostty/Resources" "$APP_BUNDLE/Contents/Resources"
+# libghostty-vt loads from Contents/Frameworks.
+ditto --arch arm64 "$BIN_DIR/GhosttyVt.framework" "$APP_BUNDLE/Contents/Frameworks/GhosttyVt.framework"
 # Compile appearance-aware Icon Composer layers for Tahoe and later. Start from
 # an empty output so one kind of build never ships the other's icon.
 ICON_OUTPUT="$APP_ROOT/.build/icon/$ICON_NAME"
@@ -201,6 +200,7 @@ sparkle="$APP_BUNDLE/Contents/Frameworks/Sparkle.framework"
 for code in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"; do
   codesign --force --sign - "$code"
 done
+codesign --force --sign - "$APP_BUNDLE/Contents/Frameworks/GhosttyVt.framework"
 codesign --force --sign - "$APP_BUNDLE"
 codesign --verify --deep --strict "$APP_BUNDLE"
 if [[ -n "$DEV_HOME" ]]; then echo "Kit home: ${KIT_DEV_HOME:-$DEV_HOME} (channel $CHANNEL)" >&2; fi

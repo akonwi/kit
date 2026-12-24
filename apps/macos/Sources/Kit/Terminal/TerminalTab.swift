@@ -12,13 +12,17 @@ enum TerminalTabRequest {
 }
 
 /// One terminal tab: its shell's title and working directory, and the view
-/// running it. The shell starts when the tab is first shown, so a terminal
-/// restored in a background session costs nothing until it's seen.
+/// running it. Backed by `InteractiveTerminalView` (`libghostty-vt` +
+/// Kit-native Core Text / Core Graphics renderer) and a `TerminalTransport`
+/// (local POSIX PTY today, remote server PTY later).
+///
+/// The shell starts when the tab is first shown, so a terminal restored in a
+/// background session costs nothing until it's seen.
 @MainActor @Observable
 final class TerminalTab: Identifiable {
     let id: UUID
-    /// The shell's working directory, as shell integration last reported
-    /// it. Relaunch starts the new shell here.
+    /// The shell's working directory, as OSC 7 last reported it. Relaunch
+    /// starts the new shell here.
     private(set) var directory: String
     /// The title the shell set: the directory at a prompt, or the command
     /// that's running.
@@ -28,7 +32,7 @@ final class TerminalTab: Identifiable {
     var bell = false
     /// Why the terminal couldn't start.
     private(set) var failure: String?
-    @ObservationIgnored private var surface: TerminalSurfaceView?
+    @ObservationIgnored private var terminalView: InteractiveTerminalView?
     @ObservationIgnored var onRequest: (@MainActor (TerminalTabRequest) -> Void)?
     /// Typed into the shell when it starts, such as a command to run. It is
     /// not restored with the tab.
@@ -43,34 +47,40 @@ final class TerminalTab: Identifiable {
     /// The tab's name: the shell's title, or "Terminal" until it sets one.
     var title: String { shellTitle.isEmpty ? "Terminal" : shellTitle }
 
-    /// The terminal's view, starting libghostty and the shell on first use.
-    /// Nil once it has failed to start.
-    func view() -> NSView? {
-        if let surface { return surface }
+    /// The terminal's view, starting the PTY shell on first use. Nil once it
+    /// has failed to start.
+    func view(theme: MicaTheme? = nil) -> NSView? {
+        if let terminalView { return terminalView }
         guard failure == nil else { return nil }
-        let runtime = TerminalRuntime.shared
-        guard runtime.start() else {
-            failure = runtime.failure ?? "The terminal couldn’t start."
+        do {
+            let cwd = Self.startingDirectory(directory)
+            let transport = LocalPtyTransport(directory: cwd, initialInput: initialInput)
+            let resolvedTheme = theme ?? MicaTheme(dark: NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
+            let interactive = try InteractiveTerminalView(theme: resolvedTheme, transport: transport)
+            interactive.owner = self
+            try interactive.start()
+            terminalView = interactive
+            return interactive
+        } catch {
+            failure = error.localizedDescription
             return nil
         }
-        guard let view = TerminalSurfaceView(directory: Self.startingDirectory(directory), initialInput: initialInput) else {
-            failure = "The shell couldn’t start."
-            return nil
-        }
-        view.owner = self
-        surface = view
-        return view
     }
 
-    /// Whether closing the tab would end a command that is still running.
-    var needsConfirmClose: Bool { surface?.needsConfirmClose ?? false }
+    /// Applies Kit theme/font updates to the running terminal view.
+    func update(theme: MicaTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil) {
+        terminalView?.update(theme: theme, fontFamily: fontFamily, fontSize: fontSize)
+    }
+
+    /// Whether closing the tab would interrupt a foreground command.
+    var needsConfirmClose: Bool { terminalView?.transport.hasForegroundProcess ?? false }
     /// The window showing the terminal, if it's on screen.
-    var window: NSWindow? { surface?.window }
+    var window: NSWindow? { terminalView?.window }
 
     /// Ends the shell.
     func close() {
-        surface?.close()
-        surface = nil
+        terminalView?.close()
+        terminalView = nil
         onRequest = nil
     }
 
@@ -84,32 +94,23 @@ final class TerminalTab: Identifiable {
     }
 }
 
-extension TerminalTab: TerminalSurfaceOwner {
-    func terminal(_ view: TerminalSurfaceView, received event: TerminalEvent) {
-        switch event {
-        case .title(let title):
-            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed != shellTitle { shellTitle = trimmed }
-        case .workingDirectory(let path):
-            // OSC 7 may report a file URL; keep only paths on this Mac.
-            let local = URL(string: path).flatMap { $0.isFileURL ? $0.path : nil } ?? path
-            if local.hasPrefix("/"), local != directory { directory = local }
-        case .bell:
-            onRequest?(.bell)
-        case .notification(let title, let body):
-            onRequest?(.notification(title: title, body: body))
-        case .openURL(let text):
-            guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)), url.scheme != nil
-            else { return }
-            onRequest?(.openURL(url))
-        case .closed:
-            onRequest?(.close)
-        case .mouseShape, .mouseVisible:
-            break
-        }
+extension TerminalTab: InteractiveTerminalOwner {
+    func interactiveTerminal(_ view: InteractiveTerminalView, titleChanged title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed != shellTitle { shellTitle = trimmed }
     }
 
-    func terminal(_ view: TerminalSurfaceView, receivedDrop text: String) {
-        view.sendText(text)
+    func interactiveTerminal(_ view: InteractiveTerminalView, directoryChanged directory: String) {
+        // OSC 7 may report a file URL; keep only paths on this Mac.
+        let local = URL(string: directory).flatMap { $0.isFileURL ? $0.path : nil } ?? directory
+        if local.hasPrefix("/"), local != self.directory { self.directory = local }
+    }
+
+    func interactiveTerminalRangBell(_ view: InteractiveTerminalView) {
+        onRequest?(.bell)
+    }
+
+    func interactiveTerminal(_ view: InteractiveTerminalView, exitedWithStatus status: Int32) {
+        onRequest?(.close)
     }
 }

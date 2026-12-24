@@ -104,7 +104,6 @@ struct KitApp: App {
             UserDefaults.standard.set(configuration.json, forKey: "themeConfiguration")
         }
         _themeLibrary = State(initialValue: library)
-        TerminalTheme.shared.library = library
         LaunchMetrics.mark(.appInit)
     }
 
@@ -275,35 +274,58 @@ private struct SidebarCommands: Commands {
     }
 }
 
-/// Edit › Find, for the focused tile's file tab. Elsewhere the commands are
-/// disabled, so their keys reach the focused view as they would without them.
+/// Edit › Find, for the focused tile's file tab or background task log tab.
+/// Elsewhere the commands are disabled, so their keys reach the focused view
+/// as they would without them.
 private struct FindCommands: Commands {
     @FocusedValue(\.sessionWindow) private var window
 
     /// The focused tile's file tab's find bar, once its session's workspace shows.
-    private var find: FileFind? {
+    private var fileFind: FileFind? {
         guard let store = window?.selectedTab.store, store.selected != nil else { return nil }
         let workspace = store.ui.workspace
         return workspace.find(for: workspace.selected)
+    }
+
+    /// The focused tile's task log tab's find bar, once its session's workspace shows.
+    private var taskFind: TaskTerminalSearchController? {
+        guard let store = window?.selectedTab.store, store.selected != nil else { return nil }
+        let workspace = store.ui.workspace
+        return workspace.taskFind(for: workspace.selected)
     }
 
     var body: some Commands {
         CommandGroup(after: .pasteboard) {
             Divider()
             Menu("Find") {
-                let find = find
-                Button("Find…") { find?.open() }
-                    .keyboardShortcut("f", modifiers: .command)
-                    .disabled(find == nil)
-                Button("Find Next") { find?.next() }
-                    .keyboardShortcut("g", modifiers: .command)
-                    .disabled(find == nil || find?.query.isEmpty == true)
-                Button("Find Previous") { find?.previous() }
-                    .keyboardShortcut("g", modifiers: [.command, .shift])
-                    .disabled(find == nil || find?.query.isEmpty == true)
-                Button("Use Selection for Find") { find?.useSelection() }
-                    .keyboardShortcut("e", modifiers: .command)
-                    .disabled(find == nil)
+                let fileFind = fileFind
+                let taskFind = taskFind
+                let hasFind = fileFind != nil || taskFind != nil
+                let hasQuery = (fileFind?.query.isEmpty == false) || (taskFind?.query.isEmpty == false)
+                Button("Find…") {
+                    if let fileFind { fileFind.open() }
+                    else { taskFind?.open() }
+                }
+                .keyboardShortcut("f", modifiers: .command)
+                .disabled(!hasFind)
+                Button("Find Next") {
+                    if let fileFind { fileFind.next() }
+                    else { taskFind?.next() }
+                }
+                .keyboardShortcut("g", modifiers: .command)
+                .disabled(!hasFind || !hasQuery)
+                Button("Find Previous") {
+                    if let fileFind { fileFind.previous() }
+                    else { taskFind?.previous() }
+                }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+                .disabled(!hasFind || !hasQuery)
+                Button("Use Selection for Find") {
+                    if let fileFind { fileFind.useSelection() }
+                    else { taskFind?.useSelection() }
+                }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(!hasFind)
             }
         }
     }
