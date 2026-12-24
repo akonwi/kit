@@ -368,8 +368,10 @@ private fn card(colors: theme::Theme, item: Item, offset: Int, dismiss: fn(Int))
           },
         ),
         on_mouse: fn(received: &mut event::MouseEvent, ctx: cui::Context) {
-          received.prevent_default()
-          dismiss(item.id)
+          if received.event_type == event::MouseEventType::up and received.button == event::MouseButton::left {
+            received.prevent_default()
+            dismiss(item.id)
+          }
         },
       ),
     )
