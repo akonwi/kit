@@ -6,6 +6,11 @@ Go models come from [models.dev](https://models.dev/api.json). OpenAI Codex
 models come from the ChatGPT Codex service, which lists the models the
 signed-in account's plan offers.
 
+[SubQ Savant models](subq-provider.md) use a separate reviewed catalog and
+SubQ's account listing. They do not come from models.dev. A successful account
+listing with no reviewed Savant models empties SubQ's advertised catalog; a
+failed listing keeps it unchanged.
+
 ## OpenAI Codex models
 
 Codex models have the names, thinking levels, and context windows the service

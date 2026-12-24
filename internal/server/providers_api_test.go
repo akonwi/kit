@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -70,11 +71,14 @@ func newProviderHarness(t *testing.T, sources map[string]localdiscovery.Credenti
 		registry: localdiscovery.Registry{InstanceID: "instance_test"},
 		devices:  devices.devices, pairing: pairing.NewRegistry(nil),
 		providerAccess: &providerAccess{logins: logins, store: store, sources: sources, configured: func(ctx context.Context) []string {
-			record, err := store.LoadAPIKey(ctx, auth.OpenAIProviderID)
-			if err == nil && record.APIKey != "" {
-				return []string{auth.OpenAIProviderID}
+			var configured []string
+			for _, provider := range providerlogin.Providers {
+				record, err := store.LoadAPIKey(ctx, provider.ID)
+				if err == nil && record.APIKey != "" {
+					configured = append(configured, provider.ID)
+				}
 			}
-			return nil
+			return configured
 		}, resetModels: func(providerID string) {
 			harness.mu.Lock()
 			defer harness.mu.Unlock()
@@ -100,6 +104,7 @@ func TestProvidersListTheirMethodsAndCredentialSources(t *testing.T) {
 		{ID: "openai", Name: "OpenAI", Methods: []protocol.LoginMethod{"apiKey"}, Configured: true, Source: "store"},
 		{ID: "opencode", Name: "OpenCode Zen", Methods: []protocol.LoginMethod{"apiKey"}, Source: "store"},
 		{ID: "opencode-go", Name: "OpenCode Go", Methods: []protocol.LoginMethod{"apiKey"}, Source: "store"},
+		{ID: "subq", Name: "SubQ", Methods: []protocol.LoginMethod{"apiKey"}, Source: "store"},
 		{ID: "google", Name: "Google Gemini", Methods: []protocol.LoginMethod{"apiKey"}, Source: "store"},
 	}
 	if len(list.Providers) != len(want) {
@@ -209,8 +214,8 @@ func TestAPIKeysAndLogoutChangeTheServerStore(t *testing.T) {
 	if status, code := harness.do(http.MethodDelete, "/v1/providers/openai-codex/credentials", "test", nil, nil); status != http.StatusNoContent {
 		t.Fatalf("Codex logout = %d %s", status, code)
 	}
-	// Signing out drops the account's own model listing.
-	if got, want := strings.Join(harness.modelResets(), ","), "opencode,openai-codex"; got != want {
+	// Saving credentials and signing out both drop the account's model listing.
+	if got, want := strings.Join(harness.modelResets(), ","), "opencode,opencode,openai-codex"; got != want {
 		t.Fatalf("model listing resets = %q, want %q", got, want)
 	}
 	for _, request := range []struct {
@@ -227,5 +232,45 @@ func TestAPIKeysAndLogoutChangeTheServerStore(t *testing.T) {
 		if status, code := harness.do(request.method, request.path, "test", request.body, nil); status != request.status || code != request.code {
 			t.Errorf("%s %s = %d %s, want %d %s", request.method, request.path, status, code, request.status, request.code)
 		}
+	}
+}
+
+func TestSubQAPIKeyUsesStandardProviderLifecycle(t *testing.T) {
+	harness := newProviderHarness(t, nil)
+	if status, code := harness.do(http.MethodPut, "/v1/providers/subq/api-key", "test", protocol.ProviderAPIKeyInput{APIKey: "synthetic-subq"}, nil); status != http.StatusNoContent {
+		t.Fatalf("save = %d %s", status, code)
+	}
+	record, err := harness.store.LoadAPIKey(t.Context(), auth.SubQProviderID)
+	if err != nil || record.APIKey != "synthetic-subq" {
+		t.Fatalf("stored=%+v err=%v", record, err)
+	}
+	var list protocol.ProviderList
+	if status, code := harness.do(http.MethodGet, "/v1/providers", "test", nil, &list); status != http.StatusOK {
+		t.Fatalf("list=%d %s", status, code)
+	}
+	var configured bool
+	for _, provider := range list.Providers {
+		if provider.ID == "subq" {
+			configured = provider.Configured && provider.Name == "SubQ" && slices.Equal(provider.Methods, []protocol.LoginMethod{"apiKey"})
+		}
+	}
+	if !configured {
+		t.Fatalf("providers=%+v", list.Providers)
+	}
+	if status, code := harness.do(http.MethodPut, "/v1/providers/subq/api-key", "test", protocol.ProviderAPIKeyInput{APIKey: "synthetic-replacement"}, nil); status != http.StatusNoContent {
+		t.Fatalf("replace=%d %s", status, code)
+	}
+	if !slices.Equal(harness.modelResets(), []string{"subq", "subq"}) {
+		t.Fatalf("saving and replacing credentials must reset account models: %v", harness.modelResets())
+	}
+	if status, code := harness.do(http.MethodDelete, "/v1/providers/subq/credentials", "test", nil, nil); status != http.StatusNoContent {
+		t.Fatalf("logout=%d %s", status, code)
+	}
+	record, err = harness.store.LoadAPIKey(t.Context(), auth.SubQProviderID)
+	if err != nil || record.APIKey != "" {
+		t.Fatalf("after logout=%+v err=%v", record, err)
+	}
+	if !slices.Equal(harness.modelResets(), []string{"subq", "subq", "subq"}) {
+		t.Fatalf("resets=%v", harness.modelResets())
 	}
 }

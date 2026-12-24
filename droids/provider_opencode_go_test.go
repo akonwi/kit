@@ -91,7 +91,7 @@ func TestOpenCodeGoStreamsChatCompletionsWithSessionHeaders(t *testing.T) {
 		}
 		writer.Header().Set("Content-Type", "text/event-stream")
 		_, _ = writer.Write([]byte("data: {\"id\":\"chat_1\",\"model\":\"kimi-k2.7-code\",\"choices\":[{\"delta\":{\"content\":\"hello\"},\"finish_reason\":\"stop\"}]}\n\n"))
-		_, _ = writer.Write([]byte("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":1,\"total_tokens\":4}}\n\n"))
+		_, _ = writer.Write([]byte("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"prompt_tokens_details\":{\"cached_tokens\":1},\"completion_tokens\":1,\"total_tokens\":4}}\n\n"))
 		_, _ = writer.Write([]byte("data: [DONE]\n\n"))
 	}))
 	defer server.Close()
@@ -113,7 +113,7 @@ func TestOpenCodeGoStreamsChatCompletionsWithSessionHeaders(t *testing.T) {
 	if message.Text() != "hello" || message.ResponseID != "chat_1" || message.StopReason != StopReasonStop {
 		t.Fatalf("message = %#v", message)
 	}
-	if message.Usage.Input != 3 || message.Usage.Output != 1 || message.Usage.TotalTokens != 4 {
+	if message.Usage.Input != 2 || message.Usage.CacheRead != 1 || message.Usage.Output != 1 || message.Usage.TotalTokens != 4 {
 		t.Fatalf("usage = %#v", message.Usage)
 	}
 	if got, _ := body["model"].(string); got != "kimi-k2.7-code" {

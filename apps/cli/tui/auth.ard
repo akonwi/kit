@@ -179,6 +179,15 @@ fn provider_catalog() [palette::Item] {
       disabled_reason: "",
     },
     palette::Item{
+      key: "subq",
+      label: "SubQ",
+      description: "API key",
+      hint: "",
+      meta: "",
+      search_terms: ["api key"],
+      disabled_reason: "",
+    },
+    palette::Item{
       key: "claude",
       label: "Claude",
       description: "Pro or Max plan · browser",
@@ -197,6 +206,7 @@ fn provider_label(key: Str) Str {
     "opencode" => "OpenCode Zen",
     "opencode-go" => "OpenCode Go",
     "google" => "Google Gemini",
+    "subq" => "SubQ",
     "codex" => "OpenAI Codex",
     "claude" => "Claude",
     _ => "provider",

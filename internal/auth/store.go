@@ -29,6 +29,8 @@ const (
 	AnthropicProviderID = "anthropic"
 	// OpenCodeProviderID is the canonical auth-file key for OpenCode Zen.
 	OpenCodeProviderID = "opencode"
+	// SubQProviderID is the canonical auth-file key for SubQ.
+	SubQProviderID = "subq"
 	// OpenCodeGoProviderID is the canonical auth-file key for OpenCode Go.
 	OpenCodeGoProviderID = "opencode-go"
 	// GoogleProviderID is the canonical auth-file key for the Gemini API.
@@ -569,7 +571,7 @@ func encodeAPIKeyCredential(apiKey, revision string) (json.RawMessage, error) {
 
 func supportedAPIKeyProvider(providerID string) bool {
 	switch providerID {
-	case OpenAIProviderID, AnthropicProviderID, OpenCodeProviderID, OpenCodeGoProviderID, GoogleProviderID:
+	case SubQProviderID, OpenAIProviderID, AnthropicProviderID, OpenCodeProviderID, OpenCodeGoProviderID, GoogleProviderID:
 		return true
 	default:
 		return false

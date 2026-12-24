@@ -209,6 +209,10 @@ func modelFromCatalog(provider modelsDevProvider, catalogID, providerID string, 
 			return Model{}, false
 		}
 		reasoningLevels = catalogEffortLevels(source.ReasoningOptions)
+	case "subq":
+		reasoningMode = ReasoningModeRequired
+		api = ModelAPIOpenAIChat
+		reasoningLevels = catalogEffortLevels(source.ReasoningOptions)
 	case "anthropic":
 		api = ModelAPIAnthropicMessages
 		reasoningMode, reasoningLevels = catalogAnthropicReasoning(source.ReasoningOptions)
@@ -444,6 +448,9 @@ func fetchModelCatalogWithClient(ctx context.Context, rawURL string, baseClient 
 // catalogTemperaturePolicy applies reviewed public OpenAI compatibility rules.
 // Do not infer ChatGPT/Codex or gateway support from public API documentation.
 func catalogTemperaturePolicy(catalogID, modelID string) TemperaturePolicy {
+	if catalogID == "subq" {
+		return TemperatureUnsupported
+	}
 	if catalogID == "openai" {
 		switch modelID {
 		case "gpt-6-astra":

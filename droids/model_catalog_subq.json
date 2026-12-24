@@ -1,0 +1,94 @@
+{
+  "subq": {
+    "npm": "@ai-sdk/openai",
+    "models": {
+      "subq-savant-latest": {
+        "id": "subq-savant-latest",
+        "name": "SubQ Savant (latest, preview)",
+        "tool_call": true,
+        "reasoning": true,
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "high",
+              "max"
+            ]
+          }
+        ],
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "limit": {
+          "context": 4000000,
+          "output": 4000000
+        }
+      },
+      "subq-savant-1.4": {
+        "id": "subq-savant-1.4",
+        "name": "SubQ Savant 1.4 (preview)",
+        "tool_call": true,
+        "reasoning": true,
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "high",
+              "max"
+            ]
+          }
+        ],
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "limit": {
+          "context": 4000000,
+          "output": 4000000
+        }
+      },
+      "subq-savant-1.5": {
+        "id": "subq-savant-1.5",
+        "name": "SubQ Savant 1.5 (early access)",
+        "tool_call": true,
+        "reasoning": true,
+        "reasoning_options": [
+          {
+            "type": "effort",
+            "values": [
+              "low",
+              "high",
+              "max"
+            ]
+          }
+        ],
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        },
+        "limit": {
+          "context": 4000000,
+          "output": 4000000
+        }
+      }
+    }
+  }
+}

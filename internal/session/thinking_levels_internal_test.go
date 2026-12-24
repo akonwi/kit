@@ -24,3 +24,19 @@ func TestGeminiThinkingLevelsCannotTurnThinkingOff(t *testing.T) {
 		}
 	}
 }
+
+func TestSubQUsesSharedThinkingChoicesWithoutOff(t *testing.T) {
+	t.Parallel()
+	model, ok := droids.SubQModel("subq-savant-latest")
+	if !ok {
+		t.Fatal("missing SubQ model")
+	}
+	if got := supportedThinkingLevels(model); !reflect.DeepEqual(got, []string{"low", "high", "max"}) {
+		t.Fatalf("levels=%v", got)
+	}
+	for _, level := range []string{"off", "none", "medium"} {
+		if err := validateThinkingLevel(model, level); err == nil {
+			t.Fatalf("accepted %q", level)
+		}
+	}
+}

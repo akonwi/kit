@@ -21,6 +21,7 @@ let logged_out_status = strings::Join(
     "openai        OpenAI         not logged in\n",
     "opencode      OpenCode Zen   not logged in\n",
     "opencode-go   OpenCode Go    not logged in\n",
+    "subq          SubQ           not logged in\n",
     "google        Google Gemini  not logged in\n",
   ],
   "",
