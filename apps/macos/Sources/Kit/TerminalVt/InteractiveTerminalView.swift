@@ -87,6 +87,7 @@ import Foundation
 
     func close() {
         grid.disableInteractiveEffects()
+        vtView.onTextInput = nil
         vtView.onKeyDown = nil
         vtView.onPaste = nil
         vtView.onFocusChanged = nil
@@ -130,6 +131,9 @@ import Foundation
             guard !encoded.isEmpty else { return false }
             self.transport.write(encoded)
             return true
+        }
+        vtView.onTextInput = { [weak transport] text in
+            transport?.write(Array(text.utf8))
         }
         vtView.onPaste = { [weak self] in
             guard let self, let text = NSPasteboard.general.terminalText(), !text.isEmpty else { return }

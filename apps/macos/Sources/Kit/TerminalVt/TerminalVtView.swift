@@ -12,7 +12,7 @@ import SwiftUI
 /// or updated. Supports mouse selection (drag, double-click word, triple-click
 /// line), explicit Copy / Select All, Kit-styled scrolling with pinned-to-bottom
 /// follow behavior, and full `GhosttyStyle` text attributes.
-@MainActor final class TerminalVtView: NSView {
+@MainActor final class TerminalVtView: NSView, @preconcurrency NSTextInputClient {
     private(set) var grid: TerminalVtGrid?
     private var theme: MicaTheme
     private var fontFamily: String
@@ -28,6 +28,14 @@ import SwiftUI
     var onFindRequested: (() -> Void)?
     /// Optional interactive hooks (nil for read-only task log views).
     var onKeyDown: ((NSEvent) -> Bool)?
+    /// Committed keyboard text, never provisional IME text or paste.
+    var onTextInput: ((String) -> Void)? {
+        didSet { if onTextInput == nil { discardComposition() } }
+    }
+    private var markedText = NSMutableAttributedString(string: "")
+    private var markedSelection = NSRange(location: 0, length: 0)
+    private var interpretingEvent: NSEvent?
+    private var interpretingComposition = false
     var onPaste: (() -> Void)?
     var onFocusChanged: ((Bool) -> Void)?
     var onGridResized: ((UInt16, UInt16, UInt16, UInt16) -> Void)?
@@ -89,6 +97,7 @@ import SwiftUI
 
     func attach(grid: TerminalVtGrid) {
         guard self.grid !== grid else { return }
+        discardComposition()
         self.grid = grid
         grid.apply(palette: Self.palette(from: theme))
         updateGridSize()
@@ -177,6 +186,7 @@ import SwiftUI
     }
 
     func resetContent() {
+        discardComposition()
         grid?.reset()
         hasSelection = false
         selectionAnchor = nil
@@ -222,6 +232,7 @@ import SwiftUI
     }
 
     override func viewDidHide() {
+        discardComposition()
         super.viewDidHide()
         isOccluded = true
     }
@@ -511,6 +522,17 @@ import SwiftUI
         if showsCursor, let cursor = lastCursor {
             drawCursor(cursor, in: context)
         }
+        if hasMarkedText() {
+            let origin = compositionRect().origin
+            let text = NSMutableAttributedString(attributedString: markedText)
+            text.addAttributes([
+                NSAttributedString.Key(kCTFontAttributeName as String): regularFont,
+                .foregroundColor: NSColor(theme.text),
+                .backgroundColor: NSColor(theme.surface),
+                .underlineStyle: NSUnderlineStyle.single.rawValue
+            ], range: NSRange(location: 0, length: text.length))
+            text.draw(at: origin)
+        }
         drawScrollbar(in: context)
     }
 
@@ -788,7 +810,10 @@ import SwiftUI
 
     override func resignFirstResponder() -> Bool {
         let result = super.resignFirstResponder()
-        if result { onFocusChanged?(false) }
+        if result {
+            discardComposition()
+            onFocusChanged?(false)
+        }
         return result
     }
 
@@ -797,10 +822,120 @@ import SwiftUI
             onFindRequested?()
             return
         }
-        if let onKeyDown, onKeyDown(event) {
+        guard onTextInput != nil, !event.modifierFlags.contains(.command) else {
+            if let onKeyDown, onKeyDown(event) { return }
+            super.keyDown(with: event)
             return
         }
-        super.keyDown(with: event)
+        // Keep terminal control / Meta / special-key encoding when not composing.
+        // While composing, the input method owns even Return, Escape and arrows.
+        let specialKeys: Set<UInt16> = [36, 76, 48, 51, 53, 117, 126, 125, 124, 123,
+                                       115, 119, 116, 121, 122, 120, 99, 118, 96,
+                                       97, 98, 100, 101, 109, 103, 111]
+        if !hasMarkedText(),
+           (event.modifierFlags.contains(.control) || event.modifierFlags.contains(.option)
+            || specialKeys.contains(event.keyCode)),
+           onKeyDown?(event) == true { return }
+        interpretingEvent = event
+        interpretingComposition = hasMarkedText()
+        defer {
+            interpretingEvent = nil
+            interpretingComposition = false
+        }
+        interpretKeyEvents([event])
+    }
+
+    // MARK: - Native text input
+
+    func hasMarkedText() -> Bool { markedText.length > 0 }
+
+    func markedRange() -> NSRange {
+        hasMarkedText() ? NSRange(location: 0, length: markedText.length) : NSRange(location: NSNotFound, length: 0)
+    }
+
+    func selectedRange() -> NSRange {
+        hasMarkedText() ? markedSelection : NSRange(location: 0, length: 0)
+    }
+
+    func validAttributesForMarkedText() -> [NSAttributedString.Key] { [] }
+
+    func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        guard onTextInput != nil else { return }
+        let text: NSAttributedString
+        if let attributed = string as? NSAttributedString {
+            text = attributed
+        } else if let plain = string as? String {
+            text = NSAttributedString(string: plain)
+        } else { return }
+        if interpretingEvent != nil { interpretingComposition = true }
+        // The only editable document is the local preedit buffer, not terminal output.
+        if replacementRange.location != NSNotFound,
+           replacementRange.location <= markedText.length,
+           replacementRange.length <= markedText.length - replacementRange.location {
+            markedText.replaceCharacters(in: replacementRange, with: text)
+        } else {
+            markedText = NSMutableAttributedString(attributedString: text)
+        }
+        let start = min(selectedRange.location, markedText.length)
+        markedSelection = NSRange(location: start, length: min(selectedRange.length, markedText.length - start))
+        requestDisplay()
+        inputContext?.invalidateCharacterCoordinates()
+    }
+
+    func unmarkText() {
+        markedText = NSMutableAttributedString(string: "")
+        markedSelection = NSRange(location: 0, length: 0)
+        requestDisplay()
+    }
+
+    private func discardComposition() {
+        unmarkText()
+        inputContext?.discardMarkedText()
+    }
+
+    func insertText(_ string: Any, replacementRange: NSRange) {
+        guard let onTextInput else { return }
+        let text = (string as? NSAttributedString)?.string ?? (string as? String)
+        guard let text else { return }
+        unmarkText()
+        if !text.isEmpty { onTextInput(text) }
+    }
+
+    func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? {
+        guard range.location != NSNotFound, range.location <= markedText.length else {
+            actualRange?.pointee = NSRange(location: NSNotFound, length: 0)
+            return nil
+        }
+        let result = NSRange(location: range.location, length: min(range.length, markedText.length - range.location))
+        actualRange?.pointee = result
+        return markedText.attributedSubstring(from: result)
+    }
+
+    func characterIndex(for point: NSPoint) -> Int { NSNotFound }
+
+    private func compositionRect() -> NSRect {
+        let cursor = (try? grid?.frameSnapshot())?.cursor ?? lastCursor
+        return NSRect(
+            x: padding.left + CGFloat(cursor?.column ?? 0) * cellSize.width,
+            y: padding.top + CGFloat(cursor?.row ?? 0) * cellSize.height,
+            width: cellSize.width, height: cellSize.height
+        )
+    }
+
+    func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
+        actualRange?.pointee = hasMarkedText() ? markedRange() : NSRange(location: 0, length: 0)
+        let rect = convert(compositionRect(), to: nil)
+        return window?.convertToScreen(rect) ?? rect
+    }
+
+    override func doCommand(by selector: Selector) {
+        // A preedit command must never leak Return / Escape / arrows into the PTY,
+        // even if an earlier callback in this same event already committed it.
+        if interpretingComposition || hasMarkedText() {
+            if selector == #selector(NSResponder.cancelOperation(_:)) { discardComposition() }
+            return
+        }
+        if let interpretingEvent { _ = onKeyDown?(interpretingEvent) }
     }
 
     @objc func paste(_ sender: Any?) {

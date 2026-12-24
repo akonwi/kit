@@ -38,18 +38,21 @@ enum LocalPtyError: LocalizedError {
     private let shell: String
     private let initialInput: String?
 
-    private var masterFD: Int32 = -1
     private var childPID: pid_t = -1
     private var readSource: DispatchSourceRead?
     private let readQueue = DispatchQueue(label: "com.akonwi.kit.pty.read", qos: .userInteractive)
     private let writeQueue = DispatchQueue(label: "com.akonwi.kit.pty.write", qos: .userInteractive)
+    private var descriptor: PtyDescriptor?
+    private var generation = UUID()
     private(set) var isRunning = false
 
     var hasForegroundProcess: Bool {
-        guard isRunning, masterFD >= 0, childPID > 0 else { return false }
-        var fgGroup: pid_t = 0
-        guard ioctl(masterFD, TIOCGPGRP, &fgGroup) == 0 else { return false }
-        return fgGroup > 0 && fgGroup != childPID
+        guard isRunning, let descriptor, childPID > 0 else { return false }
+        return descriptor.withOpenDescriptor { fd in
+            var fgGroup: pid_t = 0
+            guard ioctl(fd, TIOCGPGRP, &fgGroup) == 0 else { return false }
+            return fgGroup > 0 && fgGroup != childPID
+        } ?? false
     }
 
     var onOutput: (([UInt8]) -> Void)?
@@ -64,7 +67,8 @@ enum LocalPtyError: LocalizedError {
 
     deinit {
         // Callers should invoke close() on the main actor before releasing.
-        if masterFD >= 0 { Darwin.close(masterFD) }
+        descriptor?.cancel()
+        readSource?.cancel()
     }
 
     func start(columns: UInt16, lines: UInt16, widthPx: UInt16, heightPx: UInt16) throws {
@@ -129,7 +133,6 @@ enum LocalPtyError: LocalizedError {
         _ = fcntl(master, F_SETFD, FD_CLOEXEC)
 
         // Parent process.
-        masterFD = master
         childPID = pid
         isRunning = true
 
@@ -139,17 +142,24 @@ enum LocalPtyError: LocalizedError {
             _ = fcntl(master, F_SETFL, flags | O_NONBLOCK)
         }
 
+        let descriptor = PtyDescriptor(fd: master)
+        self.descriptor = descriptor
+        let generation = UUID()
+        self.generation = generation
         let source = Self.makeReadSource(
-            fd: master,
+            descriptor: descriptor,
             queue: readQueue,
+            writeQueue: writeQueue,
             onData: { [weak self] chunk in
                 Task { @MainActor [weak self] in
-                    self?.onOutput?(chunk)
+                    guard let self, self.generation == generation, self.isRunning else { return }
+                    self.onOutput?(chunk)
                 }
             },
             onEOF: { [weak self] in
                 Task { @MainActor [weak self] in
-                    self?.handleEOF()
+                    guard let self, self.generation == generation else { return }
+                    self.handleEOF()
                 }
             }
         )
@@ -161,22 +171,24 @@ enum LocalPtyError: LocalizedError {
         }
     }
 
-    nonisolated private static func makeReadSource(
-        fd: Int32,
+    nonisolated static func makeReadSource(
+        descriptor: PtyDescriptor,
         queue: DispatchQueue,
+        writeQueue: DispatchQueue,
         onData: @escaping @Sendable ([UInt8]) -> Void,
         onEOF: @escaping @Sendable () -> Void
     ) -> DispatchSourceRead {
-        let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+        let source = DispatchSource.makeReadSource(fileDescriptor: descriptor.fd, queue: queue)
         source.setEventHandler {
             var buffer = [UInt8](repeating: 0, count: 16 * 1024)
-            while true {
+            while !descriptor.isCancelled {
                 let count = buffer.withUnsafeMutableBytes { raw -> Int in
-                    Darwin.read(fd, raw.baseAddress, raw.count)
+                    Darwin.read(descriptor.fd, raw.baseAddress, raw.count)
                 }
                 if count > 0 {
                     onData(Array(buffer[0..<count]))
                 } else if count == 0 {
+                    descriptor.cancel()
                     source.cancel()
                     onEOF()
                     break
@@ -188,65 +200,49 @@ enum LocalPtyError: LocalizedError {
                     if err == EINTR {
                         continue
                     }
+                    descriptor.cancel()
                     source.cancel()
                     onEOF()
                     break
                 }
             }
         }
-        source.setCancelHandler {}
+        // Dispatch guarantees this runs after the last read handler. Drain the
+        // separate write queue too before closing: reads must remain independent
+        // of a backpressured write to avoid full-duplex PTY deadlocks.
+        source.setCancelHandler {
+            descriptor.cancel()
+            writeQueue.async { descriptor.closeAfterCancellation() }
+        }
         return source
     }
 
     func write(_ bytes: [UInt8]) {
-        let fd = masterFD
-        guard isRunning, fd >= 0, !bytes.isEmpty else { return }
+        guard isRunning, let descriptor, !bytes.isEmpty else { return }
         writeQueue.async {
-            bytes.withUnsafeBytes { raw in
-                guard let base = raw.baseAddress else { return }
-                var written = 0
-                while written < raw.count {
-                    let n = Darwin.write(fd, base.advanced(by: written), raw.count - written)
-                    if n > 0 {
-                        written += n
-                    } else if n < 0 && (errno == EINTR) {
-                        continue
-                    } else if n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) {
-                        usleep(1000)
-                        continue
-                    } else {
-                        break
-                    }
-                }
-            }
+            descriptor.write(bytes)
         }
     }
 
     func resize(columns: UInt16, lines: UInt16, widthPx: UInt16, heightPx: UInt16) {
-        guard isRunning, masterFD >= 0 else { return }
+        guard isRunning, let descriptor else { return }
         var ws = winsize(
             ws_row: max(1, lines),
             ws_col: max(1, columns),
             ws_xpixel: widthPx,
             ws_ypixel: heightPx
         )
-        _ = ioctl(masterFD, UInt(TIOCSWINSZ), &ws)
+        _ = descriptor.withOpenDescriptor { ioctl($0, UInt(TIOCSWINSZ), &ws) }
     }
 
     func close() {
+        generation = UUID()
         let wasRunning = isRunning
         isRunning = false
         onOutput = nil
         onExit = nil
 
-        readSource?.cancel()
-        readSource = nil
-
-        let fd = masterFD
-        masterFD = -1
-        if fd >= 0 {
-            Darwin.close(fd)
-        }
+        cancelIO()
 
         let pid = childPID
         childPID = -1
@@ -260,20 +256,22 @@ enum LocalPtyError: LocalizedError {
         }
     }
 
+    private func cancelIO() {
+        descriptor?.cancel()
+        readSource?.cancel()
+        readSource = nil
+        descriptor = nil
+    }
+
     private func handleEOF() {
         guard isRunning else { return }
         isRunning = false
-        readSource = nil
-
-        let fd = masterFD
-        masterFD = -1
-        if fd >= 0 {
-            Darwin.close(fd)
-        }
+        cancelIO()
 
         let pid = childPID
         childPID = -1
         let callback = onExit
+        let generation = generation
         onExit = nil
         onOutput = nil
 
@@ -287,11 +285,76 @@ enum LocalPtyError: LocalizedError {
                         continuation.resume(returning: result)
                     }
                 }
-                _ = self
+                guard let self, self.generation == generation else { return }
                 callback?(code)
             }
         } else {
             callback?(0)
+        }
+    }
+}
+
+/// The source owns the descriptor until its cancellation handler runs. A tiny
+/// locked stop flag lets close interrupt a backpressured write without waiting
+/// on the write queue. Close runs only after both I/O queues have drained.
+final class PtyDescriptor: @unchecked Sendable {
+    let fd: Int32
+    private let lock = NSLock()
+    private var cancelled = false
+    private var closed = false
+
+    init(fd: Int32) { self.fd = fd }
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+
+    var isClosed: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return closed
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        lock.unlock()
+    }
+
+    func closeAfterCancellation() {
+        lock.lock()
+        defer { lock.unlock() }
+        cancelled = true
+        guard !closed else { return }
+        closed = true
+        Darwin.close(fd)
+    }
+
+    func withOpenDescriptor<T>(_ operation: (Int32) -> T) -> T? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !cancelled, !closed else { return nil }
+        return operation(fd)
+    }
+
+    func write(_ bytes: [UInt8]) {
+        bytes.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            var written = 0
+            while written < raw.count && !isCancelled {
+                let n = Darwin.write(fd, base.advanced(by: written), raw.count - written)
+                if n > 0 {
+                    written += n
+                } else if n < 0 && errno == EINTR {
+                    continue
+                } else if n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) {
+                    usleep(1000)
+                } else {
+                    break
+                }
+            }
         }
     }
 }
