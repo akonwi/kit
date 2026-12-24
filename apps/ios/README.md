@@ -95,6 +95,23 @@ Other fixtures make demo content: `make_files_demo.py` (a folder to browse),
 The essential flows before a release are pairing, shell commands, files,
 gallery, sessions, composer and dock detail.
 
+`test_shell.sh` selects all of `ShellUITests`, including both the shell
+smoke flow and the uninterrupted `!echo` typing regression. To diagnose
+these independently, use the script's `xcodebuild` command and environment
+with one of these method selectors in place of its class selector:
+
+```sh
+-only-testing:KitUITests/ShellUITests/testShellCommandsRunFromTheComposer
+-only-testing:KitUITests/ShellUITests/testUninterruptedBangCommandPreservesExactText
+```
+
+The smoke flow waits for the shell chip before typing each command; the
+regression types the prefix and command without that wait and asserts the
+exact resulting text. Passing only the smoke flow does not pass the full
+shell gate or waive a failing or unrun regression. Both require
+`TEST_RUNNER_KIT_SHELL_SESSION` to name a session on the paired isolated
+server; missing configuration fails rather than skips.
+
 ### Gotchas
 
 - **The scripts run whatever `kit` is first on `PATH`.** If the scratch

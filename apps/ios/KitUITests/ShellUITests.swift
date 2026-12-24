@@ -2,8 +2,9 @@ import XCTest
 
 /// Runs shell commands from the composer in a session on the paired server
 /// of an isolated Kit home: Shell Command in the menu, and ! typed at the
-/// start, each run with Send, with Stop while one runs. Run by script/test_shell.sh, which names the
-/// session. The commands only echo; no turn starts.
+/// start, each run with Send, with Stop while one runs. Separately checks
+/// uninterrupted !command typing. Run by script/test_shell.sh, which names
+/// the session and selects both tests. No agent turn starts.
 final class ShellUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -11,17 +12,8 @@ final class ShellUITests: XCTestCase {
 
     @MainActor
     func testShellCommandsRunFromTheComposer() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_SHELL_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_shell.sh against an isolated server with a session.")
-        }
-        let app = XCUIApplication.withoutDrafts()
-        app.launch()
-        XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "No session named \(title)")
-        row.tap()
+        let app = try openShellSession()
         let composer = app.descendants(matching: .any)["composer"].firstMatch
-        XCTAssertTrue(composer.waitForExistence(timeout: 15))
 
         // Shell Command in the menu puts the chip in the field.
         app.openComposerMenu()
@@ -44,8 +36,9 @@ final class ShellUITests: XCTestCase {
 
         // ! typed first makes the chip; Hide keeps the output from the agent.
         composer.tap()
-        composer.typeText("!echo hidden-from-agent")
+        composer.typeText("!")
         XCTAssertTrue(app.buttons["shell-chip"].waitForExistence(timeout: 5))
+        composer.typeText("echo hidden-from-agent")
         XCTAssertEqual(composer.value as? String, "echo hidden-from-agent")
         app.buttons["shell-output"].tap()
         XCTAssertTrue(app.staticTexts["The agent doesn’t see the output"].waitForExistence(timeout: 5))
@@ -56,7 +49,9 @@ final class ShellUITests: XCTestCase {
 
         // While a command runs, the button stops it.
         composer.tap()
-        composer.typeText("!sleep 30; echo slept")
+        composer.typeText("!")
+        XCTAssertTrue(app.buttons["shell-chip"].waitForExistence(timeout: 5))
+        composer.typeText("sleep 30; echo slept")
         app.buttons["composer-action"].tap()
         let stop = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "composer-action", "Stop")).firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 10), "Expected Stop while the command runs")
@@ -67,7 +62,9 @@ final class ShellUITests: XCTestCase {
 
         // A failing command says how it ended.
         composer.tap()
-        composer.typeText("!echo broke; exit 3")
+        composer.typeText("!")
+        XCTAssertTrue(app.buttons["shell-chip"].waitForExistence(timeout: 5))
+        composer.typeText("echo broke; exit 3")
         app.buttons["composer-action"].tap()
         let failed = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Exit 3")).firstMatch
         XCTAssertTrue(failed.waitForExistence(timeout: 15), "Expected Exit 3 on the row")
@@ -75,10 +72,42 @@ final class ShellUITests: XCTestCase {
 
         // Tapping the chip makes it a message again.
         composer.tap()
-        composer.typeText("!ls")
+        composer.typeText("!")
+        XCTAssertTrue(app.buttons["shell-chip"].waitForExistence(timeout: 5))
+        composer.typeText("ls")
         app.buttons["shell-chip"].tap()
         XCTAssertTrue(waitForAbsence(app.buttons["shell-chip"], timeout: 5))
         XCTAssertEqual(composer.value as? String, "ls")
+    }
+
+    /// Keep the entire prefix and command in one typing operation: waiting for
+    /// the chip here would hide dropped keystrokes during the mode transition.
+    @MainActor
+    func testUninterruptedBangCommandPreservesExactText() throws {
+        let app = try openShellSession()
+        let composer = app.descendants(matching: .any)["composer"].firstMatch
+        composer.tap()
+        composer.typeText("!echo hidden-from-agent")
+        XCTAssertTrue(app.buttons["shell-chip"].waitForExistence(timeout: 5))
+        XCTAssertEqual(composer.value as? String, "echo hidden-from-agent")
+        attach(app, "Uninterrupted shell command")
+    }
+
+    @MainActor
+    private func openShellSession() throws -> XCUIApplication {
+        let title = try XCTUnwrap(ProcessInfo.processInfo.environment["KIT_SHELL_SESSION"],
+                                  "Run script/test_shell.sh against an isolated server with a session.")
+        XCTAssertFalse(title.isEmpty, "KIT_SHELL_SESSION must name a session")
+        let app = XCUIApplication.withoutDrafts()
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "No session named \(title)")
+        row.tap()
+        let composer = app.descendants(matching: .any)["composer"].firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 15))
+
+        return app
     }
 
     @MainActor
