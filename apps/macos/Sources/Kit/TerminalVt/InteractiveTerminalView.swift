@@ -20,14 +20,17 @@ import Foundation
 
     private var started = false
     private var themeObserver: Any?
+    private var lastColorSchemeDark: Bool
 
     init(theme: MicaTheme, typography: Typography = .shared, transport: any TerminalTransport) throws {
         self.transport = transport
+        self.lastColorSchemeDark = theme.dark
         self.grid = try TerminalVtGrid(
             columns: 80,
             lines: 24,
             palette: TerminalVtView.palette(from: theme)
         )
+        self.grid.setColorScheme(dark: theme.dark)
         self.vtView = TerminalVtView(
             theme: theme,
             fontFamily: typography.monoFamily,
@@ -57,7 +60,16 @@ import Foundation
     }
 
     func update(theme: MicaTheme, fontFamily: String? = nil, fontSize: CGFloat? = nil) {
+        let darkChanged = theme.dark != lastColorSchemeDark
+        lastColorSchemeDark = theme.dark
+        grid.setColorScheme(dark: theme.dark)
         vtView.update(theme: theme, fontFamily: fontFamily, fontSize: fontSize)
+        if darkChanged && started && grid.modeEnabled(2031) {
+            let report = TerminalVtGrid.encodeColorSchemeReport(dark: theme.dark)
+            if !report.isEmpty {
+                transport.write(report)
+            }
+        }
     }
 
     func sendText(_ text: String) {

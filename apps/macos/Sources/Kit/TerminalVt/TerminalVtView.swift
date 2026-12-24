@@ -110,14 +110,12 @@ import SwiftUI
             updateGridSize()
         }
 
-        let themeChanged = theme.dark != self.theme.dark ||
-            NSColor(theme.surface) != NSColor(self.theme.surface) ||
-            NSColor(theme.text) != NSColor(self.theme.text)
+        let themeChanged = theme != self.theme
         if themeChanged {
             self.theme = theme
             grid?.apply(palette: Self.palette(from: theme))
-        }
-        if fontChanged || themeChanged {
+            refresh()
+        } else if fontChanged {
             requestDisplay()
         }
     }
@@ -854,50 +852,45 @@ import SwiftUI
         VtPalette(
             foreground: rgb(NSColor(theme.text), fallback: VtRGB(r: 230, g: 230, b: 230)),
             background: rgb(NSColor(theme.surface), fallback: VtRGB(r: 24, g: 24, b: 24)),
-            cursor: rgb(NSColor(theme.accent), fallback: VtRGB(r: 120, g: 160, b: 255)),
-            ansi16: theme.dark ? darkANSI16 : lightANSI16
+            cursor: rgb(NSColor(theme.token("cursor", fallback: theme.text)), fallback: VtRGB(r: 230, g: 230, b: 230)),
+            ansi16: ansi16(from: theme)
         )
     }
 
-    /// Theme-tuned 16-color ANSI palettes matching Kit's muted editorial contrast
-    /// on both dark and light surfaces.
-    private static let darkANSI16: [VtRGB] = [
-        VtRGB(r: 28, g: 27, b: 26),    // black
-        VtRGB(r: 209, g: 77, b: 65),   // red
-        VtRGB(r: 135, g: 154, b: 57),  // green
-        VtRGB(r: 208, g: 162, b: 21),  // yellow
-        VtRGB(r: 67, g: 133, b: 190),  // blue
-        VtRGB(r: 206, g: 93, b: 151),  // magenta
-        VtRGB(r: 58, g: 169, b: 159),  // cyan
-        VtRGB(r: 206, g: 205, b: 195), // white
-        VtRGB(r: 111, g: 110, b: 105), // bright black
-        VtRGB(r: 226, g: 105, b: 94),  // bright red
-        VtRGB(r: 160, g: 175, b: 84),  // bright green
-        VtRGB(r: 224, g: 184, b: 64),  // bright yellow
-        VtRGB(r: 102, g: 160, b: 208), // bright blue
-        VtRGB(r: 221, g: 126, b: 176), // bright magenta
-        VtRGB(r: 91, g: 191, b: 182),  // bright cyan
-        VtRGB(r: 242, g: 240, b: 229)  // bright white
-    ]
+    /// Derives the 16-color ANSI palette directly from the active `MicaTheme`
+    /// so custom `~/.kit/themes/` overrides apply consistently inside terminal tabs.
+    static func ansi16(from theme: MicaTheme) -> [VtRGB] {
+        let dark = theme.dark
+        let black = dark ? theme.hover : theme.text
+        let red = theme.danger
+        let green = theme.success
+        let yellow = theme.warning
+        let blue = theme.accent
+        let magenta = theme.token(
+            "subagentText",
+            fallback: theme.syntax("keyword", fallback: MicaTheme.oklch(dark ? 0.78 : 0.46, 0.16, 315))
+        )
+        let cyan = theme.token(
+            "reviewText",
+            fallback: theme.syntax("type", fallback: MicaTheme.oklch(dark ? 0.79 : 0.45, 0.13, 200))
+        )
+        let white = dark
+            ? theme.text.mix(with: theme.surface, by: 0.15)
+            : theme.muted.mix(with: theme.surface, by: 0.15)
 
-    private static let lightANSI16: [VtRGB] = [
-        VtRGB(r: 16, g: 15, b: 15),    // black
-        VtRGB(r: 175, g: 48, b: 41),   // red
-        VtRGB(r: 102, g: 128, b: 11),  // green
-        VtRGB(r: 173, g: 131, b: 1),   // yellow
-        VtRGB(r: 32, g: 94, b: 166),   // blue
-        VtRGB(r: 160, g: 47, b: 111),  // magenta
-        VtRGB(r: 36, g: 131, b: 123),  // cyan
-        VtRGB(r: 135, g: 133, b: 128), // white
-        VtRGB(r: 87, g: 86, b: 83),    // bright black
-        VtRGB(r: 209, g: 77, b: 65),   // bright red
-        VtRGB(r: 135, g: 154, b: 57),  // bright green
-        VtRGB(r: 208, g: 162, b: 21),  // bright yellow
-        VtRGB(r: 67, g: 133, b: 190),  // bright blue
-        VtRGB(r: 206, g: 93, b: 151),  // bright magenta
-        VtRGB(r: 58, g: 169, b: 159),  // bright cyan
-        VtRGB(r: 40, g: 39, b: 38)     // bright white (dark ink on light surface)
-    ]
+        func brighten(_ color: Color) -> Color {
+            color.mix(with: dark ? .white : theme.text, by: 0.22)
+        }
+
+        let colors: [Color] = [
+            black, red, green, yellow, blue, magenta, cyan, white,
+            theme.muted,
+            brighten(red), brighten(green), brighten(yellow),
+            brighten(blue), brighten(magenta), brighten(cyan),
+            theme.text,
+        ]
+        return colors.map { rgb(NSColor($0), fallback: VtRGB(r: 200, g: 200, b: 200)) }
+    }
 
     private static func rgb(_ color: NSColor, fallback: VtRGB) -> VtRGB {
         guard let converted = color.usingColorSpace(.sRGB) else { return fallback }

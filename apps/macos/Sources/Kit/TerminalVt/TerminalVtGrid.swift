@@ -196,6 +196,7 @@ struct TerminalVtError: Error, CustomStringConvertible {
         var onTitleChanged: ((String) -> Void)?
         var onPwdChanged: ((String) -> Void)?
         var onBell: (() -> Void)?
+        var colorSchemeDark: Bool = true
     }
 
     nonisolated(unsafe) private var terminal: GhosttyTerminal?
@@ -205,6 +206,7 @@ struct TerminalVtError: Error, CustomStringConvertible {
     nonisolated(unsafe) private var searchHandle: GhosttySearch?
     private var effectBox: EffectBox?
     private var activeQuery: String = ""
+    private var colorSchemeDark: Bool = true
 
     private(set) var columns: UInt16
     private(set) var lines: UInt16
@@ -271,6 +273,7 @@ struct TerminalVtError: Error, CustomStringConvertible {
         box.onTitleChanged = onTitleChanged
         box.onPwdChanged = onPwdChanged
         box.onBell = onBell
+        box.colorSchemeDark = colorSchemeDark
         effectBox = box
 
         let userdata = Unmanaged.passUnretained(box).toOpaque()
@@ -305,11 +308,18 @@ struct TerminalVtError: Error, CustomStringConvertible {
             let box = Unmanaged<EffectBox>.fromOpaque(ud).takeUnretainedValue()
             box.onBell?()
         }
+        let colorSchemeFn: GhosttyTerminalColorSchemeFn = { _, ud, outScheme in
+            guard let ud, let outScheme else { return false }
+            let box = Unmanaged<EffectBox>.fromOpaque(ud).takeUnretainedValue()
+            outScheme.pointee = box.colorSchemeDark ? GHOSTTY_COLOR_SCHEME_DARK : GHOSTTY_COLOR_SCHEME_LIGHT
+            return true
+        }
 
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_WRITE_PTY, unsafeBitCast(writePtyFn, to: UnsafeRawPointer.self))
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, unsafeBitCast(titleFn, to: UnsafeRawPointer.self))
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_PWD_CHANGED, unsafeBitCast(pwdFn, to: UnsafeRawPointer.self))
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_BELL, unsafeBitCast(bellFn, to: UnsafeRawPointer.self))
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_SCHEME, unsafeBitCast(colorSchemeFn, to: UnsafeRawPointer.self))
     }
 
     func disableInteractiveEffects() {
@@ -318,8 +328,27 @@ struct TerminalVtError: Error, CustomStringConvertible {
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, nil)
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_PWD_CHANGED, nil)
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_BELL, nil)
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_SCHEME, nil)
         _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_USERDATA, nil)
         effectBox = nil
+    }
+
+    /// Updates the terminal's reported color scheme for `CSI ? 996 n` queries.
+    func setColorScheme(dark: Bool) {
+        colorSchemeDark = dark
+        effectBox?.colorSchemeDark = dark
+    }
+
+    /// Encodes a DEC mode 2031 color scheme report (`ESC [ ? 997 ; 1|2 n`).
+    static func encodeColorSchemeReport(dark: Bool) -> [UInt8] {
+        let scheme: GhosttyColorScheme = dark ? GHOSTTY_COLOR_SCHEME_DARK : GHOSTTY_COLOR_SCHEME_LIGHT
+        var buffer = [CChar](repeating: 0, count: 16)
+        var written: Int = 0
+        let result = buffer.withUnsafeMutableBufferPointer { ptr in
+            ghostty_color_scheme_report_encode(scheme, ptr.baseAddress, ptr.count, &written)
+        }
+        guard result == GHOSTTY_SUCCESS, written > 0 else { return [] }
+        return buffer.prefix(written).map { UInt8(bitPattern: $0) }
     }
 
     /// Queries a DEC private mode (or ANSI mode when `ansi == true`).
@@ -382,6 +411,10 @@ struct TerminalVtError: Error, CustomStringConvertible {
                     ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_COLOR_PALETTE, buffer.baseAddress)
                 }
             }
+        }
+        if let renderState {
+            var dirty = GHOSTTY_RENDER_STATE_DIRTY_FULL
+            _ = ghostty_render_state_set(renderState, GHOSTTY_RENDER_STATE_OPTION_DIRTY, &dirty)
         }
     }
 
