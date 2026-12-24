@@ -7,7 +7,7 @@ name: macOS libghostty cache
 on:
   push:
     branches: [main]
-    paths: ['apps/macos/script/build_ghosttykit.sh', 'apps/macos/ThirdParty/Ghostty/**', '.github/actions/setup-ghostty/**', '.github/workflows/macos-ghostty-cache.yml']
+    paths: ['apps/macos/script/build_ghosttyvt.sh', 'apps/macos/ThirdParty/Ghostty/**', '.github/actions/setup-ghostty/**', '.github/workflows/macos-ghostty-cache.yml']
   schedule:
     - cron: '17 6 * * 1,4'
   workflow_dispatch:
