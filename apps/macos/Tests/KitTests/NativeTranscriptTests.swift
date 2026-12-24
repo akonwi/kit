@@ -704,7 +704,8 @@ extension NativeTranscriptTests {
             return
         }
         guard case .loaded(let icon, let date) = images.phases[key] else { Issue.record("Expected loaded image"); return }
-        #expect(icon.isValid)
+        #expect(icon.width == 256)
+        #expect(icon.height == 256)
         if let loaded { #expect(date == loaded) }
     }
 }
