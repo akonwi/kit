@@ -5,6 +5,7 @@ import Testing
 
 @MainActor private final class MockTerminalTransport: TerminalTransport {
     private(set) var isRunning = false
+    var hasForegroundProcess = false
     private(set) var written: [[UInt8]] = []
     private(set) var lastResize: (UInt16, UInt16, UInt16, UInt16)?
 
@@ -131,5 +132,31 @@ import Testing
         #expect(String(decoding: view.encodeMouse(scroll), as: UTF8.self) == "\u{1B}[<64;10;5M")
 
         view.close()
+    }
+
+    @Test func localPtyDetectsForegroundProcess() async throws {
+        let transport = LocalPtyTransport(
+            directory: NSTemporaryDirectory(),
+            shell: "/bin/sh",
+            initialInput: nil
+        )
+        defer { transport.close() }
+        try transport.start(columns: 80, lines: 24, widthPx: 640, heightPx: 384)
+        // Wait briefly for the shell prompt to settle.
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(transport.isRunning)
+        #expect(!transport.hasForegroundProcess)
+
+        // Start a foreground sleep and confirm TIOCGPGRP reports a different process group.
+        transport.write(Array("set -m; sleep 5\n".utf8))
+        try await eventually {
+            transport.hasForegroundProcess
+        }
+
+        // Send Ctrl-C to interrupt the foreground command; shell returns to idle.
+        transport.write([0x03])
+        try await eventually {
+            !transport.hasForegroundProcess
+        }
     }
 }

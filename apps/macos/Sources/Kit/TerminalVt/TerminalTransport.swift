@@ -6,6 +6,8 @@ import Foundation
 /// remote server PTY stream.
 @MainActor protocol TerminalTransport: AnyObject {
     var isRunning: Bool { get }
+    /// Whether a foreground command other than the login shell itself is active.
+    var hasForegroundProcess: Bool { get }
     var onOutput: (([UInt8]) -> Void)? { get set }
     var onExit: ((Int32) -> Void)? { get set }
 
@@ -43,6 +45,13 @@ enum LocalPtyError: LocalizedError {
     private let writeQueue = DispatchQueue(label: "com.akonwi.kit.pty.write", qos: .userInteractive)
     private(set) var isRunning = false
 
+    var hasForegroundProcess: Bool {
+        guard isRunning, masterFD >= 0, childPID > 0 else { return false }
+        var fgGroup: pid_t = 0
+        guard ioctl(masterFD, TIOCGPGRP, &fgGroup) == 0 else { return false }
+        return fgGroup > 0 && fgGroup != childPID
+    }
+
     var onOutput: (([UInt8]) -> Void)?
     var onExit: ((Int32) -> Void)?
 
@@ -62,19 +71,12 @@ enum LocalPtyError: LocalizedError {
         guard !isRunning else { return }
 
         var master: Int32 = -1
-        var slave: Int32 = -1
         var ws = winsize(
             ws_row: max(1, lines),
             ws_col: max(1, columns),
             ws_xpixel: widthPx,
             ws_ypixel: heightPx
         )
-        guard openpty(&master, &slave, nil, nil, &ws) == 0 else {
-            throw LocalPtyError.openPtyFailed(errno)
-        }
-
-        // Prevent fd leaks across exec in other child processes.
-        _ = fcntl(master, F_SETFD, FD_CLOEXEC)
 
         var env = ProcessInfo.processInfo.environment
         env["TERM"] = "xterm-256color"
@@ -88,7 +90,7 @@ enum LocalPtyError: LocalizedError {
         let shellName = "-" + (shellPath as NSString).lastPathComponent
         let cwd = directory
 
-        // Prepare C strings BEFORE fork so the child does minimal work.
+        // Prepare C strings BEFORE forkpty so the child performs only async-signal-safe calls.
         let cShell = strdup(shellPath)
         let cArg0 = strdup(shellName)
         let cCwd = strdup(cwd)
@@ -103,40 +105,30 @@ enum LocalPtyError: LocalizedError {
         var argv: [UnsafeMutablePointer<CChar>?] = [cArg0, nil]
         var envp: [UnsafeMutablePointer<CChar>?] = cEnvStrings + [nil]
 
-        var fileActions: posix_spawn_file_actions_t?
-        posix_spawn_file_actions_init(&fileActions)
-        defer { posix_spawn_file_actions_destroy(&fileActions) }
-        posix_spawn_file_actions_addclose(&fileActions, master)
-        posix_spawn_file_actions_adddup2(&fileActions, slave, STDIN_FILENO)
-        posix_spawn_file_actions_adddup2(&fileActions, slave, STDOUT_FILENO)
-        posix_spawn_file_actions_adddup2(&fileActions, slave, STDERR_FILENO)
-        if slave > STDERR_FILENO {
-            posix_spawn_file_actions_addclose(&fileActions, slave)
-        }
-        if let cCwd {
-            posix_spawn_file_actions_addchdir_np(&fileActions, cCwd)
-        }
-
-        var attrs: posix_spawnattr_t?
-        posix_spawnattr_init(&attrs)
-        defer { posix_spawnattr_destroy(&attrs) }
-        // Start a new session so job control signals target the shell's group.
-        posix_spawnattr_setflags(&attrs, Int16(POSIX_SPAWN_SETSID))
-
-        var pid: pid_t = -1
-        let spawnStatus = argv.withUnsafeMutableBufferPointer { argvBuf in
+        // forkpty sets up a new session, attaches the slave PTY as the controlling
+        // terminal (TIOCSCTTY), and dups stdin/stdout/stderr so job control, /dev/tty,
+        // and TIOCGPGRP all work natively.
+        let pid: pid_t = argv.withUnsafeMutableBufferPointer { argvBuf in
             envp.withUnsafeMutableBufferPointer { envBuf in
-                posix_spawn(&pid, cShell, &fileActions, &attrs, argvBuf.baseAddress, envBuf.baseAddress)
+                let forked = forkpty(&master, nil, nil, &ws)
+                if forked == 0 {
+                    if let cCwd { _ = chdir(cCwd) }
+                    if let cShell {
+                        execve(cShell, argvBuf.baseAddress, envBuf.baseAddress)
+                    }
+                    _exit(127)
+                }
+                return forked
             }
         }
-        guard spawnStatus == 0 else {
-            Darwin.close(master)
-            Darwin.close(slave)
-            throw LocalPtyError.forkFailed(spawnStatus)
+        guard pid > 0 else {
+            throw LocalPtyError.forkFailed(errno)
         }
 
+        // Prevent fd leaks across exec in other child processes.
+        _ = fcntl(master, F_SETFD, FD_CLOEXEC)
+
         // Parent process.
-        Darwin.close(slave)
         masterFD = master
         childPID = pid
         isRunning = true

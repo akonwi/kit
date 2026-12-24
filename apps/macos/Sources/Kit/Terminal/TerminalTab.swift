@@ -49,15 +49,14 @@ final class TerminalTab: Identifiable {
 
     /// The terminal's view, starting the PTY shell on first use. Nil once it
     /// has failed to start.
-    func view() -> NSView? {
+    func view(theme: MicaTheme? = nil) -> NSView? {
         if let terminalView { return terminalView }
         guard failure == nil else { return nil }
         do {
             let cwd = Self.startingDirectory(directory)
             let transport = LocalPtyTransport(directory: cwd, initialInput: initialInput)
-            let appearance = TerminalTheme.shared.current
-            let theme = MicaTheme(dark: appearance.dark)
-            let interactive = try InteractiveTerminalView(theme: theme, transport: transport)
+            let resolvedTheme = theme ?? MicaTheme(dark: TerminalTheme.shared.current.dark)
+            let interactive = try InteractiveTerminalView(theme: resolvedTheme, transport: transport)
             interactive.owner = self
             try interactive.start()
             terminalView = interactive
@@ -73,8 +72,8 @@ final class TerminalTab: Identifiable {
         terminalView?.update(theme: theme, fontFamily: fontFamily, fontSize: fontSize)
     }
 
-    /// Whether closing the tab would end a running shell.
-    var needsConfirmClose: Bool { terminalView?.transport.isRunning ?? false }
+    /// Whether closing the tab would interrupt a foreground command.
+    var needsConfirmClose: Bool { terminalView?.transport.hasForegroundProcess ?? false }
     /// The window showing the terminal, if it's on screen.
     var window: NSWindow? { terminalView?.window }
 

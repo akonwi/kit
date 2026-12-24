@@ -23,7 +23,7 @@ struct TerminalPane: View {
             }
         }
         .task(id: visible) {
-            if visible, hosted == nil { hosted = tab.view() }
+            if visible, hosted == nil { hosted = tab.view(theme: theme) }
             if visible { tab.bell = false }
         }
         .onChange(of: theme, initial: true) {
