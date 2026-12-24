@@ -178,8 +178,11 @@ final class FilesUITests: XCTestCase {
         let menu = app.buttons["session-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 15))
         menu.tap()
-        let open = app.buttons["open-file"]
+        // iOS 27's native menu exposes the button's label, but drops the
+        // SwiftUI accessibility identifier. Use the accessible menu title.
+        let open = app.buttons.matching(NSPredicate(format: "label == %@", "Open File…")).firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 5))
+        XCTAssertTrue(open.isHittable)
         open.tap()
         let field = app.textFields["open-file-search"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
