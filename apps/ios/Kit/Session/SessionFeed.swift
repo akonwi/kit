@@ -1,5 +1,6 @@
 import Foundation
 import KitClient
+import KitPresentation
 import Observation
 
 /// One session as this screen shows it: the live snapshot the server
@@ -16,6 +17,7 @@ final class SessionFeed {
         case unavailable(String)
     }
 
+    let draft = PacedAssistantDraft()
     let identity: SessionIdentity
     private let client: any TranscriptPagingClient
     private(set) var session: SessionExcerpt?
@@ -78,12 +80,14 @@ final class SessionFeed {
             guard viewers == 0 else { return }
             watcher?.cancel()
             watcher = nil
+            draft.reset()
         }
     }
 
     /// Starts a new connection at once, for Retry now.
     func reconnect() {
         watcher?.cancel()
+        draft.reset()
         watcher = viewers > 0 ? Task { await run() } : nil
     }
 
@@ -94,18 +98,26 @@ final class SessionFeed {
         while !Task.isCancelled {
             delivered = false
             do {
-                try await client.watch(identity.session) { [weak self] snapshot in
-                    await self?.receive(snapshot)
+                if let streaming = client as? any AssistantDraftWatchingClient {
+                    try await streaming.watchWithAssistantDraft(identity.session, hosting: nil) { [weak self] snapshot, preview in
+                        await self?.receiveLive(snapshot, preview: preview)
+                    }
+                } else {
+                    try await client.watch(identity.session) { [weak self] snapshot in
+                        await self?.receive(snapshot)
+                    }
                 }
                 // The stream ended without an error; connect again.
             } catch {
                 if isCancellation(error) { return }
+                draft.reset()
                 if let reason = Self.terminal(error) {
                     connection = .unavailable(reason)
                     return
                 }
             }
             if Task.isCancelled { return }
+            draft.reset()
             if delivered { attempt = 0 }
             if case .live = connection { connection = .reconnecting(since: Date()) }
             if session == nil { connection = .reconnecting(since: Date()) }
@@ -127,6 +139,16 @@ final class SessionFeed {
         default:
             return nil
         }
+    }
+
+    func receiveLive(_ snapshot: SessionExcerpt, preview: AssistantDraft?) {
+        guard !Task.isCancelled, snapshot.id == identity.session else { return }
+        if let preview {
+            draft.receive(preview, generation: snapshot.watchGeneration)
+        } else {
+            draft.complete(snapshot.messages.last, generation: snapshot.watchGeneration)
+        }
+        receive(snapshot)
     }
 
     /// Accepts a snapshot, keeping loaded history that still joins it.

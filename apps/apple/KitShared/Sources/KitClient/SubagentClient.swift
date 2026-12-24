@@ -13,10 +13,14 @@ public protocol SubagentStreamingClient: SubagentClient {
 public struct SubagentTranscriptUpdate: Sendable {
     public let messages: [TranscriptMessage]
     public let activity: String?
+    /// The reply still arriving, when its prose hasn't reached the durable
+    /// transcript yet. A completed turn always comes from `messages`.
+    public let draft: AssistantDraft?
 
-    public init(messages: [TranscriptMessage], activity: String?) {
+    public init(messages: [TranscriptMessage], activity: String?, draft: AssistantDraft? = nil) {
         self.messages = messages
         self.activity = activity
+        self.draft = draft
     }
 }
 

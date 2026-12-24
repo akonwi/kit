@@ -1,5 +1,6 @@
 import Foundation
 import KitClient
+import KitPresentation
 import Testing
 @testable import Kit
 
@@ -175,5 +176,39 @@ final class FakeTranscriptClient: TranscriptPagingClient, @unchecked Sendable {
         if let historyError { throw historyError }
         guard let page = pages[before] else { throw ClientError.invalidPayload }
         return page
+    }
+}
+
+extension SessionFeedTests {
+    @Test func subagentToolHandoffKeepsTheDurableReplyBeforeTools() {
+        let draft = PacedAssistantDraft()
+        let user = TranscriptMessage(id: "u", role: "user", text: "Review this.", tools: [])
+        let reply = Self.message("m", "Here are the findings. I will check the source.")
+        let tools = TranscriptMessage(id: "tools", role: "tools", text: "", tools: [])
+        draft.follow(AssistantDraft(id: "m", text: "Here are the findings."), in: [user])
+        #expect(TranscriptTail.presenting([user], draft: draft).map(\.role) == ["user", "assistant-draft"])
+        let durable = [user, reply, tools]
+        // Even before the view delivers its onChange, the draft cannot mask a durable row.
+        #expect(TranscriptTail.presenting(durable, draft: draft) == durable)
+        draft.follow(nil, in: durable)
+        #expect(draft.id == nil)
+        #expect(TranscriptTail.presenting(durable, draft: draft) == durable)
+    }
+
+    @Test func liveReplyKeepsItsRowThroughCompletion() {
+        let feed = SessionFeed(identity: id, client: FakeTranscriptClient())
+        let start = Self.snapshot(["a"])
+        feed.receiveLive(start, preview: AssistantDraft(id: "m", text: "Hello from the stream"))
+        let rows = TranscriptTail.presenting(start.messages, draft: feed.draft)
+        #expect(rows.filter(TranscriptRow.draws).map(\.id) == ["a", "m"])
+        #expect(feed.session?.messages.map(\.id) == ["a"])
+        #expect(feed.draft.stream.document.visibleCount == 6)
+        var final = start
+        final.messages.append(Self.message("m", "Hello from the stream."))
+        feed.receiveLive(final, preview: nil)
+        #expect(feed.draft.finishing)
+        #expect(TranscriptTail.presenting(final.messages, draft: feed.draft).map(\.role) == ["assistant", "assistant-draft"])
+        feed.draft.skipCompletion()
+        #expect(TranscriptTail.presenting(final.messages, draft: feed.draft) == final.messages)
     }
 }

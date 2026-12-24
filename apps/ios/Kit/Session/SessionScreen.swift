@@ -16,6 +16,7 @@ struct SessionScreen: View {
     @Environment(SessionDictation.self) private var dictations
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openSession) private var openSession
+    @State private var latest = TranscriptJump()
     @State private var feed: SessionFeed
     @State private var composer: SessionComposer
     @State private var actions: SessionActions
@@ -153,7 +154,7 @@ struct SessionScreen: View {
                 } else if let agent = agents.focused {
                     AgentBar(agent: agent, focus: agents, actions: actions, conversation: agents.conversation(agent))
                 } else {
-                    ComposerBar(composer: composer, actions: actions, interactions: interactions, feed: feed,
+                    ComposerBar(composer: composer, actions: actions, interactions: interactions, feed: feed, latest: latest,
                                 revealComment: open, revealable: { _ in true },
                                 commands: ComposerCommands(changes: ChangesFormat.summary(diff), perform: perform)) {
                         feed.reconnect()
@@ -446,7 +447,7 @@ struct SessionScreen: View {
 
     private func transcript(_ session: SessionExcerpt) -> some View {
         // This phone's shell commands show from the server's answer, before the stream has them.
-        TranscriptList(messages: composer.bash.merge(into: session.messages), active: session.activeRunID != nil, sends: composer.sends) {
+        TranscriptList(messages: composer.bash.merge(into: session.messages), active: session.activeRunID != nil, sends: composer.sends, draft: feed.draft, latest: latest) {
             if feed.hasEarlier || feed.historyError != nil { earlier.transcriptRow() }
         }
         .accessibilityIdentifier("transcript")

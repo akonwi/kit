@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "KitMermaid", targets: ["KitMermaid"]),
         .library(name: "KitMermaidScene", targets: ["KitMermaidScene"]),
         .library(name: "KitFigures", targets: ["KitFigures"]),
+        .library(name: "KitStreamingMarkdown", targets: ["KitStreamingMarkdown"]),
         .library(name: "KitTranscript", targets: ["KitTranscript"]),
         .library(name: "KitPresentation", targets: ["KitPresentation"]),
         .library(name: "KitHighlighting", targets: ["KitHighlighting"]),
@@ -50,6 +51,7 @@ let package = Package(
         // What a transcript shows, apart from how a platform draws it: the
         // Markdown projection, which links only what the app's MarkdownLinks
         // say. It doesn't depend on KitClient (ADR 0073).
+        .target(name: "KitStreamingMarkdown", dependencies: ["KitTranscript", "KitFigures"]),
         .target(name: "KitTranscript", dependencies: [
             "KitMermaid", "KitFigures",
             .product(name: "Markdown", package: "swift-markdown")
@@ -58,7 +60,7 @@ let package = Package(
         // mentions, tool group activity, Kit's Markdown links to files and
         // sessions, and its interaction requests. Built on KitClient's
         // models; it makes the view models KitConversationUI draws.
-        .target(name: "KitPresentation", dependencies: ["KitClient", "KitTranscript", "KitConversationUI"]),
+        .target(name: "KitPresentation", dependencies: ["KitClient", "KitTranscript", "KitConversationUI", "KitStreamingMarkdown"]),
         // Code highlighting with tree-sitter. Each app supplies the grammars
         // it bundles through `SyntaxGrammars`.
         .target(name: "KitHighlighting", dependencies: [

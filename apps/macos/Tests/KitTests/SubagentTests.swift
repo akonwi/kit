@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Foundation
+import KitPresentation
 import Testing
 @testable import Kit
 
@@ -208,6 +209,39 @@ struct SubagentTests {
         #expect(await client.calls == 2)
         #expect(await client.active == 1)
         store.ui.workspace.select(.conversation)
+    }
+
+    @MainActor @Test func conversationReportsTheLiveReplyForPacing() async throws {
+        let state = SubagentConversationState()
+        let draft = PacedAssistantDraft()
+        let task = Task { await state.watch(client: DraftingChild(), session: "s", conversation: "c") }
+        defer { task.cancel() }
+        try await eventually { state.preview?.id == "m" }
+        draft.follow(state.preview, in: state.messages)
+        #expect(draft.id == "m")
+        try await eventually { state.preview == nil }
+        draft.follow(state.preview, in: state.messages)
+        #expect(draft.finishing)
+    }
+
+    /// Sends a provisional reply, then the durable one, and stays open.
+    private actor DraftingChild: SubagentStreamingClient {
+        nonisolated let serverID = "drafting"
+        nonisolated let isDemo = false
+        func sessions() async throws -> [SessionExcerpt] { [] }
+        func snapshot(_ id: String) async throws -> SessionExcerpt { throw ClientError.missingSession }
+        func watch(_ id: String, receive: @escaping @Sendable (SessionExcerpt) async -> Void) async throws {}
+        func subagentTranscript(session: String, conversation: String) async throws -> [TranscriptMessage] { [] }
+        func watchSubagent(session: String, conversation: String,
+                           receive: @escaping @Sendable (SubagentTranscriptUpdate) async -> Void) async throws {
+            let user = TranscriptMessage(id: "u", role: "user", text: "Review this.", tools: [])
+            await receive(SubagentTranscriptUpdate(messages: [user], activity: "Writing",
+                draft: AssistantDraft(id: "m", text: "Hello from the subagent")))
+            try await Task.sleep(for: .milliseconds(200))
+            await receive(SubagentTranscriptUpdate(messages: [user,
+                TranscriptMessage(id: "m", role: "assistant", text: "Hello from the subagent.", tools: [])], activity: nil))
+            while true { try await Task.sleep(for: .seconds(3600)) }
+        }
     }
 
     private actor StreamingPreview: SubagentStreamingClient {

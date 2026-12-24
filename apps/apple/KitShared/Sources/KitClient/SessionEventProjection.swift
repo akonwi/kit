@@ -1,5 +1,42 @@
 import Foundation
 
+/// Bounded, provisional prose. Completion still comes through the transcript.
+public struct AssistantDraft: Sendable, Equatable {
+    public let id: String
+    public let text: String
+
+    public init(id: String, text: String) {
+        self.id = id
+        self.text = text
+    }
+}
+
+/// A normal attach never animates replay. A continuously watched idle
+/// journal may rotate at turn start; its replay can establish the assistant
+/// identity, but only a genuinely new delta can show it.
+struct AssistantDraftEligibility {
+    private var freshID: String?
+    private(set) var draftID: String?
+
+    mutating func apply(_ event: WireSessionEvent, after boundary: Int64?, newTurnReplay: Bool = false) {
+        guard let boundary else { return }
+        let fresh = event.sequence > boundary
+        guard fresh || newTurnReplay else { return }
+        switch event.kind.rawValue {
+        case "assistant.started":
+            freshID = event.messageId
+            draftID = nil
+        case "assistant.text.delta" where fresh && freshID == event.messageId:
+            draftID = freshID
+        case "assistant.completed" where freshID == event.messageId,
+             "turn.started", "turn.completed":
+            freshID = nil
+            draftID = nil
+        default: break
+        }
+    }
+}
+
 /// Ordered live presentation layered on the last authoritative snapshot.
 /// Pending prose is buffered by message and content index, never shown piecemeal.
 public struct SessionEventProjection {
@@ -542,6 +579,15 @@ public struct SessionEventProjection {
         if !pending.isEmpty { return .awaitingResponse }
         guard runID != nil else { return .idle }
         return pending.isEmpty ? .running : .awaitingResponse
+    }
+
+    // Check before joining so a large pending reply never becomes a second
+    // unbounded buffer in the watch publisher or a presenting client.
+    func assistantDraft(for id: String) -> AssistantDraft? {
+        guard let blocks = text[id], !blocks.isEmpty,
+              blocks.values.reduce(0, { $0 + $1.utf8.count }) <= 128 * 1024 else { return nil }
+        let value = joined(blocks)
+        return value.isEmpty ? nil : AssistantDraft(id: id, text: value)
     }
 
     private func joined(_ blocks: [Int: String]?) -> String {

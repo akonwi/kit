@@ -3,6 +3,7 @@ import KitPresentation
 import KitTranscript
 import Testing
 @testable import Kit
+@testable import KitClient
 
 struct SessionEventProjectionTests {
     private func snapshot() throws -> WireSessionSnapshot {
@@ -605,6 +606,71 @@ struct SessionEventProjectionTests {
         try state.apply(event("assistant.started", ["turnId": "t2", "messageId": "n"]))
         try state.apply(event("assistant.thinking.delta", ["turnId": "t2", "messageId": "n", "delta": "Next turn", "contentIndex": 0]))
         #expect(state.session.activity == "Next turn")
+    }
+
+    @Test func onlyAnAssistantStartedAfterAKnownBoundaryProducesADraft() throws {
+        func message(_ kind: String, _ sequence: Int, _ id: String) throws -> WireSessionEvent {
+            try event(kind, ["sequence": sequence, "messageId": id, "delta": "A fresh phrase.", "contentIndex": 0])
+        }
+        let replayed = try message("assistant.started", 4, "old")
+        let oldDelta = try message("assistant.text.delta", 6, "old")
+        let started = try message("assistant.started", 7, "new")
+        let delta = try message("assistant.text.delta", 8, "new")
+        let complete = try message("assistant.completed", 9, "new")
+        var eligibility = AssistantDraftEligibility()
+        eligibility.apply(started, after: nil)
+        eligibility.apply(delta, after: nil)
+        #expect(eligibility.draftID == nil)
+        eligibility.apply(replayed, after: 5)
+        eligibility.apply(oldDelta, after: 5)
+        #expect(eligibility.draftID == nil)
+
+        var rotated = AssistantDraftEligibility()
+        rotated.apply(replayed, after: 5, newTurnReplay: true)
+        rotated.apply(try message("assistant.text.delta", 5, "old"), after: 5, newTurnReplay: true)
+        #expect(rotated.draftID == nil)
+        rotated.apply(oldDelta, after: 5, newTurnReplay: true)
+        #expect(rotated.draftID == "old")
+
+        var projection = try SessionEventProjection(snapshot())
+        for event in [started, delta, complete] {
+            try projection.apply(event)
+            eligibility.apply(event, after: 5)
+            if event.sequence == 8 {
+                #expect(eligibility.draftID.flatMap { projection.assistantDraft(for: $0) } ==
+                    AssistantDraft(id: "new", text: "A fresh phrase."))
+                #expect(projection.session.messages.isEmpty)
+            }
+        }
+        #expect(eligibility.draftID == nil)
+        #expect(projection.session.messages.map(\.text) == ["A fresh phrase."])
+    }
+
+    @MainActor @Test func progressBetweenToolsStartsOnTheFirstReadableDelivery() throws {
+        var state = try SessionEventProjection(snapshot())
+        var eligibility = AssistantDraftEligibility()
+        let draft = PacedAssistantDraft()
+        let events = [
+            try event("tool.planned", ["sequence": 1, "toolCallId": "a", "toolName": "read"]),
+            try event("assistant.started", ["sequence": 2, "messageId": "progress"]),
+            try event("assistant.text.delta", ["sequence": 3, "messageId": "progress", "delta": "Check", "contentIndex": 0]),
+            try event("assistant.text.delta", ["sequence": 4, "messageId": "progress", "delta": "ing the next file now.", "contentIndex": 0]),
+            try event("assistant.completed", ["sequence": 5, "messageId": "progress", "text": "Checking the next **file** now."]),
+            try event("tool.planned", ["sequence": 6, "toolCallId": "b", "toolName": "read"]),
+        ]
+        for item in events {
+            try state.apply(item)
+            eligibility.apply(item, after: 0)
+            draft.receive(eligibility.draftID.flatMap { state.assistantDraft(for: $0) }, generation: "a")
+            if item.sequence == 3 { #expect(draft.id == nil) }
+            if item.sequence == 4 {
+                #expect(draft.id == "progress")
+                #expect(draft.stream.document.preview.blocks == [.paragraph(AttributedString("Checking"))])
+            }
+        }
+        #expect(draft.stream.document.preview.blocks.isEmpty)
+        #expect(state.session.messages.map(\.role) == ["tools", "assistant", "tools"])
+        #expect(state.session.messages[1].text == "Checking the next **file** now.")
     }
 
     @Test func thinkingStreamsButProseAppearsAtomically() throws {

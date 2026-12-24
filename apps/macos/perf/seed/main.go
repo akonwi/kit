@@ -51,6 +51,7 @@ func main() {
 	serve := flag.Bool("serve", false, "keep serving after seeding, until interrupted")
 	name := flag.String("name", "Transcript perf", "session name")
 	addr := flag.String("addr", "127.0.0.1:0", "fake model listen address (a seeded session keeps its model's address)")
+	proseOnly := flag.Bool("prose-only", false, "serve a deterministic long reply without tool calls")
 	streamDelay := flag.Duration("stream-delay", 0, "delay between streamed text chunks for live prompts")
 	state := flag.String("state", "", "with -turns, where to write a windows.json that opens the seeded session")
 	flag.Parse()
@@ -67,7 +68,7 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	model := &fakeModel{delay: *streamDelay}
+	model := &fakeModel{delay: *streamDelay, proseOnly: *proseOnly}
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatal(err)
@@ -369,11 +370,12 @@ func writeWorkspace(cwd string) error {
 
 // fakeModel answers Anthropic Messages API streams from the current script.
 type fakeModel struct {
-	mu     sync.Mutex
-	script script
-	live   atomicBool
-	delay  time.Duration
-	liveN  int
+	mu        sync.Mutex
+	script    script
+	live      atomicBool
+	delay     time.Duration
+	liveN     int
+	proseOnly bool
 }
 
 type atomicBool struct {
@@ -447,6 +449,10 @@ func (m *fakeModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		s = scriptFor(100000 + m.liveN)
 		s.reply = strings.Repeat(s.reply+"\n\n", 3)
+		if m.proseOnly {
+			s.rounds = nil
+			s.reply = "## A paced reply\n\n" + strings.Repeat("The first words arrive while the rest of the response is still being prepared. Each phrase joins the previous one on the same line, so there is time to read before the next part appears.\n\n", 8) + "**The final paragraph is formatted Markdown.**\n\n```swift\nlet previewCompleted = true\n```"
+		}
 		delay = m.delay
 	}
 	m.mu.Unlock()

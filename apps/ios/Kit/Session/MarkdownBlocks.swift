@@ -1,5 +1,7 @@
 import KitClient
+import KitConversationUI
 import KitPresentation
+import KitStreamingMarkdown
 import KitTranscript
 import SwiftUI
 
@@ -8,17 +10,39 @@ struct MarkdownBlocks: View {
     let source: String
 
     var body: some View {
-        BlockList(blocks: MarkdownContentCache.kit.content(for: source).blocks)
+        let content = MarkdownContentCache.kit.content(for: source)
+        BlockList(blocks: content.blocks, images: MarkdownImageResolver.references(source, content: content))
+    }
+}
+
+struct StreamingReply: View {
+    let stream: MarkdownStream
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            StreamingMarkdownWithImages(stream: stream, color: Theme.text) { blocks, images in
+                BlockList(blocks: blocks, images: images)
+            }
+            let pending = stream.document.preview.pending
+            if pending == .diagram || pending == .figure {
+                KitSpinner(pending == .diagram ? "Mermaid" : stream.document.figureLabel)
+                    .frame(maxWidth: .infinity, minHeight: 96)
+                    .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
+            }
+        }
+        .allowsHitTesting(false)
+        .assistantDraftStatus()
     }
 }
 
 private struct BlockList: View {
     let blocks: [MarkdownContent.Block]
+    var images: [Int: MarkdownImageResolver.Reference] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                MarkdownBlockView(block: block)
+            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                MarkdownBlockView(block: block, image: images[index])
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -34,12 +58,20 @@ extension EnvironmentValues {
 /// One Markdown block, as a message or a Markdown file shows it.
 struct MarkdownBlockView: View {
     let block: MarkdownContent.Block
+    var image: MarkdownImageResolver.Reference? = nil
     @Environment(\.markdownDocument) private var document
+    @Environment(\.markdownImages) private var resolver
 
     var body: some View {
         switch block {
         case .paragraph(let text):
-            Prose(text: text)
+            if let image {
+                MarkdownImageView(resolver: resolver ?? .shared, reference: image, maxWidth: 480) {
+                    Prose(text: text)
+                }.loadsOnAppear()
+            } else {
+                Prose(text: text)
+            }
         case .heading(let level, let text):
             let (size, line, weight) = Self.heading(level, document: document)
             Text(text)

@@ -10,6 +10,8 @@ public struct SubagentStreamProjection {
     private var bytes = 0
     private var projection: SessionEventProjection?
     private var appliedCursor: Int64 = 0
+    /// The assistant message whose prose is still arriving.
+    private var draftID: String?
 
     /// False requests a fresh baseline; an expired or replaced journal must never be spliced in.
     public mutating func accept(_ page: WireSubagentLiveEventPage) throws -> Bool {
@@ -65,9 +67,16 @@ public struct SubagentStreamProjection {
                 model: "", thinking: "off", workspace: "", date: "", messages: try SessionProjection.transcript(source))
             projection = try SessionEventProjection(session: excerpt, source: source)
             appliedCursor = 0
+            draftID = nil
         }
         for event in events where event.sequence > appliedCursor {
             if let normalized = TranscriptEvent(event) { try projection?.apply(normalized) }
+            switch event.kind {
+            case "message.text.delta": draftID = event.messageId
+            case "message.completed", "turn.completed", "turn.settled", "execution.settled":
+                if event.messageId == nil || event.messageId == draftID { draftID = nil }
+            default: break
+            }
             appliedCursor = event.sequence
         }
         // Completed turns are authoritative in durable history. Retain only the active tail.
@@ -78,7 +87,8 @@ public struct SubagentStreamProjection {
             events.removeFirst(settled + 1)
             bytes = events.reduce(0) { $0 + Self.size($1) }
         }
-        return SubagentTranscriptUpdate(messages: projection!.session.messages, activity: projection!.session.activity)
+        return SubagentTranscriptUpdate(messages: projection!.session.messages, activity: projection!.session.activity,
+                                        draft: draftID.flatMap { projection!.assistantDraft(for: $0) })
     }
 
     private static func size(_ event: WireSubagentLiveEvent) -> Int {

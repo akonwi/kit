@@ -85,7 +85,11 @@ enum KitMain {
             LaunchMetrics.mark(.main)
             LaunchMetrics.observeWindows()
         }
+        #if KIT_STREAMING_PLAYGROUND
+        StreamingPlaygroundApp.main()
+        #else
         KitApp.main()
+        #endif
     }
 }
 

@@ -19,6 +19,7 @@ let package = Package(
     ],
     targets: [
         .executableTarget(name: "Kit", dependencies: [
+            .product(name: "KitStreamingMarkdown", package: "KitShared"),
             .product(name: "CodeEditTextView", package: "CodeEditTextView"),
             .product(name: "Markdown", package: "swift-markdown"),
             .product(name: "SwiftTreeSitter", package: "SwiftTreeSitter"),
@@ -56,7 +57,7 @@ let package = Package(
         // at a pinned Ghostty commit.
         .binaryTarget(name: "GhosttyVt", path: "Vendor/GhosttyVt/GhosttyVt.xcframework"),
         .testTarget(name: "KitTests", dependencies: [
-            "Kit",
+            "Kit", .product(name: "KitStreamingMarkdown", package: "KitShared"),
             .product(name: "KitClient", package: "KitShared"),
             .product(name: "KitMermaid", package: "KitShared"),
             .product(name: "KitMermaidScene", package: "KitShared"),
