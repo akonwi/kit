@@ -84,8 +84,7 @@ extension StreamingConformanceTests {
         #expect(stream.document.ended)
         #expect(stream.document.visibleCount == 0)
         stream.resume()
-        let deadline = ContinuousClock.now + .seconds(2)
-        while !stream.finished && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        try await eventually { stream.finished }
         #expect(stream.finished)
         #expect(stream.document.preview.blocks == MarkdownContent(source: "Hello **world** and goodbye.", links: .web).blocks)
     }

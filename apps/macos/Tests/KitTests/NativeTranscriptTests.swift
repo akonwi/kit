@@ -696,7 +696,9 @@ extension NativeTranscriptTests {
         try await Task.sleep(for: .milliseconds(350))
         player.interrupt()
         try await eventually { player.metrics.handoff != nil }
-        if mode == .delayed { try await Task.sleep(for: .milliseconds(2100)) }
+        if mode == .delayed {
+            try await eventually { if case .loaded = images.phases[key] { return true }; return false }
+        }
         #expect(player.images === images)
         #expect(player.metrics.handoff == 0)
         if mode == .failed {

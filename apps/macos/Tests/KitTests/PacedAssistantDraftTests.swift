@@ -34,8 +34,7 @@ import Testing
         draft.complete(final, generation: "a")
         #expect(draft.finishing)
         #expect(draft.id == "m")
-        let deadline = ContinuousClock.now + .seconds(2)
-        while draft.finishing && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        try await eventually { draft.id == nil }
         #expect(draft.id == nil)
     }
 
