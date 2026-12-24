@@ -1,6 +1,6 @@
 import KitClient
 import KitStreamingMarkdown
-import Observation
+import SwiftUI
 
 /// One live reply per session, kept separate from the server transcript.
 @MainActor @Observable public final class PacedAssistantDraft {
@@ -9,6 +9,7 @@ import Observation
     public private(set) var finishing = false
     public private(set) var id: String?
     public private(set) var stream = MarkdownStream(links: .kit)
+    @ObservationIgnored private var revealsImmediately = false
     @ObservationIgnored private var generation: String?
     @ObservationIgnored private var messageID: String?
 
@@ -16,10 +17,20 @@ import Observation
         guard messageID != nil else { return }
         stream.pause()
         stream = MarkdownStream(links: .kit)
+        stream.revealsImmediately = revealsImmediately
         id = nil
         generation = nil
         messageID = nil
         finishing = false
+    }
+
+    public func setImmediateReveal(_ enabled: Bool) {
+        guard revealsImmediately != enabled else { return }
+        revealsImmediately = enabled
+        // A durable reply already exists. Hand off to it rather than repainting
+        // the rest of the provisional row as the setting changes.
+        if enabled, finishing { reset() }
+        stream.revealsImmediately = enabled
     }
 
     public func skipCompletion() {
@@ -60,6 +71,7 @@ import Observation
             if message.text != stream.document.source { reset() }
             return
         }
+        if revealsImmediately { reset(); return }
         // A reconnect can deliver an entire document at once. Don't make
         // readers wait through a replay of an arbitrarily large backlog.
         guard message.text.count - stream.document.visibleCount <= 8_000 else { reset(); return }
@@ -83,6 +95,37 @@ public extension PacedAssistantDraft {
             } else if !messages.contains(where: { $0.id == id }) {
                 reset()
             }
+        }
+    }
+}
+
+public extension View {
+    /// Set the reveal policy at the transcript, not in a recycled draft row.
+    func assistantDraftAccessibility(_ draft: PacedAssistantDraft?) -> some View {
+        modifier(AssistantDraftAccessibility(draft: draft))
+    }
+
+    /// The preview's text and apparent controls are provisional. Keep one
+    /// stable accessibility element instead of exposing every phrase and link.
+    func assistantDraftStatus() -> some View {
+        accessibilityRepresentation { Text("Assistant is responding") }
+    }
+}
+
+private struct AssistantDraftAccessibility: ViewModifier {
+    let draft: PacedAssistantDraft?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    private struct Policy: Equatable {
+        let draft: ObjectIdentifier?
+        let immediate: Bool
+    }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: Policy(draft: draft.map(ObjectIdentifier.init), immediate: reduceMotion || voiceOver),
+                         initial: true) { _, policy in
+            draft?.setImmediateReveal(policy.immediate)
         }
     }
 }

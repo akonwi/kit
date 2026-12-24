@@ -32,11 +32,13 @@ struct SessionView: View {
                          loadHistory: { state.loadHistory() }, theme: theme, attachmentClient: state.attachmentClient, attachmentSession: state.selectedID, reading: reading,
                          hasLoadedHistory: state.hasLoadedHistory, releaseHistory: { state.releaseLoadedHistory() },
                          historyReleaseDelay: state.historyReleaseDelay, fullWidth: fullWidth, draft: state.assistantDraft, draftID: state.assistantDraft.id)
+            .assistantDraftAccessibility(state.assistantDraft)
             .id(state.selectedID)
             .onChange(of: state.selectedID) { latestOutOfView = false }
             .overlay(alignment: .bottomTrailing) {
                 if latestOutOfView || state.assistantDraft.finishing {
                     Button("Latest", icon: .arrowDown) { state.assistantDraft.skipCompletion(); resumeRequest += 1 }
+                        .accessibilityLabel("Jump to latest")
                         .buttonStyle(MicaButtonStyle(compact: true)).padding(16)
                 }
             }

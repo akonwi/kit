@@ -23,6 +23,16 @@ import SwiftUI
     }
 
     public var configuration: Configuration { didSet { configureFade() } }
+    /// Show incoming text without a reveal clock or fade backlog.
+    public var revealsImmediately = false {
+        didSet {
+            guard revealsImmediately, !oldValue else { return }
+            clock?.cancel()
+            clock = nil
+            resetFades()
+            flush()
+        }
+    }
     public private(set) var document: StreamingDocument
     public private(set) var paused = false
     public var finished: Bool { document.finished }
@@ -49,7 +59,7 @@ import SwiftUI
     public func append(_ delta: String) {
         guard !document.ended, !delta.isEmpty else { return }
         document.append(delta)
-        schedule()
+        if revealsImmediately { flush() } else { schedule() }
     }
 
     public func finish() {
@@ -85,7 +95,7 @@ import SwiftUI
     }
 
     private func schedule() {
-        guard !paused, clock == nil, document.hasPending else { return }
+        guard !revealsImmediately, !paused, clock == nil, document.hasPending else { return }
         clock = Task { [weak self] in
             while let interval = self?.configuration.interval {
                 do { try await Task.sleep(for: interval) } catch { return }

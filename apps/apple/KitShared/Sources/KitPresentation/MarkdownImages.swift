@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import KitConversationUI
 import KitTranscript
 import SwiftUI
 
@@ -200,19 +201,20 @@ public struct MarkdownImageView<Fallback: View>: View {
             RoundedRectangle(cornerRadius: 8)
                 .fill(.quaternary)
                 .frame(width: maxWidth == nil ? 160 : min(160, maxWidth!), height: 96)
-                .overlay { ProgressView() }
-                .accessibilityLabel(reference.alt.isEmpty ? "Image loading" : reference.alt)
+                .overlay { KitSpinner().accessibilityHidden(true) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(reference.alt.isEmpty ? "Image loading" : "Loading image: \(reference.alt)")
         case .failed:
             fallback()
         case .loaded(let image, _):
-            Image(decorative: image, scale: 1)
+            Image(image, scale: 1, label: Text(reference.alt))
                 .resizable()
                 .scaledToFit()
                 .frame(maxWidth: maxWidth, maxHeight: maxHeight, alignment: .leading)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .opacity(appeared || reduceMotion ? 1 : 0)
-                .onAppear { withAnimation(.easeOut(duration: reduceMotion ? 0 : 0.2)) { appeared = true } }
-                .accessibilityLabel(reference.alt.isEmpty ? "Image" : reference.alt)
+                .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { appeared = true } }
+                .accessibilityHidden(reference.alt.isEmpty)
         }
     }
 }

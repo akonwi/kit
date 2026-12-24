@@ -66,11 +66,13 @@ struct AgentPane: View {
                     workspace: state.ui.workspace, resumeRequest: resumeRequest,
                     latestOutOfView: $latestOutOfView, loadHistory: {}, theme: theme, attachmentClient: state.attachmentClient, attachmentSession: state.selectedID, pane: .agent(name), reading: reading,
                     fullWidth: fullWidth, draft: draft, draftID: draft.id)
+                    .assistantDraftAccessibility(draft)
                     .onChange(of: conversation.preview, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
                     .onChange(of: conversation.messages.count, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
                     .overlay(alignment: .bottomTrailing) {
-                        if latestOutOfView {
-                            Button("Latest", icon: .arrowDown) { resumeRequest += 1 }
+                        if latestOutOfView || draft.finishing {
+                            Button("Latest", icon: .arrowDown) { draft.skipCompletion(); resumeRequest += 1 }
+                                .accessibilityLabel("Jump to latest")
                                 .buttonStyle(MicaButtonStyle(compact: true)).padding(16)
                         }
                     }

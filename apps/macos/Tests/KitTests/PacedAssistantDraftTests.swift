@@ -39,6 +39,41 @@ import Testing
         #expect(draft.id == nil)
     }
 
+    @Test func immediateRevealFlushesTheBacklogAndPersistsAcrossReplies() {
+        let draft = PacedAssistantDraft()
+        let text = "A long reply with several words waiting for their scheduled reveal."
+        draft.receive(AssistantDraft(id: "m", text: text), generation: "a")
+        #expect(draft.stream.document.visibleCount < text.count)
+        draft.setImmediateReveal(true)
+        #expect(draft.stream.document.visibleCount == text.count)
+        #expect(draft.stream.testFades.latest == nil)
+
+        let continuation = text + " A partial"
+        draft.receive(AssistantDraft(id: "m", text: continuation), generation: "a")
+        #expect(draft.stream.document.visibleCount == continuation.count)
+        let final = TranscriptMessage(id: "m", role: "assistant", text: continuation + " word.", tools: [])
+        draft.complete(final, generation: "a")
+        #expect(draft.id == nil)
+        #expect(!draft.finishing)
+
+        draft.receive(AssistantDraft(id: "n", text: text), generation: "b")
+        #expect(draft.stream.document.visibleCount == text.count)
+        draft.setImmediateReveal(false)
+        draft.receive(AssistantDraft(id: "n", text: text + " unfinished"), generation: "b")
+        #expect(draft.stream.document.visibleCount == text.count)
+    }
+
+    @Test func turningOnImmediateRevealDuringCatchUpHandsOffToTheFinalReply() {
+        let draft = PacedAssistantDraft()
+        draft.receive(AssistantDraft(id: "m", text: "First words"), generation: "a")
+        let final = TranscriptMessage(id: "m", role: "assistant", text: "First words here and a longer ending.", tools: [])
+        draft.complete(final, generation: "a")
+        #expect(draft.finishing)
+        draft.setImmediateReveal(true)
+        #expect(!draft.finishing)
+        #expect(draft.id == nil)
+    }
+
     @Test func authoritativeCompletionKeepsRowIDAndMarksFinalArrival() {
         let draft = PacedAssistantDraft(), workspace = WorkspaceState(demo: false)
         let presentation = TranscriptPresentationState()

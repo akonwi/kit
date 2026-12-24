@@ -15,7 +15,9 @@ Feed it from any source. `append(_:)` takes a delta or the next snapshot
 prefix, `finish()` says the source is done, `flush()` shows everything received
 at once, and `interrupt()` keeps only what the reader has seen. `pause()` and
 `resume()` stop and restart the reveal clock, which belongs to the stream, not
-to a view, so recycling a row does not restart it.
+to a view, so recycling a row does not restart it. Set `revealsImmediately`
+to clear the reveal backlog and bypass the clock for subsequent input. Kit
+uses this mode for Reduce Motion and VoiceOver in live transcripts.
 
 Read `stream.document` for the state: `source` (everything received),
 `visibleCount` (characters revealed), `preview` (blocks to draw, plus a
@@ -30,8 +32,8 @@ StreamingMarkdownView(stream: stream, color: theme.text) { blocks in
 }
 ```
 
-`StreamingMarkdownView` ticks only while prose is fading; it does nothing when
-Reduce Motion is on. `stream.onParse` reports parse time, and
+`StreamingMarkdownView` ticks only while prose is fading. With Reduce Motion
+on, it draws the revealed text at full opacity. `stream.onParse` reports parse time, and
 `stream.configuration` tunes the interval, phrase size, fade and catch-up.
 
 ## How the document develops

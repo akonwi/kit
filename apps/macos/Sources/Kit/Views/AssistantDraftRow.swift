@@ -9,5 +9,6 @@ struct AssistantDraftRow: View {
     var body: some View {
         KitStreamingMarkdownView(stream: draft.stream, placeholderAnimated: true, richFadeMS: 320)
             .allowsHitTesting(false)
+            .assistantDraftStatus()
     }
 }

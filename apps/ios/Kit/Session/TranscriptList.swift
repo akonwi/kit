@@ -70,6 +70,7 @@ struct TranscriptList<Header: View>: View {
                             following = true
                             scrollToEnd(proxy)
                         }
+                        .accessibilityLabel("Jump to latest")
                     }
                 }
             }
@@ -164,6 +165,7 @@ struct TranscriptList<Header: View>: View {
                 scrollToEnd(proxy)
             }
         }
+        .assistantDraftAccessibility(draft)
     }
 
     /// The empty last row the transcript scrolls to for its end.

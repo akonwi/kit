@@ -1,4 +1,5 @@
 import KitClient
+import KitConversationUI
 import KitPresentation
 import KitStreamingMarkdown
 import KitTranscript
@@ -26,12 +27,13 @@ struct StreamingReply: View {
             }
             let pending = stream.document.preview.pending
             if pending == .diagram || pending == .figure {
-                ProgressView(pending == .diagram ? "Mermaid" : stream.document.figureLabel)
+                KitSpinner(pending == .diagram ? "Mermaid" : stream.document.figureLabel)
                     .frame(maxWidth: .infinity, minHeight: 96)
                     .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.controlRadius))
             }
         }
         .allowsHitTesting(false)
+        .assistantDraftStatus()
     }
 }
 

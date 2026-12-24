@@ -60,6 +60,7 @@ struct MarkdownBlocks: View {
                         MarkdownInline(value: value)
                             .font(.kit(size: compactHeadings ? size : level == 1 ? 20 : level == 2 ? 17 : 15, weight: .semibold))
                             .padding(.top, compactHeadings ? 2 : 4)
+                            .accessibilityAddTraits(.isHeader)
                     case .code(let language, let value): CodeBlock(language: language, source: value)
                     case .mermaid(let diagram): MermaidBlock(diagram: diagram)
                     case .figure(let figure): FigureBlockView(block: figure)
