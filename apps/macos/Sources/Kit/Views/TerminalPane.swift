@@ -26,5 +26,9 @@ struct TerminalPane: View {
             if visible, hosted == nil { hosted = tab.view() }
             if visible { tab.bell = false }
         }
+        .onChange(of: theme.dark, initial: true) {
+            let typography = Typography.shared
+            tab.update(theme: theme, fontFamily: typography.monoFamily, fontSize: typography.monoSize)
+        }
     }
 }

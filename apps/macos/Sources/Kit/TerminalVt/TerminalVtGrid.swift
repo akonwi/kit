@@ -1,5 +1,37 @@
+import AppKit
 import Foundation
 import GhosttyVt
+
+/// Mouse event forwarded from `TerminalVtView` to an interactive terminal host.
+struct VtMouseEvent: Equatable, Sendable {
+    enum Kind: Equatable, Sendable {
+        case press
+        case release
+        case drag
+        case move
+        case scrollUp
+        case scrollDown
+    }
+
+    enum Button: Equatable, Sendable {
+        case left
+        case middle
+        case right
+        case none
+    }
+
+    let kind: Kind
+    let button: Button
+    let point: VtGridPoint
+    let modifiers: NSEvent.ModifierFlags
+
+    static func == (lhs: VtMouseEvent, rhs: VtMouseEvent) -> Bool {
+        lhs.kind == rhs.kind &&
+            lhs.button == rhs.button &&
+            lhs.point == rhs.point &&
+            lhs.modifiers.rawValue == rhs.modifiers.rawValue
+    }
+}
 
 /// RGB color used by the process-free VT grid.
 struct VtRGB: Equatable, Sendable {
@@ -158,11 +190,20 @@ struct TerminalVtError: Error, CustomStringConvertible {
 /// Structured so both read-only task log tabs and future remote terminal tabs
 /// can share the same VT state and renderer.
 @MainActor final class TerminalVtGrid {
+    /// Callbacks for interactive terminals. Never set for read-only task logs.
+    private final class EffectBox {
+        var onWritePty: (([UInt8]) -> Void)?
+        var onTitleChanged: ((String) -> Void)?
+        var onPwdChanged: ((String) -> Void)?
+        var onBell: (() -> Void)?
+    }
+
     nonisolated(unsafe) private var terminal: GhosttyTerminal?
     nonisolated(unsafe) private var renderState: GhosttyRenderState?
     nonisolated(unsafe) private var rowIterator: GhosttyRenderStateRowIterator?
     nonisolated(unsafe) private var rowCells: GhosttyRenderStateRowCells?
     nonisolated(unsafe) private var searchHandle: GhosttySearch?
+    private var effectBox: EffectBox?
     private var activeQuery: String = ""
 
     private(set) var columns: UInt16
@@ -186,8 +227,15 @@ struct TerminalVtError: Error, CustomStringConvertible {
     }
 
     deinit {
-        // Callers own TerminalVtGrid on the main actor; release handles in
-        // reverse borrow order (search and render borrows before terminal).
+        // Callers own TerminalVtGrid on the main actor; clear callbacks and
+        // release handles in reverse borrow order.
+        if let terminal {
+            _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_WRITE_PTY, nil)
+            _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, nil)
+            _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_PWD_CHANGED, nil)
+            _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_BELL, nil)
+            _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_USERDATA, nil)
+        }
         if let searchHandle { ghostty_search_free(searchHandle) }
         if let rowCells { ghostty_render_state_row_cells_free(rowCells) }
         if let rowIterator { ghostty_render_state_row_iterator_free(rowIterator) }
@@ -196,6 +244,7 @@ struct TerminalVtError: Error, CustomStringConvertible {
     }
 
     private func release() {
+        disableInteractiveEffects()
         if let searchHandle { ghostty_search_free(searchHandle) }
         if let rowCells { ghostty_render_state_row_cells_free(rowCells) }
         if let rowIterator { ghostty_render_state_row_iterator_free(rowIterator) }
@@ -206,6 +255,81 @@ struct TerminalVtError: Error, CustomStringConvertible {
         rowIterator = nil
         renderState = nil
         terminal = nil
+    }
+
+    // MARK: - Interactive Effects (opt-in; never used by read-only task logs)
+
+    func enableInteractiveEffects(
+        onWritePty: @escaping ([UInt8]) -> Void,
+        onTitleChanged: @escaping (String) -> Void,
+        onPwdChanged: @escaping (String) -> Void,
+        onBell: @escaping () -> Void
+    ) {
+        guard let terminal else { return }
+        let box = EffectBox()
+        box.onWritePty = onWritePty
+        box.onTitleChanged = onTitleChanged
+        box.onPwdChanged = onPwdChanged
+        box.onBell = onBell
+        effectBox = box
+
+        let userdata = Unmanaged.passUnretained(box).toOpaque()
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_USERDATA, userdata)
+
+        let writePtyFn: GhosttyTerminalWritePtyFn = { _, ud, data, len in
+            guard let ud, let data, len > 0 else { return }
+            let box = Unmanaged<EffectBox>.fromOpaque(ud).takeUnretainedValue()
+            let bytes = Array(UnsafeBufferPointer(start: data, count: len))
+            box.onWritePty?(bytes)
+        }
+        let titleFn: GhosttyTerminalTitleChangedFn = { term, ud in
+            guard let term, let ud else { return }
+            let box = Unmanaged<EffectBox>.fromOpaque(ud).takeUnretainedValue()
+            var str = GhosttyString()
+            if ghostty_terminal_get(term, GHOSTTY_TERMINAL_DATA_TITLE, &str) == GHOSTTY_SUCCESS,
+               let ptr = str.ptr {
+                box.onTitleChanged?(String(decoding: UnsafeBufferPointer(start: ptr, count: str.len), as: UTF8.self))
+            }
+        }
+        let pwdFn: GhosttyTerminalPwdChangedFn = { term, ud in
+            guard let term, let ud else { return }
+            let box = Unmanaged<EffectBox>.fromOpaque(ud).takeUnretainedValue()
+            var str = GhosttyString()
+            if ghostty_terminal_get(term, GHOSTTY_TERMINAL_DATA_PWD, &str) == GHOSTTY_SUCCESS,
+               let ptr = str.ptr {
+                box.onPwdChanged?(String(decoding: UnsafeBufferPointer(start: ptr, count: str.len), as: UTF8.self))
+            }
+        }
+        let bellFn: GhosttyTerminalBellFn = { _, ud in
+            guard let ud else { return }
+            let box = Unmanaged<EffectBox>.fromOpaque(ud).takeUnretainedValue()
+            box.onBell?()
+        }
+
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_WRITE_PTY, unsafeBitCast(writePtyFn, to: UnsafeRawPointer.self))
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, unsafeBitCast(titleFn, to: UnsafeRawPointer.self))
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_PWD_CHANGED, unsafeBitCast(pwdFn, to: UnsafeRawPointer.self))
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_BELL, unsafeBitCast(bellFn, to: UnsafeRawPointer.self))
+    }
+
+    func disableInteractiveEffects() {
+        guard let terminal else { return }
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_WRITE_PTY, nil)
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_TITLE_CHANGED, nil)
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_PWD_CHANGED, nil)
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_BELL, nil)
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_USERDATA, nil)
+        effectBox = nil
+    }
+
+    /// Queries a DEC private mode (or ANSI mode when `ansi == true`).
+    func modeEnabled(_ number: UInt16, ansi: Bool = false) -> Bool {
+        guard let terminal else { return false }
+        var state = GhosttyTerminalModeConfig(mode: ghostty_mode_new(number, ansi), value: false)
+        guard ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_MODE, &state) == GHOSTTY_SUCCESS else {
+            return false
+        }
+        return state.value
     }
 
     /// Feeds already-filtered display bytes into the VT parser.

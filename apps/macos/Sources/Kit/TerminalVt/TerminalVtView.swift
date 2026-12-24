@@ -26,6 +26,14 @@ import SwiftUI
     }
     var onSearchStateChanged: ((VtSearchState) -> Void)?
     var onFindRequested: (() -> Void)?
+    /// Optional interactive hooks (nil for read-only task log views).
+    var onKeyDown: ((NSEvent) -> Bool)?
+    var onPaste: (() -> Void)?
+    var onFocusChanged: ((Bool) -> Void)?
+    var onGridResized: ((UInt16, UInt16, UInt16, UInt16) -> Void)?
+    var onDropText: ((String) -> Void)?
+    /// Returns true if the interactive host consumed the mouse event (e.g. SGR mouse reporting).
+    var onMouseEvent: ((VtMouseEvent) -> Bool)?
 
     private var regularFont: CTFont
     private var boldFont: CTFont
@@ -295,10 +303,14 @@ import SwiftUI
     }
 
     override func mouseMoved(with event: NSEvent) {
-        let hovering = isPointInScrollbarZone(convert(event.locationInWindow, from: nil))
+        let local = convert(event.locationInWindow, from: nil)
+        let hovering = isPointInScrollbarZone(local)
         if hovering != isHoveringScrollbar {
             isHoveringScrollbar = hovering
             requestDisplay()
+        }
+        if !hovering && !event.modifierFlags.contains(.shift), let onMouseEvent {
+            _ = onMouseEvent(VtMouseEvent(kind: .move, button: .none, point: gridPoint(for: event), modifiers: event.modifierFlags))
         }
     }
 
@@ -317,12 +329,21 @@ import SwiftUI
         let cols = UInt16(clamping: max(1, Int(floor(usableWidth / cellSize.width))))
         let rows = UInt16(clamping: max(1, Int(floor(usableHeight / cellSize.height))))
         let scale = window?.backingScaleFactor ?? 2
+        let cellWPx = UInt32(max(1, Int(round(cellSize.width * scale))))
+        let cellHPx = UInt32(max(1, Int(round(cellSize.height * scale))))
+        let prevCols = grid.columns
+        let prevLines = grid.lines
         grid.resize(
             columns: cols,
             lines: rows,
-            cellWidthPx: UInt32(max(1, Int(round(cellSize.width * scale)))),
-            cellHeightPx: UInt32(max(1, Int(round(cellSize.height * scale))))
+            cellWidthPx: cellWPx,
+            cellHeightPx: cellHPx
         )
+        if cols != prevCols || rows != prevLines {
+            let widthPx = UInt16(clamping: UInt32(cols) * cellWPx)
+            let heightPx = UInt16(clamping: UInt32(rows) * cellHPx)
+            onGridResized?(cols, rows, widthPx, heightPx)
+        }
         if pinnedToBottom {
             grid.scrollToBottom()
         }
@@ -562,6 +583,35 @@ import SwiftUI
 
     override func scrollWheel(with event: NSEvent) {
         guard let grid else { return super.scrollWheel(with: event) }
+
+        if !event.modifierFlags.contains(.shift), let onMouseEvent {
+            let pixelDelta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * cellSize.height
+            accumulatedScrollDelta += pixelDelta
+            let wholeRows = Int(accumulatedScrollDelta / cellSize.height)
+            if wholeRows != 0 {
+                let kind: VtMouseEvent.Kind = wholeRows > 0 ? .scrollUp : .scrollDown
+                let count = min(abs(wholeRows), 5)
+                var consumed = false
+                for _ in 0..<count {
+                    if onMouseEvent(VtMouseEvent(kind: kind, button: .none, point: gridPoint(for: event), modifiers: event.modifierFlags)) {
+                        consumed = true
+                    }
+                }
+                if consumed {
+                    accumulatedScrollDelta -= CGFloat(wholeRows) * cellSize.height
+                    return
+                }
+                accumulatedScrollDelta -= CGFloat(wholeRows) * cellSize.height
+                let scrollbar = grid.scrollbar()
+                if scrollbar.isScrollable {
+                    grid.scroll(deltaRows: -wholeRows)
+                    pinnedToBottom = grid.scrollbar().isAtBottom
+                    refresh()
+                }
+            }
+            return
+        }
+
         let scrollbar = grid.scrollbar()
         guard scrollbar.isScrollable else { return }
 
@@ -610,6 +660,12 @@ import SwiftUI
         }
 
         let point = gridPoint(for: event)
+        if !event.modifierFlags.contains(.shift),
+           let onMouseEvent,
+           onMouseEvent(VtMouseEvent(kind: .press, button: .left, point: point, modifiers: event.modifierFlags)) {
+            return
+        }
+
         if event.clickCount == 3 {
             let maxCol = max(0, Int(grid.columns) - 1)
             grid.setSelection(from: VtGridPoint(column: 0, row: point.row),
@@ -639,6 +695,11 @@ import SwiftUI
             refresh()
             return
         }
+        if !event.modifierFlags.contains(.shift),
+           let onMouseEvent,
+           onMouseEvent(VtMouseEvent(kind: .drag, button: .left, point: gridPoint(for: event), modifiers: event.modifierFlags)) {
+            return
+        }
         guard let anchor = selectionAnchor else { return }
         let current = gridPoint(for: event)
         grid.setSelection(from: anchor, to: current)
@@ -652,7 +713,30 @@ import SwiftUI
             isDraggingScrollbar = false
             isHoveringScrollbar = isPointInScrollbarZone(convert(event.locationInWindow, from: nil))
             requestDisplay()
+            return
         }
+        if !event.modifierFlags.contains(.shift), let onMouseEvent {
+            _ = onMouseEvent(VtMouseEvent(kind: .release, button: .left, point: gridPoint(for: event), modifiers: event.modifierFlags))
+        }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        if !event.modifierFlags.contains(.shift),
+           let onMouseEvent,
+           onMouseEvent(VtMouseEvent(kind: .press, button: .right, point: gridPoint(for: event), modifiers: event.modifierFlags)) {
+            return
+        }
+        super.rightMouseDown(with: event)
+    }
+
+    override func rightMouseUp(with event: NSEvent) {
+        if !event.modifierFlags.contains(.shift),
+           let onMouseEvent,
+           onMouseEvent(VtMouseEvent(kind: .release, button: .right, point: gridPoint(for: event), modifiers: event.modifierFlags)) {
+            return
+        }
+        super.rightMouseUp(with: event)
     }
 
     private func scrollToTrackY(_ topY: CGFloat, scrollbar: VtScrollbar, thumbHeight: CGFloat) {
@@ -694,12 +778,45 @@ import SwiftUI
         onFindRequested?()
     }
 
+    override func becomeFirstResponder() -> Bool {
+        let result = super.becomeFirstResponder()
+        if result { onFocusChanged?(true) }
+        return result
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let result = super.resignFirstResponder()
+        if result { onFocusChanged?(false) }
+        return result
+    }
+
     override func keyDown(with event: NSEvent) {
         if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers?.lowercased() == "f" {
             onFindRequested?()
             return
         }
+        if let onKeyDown, onKeyDown(event) {
+            return
+        }
         super.keyDown(with: event)
+    }
+
+    @objc func paste(_ sender: Any?) {
+        if let onPaste {
+            onPaste()
+        }
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        onDropText != nil ? .copy : []
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard let onDropText,
+              let text = sender.draggingPasteboard.terminalText(),
+              !text.isEmpty else { return false }
+        onDropText(text)
+        return true
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
