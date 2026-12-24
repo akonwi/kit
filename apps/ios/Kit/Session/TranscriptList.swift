@@ -224,9 +224,11 @@ struct TranscriptTail: Equatable {
     @MainActor static func presenting(_ messages: [TranscriptMessage], draft: PacedAssistantDraft?) -> [TranscriptMessage] {
         guard let id = draft?.id else { return messages }
         var rows = messages
-        let row = TranscriptMessage(id: id, role: "assistant-draft", text: "", tools: [])
-        if let index = rows.lastIndex(where: { $0.id == id }) { rows[index] = row }
-        else { rows.append(row) }
+        if rows.contains(where: { $0.id == id }) {
+            guard draft?.finishing == true, rows.last?.id == id, rows.last?.role == "assistant" else { return rows }
+            rows.removeLast()
+        }
+        rows.append(TranscriptMessage(id: id, role: "assistant-draft", text: "", tools: []))
         return rows
     }
 

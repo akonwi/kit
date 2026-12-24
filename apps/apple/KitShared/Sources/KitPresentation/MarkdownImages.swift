@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import KitConversationUI
+import KitStreamingMarkdown
 import KitTranscript
 import SwiftUI
 
@@ -48,8 +49,9 @@ import SwiftUI
 
     /// Only standalone image paragraphs resolve. An image inside a sentence
     /// keeps Kit's text fallback, so prose is never replaced by a picture.
-    public static func references(_ source: String, content: MarkdownContent) -> [Int: Reference] {
+    public static func references(_ source: String, content: @autoclosure () -> MarkdownContent) -> [Int: Reference] {
         guard source.contains("![") else { return [:] }
+        let content = content()
         let lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         var result: [Int: Reference] = [:]
         for (index, range) in content.lines.enumerated() {
@@ -59,6 +61,29 @@ import SwiftUI
             result[index] = Reference(line: range.lowerBound, path: String(match.2), alt: String(match.1))
         }
         return result
+    }
+}
+
+/// Resolve image positions on a text update, outside the fade timeline.
+/// Fading only recolors the blocks and cannot change the image references.
+public struct StreamingMarkdownWithImages<Content: View>: View {
+    private let stream: MarkdownStream
+    private let color: Color
+    private let content: ([MarkdownContent.Block], [Int: MarkdownImageResolver.Reference]) -> Content
+
+    public init(stream: MarkdownStream, color: Color,
+                @ViewBuilder content: @escaping ([MarkdownContent.Block], [Int: MarkdownImageResolver.Reference]) -> Content) {
+        self.stream = stream
+        self.color = color
+        self.content = content
+    }
+
+    public var body: some View {
+        let source = String(stream.document.source.prefix(stream.document.visibleCount))
+        let images = MarkdownImageResolver.references(source, content: MarkdownContent(source: source, links: .kit))
+        StreamingMarkdownView(stream: stream, color: color) { blocks in
+            content(blocks, images)
+        }
     }
 }
 

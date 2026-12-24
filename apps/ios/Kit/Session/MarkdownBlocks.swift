@@ -20,10 +20,8 @@ struct StreamingReply: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            let source = String(stream.document.source.prefix(stream.document.visibleCount))
-            StreamingMarkdownView(stream: stream, color: Theme.text) { blocks in
-                BlockList(blocks: blocks, images: MarkdownImageResolver.references(
-                    source, content: MarkdownContent(source: source, links: .kit)))
+            StreamingMarkdownWithImages(stream: stream, color: Theme.text) { blocks, images in
+                BlockList(blocks: blocks, images: images)
             }
             let pending = stream.document.preview.pending
             if pending == .diagram || pending == .figure {

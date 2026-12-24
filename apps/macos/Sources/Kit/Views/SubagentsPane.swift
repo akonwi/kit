@@ -68,7 +68,7 @@ struct AgentPane: View {
                     fullWidth: fullWidth, draft: draft, draftID: draft.id)
                     .assistantDraftAccessibility(draft)
                     .onChange(of: conversation.preview, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
-                    .onChange(of: conversation.messages.count, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
+                    .onChange(of: conversation.messages.last, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
                     .overlay(alignment: .bottomTrailing) {
                         if latestOutOfView || draft.finishing {
                             Button("Latest", icon: .arrowDown) { draft.skipCompletion(); resumeRequest += 1 }

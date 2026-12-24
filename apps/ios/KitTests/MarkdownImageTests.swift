@@ -5,6 +5,15 @@ import Testing
 
 @MainActor
 struct MarkdownImageTests {
+    @Test func imageLookupDoesNotParseProseWithoutAnImage() {
+        let text = "A paragraph with **emphasis** and [a link](https://example.com)."
+        func parse() -> MarkdownContent {
+            Issue.record("Image lookup should not parse image-free prose")
+            return MarkdownContent(source: text, links: .kit)
+        }
+        #expect(MarkdownImageResolver.references(text, content: parse()).isEmpty)
+    }
+
     @Test func onlyStandaloneImagesResolve() {
         let source = "Before\n\n![A diagram](https://example.com/a.png)\n\nText with ![inline](https://example.com/b.png) after.\n\n```\n![code](https://example.com/c.png)\n```"
         let content = MarkdownContent(source: source, links: .web)

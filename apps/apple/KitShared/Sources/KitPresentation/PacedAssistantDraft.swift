@@ -89,12 +89,10 @@ public extension PacedAssistantDraft {
     func follow(_ preview: AssistantDraft?, in messages: [TranscriptMessage]) {
         if let preview {
             receive(preview, generation: preview.id)
-        } else if id != nil {
-            if messages.last?.role == "assistant" {
-                complete(messages.last, generation: id ?? "")
-            } else if !messages.contains(where: { $0.id == id }) {
-                reset()
-            }
+        } else {
+            // Catch up only at the live tail. If tools or another message
+            // followed the reply, give the durable row back immediately.
+            complete(messages.last, generation: id)
         }
     }
 }

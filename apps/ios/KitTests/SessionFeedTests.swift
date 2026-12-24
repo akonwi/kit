@@ -1,5 +1,6 @@
 import Foundation
 import KitClient
+import KitPresentation
 import Testing
 @testable import Kit
 
@@ -179,6 +180,21 @@ final class FakeTranscriptClient: TranscriptPagingClient, @unchecked Sendable {
 }
 
 extension SessionFeedTests {
+    @Test func subagentToolHandoffKeepsTheDurableReplyBeforeTools() {
+        let draft = PacedAssistantDraft()
+        let user = TranscriptMessage(id: "u", role: "user", text: "Review this.", tools: [])
+        let reply = Self.message("m", "Here are the findings. I will check the source.")
+        let tools = TranscriptMessage(id: "tools", role: "tools", text: "", tools: [])
+        draft.follow(AssistantDraft(id: "m", text: "Here are the findings."), in: [user])
+        #expect(TranscriptTail.presenting([user], draft: draft).map(\.role) == ["user", "assistant-draft"])
+        let durable = [user, reply, tools]
+        // Even before the view delivers its onChange, the draft cannot mask a durable row.
+        #expect(TranscriptTail.presenting(durable, draft: draft) == durable)
+        draft.follow(nil, in: durable)
+        #expect(draft.id == nil)
+        #expect(TranscriptTail.presenting(durable, draft: draft) == durable)
+    }
+
     @Test func liveReplyKeepsItsRowThroughCompletion() {
         let feed = SessionFeed(identity: id, client: FakeTranscriptClient())
         let start = Self.snapshot(["a"])

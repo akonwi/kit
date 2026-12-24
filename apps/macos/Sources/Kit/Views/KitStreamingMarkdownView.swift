@@ -13,11 +13,9 @@ struct KitStreamingMarkdownView: View {
 
     var body: some View {
         let pending = stream.document.preview.pending
-        let source = String(stream.document.source.prefix(stream.document.visibleCount))
-        let images = source.contains("![") ? MarkdownImageResolver.references(source, content: MarkdownContent(source: source, links: .kit)) : [:]
         VStack(alignment: .leading, spacing: MarkdownDocumentRow.blockSpacing) {
-            StreamingMarkdownView(stream: stream, color: theme.text) { blocks in
-                MarkdownBlocks(blocks: blocks, images: MarkdownImageResolver.references(source, content: MarkdownContent(source: source, links: .kit)))
+            StreamingMarkdownWithImages(stream: stream, color: theme.text) { blocks, images in
+                MarkdownBlocks(blocks: blocks, images: images)
             }
             switch pending {
             case .diagram, .figure:

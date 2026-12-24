@@ -194,7 +194,7 @@ struct SubagentTranscript: View {
                                active: agent.status == "running" || conversation.activity != nil,
                                draft: draft) { EmptyView() }
                     .onChange(of: conversation.preview, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
-                    .onChange(of: conversation.messages.count, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
+                    .onChange(of: conversation.messages.last, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
                     .environment(\.userMessageCaption, "Task from the main agent")
             } else {
                 placeholder
