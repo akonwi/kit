@@ -485,14 +485,18 @@ import SwiftUI
                 }
 
                 if !cell.text.isEmpty {
-                    let font = font(for: cell.style)
-                    let attr = NSAttributedString(string: cell.text, attributes: [
-                        NSAttributedString.Key(kCTFontAttributeName as String): font,
-                        NSAttributedString.Key(kCTForegroundColorAttributeName as String): cellFG
-                    ])
-                    let line = CTLineCreateWithAttributedString(attr)
-                    context.textPosition = CGPoint(x: x, y: baselineY)
-                    CTLineDraw(line, context)
+                    let cellRect = CGRect(x: x, y: y, width: width, height: cellSize.height)
+                    let scale = window?.backingScaleFactor ?? 2
+                    if !TerminalVtBoxDrawing.draw(text: cell.text, in: cellRect, color: cellFG, context: context, scale: scale) {
+                        let font = font(for: cell.style)
+                        let attr = NSAttributedString(string: cell.text, attributes: [
+                            NSAttributedString.Key(kCTFontAttributeName as String): font,
+                            NSAttributedString.Key(kCTForegroundColorAttributeName as String): cellFG
+                        ])
+                        let line = CTLineCreateWithAttributedString(attr)
+                        context.textPosition = CGPoint(x: x, y: baselineY)
+                        CTLineDraw(line, context)
+                    }
                 }
 
                 if cell.style.underline {
