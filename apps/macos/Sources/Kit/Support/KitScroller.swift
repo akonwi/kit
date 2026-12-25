@@ -32,6 +32,11 @@ import SwiftUI
         didSet { updateKnob() }
     }
 
+    /// Whether widening animates. Tests turn it off so they assert the
+    /// resting and widened states without waiting on an animation the test
+    /// host may never service.
+    var animatesWidening = true
+
     /// The legacy knob. The system's legacy drawing tints whatever is drawn
     /// in its knob, so the knob is a view of its own.
     private let knob = KnobView()
@@ -163,7 +168,7 @@ import SwiftUI
         let target: CGFloat = legacy && (hovering || dragging) ? 1 : 0
         updateKnob()
         guard target != expansion else { return }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if !animatesWidening || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             expansion = target
             return
         }
