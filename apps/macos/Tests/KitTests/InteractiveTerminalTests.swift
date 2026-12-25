@@ -147,8 +147,10 @@ import Testing
         #expect(transport.isRunning)
         #expect(!transport.hasForegroundProcess)
 
-        // Start a foreground sleep and confirm TIOCGPGRP reports a different process group.
-        transport.write(Array("set -m; sleep 5\n".utf8))
+        // Start a foreground sleep that outlives any wait, and confirm
+        // TIOCGPGRP reports a different process group. A short one could end
+        // before a loaded machine noticed it.
+        transport.write(Array("set -m; sleep 300\n".utf8))
         try await eventually {
             transport.hasForegroundProcess
         }
