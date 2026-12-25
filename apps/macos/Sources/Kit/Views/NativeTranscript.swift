@@ -7,8 +7,6 @@ import SwiftUI
 
 /// Native row reuse owns geometry; SwiftUI continues to own message presentation.
 struct NativeTranscript: NSViewRepresentable {
-    @Environment(\.transcriptSessionLink) var sessionLink
-    @Environment(\.transcriptToolContext) var toolContext
     let messages: [TranscriptMessage]
     let hasHistory: Bool
     let historyLoading: Bool
@@ -37,6 +35,12 @@ struct NativeTranscript: NSViewRepresentable {
     var markdownImages: MarkdownImageResolver? = nil
     var previewRow: (() -> AnyView)? = nil
     var measuredRow: ((String, CGFloat, Bool) -> Void)? = nil
+    /// What rows link to, and the tools they show. The view that shows the
+    /// transcript reads them from its environment and passes them in: this
+    /// representable's coordinator outlives the update, and reading its
+    /// `@Environment` wrappers there only ever gave the defaults.
+    var sessionLink: TranscriptSessionLink? = nil
+    var toolContext = TranscriptToolContext()
     @AppStorage("interfaceFont") private var interfaceFont = ""
     @AppStorage("monoFont") private var monoFont = ""
     @AppStorage("interfaceFontSize") private var interfaceSize = 0.0
@@ -99,7 +103,7 @@ struct NativeTranscript: NSViewRepresentable {
     init(_ input: NativeTranscript) {
         self.input = input
         linkHover = TextLinkHover(color: NSColor(input.theme.accent))
-        linkHover.linkActions = Self.linkActions(input, sessionLink: nil)
+        linkHover.linkActions = Self.linkActions(input, sessionLink: input.sessionLink)
         let store = input.attachmentClient.map { TranscriptAttachmentStore(client: $0, session: input.attachmentSession) }
         attachments = store
         images = store.map(TranscriptImages.init(store:))
