@@ -163,7 +163,9 @@ Facts are marked **F**; hypotheses and unproven attributions **H**.
   `arch=arm64` narrows it to four (plain, Catalyst, DriverKit, Designed for
   iPad/iPhone), and only `id=` or a `variant` removes the warning.
 - **F** Xcode 27.3 is the only Xcode installed here, so a local run cannot
-  verify CI's configuration at all.
+  verify CI's configuration at all. Decision (2026-12-25): no second Xcode
+  will be installed locally, so the SDK-mismatch attribution stays a
+  hypothesis settled only by CI, and local runs stay on 27.3.
 
 ### 2b. Test concurrency and timing
 
@@ -174,6 +176,15 @@ Facts are marked **F**; hypotheses and unproven attributions **H**.
   editor fix is recorded in the release evidence as 2,011 passed / 35 failed /
   19 skipped plus 40 WebKit passes (totals recorded in the release evidence,
   not re-read by me from `/tmp/kit-editor-scroll-merge.5y6lYo`).
+- **F** A capped run after Option 1 (`KIT_TEST_WORKERS=4`, `test.sh`, 2,065
+  cases, Xcode 27.3, isolated homes) gave the same count: 2,013 passed / 33
+  failed / 19 skipped in 178 s (the earlier run was 158 s), plus 40/40 WebKit
+  in 36 s. The 28 SDK-mismatch failures were the same suites, but the rest
+  rotated: KitScroller and FileEditor passed, while
+  InlineAnnotationEditor, TileTabStripPresentation and DiagramAnnotation
+  failed instead. So the worker cap has not reduced failures in its first
+  measurement, and the non-SDK failures are not a stable set to chase one by
+  one. Evidence: `/tmp/kit-audit-full/results`.
 - **F** Bundle insights: 57 % of failures are "Expectation failed: field"
   (20 runs of 19 tests); 12 % are the 60-second `eventually` timeout
   (5 runs of 4 tests).
@@ -312,7 +323,9 @@ so a red run means something.
 4. **Bound parallelism instead of hoping.** In `test.sh`, pass
    `-maximum-parallel-testing-workers` (start at 4 on an 18 GiB Mac; CI can
    differ) and keep the WebKit pass serialized. Tradeoff: longer wall time,
-   fewer starvation failures.
+   fewer starvation failures. The first capped measurement did not show the
+   intended benefit: 33 failures and 178 s against 33 and 158 s. Keep it only
+   as a variable to test over several runs, not as a fix.
 5. **Simulator hygiene before UI flows.** The wrapper refuses when more than one
    simulator is booted (or shuts down the ones it did not boot itself), and
    records the runtime and UDID in the evidence header. Five booted simulators
@@ -392,8 +405,9 @@ the harness is real code to maintain.
 
 - Same source, same toolchain, three consecutive full macOS runs: failure
   count, wall time, swap high-water mark, and how many failures reproduce
-  focused. Today that number is 33 broad, of which 6 pass focused and 2
-  KitScroller tests fail focused, with the rest not rerun.
+  focused. Today that number is 33 broad in both the capped and uncapped
+  runs, of which 6 passed focused, 2 KitScroller tests failed focused (both
+  since fixed), and the rest were not rerun.
 - iOS: per-flow pass rate over three runs on one recorded simulator/runtime,
   with the differential (candidate vs baseline) tracked for dock detail only.
 - Cost: disk per worktree before/after, and heavy-slot wait time per job.
@@ -401,7 +415,8 @@ the harness is real code to maintain.
 ## 4. Open items this audit did not resolve
 
 - Which of the two focused KitScroller failures is a product defect and
-  which is Xcode 27 drawing: needs a run under the pinned Xcode.
+  which is Xcode 27 drawing: needs a run under the pinned Xcode, which was
+  declined, so this stays open unless CI answers it.
 - Whether the dock-detail differential is a regression.
 - Peak memory and CPU of a build were not measured; the release session was
   holding the heavy slot during the audit and I did not run anything heavy.
