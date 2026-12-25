@@ -4,41 +4,44 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>Kit for Mac</title>
     <item>
-      <title>Kit 0.35.0</title>
-      <sparkle:version>1754</sparkle:version>
-      <sparkle:shortVersionString>0.35.0</sparkle:shortVersionString>
+      <title>Kit 0.36.0</title>
+      <sparkle:version>1767</sparkle:version>
+      <sparkle:shortVersionString>0.36.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-      <pubDate>Wed, 23 Dec 2026 03:36:42 GMT</pubDate>
-      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.35.0
+      <pubDate>Fri, 25 Dec 2026 04:03:13 GMT</pubDate>
+      <description sparkle:format="markdown"><![CDATA[# Kit for Mac 0.36.0
 
-- **Start a session from its server group.** When the sidebar groups sessions by server, use the **+** in that server’s section. The title bar no longer shows a duplicate **+** while the grouped sidebar is open. With the sidebar hidden, the title-bar **+** is still available.
-- **Mermaid flowcharts show two-way links.** Connections written as `<-->` now render with arrowheads at both ends.
-- **Kit can follow up later.** With Kit Server 0.79.0, agents in saved primary sessions can set one-time or repeating alarms. The server remembers the alarms across restarts and adds a note to the session’s follow-up queue when one fires. Alarms don’t start an offline server.
-- **Watched MCP resources can wake an idle session.** With Kit Server 0.79.0, a change to a resource the session subscribed to can start a follow-up turn. To keep updates as context without starting a turn, set `mcp.resourceReactions` to `false` in the server settings.
+## What’s changed
+
+- **Replies stream as Markdown.** Main and subagent conversations reveal formatted replies as they arrive, with support for Reduce Motion and VoiceOver.
+- **Updated terminal tabs and task logs.** Terminal tabs and background-task logs use Kit’s native renderer powered by libghostty-vt. Terminal tabs support input-method composition and safer terminal shutdown.
+- **Editor refreshes preserve your position.** Refreshing an open file keeps its rendered selection and scroll position stable.
 
 ## Compatibility
 
-Requires Apple Silicon and macOS 15 or newer. Includes **Kit Server 0.79.0** and uses session protocol **53**, unchanged from Kit for Mac 0.34.0. The app connects to other servers on protocol 53; alarms and MCP resource reactions require Kit Server 0.79.0 or newer. Kit for Mac doesn’t update remote servers.
+Requires Apple Silicon and macOS 15 or newer. Includes **Kit Server 0.80.0** and uses session protocol **53**, unchanged from Kit for Mac 0.35.0. The app connects to other servers on protocol 53 and does not update remote servers.
 
-Kit installs the included server in your Kit home if needed. A compatible local server that’s already running stays in use until you restart it. **Restart to update server** stops work running on that server.
+Kit installs the included server in your Kit home if needed. A compatible local server that is already running stays in use until you restart it. **Restart to update server** stops work running on that server.
 
-Source commit: `c5e59ec19ad58dd69ede701ef12b4c999145d557` · Build `1754`.
+Source commit: `1168a5bc7a210c75632fdcbe7c89d0acd055e5b7` · Build `1767`.
 
 ## Install or upgrade
 
-Download `kit_macos-v0.35.0_darwin_arm64.zip` below, unzip it, and move `Kit.app` to Applications, replacing the previous copy. The in-app update and Homebrew cask are published separately and may still offer an older version.
+Download `kit_macos-v0.36.0_darwin_arm64.zip`, unzip it, and move `Kit.app` to Applications, replacing the previous copy. The in-app update feed and Homebrew cask are published separately and may still offer an older version.
 
 If **Set up Kit** appears, it asks before restarting the local server or replacing Homebrew’s `kit` formula with a `~/.local/bin/kit` link. To return to the formula, remove that link and run `brew install akonwi/tap/kit`.
 
 ## Validation scope
 
-The Apple Silicon package passed notarization and Gatekeeper checks. The bundled Kit Server served protocol 53 in an isolated check. The release was built with Xcode 27.3 using a verified Ghostty cache because the Metal Toolchain was unavailable.
+The Apple Silicon package passed Developer ID signature, hardened-runtime, notarization, stapled-ticket and Gatekeeper checks, including a quarantined extracted copy. Its included Kit Server reported the expected version and served protocol 53 in an isolated home.
 
-Prior Mac CI had canceled jobs and a failed test run that logged request timeouts. Broad Mac checks were not rerun for this release. Manual checks of compatibility, incompatible-server recovery, upgrade behavior (settings, drafts, and windows), and cask installation or upgrade were not performed.]]></description>
-      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.35.0/kit_macos-v0.35.0_darwin_arm64.zip" length="53151179" type="application/octet-stream" sparkle:edSignature="OcMvoMAtGKgjrAzMx1nDLG99pk5+NzYEPimk/U8lW2Xi2faUeAGLNW3ZIDGXPNXatWj8iKvjhz2LSRfdrRhhDg=="></enclosure>
+Exact-source Release staging, generated-client and release-tooling checks passed. The full Mac test run **failed**: ordinary tests had 2,011 passed, 35 failed and 19 skipped; separate WebKit tests had 40 passed and no failures or skips. Six failing functions passed individual reruns on the same source, including both sidebar-drag parameter cases. Those reruns do not turn the full-suite failures into passes or establish their cause. The remaining failures include known rendered-text test-host SDK mismatch symptoms and a scroller timeout. The release owner accepted these failures as nonblocking **for Mac 0.36.0 only**. The editor regression and all four editor-related suites passed after the included fix.
+
+The exact signed app was **not launched** because its preferences and window restoration could not be fully isolated. App-level compatible/incompatible-server recovery, retained settings/drafts/window upgrade, and Homebrew cask installation checks were **not performed**. The release owner approved proceeding with those checks not performed for Mac 0.36.0 only. This release does not claim those runtime or upgrade paths were verified.]]></description>
+      <enclosure url="https://github.com/akonwi/kit/releases/download/macos-v0.36.0/kit_macos-v0.36.0_darwin_arm64.zip" length="47306817" type="application/octet-stream" sparkle:edSignature="aURWjbl8s+ozws4GrofKPTDNol3s9Zv9VDKfSIgYAKoYbaRYCzjoHfiftGW6FJb379jZdXKLs+Ms4lGx0xDIAw=="></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: UFPOThZhmyDbVMG0VxY8xCcuB9OF77fqI2WPJiF5GlplSl30GqO6kgFoK+4ELbGuVYoWmV+WBvcFZWrsrfMNAA==
-length: 3734
+edSignature: rcEYvCtIMBWYAYibI8q1VW4jGCRGGdXaz+f0zjGkNkzN44wwWAE7cAOLliPc/OdNPLSzyXyPbEi1wjk93Uo3Cg==
+length: 4091
 -->
