@@ -144,7 +144,12 @@ Facts are marked **F**; hypotheses and unproven attributions **H**.
   runtime warnings: 1,442 "Accessing Environment<Optional<TranscriptSessionLink>>'s
   value outside of being installed on a View" and 679 the same for
   `TranscriptToolContext`. This is SwiftUI misuse in the product, independent
-  of the toolchain, and it floods logs and result bundles.
+  of the toolchain, and it floods logs and result bundles. Fixed in
+  b9e1bfad by passing both values from the SwiftUI parent as plain parameters
+  instead of reading `@Environment` in the representable's coordinator: the
+  full suite now reports 0 warnings (2,065 cases), and the transcript suite's
+  431 fell to 0. The 28 SDK-mismatch failures were unchanged by the fix, so
+  they are not explained by the missing environment.
 - **F** The same bundle reports two different totals: top level 2,001 passed /
   33 failed / 19 skipped (`totalTestCount` 2,053), but its
   `devicesAndConfigurations` entry for the one device says 2,923 passed / 36
@@ -277,8 +282,9 @@ Facts are marked **F**; hypotheses and unproven attributions **H**.
   0.35 baseline (12 pass / 1 fail), so it is pre-existing, not a regression. It
   also failed again in a later 3-suite geometry run (15/16). It was waived for
   Mac 0.36.0 only by explicit user decision, never passed.
-- **F** The 2,121 SwiftUI environment warnings are product defects (use of an
-  `Environment` value outside a view), even if they cause no test failure.
+- **F** The SwiftUI environment warnings were product defects (an
+  `Environment` value read outside a view), fixed in b9e1bfad; they caused no
+  test failure but hid that rows never saw the session link or tool context.
 - **H** Whether any of the 28 SDK-mismatch-symptom failures (the group the macOS
   README attributes to Xcode 27's test host) hides a real product bug is
   unknown. The README's toolchain explanation is strong for the mechanism but
