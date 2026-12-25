@@ -18,6 +18,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Check the pinned Xcode
+        run: apps/macos/script/check_toolchain.sh --require
       - uses: ./.github/actions/setup-ghostty
       - name: Build clean app without private fixtures
         run: |

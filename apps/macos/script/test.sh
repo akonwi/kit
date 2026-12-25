@@ -37,6 +37,18 @@ fi
 mkdir -p "$results"
 rm -rf "$results/KitTests.xcresult" "$results/KitWebKitTests.xcresult"
 
+# A newer local Xcode tests against a different SwiftUI test host than CI's;
+# say so rather than letting its failures look like CI's.
+if ! script/check_toolchain.sh; then
+  echo "warning: the toolchain check failed; continuing" >&2
+fi
+
+# The suite runs in parallel, and every test shares one app host and main
+# actor. A cap keeps a loaded Mac from starving tests into their 60-second
+# waits; raise KIT_TEST_WORKERS on a machine with more memory to spare.
+workers="${KIT_TEST_WORKERS:-4}"
+workers_arg=(-maximum-parallel-testing-workers "$workers")
+
 xcodebuild=(xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath .build/xcode -skipPackagePluginValidation)
 skip=()
 only=()
@@ -45,10 +57,20 @@ for suite in "${webkit_suites[@]}"; do
   only+=("-only-testing:KitTests/$suite")
 done
 
+# The script cd'd to apps/macos above, so the repository root is ../...
+. "../../scripts/run-evidence.sh"
+{
+  run_evidence_header "Kit macOS tests"
+  echo "destination: platform=macOS"
+  echo "workers: $workers"
+  echo "command: ${xcodebuild[*]}"
+} | tee "$results/run-header.txt"
+
 "${xcodebuild[@]}" build-for-testing
 
 status=0
-"${xcodebuild[@]}" -resultBundlePath "$results/KitTests.xcresult" "${skip[@]}" test-without-building || status=1
+"${xcodebuild[@]}" -resultBundlePath "$results/KitTests.xcresult" "${workers_arg[@]}" "${skip[@]}" \
+  test-without-building || status=1
 "${xcodebuild[@]}" -resultBundlePath "$results/KitWebKitTests.xcresult" -parallel-testing-enabled NO "${only[@]}" \
   test-without-building || status=1
 
