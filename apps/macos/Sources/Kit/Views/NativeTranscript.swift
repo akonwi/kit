@@ -88,13 +88,18 @@ struct NativeTranscript: NSViewRepresentable {
     /// keep their rows, so live updates do work proportional to the changed tail.
     private var source: [TranscriptMessage] = []
     private var historyRelease: Task<Void, Never>?
+    /// The view's environment, copied while it is installed. Reading the
+    /// view's `@Environment` wrappers later, as the table configures rows,
+    /// warns that they are read outside a View and always gives the default.
+    private var sessionLink: TranscriptSessionLink?
+    private var toolContext = TranscriptToolContext()
     /// Shows the hand and an underline over links in the rows' text.
     let linkHover: TextLinkHover
 
     init(_ input: NativeTranscript) {
         self.input = input
         linkHover = TextLinkHover(color: NSColor(input.theme.accent))
-        linkHover.linkActions = Self.linkActions(input)
+        linkHover.linkActions = Self.linkActions(input, sessionLink: nil)
         let store = input.attachmentClient.map { TranscriptAttachmentStore(client: $0, session: input.attachmentSession) }
         attachments = store
         images = store.map(TranscriptImages.init(store:))
@@ -159,8 +164,8 @@ struct NativeTranscript: NSViewRepresentable {
         return cell
     }
 
-    private static func linkActions(_ input: NativeTranscript) -> TextLinkHover.LinkActions {
-        .transcript(input.workspace, beside: input.pane, sessionLink: input.sessionLink)
+    private static func linkActions(_ input: NativeTranscript, sessionLink: TranscriptSessionLink?) -> TextLinkHover.LinkActions {
+        .transcript(input.workspace, beside: input.pane, sessionLink: sessionLink)
     }
 
     /// The width under a legacy vertical scroller, which narrows the table
@@ -238,9 +243,9 @@ struct NativeTranscript: NSViewRepresentable {
             .environment(\.paneVisibility, PaneVisibility(workspace: input.workspace, pane: input.pane))
             // A fenced card keeps its Wrap choice as its row is rebuilt.
             .environment(\.fenceWrap, FenceWrapScope(state: input.presentation.fenceWraps, id: message.id))
-            .environment(\.transcriptSessionLink, input.sessionLink)
-            .environment(\.transcriptToolContext, input.toolContext)
-            .environment(\.openURL, .reopeningTextComments(.transcript(input.workspace, beside: input.pane, sessionLink: input.sessionLink),
+            .environment(\.transcriptSessionLink, sessionLink)
+            .environment(\.transcriptToolContext, toolContext)
+            .environment(\.openURL, .reopeningTextComments(.transcript(input.workspace, beside: input.pane, sessionLink: sessionLink),
                                                              theme: input.theme))
             .foregroundStyle(input.theme.text)
             .environment(\.colorScheme, input.theme.dark ? .dark : .light)
@@ -429,6 +434,12 @@ struct NativeTranscript: NSViewRepresentable {
         guard !stopped else { return }
         updating = true
         defer { updating = false }
+        // Copy the environment while it is installed, before anything reads it.
+        let previousSessionLink = sessionLink
+        let previousToolContext = toolContext
+        sessionLink = next.sessionLink
+        toolContext = next.toolContext
+        linkHover.linkActions = Self.linkActions(next, sessionLink: sessionLink)
         let saved = insertionAnchor ?? anchor()
         let old = messages
         var presented = next.messages
@@ -458,7 +469,7 @@ struct NativeTranscript: NSViewRepresentable {
         }
         let styleChanged = input.theme != next.theme || typography != next.typography
             || input.fullWidth != next.fullWidth
-            || input.sessionLink?.serverID != next.sessionLink?.serverID || input.toolContext != next.toolContext
+            || previousSessionLink?.serverID != sessionLink?.serverID || previousToolContext != toolContext
             || input.presentation !== next.presentation || input.workspace !== next.workspace
             || input.attachmentSession != next.attachmentSession || input.attachmentClient?.serverID != next.attachmentClient?.serverID
         let resume = next.resumeRequest != input.resumeRequest
@@ -477,7 +488,6 @@ struct NativeTranscript: NSViewRepresentable {
         scroll.useKitScrollers(next.theme)
         table.backgroundColor = NSColor(next.theme.surface)
         linkHover.color = NSColor(next.theme.accent)
-        linkHover.linkActions = Self.linkActions(next)
         let header = TranscriptMessage(id: Self.headerID, role: "header",
             text: "\(next.hasHistory)|\(next.historyLoading)|\(next.historyError ?? "")", tools: [])
         // Namespace message identities separately from container-owned rows.
