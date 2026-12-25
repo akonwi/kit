@@ -52,8 +52,12 @@ struct FileEditorTests {
     @Test func changedContentPreservesRenderedSelectionAndScroll() async throws {
         let document = RefreshDocument()
         let host = NSHostingController(rootView: RefreshHarness(document: document))
+        host.sizingOptions = []
         let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 500, height: 250))
-        window.contentViewController = host; window.orderFront(nil)
+        window.contentViewController = host
+        window.setContentSize(NSSize(width: 500, height: 250))
+        host.view.layoutSubtreeIfNeeded()
+        window.orderFront(nil)
         defer { window.close() }
         func editor(_ controller: NSViewController) -> TextViewController? {
             func find(_ view: NSView) -> TextViewController? {
@@ -64,6 +68,9 @@ struct FileEditorTests {
         }
         try await Task.sleep(for: .milliseconds(250))
         let original = try #require(editor(host))
+        try #require(original.view.window === window)
+        try #require(original.scrollView.contentView.bounds.size == NSSize(width: 500, height: 250))
+        #expect(original.scrollView.contentInsets == NSEdgeInsets(top: 1, left: 0, bottom: 1, right: 0))
         original.setCursorPositions([CursorPosition(range: NSRange(location: 30, length: 5))])
         original.scrollView.contentView.scroll(to: CGPoint(x: 0, y: 400))
         original.scrollView.reflectScrolledClipView(original.scrollView.contentView)
@@ -75,6 +82,9 @@ struct FileEditorTests {
         document.source += "\n// Updated file"
         try await Task.sleep(for: .milliseconds(300))
         let refreshed = try #require(editor(host))
+        try #require(refreshed.view.window === window)
+        try #require(refreshed.scrollView.contentView.bounds.size == NSSize(width: 500, height: 250))
+        #expect(refreshed.scrollView.contentInsets == NSEdgeInsets(top: 1, left: 0, bottom: 1, right: 0))
         #expect(refreshed.textView.string.hasSuffix("// Updated file"))
         #expect(refreshed.textView.selectedRange() == NSRange(location: 30, length: 5))
         #expect(abs(refreshed.scrollView.contentView.bounds.origin.y - saved.y) < 2)

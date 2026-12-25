@@ -143,7 +143,8 @@ enum FileEditorTheme {
             appearance: .init(theme: colors(theme), font: Typography.shared.font(size: 12, mono: true),
                               wrapLines: wrapLines, bracketPairEmphasis: nil),
             behavior: .init(isEditable: isEditable, isSelectable: true),
-            layout: .init(editorOverscroll: 0),
+            // The workspace owns the editor's surrounding chrome; keep insets stable across document refreshes.
+            layout: .init(editorOverscroll: 0, contentInsets: NSEdgeInsets()),
             peripherals: .init(showGutter: true, showMinimap: false, showReformattingGuide: false, showFoldingRibbon: false)
         )
     }
