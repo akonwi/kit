@@ -192,7 +192,6 @@ type Manager struct {
 	cancelPlugins         context.CancelFunc
 	modelContextWindow    func(string) int
 	compactionModel       func() string
-	fallbackModel         func(context.Context) (string, error)
 	alarmTools            []droids.AnyTool
 	mcpResourceReactions  func() bool
 	autoName              bool
@@ -527,7 +526,6 @@ type managerOptions struct {
 	annotations          *kitannotation.Service
 	modelContextWindow   func(string) int
 	compactionModel      func() string
-	fallbackModel        func(context.Context) (string, error)
 	alarmTools           []droids.AnyTool
 	mcpResourceReactions func() bool
 	autoName             bool
@@ -583,19 +581,6 @@ func WithCompactionModel(resolve func() string) ManagerOption {
 			return fmt.Errorf("compaction model resolver is required")
 		}
 		options.compactionModel = resolve
-		return nil
-	}
-}
-
-// WithFallbackModel supplies the model a session switches to when its saved
-// model is no longer in the provider catalog. Without it, such a session
-// cannot load.
-func WithFallbackModel(resolve func(context.Context) (string, error)) ManagerOption {
-	return func(options *managerOptions) error {
-		if resolve == nil {
-			return fmt.Errorf("fallback model resolver is required")
-		}
-		options.fallbackModel = resolve
 		return nil
 	}
 }
@@ -702,7 +687,7 @@ func NewManager(store Repository, providers droids.Providers, bundleBuilder Runt
 	mailboxContext, cancelMailbox := context.WithCancel(context.Background())
 	pluginContext, cancelPlugins := context.WithCancel(context.Background())
 	manager := &Manager{
-		store: store, providers: providers, bundleBuilder: bundleBuilder, modelContextWindow: options.modelContextWindow, compactionModel: options.compactionModel, fallbackModel: options.fallbackModel, attachments: options.attachments, videos: options.videos, annotations: options.annotations, autoName: options.autoName,
+		store: store, providers: providers, bundleBuilder: bundleBuilder, modelContextWindow: options.modelContextWindow, compactionModel: options.compactionModel, attachments: options.attachments, videos: options.videos, annotations: options.annotations, autoName: options.autoName,
 		droidDirectory: options.droidDirectory, temporaryDroids: temporary,
 		pluginFactory: options.pluginFactory, pluginSubagents: options.pluginSubagents, pluginContext: pluginContext, cancelPlugins: cancelPlugins,
 		bashContext: bashContext, cancelBash: cancelBash,
@@ -2768,12 +2753,25 @@ func (m *Manager) loadRuntime(ctx context.Context, sessionID string) (*runtime, 
 	beforeNormalizing := record
 	record, warnings, err := m.normalizeSessionThinking(ctx, record)
 	if err != nil {
-		var switched []string
-		record, switched, err = m.switchUnavailableModel(ctx, beforeNormalizing, err)
-		if err != nil {
+		if !errors.Is(err, ErrModelUnavailable) {
 			return nil, err
 		}
-		warnings = append(warnings, switched...)
+		// The model is gone, but the session is not: open it under its saved
+		// identity so its history stays readable and it can switch models.
+		record = beforeNormalizing
+		model, modelErr := unavailableSessionModel(record)
+		if modelErr != nil {
+			return nil, err
+		}
+		loaded, openErr := m.newDroidFor(ctx, record, &model)
+		if openErr != nil {
+			return nil, openErr
+		}
+		loaded.configurationWarnings = []string{boundedReloadWarning(fmt.Sprintf(
+			"Model %s/%s is no longer available. Choose another model to continue.",
+			record.ModelProvider, record.ModelID,
+		))}
+		return loaded, nil
 	}
 	loaded, err := m.newDroid(ctx, record)
 	if err != nil {
@@ -2781,38 +2779,6 @@ func (m *Manager) loadRuntime(ctx context.Context, sessionID string) (*runtime, 
 	}
 	loaded.configurationWarnings = append([]string(nil), warnings...)
 	return loaded, nil
-}
-
-// switchUnavailableModel moves a session whose saved model left the catalog to
-// the fallback model, keeping its history. It reports the applied record and a
-// warning naming the old and new models. It returns the original failure when
-// no fallback resolves.
-func (m *Manager) switchUnavailableModel(ctx context.Context, record SessionRecord, loadErr error) (SessionRecord, []string, error) {
-	if !errors.Is(loadErr, ErrModelUnavailable) || m.fallbackModel == nil {
-		return SessionRecord{}, nil, loadErr
-	}
-	previous := record.ModelProvider + "/" + record.ModelID
-	selector, err := m.fallbackModel(ctx)
-	if err != nil {
-		return SessionRecord{}, nil, fmt.Errorf("%w: no fallback model resolved: %w", loadErr, err)
-	}
-	model, err := m.resolveExactModel(selector)
-	if err != nil {
-		return SessionRecord{}, nil, fmt.Errorf("%w: fallback model %q did not resolve: %w", loadErr, selector, err)
-	}
-	effective, thinkingWarnings, err := resolveConfigurationThinking(model, record.ThinkingLevel, nil)
-	if err != nil {
-		return SessionRecord{}, nil, fmt.Errorf("%w: fallback model %q cannot use the saved thinking level: %w", loadErr, selector, err)
-	}
-	updated, err := m.persistSessionConfigurationReconciled(ctx, record, ConfigurationUpdate{
-		SessionID: record.ID, ExpectedRevision: record.ConfigurationRevision,
-		ModelProvider: model.Provider, ModelID: model.ID, ThinkingLevel: effective,
-	})
-	if err != nil {
-		return SessionRecord{}, nil, err
-	}
-	warning := boundedReloadWarning(fmt.Sprintf("Model %s is no longer available; this session now uses %s.", previous, model.Provider+"/"+model.ID))
-	return updated, append([]string{warning}, thinkingWarnings...), nil
 }
 
 func (m *Manager) sessionRecord(ctx context.Context, sessionID string) (SessionRecord, error) {
@@ -2835,6 +2801,13 @@ func (m *Manager) sessionRecord(ctx context.Context, sessionID string) (SessionR
 }
 
 func (m *Manager) newDroid(ctx context.Context, record SessionRecord) (*runtime, error) {
+	return m.newDroidFor(ctx, record, nil)
+}
+
+// newDroidFor opens a session runtime. A nil placeholder resolves the
+// session's saved model; a placeholder stands in for a model the catalog no
+// longer serves, so the session opens and only a turn fails.
+func (m *Manager) newDroidFor(ctx context.Context, record SessionRecord, placeholder *droids.Model) (*runtime, error) {
 	if !identifier.Valid(record.ID, "session_") {
 		return nil, fmt.Errorf("session %q has an invalid droid identity", record.ID)
 	}
@@ -2888,8 +2861,15 @@ func (m *Manager) newDroid(ctx context.Context, record SessionRecord) (*runtime,
 		turnEvents = newPluginTurnEventBridge(m.pluginContext)
 	}
 	queueTurns := &queueTurnFeed{}
-	droid, snapshot, model, err := m.openDroid(ctx, record, store, bundle, interception, turnEvents, queueTurns)
-	if err == nil {
+	var droid *droids.Droid
+	var snapshot droids.Snapshot
+	var model droids.Model
+	if placeholder == nil {
+		droid, snapshot, model, err = m.openDroid(ctx, record, store, bundle, interception, turnEvents, queueTurns)
+	} else {
+		droid, snapshot, model, err = m.openDroidWithModel(ctx, record, store, bundle, interception, turnEvents, queueTurns, *placeholder)
+	}
+	if err == nil && placeholder == nil {
 		err = droid.ReconcileReasoning(ctx, record.ThinkingLevel, droids.PreserveReasoningEpoch)
 		if err != nil {
 			_ = droid.Close()
@@ -3046,6 +3026,13 @@ func (m *Manager) openDroid(ctx context.Context, record SessionRecord, store dro
 	if canonical := model.Provider + "/" + model.ID; canonical != selector {
 		return nil, droids.Snapshot{}, droids.Model{}, fmt.Errorf("resolved model %q as %q", selector, canonical)
 	}
+	return m.openDroidWithModel(ctx, record, store, bundle, interception, turnEvents, queueTurns, model)
+}
+
+// openDroidWithModel opens record's runtime on model, which the caller has
+// already resolved or built.
+func (m *Manager) openDroidWithModel(ctx context.Context, record SessionRecord, store droids.Store, bundle RuntimeBundle, interception *pluginInterceptorBridge, turnEvents *pluginTurnEventBridge, queueTurns *queueTurnFeed, model droids.Model) (*droids.Droid, droids.Snapshot, droids.Model, error) {
+	selector := model.Provider + "/" + model.ID
 	model = m.applyModelContextWindow(selector, model)
 	config := droids.Config{
 		Store: store, Model: model,

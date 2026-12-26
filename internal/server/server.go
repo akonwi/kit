@@ -373,10 +373,6 @@ func Run(ctx context.Context, options RunOptions) error {
 	if err != nil {
 		return fmt.Errorf("open alarm scheduler: %w", err)
 	}
-	defaults := sessionDefaults{providers: providers, availableProviders: providerAvailability, logger: logger, settings: func() (settings.Settings, error) {
-		current, _, loadErr := settingsStore.Load()
-		return current, loadErr
-	}}
 	sessionManager, err = kitsession.NewManager(
 		store, providers, bundleBuilder,
 		kitsession.WithDroidStoreDirectory(paths.Droids),
@@ -387,7 +383,6 @@ func Run(ctx context.Context, options RunOptions) error {
 		kitsession.WithAnnotationService(annotationService),
 		kitsession.WithModelContextWindow(modelContextWindow),
 		kitsession.WithCompactionModel(compactionModel),
-		kitsession.WithFallbackModel(defaults.model),
 		kitsession.WithMCPResourceReactions(func() bool {
 			current, warnings, err := settingsStore.Load()
 			if err != nil {
@@ -430,6 +425,10 @@ func Run(ctx context.Context, options RunOptions) error {
 	}
 	annotationService.SetObserver(sessionManager)
 	peerTools.Service = sessionManager
+	defaults := sessionDefaults{providers: providers, availableProviders: providerAvailability, logger: logger, settings: func() (settings.Settings, error) {
+		current, _, loadErr := settingsStore.Load()
+		return current, loadErr
+	}}
 	fileIndexes := newSessionFileIndexCache()
 	// Deleting through the session service also drops the session's
 	// workspace, diff, file-index, and annotation state. A model deletes

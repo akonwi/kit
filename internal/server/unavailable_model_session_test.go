@@ -10,8 +10,8 @@ import (
 	"github.com/akonwi/kit/internal/storage"
 )
 
-// A session whose saved model is no longer served opens over the session API
-// on the server's fallback model and can then switch to a listed one.
+// A session whose saved model is no longer served still opens over the session
+// API under its saved identity, and can then switch to a listed model.
 func TestSessionOnAnUnavailableModelOpensOverTheAPI(t *testing.T) {
 	paths := apphome.FromHome(filepath.Join(t.TempDir(), "kit"))
 	if err := paths.Ensure(); err != nil {
@@ -41,13 +41,10 @@ func TestSessionOnAnUnavailableModelOpensOverTheAPI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSessionSnapshot() of a session on a removed model: %v", err)
 	}
-	if got := snapshot.Session; got.Model != "test/echo" || got.ThinkingLevel != "off" || got.ConfigurationRevision != 2 {
+	if got := snapshot.Session; got.Model != "test/removed" || got.ThinkingLevel != "high" || got.ConfigurationRevision != 1 {
 		t.Fatalf("opened session = %+v", got)
 	}
-	want := []string{
-		"Model test/removed is no longer available; this session now uses test/echo.",
-		`Thinking level "high" is unavailable for test/echo; using "off".`,
-	}
+	want := []string{"Model test/removed is no longer available. Choose another model to continue."}
 	if len(snapshot.Warnings) != len(want) {
 		t.Fatalf("warnings = %q, want %q", snapshot.Warnings, want)
 	}
@@ -58,19 +55,20 @@ func TestSessionOnAnUnavailableModelOpensOverTheAPI(t *testing.T) {
 	}
 
 	configured, err := client.ConfigureSession(t.Context(), id, protocol.ConfigureSessionInput{
-		ExpectedRevision: snapshot.Session.ConfigurationRevision, Model: "test/echo-alt",
+		ExpectedRevision: 1, Model: "test/echo-alt",
 	})
 	if err != nil {
-		t.Fatalf("ConfigureSession() after the fallback: %v", err)
+		t.Fatalf("ConfigureSession() from the unavailable model: %v", err)
 	}
-	if got := configured.Session; got.Model != "test/echo-alt" || got.ConfigurationRevision != 3 {
+	if got := configured.Session; got.Model != "test/echo-alt" || got.ConfigurationRevision != 2 {
 		t.Fatalf("configured session = %+v", got)
 	}
 	reopened, err := client.GetSessionSnapshot(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reopened.Session.Model != "test/echo-alt" || len(reopened.Warnings) != 0 {
+	wantThinking := `Thinking level "high" is unavailable for test/echo-alt; using "off".`
+	if reopened.Session.Model != "test/echo-alt" || len(reopened.Warnings) != 1 || reopened.Warnings[0] != wantThinking {
 		t.Fatalf("reopened session = %+v warnings=%q", reopened.Session, reopened.Warnings)
 	}
 }

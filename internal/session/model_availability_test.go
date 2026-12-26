@@ -1,8 +1,6 @@
 package session_test
 
 import (
-	"context"
-	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,7 +13,7 @@ import (
 // unavailableSession starts a persistent session on a model the provider
 // registry does not serve and returns its manager and id. The caller closes the
 // manager.
-func unavailableSession(t *testing.T, id string, options ...session.ManagerOption) (*session.Manager, string) {
+func unavailableSession(t *testing.T, id string) (*session.Manager, string) {
 	t.Helper()
 	base := t.TempDir()
 	store, err := storage.Open(t.Context(), filepath.Join(base, "kit.db"))
@@ -33,8 +31,8 @@ func unavailableSession(t *testing.T, id string, options ...session.ManagerOptio
 	}); err != nil {
 		t.Fatal(err)
 	}
-	options = append(options, session.WithDroidStoreDirectory(filepath.Join(base, "droids")))
-	manager, err := session.NewManager(store, providers, staticRuntimeBundleBuilder("system"), options...)
+	manager, err := session.NewManager(store, providers, staticRuntimeBundleBuilder("system"),
+		session.WithDroidStoreDirectory(filepath.Join(base, "droids")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,38 +40,28 @@ func unavailableSession(t *testing.T, id string, options ...session.ManagerOptio
 	return manager, id
 }
 
-// A session whose saved model left the provider catalog opens on the fallback
-// model, keeps its identity, and reports the switch instead of failing.
-func TestSessionOnAnUnavailableModelOpensOnTheFallback(t *testing.T) {
-	manager, id := unavailableSession(t, "session_cccccccccccccccccccccccccccccccc",
-		session.WithFallbackModel(func(context.Context) (string, error) { return "openai/gpt-4o-mini", nil }))
+// A session whose saved model left the provider catalog still opens, keeps
+// its saved model and thinking level, and reports that the model is gone.
+func TestSessionOnAnUnavailableModelOpens(t *testing.T) {
+	manager, id := unavailableSession(t, "session_cccccccccccccccccccccccccccccccc")
 
 	snapshot, err := manager.Snapshot(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := snapshot.Session; got.ID != id || got.ModelProvider != "openai" || got.ModelID != "gpt-4o-mini" || got.ThinkingLevel != "off" || got.ConfigurationRevision != 2 {
+	if got := snapshot.Session; got.ID != id || got.ModelProvider != "openai" || got.ModelID != "removed-model" || got.ThinkingLevel != "high" || got.ConfigurationRevision != 1 {
 		t.Fatalf("opened session = %+v", got)
 	}
-	want := []string{
-		"Model openai/removed-model is no longer available; this session now uses openai/gpt-4o-mini.",
-		`Thinking level "high" is unavailable for openai/gpt-4o-mini; using "off".`,
-	}
-	if len(snapshot.Warnings) != len(want) {
-		t.Fatalf("warnings = %q, want %q", snapshot.Warnings, want)
-	}
-	for index := range want {
-		if snapshot.Warnings[index] != want[index] {
-			t.Fatalf("warnings = %q, want %q", snapshot.Warnings, want)
-		}
+	want := "Model openai/removed-model is no longer available. Choose another model to continue."
+	if len(snapshot.Warnings) != 1 || snapshot.Warnings[0] != want {
+		t.Fatalf("warnings = %q, want [%q]", snapshot.Warnings, want)
 	}
 }
 
-// Configuring a session whose model left the catalog works without opening it
-// first: the revision the caller holds predates the load's fallback switch.
-func TestConfigureSessionAfterAnUnavailableModelLoad(t *testing.T) {
-	manager, id := unavailableSession(t, "session_dddddddddddddddddddddddddddddddd",
-		session.WithFallbackModel(func(context.Context) (string, error) { return "openai/gpt-4o-mini", nil }))
+// Configuring a session whose model left the catalog works, because opening
+// it no longer changes the saved configuration.
+func TestConfigureSessionOnAnUnavailableModel(t *testing.T) {
+	manager, id := unavailableSession(t, "session_dddddddddddddddddddddddddddddddd")
 
 	result, err := manager.ConfigureSession(t.Context(), id, session.ConfigureSessionInput{
 		ExpectedRevision: 1, Model: "openai/gpt-4o-mini",
@@ -86,16 +74,15 @@ func TestConfigureSessionAfterAnUnavailableModelLoad(t *testing.T) {
 	}
 }
 
-// Without a fallback resolver the unavailable model keeps failing as invalid
-// input rather than as an internal error.
-func TestSessionOnAnUnavailableModelWithoutFallbackFailsAsInvalidInput(t *testing.T) {
+// Sending a message is where the missing model surfaces, as a provider error.
+func TestUnavailableModelTurnReportsTheProviderError(t *testing.T) {
 	manager, id := unavailableSession(t, "session_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee")
 
-	_, err := manager.Snapshot(t.Context(), id)
-	if !errors.Is(err, session.ErrInvalidInput) || !errors.Is(err, session.ErrModelUnavailable) {
-		t.Fatalf("Snapshot() error = %v, want invalid input for an unavailable model", err)
+	result, err := manager.RunPrompt(t.Context(), id, "hello")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(err.Error(), `unknown model "openai/removed-model"`) {
-		t.Fatalf("Snapshot() error = %v, want the model named", err)
+	if !strings.Contains(result.ErrorMessage, "Model openai/removed-model is no longer available") {
+		t.Fatalf("prompt result = %+v", result)
 	}
 }

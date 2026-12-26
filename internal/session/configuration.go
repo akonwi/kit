@@ -139,7 +139,6 @@ func (m *Manager) ConfigureSession(ctx context.Context, sessionID string, input 
 	if strings.TrimSpace(sessionID) == "" || input.ExpectedRevision == 0 || input.ExpectedRevision > math.MaxInt64 {
 		return ConfigureSessionResult{}, fmt.Errorf("%w: session id and expected configuration revision are required", ErrInvalidInput)
 	}
-	beforeLoading, beforeLoadingErr := m.sessionRecord(ctx, sessionID)
 	loaded, err := m.runtime(ctx, sessionID)
 	if err != nil {
 		return ConfigureSessionResult{}, err
@@ -147,17 +146,6 @@ func (m *Manager) ConfigureSession(ctx context.Context, sessionID string, input 
 	initialRecord, err := m.sessionRecord(ctx, sessionID)
 	if err != nil {
 		return ConfigureSessionResult{}, err
-	}
-	// Loading a session whose model left the catalog switches it to the
-	// fallback model first. A caller that observed the session before that
-	// switch still holds the pre-switch revision, so accept the one the
-	// switch applied rather than reporting a conflict it caused.
-	if beforeLoadingErr == nil && input.ExpectedRevision == beforeLoading.ConfigurationRevision &&
-		initialRecord.ConfigurationRevision == beforeLoading.ConfigurationRevision+1 &&
-		(initialRecord.ModelProvider != beforeLoading.ModelProvider || initialRecord.ModelID != beforeLoading.ModelID) {
-		if _, err := m.resolveExactModel(beforeLoading.ModelProvider + "/" + beforeLoading.ModelID); errors.Is(err, ErrModelUnavailable) {
-			input.ExpectedRevision = initialRecord.ConfigurationRevision
-		}
 	}
 	targetModel, err := m.resolveConfigurationTarget(input.Model, initialRecord)
 	if err != nil {
