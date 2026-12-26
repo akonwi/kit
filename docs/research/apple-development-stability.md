@@ -512,3 +512,26 @@ opportunities, none measured yet:
   is ours, so no `AppKitTextInteractionView` is built at all.
 - **Measure before and after** with `apps/macos/perf` (Time Profiler under the
   heavy slot) and the suite's wall time, not by impression.
+
+## 7. Review: the remaining timing failures
+
+All ten remaining broad-run failures share one smell: they poll for a state
+that the app changes asynchronously, with `eventually` (10 ms polls, 60 s
+limit, on the main actor), while the rest of the app-hosted suite saturates
+that actor. Six of them passed when run alone on the same source.
+
+| Test | Observed | Proposal |
+|---|---|---|
+| `OfflineSessionTests` (7 cases) | 8/8 pass alone in 6 s; broad run times out. The file has 20 `eventually` and uses a fast retry schedule (20/40 ms). | **Fix structurally:** run it in a serialized "timing" pass like the WebKit pass (a second `-only-testing` list with `-parallel-testing-enabled NO` in `test.sh`). **Then simplify:** wait on the connection's status transition through an AsyncStream or the async call under test instead of polling. Keep the coverage; it tests real offline/read-only behavior. |
+| `NativeTranscriptTests.reasoningFoldsIntoToolGroupsWhileTheReplyStays(live:)` | File has 22 `eventually` and 13 sleeps; the parameter named `live` only means "the turn is still running". | **Simplify:** rename `live` to `running`; keep the height waits, replace the colour-band assertions with row-height/structure assertions where the state is available. |
+| `ProgressiveToolGroupTests.reasoningFoldsWithItsBatchAndReturnsMutedInOrder(dark:)` | Fixed `Task.sleep(50 ms)` before layout, then pixel bands. | **Fix:** wait for the laid-out height (`eventually` on `fittingSize`) instead of sleeping, and assert the drawer state plus height rather than colours where possible. |
+| `SessionSidebarDragTests.theLastRowOfAScrolledListDragsLikeTheOthers(short:)` | Synthetic mouse events are coalesced under load: at 30 ms the first drag was lost, at 100 ms the second landed somewhere no single move explains, and a 60 s wait never helped. | **Remove the ordering assertions.** `SessionSidebarDragLogicTests` now covers hit testing, drop resolution and reordering deterministically. If a smoke test of the gesture is wanted, keep one case and assert only that some reorder happened. |
+
+Policy for new tests, from this review:
+
+- A sleep may pace synthetic events; it may not gate an assertion. Wait on
+  the state instead.
+- Assert state (row heights, model values, drawer state) before pixels; a
+  pixel assertion needs a comment saying why no state is observable.
+- A suite that depends on the main actor being free belongs in the timing
+  pass, not in the general pool.
