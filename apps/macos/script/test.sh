@@ -29,13 +29,21 @@ webkit_suites=(
   BrowserNativeInputTests
 )
 
+# Suites that poll for state the app changes asynchronously. Beside the rest
+# of the suite, the main actor's other tests starve them into their
+# 60-second waits; alone and serialized they pass. A new suite that waits
+# like this belongs here.
+timing_suites=(
+  OfflineSessionTests
+)
+
 results="${1:-}"
 if [[ -z "$results" ]]; then
   results="$(mktemp -d)"
   trap 'rm -rf "$results"' EXIT
 fi
 mkdir -p "$results"
-rm -rf "$results/KitTests.xcresult" "$results/KitWebKitTests.xcresult"
+rm -rf "$results/KitTests.xcresult" "$results/KitTimingTests.xcresult" "$results/KitWebKitTests.xcresult"
 
 # A newer local Xcode tests against a different SwiftUI test host than CI's;
 # say so rather than letting its failures look like CI's.
@@ -56,6 +64,11 @@ for suite in "${webkit_suites[@]}"; do
   skip+=("-skip-testing:KitTests/$suite")
   only+=("-only-testing:KitTests/$suite")
 done
+timing_only=()
+for suite in "${timing_suites[@]}"; do
+  skip+=("-skip-testing:KitTests/$suite")
+  timing_only+=("-only-testing:KitTests/$suite")
+done
 
 # The script cd'd to apps/macos above, so the repository root is ../...
 . "../../scripts/run-evidence.sh"
@@ -71,15 +84,19 @@ done
 status=0
 "${xcodebuild[@]}" -resultBundlePath "$results/KitTests.xcresult" "${workers_arg[@]}" "${skip[@]}" \
   test-without-building || status=1
+"${xcodebuild[@]}" -resultBundlePath "$results/KitTimingTests.xcresult" -parallel-testing-enabled NO "${timing_only[@]}" \
+  test-without-building || status=1
 "${xcodebuild[@]}" -resultBundlePath "$results/KitWebKitTests.xcresult" -parallel-testing-enabled NO "${only[@]}" \
   test-without-building || status=1
 
-# A suite renamed out from under the list would leave this pass with
-# nothing to run, and pass.
-webkit_count="$(xcrun xcresulttool get test-results summary --path "$results/KitWebKitTests.xcresult" |
-  python3 -c 'import json, sys; print(json.load(sys.stdin)["totalTestCount"])')"
-if (( webkit_count == 0 )); then
-  echo "The WebKit pass ran no tests: check script/test.sh's suite names." >&2
-  status=1
-fi
+# A suite renamed out from under a list would leave its pass with nothing
+# to run, and pass.
+for pass in KitTimingTests KitWebKitTests; do
+  count="$(xcrun xcresulttool get test-results summary --path "$results/$pass.xcresult" |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["totalTestCount"])')"
+  if (( count == 0 )); then
+    echo "The $pass pass ran no tests: check script/test.sh's suite names." >&2
+    status=1
+  fi
+done
 exit "$status"
