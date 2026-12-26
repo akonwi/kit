@@ -93,8 +93,8 @@ import WebKit
         #expect(page.tab.waitingDownload == BrowserDownloadRequest(site: site(page)))
         #expect(try page.engine.answerDownload(allow: false, suppress: true))
         _ = try await webView.evaluateJavaScript("file.click(); 'ok'")
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(page.tab.waitingDownload == nil)
+        // Wait for the suppressed request to clear rather than for a time.
+        try await eventually { page.tab.waitingDownload == nil }
 
         page.tab.reload()
         try await eventually { !page.tab.loading }
