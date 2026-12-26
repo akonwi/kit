@@ -595,12 +595,12 @@ import Testing
             }
             return total == 0 ? 0 : Double(hits) / Double(total)
         }
-        // Measured with the field's own text, from its trailing edge.
+        // Measured with the field's own text, from where its cell draws it:
+        // the field spans the row, so the text doesn't end at its trailing edge.
         let shown = field.attributedStringValue
-        let total = shown.size().width
         let before = shown.attributedSubstring(from: NSRange(location: 0, length: 21)).size().width
         let needle = shown.attributedSubstring(from: NSRange(location: 21, length: 6)).size().width
-        let left = frame.maxX - total
+        let left = field.convert(field.cell?.drawingRect(forBounds: field.bounds).origin ?? .zero, to: host).x
         let match = NSRect(x: left + before + 2, y: frame.midY - 4, width: needle - 4, height: 8)
         let start = NSRect(x: left + 2, y: frame.midY - 4, width: before - 8, height: 8)
         #expect(accentShare(match) > 0.4)

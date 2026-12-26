@@ -92,11 +92,13 @@ struct ToolCallDetail: View {
     }
 
     private func mono(_ text: String, color: Color? = nil) -> some View {
-        // Words a waiting comment is on are marked, as in a reply.
+        // Words a waiting comment is on are marked, as in a reply. Drawn in
+        // an AppKit text field so the marks can be found in its layout.
         let marks = comments?.marks(in: TextCommentSource.toolScope(tool.id)) ?? []
-        return Text(marks.isEmpty ? AttributedString(text) : TextCommentMarking.marked(AttributedString(text), marks, theme: theme))
-            .font(.kit(size: 11, design: .monospaced)).lineSpacing(4)
-            .foregroundStyle(color ?? theme.text).textSelection(.enabled)
+        let attributed = marks.isEmpty ? AttributedString(text) : TextCommentMarking.marked(AttributedString(text), marks, theme: theme)
+        let mono = Typography.shared.font(size: 11, weight: .regular, mono: true)
+        return SelectableText(value: attributed, color: NSColor(color ?? theme.text),
+                              font: mono, codeFont: mono, lineSpacing: 4)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
