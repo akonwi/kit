@@ -61,16 +61,21 @@ import Testing
         let scroll = adapter.scroll
         let scroller = try #require(scroll.verticalScroller as? KitScroller)
         let width = scroll.bounds.width
-        // The marks' accent wash is drawn on the rows, to the column's end.
+        // The reading column's end: the marks are the commented words' wash,
+        // which never leaves it.
         let end = (width + TranscriptLayout.rowWidth(pane: width, fullWidth: false)) / 2
-        try await eventually {
-            let image = Self.snapshot(scroll, holding: scroll)
-            return stride(from: 10.0, to: scroll.bounds.height - 10, by: 2).contains { y in
-                guard let color = image.color(x: end - 4, y: y)?.usingColorSpace(.sRGB) else { return false }
-                return color.blueComponent - color.redComponent > 0.04
-            }
-        }
+        // Measure once: the layout is done, and polling only turns a mismatch
+        // into a 60-second timeout.
         let image = Self.snapshot(scroll, holding: scroll)
+        func washed(_ x: CGFloat, _ y: CGFloat) -> Bool {
+            guard let color = image.color(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+            return color.blueComponent - color.redComponent > 0.04
+        }
+        let rows = stride(from: 10.0, to: scroll.bounds.height - 10, by: 2)
+        let washColumns = stride(from: 0.0, to: width, by: 2).filter { x in rows.contains { washed(x, $0) } }
+        #expect(!washColumns.isEmpty, "No comment wash was drawn")
+        #expect(washColumns.max() ?? 0 <= end,
+                "The wash reaches x \(washColumns.max() ?? 0), past the column's end \(end)")
         // Down the gutter, from the scroller's leading edge to the knob.
         for x in stride(from: width - scroller.frame.width + 0.5, to: width - 9, by: 1) {
             #expect(image.run(x: x, background: theme.surface) == nil, "gutter at \(x)")
@@ -87,16 +92,19 @@ import Testing
         defer { adapter.stop(); window.close() }
         let scroll = adapter.scroll
         let scroller = try #require(scroll.verticalScroller as? KitScroller)
+        // The widening is a 0.12-second animation, which a test host without a
+        // display may never service. Assert the states it moves between.
+        scroller.animatesWidening = false
         let width = scroll.bounds.width
         let gutter = width - scroller.frame.width...width
         let middle = { () -> CGFloat in let span = Self.knobSpan(scroller, in: scroll); return (span.lowerBound + span.upperBound) / 2 }
 
         scroller.mouseEntered(with: try Self.crossing(.mouseEntered, window))
-        try await eventually { Self.snapshot(scroll, holding: scroll).row(y: middle(), in: gutter, background: theme.surface) == width - 12...width - 3 }
+        #expect(Self.snapshot(scroll, holding: scroll).row(y: middle(), in: gutter, background: theme.surface) == width - 12...width - 3)
         #expect(Self.same(Self.snapshot(scroll, holding: scroll).color(x: width - 6, y: middle()), theme.muted))
 
         scroller.mouseExited(with: try Self.crossing(.mouseExited, window))
-        try await eventually { Self.snapshot(scroll, holding: scroll).row(y: middle(), in: gutter, background: theme.surface) == width - 9...width - 3 }
+        #expect(Self.snapshot(scroll, holding: scroll).row(y: middle(), in: gutter, background: theme.surface) == width - 9...width - 3)
         #expect(Self.same(Self.snapshot(scroll, holding: scroll).color(x: width - 6, y: middle()), theme.muted.mix(with: theme.surface, by: 0.45)))
     }
 

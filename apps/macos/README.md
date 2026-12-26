@@ -1,8 +1,9 @@
 # Kit for macOS
 
 Native SwiftUI/AppKit client for the Kit v2 server. Requires macOS 15+ and
-Xcode 26 or newer. The Go server remains authoritative for sessions, files,
-execution, and shared state; the app does not embed the agent engine or database.
+Xcode 26 or newer; CI tests with the version `.xcode-version` names. The Go
+server remains authoritative for sessions, files, execution, and shared
+state; the app does not embed the agent engine or database.
 
 ## Build and run
 
@@ -266,13 +267,19 @@ It builds the tests once, runs every suite but those that load real WebKit
 pages, then runs those on their own, one at a time, as CI does: WebKit does its work on the
 main thread, and beside the rest of the suite a page can take longer to load
 than a test waits. A suite that loads real pages belongs in the script's
-list. `xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath
+list. It caps parallel test workers (`KIT_TEST_WORKERS`, 4 by default), since
+every test shares one app host and main actor, and it writes what the run ran
+on (source, Xcode, load, swap, booted simulators) before the tests.
+`xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath
 .build/xcode -skipPackagePluginValidation test` still runs everything at once.
 
-CI tests with Xcode 26.6. Under Xcode 27, the tests of link hover, link menus,
-comment reveal and find in rendered Markdown fail: its test host gets SwiftUI's
-newer selectable text, which Kit.app doesn't yet
-([#349](https://github.com/akonwi/kit/issues/349)).
+CI tests with the Xcode named in `.xcode-version`, the same one the app is
+built and released with; `script/check_toolchain.sh` reports when the Xcode in
+use differs. Its test host gives SwiftUI's newer selectable text, so the tests
+of link hover, link menus, comment reveal and find in rendered Markdown fail
+while Kit.app catches up
+([#349](https://github.com/akonwi/kit/issues/349)): that is the compatibility
+work, not a reason to test another Xcode.
 
 The suite runs under `xcodebuild` only, not `swift test`. Window and WebKit
 tests rely on AppKit's event loop, and `swift test` runs the main run loop

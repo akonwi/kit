@@ -4,6 +4,8 @@ import SwiftUI
 struct PlaygroundTranscript: View {
     let player: StreamingPlayer
     @Environment(\.mica) private var theme
+    @Environment(\.transcriptSessionLink) private var sessionLink
+    @Environment(\.transcriptToolContext) private var toolContext
     @State private var presentation = TranscriptPresentationState()
     @State private var workspace = WorkspaceState(demo: false)
     @State private var resume = 0
@@ -22,7 +24,7 @@ struct PlaygroundTranscript: View {
                          previewRow: { AnyView(StreamingPreview(player: player)) },
                          measuredRow: { key, height, complete in
                              if key == "message:" + id { player.metrics.recordHeight(height, final: complete) }
-                         })
+                         }, sessionLink: sessionLink, toolContext: toolContext)
             .overlay(alignment: .bottomTrailing) {
                 if latest || (player.document.ended && !final) {
                     Button("Latest", icon: .arrowDown) {

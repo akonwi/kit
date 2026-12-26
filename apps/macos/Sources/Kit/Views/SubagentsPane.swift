@@ -5,6 +5,8 @@ import SwiftUI
 struct AgentPane: View {
     @Environment(\.mica) private var theme
     @Environment(\.transcriptFullWidth) private var fullWidth
+    @Environment(\.transcriptSessionLink) private var sessionLink
+    @Environment(\.transcriptToolContext) private var toolContext
     @Bindable var state: SessionStore
     let name: String
     @State private var conversation = SubagentConversationState()
@@ -65,7 +67,7 @@ struct AgentPane: View {
                     historyLoading: false, historyError: nil, active: conversation.activity != nil, presentation: presentation,
                     workspace: state.ui.workspace, resumeRequest: resumeRequest,
                     latestOutOfView: $latestOutOfView, loadHistory: {}, theme: theme, attachmentClient: state.attachmentClient, attachmentSession: state.selectedID, pane: .agent(name), reading: reading,
-                    fullWidth: fullWidth, draft: draft, draftID: draft.id)
+                    fullWidth: fullWidth, draft: draft, draftID: draft.id, sessionLink: sessionLink, toolContext: toolContext)
                     .assistantDraftAccessibility(draft)
                     .onChange(of: conversation.preview, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }
                     .onChange(of: conversation.messages.last, initial: true) { _, _ in draft.follow(conversation.preview, in: conversation.messages) }

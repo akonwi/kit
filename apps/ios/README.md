@@ -50,7 +50,12 @@ Each `script/test_*.sh` runs one UI flow (a test class, or some of its
 methods) against a real Kit server,
 says in its header what it needs, and keeps screenshots in a result bundle
 under `.build/`. They all use the server of `$KIT_HOME` and refuse
-`~/.kit`. To run them:
+`~/.kit`. A flow script sources `script/lib/flow.sh`: it guards the home,
+resolves the simulator (warning when several are booted), prints the run's
+evidence header, and reports each `xcodebuild` as a `RESULT <label> <code>`
+line so a script that runs several flows cannot pass because only its last
+one did. `test_pairing.sh` and `test_shell.sh` are the reference adopters. To
+run them:
 
 1. Build `kit` from the same commit as the app (`apps/cli/README.md`), into
    a scratch folder such as `/tmp/kit-ios/kit`. Unbound (no

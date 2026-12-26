@@ -10,6 +10,8 @@ struct SessionView: View {
     @State private var reading = TranscriptReadingState()
     @State private var height: CGFloat = .infinity
     @Environment(\.transcriptFullWidth) private var fullWidth
+    @Environment(\.transcriptSessionLink) private var sessionLink
+    @Environment(\.transcriptToolContext) private var toolContext
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,7 +33,8 @@ struct SessionView: View {
                          resumeRequest: resumeRequest, latestOutOfView: $latestOutOfView,
                          loadHistory: { state.loadHistory() }, theme: theme, attachmentClient: state.attachmentClient, attachmentSession: state.selectedID, reading: reading,
                          hasLoadedHistory: state.hasLoadedHistory, releaseHistory: { state.releaseLoadedHistory() },
-                         historyReleaseDelay: state.historyReleaseDelay, fullWidth: fullWidth, draft: state.assistantDraft, draftID: state.assistantDraft.id)
+                         historyReleaseDelay: state.historyReleaseDelay, fullWidth: fullWidth, draft: state.assistantDraft, draftID: state.assistantDraft.id,
+                         sessionLink: sessionLink, toolContext: toolContext)
             .assistantDraftAccessibility(state.assistantDraft)
             .id(state.selectedID)
             .onChange(of: state.selectedID) { latestOutOfView = false }
