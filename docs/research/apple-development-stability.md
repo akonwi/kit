@@ -174,7 +174,25 @@ Facts are marked **F**; hypotheses and unproven attributions **H**.
 - **F** Xcode 27.3 is the only Xcode installed here, so a local run cannot
   verify CI's configuration at all. Decision (2026-12-25): no second Xcode
   will be installed locally, so the SDK-mismatch attribution stays a
-  hypothesis settled only by CI, and local runs stay on 27.3.
+  hypothesis settled only by CI, and local runs stay on 27.3. Later that day
+  the pin was moved to 27.3 so CI tests what ships.
+- **F** A probe (a temporary test, since deleted) shows what Xcode 27 builds
+  for a selectable Markdown paragraph: `NSHostingView > SwiftUI.AppKitTextInteractionView`
+  (`NSCoreInteractionView<NSTextInteraction, AppKitTextInteractionRepresentable>`),
+  an `AXStaticText` with the whole string as its value, no subviews, no
+  `NSTextInputClient`, no field editor. There is **no `NSTextField`** in the
+  hierarchy.
+- **F** `TextLinkHover` (Sources/Kit/Support/TextLinkHover.swift:188, 221-224,
+  246, 392, 430, 446, 462) finds the `NSTextField` under the pointer and uses
+  its layout manager for link rectangles, menus, tooltips and selection items.
+  So under Xcode 27 the app's link hover, link menus, comment marks and find
+  lose their text view too, not only the tests. This is a product break with
+  the newer SwiftUI text, not just a test-expectation mismatch.
+- **H** The fix is a migration: render the Markdown body's text in an
+  app-owned AppKit text view (so layout, links and selection are ours and
+  stable across SDKs). Adapting `TextLinkHover` to `AppKitTextInteractionView`
+  is not feasible from what the probe shows, since it exposes no text storage
+  or glyph geometry.
 
 ### 2b. Test concurrency and timing
 
@@ -472,3 +490,25 @@ this audit for keeping a zero-selection guard in every script that uses
 `-only-testing`. The final validation run took 18m32s of wall time for a
 one-file test change (3 Swift files compiled, suite 25 s); I did not
 attribute the rest, and it is itself an example of the cost complaint.
+
+## 6. Backlog: Markdown and text rendering opportunities
+
+The migration to an app-owned text view is kept because it fixes the link
+interaction failures, but it costs suite time (131 s to 216 s). The user wants
+further optimization of how the Apple apps handle and render Markdown. Known
+opportunities, none measured yet:
+
+- **One text field per block, not per inline run.** `MarkdownInline` is used
+  for every inline element; a single AppKit text view per block would cut the
+  number of views (and field editors) many times over.
+- **Pool and reuse fields** across rows that scroll, as the transcript already
+  reuses `NSTableCellView`s.
+- **Cache the converted `NSAttributedString`** and the measured height by
+  (width, text identity), invalidating on width or content change; the
+  paragraph style should be shared per (lineSpacing, alignment).
+- **Selectable only where needed**: `isSelectable` enables a field editor per
+  view; plain prose could stay non-selectable until a click asks for it.
+- **Drop `.textSelection(.enabled)` from the container** once every text site
+  is ours, so no `AppKitTextInteractionView` is built at all.
+- **Measure before and after** with `apps/macos/perf` (Time Profiler under the
+  heavy slot) and the suite's wall time, not by impression.
