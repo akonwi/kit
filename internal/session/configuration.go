@@ -549,7 +549,7 @@ func (m *Manager) resolveConfigurationTarget(selector string, current SessionRec
 func (m *Manager) resolveExactModel(selector string) (droids.Model, error) {
 	model, err := m.providers.Resolve(selector)
 	if err != nil {
-		return droids.Model{}, fmt.Errorf("%w: %w: unknown model %q", ErrInvalidInput, ErrModelUnavailable, selector)
+		return droids.Model{}, fmt.Errorf("%w: unknown model %q", ErrInvalidInput, selector)
 	}
 	exact := model.Provider + "/" + model.ID
 	if selector != exact || model.Provider == "" || model.ID == "" {

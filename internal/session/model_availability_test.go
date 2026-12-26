@@ -1,6 +1,7 @@
 package session_test
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -84,5 +85,56 @@ func TestUnavailableModelTurnReportsTheProviderError(t *testing.T) {
 	}
 	if !strings.Contains(result.ErrorMessage, "Model openai/removed-model is no longer available") {
 		t.Fatalf("prompt result = %+v", result)
+	}
+}
+
+// A model the caller asks for but the catalog doesn't serve is an ordinary
+// invalid request, not a claim that the session's own model is gone.
+func TestUnknownRequestedModelKeepsItsOwnError(t *testing.T) {
+	manager, id := unavailableSession(t, "session_ffffffffffffffffffffffffffffffff")
+
+	_, err := manager.ConfigureSession(t.Context(), id, session.ConfigureSessionInput{
+		ExpectedRevision: 1, Model: "openai/also-removed",
+	})
+	if !errors.Is(err, session.ErrInvalidInput) || errors.Is(err, session.ErrModelUnavailable) {
+		t.Fatalf("ConfigureSession() error = %v, want plain invalid input", err)
+	}
+}
+
+// A compaction model that left the catalog must not block opening a session
+// whose own model is fine.
+func TestUnavailableCompactionModelDoesNotBlockOpening(t *testing.T) {
+	base := t.TempDir()
+	store, err := storage.Open(t.Context(), filepath.Join(base, "kit.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	providers, err := droids.NewProviders(droids.OpenAI{APIKey: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = "session_11111111111111111111111111111111"
+	if _, err := store.CreateSession(t.Context(), session.NewSession{
+		ID: id, ScratchpadOwnerID: id, CWD: base, Persistent: true,
+		ModelProvider: "openai", ModelID: "gpt-4o-mini", ThinkingLevel: "off",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	manager, err := session.NewManager(store, providers, staticRuntimeBundleBuilder("system"),
+		session.WithDroidStoreDirectory(filepath.Join(base, "droids")),
+		session.WithCompactionModel(func() string { return "openai/removed-compaction" }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(manager.Close)
+
+	snapshot, err := manager.Snapshot(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Compaction model openai/removed-compaction is no longer available; using the session's model."
+	if len(snapshot.Warnings) != 1 || snapshot.Warnings[0] != want {
+		t.Fatalf("warnings = %q, want [%q]", snapshot.Warnings, want)
 	}
 }

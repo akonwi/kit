@@ -29,7 +29,7 @@ func unavailableSessionModel(record SessionRecord) (droids.Model, error) {
 	model := droids.Model{
 		ID: modelID, Name: modelID, Provider: providerID,
 		API:           droids.ModelAPIOpenAIChat,
-		ContextWindow: 128_000, MaxOutputTokens: 8_192,
+		ContextWindow: unavailableModelContextWindow, MaxOutputTokens: 8_192,
 		Reasoning: true, ReasoningLevels: levels,
 	}
 	detail := fmt.Sprintf("Model %s is no longer available. Choose another model to continue.", selector)
@@ -41,20 +41,30 @@ func unavailableSessionModel(record SessionRecord) (droids.Model, error) {
 		Timestamp:    time.Now().UnixMilli(),
 	}
 	provider := droids.AdaptProvider(providerID, []droids.Model{model}, func(context.Context, droids.Model, droids.Request) droids.Stream {
-		return &unavailableModelStream{message: message}
+		return newUnavailableModelStream(message)
 	})
 	return droids.BindModel(provider, model)
 }
 
-// unavailableModelStream reports a model that can no longer answer a request.
-type unavailableModelStream struct{ message droids.AssistantMessage }
+// unavailableModelContextWindow keeps snapshot validation and context
+// accounting usable while the real model's window is unknown. It is not a
+// claim about the model that left the catalog.
+const unavailableModelContextWindow = 128_000
 
-func (s *unavailableModelStream) Events() <-chan droids.StreamEvent {
-	events := make(chan droids.StreamEvent, 2)
-	events <- droids.StreamStart{Partial: droids.AssistantMessage{Provider: s.message.Provider, Model: s.message.Model}}
-	events <- droids.StreamError{Message: s.message}
-	close(events)
-	return events
+// unavailableModelStream reports a model that can no longer answer a request.
+type unavailableModelStream struct {
+	message droids.AssistantMessage
+	events  <-chan droids.StreamEvent
 }
+
+func newUnavailableModelStream(message droids.AssistantMessage) *unavailableModelStream {
+	events := make(chan droids.StreamEvent, 2)
+	events <- droids.StreamStart{Partial: droids.AssistantMessage{Provider: message.Provider, Model: message.Model}}
+	events <- droids.StreamError{Message: message}
+	close(events)
+	return &unavailableModelStream{message: message, events: events}
+}
+
+func (s *unavailableModelStream) Events() <-chan droids.StreamEvent { return s.events }
 
 func (s *unavailableModelStream) Result() droids.AssistantMessage { return s.message }

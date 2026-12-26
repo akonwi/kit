@@ -55,8 +55,9 @@ var (
 	ErrTranscriptCursorUnavailable = errors.New("transcript cursor is unavailable")
 )
 
-// ErrModelUnavailable reports a saved model the provider catalog no longer
-// serves. It matches ErrInvalidInput, so a request naming it is refused.
+// ErrModelUnavailable reports a saved session model identity the provider
+// catalog no longer serves. When no placeholder can be built for it, it is
+// reported alongside ErrInvalidInput.
 var ErrModelUnavailable = errors.New("session model is unavailable")
 
 // CreateInput contains metadata for a new persisted or temporary session.
@@ -2753,7 +2754,7 @@ func (m *Manager) loadRuntime(ctx context.Context, sessionID string) (*runtime, 
 	beforeNormalizing := record
 	record, warnings, err := m.normalizeSessionThinking(ctx, record)
 	if err != nil {
-		if !errors.Is(err, ErrModelUnavailable) {
+		if !m.sessionModelUnresolvable(beforeNormalizing) {
 			return nil, err
 		}
 		// The model is gone, but the session is not: open it under its saved
@@ -2761,7 +2762,7 @@ func (m *Manager) loadRuntime(ctx context.Context, sessionID string) (*runtime, 
 		record = beforeNormalizing
 		model, modelErr := unavailableSessionModel(record)
 		if modelErr != nil {
-			return nil, err
+			return nil, modelErr
 		}
 		loaded, openErr := m.newDroidFor(ctx, record, &model)
 		if openErr != nil {
@@ -2771,6 +2772,9 @@ func (m *Manager) loadRuntime(ctx context.Context, sessionID string) (*runtime, 
 			"Model %s/%s is no longer available. Choose another model to continue.",
 			record.ModelProvider, record.ModelID,
 		))}
+		if warning := m.compactionModelWarning(); warning != "" {
+			loaded.configurationWarnings = append(loaded.configurationWarnings, warning)
+		}
 		return loaded, nil
 	}
 	loaded, err := m.newDroid(ctx, record)
@@ -2778,7 +2782,33 @@ func (m *Manager) loadRuntime(ctx context.Context, sessionID string) (*runtime, 
 		return nil, err
 	}
 	loaded.configurationWarnings = append([]string(nil), warnings...)
+	if warning := m.compactionModelWarning(); warning != "" {
+		loaded.configurationWarnings = append(loaded.configurationWarnings, warning)
+	}
 	return loaded, nil
+}
+
+// compactionModelWarning reports a configured compaction model the catalog no
+// longer serves. Compaction then uses the session's model.
+func (m *Manager) compactionModelWarning() string {
+	if m.compactionModel == nil {
+		return ""
+	}
+	selector := m.compactionModel()
+	if selector == "" {
+		return ""
+	}
+	if _, err := m.resolveExactModel(selector); err != nil {
+		return boundedReloadWarning(fmt.Sprintf("Compaction model %s is no longer available; using the session's model.", selector))
+	}
+	return ""
+}
+
+// sessionModelUnresolvable reports whether the provider catalog no longer
+// serves the model a session saved.
+func (m *Manager) sessionModelUnresolvable(record SessionRecord) bool {
+	_, err := m.providers.Resolve(record.ModelProvider + "/" + record.ModelID)
+	return err != nil
 }
 
 func (m *Manager) sessionRecord(ctx context.Context, sessionID string) (SessionRecord, error) {
@@ -3044,11 +3074,11 @@ func (m *Manager) openDroidWithModel(ctx context.Context, record SessionRecord, 
 	if m.compactionModel != nil {
 		compactionSelector := m.compactionModel()
 		if compactionSelector != "" {
-			compactionModel, err := m.resolveExactModel(compactionSelector)
-			if err != nil {
-				return nil, droids.Snapshot{}, droids.Model{}, fmt.Errorf("resolve compaction model: %w", err)
+			// A compaction model that left the catalog must not block the
+			// session; the load reports it and compaction uses the session model.
+			if compactionModel, resolveErr := m.resolveExactModel(compactionSelector); resolveErr == nil {
+				config.Compaction.Model = m.applyModelContextWindow(compactionSelector, compactionModel)
 			}
-			config.Compaction.Model = m.applyModelContextWindow(compactionSelector, compactionModel)
 		}
 	}
 	if turnEvents != nil {
