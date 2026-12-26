@@ -273,12 +273,13 @@ on (source, Xcode, load, swap, booted simulators) before the tests.
 `xcodebuild -scheme Kit -destination 'platform=macOS' -derivedDataPath
 .build/xcode -skipPackagePluginValidation test` still runs everything at once.
 
-CI tests with Xcode 26.6, the version `.xcode-version` names;
-`script/check_toolchain.sh` reports when the Xcode in use differs. Under
-Xcode 27, the tests of link hover, link menus,
-comment reveal and find in rendered Markdown fail: its test host gets SwiftUI's
-newer selectable text, which Kit.app doesn't yet
-([#349](https://github.com/akonwi/kit/issues/349)).
+CI tests with the Xcode named in `.xcode-version`, the same one the app is
+built and released with; `script/check_toolchain.sh` reports when the Xcode in
+use differs. Its test host gives SwiftUI's newer selectable text, so the tests
+of link hover, link menus, comment reveal and find in rendered Markdown fail
+while Kit.app catches up
+([#349](https://github.com/akonwi/kit/issues/349)): that is the compatibility
+work, not a reason to test another Xcode.
 
 The suite runs under `xcodebuild` only, not `swift test`. Window and WebKit
 tests rely on AppKit's event loop, and `swift test` runs the main run loop

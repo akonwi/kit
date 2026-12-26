@@ -61,7 +61,8 @@ default; `TestTiming.swift` says so explicitly). The wait helper is
 the cooperative pool have been "busy for seconds at a time" on CI runners.
 
 CI (`.github/workflows/macos.yml`): pull requests only, `macos-latest`,
-`DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer`. Jobs: path
+`DEVELOPER_DIR` from `.xcode-version` (27.3 since the pin was moved to the
+Xcode the app ships with; it was 26.6 before). Jobs: path
 selection, macOS test, protocol check, release staging, channel bundle. Only
 `Vendor/GhosttyVt` is cached (`setup-ghostty`); there is no SwiftPM or
 DerivedData cache. `macos-ghostty-cache.yml` rebuilds Ghostty on `main` twice a
@@ -74,13 +75,15 @@ nothing).
 | Where | Fact |
 |---|---|
 | This Mac | macOS 27.3 (26C62), Xcode 27.3 (27C47), only the iOS 27.2 simulator runtime |
-| CI | Xcode 26.6, `macos-latest` |
+| CI | Xcode 27.3 since 2026-12-25 (26.6 before), `macos-latest` |
 | iPhone target | `IPHONEOS_DEPLOYMENT_TARGET = 26.0` |
-| Documented | `apps/macos/README.md`: "Requires macOS 15+ and Xcode 26 or newer", then later "CI tests with Xcode 26.6. Under Xcode 27, the tests of link hover, link menus, comment reveal and find in rendered Markdown fail" |
+| Documented | `apps/macos/README.md`: "Requires macOS 15+ and Xcode 26 or newer", and that CI tests with the Xcode `.xcode-version` names, whose test host gives SwiftUI's newer selectable text, which some Markdown tests still expect in its old form |
 
-So the local machine cannot reproduce CI's test host, and CI cannot reproduce
-the local one. That is the single largest source of "the suite isn't
-consistent".
+Until 2026-12-25 the local machine could not reproduce CI's test host, and CI
+could not reproduce the local one; that split was the single largest source of
+"the suite isn't consistent". The pin now names 27.3 on both sides. What
+remains is not a toolchain split but the 28 tests that still expect the older
+selectable text.
 
 ### Cost of a build
 
@@ -137,9 +140,10 @@ Facts are marked **F**; hypotheses and unproven attributions **H**.
 
 ### 2a. Environment and toolchain
 
-- **F** Local Xcode is 27.3; CI pins 26.6; only 26.6 is documented as matching
-  what `Kit.app` gets from SwiftUI. The README documents four suites failing
-  under Xcode 27 for that reason.
+- **F** Local Xcode is 27.3; CI pinned 26.6 until 2026-12-25, when the user
+  had it moved to 27.3 because that is the Xcode the app is built and released
+  with. The README documents four suites failing under Xcode 27 because its
+  test host gets SwiftUI's newer selectable text.
 - **F** The retained full-suite bundle in the 0.80.0 evidence carries 2,121
   runtime warnings: 1,442 "Accessing Environment<Optional<TranscriptSessionLink>>'s
   value outside of being installed on a View" and 679 the same for
@@ -310,7 +314,8 @@ stabilization, 3 is the cost work.
 Goal: every run states the toolchain, the machine state and the exact counts,
 so a red run means something.
 
-1. **One toolchain source of truth.** Add `.xcode-version` (e.g. `26.6`) used
+1. **One toolchain source of truth.** Add `.xcode-version` (27.3 since
+   2026-12-25; 26.6 when this was written) used
    by `macos.yml` (`DEVELOPER_DIR` derived from it) and by a new
    `apps/macos/script/check_toolchain.sh` that `test.sh` calls: it prints the
    active Xcode and warns (not fails) when it differs from the pinned one. Update
@@ -433,9 +438,10 @@ the harness is real code to maintain.
 
 The user approved Option 1 on 2026-12-25. What this worktree now has:
 
-- `.xcode-version` (26.6) and `apps/macos/script/check_toolchain.sh`: prints
+- `.xcode-version` (27.3 since 2026-12-25, 26.6 before) and `apps/macos/script/check_toolchain.sh`: prints
   the active Xcode and warns on a mismatch; `--require` makes it fail (CI).
-  Verified locally: Xcode 27.3 warns and exits 0, `--require` exits 1.
+  Verified locally: with 26.6 pinned, Xcode 27.3 warned and exited 0 and
+  `--require` exited 1; with 27.3 pinned, both pass.
 - `run_evidence_header` in `scripts/run-evidence.sh` (POSIX sh):
   source, Xcode, Swift, load, memory and swap, pressure, booted simulators.
   Used by `apps/macos/script/test.sh` (which also caps test workers with

@@ -3,11 +3,13 @@ on:
   pull_request:
 # The checks are independent, so they run as parallel jobs. Each restores
 # libghostty itself; after a pin change, each builds it until one saves it.
-# Xcode 26's test host keeps SwiftUI's selectable text an NSTextField, as
-# Kit.app gets; Xcode 27's doesn't, and the tests of what finds it fail
-# (#349). A runner without this Xcode fails rather than testing another.
+# This is the Xcode the app is built and released with (.xcode-version), so
+# CI sees what ships. Its test host gives SwiftUI's newer selectable text,
+# which some Markdown tests still expect in its old form (#349): those
+# failures are the compatibility work, not a reason to test an older Xcode.
+# A runner without this Xcode fails rather than testing another.
 env:
-  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
 jobs:
   changes:
     uses: ./.github/workflows/pr-changes.yml
