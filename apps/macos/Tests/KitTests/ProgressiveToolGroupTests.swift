@@ -123,14 +123,13 @@ import Testing
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
-        try await Task.sleep(for: .milliseconds(50))
-        host.layoutSubtreeIfNeeded()
+        // Wait for the laid-out height rather than for a fixed time.
+        try await eventually { host.layoutSubtreeIfNeeded(); return abs(host.fittingSize.height - (4 + 24 + 4)) < 0.5 }
         // Finished, the batch is its header; the reasoning is folded with the rows.
         #expect(abs(host.fittingSize.height - (4 + 24 + 4)) < 0.5)
         #expect(Self.bands(host, theme: theme).map(\.tone) == [.muted])
         state.expanded = true
         try await eventually { host.layoutSubtreeIfNeeded(); return host.fittingSize.height > 4 + 24 + 2 * (2 + 28) + 4 }
-        try await Task.sleep(for: .milliseconds(50))
         let bands = Self.bands(host, theme: theme, from: 4 + 24)
         #expect(Self.merged(bands.map(\.tone)) == [.muted, .text, .muted, .text], "bands \(bands)")
         // The reasoning lines up with the rows' titles, 34 points in.

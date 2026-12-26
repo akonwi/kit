@@ -585,6 +585,7 @@ struct MarkdownInline: View {
     @Environment(\.mica) private var theme
     @Environment(\.transcriptSessionLink) private var sessionLink
     @Environment(\.textCommentMarks) private var commentMarks
+    @Environment(\.markdownTextStyle) private var textStyle
     let value: AttributedString
     var expandsVertically = true
     /// The text's font and colour. A caller that styles it with `.font` or
@@ -601,8 +602,8 @@ struct MarkdownInline: View {
     /// item that wraps as much, take less than it needs and end in an
     /// ellipsis.
     var body: some View {
-        SelectableText(value: styled, color: color ?? NSColor(theme.text),
-                       font: font ?? Typography.shared.font(size: 14, weight: .regular, mono: false),
+        SelectableText(value: styled, color: color ?? textStyle?.color ?? NSColor(theme.text),
+                       font: font ?? textStyle?.font ?? Typography.shared.font(size: 14, weight: .regular, mono: false),
                        lineSpacing: lineSpacing)
             .fixedSize(horizontal: false, vertical: expandsVertically)
     }

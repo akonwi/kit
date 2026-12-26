@@ -98,3 +98,15 @@ struct SelectableText: NSViewRepresentable {
         return text
     }
 }
+
+/// A Markdown text style set from outside, standing in for a parent's
+/// `.font` and `.foregroundStyle`: a resolved SwiftUI `Font` can't be read
+/// back, so a view that styles Markdown passes the AppKit values instead.
+struct MarkdownTextStyle {
+    var font: NSFont?
+    var color: NSColor?
+}
+
+extension EnvironmentValues {
+    @Entry var markdownTextStyle: MarkdownTextStyle? = nil
+}
