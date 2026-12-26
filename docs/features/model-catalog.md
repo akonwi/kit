@@ -82,7 +82,9 @@ Sessions, subagents, subagent definitions, and a compaction model that use a
 retired model keep resolving and streaming it under its `provider/model-id`
 selector, and can still change its thinking level. A model the release embeds
 stays usable this way until the next release. A model added by an earlier
-refresh stays usable until the server restarts.
+refresh stays usable until the server restarts. After a restart, a session
+whose saved model no longer resolves opens on the server's fallback model and
+reports the switch in its warnings, so it can switch to a listed model.
 
 New choices accept only listed models: new sessions, switching a session's or
 subagent's model, the default model, and the compaction and model-override
