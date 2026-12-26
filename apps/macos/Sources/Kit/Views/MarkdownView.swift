@@ -53,12 +53,13 @@ struct MarkdownBlocks: View {
                     case .paragraph(let value):
                         if let image = images[index] {
                             MarkdownImageView(resolver: resolver ?? .shared, reference: image, maxWidth: 480) {
-                                MarkdownInline(value: value).lineSpacing(5)
+                                MarkdownInline(value: value, lineSpacing: 5)
                             }.loadsOnAppear()
-                        } else { MarkdownInline(value: value).lineSpacing(5) }
+                        } else { MarkdownInline(value: value, lineSpacing: 5) }
                     case .heading(let level, let value):
-                        MarkdownInline(value: value)
-                            .font(.kit(size: compactHeadings ? size : level == 1 ? 20 : level == 2 ? 17 : 15, weight: .semibold))
+                        MarkdownInline(value: value,
+                                       font: Typography.shared.font(size: compactHeadings ? size : level == 1 ? 20 : level == 2 ? 17 : 15,
+                                                                    weight: .semibold, mono: false))
                             .padding(.top, compactHeadings ? 2 : 4)
                             .accessibilityAddTraits(.isHeader)
                     case .code(let language, let value): CodeBlock(language: language, source: value)
@@ -586,6 +587,13 @@ struct MarkdownInline: View {
     @Environment(\.textCommentMarks) private var commentMarks
     let value: AttributedString
     var expandsVertically = true
+    /// The text's font and colour. A caller that styles it with `.font` or
+    /// `.foregroundStyle` can't have that read back once resolved, so it
+    /// passes them here instead.
+    var font: NSFont? = nil
+    var color: NSColor? = nil
+    /// Extra space between lines, as `Text.lineSpacing` gives.
+    var lineSpacing: CGFloat = 0
 
     /// By default, every line, whatever height it's offered. A list is placed at its
     /// height and its stack shares that out among the items; text that
@@ -593,7 +601,10 @@ struct MarkdownInline: View {
     /// item that wraps as much, take less than it needs and end in an
     /// ellipsis.
     var body: some View {
-        Text(styled).tint(theme.accent).fixedSize(horizontal: false, vertical: expandsVertically)
+        SelectableText(value: styled, color: color ?? NSColor(theme.text),
+                       font: font ?? Typography.shared.font(size: 14, weight: .regular, mono: false),
+                       lineSpacing: lineSpacing)
+            .fixedSize(horizontal: false, vertical: expandsVertically)
     }
 
     private var styled: AttributedString {

@@ -177,7 +177,9 @@ import Testing
             let y = host.isFlipped ? point.y : host.bounds.height - point.y
             return image.colorAt(x: Int(point.x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB)
         }
-        let tinted = try #require(color(at: NSPoint(x: frame.maxX + 40, y: frame.midY)))
+        // Past the text, but inside the host: the field fills the column.
+        let sampleX = min(frame.maxX + 40, host.bounds.maxX - 10)
+        let tinted = try #require(color(at: NSPoint(x: sampleX, y: frame.midY)))
         let accent = try #require(NSColor(theme.accent).usingColorSpace(.sRGB))
         let surface = try #require(NSColor(theme.surface).usingColorSpace(.sRGB))
         let expected = surface.blended(withFraction: 0.12, of: accent)!
@@ -185,7 +187,7 @@ import Testing
         #expect(abs(tinted.greenComponent - expected.greenComponent) < 0.04)
         #expect(abs(tinted.blueComponent - expected.blueComponent) < 0.04)
         // The next row isn't.
-        let next = try #require(color(at: NSPoint(x: frame.maxX + 40, y: frame.midY + (host.isFlipped ? 40 : -40))))
+        let next = try #require(color(at: NSPoint(x: sampleX, y: frame.midY + (host.isFlipped ? 40 : -40))))
         #expect(abs(next.blueComponent - surface.blueComponent) < 0.01)
 
         // A click in the document clears the tint; one outside it doesn't.

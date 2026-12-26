@@ -15,6 +15,9 @@ struct SelectableText: NSViewRepresentable {
     var font: NSFont
     /// The font of runs marked as inline code; mono 12 by default.
     var codeFont: NSFont? = nil
+    /// Extra space between lines, as SwiftUI's `lineSpacing` gives.
+    var lineSpacing: CGFloat = 0
+    var alignment: NSTextAlignment = .natural
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField(labelWithAttributedString: NSAttributedString())
@@ -30,30 +33,50 @@ struct SelectableText: NSViewRepresentable {
         return field
     }
 
+    /// What the last measurement was for, so a layout pass at the same width
+    /// doesn't lay the text out again.
+    final class Coordinator {
+        var width: CGFloat = -1
+        var length: Int = -1
+        var height: CGFloat = 0
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func updateNSView(_ field: NSTextField, context: Context) {
-        field.attributedStringValue = text
+        field.attributedStringValue = Self.attributedString(
+            value, color: color, font: font,
+            codeFont: codeFont ?? Typography.shared.font(size: 12, weight: .regular, mono: true),
+            lineSpacing: lineSpacing, alignment: alignment)
+        context.coordinator.width = -1
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
         guard let width = proposal.width, width > 0 else { return nil }
-        nsView.attributedStringValue = text
-        let height = nsView.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)).height ?? 0
-        return CGSize(width: width, height: ceil(height))
-    }
-
-    private var text: NSAttributedString {
-        Self.attributedString(value, color: color, font: font,
-                              codeFont: codeFont ?? Typography.shared.font(size: 12, weight: .regular, mono: true))
+        let length = nsView.attributedStringValue.length
+        let measured = context.coordinator
+        if measured.width != width || measured.length != length {
+            measured.height = ceil(nsView.cell?.cellSize(
+                forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)).height ?? 0)
+            measured.width = width
+            measured.length = length
+        }
+        return CGSize(width: width, height: measured.height)
     }
 
     /// `value` as AppKit text: the font and colour on every run, then inline
     /// code's font and the colours, links and underlines the runs carry.
-    static func attributedString(_ value: AttributedString, color: NSColor, font: NSFont, codeFont: NSFont) -> NSAttributedString {
+    static func attributedString(_ value: AttributedString, color: NSColor, font: NSFont, codeFont: NSFont,
+                                 lineSpacing: CGFloat = 0, alignment: NSTextAlignment = .natural) -> NSAttributedString {
         let text = NSMutableAttributedString()
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = lineSpacing
+        paragraph.alignment = alignment
         for run in value.runs {
             var attributes: [NSAttributedString.Key: Any] = [
                 .font: run.inlinePresentationIntent?.contains(.code) == true ? codeFont : font,
-                .foregroundColor: color
+                .foregroundColor: color,
+                .paragraphStyle: paragraph
             ]
             if let runColor = run.foregroundColor {
                 attributes[.foregroundColor] = NSColor(runColor)
