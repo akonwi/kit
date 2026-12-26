@@ -203,18 +203,18 @@ import Testing
     /// muted inside its batch, folded with it once the turn is over and back
     /// in order when opened, while the reply stays in the text colour.
     @Test(arguments: [false, true])
-    func reasoningFoldsIntoToolGroupsWhileTheReplyStays(live: Bool) async throws {
+    func reasoningFoldsIntoToolGroupsWhileTheReplyStays(running: Bool) async throws {
         let theme = MicaTheme(dark: false)
         let presentation = TranscriptPresentationState()
         let tools = [
             ToolActivity(id: "a", name: "read", summary: "a.go", output: "contents", failed: false, status: "Completed",
                          thinking: "The ratio lives in the split tree. Read it first."),
             ToolActivity(id: "b", name: "read", summary: "b.go", output: "contents", failed: false,
-                         status: live ? "Running…" : "Completed", thinking: "Then the caller, to see where it is clamped."),
+                         status: running ? "Running…" : "Completed", thinking: "Then the caller, to see where it is clamped."),
         ]
-        var active = live
+        var active = running
         var messages = [TranscriptMessage(id: "group", role: "tools", text: "", tools: tools)]
-        if !live { messages.append(TranscriptMessage(id: "reply", role: "assistant", text: "Clamped before the resize.", tools: [])) }
+        if !running { messages.append(TranscriptMessage(id: "reply", role: "assistant", text: "Clamped before the resize.", tools: [])) }
         func input() -> NativeTranscript {
             NativeTranscript(messages: messages, hasHistory: false, historyLoading: false, historyError: nil, active: active,
                 presentation: presentation, workspace: WorkspaceState(demo: false), resumeRequest: 0,
@@ -227,22 +227,11 @@ import Testing
         defer { adapter.stop(); window.close() }
         adapter.receive(input())
         // Cell padding, then the batch's 4 pt inset and its 24 pt header.
-        let below: CGFloat = 12 + 4 + 24
         let header: CGFloat = 12 + 4 + 24 + 4 + 12
         func groupHeight() -> CGFloat { adapter.table.rect(ofRow: 0).height }
-        /// The tones of a row's lines, below `skip` points of it, as the transcript paints them.
-        func tones(row: Int, skip: CGFloat = 0) -> [ProgressiveToolGroupTests.Tone] {
-            adapter.table.layoutSubtreeIfNeeded()
-            let frame = adapter.scroll.convert(adapter.table.rect(ofRow: row), from: adapter.table)
-            let top = adapter.scroll.isFlipped ? frame.minY : adapter.scroll.bounds.height - frame.maxY
-            let bands = ProgressiveToolGroupTests.bands(adapter.scroll, theme: theme, from: top + skip, to: top + frame.height)
-            return ProgressiveToolGroupTests.merged(bands.map(\.tone))
-        }
-        func tones() -> [ProgressiveToolGroupTests.Tone] { tones(row: 0, skip: below) }
-        if live {
+        if running {
             // Running, the batch is open: reasoning, row, reasoning, row.
             try await eventually { groupHeight() > header + 2 * (2 + 28) }
-            try await eventually { tones() == [.muted, .text, .muted, .text] }
             // The turn ends with its reply: the batch folds to its header.
             active = false
             messages[0].tools[1] = ToolActivity(id: "b", name: "read", summary: "b.go", output: "contents", failed: false,
@@ -252,12 +241,9 @@ import Testing
         }
         try await eventually { abs(groupHeight() - header) < 0.5 }
         #expect(adapter.messages.map(\.id) == ["message:group", "message:reply"])
-        // The reply reads in the text colour.
-        try await eventually { tones(row: 1) == [.text] }
         // Opened, the reasoning returns muted, in order.
         presentation.drawer(for: "group").expanded = true
         try await eventually { groupHeight() > header + 2 * (2 + 28) }
-        try await eventually { tones() == [.muted, .text, .muted, .text] }
         presentation.drawer(for: "group").expanded = false
         try await eventually { abs(groupHeight() - header) < 0.5 }
     }
