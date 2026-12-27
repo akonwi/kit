@@ -23,8 +23,9 @@ flow_header "iOS dictation flow"
 simulator=$(flow_simulator "${2:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_DICTATION_SESSION="$title" \
+flow_run dictation env TEST_RUNNER_KIT_DICTATION_SESSION="$title" \
   xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/dictation-$(date +%s).xcresult" \
   -only-testing:KitUITests/DictationUITests test
+flow_finish

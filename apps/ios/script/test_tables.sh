@@ -21,7 +21,8 @@ flow_header "iOS tables flow"
 simulator=$(flow_simulator "${2:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_TABLES_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
+flow_run tables env TEST_RUNNER_KIT_TABLES_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -parallel-testing-enabled NO -resultBundlePath ".build/tables-$(date +%s).xcresult" \
   -only-testing:KitUITests/TablesUITests test
+flow_finish

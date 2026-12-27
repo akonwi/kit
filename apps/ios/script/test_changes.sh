@@ -25,8 +25,9 @@ flow_header "iOS changes flow"
 simulator=$(flow_simulator "${4:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_CHANGES_SESSION="$title" TEST_RUNNER_KIT_CHANGES_FILE="$file" TEST_RUNNER_KIT_CHANGES_BRANCH_FILE="$branch_file" \
+flow_run changes env TEST_RUNNER_KIT_CHANGES_SESSION="$title" TEST_RUNNER_KIT_CHANGES_FILE="$file" TEST_RUNNER_KIT_CHANGES_BRANCH_FILE="$branch_file" \
   xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/changes-$(date +%s).xcresult" \
   -only-testing:KitUITests/ChangesUITests test
+flow_finish

@@ -25,7 +25,8 @@ flow_header "iOS session menu flow"
 simulator=$(flow_simulator "${2:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_MENU_SESSION="$title" TEST_RUNNER_KIT_MENU_MODEL="${KIT_MENU_MODEL:-}" xcodebuild -project Kit.xcodeproj -scheme Kit \
+flow_run session_menu env TEST_RUNNER_KIT_MENU_SESSION="$title" TEST_RUNNER_KIT_MENU_MODEL="${KIT_MENU_MODEL:-}" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/session-menu-$(date +%s).xcresult" \
   -only-testing:KitUITests/SessionMenuUITests test
+flow_finish

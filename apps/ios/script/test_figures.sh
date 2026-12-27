@@ -21,7 +21,8 @@ flow_header "iOS figures flow"
 simulator=$(flow_simulator "${2:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_FIGURES_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
+flow_run figures env TEST_RUNNER_KIT_FIGURES_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/figures-$(date +%s).xcresult" \
   -only-testing:KitUITests/FiguresUITests test
+flow_finish

@@ -23,7 +23,8 @@ flow_header "iOS commands flow"
 simulator=$(flow_simulator "${2:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_COMMANDS_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
+flow_run commands env TEST_RUNNER_KIT_COMMANDS_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/commands-$(date +%s).xcresult" \
   -only-testing:KitUITests/CommandsUITests test
+flow_finish

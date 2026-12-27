@@ -64,8 +64,9 @@ trap 'mv "$path.kit-test" "$path"' EXIT
 sed -i '' "${line}s/\$/ \/\/ changed under the comment/" "$path"
 
 cd "$app_dir"
-TEST_RUNNER_KIT_COMMENTS_SESSION="$title" \
+flow_run changed_comment env TEST_RUNNER_KIT_COMMENTS_SESSION="$title" \
   xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/changed-comment-$(date +%s).xcresult" \
   -only-testing:KitUITests/CommentsUITests/testChangedComment test
+flow_finish

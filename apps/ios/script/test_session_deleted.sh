@@ -23,8 +23,9 @@ flow_header "iOS session deleted flow"
 simulator=$(flow_simulator "${3:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_DELETED_SESSION="$title" TEST_RUNNER_KIT_DELETED_SESSION_ID="$session" \
+flow_run session_deleted env TEST_RUNNER_KIT_DELETED_SESSION="$title" TEST_RUNNER_KIT_DELETED_SESSION_ID="$session" \
 TEST_RUNNER_KIT_DELETED_SESSION_HOME="$(CDPATH= cd -- "$KIT_HOME" && pwd)" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/session-deleted-$(date +%s).xcresult" \
   -only-testing:KitUITests/SessionDeletedUITests test
+flow_finish

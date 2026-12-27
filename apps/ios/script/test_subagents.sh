@@ -23,8 +23,9 @@ flow_header "iOS subagents flow"
 simulator=$(flow_simulator "${2:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_SUBAGENTS_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
+flow_run subagents env TEST_RUNNER_KIT_SUBAGENTS_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/subagents-$(date +%s).xcresult" \
   -only-testing:KitUITests/SubagentsUITests/test1SwitchBetweenAgents \
   -only-testing:KitUITests/SubagentsUITests/test2DismissAnAgent test
+flow_finish

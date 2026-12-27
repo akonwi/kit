@@ -23,7 +23,8 @@ flow_header "iOS files flow"
 simulator=$(flow_simulator "${2:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_FILES_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
+flow_run files env TEST_RUNNER_KIT_FILES_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/files-$(date +%s).xcresult" \
   -only-testing:KitUITests/FilesUITests test
+flow_finish

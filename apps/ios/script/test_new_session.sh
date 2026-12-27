@@ -21,7 +21,8 @@ flow_header "iOS new session flow"
 simulator=$(flow_simulator "${2:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_NEW_SESSION_FOLDER="$folder" xcodebuild -project Kit.xcodeproj -scheme Kit \
+flow_run new_session env TEST_RUNNER_KIT_NEW_SESSION_FOLDER="$folder" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/new-session-$(date +%s).xcresult" \
   -only-testing:KitUITests/NewSessionUITests test
+flow_finish

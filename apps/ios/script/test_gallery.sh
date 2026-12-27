@@ -60,7 +60,8 @@ call(f"/v1/sessions/{session['id']}/turns/prompts", {"text": "#gallery Here are 
 PY
 
 cd "$app_dir"
-TEST_RUNNER_KIT_GALLERY_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
+flow_run gallery env TEST_RUNNER_KIT_GALLERY_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/gallery-$(date +%s).xcresult" \
   -only-testing:KitUITests/GalleryUITests test
+flow_finish

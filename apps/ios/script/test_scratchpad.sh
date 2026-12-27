@@ -22,8 +22,9 @@ flow_header "iOS scratchpad flow"
 simulator=$(flow_simulator "${3:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_SCRATCHPAD_SESSION="$title" TEST_RUNNER_KIT_SCRATCHPAD_SESSION_ID="$session" \
+flow_run scratchpad env TEST_RUNNER_KIT_SCRATCHPAD_SESSION="$title" TEST_RUNNER_KIT_SCRATCHPAD_SESSION_ID="$session" \
 TEST_RUNNER_KIT_SCRATCHPAD_HOME="$(CDPATH= cd -- "$KIT_HOME" && pwd)" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/scratchpad-$(date +%s).xcresult" \
   -only-testing:KitUITests/ScratchpadUITests test
+flow_finish

@@ -25,8 +25,9 @@ flow_header "iOS session links flow"
 simulator=$(flow_simulator "${4:-}")
 
 cd "$app_dir"
-TEST_RUNNER_KIT_LINKS_SESSION="$title" TEST_RUNNER_KIT_LINKS_TARGET="$target" TEST_RUNNER_KIT_LINKS_TARGET_ID="$target_id" \
+flow_run session_links env TEST_RUNNER_KIT_LINKS_SESSION="$title" TEST_RUNNER_KIT_LINKS_TARGET="$target" TEST_RUNNER_KIT_LINKS_TARGET_ID="$target_id" \
   xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/session-links-$(date +%s).xcresult" \
   -only-testing:KitUITests/SessionLinksUITests test
+flow_finish

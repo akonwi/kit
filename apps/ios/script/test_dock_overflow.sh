@@ -60,7 +60,8 @@ command=$!
 trap 'kill "$command" 2>/dev/null || true' EXIT
 
 cd "$app_dir"
-TEST_RUNNER_KIT_DOCK_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
+flow_run dock_overflow env TEST_RUNNER_KIT_DOCK_SESSION="$title" xcodebuild -project Kit.xcodeproj -scheme Kit \
   -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath .build/xcode \
   -skipPackagePluginValidation -resultBundlePath ".build/dock-overflow-$(date +%s).xcresult" \
   -only-testing:KitUITests/DockOverflowUITests test
+flow_finish
