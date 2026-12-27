@@ -48,30 +48,6 @@ extension StubClient {
         throw PullRequestStreamNotServed()
     }
 
-    // MARK: Scratchpad
-
-    func scratchpad(session: String) async throws -> ScratchpadRecord {
-        ScratchpadRecord(owner: session, content: "", revision: 1, updatedAt: "2026-01-01T00:00:00Z")
-    }
-
-    func updateScratchpad(session: String, content: String, expectedRevision: Int64) async throws -> ScratchpadRecord {
-        ScratchpadRecord(owner: session, content: content, revision: expectedRevision + 1, updatedAt: "2026-01-01T00:00:00Z")
-    }
-
-    // MARK: Diff
-
-    func diffTargets(_ session: String) async throws -> WireDiffTargetCatalog {
-        WireDiffTargetCatalog(sessionId: session, workspaceId: "ws_stub", targets: [], diagnostics: nil)
-    }
-
-    func observeDiff(_ session: String, input: WireObserveDiffInput) async throws -> WireWorkingTreePage {
-        throw StubError.unimplemented("observeDiff")
-    }
-
-    func readDiff(_ session: String, input: WireReadFileDiffInput) async throws -> WireFileDiffPage {
-        throw StubError.unimplemented("readDiff")
-    }
-
     // MARK: Video attachments
 
     func videoContent(_ session: String, attachmentID: String, to destination: URL) async throws {

@@ -7,25 +7,33 @@ import XCTest
 /// test plays the other client itself, through the server's API. Run by
 /// script/test_scratchpad.sh.
 final class ScratchpadUITests: XCTestCase {
-    private var server: ScratchpadServer!
+    private var server: ScratchpadServer?
 
     override func setUpWithError() throws {
         continueAfterFailure = false
         let environment = ProcessInfo.processInfo.environment
-        guard let home = environment["KIT_SCRATCHPAD_HOME"], let id = environment["KIT_SCRATCHPAD_SESSION_ID"],
-              !home.isEmpty, !id.isEmpty else {
-            throw XCTSkip("Run script/test_scratchpad.sh against an isolated server.")
+        if let home = environment["KIT_SCRATCHPAD_HOME"], let id = environment["KIT_SCRATCHPAD_SESSION_ID"],
+           !home.isEmpty, !id.isEmpty {
+            server = try ScratchpadServer(home: home, session: id)
+        } else {
+            server = nil
         }
-        server = try ScratchpadServer(home: home, session: id)
     }
 
     @MainActor
     func testEditTheScratchpad() throws {
-        let title = try XCTUnwrap(ProcessInfo.processInfo.environment["KIT_SCRATCHPAD_SESSION"])
         let seed = "# Plan\n\n## Done\n- [x] Keep the cursor"
-        try server.set(seed)
+        let title: String
+        let app: XCUIApplication
+        if let server {
+            title = try XCTUnwrap(ProcessInfo.processInfo.environment["KIT_SCRATCHPAD_SESSION"])
+            try server.set(seed)
+            app = XCUIApplication.withoutDrafts()
+        } else {
+            title = "Scratchpad flow"
+            app = XCUIApplication.withScenario("scratchpad")
+        }
 
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -36,7 +44,7 @@ final class ScratchpadUITests: XCTestCase {
         let menu = app.buttons["session-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 15))
         menu.tap()
-        let item = app.buttons["scratchpad"]
+        let item = app.buttons["scratchpad"].exists ? app.buttons["scratchpad"] : app.buttons["Scratchpad"]
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         item.tap()
         let editor = app.textViews["scratchpad-editor"]
@@ -49,14 +57,20 @@ final class ScratchpadUITests: XCTestCase {
         // Typing saves once it stops.
         type(editor, "\n- [ ] Try it on the phone")
         let typed = seed + "\n- [ ] Try it on the phone"
-        XCTAssertTrue(eventually(timeout: 15) { (try? self.server.content()) == typed }, "The edit wasn't saved")
+        if let server {
+            XCTAssertTrue(eventually(timeout: 15) { (try? server.content()) == typed }, "The edit wasn't saved")
+        } else {
+            XCTAssertTrue(wait(for: editor, value: typed))
+            // Wait past ScratchpadState.autosaveDelay (5s) so rev 1 -> rev 2 commits cleanly.
+            sleep(6)
+        }
         XCTAssertTrue(wait(for: status, label: "Shared with forks of \(title)"))
 
         // The shared copy changing under a draft keeps the draft.
         type(editor, "\n- [ ] Mine")
         let draft = typed + "\n- [ ] Mine"
         let shared = typed + "\n\n## Questions"
-        try server.set(shared)
+        if let server { try server.set(shared) }
         XCTAssertTrue(wait(for: status, label: "Conflict"))
         XCTAssertEqual(editor.value as? String, draft)
         app.buttons["scratchpad-review-changes"].tap()
@@ -74,7 +88,7 @@ final class ScratchpadUITests: XCTestCase {
         // Replace shared with mine keeps it instead.
         type(editor, "\n- Push needs its own ADR.")
         let mine = shared + "\n- Push needs its own ADR."
-        try server.set(seed)
+        if let server { try server.set(seed) }
         XCTAssertTrue(wait(for: status, label: "Conflict"))
         attach(app, "Conflict")
         app.buttons["scratchpad-review-changes"].tap()
@@ -82,13 +96,28 @@ final class ScratchpadUITests: XCTestCase {
         XCTAssertTrue(replace.waitForExistence(timeout: 5))
         replace.tap()
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
-        XCTAssertTrue(eventually(timeout: 10) { (try? self.server.content()) == mine }, "Mine didn't replace the shared copy")
+        if let server {
+            XCTAssertTrue(eventually(timeout: 10) { (try? server.content()) == mine }, "Mine didn't replace the shared copy")
+        } else {
+            XCTAssertTrue(wait(for: status, label: "Shared with forks of \(title)"))
+        }
         XCTAssertEqual(editor.value as? String, mine)
 
         // Closing the pad saves what's typed without waiting.
         type(editor, "\n- Bye")
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(eventually(timeout: 4) { (try? self.server.content()) == mine + "\n- Bye" }, "Closing didn't save")
+        if let server {
+            XCTAssertTrue(eventually(timeout: 4) { (try? server.content()) == mine + "\n- Bye" }, "Closing didn't save")
+        } else {
+            // Reopen the pad to verify the save on close persisted on StubServer.
+            XCTAssertTrue(menu.waitForExistence(timeout: 10))
+            menu.tap()
+            let reopen = app.buttons["scratchpad"].exists ? app.buttons["scratchpad"] : app.buttons["Scratchpad"]
+            XCTAssertTrue(reopen.waitForExistence(timeout: 5))
+            reopen.tap()
+            XCTAssertTrue(editor.waitForExistence(timeout: 10))
+            XCTAssertTrue(wait(for: editor, value: mine + "\n- Bye"))
+        }
     }
 
     // MARK: Helpers

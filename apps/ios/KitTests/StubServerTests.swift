@@ -142,6 +142,48 @@ struct StubServerTests {
         try await waitUntil { deletedIDs.withLock { $0.contains("s1") } }
     }
 
+    @Test func diffFilesAndScratchpadConflictScenariosWork() async throws {
+        let changes = try #require(UITestScenarios.make("changes"))
+        let server = try #require(changes.servers.first)
+        let client = changes.network.client(for: server)
+        let session = try #require(try await client.sessions().first)
+
+        let catalog = try await client.diffTargets(session.id)
+        #expect(catalog.targets?.count == 2)
+        let working = try #require(catalog.targets?.first)
+        let page = try await client.observeDiff(session.id, input: WireObserveDiffInput(
+            workspaceId: catalog.workspaceId, targetReference: working.reference,
+            expectedTargetId: working.targetId, expectedTargetRevision: nil, pageSize: nil, cursor: nil
+        ))
+        #expect(page.files?.map(\.path) == ["README.md", "Sources/App.swift"])
+
+        let padScenario = try #require(UITestScenarios.make("scratchpad"))
+        let padServer = try #require(padScenario.servers.first)
+        let padClient = padScenario.network.client(for: padServer)
+        let padSession = try #require(try await padClient.sessions().first)
+
+        let initial = try await padClient.scratchpad(session: padSession.id)
+        #expect(initial.revision == 1)
+        let saved = try await padClient.updateScratchpad(
+            session: padSession.id,
+            content: initial.content + "\n- [ ] Try it on the phone",
+            expectedRevision: 1
+        )
+        #expect(saved.revision == 2)
+
+        do {
+            _ = try await padClient.updateScratchpad(
+                session: padSession.id,
+                content: saved.content + "\n- [ ] Mine",
+                expectedRevision: 2
+            )
+            Issue.record("Expected ScratchpadFailure.conflict")
+        } catch ScratchpadFailure.conflict(let latest) {
+            #expect(latest.revision == 3)
+            #expect(latest.content.contains("## Questions"))
+        }
+    }
+
     private func waitUntil(_ condition: () async -> Bool) async throws {
         for _ in 0..<200 {
             if await condition() { return }

@@ -14,12 +14,23 @@ final class ChangesUITests: XCTestCase {
     @MainActor
     func testChanges() throws {
         let environment = ProcessInfo.processInfo.environment
-        guard let title = environment["KIT_CHANGES_SESSION"], !title.isEmpty,
-              let file = environment["KIT_CHANGES_FILE"], !file.isEmpty,
-              let branchFile = environment["KIT_CHANGES_BRANCH_FILE"], !branchFile.isEmpty else {
-            throw XCTSkip("Run script/test_changes.sh against an isolated server with a session in a git repository.")
+        let app: XCUIApplication
+        let title: String
+        let file: String
+        let branchFile: String
+        if let envTitle = environment["KIT_CHANGES_SESSION"], !envTitle.isEmpty,
+           let envFile = environment["KIT_CHANGES_FILE"], !envFile.isEmpty,
+           let envBranchFile = environment["KIT_CHANGES_BRANCH_FILE"], !envBranchFile.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            title = envTitle
+            file = envFile
+            branchFile = envBranchFile
+        } else {
+            app = XCUIApplication.withScenario("changes")
+            title = "Changes flow"
+            file = "README.md"
+            branchFile = "Sources/BranchFile.swift"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -52,12 +63,13 @@ final class ChangesUITests: XCTestCase {
         XCTAssertTrue(waitForAbsence(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", file, "folded")).firstMatch, timeout: 5))
 
         // Wrap lines, then back.
-        app.buttons["changes-menu"].tap()
+        let changesMenu = app.buttons["changes-menu"].exists ? app.buttons["changes-menu"] : app.buttons["Changes options"]
+        changesMenu.tap()
         let wrap = app.switches["Wrap lines"].exists ? app.switches["Wrap lines"] : app.buttons["Wrap lines"]
         XCTAssertTrue(wrap.waitForExistence(timeout: 5))
         wrap.tap()
         attach(app, "Wrapped")
-        app.buttons["changes-menu"].tap()
+        changesMenu.tap()
         (app.switches["Wrap lines"].exists ? app.switches["Wrap lines"] : app.buttons["Wrap lines"]).tap()
 
         // Branch, from the pill's menu.

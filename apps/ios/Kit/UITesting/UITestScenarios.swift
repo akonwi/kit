@@ -6,8 +6,15 @@ import UIKit
 /// One self-contained UI test environment: saved servers plus the stub
 /// network answering for them.
 struct UITestScenario {
+    let name: String
     let servers: [SavedServer]
     let network: StubNetwork
+
+    init(name: String = "default", servers: [SavedServer], network: StubNetwork) {
+        self.name = name
+        self.servers = servers
+        self.network = network
+    }
 }
 
 /// Named scenarios selected by `KIT_UITEST_SCENARIO` in `XCUIApplication.launchEnvironment`.
@@ -15,7 +22,7 @@ enum UITestScenarios {
     private static let defaultServer = SavedServer(name: "studio", kind: .url, address: "http://127.0.0.1:1")
 
     static func make(_ name: String) -> UITestScenario? {
-        switch name {
+        let scenario: UITestScenario? = switch name {
         case "sessions": sessionsScenario()
         case "dock": dockScenario()
         case "dock-detail": dockDetailScenario()
@@ -33,8 +40,12 @@ enum UITestScenarios {
         case "tables": tablesScenario()
         case "files": filesScenario()
         case "subagents": subagentsScenario()
+        case "changes": changesScenario(staleComment: false)
+        case "changed-comment": changesScenario(staleComment: true)
+        case "scratchpad": scratchpadScenario()
         default: nil
         }
+        return scenario.map { UITestScenario(name: name, servers: $0.servers, network: $0.network) }
     }
 
     // MARK: Sessions
@@ -1028,6 +1039,270 @@ enum UITestScenarios {
             configurationRevision: 1
         )
         let server = StubServer(subagentTranscripts: transcripts, sessions: [session])
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
+    }
+
+    // MARK: Changes, comments & dictation
+
+    /// A session with both Uncommitted (2 files: `README.md`, `Sources/App.swift`)
+    /// and Branch (`Sources/BranchFile.swift`) diff targets, plus optional
+    /// pre-seeded stale diff comment for `CommentsUITests.testChangedComment`.
+    private static func changesScenario(staleComment: Bool) -> UITestScenario {
+        let now = Date()
+        let sessionID = "sess_changes"
+        let wsID = StubServer.defaultWorkspaceID
+        let baseOID = String(repeating: "a", count: 40)
+        let headOID = String(repeating: "b", count: 40)
+        let workingTargetID = "difftarget_working"
+        let workingRev = "diffrev_working"
+        let branchTargetID = "difftarget_branch"
+        let branchRev = "diffrev_branch"
+
+        let regular = WireDiffSide(kind: "regular", mode: 33188)
+        let readmeSummary = WireDiffFileSummary(
+            path: "README.md",
+            fileRevision: "diff_file_readme",
+            change: "modified",
+            old: regular,
+            new: regular,
+            contentState: "text",
+            reason: nil,
+            additions: 4,
+            deletions: 1
+        )
+        let appSummary = WireDiffFileSummary(
+            path: "Sources/App.swift",
+            fileRevision: "diff_file_app",
+            change: "modified",
+            old: regular,
+            new: regular,
+            contentState: "text",
+            reason: nil,
+            additions: 2,
+            deletions: 0
+        )
+        let branchSummary = WireDiffFileSummary(
+            path: "Sources/BranchFile.swift",
+            fileRevision: "diff_file_branch",
+            change: "added",
+            old: WireDiffSide(kind: "missing", mode: 0),
+            new: regular,
+            contentState: "text",
+            reason: nil,
+            additions: 4,
+            deletions: 0
+        )
+
+        let readmeHunks = [
+            WireDiffHunk(
+                oldStart: 1, oldCount: 5, newStart: 1, newCount: 8,
+                continuedBefore: false, continuedAfter: false,
+                lines: [
+                    WireDiffLine(kind: "context", oldLine: 1, newLine: 1, content: "# Demo Project", hasTerminatingLF: true),
+                    WireDiffLine(kind: "context", oldLine: 2, newLine: 2, content: "", hasTerminatingLF: true),
+                    WireDiffLine(kind: "addition", oldLine: nil, newLine: 3, content: "Updated installation instructions.", hasTerminatingLF: true),
+                    WireDiffLine(kind: "addition", oldLine: nil, newLine: 4, content: "Run tests with xcodebuild.", hasTerminatingLF: true),
+                    WireDiffLine(kind: "addition", oldLine: nil, newLine: 5, content: "No live server is required for stubbed flows.", hasTerminatingLF: true),
+                    WireDiffLine(kind: "addition", oldLine: nil, newLine: 6, content: "Keep pairing coverage in its own test.", hasTerminatingLF: true),
+                    WireDiffLine(kind: "deletion", oldLine: 3, newLine: nil, content: "Old installation instructions.", hasTerminatingLF: true),
+                    WireDiffLine(kind: "context", oldLine: 4, newLine: 7, content: "", hasTerminatingLF: true),
+                    WireDiffLine(kind: "context", oldLine: 5, newLine: 8, content: "See docs for details.", hasTerminatingLF: true),
+                ]
+            ),
+        ]
+        let appHunks = [
+            WireDiffHunk(
+                oldStart: 1, oldCount: 3, newStart: 1, newCount: 5,
+                continuedBefore: false, continuedAfter: false,
+                lines: [
+                    WireDiffLine(kind: "context", oldLine: 1, newLine: 1, content: "struct App {", hasTerminatingLF: true),
+                    WireDiffLine(kind: "addition", oldLine: nil, newLine: 2, content: "    let version = \"1.0\"", hasTerminatingLF: true),
+                    WireDiffLine(kind: "addition", oldLine: nil, newLine: 3, content: "    let mode = \"stub\"", hasTerminatingLF: true),
+                    WireDiffLine(kind: "context", oldLine: 2, newLine: 4, content: "    func run() {}", hasTerminatingLF: true),
+                    WireDiffLine(kind: "context", oldLine: 3, newLine: 5, content: "}", hasTerminatingLF: true),
+                ]
+            ),
+        ]
+        let branchHunks = [
+            WireDiffHunk(
+                oldStart: 0, oldCount: 0, newStart: 1, newCount: 4,
+                continuedBefore: false, continuedAfter: false,
+                lines: [
+                    WireDiffLine(kind: "addition", oldLine: nil, newLine: 1, content: "enum BranchFeature {", hasTerminatingLF: true),
+                    WireDiffLine(kind: "addition", oldLine: nil, newLine: 2, content: "    static let enabled = true", hasTerminatingLF: true),
+                    WireDiffLine(kind: "addition", oldLine: nil, newLine: 3, content: "    static let name = \"demo\"", hasTerminatingLF: true),
+                    WireDiffLine(kind: "addition", oldLine: nil, newLine: 4, content: "}", hasTerminatingLF: true),
+                ]
+            ),
+        ]
+
+        let workingBase = WireDiffEndpoint(kind: "commit", oid: baseOID)
+        let workingHead = WireDiffEndpoint(kind: "working_tree", oid: nil)
+        let workingEntry = WireDiffTargetEntry(
+            reference: "working_tree",
+            targetId: workingTargetID,
+            kind: "working_tree",
+            base: workingBase,
+            head: workingHead,
+            metadata: WireDiffTargetMetadata(label: "Uncommitted", refName: nil, baseRefName: nil,
+                                             subject: nil, abbreviatedOid: nil, committedAt: nil),
+            annotationCount: staleComment ? 1 : 0
+        )
+        let workingObs = WireDiffObservation(
+            sessionId: sessionID,
+            target: WireDiffTarget(id: workingTargetID, workspaceId: wsID, kind: "working_tree",
+                                   repositoryPath: "/Users/demo/kit", base: workingBase, head: workingHead),
+            revision: workingRev,
+            head: WireDiffHead(state: "commit", oid: baseOID),
+            indexSummary: "index_stub",
+            complete: true,
+            truncation: nil,
+            omissions: []
+        )
+
+        let branchBase = WireDiffEndpoint(kind: "commit", oid: baseOID)
+        let branchHead = WireDiffEndpoint(kind: "commit", oid: headOID)
+        let branchEntry = WireDiffTargetEntry(
+            reference: "branch:main",
+            targetId: branchTargetID,
+            kind: "branch",
+            base: branchBase,
+            head: branchHead,
+            metadata: WireDiffTargetMetadata(label: "Branch", refName: "feat/demo", baseRefName: "main",
+                                             subject: "Add branch feature", abbreviatedOid: "bbbbbbb", committedAt: nil),
+            annotationCount: 0
+        )
+        let branchObs = WireDiffObservation(
+            sessionId: sessionID,
+            target: WireDiffTarget(id: branchTargetID, workspaceId: wsID, kind: "branch",
+                                   repositoryPath: "/Users/demo/kit", base: branchBase, head: branchHead),
+            revision: branchRev,
+            head: WireDiffHead(state: "commit", oid: headOID),
+            indexSummary: "index_branch",
+            complete: true,
+            truncation: nil,
+            omissions: []
+        )
+
+        var initialAnnotations: [FileAnnotation] = []
+        if staleComment {
+            let staleAnchor = WireAnnotationAnchor(
+                kind: .value1,
+                workspaceFile: nil,
+                workingTreeDiff: WireWorkingTreeDiffAnnotationAnchor(
+                    targetId: workingTargetID,
+                    targetRevision: "diffrev_previous",
+                    path: "README.md",
+                    fileRevision: "diff_file_previous",
+                    side: "new",
+                    startLine: 5,
+                    endLine: 5
+                )
+            )
+            if let note = try? FileAnnotation(
+                id: 1,
+                anchor: staleAnchor,
+                body: "Is this line still right?",
+                source: "client",
+                stale: true,
+                complete: true
+            ) {
+                initialAnnotations = [note]
+            }
+        }
+
+        let session = SessionExcerpt(
+            id: sessionID,
+            title: "Changes flow",
+            sourceTitle: "Kit server",
+            model: "stub/fast",
+            thinking: "off",
+            workspace: "kit",
+            cwd: "/Users/demo/kit",
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-30)),
+            messages: [
+                TranscriptMessage(id: "chg1", role: "assistant", text: "Ready to review the working tree changes.", tools: []),
+            ],
+            configurationRevision: 1,
+            annotations: initialAnnotations.isEmpty ? nil : initialAnnotations,
+            scratchpad: ScratchpadRecord(owner: sessionID, content: "# Notes\n", revision: 1, updatedAt: "2026-01-01T00:00:00Z")
+        )
+
+        let targets = [
+            StubServer.StubDiffTarget(
+                entry: workingEntry,
+                observation: workingObs,
+                files: [readmeSummary, appSummary],
+                hunksByPath: ["README.md": readmeHunks, "Sources/App.swift": appHunks]
+            ),
+            StubServer.StubDiffTarget(
+                entry: branchEntry,
+                observation: branchObs,
+                files: [branchSummary],
+                hunksByPath: ["Sources/BranchFile.swift": branchHunks]
+            ),
+        ]
+
+        let server = StubServer(
+            diffTargets: targets,
+            annotations: initialAnnotations.isEmpty ? [:] : [sessionID: initialAnnotations],
+            scratchpads: [sessionID: ScratchpadRecord(owner: sessionID, content: "# Notes\n", revision: 1, updatedAt: "2026-01-01T00:00:00Z")],
+            sessions: [session],
+            onPrompt: { server, id, _ in
+                let replyID = await server.makeMessageID()
+                await server.update(id) { session in
+                    session.activeRunID = nil
+                    session.activity = nil
+                    session.messages.append(TranscriptMessage(id: replyID, role: "assistant", text: "Noted.", tools: []))
+                }
+            }
+        )
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
+    }
+
+    // MARK: Scratchpad
+
+    /// Seeds `# Plan` and injects the two concurrent-edit conflicts when the
+    /// test writes `- [ ] Mine` and `- Push needs its own ADR.` at revisions 2 and 3.
+    private static func scratchpadScenario() -> UITestScenario {
+        let now = Date()
+        let sessionID = "sess_scratchpad"
+        let seed = "# Plan\n\n## Done\n- [x] Keep the cursor"
+        let typed = seed + "\n- [ ] Try it on the phone"
+        let shared = typed + "\n\n## Questions"
+        let initialRecord = ScratchpadRecord(owner: sessionID, content: seed, revision: 1, updatedAt: "2026-01-01T00:00:00Z")
+
+        let session = SessionExcerpt(
+            id: sessionID,
+            title: "Scratchpad flow",
+            sourceTitle: "Kit server",
+            model: "stub/fast",
+            thinking: "off",
+            workspace: "kit",
+            cwd: "/Users/demo/kit",
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-30)),
+            messages: [
+                TranscriptMessage(id: "sp1", role: "assistant", text: "Open Scratchpad from the session menu.", tools: []),
+            ],
+            configurationRevision: 1,
+            scratchpad: initialRecord
+        )
+
+        let server = StubServer(
+            scratchpads: [sessionID: initialRecord],
+            sessions: [session],
+            onScratchpadConflict: { _, content, expectedRevision in
+                if expectedRevision == 2 && content.contains("- [ ] Mine") {
+                    return shared
+                }
+                if expectedRevision == 3 && content.contains("- Push needs its own ADR.") {
+                    return seed
+                }
+                return nil
+            }
+        )
         return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
     }
 

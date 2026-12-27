@@ -41,6 +41,14 @@ actor StubServer {
     typealias PromptHandler = @Sendable (StubServer, String, WirePromptInput) async -> Void
     typealias InteractionHandler = @Sendable (StubServer, String, WireInteractionResponse) async -> Void
     typealias WatchHandler = @Sendable (StubServer, String) async -> Void
+    typealias ScratchpadConflictHandler = @Sendable (String, String, Int64) -> String?
+
+    struct StubDiffTarget: Sendable {
+        let entry: WireDiffTargetEntry
+        let observation: WireDiffObservation
+        let files: [WireDiffFileSummary]
+        let hunksByPath: [String: [WireDiffHunk]]
+    }
 
     struct StubFile: Sendable {
         let data: Data
@@ -81,6 +89,8 @@ actor StubServer {
     private var nextAnnotationID: UInt64 = 1
     private var attachmentsByID: [String: StubAttachment]
     private var subagentTranscripts: [String: [TranscriptMessage]]
+    private var diffTargetsList: [StubDiffTarget]
+    private var scratchpadsBySession: [String: ScratchpadRecord]
     private var watchers: [String: [UUID: @Sendable (SessionExcerpt) async -> Void]] = [:]
     private var vcsWatchers: [String: [UUID: @Sendable (WireSessionVCSStatus) async -> Void]] = [:]
     private var deletionWatchers: [UUID: @Sendable ([String]) async -> Void] = [:]
@@ -94,6 +104,7 @@ actor StubServer {
     private var onPrompt: PromptHandler?
     private var onInteraction: InteractionHandler?
     private var onWatch: WatchHandler?
+    private var onScratchpadConflict: ScratchpadConflictHandler?
 
     static let defaultWorkspaceID = "workspace_" + String(repeating: "a", count: 43)
 
@@ -152,10 +163,14 @@ actor StubServer {
         files: [(String, StubFile)] = [],
         attachments: [StubAttachment] = [],
         subagentTranscripts: [String: [TranscriptMessage]] = [:],
+        diffTargets: [StubDiffTarget] = [],
+        annotations: [String: [FileAnnotation]] = [:],
+        scratchpads: [String: ScratchpadRecord] = [:],
         sessions: [SessionExcerpt],
         onPrompt: PromptHandler? = nil,
         onInteraction: InteractionHandler? = nil,
-        onWatch: WatchHandler? = nil
+        onWatch: WatchHandler? = nil,
+        onScratchpadConflict: ScratchpadConflictHandler? = nil
     ) {
         self.serverID = serverID
         self.kitVersion = kitVersion
@@ -168,11 +183,16 @@ actor StubServer {
         self.filesByPath = Dictionary(uniqueKeysWithValues: files)
         self.attachmentsByID = Dictionary(uniqueKeysWithValues: attachments.map { ($0.info.id, $0) })
         self.subagentTranscripts = subagentTranscripts
+        self.diffTargetsList = diffTargets
+        self.annotationsBySession = annotations
+        self.nextAnnotationID = (annotations.values.flatMap { $0 }.map(\.id).max() ?? 0) + 1
+        self.scratchpadsBySession = scratchpads
         self.order = sessions.map(\.id)
         self.sessionsByID = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
         self.onPrompt = onPrompt
         self.onInteraction = onInteraction
         self.onWatch = onWatch
+        self.onScratchpadConflict = onScratchpadConflict
     }
 
     // MARK: Reading
@@ -832,6 +852,64 @@ actor StubServer {
         session.subagents = SubagentRoster(items: remaining, diagnostics: roster.diagnostics)
         await publish(session)
     }
+
+    // MARK: Diff
+
+    func diffTargets(_ id: String) -> WireDiffTargetCatalog {
+        WireDiffTargetCatalog(sessionId: id, workspaceId: workspaceID, targets: diffTargetsList.map(\.entry), diagnostics: nil)
+    }
+
+    func observeDiff(_ id: String, input: WireObserveDiffInput) throws -> WireWorkingTreePage {
+        guard let target = diffTargetsList.first(where: {
+            $0.entry.targetId == input.expectedTargetId || $0.entry.reference == input.targetReference
+        }) ?? diffTargetsList.first else {
+            throw ClientError.http(404)
+        }
+        return WireWorkingTreePage(observation: target.observation, files: target.files, nextCursor: nil)
+    }
+
+    func readDiff(_ id: String, input: WireReadFileDiffInput) throws -> WireFileDiffPage {
+        guard let target = diffTargetsList.first(where: { $0.entry.targetId == input.targetId }) ?? diffTargetsList.first,
+              let file = target.files.first(where: { $0.path == input.path }) else {
+            throw ClientError.http(404)
+        }
+        return WireFileDiffPage(
+            observation: target.observation,
+            file: file,
+            computation: WireDiffComputation(state: "complete", reason: nil),
+            hunks: target.hunksByPath[input.path] ?? [],
+            nextCursor: nil
+        )
+    }
+
+    // MARK: Scratchpad
+
+    func scratchpad(_ id: String) -> ScratchpadRecord {
+        if let existing = scratchpadsBySession[id] { return existing }
+        let record = ScratchpadRecord(owner: id, content: "", revision: 1, updatedAt: "2026-01-01T00:00:00Z")
+        scratchpadsBySession[id] = record
+        return record
+    }
+
+    func updateScratchpad(_ id: String, content: String, expectedRevision: Int64) async throws -> ScratchpadRecord {
+        let current = scratchpad(id)
+        let now = ISO8601DateFormatter().string(from: Date())
+        if expectedRevision != current.revision {
+            throw ScratchpadFailure.conflict(current)
+        }
+        if let injected = onScratchpadConflict?(id, content, expectedRevision) {
+            let conflicted = ScratchpadRecord(owner: current.owner, content: injected,
+                                              revision: current.revision + 1, updatedAt: now)
+            scratchpadsBySession[id] = conflicted
+            await update(id) { $0.scratchpad = conflicted }
+            throw ScratchpadFailure.conflict(conflicted)
+        }
+        let updated = ScratchpadRecord(owner: current.owner, content: content,
+                                       revision: current.revision + 1, updatedAt: now)
+        scratchpadsBySession[id] = updated
+        await update(id) { $0.scratchpad = updated }
+        return updated
+    }
 }
 
 /// Bridges `StubServer` into `ServerStore` (`ServerNetwork`) and
@@ -1031,6 +1109,26 @@ struct StubClient: SessionService {
 
     func dismissSubagent(_ session: String, conversation: String, generation: UInt64) async throws {
         try await server.dismissSubagent(session, conversation: conversation)
+    }
+
+    func diffTargets(_ session: String) async throws -> WireDiffTargetCatalog {
+        await server.diffTargets(session)
+    }
+
+    func observeDiff(_ session: String, input: WireObserveDiffInput) async throws -> WireWorkingTreePage {
+        try await server.observeDiff(session, input: input)
+    }
+
+    func readDiff(_ session: String, input: WireReadFileDiffInput) async throws -> WireFileDiffPage {
+        try await server.readDiff(session, input: input)
+    }
+
+    func scratchpad(session: String) async throws -> ScratchpadRecord {
+        await server.scratchpad(session)
+    }
+
+    func updateScratchpad(session: String, content: String, expectedRevision: Int64) async throws -> ScratchpadRecord {
+        try await server.updateScratchpad(session, content: content, expectedRevision: expectedRevision)
     }
 }
 #endif

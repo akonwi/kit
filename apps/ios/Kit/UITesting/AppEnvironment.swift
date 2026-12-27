@@ -44,12 +44,17 @@ struct AppEnvironment {
             try? SavedServerList.add(server, to: list)
             try? tokens.save("kit_device_stub", for: PairedServers.credential(server.name), url: server.address)
         }
-        let defaults = UserDefaults(suiteName: "kit.uitest.\(UUID().uuidString)") ?? .standard
+        let defaults = UserDefaults(suiteName: "kit.uitest.scenario.\(scenario.name)") ?? .standard
+        let drafts = SessionDrafts(defaults: defaults)
+        if ProcessInfo.processInfo.environment["KIT_KEEP_DRAFTS"] != "1"
+            || ProcessInfo.processInfo.environment["KIT_FORGET_DRAFTS"] == "1" {
+            drafts.forgetAll()
+        }
         let servers = ServerStore(list: list, tokens: tokens, connector: scenario.network)
         let sessions = SessionsStore(
             network: scenario.network,
-            seen: SeenSessions(defaults: defaults),
-            drafts: SessionDrafts(defaults: defaults)
+            seen: SeenSessions(defaults: UserDefaults(suiteName: "kit.uitest.seen.\(UUID().uuidString)") ?? .standard),
+            drafts: drafts
         )
         return AppEnvironment(servers: servers, sessions: sessions, dictation: SessionDictation(drafts: sessions.drafts))
     }
