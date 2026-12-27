@@ -21,13 +21,41 @@ Pick the lowest layer that exercises the behavior under test:
    and models (`ServerStore`, `SessionsStore`, `SessionActions`,
    `SessionComposer`, `SessionFeed`, `SubagentFocus`) driven by narrow protocol
    fakes.
-3. **App UI tests (`KitUITests` against `StubServer`)** — SwiftUI layout,
-   gestures, navigation, focus, scrolling, sheets, menus, and multi-screen
-   flows. Ordinary UI logic tests must **not** require pairing, `KIT_HOME`, a
-   live Kit server, or a model.
+3. **App UI tests (`KitUITests` against `StubServer`)** — strictly for
+   real touch, gesture, scroll, focus, and UIKit/SwiftUI interop behavior that
+   unit tests cannot reproduce, plus one single-launch navigation check
+   (`SmokeUITests`). Ordinary UI tests must **not** require pairing, `KIT_HOME`,
+   a live Kit server, or a model.
 4. **Live-server smoke & pairing flows (`PairingUITests`, `script/test_*.sh`)**
    — keep real pairing in `PairingUITests` and selected end-to-end smoke checks
    via live-server env vars; do not couple ordinary UI flows to them.
+
+## When to add a UI test (default: don't)
+
+**New functionality does not require an XCUITest.** Each XCUITest method costs
+15–50s (cold app launch, animations, typing), whereas `KitTests` runs 400+
+tests in ~6s. Default to unit tests in `KitShared` or `KitTests` unless the
+behavior genuinely requires the live UIKit/SwiftUI runtime.
+
+**Qualifies for an XCUITest:**
+- Touch and gesture arbitration (zoom + pan vs. paging scroll, press-hold-drag
+  cancel, drag selection handles).
+- Native sheet detents and nested scroll views (`DockOverflowUITests`).
+- Real scroll-view anchoring while content loads or streams (`LongReplyUITests`,
+  `ComposerUITests`).
+- UIKit/SwiftUI focus, keyboard, or `UITextView` typing-transition races
+  (`ShellUITests` uninterrupted `!command`).
+- Navigation wiring for a new primary screen — **add a step to `SmokeUITests`**
+  (reusing its single launch) rather than creating a new test class.
+
+**Does NOT qualify for an XCUITest (write a unit test instead):**
+- New actions, forms, menus, settings, commands, conflict handling, drafts, or
+  state transitions whose logic lives in a store/model (`SessionActions`,
+  `SessionComposer`, `SessionInteractions`, `CommandCatalog`, `NewSessionForm`,
+  `DiffState`, `ScratchpadState`, `SessionDictation`).
+- Validation errors, empty states, formatting, or copy checks.
+- Capturing screenshots for manual review — do not keep permanent XCUITests as
+  a screenshot gallery.
 
 ## Service injection and `StubServer` (iOS)
 

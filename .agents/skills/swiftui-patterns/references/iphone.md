@@ -68,6 +68,12 @@ Profile before fixing. To compare variants on the simulator with numbers:
 
 ## UI tests (XCUITest)
 
+- **Default: write a unit test in `KitTests` or `KitShared`, not an XCUITest.**
+  Only add an XCUITest when the behavior requires real UIKit/SwiftUI touch,
+  gesture, scroll-anchoring, sheet-detent, or typing-transition mechanics; for
+  new screen navigation wiring, extend `SmokeUITests` instead of adding another
+  cold app launch. See the `apple-testing` skill for the full qualification
+  checklist.
 - **Accessibility frames don't move with `.offset` or `.scaleEffect`.**
   To check that something moved on screen, compare screenshots of the
   area, not `element.frame`.
