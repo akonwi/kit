@@ -43,6 +43,8 @@ jobs:
       # The released `kit` is the Ard + Cooper client in apps/cli.
       - uses: ./.github/actions/setup-ard
 
+      - uses: ./.github/actions/setup-libghostty-vt
+
       - name: Build release binary
         shell: bash
         run: |
