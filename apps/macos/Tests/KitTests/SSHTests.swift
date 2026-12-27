@@ -644,8 +644,7 @@ private enum SHA256Hex {
                                       schedule: .init(firstRetry: .milliseconds(10), maximumRetry: .milliseconds(10), check: .milliseconds(10)))
         server.start()
         try await eventually { server.status == .signInRequired }
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(fake.ssh.starts.count == 1)
+        try await eventually { fake.ssh.starts.count == 1 }
         // Cancelling the question leaves it waiting.
         await server.signIn { _ in nil }
         #expect(server.status == .signInRequired)

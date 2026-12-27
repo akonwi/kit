@@ -54,8 +54,7 @@ under `.build/`. They all use the server of `$KIT_HOME` and refuse
 resolves the simulator (warning when several are booted), prints the run's
 evidence header, and reports each `xcodebuild` as a `RESULT <label> <code>`
 line so a script that runs several flows cannot pass because only its last
-one did. `test_pairing.sh` and `test_shell.sh` are the reference adopters. To
-run them:
+one did. Every flow script sources it. To run them:
 
 1. Build `kit` from the same commit as the app (`apps/cli/README.md`), into
    a scratch folder such as `/tmp/kit-ios/kit`. Unbound (no

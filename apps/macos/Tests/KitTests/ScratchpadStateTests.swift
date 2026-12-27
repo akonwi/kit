@@ -153,7 +153,7 @@ private actor ScratchpadServer: ScratchpadClient {
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
-        for _ in 0..<5 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(30)) }
+        try await settleLayout(host)
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try #require(bitmap.representation(using: .png, properties: [:]))

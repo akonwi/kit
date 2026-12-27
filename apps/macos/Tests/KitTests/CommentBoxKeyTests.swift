@@ -51,8 +51,7 @@ import Testing
         // With a comment, the arrows move the caret instead.
         editor.insertText("One\nTwo", replacementRange: editor.selectedRange())
         try box.press(.up)
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(page.steps == 1)
+        try await eventually { page.steps == 1 }
         #expect(editor.selectedRange() == NSRange(location: 3, length: 0))
     }
 }

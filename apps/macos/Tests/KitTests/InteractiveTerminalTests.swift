@@ -143,8 +143,7 @@ import Testing
         defer { transport.close() }
         try transport.start(columns: 80, lines: 24, widthPx: 640, heightPx: 384)
         // Wait briefly for the shell prompt to settle.
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(transport.isRunning)
+        try await eventually { transport.isRunning }
         #expect(!transport.hasForegroundProcess)
 
         // Start a foreground sleep that outlives any wait, and confirm

@@ -402,8 +402,7 @@ import Testing
             page.engine.annotationResults["select"] = BrowserComment.selected("a.link")
             await page.session.click(at: CGPoint(x: 50, y: 50), deep: false)
             try await eventually { slot.dictation.phase == .idle }
-            try await Task.sleep(for: .milliseconds(400))
-            #expect(page.session.comment == "Too loud.")
+            try await eventually { page.session.comment == "Too loud." }
         }
     }
 

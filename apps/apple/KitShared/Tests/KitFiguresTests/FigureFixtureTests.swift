@@ -8,8 +8,8 @@ import Testing
 /// `apps/cli`. Each records the parsed figure, then the terminal's drawing or
 /// layout, which this client doesn't make; or the reason the figure isn't drawn.
 struct FigureFixtureTests {
-    /// `testdata/figures` at the repository root, five levels above this file.
-    static let directory = (0..<5).reduce(URL(fileURLWithPath: #filePath)) { url, _ in
+    /// `testdata/figures` at the repository root, six levels above this file.
+    static let directory = (0..<6).reduce(URL(fileURLWithPath: #filePath)) { url, _ in
         url.deletingLastPathComponent()
     }.appendingPathComponent("testdata/figures")
 

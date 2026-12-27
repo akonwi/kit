@@ -119,8 +119,8 @@ struct TabStripRevealTests {
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
-        for _ in 0..<5 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(30)) }
         func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+        try await eventually { host.layoutSubtreeIfNeeded(); return descendants(host).contains { $0 is HorizontalWheelScrolling.Region } }
         let region = try #require(descendants(host).compactMap { $0 as? HorizontalWheelScrolling.Region }.first)
         let screen = try #require(NSScreen.screens.first).frame.height
         func wheel(at point: CGPoint) throws -> NSEvent {

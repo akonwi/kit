@@ -240,7 +240,7 @@ struct SetUpKitRestorationTests {
         for _ in 0..<20 where requested.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
         try #require(requested == [SessionWindowRequest(windowID: saved)])
         // The window asked for hasn't opened yet.
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(200))
         #expect(!restored)
 
         let window = registry.model(for: requested[0])

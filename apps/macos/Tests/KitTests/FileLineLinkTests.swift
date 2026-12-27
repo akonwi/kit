@@ -122,8 +122,7 @@ import Testing
         try await eventually { model.reveal == nil }
         try Self.expectRevealed(Self.lines(30), in: controller)
         controller.setCursorPositions([CursorPosition(range: NSRange(location: 3, length: 0))])
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(controller.textView.selectedRange() == NSRange(location: 3, length: 0))
+        try await eventually { controller.textView.selectedRange() == NSRange(location: 3, length: 0) }
     }
 
     @Test func anAnnotatedEditorSelectsAndCentresTheLines() async throws {

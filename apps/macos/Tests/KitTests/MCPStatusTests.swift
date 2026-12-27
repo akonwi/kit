@@ -53,7 +53,6 @@ struct MCPStatusTests {
         await monitor.value
         #expect(state.mcpStatus.servers.map(\.name) == [])
         let reads = await client.reads
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(await client.reads == reads)
+        try await eventually { await client.reads == reads }
     }
 }

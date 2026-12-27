@@ -79,14 +79,33 @@ flow_simulator() {
 flow_run() {
   _label=$1
   shift
+  # A result bundle is checked after the run: xcodebuild reports success when
+  # -only-testing selects nothing, which has looked green twice.
+  _bundle=""
+  _previous=""
+  for _argument in "$@"; do
+    if [ "$_previous" = "-resultBundlePath" ]; then _bundle=$_argument; fi
+    _previous=$_argument
+  done
   echo "--- $_label"
   if "$@"; then
     _code=0
   else
     _code=$?
   fi
+  if [ -n "$_bundle" ] && [ "$_code" -eq 0 ]; then
+    _count=$(xcrun xcresulttool get test-results summary --path "$_bundle" 2>/dev/null |
+      python3 -c 'import json, sys; print(json.load(sys.stdin)["totalTestCount"])' 2>/dev/null) || _count=unknown
+    echo "SELECTED $_count"
+    if [ "$_count" = 0 ]; then
+      echo "flow_run: $_label selected no tests; check its -only-testing selectors" >&2
+      _code=1
+    fi
+  fi
   echo "RESULT $_label $_code"
-  if [ "$_code" -ne 0 ]; then FLOW_STATUS=1; fi
+  # Keep the first failing code, so a single failing flow still exits with
+  # xcodebuild's own code (65 for test failures, say).
+  if [ "$_code" -ne 0 ] && [ "$FLOW_STATUS" -eq 0 ]; then FLOW_STATUS=$_code; fi
   return 0
 }
 

@@ -96,8 +96,7 @@ extension StreamingConformanceTests {
         stream.append(" but still buffered")
         stream.interrupt()
         stream.append(" late delivery")
-        try await Task.sleep(for: .milliseconds(30))
-        #expect(stream.finished)
+        try await eventually { stream.finished }
         #expect(stream.document.source == "Visible")
         #expect(stream.document.visibleCount == 7)
     }

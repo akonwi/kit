@@ -82,6 +82,10 @@ let package = Package(
         // app feeds them from its own API (ADR 0073).
         .target(name: "KitConversationUI", dependencies: ["KitFigures"], resources: [.process("Resources")]),
         // The Mermaid parsers and graphical layout, apart from either app.
-        .testTarget(name: "KitMermaidTests", dependencies: ["KitMermaid", "KitMermaidScene"])
+        .testTarget(name: "KitMermaidTests", dependencies: ["KitMermaid", "KitMermaidScene"]),
+        // Tests of the shared modules that need no app host.
+        .testTarget(name: "KitFiguresTests", dependencies: ["KitFigures"]),
+        .testTarget(name: "KitClientTests", dependencies: ["KitClient"]),
+        .testTarget(name: "KitTranscriptTests", dependencies: ["KitTranscript"])
     ]
 )

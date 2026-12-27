@@ -59,7 +59,7 @@ import Testing
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
-        for _ in 0..<5 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(30)) }
+        try await settleLayout(host)
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         host.layoutSubtreeIfNeeded()
         if let snapshot, let directory = ProcessInfo.processInfo.environment["KIT_SNAPSHOT_DIR"] {

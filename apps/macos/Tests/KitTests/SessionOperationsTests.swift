@@ -251,6 +251,7 @@ private actor MutationStub: SessionMutationClient {
         state.select("b")
         state.ui.draft = "Session B"
         await client.acceptThenLoseAcknowledgement()
+        // The acknowledgement is lost on purpose: wait for nothing to change.
         try await Task.sleep(for: .milliseconds(30))
         #expect(state.ui.draft == "Session B")
         #expect(state.messages.map(\.text) == [])
@@ -273,6 +274,8 @@ private actor MutationStub: SessionMutationClient {
         state.select("b")
         state.ui.draft = "Session B"
         await client.acknowledge()
+        // The acknowledgement shows once the original session is selected
+        // again, which the assertions below check.
         try await Task.sleep(for: .milliseconds(30))
         #expect(state.ui.draft == "Session B")
         state.select("s")

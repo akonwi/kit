@@ -7,7 +7,7 @@ import Testing
 /// clients do.
 struct TextAnnotationFixtureTests {
     /// `testdata/text-annotations` at the repository root, five levels above this file.
-    static let directory = (0..<5).reduce(URL(fileURLWithPath: #filePath)) { url, _ in
+    static let directory = (0..<6).reduce(URL(fileURLWithPath: #filePath)) { url, _ in
         url.deletingLastPathComponent()
     }.appendingPathComponent("testdata/text-annotations")
 

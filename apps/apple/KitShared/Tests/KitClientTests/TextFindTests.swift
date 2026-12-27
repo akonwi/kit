@@ -7,7 +7,7 @@ import Testing
 struct TextFindTests {
     /// `testdata/find/cases.json` at the repository root, five levels above
     /// this file.
-    static let fixture = (0..<5).reduce(URL(fileURLWithPath: #filePath)) { url, _ in
+    static let fixture = (0..<6).reduce(URL(fileURLWithPath: #filePath)) { url, _ in
         url.deletingLastPathComponent()
     }.appendingPathComponent("testdata/find/cases.json")
 

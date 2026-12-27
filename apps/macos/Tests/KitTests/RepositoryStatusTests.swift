@@ -147,8 +147,7 @@ private actor RepositoryClient: SessionVCSClient {
         var update = RepositoryClient.value
         update.messages = [.init(id: "note", role: "assistant", text: "Unrelated snapshot delivery", tools: [])]
         await client.emit(update)
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(replica.snapshot?.pullRequestNumber == 7)
+        try await eventually { replica.snapshot?.pullRequestNumber == 7 }
         #expect(replica.snapshot?.pullRequestURL == "https://github.com/akonwi/kit/pull/7")
         #expect(WorkspaceLocation.repositoryLabel(replica.snapshot) == "main · PR #7")
     }
@@ -161,8 +160,7 @@ private actor RepositoryClient: SessionVCSClient {
         try await eventually { replica.snapshot?.gitHead == "main" }
         replica.detach()
         await client.change(.init(pullRequest: nil, root: "/tmp/repo", head: .init(kind: .value0, name: "late", oid: nil), dirty: true))
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(await client.calls == 1)
+        try await eventually { await client.calls == 1 }
         #expect(await client.snapshotReads == 0)
         #expect(replica.snapshot?.gitHead == "main")
     }

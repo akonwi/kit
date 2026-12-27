@@ -361,7 +361,7 @@ struct BrowserLinkDispositionTests {
         defer { window.close() }
         window.contentView = host
         window.orderFront(nil)
-        for _ in 0..<5 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        try await settleLayout(host)
         let event = try #require(NSEvent.mouseEvent(with: .rightMouseDown, location: NSPoint(x: 100, y: 20), modifierFlags: [],
                                                     timestamp: 0, windowNumber: window.windowNumber, context: nil,
                                                     eventNumber: 0, clickCount: 1, pressure: 1))
