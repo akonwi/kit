@@ -2990,6 +2990,66 @@ extension Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/CreateTerminalInput`.
+        public struct CreateTerminalInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CreateTerminalInput/columns`.
+            public var columns: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/CreateTerminalInput/command`.
+            public var command: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/CreateTerminalInput/directory`.
+            public var directory: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/CreateTerminalInput/lines`.
+            public var lines: Swift.Int?
+            /// Creates a new `CreateTerminalInput`.
+            ///
+            /// - Parameters:
+            ///   - columns:
+            ///   - command:
+            ///   - directory:
+            ///   - lines:
+            public init(
+                columns: Swift.Int? = nil,
+                command: [Swift.String]? = nil,
+                directory: Swift.String? = nil,
+                lines: Swift.Int? = nil
+            ) {
+                self.columns = columns
+                self.command = command
+                self.directory = directory
+                self.lines = lines
+            }
+            public enum CodingKeys: String, CodingKey {
+                case columns
+                case command
+                case directory
+                case lines
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.columns = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .columns
+                )
+                self.command = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .command
+                )
+                self.directory = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .directory
+                )
+                self.lines = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .lines
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "columns",
+                    "command",
+                    "directory",
+                    "lines"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/DeleteAnnotationInput`.
         public struct DeleteAnnotationInput: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/DeleteAnnotationInput/annotationId`.
@@ -10835,6 +10895,146 @@ extension Components {
             ///   - message:
             public init(
                 code: Components.Schemas.TasksRateLimitedError.CodePayload,
+                message: Swift.String
+            ) {
+                self.code = code
+                self.message = message
+            }
+            public enum CodingKeys: String, CodingKey {
+                case code
+                case message
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TerminalInfo`.
+        public struct TerminalInfo: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TerminalInfo/columns`.
+            public var columns: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/TerminalInfo/createdAt`.
+            public var createdAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/TerminalInfo/directory`.
+            public var directory: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TerminalInfo/exitStatus`.
+            public var exitStatus: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/TerminalInfo/hasForegroundProcess`.
+            public var hasForegroundProcess: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TerminalInfo/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TerminalInfo/lines`.
+            public var lines: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/TerminalInfo/running`.
+            public var running: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/TerminalInfo/sessionId`.
+            public var sessionId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TerminalInfo/title`.
+            public var title: Swift.String?
+            /// Creates a new `TerminalInfo`.
+            ///
+            /// - Parameters:
+            ///   - columns:
+            ///   - createdAt:
+            ///   - directory:
+            ///   - exitStatus:
+            ///   - hasForegroundProcess:
+            ///   - id:
+            ///   - lines:
+            ///   - running:
+            ///   - sessionId:
+            ///   - title:
+            public init(
+                columns: Swift.Int,
+                createdAt: Foundation.Date,
+                directory: Swift.String? = nil,
+                exitStatus: Swift.Int? = nil,
+                hasForegroundProcess: Swift.Bool,
+                id: Swift.String,
+                lines: Swift.Int,
+                running: Swift.Bool,
+                sessionId: Swift.String,
+                title: Swift.String? = nil
+            ) {
+                self.columns = columns
+                self.createdAt = createdAt
+                self.directory = directory
+                self.exitStatus = exitStatus
+                self.hasForegroundProcess = hasForegroundProcess
+                self.id = id
+                self.lines = lines
+                self.running = running
+                self.sessionId = sessionId
+                self.title = title
+            }
+            public enum CodingKeys: String, CodingKey {
+                case columns
+                case createdAt
+                case directory
+                case exitStatus
+                case hasForegroundProcess
+                case id
+                case lines
+                case running
+                case sessionId
+                case title
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TerminalList`.
+        public struct TerminalList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TerminalList/terminals`.
+            public var terminals: [Components.Schemas.TerminalInfo]
+            /// Creates a new `TerminalList`.
+            ///
+            /// - Parameters:
+            ///   - terminals:
+            public init(terminals: [Components.Schemas.TerminalInfo]) {
+                self.terminals = terminals
+            }
+            public enum CodingKeys: String, CodingKey {
+                case terminals
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TerminalsCredentialExpiredError`.
+        public struct TerminalsCredentialExpiredError: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TerminalsCredentialExpiredError/code`.
+            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case credentialExpired = "credential_expired"
+            }
+            /// - Remark: Generated from `#/components/schemas/TerminalsCredentialExpiredError/code`.
+            public var code: Components.Schemas.TerminalsCredentialExpiredError.CodePayload
+            /// - Remark: Generated from `#/components/schemas/TerminalsCredentialExpiredError/message`.
+            public var message: Swift.String
+            /// Creates a new `TerminalsCredentialExpiredError`.
+            ///
+            /// - Parameters:
+            ///   - code:
+            ///   - message:
+            public init(
+                code: Components.Schemas.TerminalsCredentialExpiredError.CodePayload,
+                message: Swift.String
+            ) {
+                self.code = code
+                self.message = message
+            }
+            public enum CodingKeys: String, CodingKey {
+                case code
+                case message
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TerminalsRateLimitedError`.
+        public struct TerminalsRateLimitedError: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TerminalsRateLimitedError/code`.
+            @frozen public enum CodePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case rateLimited = "rate_limited"
+            }
+            /// - Remark: Generated from `#/components/schemas/TerminalsRateLimitedError/code`.
+            public var code: Components.Schemas.TerminalsRateLimitedError.CodePayload
+            /// - Remark: Generated from `#/components/schemas/TerminalsRateLimitedError/message`.
+            public var message: Swift.String
+            /// Creates a new `TerminalsRateLimitedError`.
+            ///
+            /// - Parameters:
+            ///   - code:
+            ///   - message:
+            public init(
+                code: Components.Schemas.TerminalsRateLimitedError.CodePayload,
                 message: Swift.String
             ) {
                 self.code = code

@@ -15,6 +15,7 @@ filter:
     - server
     - workspace
     - scratchpad
+    - terminals
     - vcs
     - plugin
     - turns

@@ -3662,6 +3662,80 @@ extension Components {
                 self.body = body
             }
         }
+        public struct TerminalsRateLimited: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/TerminalsRateLimited/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/TerminalsRateLimited/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/TerminalsRateLimited/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/TerminalsRateLimited/content/json/error/TerminalsRateLimitedError`.
+                        case rateLimited(Components.Schemas.TerminalsRateLimitedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "rate_limited":
+                                self = .rateLimited(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .rateLimited(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/TerminalsRateLimited/content/json/error`.
+                    public var error: Components.Responses.TerminalsRateLimited.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.TerminalsRateLimited.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/TerminalsRateLimited/content/application\/json`.
+                case json(Components.Responses.TerminalsRateLimited.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.TerminalsRateLimited.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.TerminalsRateLimited.Body
+            /// Creates a new `TerminalsRateLimited`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.TerminalsRateLimited.Body) {
+                self.body = body
+            }
+        }
         public struct TranscriptCursorUnavailableOrConflictOrInstanceMismatch: Sendable, Hashable {
             /// - Remark: Generated from `#/components/responses/TranscriptCursorUnavailableOrConflictOrInstanceMismatch/content`.
             @frozen public enum Body: Sendable, Hashable {
@@ -4773,6 +4847,86 @@ extension Components {
             /// - Parameters:
             ///   - body: Received HTTP response body
             public init(body: Components.Responses.UnauthorizedOrTasksCredentialExpired.Body) {
+                self.body = body
+            }
+        }
+        public struct UnauthorizedOrTerminalsCredentialExpired: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/UnauthorizedOrTerminalsCredentialExpired/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrTerminalsCredentialExpired/content/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrTerminalsCredentialExpired/content/json/error`.
+                    @frozen public enum _ErrorPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrTerminalsCredentialExpired/content/json/error/TerminalsCredentialExpiredError`.
+                        case credentialExpired(Components.Schemas.TerminalsCredentialExpiredError)
+                        /// - Remark: Generated from `#/components/responses/UnauthorizedOrTerminalsCredentialExpired/content/json/error/UnauthorizedError`.
+                        case unauthorized(Components.Schemas.UnauthorizedError)
+                        public enum CodingKeys: String, CodingKey {
+                            case code
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            let discriminator = try container.decode(
+                                Swift.String.self,
+                                forKey: .code
+                            )
+                            switch discriminator {
+                            case "credential_expired":
+                                self = .credentialExpired(try .init(from: decoder))
+                            case "unauthorized":
+                                self = .unauthorized(try .init(from: decoder))
+                            default:
+                                throw Swift.DecodingError.unknownOneOfDiscriminator(
+                                    discriminatorKey: CodingKeys.code,
+                                    discriminatorValue: discriminator,
+                                    codingPath: decoder.codingPath
+                                )
+                            }
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            switch self {
+                            case let .credentialExpired(value):
+                                try value.encode(to: encoder)
+                            case let .unauthorized(value):
+                                try value.encode(to: encoder)
+                            }
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/responses/UnauthorizedOrTerminalsCredentialExpired/content/json/error`.
+                    public var error: Components.Responses.UnauthorizedOrTerminalsCredentialExpired.Body.JsonPayload._ErrorPayload
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - error:
+                    public init(error: Components.Responses.UnauthorizedOrTerminalsCredentialExpired.Body.JsonPayload._ErrorPayload) {
+                        self.error = error
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case error
+                    }
+                }
+                /// - Remark: Generated from `#/components/responses/UnauthorizedOrTerminalsCredentialExpired/content/application\/json`.
+                case json(Components.Responses.UnauthorizedOrTerminalsCredentialExpired.Body.JsonPayload)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Responses.UnauthorizedOrTerminalsCredentialExpired.Body.JsonPayload {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses.UnauthorizedOrTerminalsCredentialExpired.Body
+            /// Creates a new `UnauthorizedOrTerminalsCredentialExpired`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses.UnauthorizedOrTerminalsCredentialExpired.Body) {
                 self.body = body
             }
         }
