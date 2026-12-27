@@ -34,6 +34,11 @@ jobs:
           test ! -e apps/macos/dist/Kit.app/Contents/Resources/Kit.icns
       - name: Test
         id: test
+        env:
+          # A hosted runner has few cores, and every test shares one app host
+          # and main actor: run in parallel, a different long-waiting test
+          # starves on every run. Serial costs minutes, not correctness.
+          KIT_TEST_WORKERS: 1
         run: apps/macos/script/test.sh "$RUNNER_TEMP/test-results"
       # The result bundles keep each failure, its output, and every test's
       # duration, for a failure that only CI's runner shows.
