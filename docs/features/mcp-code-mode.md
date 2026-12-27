@@ -1,6 +1,6 @@
 # MCP code mode
 
-With code mode on, a session that has MCP servers also has the `mcp_run`
+With code mode on, a session that has MCP servers also has the `codemode`
 tool. The model writes one JavaScript program that calls the servers'
 read-only tools, pages through, filters and joins their results, and returns
 only the answer. Large reads, and lookups that join one server's results
@@ -56,7 +56,7 @@ a program can write through it, and turning code mode off is the remedy.
 Remote calls inside a run aren't confirmed or hooked one by one; the run is.
 A server's question or an OAuth sign-in during a run reaches the person as it
 does during `call` ([MCP authorization](mcp-authorization.md)), and time spent
-waiting for the answer doesn't count against the run. Subagents get `mcp_run`
+waiting for the answer doesn't count against the run. Subagents get `codemode`
 with the MCP servers they borrow from their session, and, as with `call`,
 can't be asked.
 

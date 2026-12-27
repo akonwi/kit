@@ -127,7 +127,7 @@ fn claude_configs_update(enabled: Bool) protocol::UpdateServerSettingsInput {
   protocol::UpdateServerSettingsInput{ReadClaudeConfigs: &mut value}
 }
 
-// Sets whether conversations with MCP namespaces are offered mcp_run, which
+// Sets whether conversations with MCP namespaces are offered codemode, which
 // runs a JavaScript program across them.
 fn code_mode_update(enabled: Bool) protocol::UpdateServerSettingsInput {
   mut value = enabled

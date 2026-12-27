@@ -424,8 +424,8 @@ func namespaceToolName(name string) (string, error) {
 	if toolName == "" {
 		return "", fmt.Errorf("droids/mcp: server name %q has no usable tool-name characters", name)
 	}
-	if strings.HasPrefix(toolName, "mcp_") {
-		return "", fmt.Errorf("droids/mcp: server name %q produces reserved tool prefix mcp_", name)
+	if droids.ReservedToolName(toolName) {
+		return "", fmt.Errorf("droids/mcp: server name %q produces reserved tool prefix in %q", name, toolName)
 	}
 	if len(toolName) > maxToolNameLength {
 		return "", fmt.Errorf("droids/mcp: server name %q produces tool name longer than %d characters", name, maxToolNameLength)

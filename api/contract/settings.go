@@ -50,7 +50,7 @@ type ServerSettings struct {
 	// as a project's .claude/commands.
 	ReadClaudeConfigs bool `json:"readClaudeConfigs"`
 	// MCPCodeMode is false while conversations with MCP namespaces aren't
-	// offered the mcp_run tool (ADR 0094), and absent while they are, the
+	// offered the codemode tool (ADR 0094), and absent while they are, the
 	// default, so clients that reject members they don't know can read
 	// settings unless it's turned off (ADR 0095). CodeModeOn reads it.
 	MCPCodeMode *bool `json:"mcpCodeMode,omitempty"`
@@ -63,7 +63,7 @@ type ServerSettings struct {
 }
 
 // CodeModeOn reports whether conversations with MCP namespaces are offered
-// the mcp_run tool.
+// the codemode tool.
 func (settings ServerSettings) CodeModeOn() bool {
 	return settings.MCPCodeMode == nil || *settings.MCPCodeMode
 }

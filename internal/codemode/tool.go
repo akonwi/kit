@@ -10,16 +10,17 @@ import (
 	"github.com/akonwi/kit/droids/mcp"
 )
 
-// ToolName is the name of the code mode tool. droids reserves the mcp_
-// prefix, so no namespace tool can share it.
-const ToolName = "mcp_run"
+// ToolName is the name of the code mode tool. It avoids the mcp_ and mcp.
+// prefixes, which the Anthropic API reserves for its own MCP tooling: a
+// request that defines such a tool is refused as requiring extra usage.
+const ToolName = "codemode"
 
-// Request is mcp_run's input.
+// Request is codemode's input.
 type Request struct {
 	Code string `json:"code"`
 }
 
-// New returns the mcp_run tool over manager's namespaces, or nil when the
+// New returns the codemode tool over manager's namespaces, or nil when the
 // manager has none.
 func New(manager *mcp.Manager, limits Limits) droids.AnyTool {
 	if manager == nil {
@@ -49,7 +50,7 @@ func New(manager *mcp.Manager, limits Limits) droids.AnyTool {
 	})
 }
 
-// execute runs one mcp_run call.
+// execute runs one codemode call.
 func execute(ctx context.Context, manager *mcp.Manager, namespaces []mcp.Namespace, limits Limits, call droids.ToolContext, request Request, update droids.ToolUpdate) (droids.ToolResult, error) {
 	clock := newClock(limits.Time)
 	remote := manager.Remote(call, update, mcp.RemoteOptions{Waiting: clock.setWaiting})
@@ -66,7 +67,7 @@ func execute(ctx context.Context, manager *mcp.Manager, namespaces []mcp.Namespa
 	}
 	details, err := droids.EncodeDetails(result.Details)
 	if err != nil {
-		return droids.ToolResult{}, errors.Join(errors.New("encode mcp_run details"), err)
+		return droids.ToolResult{}, errors.Join(errors.New("encode codemode details"), err)
 	}
 	return droids.ToolResult{
 		Content: []droids.ResultContent{droids.TextContent{Text: result.Text}},
@@ -75,7 +76,7 @@ func execute(ctx context.Context, manager *mcp.Manager, namespaces []mcp.Namespa
 	}, nil
 }
 
-// Description is mcp_run's description: the complete reference for writing
+// Description is codemode's description: the complete reference for writing
 // a program, with the namespaces available to it.
 func Description(namespaces []mcp.Namespace, limits Limits) string {
 	names := make([]string, 0, len(namespaces))

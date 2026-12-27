@@ -82,7 +82,8 @@ fn show_output(call: tool_presentation::Call, result: tool_presentation::Result,
   let fields = arguments.fields
   let path = tool_presentation::text_field(fields, "path").or("")
   let plain = shown([code("", result.text)])
-  match strings::ToLower(call.name) {
+  let name = strings::ToLower(call.name)
+  match name {
     "read" => {
       match result.succeeded {
         false => plain,
@@ -152,8 +153,12 @@ fn show_output(call: tool_presentation::Call, result: tool_presentation::Result,
       }
       shown(blocks.*)
     },
-    "mcp_run" => shown(run_blocks(fields, result)),
-    _ => plain,
+    _ => {
+      match name == "codemode" or name == "mcp_run" {
+        true => shown(run_blocks(fields, result)),
+        false => plain,
+      }
+    },
   }
 }
 

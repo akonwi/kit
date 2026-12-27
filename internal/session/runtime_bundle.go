@@ -60,7 +60,7 @@ type RuntimeBundle struct {
 	// configured. The owning session runtime closes it; subagents of that session
 	// borrow its tools and must not close it.
 	MCP *mcp.Manager
-	// MCPRun is the mcp_run tool over MCP's namespaces when code mode is on,
+	// MCPRun is the codemode tool over MCP's namespaces when code mode is on,
 	// and otherwise nil. It is in Tools too, and subagents borrow it with
 	// the namespace tools.
 	MCPRun droids.AnyTool
@@ -116,7 +116,7 @@ type RuntimeBundleOptions struct {
 	MCPLauncher MCPLauncher
 	// MCPCodeMode reports the mcp.codeMode setting when a bundle is built.
 	// When it is on and the session has MCP namespaces, the bundle offers
-	// the mcp_run tool. Nil means off.
+	// the codemode tool. Nil means off.
 	MCPCodeMode func() bool
 }
 
@@ -333,8 +333,17 @@ func (b *defaultRuntimeBundleBuilder) Build(ctx context.Context, record SessionR
 	if manager != nil {
 		tools = append(tools, manager.Tools()...)
 		if b.mcpCodeMode != nil && b.mcpCodeMode() {
-			if mcpRun = codemode.New(manager, codemode.DefaultLimits()); mcpRun != nil {
-				tools = append(tools, mcpRun)
+			if candidate := codemode.New(manager, codemode.DefaultLimits()); candidate != nil {
+				if toolNamed(tools, candidate.Name()) {
+					diagnostics = append(diagnostics, systemprompt.Diagnostic{
+						Severity: systemprompt.DiagnosticWarning,
+						Code:     "mcp.codemode_name_conflict",
+						Message:  fmt.Sprintf("An MCP server tool is named %q, so code mode is not offered", candidate.Name()),
+					})
+				} else {
+					mcpRun = candidate
+					tools = append(tools, mcpRun)
+				}
 			}
 		}
 	}
@@ -507,4 +516,14 @@ func nilRuntimeBundleBuilder(builder RuntimeBundleBuilder) bool {
 	default:
 		return false
 	}
+}
+
+// toolNamed reports whether tools already contains one named name.
+func toolNamed(tools []droids.AnyTool, name string) bool {
+	for _, tool := range tools {
+		if tool.Name() == name {
+			return true
+		}
+	}
+	return false
 }

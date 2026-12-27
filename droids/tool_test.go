@@ -150,3 +150,24 @@ func TestToolValidationRejectsUnboundedExponentBeforeSchemaArithmetic(t *testing
 		t.Fatal("unbounded exponent accepted")
 	}
 }
+
+func TestReservedToolName(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		reserved bool
+	}{
+		{"mcp_run", true},
+		{"mcp_foo", true},
+		{"mcp.run", true},
+		{"mcp__foo", false},
+		{"mcp", false},
+		{"run_mcp", false},
+		{"MCP_run", false},
+		{"paper", false},
+		{"", false},
+	} {
+		if got := ReservedToolName(tc.name); got != tc.reserved {
+			t.Errorf("ReservedToolName(%q) = %v, want %v", tc.name, got, tc.reserved)
+		}
+	}
+}

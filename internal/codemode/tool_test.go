@@ -162,3 +162,9 @@ func TestMCPRunIsOfferedOnlyWithNamespaces(t *testing.T) {
 		t.Fatalf("New(namespaces) = %v", tool)
 	}
 }
+
+func TestCodeModeToolNameAvoidsReservedPrefixes(t *testing.T) {
+	if droids.ReservedToolName(ToolName) {
+		t.Fatalf("code mode tool %q uses a tool-name prefix the Anthropic API reserves", ToolName)
+	}
+}
