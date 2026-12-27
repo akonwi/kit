@@ -95,10 +95,16 @@ final class ShellUITests: XCTestCase {
 
     @MainActor
     private func openShellSession() throws -> XCUIApplication {
-        let title = try XCTUnwrap(ProcessInfo.processInfo.environment["KIT_SHELL_SESSION"],
-                                  "Run script/test_shell.sh against an isolated server with a session.")
-        XCTAssertFalse(title.isEmpty, "KIT_SHELL_SESSION must name a session")
-        let app = XCUIApplication.withoutDrafts()
+        let app: XCUIApplication
+        let title: String
+        if let envTitle = ProcessInfo.processInfo.environment["KIT_SHELL_SESSION"] {
+            XCTAssertFalse(envTitle.isEmpty, "KIT_SHELL_SESSION must name a session")
+            app = XCUIApplication.withoutDrafts()
+            title = envTitle
+        } else {
+            app = XCUIApplication.withScenario("shell")
+            title = "Shell flow"
+        }
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch

@@ -48,6 +48,8 @@ actor StubServer {
     private var watchers: [String: [UUID: @Sendable (SessionExcerpt) async -> Void]] = [:]
     private var nextTurn = 1
     private var nextMessage = 1
+    private var nextBashSequence: Int64 = 1
+    private var bashExecutions: [String: BashExecution] = [:]
 
     private var onPrompt: PromptHandler?
     private var onInteraction: InteractionHandler?
@@ -209,6 +211,131 @@ actor StubServer {
         order.removeAll { $0 == id }
         sessionsByID.removeValue(forKey: id)
     }
+
+    // MARK: Shell commands (BashClient)
+
+    func startBash(_ id: String, input: WireBashExecutionInput) async throws -> BashExecution {
+        guard var session = sessionsByID[id] else { throw ClientError.missingSession }
+        let execID = input.executionId.hasPrefix("bash_") ? input.executionId : "bash_\(nextBashSequence)"
+        let sequence = nextBashSequence
+        nextBashSequence += 1
+        let now = ISO8601DateFormatter().string(from: Date())
+        let command = input.command.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let wire: WireBashExecution
+        if command.hasPrefix("sleep ") {
+            wire = WireBashExecution(
+                id: execID,
+                sessionId: id,
+                sequence: sequence,
+                command: input.command,
+                status: .value0,
+                output: nil,
+                exitCode: nil,
+                excludeFromContext: input.excludeFromContext,
+                truncated: nil,
+                timedOut: nil,
+                errorMessage: nil,
+                startedAt: now,
+                completedAt: nil
+            )
+        } else if let exitCode = Self.parsedExitCode(in: command) {
+            wire = WireBashExecution(
+                id: execID,
+                sessionId: id,
+                sequence: sequence,
+                command: input.command,
+                status: .value1,
+                output: Self.simulatedOutput(for: command),
+                exitCode: exitCode,
+                excludeFromContext: input.excludeFromContext,
+                truncated: false,
+                timedOut: false,
+                errorMessage: nil,
+                startedAt: now,
+                completedAt: now
+            )
+        } else {
+            wire = WireBashExecution(
+                id: execID,
+                sessionId: id,
+                sequence: sequence,
+                command: input.command,
+                status: .value1,
+                output: Self.simulatedOutput(for: command),
+                exitCode: 0,
+                excludeFromContext: input.excludeFromContext,
+                truncated: false,
+                timedOut: false,
+                errorMessage: nil,
+                startedAt: now,
+                completedAt: now
+            )
+        }
+
+        let execution = try BashExecution(wire, session: id)
+        bashExecutions[execID] = execution
+        if execution.running {
+            session.activeBashID = execID
+        }
+        session.messages.append(execution.message)
+        session.lastActivity = now
+        await publish(session)
+        return execution
+    }
+
+    func bash(_ id: String, executionID: String) throws -> BashExecution {
+        guard let execution = bashExecutions[executionID] else { throw ClientError.http(404) }
+        return execution
+    }
+
+    func abortBash(_ id: String, executionID: String) async throws {
+        guard var session = sessionsByID[id], let current = bashExecutions[executionID] else { return }
+        let now = ISO8601DateFormatter().string(from: Date())
+        let wire = WireBashExecution(
+            id: current.id,
+            sessionId: id,
+            sequence: nextBashSequence,
+            command: current.command,
+            status: .value3,
+            output: current.output,
+            exitCode: nil,
+            excludeFromContext: current.excluded,
+            truncated: false,
+            timedOut: false,
+            errorMessage: "Aborted",
+            startedAt: now,
+            completedAt: now
+        )
+        nextBashSequence += 1
+        let aborted = try BashExecution(wire, session: id)
+        bashExecutions[executionID] = aborted
+        if session.activeBashID == executionID {
+            session.activeBashID = nil
+        }
+        if let index = session.messages.firstIndex(where: { $0.id == executionID }) {
+            session.messages[index] = aborted.message
+        } else {
+            session.messages.append(aborted.message)
+        }
+        session.lastActivity = now
+        await publish(session)
+    }
+
+    private static func parsedExitCode(in command: String) -> Int? {
+        guard let range = command.range(of: #"exit\s+(\d+)"#, options: .regularExpression) else { return nil }
+        let digits = command[range].split(whereSeparator: \.isWhitespace).last
+        return digits.flatMap { Int($0) }
+    }
+
+    private static func simulatedOutput(for command: String) -> String {
+        let firstPart = command.split(separator: ";").first.map(String.init) ?? command
+        let trimmed = firstPart.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("echo ") {
+            return String(trimmed.dropFirst(5)) + "\n"
+        }
+        return ""
+    }
 }
 
 /// Bridges `StubServer` into `ServerStore` (`ServerNetwork`) and
@@ -285,6 +412,18 @@ struct StubClient: SessionService {
 
     func deleteSession(_ id: String, cancelTasks: Bool) async throws {
         try await server.delete(id)
+    }
+
+    func startBash(_ session: String, input: WireBashExecutionInput) async throws -> BashExecution {
+        try await server.startBash(session, input: input)
+    }
+
+    func bash(_ session: String, id: String) async throws -> BashExecution {
+        try await server.bash(session, executionID: id)
+    }
+
+    func abortBash(_ session: String, id: String) async throws {
+        try await server.abortBash(session, executionID: id)
     }
 }
 #endif

@@ -1,9 +1,9 @@
 import XCTest
 
 /// Opens a Mermaid diagram from a session's transcript on its own, pinches
-/// it, and closes it, on the paired server of an isolated Kit home. Run by
-/// script/test_figures.sh, which names a session holding the message
-/// script/fixtures/post_figures.py posts.
+/// it, and closes it. By default runs directly against the in-memory `figures`
+/// scenario with no pairing or live server. Set `KIT_FIGURES_SESSION` (via
+/// `script/test_figures.sh`) to run against a paired live server.
 final class FiguresUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -11,10 +11,15 @@ final class FiguresUITests: XCTestCase {
 
     @MainActor
     func testDiagramOpensFullScreen() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_FIGURES_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_figures.sh against an isolated server with a session.")
+        let app: XCUIApplication
+        let title: String
+        if let envTitle = ProcessInfo.processInfo.environment["KIT_FIGURES_SESSION"], !envTitle.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            title = envTitle
+        } else {
+            app = XCUIApplication.withScenario("figures")
+            title = "Figures demo"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch

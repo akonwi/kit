@@ -201,18 +201,6 @@ extension StubClient {
         throw StubError.unimplemented("readBackgroundTaskLog")
     }
 
-    func startBash(_ session: String, input: WireBashExecutionInput) async throws -> BashExecution {
-        throw StubError.unimplemented("startBash")
-    }
-
-    func bash(_ session: String, id: String) async throws -> BashExecution {
-        throw StubError.unimplemented("bash")
-    }
-
-    func abortBash(_ session: String, id: String) async throws {
-        throw StubError.unimplemented("abortBash")
-    }
-
     // MARK: New session creation
 
     func serverSettings() async throws -> ServerSettings {

@@ -63,6 +63,38 @@ struct StubServerTests {
         }
     }
 
+    @Test func bashCommandsSimulateCompletionFailureAndAbort() async throws {
+        let scenario = try #require(UITestScenarios.make("shell"))
+        let server = try #require(scenario.servers.first)
+        let client = scenario.network.client(for: server)
+        let session = try #require(try await client.sessions().first)
+
+        let ok = try await client.startBash(session.id, input: WireBashExecutionInput(
+            executionId: "bash_ok", command: "echo hi", excludeFromContext: false
+        ))
+        #expect(ok.status == "completed")
+        #expect(ok.exitCode == 0)
+        #expect(ok.output == "hi\n")
+        #expect(!ok.excluded)
+
+        let failed = try await client.startBash(session.id, input: WireBashExecutionInput(
+            executionId: "bash_fail", command: "echo broke; exit 3", excludeFromContext: true
+        ))
+        #expect(failed.exitCode == 3)
+        #expect(failed.excluded)
+
+        let running = try await client.startBash(session.id, input: WireBashExecutionInput(
+            executionId: "bash_run", command: "sleep 30", excludeFromContext: false
+        ))
+        #expect(running.running)
+        #expect(try await client.snapshot(session.id).activeBashID == "bash_run")
+
+        try await client.abortBash(session.id, id: "bash_run")
+        let aborted = try await client.bash(session.id, id: "bash_run")
+        #expect(aborted.status == "aborted")
+        #expect(try await client.snapshot(session.id).activeBashID == nil)
+    }
+
     private func waitUntil(_ condition: () async -> Bool) async throws {
         for _ in 0..<200 {
             if await condition() { return }

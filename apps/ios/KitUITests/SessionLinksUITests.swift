@@ -1,10 +1,10 @@
 import XCTest
 
-/// Opens a session from a mention in a transcript, on the paired server of an
-/// isolated Kit home whose model is the stand-in in
-/// script/fixtures/long_reply_model.py. It sends a message that mentions the
-/// second session, taps the mention, which reads as that session's title, and
-/// comes back. Run by script/test_session_links.sh, which names the sessions.
+/// Opens a session from a mention in a transcript, taps the mention (which
+/// reads as that session's title), and comes back. By default runs directly
+/// against the in-memory `session-links` scenario with no pairing, server, or
+/// model. Set `KIT_LINKS_SESSION` / `KIT_LINKS_TARGET` / `KIT_LINKS_TARGET_ID`
+/// (via `script/test_session_links.sh`) to run against a paired live server.
 final class SessionLinksUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -13,11 +13,23 @@ final class SessionLinksUITests: XCTestCase {
     @MainActor
     func testAMentionOpensItsSession() throws {
         let environment = ProcessInfo.processInfo.environment
-        guard let title = environment["KIT_LINKS_SESSION"], let target = environment["KIT_LINKS_TARGET"],
-              let targetID = environment["KIT_LINKS_TARGET_ID"] else {
-            throw XCTSkip("Run script/test_session_links.sh against an isolated server with two sessions.")
+        let app: XCUIApplication
+        let title: String
+        let target: String
+        let targetID: String
+        if let envTitle = environment["KIT_LINKS_SESSION"], let envTarget = environment["KIT_LINKS_TARGET"],
+           let envTargetID = environment["KIT_LINKS_TARGET_ID"],
+           !envTitle.isEmpty, !envTarget.isEmpty, !envTargetID.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            title = envTitle
+            target = envTarget
+            targetID = envTargetID
+        } else {
+            app = XCUIApplication.withScenario("session-links")
+            title = "Link source"
+            target = "Cursor notes"
+            targetID = "sess_target"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
