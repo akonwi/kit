@@ -1983,6 +1983,32 @@ public final class HTTPClient: ScratchpadClient, TerminalClient, DiffClient, Ann
         }
     }
 
+    public func warmTerminal(session id: String, directory: String?) async throws {
+        guard let protocolVersion = Operations.WarmTerminal.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else {
+            throw ClientError.incompatible
+        }
+        let output = try await api.warmTerminal(
+            path: .init(sessionID: id),
+            headers: .init(xKitInstanceID: instance, xKitProtocolVersion: protocolVersion),
+            body: .json(.init(directory: directory))
+        )
+        switch output {
+        case .noContent, .notFound:
+            return
+        case .undocumented(let code, _) where code == 404 || code == 405:
+            return
+        case .badRequest: throw ClientError.http(400)
+        case .unauthorized: throw ClientError.http(401)
+        case .forbidden: throw ClientError.http(403)
+        case .conflict: throw ClientError.http(409)
+        case .misdirectedRequest: throw ClientError.http(421)
+        case .upgradeRequired: throw ClientError.http(426)
+        case .tooManyRequests: throw ClientError.http(429)
+        case .internalServerError: throw ClientError.http(500)
+        case .undocumented(let code, _): throw ClientError.http(code)
+        }
+    }
+
     public func deleteTerminal(session id: String, terminalID: String) async throws {
         guard let protocolVersion = Operations.DeleteTerminal.Input.Headers.XKitProtocolVersionPayload(rawValue: kitWireVersion) else {
             throw ClientError.incompatible
@@ -2024,6 +2050,11 @@ public final class HTTPClient: ScratchpadClient, TerminalClient, DiffClient, Ann
         request.setValue(instance, forHTTPHeaderField: "X-Kit-Instance-ID")
         request.setValue(String(kitWireVersion), forHTTPHeaderField: "X-Kit-Protocol-Version")
         return request
+    }
+
+    public func terminalWebSocketTask(session id: String, terminalID: String) async throws -> URLSessionWebSocketTask {
+        let request = try await terminalAttachRequest(session: id, terminalID: terminalID)
+        return session.webSocketTask(with: request)
     }
 
     public func scratchpad(session id: String) async throws -> ScratchpadRecord {

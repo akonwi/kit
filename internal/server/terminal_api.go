@@ -55,6 +55,13 @@ func registerTerminalRoutes(mux *http.ServeMux, manager *terminal.Manager) {
 		return projectTerminalInfo(term.Metadata()), nil
 	})
 
+	httpapi.Handle(mux, httpapi.ServeOptions{}, httpapi.WarmTerminal, func(_ context.Context, _ httpapi.SessionPath, input protocol.WarmTerminalInput) (httpapi.NoBody, error) {
+		if err := manager.Warm(input.Directory); err != nil && !errors.Is(err, terminal.ErrClosed) {
+			return httpapi.NoBody{}, err
+		}
+		return httpapi.NoBody{}, nil
+	})
+
 	httpapi.Handle(mux, httpapi.ServeOptions{}, httpapi.DeleteTerminal, func(_ context.Context, params httpapi.TerminalPath, _ httpapi.NoBody) (httpapi.NoBody, error) {
 		if err := manager.Close(params.SessionID, params.TerminalID); err != nil {
 			if errors.Is(err, terminal.ErrNotFound) {

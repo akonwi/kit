@@ -138,3 +138,63 @@ func TestTerminalSlowSubscriberTriggersResyncWithoutBlocking(t *testing.T) {
 		t.Fatal("expected ClearResync to clear NeedsResync flag")
 	}
 }
+
+func TestManagerWarmPoolClaimReplenishAndDirectorySwitch(t *testing.T) {
+	mgr := NewManager(32)
+	defer mgr.CloseAll(context.Background())
+
+	dirA := t.TempDir()
+	dirB := t.TempDir()
+
+	if err := mgr.WarmWithShell(dirA, "/bin/sh"); err != nil {
+		t.Fatalf("WarmWithShell(dirA): %v", err)
+	}
+	waitFor(t, 3*time.Second, "warm shell ready in dirA", func() bool {
+		return mgr.HasWarm(dirA)
+	})
+
+	// Unclaimed warm shell must not appear in List.
+	if got := mgr.List("sess_warm"); len(got) != 0 {
+		t.Fatalf("List before claim = %+v, want empty", got)
+	}
+
+	// Claiming warm shell adopts session ID, resizes to requested dimensions,
+	// and automatically replenishes the next spare shell in dirA.
+	term, err := mgr.Create(CreateOptions{
+		SessionID: "sess_warm",
+		Directory: dirA,
+		Columns:   132,
+		Lines:     42,
+	})
+	if err != nil {
+		t.Fatalf("Create claiming warm shell: %v", err)
+	}
+	if meta := term.Metadata(); meta.SessionID != "sess_warm" || meta.Columns != 132 || meta.Lines != 42 {
+		t.Fatalf("claimed metadata = %+v, want sess_warm 132x42", meta)
+	}
+	if got := mgr.List("sess_warm"); len(got) != 1 || got[0].ID != term.ID() {
+		t.Fatalf("List after claim = %+v", got)
+	}
+
+	// Verify the claimed shell is immediately interactive in dirA.
+	if err := term.WriteInput([]byte("pwd && echo WARM_READY\r\n")); err != nil {
+		t.Fatalf("WriteInput: %v", err)
+	}
+	waitFor(t, 3*time.Second, "WARM_READY in claimed warm shell", func() bool {
+		txt, _ := term.PlainText()
+		return strings.Contains(txt, "WARM_READY")
+	})
+
+	// Background replenish prepares the next spare for dirA.
+	waitFor(t, 3*time.Second, "replenished warm shell in dirA", func() bool {
+		return mgr.HasWarm(dirA)
+	})
+
+	// Switching warm target to dirB replaces the spare cleanly.
+	if err := mgr.WarmWithShell(dirB, "/bin/sh"); err != nil {
+		t.Fatalf("WarmWithShell(dirB): %v", err)
+	}
+	waitFor(t, 3*time.Second, "warm shell switched to dirB", func() bool {
+		return mgr.HasWarm(dirB) && !mgr.HasWarm(dirA)
+	})
+}

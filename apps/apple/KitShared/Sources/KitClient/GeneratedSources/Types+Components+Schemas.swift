@@ -12748,6 +12748,31 @@ extension Components {
                 case delivered
             }
         }
+        /// - Remark: Generated from `#/components/schemas/WarmTerminalInput`.
+        public struct WarmTerminalInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/WarmTerminalInput/directory`.
+            public var directory: Swift.String?
+            /// Creates a new `WarmTerminalInput`.
+            ///
+            /// - Parameters:
+            ///   - directory:
+            public init(directory: Swift.String? = nil) {
+                self.directory = directory
+            }
+            public enum CodingKeys: String, CodingKey {
+                case directory
+            }
+            public init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.directory = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .directory
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "directory"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/WorkingTreeDiffAnnotationAnchor`.
         public struct WorkingTreeDiffAnnotationAnchor: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/WorkingTreeDiffAnnotationAnchor/endLine`.

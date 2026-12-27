@@ -218,6 +218,9 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/sessions/{sessionID}/terminals`.
     /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/post(createTerminal)`.
     func createTerminal(_ input: Operations.CreateTerminal.Input) async throws -> Operations.CreateTerminal.Output
+    /// - Remark: HTTP `POST /v1/sessions/{sessionID}/terminals/warm`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/warm/post(warmTerminal)`.
+    func warmTerminal(_ input: Operations.WarmTerminal.Input) async throws -> Operations.WarmTerminal.Output
     /// - Remark: HTTP `DELETE /v1/sessions/{sessionID}/terminals/{terminalID}`.
     /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/{terminalID}/delete(deleteTerminal)`.
     func deleteTerminal(_ input: Operations.DeleteTerminal.Input) async throws -> Operations.DeleteTerminal.Output
@@ -1076,6 +1079,19 @@ extension APIProtocol {
         body: Operations.CreateTerminal.Input.Body
     ) async throws -> Operations.CreateTerminal.Output {
         try await createTerminal(Operations.CreateTerminal.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// - Remark: HTTP `POST /v1/sessions/{sessionID}/terminals/warm`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/warm/post(warmTerminal)`.
+    public func warmTerminal(
+        path: Operations.WarmTerminal.Input.Path,
+        headers: Operations.WarmTerminal.Input.Headers,
+        body: Operations.WarmTerminal.Input.Body
+    ) async throws -> Operations.WarmTerminal.Output {
+        try await warmTerminal(Operations.WarmTerminal.Input(
             path: path,
             headers: headers,
             body: body

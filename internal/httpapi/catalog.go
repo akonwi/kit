@@ -5,7 +5,7 @@ func Catalog() []Descriptor {
 	return []Descriptor{
 		ListSessions.Describe(), GetSessionActivity.Describe(), CreateSession.Describe(), GetSession.Describe(), RenameSession.Describe(), DeleteSession.Describe(), DisposeTemporarySession.Describe(), ForkSession.Describe(), ChangeSessionCWD.Describe(), ConfigureSession.Describe(), CompactSession.Describe(), ReloadSession.Describe(),
 		GetScratchpad.Describe(), UpdateScratchpad.Describe(),
-		ListTerminals.Describe(), CreateTerminal.Describe(), DeleteTerminal.Describe(), AttachTerminal.Describe(),
+		ListTerminals.Describe(), CreateTerminal.Describe(), WarmTerminal.Describe(), DeleteTerminal.Describe(), AttachTerminal.Describe(),
 		ListDiffTargets.Describe(), ObserveDiff.Describe(), ObserveWorkingTree.Describe(), ReadFileDiff.Describe(),
 		ListAnnotations.Describe(), CreateAnnotation.Describe(), UpdateAnnotation.Describe(), DeleteAnnotation.Describe(),
 		GetBashHistory.Describe(), StartBash.Describe(), GetBash.Describe(), AbortBash.Describe(),

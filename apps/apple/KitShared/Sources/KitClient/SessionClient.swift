@@ -337,11 +337,17 @@ public struct ServerClient: ScratchpadClient, TerminalClient, TranscriptPagingCl
     ) async throws -> RemoteTerminalRecord {
         try await resolve().createTerminal(session: id, directory: directory, command: command, columns: columns, lines: lines)
     }
+    public func warmTerminal(session id: String, directory: String?) async throws {
+        try await resolve().warmTerminal(session: id, directory: directory)
+    }
     public func deleteTerminal(session id: String, terminalID: String) async throws {
         try await resolve().deleteTerminal(session: id, terminalID: terminalID)
     }
     public func terminalAttachRequest(session id: String, terminalID: String) async throws -> URLRequest {
         try await resolve().terminalAttachRequest(session: id, terminalID: terminalID)
+    }
+    public func terminalWebSocketTask(session id: String, terminalID: String) async throws -> URLSessionWebSocketTask {
+        try await resolve().terminalWebSocketTask(session: id, terminalID: terminalID)
     }
     public func scratchpad(session: String) async throws -> ScratchpadRecord {
         try await resolve().scratchpad(session: session)
