@@ -14,10 +14,15 @@ final class CommentsUITests: XCTestCase {
     @MainActor
     func testComments() throws {
         let environment = ProcessInfo.processInfo.environment
-        guard let title = environment["KIT_COMMENTS_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_comments.sh against an isolated server with a session in a git repository.")
+        let app: XCUIApplication
+        let title: String
+        if let envTitle = environment["KIT_COMMENTS_SESSION"], !envTitle.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            title = envTitle
+        } else {
+            app = XCUIApplication.withScenario("changes")
+            title = "Changes flow"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -124,10 +129,15 @@ final class CommentsUITests: XCTestCase {
     /// then changes it.
     @MainActor
     func testChangedComment() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_COMMENTS_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_changed_comment.sh against an isolated server.")
+        let app: XCUIApplication
+        let title: String
+        if let envTitle = ProcessInfo.processInfo.environment["KIT_COMMENTS_SESSION"], !envTitle.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            title = envTitle
+        } else {
+            app = XCUIApplication.withScenario("changed-comment")
+            title = "Changes flow"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.tap()

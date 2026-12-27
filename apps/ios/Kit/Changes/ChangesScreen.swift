@@ -5,7 +5,7 @@ import SwiftUI
 /// with the composer below so a follow-up can go straight back to the agent.
 struct ChangesScreen: View {
     let diff: DiffState
-    let client: ServerClient
+    let client: any DiffClient & AnnotationClient
     let feed: SessionFeed
     let composer: SessionComposer
     let actions: SessionActions
@@ -146,7 +146,6 @@ struct ChangesScreen: View {
                 .foregroundStyle(Theme.text)
                 .accessibilityLabel("Changes options")
         }
-        .accessibilityIdentifier("changes-menu")
     }
 
     // MARK: Content

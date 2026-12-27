@@ -1,10 +1,10 @@
 import XCTest
 
 /// Folds and reopens the dock, then answers a choice, a confirmation, and
-/// guided questions from it in a session on the paired server of an isolated
-/// Kit home. Run by script/test_dock.sh, which names the session. This starts
-/// a real turn that asks the agent to call the interaction tools, so the
-/// session's model must be signed in.
+/// guided questions from it. By default this runs directly against the
+/// in-memory `dock` scenario with no pairing, live server, or model. Set
+/// `KIT_DOCK_SESSION` (e.g. via `script/test_dock.sh`) to run against a paired
+/// live server.
 final class DockUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -12,10 +12,18 @@ final class DockUITests: XCTestCase {
 
     @MainActor
     func testDockAnswersRequests() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_DOCK_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_dock.sh against an isolated server with a session.")
+        let app: XCUIApplication
+        let title: String
+        let waitTimeout: TimeInterval
+        if let envTitle = ProcessInfo.processInfo.environment["KIT_DOCK_SESSION"], !envTitle.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            title = envTitle
+            waitTimeout = 120
+        } else {
+            app = XCUIApplication.withScenario("dock")
+            title = "Dock flow"
+            waitTimeout = 15
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -35,7 +43,7 @@ final class DockUITests: XCTestCase {
 
         // A choice: pick one, then submit.
         let dock = app.descendants(matching: .any)["interaction-dock"]
-        XCTAssertTrue(dock.waitForExistence(timeout: 120), "Expected the choice in the dock")
+        XCTAssertTrue(dock.waitForExistence(timeout: waitTimeout), "Expected the choice in the dock")
         XCTAssertTrue(dock.staticTexts["Pick a color"].waitForExistence(timeout: 5))
         attach(app, "Choice")
 
@@ -52,12 +60,12 @@ final class DockUITests: XCTestCase {
         dock.buttons["Submit"].tap()
 
         // A confirmation: decline it.
-        XCTAssertTrue(dock.staticTexts["Ship it?"].waitForExistence(timeout: 120), "Expected the confirmation")
+        XCTAssertTrue(dock.staticTexts["Ship it?"].waitForExistence(timeout: waitTimeout), "Expected the confirmation")
         attach(app, "Confirm")
         dock.buttons["No"].tap()
 
         // Guided questions: a choice, then skip the optional note.
-        XCTAssertTrue(dock.staticTexts["Size"].waitForExistence(timeout: 120), "Expected the guided questions")
+        XCTAssertTrue(dock.staticTexts["Size"].waitForExistence(timeout: waitTimeout), "Expected the guided questions")
         attach(app, "Guided 1")
         dock.buttons["Large"].tap()
         dock.buttons["Next"].tap()
@@ -66,7 +74,7 @@ final class DockUITests: XCTestCase {
         dock.buttons["Skip"].tap()
 
         // The composer returns.
-        XCTAssertTrue(waitForAbsence(dock, timeout: 120), "Expected the dock to leave")
+        XCTAssertTrue(waitForAbsence(dock, timeout: waitTimeout), "Expected the dock to leave")
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
         attach(app, "Answered")
     }

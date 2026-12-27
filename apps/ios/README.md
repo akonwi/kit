@@ -46,11 +46,35 @@ before treating it as a regression.
 
 ## UI tests
 
-Each `script/test_*.sh` runs one UI flow (a test class, or some of its
-methods) against a real Kit server,
-says in its header what it needs, and keeps screenshots in a result bundle
-under `.build/`. They all use the server of `$KIT_HOME` and refuse
-`~/.kit`. A flow script sources `script/lib/flow.sh`: it guards the home,
+Every UI test suite except `PairingUITests` runs directly against an in-memory
+`StubServer` scenario (`KIT_UITEST_SCENARIO`, Debug builds only), requiring no
+pairing, no `KIT_HOME`, no live Kit server, and no model:
+
+```sh
+xcodebuild -project Kit.xcodeproj -scheme Kit \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  -derivedDataPath .build/xcode -skipPackagePluginValidation \
+  -only-testing:KitUITests/SessionsUITests \
+  -only-testing:KitUITests/DockUITests test
+```
+
+To run the full non-pairing UI suite directly against stubs:
+
+```sh
+xcodebuild -project Kit.xcodeproj -scheme Kit \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  -derivedDataPath .build/xcode -skipPackagePluginValidation \
+  -only-testing:KitUITests -skip-testing:KitUITests/PairingUITests test
+```
+
+### Live-server smoke and pairing flows
+
+Each `script/test_*.sh` still runs its flow against a real Kit server (passing
+the live-server environment variables that switch the suite off its stub
+scenario), says in its header what it needs, and keeps screenshots in a result
+bundle under `.build/`. Use `script/test_pairing.sh` to cover real pairing and
+selected scripts for end-to-end smoke checks against a live server. They all
+use the server of `$KIT_HOME` and refuse `~/.kit`. A flow script sources `script/lib/flow.sh`: it guards the home,
 resolves the simulator (warning when several are booted), prints the run's
 evidence header, and reports each `xcodebuild` as a `RESULT <label> <code>`
 line so a script that runs several flows cannot pass because only its last

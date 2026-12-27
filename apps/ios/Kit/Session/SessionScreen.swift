@@ -51,9 +51,9 @@ struct SessionScreen: View {
     @State private var stoppingTasks: Set<String> = []
     /// The screen's claim on its session's marks, taken when it appears.
     @State private var claim: SessionClaim?
-    private let client: ServerClient
+    private let client: any SessionService
 
-    init(identity: SessionIdentity, client: ServerClient) {
+    init(identity: SessionIdentity, client: any SessionService) {
         let feed = SessionFeed(identity: identity, client: client)
         let composer = SessionComposer(session: identity.session, client: client)
         let actions = SessionActions(identity: identity, client: client)

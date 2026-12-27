@@ -78,5 +78,7 @@ Profile before fixing. To compare variants on the simulator with numbers:
 - XCUITest can't sample mid-gesture; `press(forDuration:thenDragTo:…)`
   reports only the end. Check mid-gesture behavior with a probe instead.
 
-How to run the UI tests against an isolated server is in
-`apps/ios/README.md`.
+How to structure, write, and isolate Apple unit and UI tests (including
+`StubServer` scenarios, assertion hygiene, and SwiftUI `Menu` accessibility
+gotchas) is in the `apple-testing` skill (`.agents/skills/apple-testing/SKILL.md`).
+How to run the UI tests is in `apps/ios/README.md`.

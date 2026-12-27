@@ -6,13 +6,17 @@ import XCTest
 /// scout, librarian, and designer are done. Run by script/test_subagents.sh.
 final class SubagentsUITests: XCTestCase {
     private var title = ""
+    private var useScenario = false
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        guard let title = ProcessInfo.processInfo.environment["KIT_SUBAGENTS_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_subagents.sh against an isolated server.")
+        if let title = ProcessInfo.processInfo.environment["KIT_SUBAGENTS_SESSION"], !title.isEmpty {
+            self.title = title
+            self.useScenario = false
+        } else {
+            self.title = "Subagents demo"
+            self.useScenario = true
         }
-        self.title = title
     }
 
     @MainActor
@@ -113,7 +117,7 @@ final class SubagentsUITests: XCTestCase {
 
     @MainActor
     private func open() -> XCUIApplication {
-        let app = XCUIApplication.withoutDrafts()
+        let app = useScenario ? XCUIApplication.withScenario("subagents") : XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch

@@ -1,13 +1,12 @@
 import XCTest
 
-/// Sends two messages in a session on the paired server of an isolated Kit
-/// home whose model is the stand-in in script/fixtures/long_reply_model.py.
-/// The first one's reply is several screens long and shows from its top,
-/// with its nested list items wrapped; the second one's fits, so the
+/// Sends two messages: the first reply is several screens long and shows from
+/// its top, with its nested list items wrapped; the second fits, so the
 /// transcript follows it to the end. Opened again between them, the session
-/// starts at the long reply's top. Each message carries a #tag that the model
-/// repeats, so the session can be reused. Run by script/test_long_reply.sh,
-/// which names the session.
+/// starts at the long reply's top. By default runs directly against the
+/// in-memory `long-reply` scenario with no pairing, server, or model. Set
+/// `KIT_LONG_REPLY_SESSION` (via `script/test_long_reply.sh`) to run against a
+/// paired live server.
 final class LongReplyUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -15,10 +14,15 @@ final class LongReplyUITests: XCTestCase {
 
     @MainActor
     func testALongReplyShowsFromItsTop() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_LONG_REPLY_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_long_reply.sh against an isolated server with a session.")
+        let app: XCUIApplication
+        let title: String
+        if let envTitle = ProcessInfo.processInfo.environment["KIT_LONG_REPLY_SESSION"], !envTitle.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            title = envTitle
+        } else {
+            app = XCUIApplication.withScenario("long-reply")
+            title = "Long reply demo"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch

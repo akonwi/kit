@@ -1,0 +1,74 @@
+#if DEBUG
+import Foundation
+import KitClient
+
+/// Default conformances for `StubClient` covering `SessionService` endpoints
+/// that a scenario does not need to customize. Read-only queries return empty
+/// defaults and long-lived watches stay open until cancelled; unimplemented
+/// mutations throw `StubError.unimplemented`.
+extension StubClient {
+    // MARK: Composer uploads
+
+    func uploadVideo(_ session: String, file: URL) async throws -> WireAttachmentInfo {
+        throw StubError.unimplemented("uploadVideo")
+    }
+
+    func upload(_ session: String, filename: String, data: Data) async throws -> WireAttachmentInfo {
+        throw StubError.unimplemented("upload")
+    }
+
+    // MARK: Session mutations & commands
+
+    func submitPromptCommand(_ id: String, input: WirePromptCommandInput) async throws -> WirePromptSubmission {
+        throw StubError.unimplemented("submitPromptCommand")
+    }
+
+    func executePluginCommand(_ session: String, input: WirePluginCommandInput) async throws {
+        throw StubError.unimplemented("executePluginCommand")
+    }
+
+    func compactSession(_ id: String, input: WireCompactSessionInput) async throws -> WireCompactSessionResult {
+        throw StubError.unimplemented("compactSession")
+    }
+
+    func disposeSession(_ id: String) async throws {
+        try await deleteSession(id)
+    }
+
+    // MARK: Subagents
+
+    func configureSubagent(_ session: String, conversation: String, generation: UInt64,
+                           model: String?, thinking: String?) async throws -> SubagentConfigurationResult {
+        throw StubError.unimplemented("configureSubagent")
+    }
+
+    // MARK: Pull requests
+
+    func watchPullRequest(_ session: String, receive: @escaping @Sendable (SessionPullRequestUpdate) async -> Void) async throws {
+        throw PullRequestStreamNotServed()
+    }
+
+    // MARK: Video attachments
+
+    func videoContent(_ session: String, attachmentID: String, to destination: URL) async throws {
+        throw StubError.unimplemented("videoContent")
+    }
+
+    // MARK: Background tasks & bash
+
+    func backgroundTasks(session: String, running: Bool, limit: Int) async throws -> [BackgroundTaskRecord] { [] }
+
+    func backgroundTaskPage(session: String, listing: BackgroundTaskListing, limit: Int,
+                            cursor: String?) async throws -> BackgroundTaskPage {
+        BackgroundTaskPage(tasks: [], nextCursor: nil)
+    }
+
+    func cancelBackgroundTask(session: String, id: String) async throws -> BackgroundTaskRecord {
+        throw StubError.unimplemented("cancelBackgroundTask")
+    }
+
+    func readBackgroundTaskLog(session: String, id: String, offset: Int64) async throws -> BackgroundTaskLogChunk {
+        throw StubError.unimplemented("readBackgroundTaskLog")
+    }
+}
+#endif

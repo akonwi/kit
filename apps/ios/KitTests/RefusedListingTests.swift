@@ -32,7 +32,7 @@ private struct RevokedNetwork: SessionsNetwork {
     func sessionsByAttention(on server: SavedServer) async throws -> AttentionListing { try await http.sessionsByAttention() }
     func activity(on server: SavedServer) async throws -> [String: SessionTabStatus] { try await http.sessionActivity() }
     func snapshot(_ id: String, on server: SavedServer) async throws -> SessionExcerpt { try await http.snapshot(id) }
-    func client(for server: SavedServer) -> ServerClient {
+    func client(for server: SavedServer) -> any SessionService {
         ServerClient(serverID: server.name, connector: .url(server.address, credential: DeviceCredential(home: "test", name: server.name)),
                      tokens: MemoryTokens())
     }

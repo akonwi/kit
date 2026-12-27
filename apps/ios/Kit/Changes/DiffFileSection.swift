@@ -55,7 +55,7 @@ struct DiffFileBody: View {
     let file: WireDiffFileSummary
     let diff: DiffState
     let annotations: AnnotationState
-    let client: ServerClient
+    let client: any DiffClient & AnnotationClient
     let session: String
 
     private var reader: DiffState? { diff.fileStates[file.path] }

@@ -1,11 +1,11 @@
 import XCTest
 
-/// Reads the detail of each kind of model question in the dock, in a session
-/// on the paired server of an isolated Kit home whose model is the stand-in
-/// in script/fixtures/questions_model.py: a confirmation, a typed answer, a
-/// choice with an option's detail, and guided questions with the set's title
-/// and detail above each question. Run by script/test_dock_detail.sh, which
-/// names the session and starts the turn that asks them.
+/// Reads the detail of each kind of model question in the dock: a confirmation,
+/// a typed answer, a choice with an option's detail, and guided questions with
+/// the set's title and detail above each question. By default runs directly
+/// against the in-memory `dock-detail` scenario with no pairing, server, or
+/// model. Set `KIT_DOCK_DETAIL_SESSION` (via `script/test_dock_detail.sh`) to
+/// run against a paired live server.
 final class DockDetailUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -13,10 +13,15 @@ final class DockDetailUITests: XCTestCase {
 
     @MainActor
     func testTheDockShowsEachQuestionsDetail() throws {
-        guard let session = ProcessInfo.processInfo.environment["KIT_DOCK_DETAIL_SESSION"], !session.isEmpty else {
-            throw XCTSkip("Run script/test_dock_detail.sh against an isolated server with a session.")
+        let app: XCUIApplication
+        let session: String
+        if let envSession = ProcessInfo.processInfo.environment["KIT_DOCK_DETAIL_SESSION"], !envSession.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            session = envSession
+        } else {
+            app = XCUIApplication.withScenario("dock-detail")
+            session = "Dock detail"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", session)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "No session named \(session)")

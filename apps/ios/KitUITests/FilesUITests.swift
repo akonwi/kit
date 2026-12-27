@@ -14,11 +14,16 @@ final class FilesUITests: XCTestCase {
     }
 
     @MainActor
-    func testOpenFiles() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_FILES_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_files.sh against an isolated server.")
+    private func launchFiles() -> (app: XCUIApplication, title: String) {
+        if let envTitle = ProcessInfo.processInfo.environment["KIT_FILES_SESSION"], !envTitle.isEmpty {
+            return (XCUIApplication.withoutDrafts(), envTitle)
         }
-        let app = XCUIApplication.withoutDrafts()
+        return (XCUIApplication.withScenario("files"), "Files demo")
+    }
+
+    @MainActor
+    func testOpenFiles() throws {
+        let (app, title) = launchFiles()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -148,10 +153,7 @@ final class FilesUITests: XCTestCase {
 
     @MainActor
     func testTranscriptFileReferenceOpensWorkspaceImage() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_FILES_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_files.sh against an isolated server.")
-        }
-        let app = XCUIApplication.withoutDrafts()
+        let (app, title) = launchFiles()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch

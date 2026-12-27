@@ -13,11 +13,17 @@ final class SessionMenuUITests: XCTestCase {
     }
 
     @MainActor
-    func testSessionMenu() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_MENU_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_session_menu.sh against an isolated server with a session.")
+    private func launchMenu() -> (app: XCUIApplication, title: String, targetModel: String) {
+        let env = ProcessInfo.processInfo.environment
+        if let envTitle = env["KIT_MENU_SESSION"], !envTitle.isEmpty {
+            return (XCUIApplication.withoutDrafts(), envTitle, env["KIT_MENU_MODEL"] ?? "")
         }
-        let app = XCUIApplication.withoutDrafts()
+        return (XCUIApplication.withScenario("session-menu"), "Menu flow", "Stub Pro")
+    }
+
+    @MainActor
+    func testSessionMenu() throws {
+        let (app, title, target) = launchMenu()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -50,7 +56,6 @@ final class SessionMenuUITests: XCTestCase {
         command(app, "model")
         XCTAssertTrue(app.buttons["command-back"].waitForExistence(timeout: 5))
         attach(app, "Models")
-        let target = ProcessInfo.processInfo.environment["KIT_MENU_MODEL"] ?? ""
         if target.isEmpty || target == originalModel {
             app.buttons["command-close"].tap()
         } else {
@@ -88,10 +93,7 @@ final class SessionMenuUITests: XCTestCase {
     /// A long press on a row in the list offers Rename and Delete.
     @MainActor
     func testRowMenu() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_MENU_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_session_menu.sh against an isolated server with a session.")
-        }
-        let app = XCUIApplication.withoutDrafts()
+        let (app, title, _) = launchMenu()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
 
@@ -123,9 +125,8 @@ final class SessionMenuUITests: XCTestCase {
 
         openRowMenu(app, forkName)
         app.buttons["Delete…"].tap()
-        let confirm = app.buttons["Delete session"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Delete session?"].exists)
+        let confirm = app.alerts.firstMatch.buttons["Delete session"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Expected a confirmation alert to delete the session")
         attach(app, "Delete from the row")
         confirm.tap()
         XCTAssertTrue(waitForAbsence(row(app, forkName), timeout: 20), "Expected the fork to leave the list")

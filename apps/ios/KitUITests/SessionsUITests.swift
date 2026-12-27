@@ -1,29 +1,38 @@
 import XCTest
 
-/// Opens sessions on the paired server of an isolated Kit home, and selects
-/// text from a message. Run by script/test_sessions.sh, which names the
-/// sessions to open.
+/// Opens sessions and selects text from a message. By default this runs
+/// directly against the in-memory `sessions` scenario with no pairing or live
+/// server. Set `KIT_SESSION_TITLES` (e.g. via `script/test_sessions.sh`) to
+/// run the same flow against a paired live server.
 final class SessionsUITests: XCTestCase {
+    private static let scenarioTitles = ["Fix SSE reconnect", "Release notes"]
+
     override func setUp() {
         continueAfterFailure = false
     }
 
     @MainActor
-    func testSessionsListOpensATranscript() throws {
-        guard let titles = ProcessInfo.processInfo.environment["KIT_SESSION_TITLES"], !titles.isEmpty else {
-            throw XCTSkip("Run script/test_sessions.sh against an isolated server with sessions.")
+    private func launch() -> (app: XCUIApplication, titles: [String]) {
+        if let envTitles = ProcessInfo.processInfo.environment["KIT_SESSION_TITLES"], !envTitles.isEmpty {
+            return (XCUIApplication.withoutDrafts(), envTitles.split(separator: "|").map(String.init))
         }
-        let app = XCUIApplication.withoutDrafts()
+        return (XCUIApplication.withScenario("sessions"), Self.scenarioTitles)
+    }
+
+    @MainActor
+    func testSessionsListOpensATranscript() throws {
+        let (app, titles) = launch()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         attach(app, "Sessions")
 
-        for title in titles.split(separator: "|").map(String.init) {
+        for title in titles {
             let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 15), "\(title) is listed")
             row.tap()
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 15), "\(title) opens")
-            sleep(3)
+            XCTAssertTrue(app.staticTexts.matching(identifier: "prose").firstMatch.waitForExistence(timeout: 10),
+                          "\(title) shows transcript prose")
             attach(app, title)
             app.navigationBars.buttons.element(boundBy: 0).tap()
             XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 10))
@@ -35,16 +44,15 @@ final class SessionsUITests: XCTestCase {
     /// message to select part of it.
     @MainActor
     func testAMessageOpensToSelectText() throws {
-        guard let titles = ProcessInfo.processInfo.environment["KIT_SESSION_TITLES"], !titles.isEmpty,
-              let title = titles.split(separator: "|").first.map(String.init) else {
-            throw XCTSkip("Run script/test_sessions.sh against an isolated server with sessions.")
-        }
-        let app = XCUIApplication.withoutDrafts()
+        let (app, titles) = launch()
+        let title = try XCTUnwrap(titles.first)
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "\(title) is listed")
+        row.tap()
         XCTAssertTrue(app.buttons["session-menu"].waitForExistence(timeout: 15))
-        sleep(2)
+        XCTAssertTrue(app.staticTexts.matching(identifier: "prose").firstMatch.waitForExistence(timeout: 10))
 
         let message = app.staticTexts.matching(identifier: "prose").allElementsBoundByIndex.last { $0.isHittable }
         try XCTUnwrap(message, "Expected a message on screen").press(forDuration: 1.2)

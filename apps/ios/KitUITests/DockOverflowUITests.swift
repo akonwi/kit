@@ -1,11 +1,12 @@
 import XCTest
 
-/// Reads a plugin confirmation that is longer and wider than the dock, in a
-/// session on the paired server of an isolated Kit home: the whole title, a
-/// command and a table that scroll sideways, and the message's last line, then
-/// verifies the native sheet can be dismissed and expanded, then declines. Run by
-/// script/test_dock_overflow.sh, which names the session and asks the
-/// confirmation from its fixture plugin.
+/// Reads a plugin confirmation that is longer and wider than the dock: the
+/// whole title, a command and a table that scroll sideways, and the message's
+/// last line, then verifies the native sheet can be dismissed and expanded,
+/// then declines. By default runs directly against the in-memory
+/// `dock-overflow` scenario with no pairing or live server. Set
+/// `KIT_DOCK_SESSION` (via `script/test_dock_overflow.sh`) to run against a
+/// paired live server.
 final class DockOverflowUITests: XCTestCase {
     private let title = "Deploy the release branch to production, run the database migrations, "
         + "and restart every worker in all three regions?"
@@ -16,10 +17,15 @@ final class DockOverflowUITests: XCTestCase {
 
     @MainActor
     func testDockShowsAllOfALongRequest() throws {
-        guard let session = ProcessInfo.processInfo.environment["KIT_DOCK_SESSION"], !session.isEmpty else {
-            throw XCTSkip("Run script/test_dock_overflow.sh against an isolated server with a session.")
+        let app: XCUIApplication
+        let session: String
+        if let envSession = ProcessInfo.processInfo.environment["KIT_DOCK_SESSION"], !envSession.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            session = envSession
+        } else {
+            app = XCUIApplication.withScenario("dock-overflow")
+            session = "Dock overflow"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", session)).firstMatch

@@ -1,7 +1,7 @@
 import XCTest
 
-/// The Settings tab chooses the composer's send button style. Needs the app
-/// paired with a server, as after script/test_pairing.sh.
+/// The Settings tab chooses the composer's send button style. Runs directly
+/// against the in-memory `sessions` scenario with no pairing or live server.
 final class SettingsUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -9,12 +9,10 @@ final class SettingsUITests: XCTestCase {
 
     @MainActor
     func testTheSendButtonStyleIsChosenInSettings() throws {
-        let app = XCUIApplication.withoutDrafts()
+        let app = XCUIApplication.withScenario("sessions")
         app.launch()
         let tab = app.tabBars.buttons["Settings"]
-        guard tab.waitForExistence(timeout: 15) else {
-            throw XCTSkip("Pair the app with a server first, as script/test_pairing.sh does.")
-        }
+        XCTAssertTrue(tab.waitForExistence(timeout: 15))
         tab.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         let hold = app.buttons["Press and Hold"]

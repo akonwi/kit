@@ -28,7 +28,7 @@ struct FileScreen: View {
     var lines: FileLineRange?
     /// Whether the file is outside the session's folder.
     let onServer: Bool
-    let client: ServerClient
+    let client: any FileDownloadClient & AnnotationClient
     let feed: SessionFeed
     let composer: SessionComposer
     let actions: SessionActions
@@ -58,7 +58,7 @@ struct FileScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(path: String, lines: FileLineRange? = nil, onServer: Bool = false, client: ServerClient, feed: SessionFeed,
+    init(path: String, lines: FileLineRange? = nil, onServer: Bool = false, client: any FileDownloadClient & AnnotationClient, feed: SessionFeed,
          composer: SessionComposer, actions: SessionActions, interactions: SessionInteractions,
          openLink: @escaping (OpenedFile) -> Void = { _ in }) {
         self.path = path
