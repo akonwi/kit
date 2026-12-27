@@ -18034,6 +18034,88 @@
         ]
       }
     },
+    "/v1/sessions/{sessionID}/terminals/{terminalID}/attach": {
+      "get": {
+        "operationId": "attachTerminal",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Kit-Instance-ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Kit-Protocol-Version",
+            "required": true,
+            "schema": {
+              "enum": [
+                53
+              ],
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sessionID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "terminalID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedOrTerminalsCredentialExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/InstanceMismatch"
+          },
+          "421": {
+            "$ref": "#/components/responses/InvalidHost"
+          },
+          "426": {
+            "$ref": "#/components/responses/ProtocolMismatch"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerminalsRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "daemonBearer": []
+          }
+        ],
+        "tags": [
+          "terminals"
+        ]
+      }
+    },
     "/v1/sessions/{sessionID}/transcript": {
       "get": {
         "operationId": "getTranscriptPage",

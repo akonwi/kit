@@ -40,4 +40,14 @@ var (
 			{Status: http.StatusInternalServerError, Codes: []ErrorCode{ErrorInternal}},
 		},
 	}
+	// AttachTerminal upgrades to a bidirectional WebSocket carrying a canonical
+	// VT snapshot followed by live terminal output, input, resize, and metadata.
+	AttachTerminal = Operation[TerminalPath, NoBody, NoBody]{
+		ID: "attachTerminal", Tag: "terminals", Method: http.MethodGet, Path: "/v1/sessions/{sessionID}/terminals/{terminalID}/attach", Success: http.StatusSwitchingProtocols,
+		Errors: []ErrorResponse{
+			{Status: http.StatusBadRequest, Codes: []ErrorCode{ErrorInvalidRequest}},
+			{Status: http.StatusNotFound, Codes: []ErrorCode{ErrorNotFound}},
+			{Status: http.StatusInternalServerError, Codes: []ErrorCode{ErrorInternal}},
+		},
+	}
 )

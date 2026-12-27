@@ -65,7 +65,7 @@ func registerTerminalRoutes(mux *http.ServeMux, manager *terminal.Manager) {
 		return httpapi.NoBody{}, nil
 	})
 
-	mux.HandleFunc("GET /v1/sessions/{sessionID}/terminals/{terminalID}/attach", func(w http.ResponseWriter, r *http.Request) {
+	httpapi.HandleRaw(mux, httpapi.AttachTerminal, func(w http.ResponseWriter, r *http.Request) {
 		sessionID := r.PathValue("sessionID")
 		terminalID := r.PathValue("terminalID")
 		term, err := manager.Get(sessionID, terminalID)
