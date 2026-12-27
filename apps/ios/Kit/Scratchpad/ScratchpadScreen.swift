@@ -6,7 +6,7 @@ import SwiftUI
 /// unsaved edits, the draft stays and a notice offers to review the two.
 struct ScratchpadScreen: View {
     let pad: ScratchpadState
-    let client: ServerClient
+    let client: any ScratchpadClient
     let feed: SessionFeed
     @Environment(\.scenePhase) private var scenePhase
 
@@ -140,7 +140,7 @@ struct ScratchpadScreen: View {
 /// The shared copy compared with the draft, and what to keep.
 struct ScratchpadReviewScreen: View {
     let pad: ScratchpadState
-    let client: ServerClient
+    let client: any ScratchpadClient
     let session: String
     @State private var replacing = false
 

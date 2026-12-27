@@ -15,7 +15,7 @@ protocol SessionsNetwork: Sendable {
     func attentionDetail(on server: SavedServer) async throws -> [String: SessionAttentionActivity]
     func snapshot(_ id: String, on server: SavedServer) async throws -> SessionExcerpt
     /// A client for one server, for screens that watch a session.
-    func client(for server: SavedServer) -> ServerClient
+    func client(for server: SavedServer) -> any SessionService
     /// What hears which sessions the server deletes (ADR 0089).
     func deletions(on server: SavedServer) -> any SessionDeletionWatchingClient
 }
@@ -31,7 +31,11 @@ final class LiveSessionsNetwork: SessionsNetwork {
         self.tokens = tokens
     }
 
-    func client(for server: SavedServer) -> ServerClient {
+    func client(for server: SavedServer) -> any SessionService {
+        resolvedClient(for: server)
+    }
+
+    private func resolvedClient(for server: SavedServer) -> ServerClient {
         let key = server.name + "\u{1F}" + server.address
         return clients.withLock { clients in
             if let client = clients[key] { return client }
@@ -42,21 +46,21 @@ final class LiveSessionsNetwork: SessionsNetwork {
     }
 
     func sessionsByAttention(on server: SavedServer) async throws -> AttentionListing {
-        try await client(for: server).sessionsByAttention()
+        try await resolvedClient(for: server).sessionsByAttention()
     }
 
     func activity(on server: SavedServer) async throws -> [String: SessionTabStatus] {
-        try await client(for: server).sessionActivity()
+        try await resolvedClient(for: server).sessionActivity()
     }
 
-    func catalog(on server: SavedServer) -> (any SessionCatalogWatchingClient)? { client(for: server) }
+    func catalog(on server: SavedServer) -> (any SessionCatalogWatchingClient)? { resolvedClient(for: server) }
 
     func attentionDetail(on server: SavedServer) async throws -> [String: SessionAttentionActivity] {
-        try await client(for: server).sessionActivityByAttention()
+        try await resolvedClient(for: server).sessionActivityByAttention()
     }
 
     func snapshot(_ id: String, on server: SavedServer) async throws -> SessionExcerpt {
-        try await client(for: server).snapshot(id)
+        try await resolvedClient(for: server).snapshot(id)
     }
 }
 

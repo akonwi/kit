@@ -45,7 +45,7 @@ import Testing
         func late(_ event: SessionCatalogEvent, on route: Int) async { await callbacks[route]?(event) }
 
         nonisolated func catalog(on server: SavedServer) -> (any SessionCatalogWatchingClient)? { self }
-        nonisolated func client(for server: SavedServer) -> ServerClient { fatalError("not used by the catalog") }
+        nonisolated func client(for server: SavedServer) -> any SessionService { fatalError("not used by the catalog") }
         func sessionsByAttention(on server: SavedServer) async throws -> AttentionListing {
             requests.append("full")
             return .ordered(summary.map { .init(session: $0, status: .idle) })

@@ -540,7 +540,7 @@ final class FakeSessionsNetwork: SessionsNetwork, @unchecked Sendable {
         return session
     }
 
-    func client(for server: SavedServer) -> ServerClient {
+    func client(for server: SavedServer) -> any SessionService {
         ServerClient(serverID: server.name, connector: .url(server.address, credential: DeviceCredential(home: "test", name: server.name)),
                      tokens: MemoryTokens())
     }

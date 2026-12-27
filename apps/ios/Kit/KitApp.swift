@@ -9,16 +9,10 @@ struct KitApp: App {
     @State private var dictation: SessionDictation
 
     init() {
-        // Before anything reads the servers, drafts, or what's been seen.
-        SharedStorage.moveIntoGroup()
-        _store = State(initialValue: ServerStore.live())
-        #if DEBUG
-        // UI tests start without the drafts earlier tests left.
-        if ProcessInfo.processInfo.environment["KIT_FORGET_DRAFTS"] == "1" { SessionDrafts().forgetAll() }
-        #endif
-        let sessions = SessionsStore.live()
-        _sessions = State(initialValue: sessions)
-        _dictation = State(initialValue: SessionDictation(drafts: sessions.drafts))
+        let environment = AppEnvironment.launch()
+        _store = State(initialValue: environment.servers)
+        _sessions = State(initialValue: environment.sessions)
+        _dictation = State(initialValue: environment.dictation)
     }
 
     var body: some Scene {
