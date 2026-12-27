@@ -12,18 +12,17 @@
 # Screenshots of each step are kept in the result bundle.
 set -eu
 
-: "${KIT_HOME:?Set KIT_HOME to an isolated Kit home whose server is running}"
-case "$KIT_HOME" in
-  "$HOME/.kit" | "$HOME/.kit/") echo "Refusing the default Kit home; use an isolated one." >&2; exit 1 ;;
-esac
 title=${1:?Pass the title of a session on that server}
 file=${2:?Pass a file the uncommitted changes touch}
 branch_file=${3:?Pass a file the branch commits touch}
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 app_dir=$(CDPATH= cd -- "$script_dir/.." && pwd)
-simulator=${4:-$(xcrun simctl list devices booted | sed -n 's/.*(\([0-9A-F-]\{36\}\)) (Booted).*/\1/p' | head -n 1)}
-[ -n "$simulator" ] || { echo "Boot a simulator or pass its UDID." >&2; exit 1; }
+. "$script_dir/lib/flow.sh"
+flow_init
+flow_require_home
+flow_header "iOS changes flow"
+simulator=$(flow_simulator "${4:-}")
 
 cd "$app_dir"
 TEST_RUNNER_KIT_CHANGES_SESSION="$title" TEST_RUNNER_KIT_CHANGES_FILE="$file" TEST_RUNNER_KIT_CHANGES_BRANCH_FILE="$branch_file" \
