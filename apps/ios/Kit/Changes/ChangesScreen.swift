@@ -146,7 +146,6 @@ struct ChangesScreen: View {
                 .foregroundStyle(Theme.text)
                 .accessibilityLabel("Changes options")
         }
-        .accessibilityIdentifier("changes-menu")
     }
 
     // MARK: Content

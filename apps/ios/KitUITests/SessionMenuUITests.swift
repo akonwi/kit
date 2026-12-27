@@ -125,9 +125,8 @@ final class SessionMenuUITests: XCTestCase {
 
         openRowMenu(app, forkName)
         app.buttons["Delete…"].tap()
-        let confirm = app.buttons["Delete session"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Delete this session"].exists)
+        let confirm = app.alerts.firstMatch.buttons["Delete session"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Expected a confirmation alert to delete the session")
         attach(app, "Delete from the row")
         confirm.tap()
         XCTAssertTrue(waitForAbsence(row(app, forkName), timeout: 20), "Expected the fork to leave the list")

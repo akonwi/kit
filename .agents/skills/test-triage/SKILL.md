@@ -13,7 +13,9 @@ failures precisely, and avoid treating every test failure like a product bug.
 ## Workflow
 
 1. Detect the test harness.
-   - Use `xcodebuild test` for Xcode-based projects.
+   - Use `xcodebuild test` for Xcode-based projects (for writing or refactoring
+  Apple unit/UI tests, seams, assertions, and `StubServer` scenarios, use the
+  `apple-testing` skill).
    - Use `swift test` for SwiftPM packages.
    - For Go `-race` reports, hangs, or timing flakes, use the
      `go-concurrency` skill's testing and triage section.

@@ -23,13 +23,10 @@ struct SessionMenu: View {
                     Image(systemName: "plus.forwardslash.minus")
                 }
                 .accessibilityLabel("Changes, \(ChangesFormat.summary(diff))")
-                .accessibilityIdentifier("changes")
                 Button("Open File…", systemImage: "doc", action: openFile)
-                    .accessibilityIdentifier("open-file")
                 // Temporary sessions have no scratchpad, as on the Mac.
                 if !actions.temporary {
                     Button("Scratchpad", systemImage: "note.text", action: openScratchpad)
-                        .accessibilityIdentifier("scratchpad")
                 }
             }
             Section {

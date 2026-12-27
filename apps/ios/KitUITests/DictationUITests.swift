@@ -307,7 +307,7 @@ final class DictationUITests: XCTestCase {
         let menu = app.buttons["session-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         menu.tap()
-        let item = app.buttons["scratchpad"].exists ? app.buttons["scratchpad"] : app.buttons["Scratchpad"]
+        let item = app.buttons["Scratchpad"]
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         item.tap()
         XCTAssertTrue(app.textViews["scratchpad-editor"].waitForExistence(timeout: 10))

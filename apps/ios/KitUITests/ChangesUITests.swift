@@ -63,7 +63,7 @@ final class ChangesUITests: XCTestCase {
         XCTAssertTrue(waitForAbsence(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", file, "folded")).firstMatch, timeout: 5))
 
         // Wrap lines, then back.
-        let changesMenu = app.buttons["changes-menu"].exists ? app.buttons["changes-menu"] : app.buttons["Changes options"]
+        let changesMenu = app.buttons["Changes options"]
         changesMenu.tap()
         let wrap = app.switches["Wrap lines"].exists ? app.switches["Wrap lines"] : app.buttons["Wrap lines"]
         XCTAssertTrue(wrap.waitForExistence(timeout: 5))

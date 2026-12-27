@@ -44,7 +44,7 @@ final class ScratchpadUITests: XCTestCase {
         let menu = app.buttons["session-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 15))
         menu.tap()
-        let item = app.buttons["scratchpad"].exists ? app.buttons["scratchpad"] : app.buttons["Scratchpad"]
+        let item = app.buttons["Scratchpad"]
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         item.tap()
         let editor = app.textViews["scratchpad-editor"]
@@ -112,7 +112,7 @@ final class ScratchpadUITests: XCTestCase {
             // Reopen the pad to verify the save on close persisted on StubServer.
             XCTAssertTrue(menu.waitForExistence(timeout: 10))
             menu.tap()
-            let reopen = app.buttons["scratchpad"].exists ? app.buttons["scratchpad"] : app.buttons["Scratchpad"]
+            let reopen = app.buttons["Scratchpad"]
             XCTAssertTrue(reopen.waitForExistence(timeout: 5))
             reopen.tap()
             XCTAssertTrue(editor.waitForExistence(timeout: 10))

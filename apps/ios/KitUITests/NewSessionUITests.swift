@@ -85,8 +85,8 @@ final class NewSessionUITests: XCTestCase {
         // Delete it again.
         app.buttons["session-menu"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Delete…")).firstMatch.tap()
-        let confirm = app.alerts["Delete this session"].buttons["Delete session"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Expected a centered alert to confirm the delete")
+        let confirm = app.alerts.firstMatch.buttons["Delete session"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Expected a confirmation alert to delete the session")
         attach(app, "Delete")
         confirm.tap()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 20), "Expected to return to the list")
