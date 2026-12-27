@@ -1,0 +1,13 @@
+[package]
+name = "kit-mac-rune"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rune = { path = ".rune-src/crates/rune" }
+rune-kit = { path = ".rune-src/crates/rune-kit", features = ["markdown", "mermaid"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+url = "2"
