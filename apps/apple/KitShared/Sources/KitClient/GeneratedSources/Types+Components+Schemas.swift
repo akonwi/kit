@@ -10910,7 +10910,7 @@ extension Components {
             /// - Remark: Generated from `#/components/schemas/TerminalInfo/columns`.
             public var columns: Swift.Int
             /// - Remark: Generated from `#/components/schemas/TerminalInfo/createdAt`.
-            public var createdAt: Foundation.Date
+            public var createdAt: Swift.String
             /// - Remark: Generated from `#/components/schemas/TerminalInfo/directory`.
             public var directory: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TerminalInfo/exitStatus`.
@@ -10942,7 +10942,7 @@ extension Components {
             ///   - title:
             public init(
                 columns: Swift.Int,
-                createdAt: Foundation.Date,
+                createdAt: Swift.String,
                 directory: Swift.String? = nil,
                 exitStatus: Swift.Int? = nil,
                 hasForegroundProcess: Swift.Bool,

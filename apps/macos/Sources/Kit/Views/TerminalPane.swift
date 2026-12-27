@@ -24,7 +24,7 @@ struct TerminalPane: View {
                 LiveViewHost(view: hosted).workspaceFocusTarget(pane)
             }
         }
-        .task(id: visible) {
+        .task(id: "\(visible)|\(sessionID ?? "")") {
             if visible, hosted == nil {
                 hosted = await tab.open(client: client, sessionID: sessionID, theme: theme)
             }

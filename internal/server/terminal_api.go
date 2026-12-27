@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"sync"
+	"time"
 
 	protocol "github.com/akonwi/kit/api/contract"
 	"github.com/akonwi/kit/internal/httpapi"
@@ -26,7 +27,7 @@ func projectTerminalInfo(meta terminal.Metadata) protocol.TerminalInfo {
 		HasForegroundProcess: meta.HasForegroundProcess,
 		Running:              meta.Running,
 		ExitStatus:           meta.ExitStatus,
-		CreatedAt:            meta.CreatedAt,
+		CreatedAt:            meta.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }
 

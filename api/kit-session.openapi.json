@@ -9280,7 +9280,6 @@
             "type": "integer"
           },
           "createdAt": {
-            "format": "date-time",
             "type": "string"
           },
           "directory": {

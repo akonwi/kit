@@ -2006,7 +2006,7 @@ public final class HTTPClient: ScratchpadClient, TerminalClient, DiffClient, Ann
         }
     }
 
-    public func terminalAttachRequest(session id: String, terminalID: String) throws -> URLRequest {
+    public func terminalAttachRequest(session id: String, terminalID: String) async throws -> URLRequest {
         guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
             throw ClientError.invalidPayload
         }

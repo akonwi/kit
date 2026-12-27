@@ -81,7 +81,8 @@ func (e *ghosttyEmulator) SnapshotVT() ([]byte, error) {
 	f, err := libghostty.NewFormatter(
 		e.term,
 		libghostty.WithFormatterFormat(libghostty.FormatterFormatVT),
-		libghostty.WithFormatterExtras(libghostty.FormatterExtrasAll),
+		// Omit OSC 4 palette overrides so attaching clients keep their own theme palette.
+		libghostty.WithFormatterExtras(libghostty.FormatterExtrasAll&^libghostty.FormatterExtraPalette),
 	)
 	if err != nil {
 		return nil, err

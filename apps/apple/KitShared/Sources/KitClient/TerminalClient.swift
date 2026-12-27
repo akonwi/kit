@@ -48,7 +48,7 @@ public struct RemoteTerminalRecord: Codable, Equatable, Sendable {
             hasForegroundProcess: wire.hasForegroundProcess,
             running: wire.running,
             exitStatus: wire.exitStatus,
-            createdAt: ISO8601DateFormatter().string(from: wire.createdAt)
+            createdAt: wire.createdAt
         )
     }
 }
@@ -64,5 +64,5 @@ public protocol TerminalClient: SessionClient {
         lines: UInt16?
     ) async throws -> RemoteTerminalRecord
     func deleteTerminal(session id: String, terminalID: String) async throws
-    func terminalAttachRequest(session id: String, terminalID: String) throws -> URLRequest
+    func terminalAttachRequest(session id: String, terminalID: String) async throws -> URLRequest
 }

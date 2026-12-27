@@ -1,20 +1,18 @@
 package contract
 
-import "time"
-
 // TerminalInfo describes a server-authoritative interactive terminal scoped
 // to a Kit session.
 type TerminalInfo struct {
-	ID                   string    `json:"id"`
-	SessionID            string    `json:"sessionId"`
-	Title                string    `json:"title,omitempty"`
-	Directory            string    `json:"directory,omitempty"`
-	Columns              uint16    `json:"columns"`
-	Lines                uint16    `json:"lines"`
-	HasForegroundProcess bool      `json:"hasForegroundProcess"`
-	Running              bool      `json:"running"`
-	ExitStatus           *int      `json:"exitStatus,omitempty"`
-	CreatedAt            time.Time `json:"createdAt"`
+	ID                   string `json:"id"`
+	SessionID            string `json:"sessionId"`
+	Title                string `json:"title,omitempty"`
+	Directory            string `json:"directory,omitempty"`
+	Columns              uint16 `json:"columns"`
+	Lines                uint16 `json:"lines"`
+	HasForegroundProcess bool   `json:"hasForegroundProcess"`
+	Running              bool   `json:"running"`
+	ExitStatus           *int   `json:"exitStatus,omitempty"`
+	CreatedAt            string `json:"createdAt"`
 }
 
 // TerminalList lists active terminals for a session.

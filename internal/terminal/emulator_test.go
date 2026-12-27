@@ -39,6 +39,9 @@ func TestGhosttyEmulatorSnapshotAndMetadata(t *testing.T) {
 	if !bytes.Contains(vt, []byte("Hello,")) || !bytes.Contains(vt, []byte("world")) {
 		t.Fatalf("SnapshotVT() missing expected text: %q", vt)
 	}
+	if bytes.Contains(vt, []byte("]4;")) {
+		t.Fatalf("SnapshotVT() must not emit OSC 4 palette overrides: %q", vt)
+	}
 
 	// Replaying the VT snapshot into a fresh emulator reproduces the visible text.
 	replay, err := newGhosttyEmulator(80, 24)
