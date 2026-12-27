@@ -2054,7 +2054,17 @@ public final class HTTPClient: ScratchpadClient, TerminalClient, DiffClient, Ann
 
     public func terminalWebSocketTask(session id: String, terminalID: String) async throws -> URLSessionWebSocketTask {
         let request = try await terminalAttachRequest(session: id, terminalID: terminalID)
-        return session.webSocketTask(with: request)
+        // ServerClient resolves ephemeral HTTPClients (always for local homes,
+        // and periodically rotated for remote servers), and HTTPClient.deinit
+        // invalidates its own URLSession. Give the WebSocket task an independent
+        // URLSession that cleans itself up once the task finishes.
+        let configuration = session.configuration
+        configuration.timeoutIntervalForRequest = .infinity
+        configuration.timeoutIntervalForResource = .infinity
+        let wsSession = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+        let task = wsSession.webSocketTask(with: request)
+        wsSession.finishTasksAndInvalidate()
+        return task
     }
 
     public func scratchpad(session id: String) async throws -> ScratchpadRecord {
