@@ -7,14 +7,7 @@ import KitClient
 /// defaults and long-lived watches stay open until cancelled; unimplemented
 /// mutations throw `StubError.unimplemented`.
 extension StubClient {
-    // MARK: Composer & files
-
-    func fileIndex(_ session: String, refresh: Bool) async throws -> FileIndex {
-        FileIndex(paths: [])
-    }
-
-    func files(_ session: String) async throws -> [String] { [] }
-    func files(_ session: String, refresh: Bool) async throws -> [String] { [] }
+    // MARK: Composer uploads
 
     func uploadVideo(_ session: String, file: URL) async throws -> WireAttachmentInfo {
         throw StubError.unimplemented("uploadVideo")
@@ -22,10 +15,6 @@ extension StubClient {
 
     func upload(_ session: String, filename: String, data: Data) async throws -> WireAttachmentInfo {
         throw StubError.unimplemented("upload")
-    }
-
-    func resolveAttachments(_ session: String, ids: [String]) async throws -> WireAttachmentResolution {
-        WireAttachmentResolution(attachments: [], missingAttachmentIds: ids)
     }
 
     // MARK: Session mutations & commands
@@ -46,33 +35,11 @@ extension StubClient {
         try await deleteSession(id)
     }
 
-    // MARK: Annotations
-
-    func annotations(_ session: String) async throws -> [FileAnnotation] { [] }
-
-    func createAnnotation(_ session: String, input: WireCreateAnnotationInput) async throws -> FileAnnotation {
-        throw StubError.unimplemented("createAnnotation")
-    }
-
-    func updateAnnotation(_ session: String, input: WireUpdateAnnotationInput) async throws -> FileAnnotation {
-        throw StubError.unimplemented("updateAnnotation")
-    }
-
-    func deleteAnnotation(_ session: String, id: UInt64) async throws {
-        throw StubError.unimplemented("deleteAnnotation")
-    }
-
     // MARK: Subagents
-
-    func subagentTranscript(session: String, conversation: String) async throws -> [TranscriptMessage] { [] }
 
     func configureSubagent(_ session: String, conversation: String, generation: UInt64,
                            model: String?, thinking: String?) async throws -> SubagentConfigurationResult {
         throw StubError.unimplemented("configureSubagent")
-    }
-
-    func dismissSubagent(_ session: String, conversation: String, generation: UInt64) async throws {
-        throw StubError.unimplemented("dismissSubagent")
     }
 
     // MARK: Pull requests
@@ -105,27 +72,10 @@ extension StubClient {
         throw StubError.unimplemented("readDiff")
     }
 
-    // MARK: Files & attachments
-
-    func downloadFile(_ session: String, target: FileDownloadTarget, cachedRevision: String?, maxBytes: Int64?,
-                      to destination: URL, progress: (@Sendable (Int64, Int64?) -> Void)?) async throws -> FileDownloadResult {
-        throw StubError.unimplemented("downloadFile")
-    }
-
-    func checkFile(_ session: String, target: FileDownloadTarget) async throws -> FileDownloadInfo {
-        throw StubError.unimplemented("checkFile")
-    }
-
-    func workspace(_ session: String) async throws -> WireWorkspaceRef {
-        throw StubError.unimplemented("workspace")
-    }
+    // MARK: Video attachments
 
     func videoContent(_ session: String, attachmentID: String, to destination: URL) async throws {
         throw StubError.unimplemented("videoContent")
-    }
-
-    func attachmentContent(_ session: String, info: WireAttachmentInfo) async throws -> Data {
-        throw StubError.unimplemented("attachmentContent")
     }
 
     // MARK: Background tasks & bash

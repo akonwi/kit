@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import KitClient
+import UIKit
 
 /// One self-contained UI test environment: saved servers plus the stub
 /// network answering for them.
@@ -28,6 +29,10 @@ enum UITestScenarios {
         case "new-session": newSessionScenario()
         case "session-menu": sessionMenuScenario()
         case "session-deleted": sessionDeletedScenario()
+        case "gallery": galleryScenario()
+        case "tables": tablesScenario()
+        case "files": filesScenario()
+        case "subagents": subagentsScenario()
         default: nil
         }
     }
@@ -761,6 +766,288 @@ enum UITestScenarios {
             }
         )
         return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
+    }
+
+    // MARK: Gallery
+
+    /// A session with a 4-image filmstrip (`photo-1.png`, `photo-2.png`,
+    /// `screenshot.png`, `photo-3.png`) backed by generated distinct PNGs.
+    private static func galleryScenario() -> UITestScenario {
+        let now = Date()
+        let sessionID = "sess_gallery"
+        let specs: [(id: String, name: String, palette: [UIColor])] = [
+            ("att_photo_1", "photo-1.png", [.systemRed, .systemOrange, .systemYellow, .systemGreen, .systemBlue, .systemPurple]),
+            ("att_photo_2", "photo-2.png", [.systemTeal, .systemIndigo, .systemCyan, .systemMint]),
+            ("att_screenshot", "screenshot.png", [.systemPink, .systemBrown, .systemGray, .systemOrange]),
+            ("att_photo_3", "photo-3.png", [.systemGreen, .systemBlue, .systemRed, .systemYellow]),
+        ]
+        var stubAttachments: [StubServer.StubAttachment] = []
+        var transcriptAttachments: [TranscriptAttachment] = []
+        for (index, spec) in specs.enumerated() {
+            let png = makePatternPNG(width: 600, height: 400, colors: spec.palette)
+            let info = WireAttachmentInfo(
+                id: spec.id,
+                sessionId: sessionID,
+                filename: spec.name,
+                mediaType: "image/png",
+                size: Int64(png.count),
+                sha256: String(repeating: "\(index + 1)", count: 64),
+                createdAt: "2026-01-01T00:00:00Z",
+                width: 600,
+                height: 400
+            )
+            stubAttachments.append(.init(info: info, data: png))
+            transcriptAttachments.append(TranscriptAttachment(id: spec.id, filename: spec.name, mediaType: "image/png", isImage: true))
+        }
+        let session = SessionExcerpt(
+            id: sessionID,
+            title: "Gallery demo",
+            sourceTitle: "Kit server",
+            model: "stub/fast",
+            thinking: "off",
+            workspace: "kit",
+            cwd: "/Users/demo/kit",
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-30)),
+            messages: [
+                TranscriptMessage(id: "gal1", role: "user", text: "Four screenshots from the run.", tools: [],
+                                  attachments: transcriptAttachments),
+                TranscriptMessage(id: "gal2", role: "assistant", text: "All four images are attached.", tools: []),
+            ],
+            configurationRevision: 1
+        )
+        let server = StubServer(attachments: stubAttachments, sessions: [session])
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
+    }
+
+    // MARK: Tables
+
+    /// Workspace with `orders.csv`, 300-row `wide.tsv`, and malformed `broken.csv`.
+    private static func tablesScenario() -> UITestScenario {
+        let now = Date()
+        let orders = """
+        Order,Units,Notes
+        A-105,2,"Deliver after 4,
+        use west door"
+        A-104,10,Backorder
+        A-106,24,Ready
+        """
+        let weekHeaders = (1...24).map { "Week \($0)" }
+        let columns = ["Order", "Customer", "Region", "Units", "Price", "Status"] + weekHeaders
+        let regions = ["NE", "SW", "EU", "APAC"]
+        let statuses = ["Ready", "Backorder", "Hold for QA", ""]
+        var wideLines = [columns.joined(separator: "\t")]
+        wideLines.reserveCapacity(301)
+        for row in 1...300 {
+            let orderID = String(format: "B-%05d", row)
+            var values = [
+                orderID,
+                "Customer \(100 + (row * 17) % 3900)",
+                regions[row % regions.count],
+                "\(1 + (row * 13) % 500)",
+                String(format: "%.2f", Double(5 + (row * 29) % 990) + 0.5),
+                statuses[row % statuses.count],
+            ]
+            values += (1...24).map { "\((row + $0) % 90)" }
+            wideLines.append(values.joined(separator: "\t"))
+        }
+        let broken = "Order,Units,Notes\nA-104,10,Backorder\nA-105,2,\"Deliver after 4,\nuse west door\nA-106,24,Ready\n"
+
+        let files: [(String, StubServer.StubFile)] = [
+            ("orders.csv", .init(text: orders + "\n", revision: StubServer.fileRevision(1))),
+            ("wide.tsv", .init(text: wideLines.joined(separator: "\n") + "\n", revision: StubServer.fileRevision(2))),
+            ("broken.csv", .init(text: broken, revision: StubServer.fileRevision(3))),
+        ]
+        let session = SessionExcerpt(
+            id: "sess_tables",
+            title: "Tables demo",
+            sourceTitle: "Kit server",
+            model: "stub/fast",
+            thinking: "off",
+            workspace: "tables",
+            cwd: "/Users/demo/tables",
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-30)),
+            messages: [
+                TranscriptMessage(id: "tb1", role: "assistant", text: "Open orders.csv, wide.tsv, or broken.csv.", tools: []),
+            ],
+            configurationRevision: 1
+        )
+        let server = StubServer(files: files, sessions: [session])
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
+    }
+
+    // MARK: Files
+
+    /// Workspace with `Sources/Client/HTTPClient.swift`, `docs/pairing.md`,
+    /// `sample.zip`, and `logo.png`, plus a reply with a `[workspace logo](./logo.png)` link.
+    private static func filesScenario() -> UITestScenario {
+        let now = Date()
+        var swiftLines = ["import Foundation", "", "/// A client for the Kit session API."]
+        for i in 1...60 {
+            if i % 20 == 1 {
+                swiftLines.append("// MARK: Section \(i / 20 + 1)")
+            } else if i % 7 == 0 {
+                swiftLines.append("    let value\(i) = \"string \(i)\" // note \(i)")
+            } else if i % 5 == 0 {
+                swiftLines.append("    func step\(i)(_ input: Int) -> Int { input * \(i) }")
+            } else {
+                swiftLines.append("    var field\(i): Int = \(i)")
+            }
+        }
+        let pairingMD = """
+        # Pairing a device
+
+        A paired device holds its own credential for one server. Pair from the machine that runs the server, then enter the code on the device.
+
+        ```sh
+        kit server pair
+        ```
+
+        ## Codes
+
+        - A code works once and expires after five minutes.
+        - Remove a device with `kit server devices`.
+        """
+        let logoPNG = makePatternPNG(width: 120, height: 120, colors: [.systemBlue, .systemTeal, .systemIndigo])
+        // Valid ZIP header with binary bytes so FileReader classifies it as binary.
+        let binaryZip = Data([0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0xFF, 0xFE, 0x00, 0x01])
+
+        let files: [(String, StubServer.StubFile)] = [
+            ("Sources/Client/HTTPClient.swift", .init(text: swiftLines.joined(separator: "\n") + "\n", revision: StubServer.fileRevision(10))),
+            ("docs/pairing.md", .init(text: pairingMD + "\n", revision: StubServer.fileRevision(11))),
+            ("sample.zip", .init(data: binaryZip, revision: StubServer.fileRevision(12))),
+            ("logo.png", .init(data: logoPNG, revision: StubServer.fileRevision(13))),
+            ("README.md", .init(text: "# Demo\n\nA project for the iOS Files test.\n", revision: StubServer.fileRevision(14))),
+        ]
+        let session = SessionExcerpt(
+            id: "sess_files",
+            title: "Files demo",
+            sourceTitle: "Kit server",
+            model: "stub/fast",
+            thinking: "off",
+            workspace: "files",
+            cwd: "/Users/demo/files",
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-30)),
+            messages: [
+                TranscriptMessage(id: "fl1", role: "assistant", text: "Browse the workspace files from the menu.", tools: []),
+            ],
+            configurationRevision: 1
+        )
+        let server = StubServer(
+            files: files,
+            sessions: [session],
+            onPrompt: { server, id, input in
+                let replyText = input.text == "Show the workspace logo"
+                    ? "Open the [workspace logo](./logo.png)."
+                    : "Got your comment."
+                let replyID = await server.makeMessageID()
+                await server.update(id) { session in
+                    session.activeRunID = nil
+                    session.activity = nil
+                    session.messages.append(TranscriptMessage(id: replyID, role: "assistant", text: replyText, tools: []))
+                }
+            }
+        )
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
+    }
+
+    // MARK: Subagents
+
+    /// Five subagents (`tester` failed, `reviewer` working, `scout`/`librarian`/`designer` done)
+    /// with transcripts and Main-transcript start links.
+    private static func subagentsScenario() -> UITestScenario {
+        let now = Date()
+        let items: [SubagentRoster.Item] = [
+            .init(name: "tester", description: "Runs tests", model: "openai/gpt-5.5", status: "failed",
+                  conversationID: "conv_tester", updatedAt: timestamp(now.addingTimeInterval(-20)),
+                  thinkingLevel: "high", generation: 1),
+            .init(name: "reviewer", description: "Reviews diffs", model: "openai/gpt-5.5", status: "running",
+                  conversationID: "conv_reviewer", updatedAt: timestamp(now.addingTimeInterval(-10)),
+                  thinkingLevel: "high", generation: 1, activeTaskID: "task_rev"),
+            .init(name: "scout", description: "Searches code", model: "openai/gpt-5.5", status: "idle",
+                  conversationID: "conv_scout", updatedAt: timestamp(now.addingTimeInterval(-40)),
+                  thinkingLevel: "medium", generation: 1),
+            .init(name: "librarian", description: "Reads docs", model: "openai/gpt-5.5", status: "idle",
+                  conversationID: "conv_librarian", updatedAt: timestamp(now.addingTimeInterval(-50)),
+                  thinkingLevel: "medium", generation: 1),
+            .init(name: "designer", description: "Checks UI", model: "openai/gpt-5.5", status: "idle",
+                  conversationID: "conv_designer", updatedAt: timestamp(now.addingTimeInterval(-60)),
+                  thinkingLevel: "medium", generation: 1),
+        ]
+        let transcripts: [String: [TranscriptMessage]] = [
+            "conv_reviewer": [
+                TranscriptMessage(id: "rev_1", role: "user", text: "Review the SSE resume change and flag any ordering bugs.", tools: []),
+                TranscriptMessage(id: "rev_2", role: "assistant", text: "Checking cursor handling on reconnect.", tools: []),
+            ],
+            "conv_tester": [
+                TranscriptMessage(id: "tst_1", role: "user", text: "Run the reconnect stress test.", tools: []),
+                TranscriptMessage(id: "tst_2", role: "assistant", text: "Encountered a timeout on iteration 4.", tools: []),
+            ],
+            "conv_scout": [
+                TranscriptMessage(id: "sct_1", role: "user", text: "Locate all callers of resume.", tools: []),
+                TranscriptMessage(id: "sct_2", role: "assistant", text: "Found 3 callers.", tools: []),
+            ],
+            "conv_librarian": [
+                TranscriptMessage(id: "lib_1", role: "user", text: "Find the cursor protocol ADR.", tools: []),
+                TranscriptMessage(id: "lib_2", role: "assistant", text: "ADR 0089 covers deletion and stream resumption.", tools: []),
+            ],
+            "conv_designer": [
+                TranscriptMessage(id: "des_1", role: "user", text: "Audit the strip spacing.", tools: []),
+                TranscriptMessage(id: "des_2", role: "assistant", text: "Spacing matches the design spec.", tools: []),
+            ],
+        ]
+        let startTools = ["scout", "librarian", "designer", "tester", "reviewer"].enumerated().map { idx, name in
+            ToolActivity(
+                id: "tool_sub_\(idx)",
+                name: "subagent",
+                summary: "",
+                output: "Started \(name)",
+                arguments: #"{"action":"start","agent":"\#(name)","message":"Help with \#(name)"}"#,
+                failed: false,
+                status: "Done"
+            )
+        }
+        let session = SessionExcerpt(
+            id: "sess_subagents",
+            title: "Subagents demo",
+            sourceTitle: "Kit server",
+            model: "openai/gpt-5.5",
+            thinking: "high",
+            workspace: "kit",
+            cwd: "/Users/demo/kit",
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-10)),
+            messages: [
+                TranscriptMessage(id: "sa_u1", role: "user", text: "Coordinate the five agents.", tools: []),
+                TranscriptMessage(id: "sa_t1", role: "tools", text: "", tools: startTools),
+                TranscriptMessage(id: "sa_a1", role: "assistant", text: "All five subagents have been started.", tools: []),
+            ],
+            subagents: SubagentRoster(items: items),
+            configurationRevision: 1
+        )
+        let server = StubServer(subagentTranscripts: transcripts, sessions: [session])
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
+    }
+
+    /// Generates a crisp PNG with distinct vertical color bands so zoom + pan
+    /// visibly changes the center pixels.
+    private static func makePatternPNG(width: Int, height: Int, colors: [UIColor]) -> Data {
+        let size = CGSize(width: width, height: height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        return renderer.pngData { context in
+            let bandWidth = size.width / CGFloat(max(colors.count, 1))
+            for (index, color) in colors.enumerated() {
+                color.setFill()
+                context.fill(CGRect(x: CGFloat(index) * bandWidth, y: 0, width: bandWidth + 1, height: size.height))
+            }
+            // Add high-contrast horizontal stripe in the upper half for clear vertical landmarks too.
+            UIColor.white.withAlphaComponent(0.35).setFill()
+            context.fill(CGRect(x: 0, y: size.height * 0.2, width: size.width, height: size.height * 0.15))
+        }
     }
 
     private static func hashTag(in text: String) -> String {

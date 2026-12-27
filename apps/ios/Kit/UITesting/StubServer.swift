@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import KitClient
+import UIKit
 
 /// Errors raised by `StubServer` for endpoints a scenario has not configured.
 enum StubError: LocalizedError {
@@ -41,15 +42,45 @@ actor StubServer {
     typealias InteractionHandler = @Sendable (StubServer, String, WireInteractionResponse) async -> Void
     typealias WatchHandler = @Sendable (StubServer, String) async -> Void
 
+    struct StubFile: Sendable {
+        let data: Data
+        let revision: String
+        let modifiedAt: String
+
+        init(text: String, revision: String, modifiedAt: String = "2026-01-01T00:00:00Z") {
+            self.data = Data(text.utf8)
+            self.revision = revision
+            self.modifiedAt = modifiedAt
+        }
+
+        init(data: Data, revision: String, modifiedAt: String = "2026-01-01T00:00:00Z") {
+            self.data = data
+            self.revision = revision
+            self.modifiedAt = modifiedAt
+        }
+    }
+
+    struct StubAttachment: Sendable {
+        let info: WireAttachmentInfo
+        let data: Data
+    }
+
     let serverID: String
     let kitVersion: String
     let homePath: String
+    let workspaceID: String
     let availableModels: [WireModelCapability]
     let settings: ServerSettings
 
     private var order: [String]
     private var sessionsByID: [String: SessionExcerpt]
     private var queuedBySession: [String: [WirePromptInput]] = [:]
+    private var filesByPath: [String: StubFile]
+    private var fileOrder: [String]
+    private var annotationsBySession: [String: [FileAnnotation]] = [:]
+    private var nextAnnotationID: UInt64 = 1
+    private var attachmentsByID: [String: StubAttachment]
+    private var subagentTranscripts: [String: [TranscriptMessage]]
     private var watchers: [String: [UUID: @Sendable (SessionExcerpt) async -> Void]] = [:]
     private var vcsWatchers: [String: [UUID: @Sendable (WireSessionVCSStatus) async -> Void]] = [:]
     private var deletionWatchers: [UUID: @Sendable ([String]) async -> Void] = [:]
@@ -63,6 +94,13 @@ actor StubServer {
     private var onPrompt: PromptHandler?
     private var onInteraction: InteractionHandler?
     private var onWatch: WatchHandler?
+
+    static let defaultWorkspaceID = "workspace_" + String(repeating: "a", count: 43)
+
+    static func fileRevision(_ index: Int) -> String {
+        let suffix = String(format: "%04d", index)
+        return "file_" + String(repeating: "f", count: 39) + suffix
+    }
 
     static let defaultModels: [WireModelCapability] = [
         WireModelCapability(
@@ -89,15 +127,31 @@ actor StubServer {
             inputs: nil,
             available: true
         ),
+        WireModelCapability(
+            id: "openai/gpt-5.5",
+            name: "GPT-5.5",
+            provider: "openai",
+            api: "responses",
+            contextWindow: 200_000,
+            maxInputTokens: nil,
+            maxOutputTokens: nil,
+            thinkingLevels: [.value0, .value2, .value3, .value4],
+            inputs: nil,
+            available: true
+        ),
     ]
 
     init(
         serverID: String = "studio",
         kitVersion: String = "0.80.0",
         homePath: String = "/Users/demo",
+        workspaceID: String = StubServer.defaultWorkspaceID,
         models: [WireModelCapability] = StubServer.defaultModels,
         settings: ServerSettings = ServerSettings(defaultModel: "stub/fast", newSessionModel: "stub/fast"),
         missingFolders: Set<String> = ["/Users/demo/kit-ios-no-such-folder"],
+        files: [(String, StubFile)] = [],
+        attachments: [StubAttachment] = [],
+        subagentTranscripts: [String: [TranscriptMessage]] = [:],
         sessions: [SessionExcerpt],
         onPrompt: PromptHandler? = nil,
         onInteraction: InteractionHandler? = nil,
@@ -106,9 +160,14 @@ actor StubServer {
         self.serverID = serverID
         self.kitVersion = kitVersion
         self.homePath = homePath
+        self.workspaceID = workspaceID
         self.availableModels = models
         self.settings = settings
         self.missingFolders = missingFolders
+        self.fileOrder = files.map(\.0)
+        self.filesByPath = Dictionary(uniqueKeysWithValues: files)
+        self.attachmentsByID = Dictionary(uniqueKeysWithValues: attachments.map { ($0.info.id, $0) })
+        self.subagentTranscripts = subagentTranscripts
         self.order = sessions.map(\.id)
         self.sessionsByID = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
         self.onPrompt = onPrompt
@@ -268,7 +327,25 @@ actor StubServer {
         let turnID = "stub_turn_\(nextTurn)"
         nextTurn += 1
 
-        let userMessage = TranscriptMessage(id: makeMessageID(), role: "user", text: input.text, tools: [])
+        let consumedIDs = Set(input.annotationIds ?? [])
+        let attachedAnnotations: [FileAnnotation]?
+        if !consumedIDs.isEmpty {
+            let current = annotationsBySession[id] ?? []
+            attachedAnnotations = current.filter { consumedIDs.contains($0.id) }
+            let remaining = current.filter { !consumedIDs.contains($0.id) }
+            annotationsBySession[id] = remaining
+            session.annotations = remaining
+        } else {
+            attachedAnnotations = nil
+        }
+
+        let userMessage = TranscriptMessage(
+            id: makeMessageID(),
+            role: "user",
+            text: input.text,
+            tools: [],
+            annotations: attachedAnnotations?.isEmpty == false ? attachedAnnotations : nil
+        )
         session.messages.append(userMessage)
         session.activeRunID = turnID
         session.observedTurns = (session.observedTurns ?? []) + [turnID]
@@ -589,6 +666,172 @@ actor StubServer {
         }
         return ""
     }
+
+    // MARK: Workspace files & downloads
+
+    func fileIndex(_ id: String) throws -> FileIndex {
+        let cwd = (try? snapshot(id).cwd) ?? "\(homePath)/project"
+        return FileIndex(paths: fileOrder, cwd: cwd, truncated: false)
+    }
+
+    func workspace(_ id: String) throws -> WireWorkspaceRef {
+        let cwd = (try? snapshot(id).cwd) ?? "\(homePath)/project"
+        let limits = Components.Schemas.WorkspaceLimits(
+            defaultDirectoryPageSize: 200,
+            maxActiveRequests: 8,
+            maxDirectoryEntries: 10_000,
+            maxDirectoryObservationBytes: 2_000_000,
+            maxDirectoryPageSize: 500,
+            maxDirectoryResponseBytes: 2_000_000,
+            maxPathBytes: 4096,
+            maxPathComponents: 128,
+            maxPendingRequests: 64,
+            maxPreviewBytes: 1_048_576,
+            maxPreviewLines: 10_000
+        )
+        return WireWorkspaceRef(cwd: cwd, limits: limits, sessionId: id, state: "ready", workspaceId: workspaceID)
+    }
+
+    func checkFile(_ id: String, target: FileDownloadTarget) throws -> FileDownloadInfo {
+        let (path, workspace, file) = try lookupFile(target)
+        return FileDownloadInfo(
+            session: id,
+            workspace: workspace,
+            path: path,
+            revision: file.data.isEmpty ? nil : file.revision,
+            size: Int64(file.data.count),
+            modifiedAt: file.modifiedAt
+        )
+    }
+
+    func downloadFile(
+        _ id: String,
+        target: FileDownloadTarget,
+        cachedRevision: String?,
+        maxBytes: Int64?,
+        to destination: URL,
+        progress: (@Sendable (Int64, Int64?) -> Void)?
+    ) throws -> FileDownloadResult {
+        let (path, workspace, file) = try lookupFile(target)
+        let info = FileDownloadInfo(
+            session: id,
+            workspace: workspace,
+            path: path,
+            revision: file.data.isEmpty ? nil : file.revision,
+            size: Int64(file.data.count),
+            modifiedAt: file.modifiedAt
+        )
+        if let cachedRevision, let revision = info.revision, cachedRevision == revision {
+            return FileDownloadResult(info: info, notModified: true, bytes: 0, truncated: false)
+        }
+        let total = Int64(file.data.count)
+        let limit = maxBytes.map { Int(min(total, $0)) } ?? file.data.count
+        let slice = file.data.prefix(limit)
+        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(slice).write(to: destination, options: .atomic)
+        progress?(Int64(slice.count), total)
+        return FileDownloadResult(info: info, notModified: false, bytes: Int64(slice.count), truncated: slice.count < file.data.count)
+    }
+
+    private func lookupFile(_ target: FileDownloadTarget) throws -> (String, String?, StubFile) {
+        switch target {
+        case .workspace(let ws, let path):
+            guard let file = filesByPath[path] else { throw FileDownloadError.response(404) }
+            return (path, ws, file)
+        case .host(let path):
+            guard let file = filesByPath[path] else { throw FileDownloadError.response(404) }
+            return (path, nil, file)
+        }
+    }
+
+    // MARK: Annotations
+
+    func annotations(_ id: String) -> [FileAnnotation] {
+        annotationsBySession[id] ?? []
+    }
+
+    func createAnnotation(_ id: String, input: WireCreateAnnotationInput) async throws -> FileAnnotation {
+        let noteID = nextAnnotationID
+        nextAnnotationID += 1
+        let note = try FileAnnotation(
+            id: noteID,
+            anchor: input.anchor,
+            body: input.body,
+            source: "client",
+            stale: false,
+            complete: true
+        )
+        annotationsBySession[id, default: []].append(note)
+        await syncAnnotations(id)
+        return note
+    }
+
+    func updateAnnotation(_ id: String, input: WireUpdateAnnotationInput) async throws -> FileAnnotation {
+        guard var list = annotationsBySession[id],
+              let index = list.firstIndex(where: { $0.id == input.annotationId }) else {
+            throw ClientError.http(404)
+        }
+        let existing = list[index]
+        let updated = try FileAnnotation(
+            id: existing.id,
+            anchor: existing.anchor,
+            body: input.body,
+            source: existing.source,
+            stale: existing.stale,
+            complete: true,
+            truncated: existing.truncated,
+            diffTarget: existing.diffTarget,
+            validationDeferred: existing.validationDeferred
+        )
+        list[index] = updated
+        annotationsBySession[id] = list
+        await syncAnnotations(id)
+        return updated
+    }
+
+    func deleteAnnotation(_ id: String, annotationID: UInt64) async throws {
+        annotationsBySession[id]?.removeAll { $0.id == annotationID }
+        await syncAnnotations(id)
+    }
+
+    private func syncAnnotations(_ id: String) async {
+        guard var session = sessionsByID[id] else { return }
+        session.annotations = annotationsBySession[id] ?? []
+        await publish(session)
+    }
+
+    // MARK: Attachments
+
+    func resolveAttachments(_ ids: [String]) -> WireAttachmentResolution {
+        var found: [WireAttachmentInfo] = []
+        var missing: [String] = []
+        for id in ids {
+            if let item = attachmentsByID[id] {
+                found.append(item.info)
+            } else {
+                missing.append(id)
+            }
+        }
+        return WireAttachmentResolution(attachments: found, missingAttachmentIds: missing.isEmpty ? nil : missing)
+    }
+
+    func attachmentContent(_ info: WireAttachmentInfo) throws -> Data {
+        guard let item = attachmentsByID[info.id] else { throw ClientError.http(404) }
+        return item.data
+    }
+
+    // MARK: Subagents
+
+    func subagentTranscript(conversation: String) -> [TranscriptMessage] {
+        subagentTranscripts[conversation] ?? []
+    }
+
+    func dismissSubagent(_ id: String, conversation: String) async throws {
+        guard var session = sessionsByID[id], let roster = session.subagents else { return }
+        let remaining = roster.items.filter { $0.conversationID != conversation }
+        session.subagents = SubagentRoster(items: remaining, diagnostics: roster.diagnostics)
+        await publish(session)
+    }
 }
 
 /// Bridges `StubServer` into `ServerStore` (`ServerNetwork`) and
@@ -730,6 +973,64 @@ struct StubClient: SessionService {
 
     func abortBash(_ session: String, id: String) async throws {
         try await server.abortBash(session, executionID: id)
+    }
+
+    func fileIndex(_ session: String, refresh: Bool) async throws -> FileIndex {
+        try await server.fileIndex(session)
+    }
+
+    func files(_ session: String) async throws -> [String] {
+        try await server.fileIndex(session).paths
+    }
+
+    func files(_ session: String, refresh: Bool) async throws -> [String] {
+        try await server.fileIndex(session).paths
+    }
+
+    func workspace(_ session: String) async throws -> WireWorkspaceRef {
+        try await server.workspace(session)
+    }
+
+    func checkFile(_ session: String, target: FileDownloadTarget) async throws -> FileDownloadInfo {
+        try await server.checkFile(session, target: target)
+    }
+
+    func downloadFile(_ session: String, target: FileDownloadTarget, cachedRevision: String?, maxBytes: Int64?,
+                      to destination: URL, progress: (@Sendable (Int64, Int64?) -> Void)?) async throws -> FileDownloadResult {
+        try await server.downloadFile(session, target: target, cachedRevision: cachedRevision, maxBytes: maxBytes,
+                                      to: destination, progress: progress)
+    }
+
+    func annotations(_ session: String) async throws -> [FileAnnotation] {
+        await server.annotations(session)
+    }
+
+    func createAnnotation(_ session: String, input: WireCreateAnnotationInput) async throws -> FileAnnotation {
+        try await server.createAnnotation(session, input: input)
+    }
+
+    func updateAnnotation(_ session: String, input: WireUpdateAnnotationInput) async throws -> FileAnnotation {
+        try await server.updateAnnotation(session, input: input)
+    }
+
+    func deleteAnnotation(_ session: String, id: UInt64) async throws {
+        try await server.deleteAnnotation(session, annotationID: id)
+    }
+
+    func resolveAttachments(_ session: String, ids: [String]) async throws -> WireAttachmentResolution {
+        await server.resolveAttachments(ids)
+    }
+
+    func attachmentContent(_ session: String, info: WireAttachmentInfo) async throws -> Data {
+        try await server.attachmentContent(info)
+    }
+
+    func subagentTranscript(session: String, conversation: String) async throws -> [TranscriptMessage] {
+        await server.subagentTranscript(conversation: conversation)
+    }
+
+    func dismissSubagent(_ session: String, conversation: String, generation: UInt64) async throws {
+        try await server.dismissSubagent(session, conversation: conversation)
     }
 }
 #endif

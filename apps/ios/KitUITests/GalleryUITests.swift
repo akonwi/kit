@@ -12,10 +12,15 @@ final class GalleryUITests: XCTestCase {
 
     @MainActor
     func testSwipingZoomingAndPanningTheViewer() throws {
-        guard let session = ProcessInfo.processInfo.environment["KIT_GALLERY_SESSION"], !session.isEmpty else {
-            throw XCTSkip("Run script/test_gallery.sh against an isolated server with a session.")
+        let app: XCUIApplication
+        let session: String
+        if let envSession = ProcessInfo.processInfo.environment["KIT_GALLERY_SESSION"], !envSession.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            session = envSession
+        } else {
+            app = XCUIApplication.withScenario("gallery")
+            session = "Gallery demo"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", session)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "No session named \(session)")

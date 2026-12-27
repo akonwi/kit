@@ -12,10 +12,15 @@ final class TablesUITests: XCTestCase {
 
     @MainActor
     func testOpenTables() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_TABLES_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_tables.sh against an isolated server.")
+        let app: XCUIApplication
+        let title: String
+        if let envTitle = ProcessInfo.processInfo.environment["KIT_TABLES_SESSION"], !envTitle.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            title = envTitle
+        } else {
+            app = XCUIApplication.withScenario("tables")
+            title = "Tables demo"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -53,7 +58,7 @@ final class TablesUITests: XCTestCase {
         let menu = app.buttons["session-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 15))
         menu.tap()
-        let open = app.buttons["open-file"]
+        let open = app.buttons.matching(NSPredicate(format: "label == %@", "Open File…")).firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 5))
         open.tap()
         let field = app.textFields["open-file-search"]
