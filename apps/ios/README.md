@@ -46,19 +46,13 @@ before treating it as a regression.
 
 ## UI tests
 
-Every UI test suite except `PairingUITests` runs directly against an in-memory
-`StubServer` scenario (`KIT_UITEST_SCENARIO`, Debug builds only), requiring no
-pairing, no `KIT_HOME`, no live Kit server, and no model:
-
-```sh
-xcodebuild -project Kit.xcodeproj -scheme Kit \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-  -derivedDataPath .build/xcode -skipPackagePluginValidation \
-  -only-testing:KitUITests/SessionsUITests \
-  -only-testing:KitUITests/DockUITests test
-```
-
-To run the full non-pairing UI suite directly against stubs:
+`KitUITests` focuses on touch, gesture, scroll, UIKit interop, and single-launch
+navigation wiring that unit tests cannot cover (`GalleryUITests`,
+`DockOverflowUITests`, `LongReplyUITests`, `ComposerUITests`, `ShellUITests`,
+`CommentsUITests`, `DictationUITests`, and `SmokeUITests`). Every non-pairing
+suite runs directly against an in-memory `StubServer` scenario
+(`KIT_UITEST_SCENARIO`, Debug builds only), requiring no pairing, no
+`KIT_HOME`, no live Kit server, and no model:
 
 ```sh
 xcodebuild -project Kit.xcodeproj -scheme Kit \
@@ -106,39 +100,21 @@ one did. Every flow script sources it. To run them:
    `launchctl list | grep com.akonwi.kit.server` lists no agent for it.
 
 Stand-in models (`script/fixtures/*_model.py`) answer as the OpenAI
-Responses API, so turns run with no real model or key; a new session's
-default OpenAI model uses them:
+Responses API, so live-server smoke turns run with no real model or key; a new
+session's default OpenAI model uses them:
 
 | Fixture | Used by | What it does |
 |---|---|---|
-| `long_reply_model.py` | long reply, session links, gallery | One-line replies, or several screens for "long" |
+| `long_reply_model.py` | long reply, gallery | One-line replies, or several screens for "long" |
 | `composer_model.py` | composer | Runs a prompt's `` run `cmd` `` with bash, then replies as asked |
-| `questions_model.py` | dock detail | Asks the four kinds of model question |
-| `subagents_model.py` | subagents | Starts subagents |
 
-Other fixtures make demo content: `make_files_demo.py` (a folder to browse),
-`make_tables_demo.py` (CSV and TSV files for `test_tables.sh`),
-`make_gallery_images.py`, `make_subagents_demo.py`, `post_figures.py`.
+`make_gallery_images.py` builds the images for `test_gallery.sh`, and
+`fixtures/dock-overflow/` is the plugin for `test_dock_overflow.sh`.
 
-The essential flows before a release are pairing, shell commands, files,
-gallery, sessions, composer and dock detail.
-
-`test_shell.sh` selects all of `ShellUITests`, including both the shell
-smoke flow and the uninterrupted `!echo` typing regression. To diagnose
-these independently, use the script's `xcodebuild` command and environment
-with one of these method selectors in place of its class selector:
-
-```sh
--only-testing:KitUITests/ShellUITests/testShellCommandsRunFromTheComposer
--only-testing:KitUITests/ShellUITests/testUninterruptedBangCommandPreservesExactText
-```
-
-The smoke flow waits for the shell chip before typing each command; the
-regression types the prefix and command without that wait and asserts the
-exact resulting text. Passing only the smoke flow does not pass the full
-shell gate or waive a failing or unrun regression. Both require
-`TEST_RUNNER_KIT_SHELL_SESSION` to name a session on the paired isolated
-server; missing configuration fails rather than skips.
+The essential live-server check before a release is `script/test_pairing.sh`,
+alongside the stubbed `KitUITests` suite above. `test_shell.sh` runs
+`ShellUITests/testUninterruptedBangCommandPreservesExactText` against a paired
+isolated server (`TEST_RUNNER_KIT_SHELL_SESSION`).
 
 ### Gotchas
 
