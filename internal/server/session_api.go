@@ -3051,6 +3051,8 @@ func lifecycleAPIError(err error) error {
 		return compactionAPIError(err)
 	case errors.Is(err, kitsession.ErrClosed):
 		status, code, message = http.StatusServiceUnavailable, httpapi.ErrorUnavailable, "session is unavailable"
+	case errors.Is(err, kitsession.ErrModelUnavailable):
+		status, code, message = http.StatusBadRequest, httpapi.ErrorInvalidRequest, "the session's model is no longer available"
 	case workspaceUnavailable:
 		status, code, message = http.StatusServiceUnavailable, httpapi.ErrorUnavailable, "workspace service is unavailable"
 	case errors.Is(err, kitsession.ErrInvalidInput), errors.Is(err, kitsession.ErrTemporary), errors.Is(err, kitsession.ErrNotTemporary), errors.Is(err, errInvalidSessionRequest):
@@ -3257,6 +3259,7 @@ var sessionErrorClasses = []sessionErrorClass{
 	{kitannotation.ErrCapacity, http.StatusTooManyRequests, httpapi.ErrorCapacityExceeded, kitannotation.ErrCapacity.Error()},
 	{kitsession.ErrClosed, http.StatusServiceUnavailable, httpapi.ErrorUnavailable, "session is unavailable"},
 	{subagent.ErrClosed, http.StatusServiceUnavailable, httpapi.ErrorUnavailable, "subagent is unavailable"},
+	{kitsession.ErrModelUnavailable, http.StatusBadRequest, httpapi.ErrorInvalidRequest, "the session's model is no longer available"},
 	{kitsession.ErrInvalidInput, http.StatusBadRequest, httpapi.ErrorInvalidRequest, ""},
 	{kitsession.ErrNotTemporary, http.StatusBadRequest, httpapi.ErrorInvalidRequest, ""},
 	{kitsession.ErrTemporary, http.StatusBadRequest, httpapi.ErrorInvalidRequest, ""},

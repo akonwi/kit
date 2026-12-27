@@ -90,5 +90,6 @@ A refreshed catalog therefore reaches a client the next time it offers models.
 - A picker that is already open when a refresh lands keeps showing the catalog
   it read until it opens again.
 - A model that was added and then retired between two releases stops
-  resolving after the server restarts. A session on that model can't load
-  until it can switch models without its runtime.
+  resolving after the server restarts. A session on that model still opens
+  under its saved model, reports that the model is unavailable, and fails a
+  turn with a provider error until it switches to a listed model.
