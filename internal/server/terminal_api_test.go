@@ -148,4 +148,29 @@ func TestTerminalAPILifecycleAndMultiClientAttach(t *testing.T) {
 	if delResp.StatusCode != http.StatusNoContent {
 		t.Fatalf("DELETE status = %d, want %d", delResp.StatusCode, http.StatusNoContent)
 	}
+
+	// Warm endpoint returns 204 No Content without polluting ListTerminals.
+	warmDir := t.TempDir()
+	warmBody, _ := json.Marshal(protocol.WarmTerminalInput{Directory: warmDir})
+	warmResp, err := http.Post(srv.URL+"/v1/sessions/sess_ws/terminals/warm", "application/json", bytes.NewReader(warmBody))
+	if err != nil {
+		t.Fatalf("POST warm: %v", err)
+	}
+	defer warmResp.Body.Close()
+	if warmResp.StatusCode != http.StatusNoContent {
+		t.Fatalf("POST warm status = %d, want %d", warmResp.StatusCode, http.StatusNoContent)
+	}
+
+	listAfterWarm, err := http.Get(srv.URL + "/v1/sessions/sess_ws/terminals")
+	if err != nil {
+		t.Fatalf("GET list after warm: %v", err)
+	}
+	defer listAfterWarm.Body.Close()
+	var afterWarm protocol.TerminalList
+	if err := json.NewDecoder(listAfterWarm.Body).Decode(&afterWarm); err != nil {
+		t.Fatalf("decode list after warm: %v", err)
+	}
+	if len(afterWarm.Terminals) != 0 {
+		t.Fatalf("list after warm = %+v, want empty", afterWarm.Terminals)
+	}
 }

@@ -31,6 +31,16 @@ var (
 			{Status: http.StatusInternalServerError, Codes: []ErrorCode{ErrorInternal}},
 		},
 	}
+	// WarmTerminal pre-warms a single unclaimed login shell for the session's
+	// working directory without exposing a terminal in ListTerminals.
+	WarmTerminal = Operation[SessionPath, protocol.WarmTerminalInput, NoBody]{
+		ID: "warmTerminal", Tag: "terminals", Method: http.MethodPost, Path: "/v1/sessions/{sessionID}/terminals/warm", Success: http.StatusNoContent,
+		Errors: []ErrorResponse{
+			{Status: http.StatusBadRequest, Codes: []ErrorCode{ErrorInvalidRequest}},
+			{Status: http.StatusNotFound, Codes: []ErrorCode{ErrorNotFound}},
+			{Status: http.StatusInternalServerError, Codes: []ErrorCode{ErrorInternal}},
+		},
+	}
 	// DeleteTerminal terminates a server-authoritative terminal.
 	DeleteTerminal = Operation[TerminalPath, NoBody, NoBody]{
 		ID: "deleteTerminal", Tag: "terminals", Method: http.MethodDelete, Path: "/v1/sessions/{sessionID}/terminals/{terminalID}", Success: http.StatusNoContent,

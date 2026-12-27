@@ -45,12 +45,25 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
 
 /// `TerminalTransport` backed by a Kit Server's WebSocket attach endpoint
 /// (`/v1/sessions/{sessionID}/terminals/{terminalID}/attach`).
+///
+/// Supports two-phase connection (`init()` followed by `connect(...)`) so the
+/// terminal view can mount and accept focus/type-ahead keystrokes on Frame 0
+/// while `createTerminal` and the WebSocket handshake complete asynchronously.
 @MainActor final class RemotePtyTransport: TerminalTransport {
-    let request: URLRequest
+    private static let maxPendingWriteBytes = 64 * 1024
+
+    let request: URLRequest?
     private let session: URLSession
 
     private var task: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?
+    private var attached = false
+    private var closed = false
+    private var pendingWrites: [[UInt8]] = []
+    private var pendingWriteBytes = 0
+    private(set) var desiredSize: (columns: UInt16, lines: UInt16)?
+    private var serverSize: (columns: UInt16, lines: UInt16)?
+
     private(set) var isRunning = false
     private(set) var hasForegroundProcess = false
     private(set) var metadata: RemoteTerminalMetadata?
@@ -59,9 +72,16 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
     var onSnapshot: (([UInt8], RemoteTerminalMetadata?) -> Void)?
     var onMetadata: ((RemoteTerminalMetadata) -> Void)?
     var onExit: ((Int32) -> Void)?
+    /// Optional test seam intercepting outgoing client messages.
+    var sendHook: ((RemoteTerminalClientMessage) -> Void)?
 
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
+
+    init() {
+        self.request = nil
+        self.session = .shared
+    }
 
     init(request: URLRequest, session: URLSession = .shared) {
         self.request = request
@@ -95,41 +115,91 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
     }
 
     func start(columns: UInt16, lines: UInt16, widthPx _: UInt16, heightPx _: UInt16) throws {
-        guard !isRunning else { return }
-        let wsTask = session.webSocketTask(with: request)
-        self.task = wsTask
-        self.isRunning = true
-        wsTask.resume()
+        guard !isRunning, !closed else { return }
+        isRunning = true
+        if columns > 0 && lines > 0 && desiredSize == nil {
+            desiredSize = (columns, lines)
+        }
+        if let request {
+            connect(task: session.webSocketTask(with: request), initialColumns: 0, initialLines: 0)
+        }
+    }
 
-        // Sync initial client dimensions with the server terminal.
-        if columns > 0 && lines > 0 {
-            resize(columns: columns, lines: lines, widthPx: 0, heightPx: 0)
+    /// Attaches an active `URLSessionWebSocketTask` created after `createTerminal`
+    /// resolves, syncing dimensions only if the pane resized while connecting and
+    /// flushing any type-ahead input in FIFO order.
+    func connect(task wsTask: URLSessionWebSocketTask?, initialColumns: UInt16, initialLines: UInt16) {
+        guard !closed, !attached else {
+            wsTask?.cancel(with: .normalClosure, reason: nil)
+            return
+        }
+        attached = true
+        isRunning = true
+        task = wsTask
+        if initialColumns > 0 && initialLines > 0 {
+            serverSize = (initialColumns, initialLines)
+        }
+        wsTask?.resume()
+
+        if let desired = desiredSize,
+           serverSize == nil || serverSize?.columns != desired.columns || serverSize?.lines != desired.lines {
+            serverSize = desired
+            send(RemoteTerminalClientMessage(type: .resize, columns: desired.columns, lines: desired.lines))
         }
 
-        receiveTask = Task { @MainActor [weak self] in
-            await self?.receiveLoop(wsTask)
+        if !pendingWrites.isEmpty {
+            let queued = pendingWrites
+            pendingWrites.removeAll(keepingCapacity: false)
+            pendingWriteBytes = 0
+            for chunk in queued {
+                send(RemoteTerminalClientMessage(type: .input, data: Data(chunk)))
+            }
+        }
+
+        if let wsTask {
+            receiveTask = Task { @MainActor [weak self] in
+                await self?.receiveLoop(wsTask)
+            }
         }
     }
 
     func write(_ bytes: [UInt8]) {
-        guard isRunning, !bytes.isEmpty else { return }
+        guard isRunning, !closed, !bytes.isEmpty else { return }
+        guard attached else {
+            let remaining = Self.maxPendingWriteBytes - pendingWriteBytes
+            guard remaining > 0 else { return }
+            let slice = bytes.count <= remaining ? bytes : Array(bytes.prefix(remaining))
+            pendingWrites.append(slice)
+            pendingWriteBytes += slice.count
+            return
+        }
         send(RemoteTerminalClientMessage(type: .input, data: Data(bytes)))
     }
 
     func resize(columns: UInt16, lines: UInt16, widthPx _: UInt16, heightPx _: UInt16) {
-        guard isRunning, columns > 0, lines > 0 else { return }
+        guard !closed, columns > 0, lines > 0 else { return }
+        desiredSize = (columns, lines)
+        guard isRunning, attached else { return }
+        if let current = serverSize, current.columns == columns, current.lines == lines {
+            return
+        }
+        serverSize = (columns, lines)
         send(RemoteTerminalClientMessage(type: .resize, columns: columns, lines: lines))
     }
 
     func requestSnapshot() {
-        guard isRunning else { return }
+        guard isRunning, attached, !closed else { return }
         send(RemoteTerminalClientMessage(type: .snapshot))
     }
 
     func close() {
-        guard isRunning || task != nil else { return }
+        guard !closed else { return }
+        closed = true
         isRunning = false
+        attached = false
         hasForegroundProcess = false
+        pendingWrites.removeAll(keepingCapacity: false)
+        pendingWriteBytes = 0
         receiveTask?.cancel()
         receiveTask = nil
         task?.cancel(with: .normalClosure, reason: nil)
@@ -137,13 +207,14 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
     }
 
     private func send(_ message: RemoteTerminalClientMessage) {
+        sendHook?(message)
         guard let task, let encoded = try? encoder.encode(message),
               let text = String(data: encoded, encoding: .utf8) else { return }
         task.send(.string(text)) { _ in }
     }
 
     private func receiveLoop(_ wsTask: URLSessionWebSocketTask) async {
-        while !Task.isCancelled && isRunning {
+        while !Task.isCancelled && isRunning && !closed {
             do {
                 let message = try await wsTask.receive()
                 guard case .string(let text) = message,
@@ -156,7 +227,7 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
                 break
             }
         }
-        if isRunning {
+        if isRunning && !closed {
             isRunning = false
             hasForegroundProcess = false
             onExit?(0)
@@ -195,6 +266,9 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
 
     private func applyMetadata(_ meta: RemoteTerminalMetadata) {
         metadata = meta
+        if meta.columns > 0 && meta.lines > 0 {
+            serverSize = (meta.columns, meta.lines)
+        }
         hasForegroundProcess = meta.hasForegroundProcess
         isRunning = meta.running
         onMetadata?(meta)

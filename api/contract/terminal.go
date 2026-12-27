@@ -28,6 +28,13 @@ type CreateTerminalInput struct {
 	Lines     uint16   `json:"lines,omitempty"`
 }
 
+// WarmTerminalInput requests that the server pre-warm a spare interactive login
+// shell in Directory so the next CreateTerminal in that directory attaches
+// without waiting on cold shell initialization.
+type WarmTerminalInput struct {
+	Directory string `json:"directory,omitempty"`
+}
+
 // TerminalServerMessageType identifies a server-to-client WebSocket frame.
 type TerminalServerMessageType string
 

@@ -288,6 +288,7 @@ type (
 	ViewReveal                        = contract.ViewReveal
 	ViewRevealInput                   = contract.ViewRevealInput
 	ViewRevealResult                  = contract.ViewRevealResult
+	WarmTerminalInput                 = contract.WarmTerminalInput
 	WorkingTreeDiffAnnotationAnchor   = contract.WorkingTreeDiffAnnotationAnchor
 	WorkingTreePage                   = contract.WorkingTreePage
 	WorkspaceDirectoryEntry           = contract.WorkspaceDirectoryEntry

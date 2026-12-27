@@ -293,10 +293,22 @@ struct FocusTargetMarker: NSViewRepresentable {
 
     final class MarkerView: NSView {
         var pane: WorkspacePane?
+        private var hadSize = false
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            hadSize = bounds.width > 0 && bounds.height > 0
             report()
+        }
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            let hasSize = newSize.width > 0 && newSize.height > 0
+            if hasSize && !hadSize {
+                hadSize = true
+                report()
+            } else if !hasSize {
+                hadSize = false
+            }
         }
         func report() {
             guard let pane, let window else { return }

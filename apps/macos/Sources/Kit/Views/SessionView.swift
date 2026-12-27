@@ -143,14 +143,20 @@ struct SessionComposerRegion: View {
     }
 }
 
-/// The session's shell monitor, which runs whichever panes are shown.
+/// The session's background monitors, which run whichever panes are shown.
 struct SessionMonitors: View {
     @Bindable var state: SessionStore
     var body: some View {
+        let terminalDir = state.terminalDirectory
         Color.clear
             .accessibilityHidden(true)
             .task(id: "bash/\(state.serverID)/\(state.selectedID)/\(state.unavailable)") {
                 if !state.unavailable { await state.monitorBash() }
+            }
+            .task(id: "terminal-warm/\(state.serverID)/\(state.selectedID)/\(terminalDir ?? "")") {
+                guard let dir = terminalDir, !state.selectedID.isEmpty,
+                      let client = state.catalogClient as? any TerminalClient else { return }
+                try? await client.warmTerminal(session: state.selectedID, directory: dir)
             }
     }
 }

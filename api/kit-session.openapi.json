@@ -10443,6 +10443,15 @@
         ],
         "type": "object"
       },
+      "WarmTerminalInput": {
+        "additionalProperties": false,
+        "properties": {
+          "directory": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "WorkingTreeDiffAnnotationAnchor": {
         "properties": {
           "endLine": {
@@ -17912,6 +17921,90 @@
                 }
               }
             },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedOrTerminalsCredentialExpired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/InstanceMismatch"
+          },
+          "421": {
+            "$ref": "#/components/responses/InvalidHost"
+          },
+          "426": {
+            "$ref": "#/components/responses/ProtocolMismatch"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerminalsRateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          }
+        },
+        "security": [
+          {
+            "daemonBearer": []
+          }
+        ],
+        "tags": [
+          "terminals"
+        ]
+      }
+    },
+    "/v1/sessions/{sessionID}/terminals/warm": {
+      "post": {
+        "operationId": "warmTerminal",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Kit-Instance-ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Kit-Protocol-Version",
+            "required": true,
+            "schema": {
+              "enum": [
+                53
+              ],
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sessionID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarmTerminalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
             "description": "Success"
           },
           "400": {

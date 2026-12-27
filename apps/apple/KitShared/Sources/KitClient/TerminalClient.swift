@@ -63,6 +63,17 @@ public protocol TerminalClient: SessionClient {
         columns: UInt16?,
         lines: UInt16?
     ) async throws -> RemoteTerminalRecord
+    func warmTerminal(session id: String, directory: String?) async throws
     func deleteTerminal(session id: String, terminalID: String) async throws
     func terminalAttachRequest(session id: String, terminalID: String) async throws -> URLRequest
+    func terminalWebSocketTask(session id: String, terminalID: String) async throws -> URLSessionWebSocketTask
+}
+
+public extension TerminalClient {
+    func warmTerminal(session _: String, directory _: String?) async throws {}
+
+    func terminalWebSocketTask(session id: String, terminalID: String) async throws -> URLSessionWebSocketTask {
+        let request = try await terminalAttachRequest(session: id, terminalID: terminalID)
+        return URLSession.shared.webSocketTask(with: request)
+    }
 }

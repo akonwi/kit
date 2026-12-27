@@ -8,6 +8,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 )
@@ -220,7 +222,44 @@ func newTerminal(opts CreateOptions, queueSize int, onClose func(id string)) (*T
 func (t *Terminal) ID() string { return t.id }
 
 // SessionID returns the owning Kit session ID.
-func (t *Terminal) SessionID() string { return t.sessionID }
+func (t *Terminal) SessionID() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.sessionID
+}
+
+func (t *Terminal) isWarmReusable() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return !t.closed && t.running && !t.pty.HasForegroundProcess()
+}
+
+func (t *Terminal) adoptSession(sessionID string, cols, rows uint16) bool {
+	t.mu.Lock()
+	if t.closed || !t.running || t.pty.HasForegroundProcess() {
+		t.mu.Unlock()
+		return false
+	}
+	t.sessionID = sessionID
+	t.createdAt = time.Now().UTC()
+	needResize := (cols > 0 && cols != t.cols) || (rows > 0 && rows != t.lines)
+	targetCols := t.cols
+	targetRows := t.lines
+	if cols > 0 {
+		targetCols = cols
+	}
+	if rows > 0 {
+		targetRows = rows
+	}
+	if needResize {
+		t.cols = targetCols
+		t.lines = targetRows
+		_ = t.pty.Resize(targetCols, targetRows)
+		_ = t.emu.Resize(targetCols, targetRows)
+	}
+	t.mu.Unlock()
+	return true
+}
 
 // Metadata returns a point-in-time copy of terminal metadata.
 func (t *Terminal) Metadata() Metadata {
@@ -458,12 +497,27 @@ func broadcast(subs []*Subscription, ev Event) {
 	}
 }
 
+type warmEntry struct {
+	directory string
+	term      *Terminal
+}
+
 // Manager tracks server-authoritative terminals scoped by Kit session ID.
 type Manager struct {
 	mu        sync.Mutex
 	closed    bool
 	queueSize int
 	terminals map[string]*Terminal
+
+	warmStarted    bool
+	warmStop       chan struct{}
+	warmWake       chan struct{}
+	warmWG         sync.WaitGroup
+	warmEpoch      uint64
+	hasWarmTarget  bool
+	desiredWarmDir string
+	warmShell      string
+	warm           *warmEntry
 }
 
 // NewManager creates a terminal manager. A zero queueSize uses DefaultSubscriberQueue.
@@ -474,23 +528,207 @@ func NewManager(queueSize int) *Manager {
 	return &Manager{
 		queueSize: queueSize,
 		terminals: make(map[string]*Terminal),
+		warmStop:  make(chan struct{}),
+		warmWake:  make(chan struct{}, 1),
 	}
 }
 
-// Create spawns a new PTY terminal owned by opts.SessionID.
+func cleanWarmDirectory(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	return filepath.Clean(dir)
+}
+
+// Warm pre-spawns at most one unclaimed interactive login shell in directory so
+// the next Create in that directory returns without waiting on cold shell
+// initialization. Unclaimed warm shells are never returned by List.
+func (m *Manager) Warm(directory string) error {
+	return m.WarmWithShell(directory, "")
+}
+
+// WarmWithShell pre-spawns at most one unclaimed interactive shell in directory
+// using shell (or the default user login shell when shell is empty).
+func (m *Manager) WarmWithShell(directory, shell string) error {
+	dir := cleanWarmDirectory(directory)
+	if dir != "" {
+		info, err := os.Stat(dir)
+		if err != nil || !info.IsDir() {
+			return nil
+		}
+	}
+
+	var stale *Terminal
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return ErrClosed
+	}
+	if m.warm != nil && m.warm.directory == dir && m.warmShell == shell && m.warm.term.isWarmReusable() {
+		m.hasWarmTarget = true
+		m.desiredWarmDir = dir
+		m.mu.Unlock()
+		return nil
+	}
+	if m.warm != nil {
+		stale = m.warm.term
+		m.warm = nil
+	}
+	m.hasWarmTarget = true
+	m.desiredWarmDir = dir
+	m.warmShell = shell
+	m.warmEpoch++
+	m.ensureWarmWorkerLocked()
+	m.signalWarmLocked()
+	m.mu.Unlock()
+
+	if stale != nil {
+		stale.Close()
+	}
+	return nil
+}
+
+// HasWarm reports whether an unclaimed warm shell is currently ready for directory.
+func (m *Manager) HasWarm(directory string) bool {
+	dir := cleanWarmDirectory(directory)
+	m.mu.Lock()
+	var term *Terminal
+	if m.warm != nil && m.warm.directory == dir {
+		term = m.warm.term
+	}
+	m.mu.Unlock()
+	return term != nil && term.isWarmReusable()
+}
+
+func (m *Manager) ensureWarmWorkerLocked() {
+	if m.warmStarted {
+		return
+	}
+	m.warmStarted = true
+	m.warmWG.Add(1)
+	go m.warmWorker()
+}
+
+func (m *Manager) signalWarmLocked() {
+	select {
+	case m.warmWake <- struct{}{}:
+	default:
+	}
+}
+
+func (m *Manager) warmWorker() {
+	defer m.warmWG.Done()
+	for {
+		select {
+		case <-m.warmStop:
+			return
+		case <-m.warmWake:
+		}
+		for {
+			m.mu.Lock()
+			if m.closed {
+				m.mu.Unlock()
+				return
+			}
+			if m.warm != nil && m.warm.directory == m.desiredWarmDir && m.warm.term.isWarmReusable() {
+				m.mu.Unlock()
+				break
+			}
+			var stale *Terminal
+			if m.warm != nil {
+				stale = m.warm.term
+				m.warm = nil
+			}
+			hasTarget := m.hasWarmTarget
+			dir := m.desiredWarmDir
+			shell := m.warmShell
+			epoch := m.warmEpoch
+			m.mu.Unlock()
+
+			if stale != nil {
+				stale.Close()
+			}
+			if !hasTarget {
+				break
+			}
+
+			term, err := m.spawnManagedTerminal(CreateOptions{
+				Directory: dir,
+				Shell:     shell,
+				Columns:   120,
+				Lines:     36,
+			})
+			if err != nil {
+				break
+			}
+
+			m.mu.Lock()
+			if m.closed || m.warmEpoch != epoch || !m.hasWarmTarget || m.desiredWarmDir != dir || m.warm != nil {
+				retry := !m.closed && m.hasWarmTarget && m.warm == nil
+				m.mu.Unlock()
+				term.Close()
+				if retry {
+					continue
+				}
+				break
+			}
+			m.warm = &warmEntry{directory: dir, term: term}
+			m.mu.Unlock()
+			break
+		}
+	}
+}
+
+func (m *Manager) spawnManagedTerminal(opts CreateOptions) (*Terminal, error) {
+	return newTerminal(opts, m.queueSize, func(id string) {
+		m.mu.Lock()
+		delete(m.terminals, id)
+		if m.warm != nil && m.warm.term.id == id {
+			m.warm = nil
+		}
+		m.mu.Unlock()
+	})
+}
+
+// Create spawns a new PTY terminal owned by opts.SessionID, claiming a matching
+// pre-warmed shell when available.
 func (m *Manager) Create(opts CreateOptions) (*Terminal, error) {
+	cleanDir := cleanWarmDirectory(opts.Directory)
+	var claimed *Terminal
+
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
 		return nil, ErrClosed
 	}
+	if len(opts.Command) == 0 && (opts.Shell == "" || opts.Shell == m.warmShell) &&
+		m.warm != nil && m.warm.directory == cleanDir {
+		claimed = m.warm.term
+		m.warm = nil
+		if m.hasWarmTarget && m.desiredWarmDir == cleanDir {
+			m.warmEpoch++
+			m.ensureWarmWorkerLocked()
+			m.signalWarmLocked()
+		}
+	}
 	m.mu.Unlock()
 
-	term, err := newTerminal(opts, m.queueSize, func(id string) {
-		m.mu.Lock()
-		delete(m.terminals, id)
-		m.mu.Unlock()
-	})
+	if claimed != nil {
+		if claimed.adoptSession(opts.SessionID, opts.Columns, opts.Lines) {
+			m.mu.Lock()
+			if m.closed {
+				m.mu.Unlock()
+				claimed.Close()
+				return nil, ErrClosed
+			}
+			m.terminals[claimed.id] = claimed
+			m.mu.Unlock()
+			return claimed, nil
+		}
+		claimed.Close()
+	}
+
+	term, err := m.spawnManagedTerminal(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -502,6 +740,11 @@ func (m *Manager) Create(opts CreateOptions) (*Terminal, error) {
 		return nil, ErrClosed
 	}
 	m.terminals[term.id] = term
+	if len(opts.Command) == 0 && m.hasWarmTarget && m.desiredWarmDir == cleanDir && m.warm == nil {
+		m.warmEpoch++
+		m.ensureWarmWorkerLocked()
+		m.signalWarmLocked()
+	}
 	m.mu.Unlock()
 	return term, nil
 }
@@ -509,17 +752,17 @@ func (m *Manager) Create(opts CreateOptions) (*Terminal, error) {
 // List returns metadata snapshots for all terminals belonging to sessionID.
 func (m *Manager) List(sessionID string) []Metadata {
 	m.mu.Lock()
-	terms := make([]*Terminal, 0)
+	terms := make([]*Terminal, 0, len(m.terminals))
 	for _, t := range m.terminals {
-		if t.sessionID == sessionID {
-			terms = append(terms, t)
-		}
+		terms = append(terms, t)
 	}
 	m.mu.Unlock()
 
 	out := make([]Metadata, 0, len(terms))
 	for _, t := range terms {
-		out = append(out, t.Metadata())
+		if t.SessionID() == sessionID {
+			out = append(out, t.Metadata())
+		}
 	}
 	return out
 }
@@ -527,9 +770,9 @@ func (m *Manager) List(sessionID string) []Metadata {
 // Get returns a terminal belonging to sessionID, or ErrNotFound.
 func (m *Manager) Get(sessionID, terminalID string) (*Terminal, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	t, ok := m.terminals[terminalID]
-	if !ok || t.sessionID != sessionID {
+	m.mu.Unlock()
+	if !ok || t.SessionID() != sessionID {
 		return nil, ErrNotFound
 	}
 	return t, nil
@@ -548,22 +791,33 @@ func (m *Manager) Close(sessionID, terminalID string) error {
 // CloseSession terminates all terminals belonging to sessionID.
 func (m *Manager) CloseSession(sessionID string) {
 	m.mu.Lock()
-	var terms []*Terminal
+	all := make([]*Terminal, 0, len(m.terminals))
 	for _, t := range m.terminals {
-		if t.sessionID == sessionID {
-			terms = append(terms, t)
-		}
+		all = append(all, t)
 	}
 	m.mu.Unlock()
-	for _, t := range terms {
-		t.Close()
+	for _, t := range all {
+		if t.SessionID() == sessionID {
+			t.Close()
+		}
 	}
 }
 
-// CloseAll terminates every managed terminal. Safe to call multiple times.
+// CloseAll terminates every managed terminal and any unclaimed warm shell.
+// Safe to call multiple times.
 func (m *Manager) CloseAll(_ context.Context) {
 	m.mu.Lock()
-	m.closed = true
+	if !m.closed {
+		m.closed = true
+		close(m.warmStop)
+	}
+	m.hasWarmTarget = false
+	m.warmEpoch++
+	var warmTerm *Terminal
+	if m.warm != nil {
+		warmTerm = m.warm.term
+		m.warm = nil
+	}
 	terms := make([]*Terminal, 0, len(m.terminals))
 	for _, t := range m.terminals {
 		terms = append(terms, t)
@@ -571,6 +825,10 @@ func (m *Manager) CloseAll(_ context.Context) {
 	m.terminals = make(map[string]*Terminal)
 	m.mu.Unlock()
 
+	m.warmWG.Wait()
+	if warmTerm != nil {
+		warmTerm.Close()
+	}
 	for _, t := range terms {
 		t.Close()
 	}
