@@ -280,8 +280,7 @@ import Testing
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
-        for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
-        try #require(host.bounds.size == size)
+        try await eventually { host.layoutSubtreeIfNeeded(); return host.bounds.size == size }
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         return (bitmap, CGFloat(bitmap.pixelsWide) / size.width)

@@ -37,7 +37,7 @@ import Testing
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
-        for _ in 0..<5 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        try await eventually { host.layoutSubtreeIfNeeded(); return measurement.width == 620 }
         #expect(measurement.width == 620)
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
