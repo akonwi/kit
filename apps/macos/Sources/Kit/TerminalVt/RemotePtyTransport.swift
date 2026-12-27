@@ -46,8 +46,7 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
 /// `TerminalTransport` backed by a Kit Server's WebSocket attach endpoint
 /// (`/v1/sessions/{sessionID}/terminals/{terminalID}/attach`).
 @MainActor final class RemotePtyTransport: TerminalTransport {
-    let url: URL
-    let headers: [String: String]
+    let request: URLRequest
     private let session: URLSession
 
     private var task: URLSessionWebSocketTask?
@@ -64,10 +63,17 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
-    init(url: URL, headers: [String: String] = [:], session: URLSession = .shared) {
-        self.url = url
-        self.headers = headers
+    init(request: URLRequest, session: URLSession = .shared) {
+        self.request = request
         self.session = session
+    }
+
+    convenience init(url: URL, headers: [String: String] = [:], session: URLSession = .shared) {
+        var req = URLRequest(url: url)
+        for (name, value) in headers {
+            req.setValue(value, forHTTPHeaderField: name)
+        }
+        self.init(request: req, session: session)
     }
 
     /// Builds the WebSocket attach URL from a server HTTP/HTTPS base URL.
@@ -90,10 +96,6 @@ struct RemoteTerminalClientMessage: Codable, Equatable, Sendable {
 
     func start(columns: UInt16, lines: UInt16, widthPx _: UInt16, heightPx _: UInt16) throws {
         guard !isRunning else { return }
-        var request = URLRequest(url: url)
-        for (name, value) in headers {
-            request.setValue(value, forHTTPHeaderField: name)
-        }
         let wsTask = session.webSocketTask(with: request)
         self.task = wsTask
         self.isRunning = true
