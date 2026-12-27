@@ -13,10 +13,15 @@ final class NewSessionUITests: XCTestCase {
 
     @MainActor
     func testNewSession() throws {
-        guard let folder = ProcessInfo.processInfo.environment["KIT_NEW_SESSION_FOLDER"], !folder.isEmpty else {
-            throw XCTSkip("Run script/test_new_session.sh against an isolated server with a folder it can start in.")
+        let app: XCUIApplication
+        let folder: String
+        if let envFolder = ProcessInfo.processInfo.environment["KIT_NEW_SESSION_FOLDER"], !envFolder.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            folder = envFolder
+        } else {
+            app = XCUIApplication.withScenario("new-session")
+            folder = "~/workspace"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
 
@@ -80,7 +85,7 @@ final class NewSessionUITests: XCTestCase {
         // Delete it again.
         app.buttons["session-menu"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Delete…")).firstMatch.tap()
-        let confirm = app.alerts["Delete session?"].buttons["Delete session"]
+        let confirm = app.alerts["Delete this session"].buttons["Delete session"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Expected a centered alert to confirm the delete")
         attach(app, "Delete")
         confirm.tap()

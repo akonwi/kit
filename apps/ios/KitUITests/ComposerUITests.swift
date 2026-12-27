@@ -10,11 +10,16 @@ final class ComposerUITests: XCTestCase {
     }
 
     @MainActor
-    func testComposerSendsQueuesAndStops() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_COMPOSER_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_composer.sh against an isolated server with a session.")
+    private func launchComposer() -> (app: XCUIApplication, title: String) {
+        if let envTitle = ProcessInfo.processInfo.environment["KIT_COMPOSER_SESSION"], !envTitle.isEmpty {
+            return (XCUIApplication.withoutDrafts(), envTitle)
         }
-        let app = XCUIApplication.withoutDrafts()
+        return (XCUIApplication.withScenario("composer"), "Composer flow")
+    }
+
+    @MainActor
+    func testComposerSendsQueuesAndStops() throws {
+        let (app, title) = launchComposer()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -63,10 +68,7 @@ final class ComposerUITests: XCTestCase {
     /// on screen; a taller one shows from its top (see LongReplyUITests).
     @MainActor
     func testSendingShowsTheMessageAndReply() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_COMPOSER_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_composer.sh against an isolated server with a session.")
-        }
-        let app = XCUIApplication.withoutDrafts()
+        let (app, title) = launchComposer()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -100,10 +102,7 @@ final class ComposerUITests: XCTestCase {
     /// reader scrolled to stay where they are until the turn ends.
     @MainActor
     func testReadingEarlierStaysPutWhileAReplyStreams() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_COMPOSER_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_composer.sh against an isolated server with a session.")
-        }
-        let app = XCUIApplication.withoutDrafts()
+        let (app, title) = launchComposer()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch

@@ -95,6 +95,53 @@ struct StubServerTests {
         #expect(try await client.snapshot(session.id).activeBashID == nil)
     }
 
+    @Test func followUpQueueLifecycleAndDeletionWatch() async throws {
+        let initial = SessionTesting.session("s1")
+        let server = StubServer(sessions: [initial])
+        let client = StubClient(serverID: "studio", server: server)
+
+        // First prompt starts a run; second queues; restore clears with count 0.
+        let first = try await client.submit("s1", input: WirePromptInput(text: "First", attachmentIds: nil, annotationIds: nil))
+        #expect(!first.queued)
+        let second = try await client.submit("s1", input: WirePromptInput(text: "Queued", attachmentIds: nil, annotationIds: nil))
+        #expect(second.queued)
+        #expect(try await client.snapshot("s1").followUps?.count == 1)
+
+        let restored = try await client.restoreFollowUps("s1")
+        #expect(restored.messages?.map(\.text) == ["Queued"])
+        #expect(try await client.snapshot("s1").followUps?.count == 0)
+
+        // Fork, configure, cd, create, and deletion watch.
+        let forked = try await client.forkSession("s1", input: WireForkSessionInput(name: "Child", prompt: nil))
+        #expect(forked.session.title == "Child")
+
+        let configured = try await client.configure("s1", input: WireConfigureSessionInput(
+            expectedRevision: 0, model: "stub/pro", thinkingLevel: .value4
+        ))
+        #expect(configured.session.model == "stub/pro")
+        #expect(try await client.snapshot("s1").thinking == "high")
+
+        let moved = try await client.changeDirectory("s1", input: WireChangeCWDInput(mutationId: "m1", path: "../other"))
+        #expect(moved.cwd?.hasSuffix("/other") == true)
+
+        await #expect(throws: ClientError.self) {
+            _ = try await client.createSession(WireCreateSessionInput(
+                id: nil, cwd: "~/kit-ios-no-such-folder", name: "Bad", model: "stub/fast", thinkingLevel: nil, temporary: false
+            ))
+        }
+
+        let deletedIDs = Mutex<[String]>([])
+        let watchTask = Task {
+            try await client.watchSessionDeletions(known: { ["s1"] }, deleted: { ids in
+                deletedIDs.withLock { $0.append(contentsOf: ids) }
+            })
+        }
+        defer { watchTask.cancel() }
+        try await Task.sleep(for: .milliseconds(20))
+        try await client.deleteSession("s1")
+        try await waitUntil { deletedIDs.withLock { $0.contains("s1") } }
+    }
+
     private func waitUntil(_ condition: () async -> Bool) async throws {
         for _ in 0..<200 {
             if await condition() { return }

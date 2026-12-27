@@ -14,13 +14,21 @@ final class SessionDeletedUITests: XCTestCase {
     @MainActor
     func testAnOpenSessionClosesWhenDeletedElsewhere() throws {
         let environment = ProcessInfo.processInfo.environment
-        guard let title = environment["KIT_DELETED_SESSION"], !title.isEmpty,
-              let session = environment["KIT_DELETED_SESSION_ID"], !session.isEmpty,
-              let home = environment["KIT_DELETED_SESSION_HOME"], !home.isEmpty else {
-            throw XCTSkip("Run script/test_session_deleted.sh against an isolated server with a session to delete.")
+        let app: XCUIApplication
+        let title: String
+        let deleteRemotely: (() throws -> Void)?
+        if let envTitle = environment["KIT_DELETED_SESSION"], !envTitle.isEmpty,
+           let session = environment["KIT_DELETED_SESSION_ID"], !session.isEmpty,
+           let home = environment["KIT_DELETED_SESSION_HOME"], !home.isEmpty {
+            let server = try OtherClient(home: home)
+            app = XCUIApplication.withoutDrafts()
+            title = envTitle
+            deleteRemotely = { XCTAssertEqual(try server.delete(session), 204) }
+        } else {
+            app = XCUIApplication.withScenario("session-deleted")
+            title = "Deleted elsewhere"
+            deleteRemotely = nil
         }
-        let server = try OtherClient(home: home)
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -30,8 +38,8 @@ final class SessionDeletedUITests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 15), "\(title) opens")
         attach(app, "Open")
 
-        XCTAssertEqual(try server.delete(session), 204)
-        XCTAssertTrue(waitForAbsence(menu, timeout: 5), "The deleted session's screen closes")
+        try deleteRemotely?()
+        XCTAssertTrue(waitForAbsence(menu, timeout: 10), "The deleted session's screen closes")
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 2), "The list shows again")
         XCTAssertTrue(waitForAbsence(row, timeout: 2), "Its row is gone")
         attach(app, "Closed after deletion elsewhere")

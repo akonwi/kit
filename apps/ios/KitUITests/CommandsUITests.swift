@@ -14,10 +14,15 @@ final class CommandsUITests: XCTestCase {
 
     @MainActor
     func testCommandButton() throws {
-        guard let title = ProcessInfo.processInfo.environment["KIT_COMMANDS_SESSION"], !title.isEmpty else {
-            throw XCTSkip("Run script/test_commands.sh against an isolated server with a session.")
+        let app: XCUIApplication
+        let title: String
+        if let envTitle = ProcessInfo.processInfo.environment["KIT_COMMANDS_SESSION"], !envTitle.isEmpty {
+            app = XCUIApplication.withoutDrafts()
+            title = envTitle
+        } else {
+            app = XCUIApplication.withScenario("commands")
+            title = "Commands flow"
         }
-        let app = XCUIApplication.withoutDrafts()
         app.launch()
         XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 15))
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch

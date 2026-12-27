@@ -23,6 +23,11 @@ enum UITestScenarios {
         case "long-reply": longReplyScenario()
         case "session-links": sessionLinksScenario()
         case "shell": shellScenario()
+        case "composer": composerScenario()
+        case "commands": commandsScenario()
+        case "new-session": newSessionScenario()
+        case "session-menu": sessionMenuScenario()
+        case "session-deleted": sessionDeletedScenario()
         default: nil
         }
     }
@@ -543,6 +548,219 @@ enum UITestScenarios {
             ]
         )
         return UITestScenario(servers: [defaultServer], network: StubNetwork(server: StubServer(sessions: [session])))
+    }
+
+    // MARK: Composer
+
+    /// Supports send/queue/abort, scrolling up while sending, and holding scroll
+    /// position while a delayed reply completes.
+    private static func composerScenario() -> UITestScenario {
+        let now = Date()
+        let seedMessages = (1...6).flatMap { index in
+            [
+                TranscriptMessage(id: "cm_u\(index)", role: "user", text: "Earlier question \(index)", tools: []),
+                TranscriptMessage(id: "cm_a\(index)", role: "assistant",
+                                  text: "Earlier answer \(index) with enough prose to give the transcript scrollable height before new turns begin.",
+                                  tools: []),
+            ]
+        }
+        let session = SessionExcerpt(
+            id: "sess_composer",
+            title: "Composer flow",
+            sourceTitle: "Kit server",
+            model: "stub/fast",
+            thinking: "off",
+            workspace: "kit",
+            cwd: "/Users/demo/kit",
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-30)),
+            messages: seedMessages,
+            configurationRevision: 1
+        )
+
+        let server = StubServer(
+            sessions: [session],
+            onPrompt: { server, id, input in
+                let text = input.text
+                if text.contains("sleep 45") {
+                    // Stay running until the test aborts it.
+                    return
+                }
+                if text.contains("sleep 15") {
+                    // Stay running long enough for the test to scroll up and read the anchor.
+                    try? await Task.sleep(for: .seconds(4))
+                    guard (try? await server.snapshot(id).activeRunID) != nil else { return }
+                    let list = (1...40).map { "- \($0)" }.joined(separator: "\n")
+                    let replyID = await server.makeMessageID()
+                    await server.update(id) { session in
+                        session.activeRunID = nil
+                        session.activity = nil
+                        session.messages.append(TranscriptMessage(id: replyID, role: "assistant", text: list, tools: []))
+                    }
+                    return
+                }
+                if text.contains("numbers 1 to 30") {
+                    // Pause long enough for Stop to be observed before the reply finishes.
+                    try? await Task.sleep(for: .milliseconds(2500))
+                    guard (try? await server.snapshot(id).activeRunID) != nil else { return }
+                    let list = (1...30).map { "- \($0)" }.joined(separator: "\n")
+                    let replyID = await server.makeMessageID()
+                    await server.update(id) { session in
+                        session.activeRunID = nil
+                        session.activity = nil
+                        session.messages.append(TranscriptMessage(id: replyID, role: "assistant", text: list, tools: []))
+                    }
+                    return
+                }
+                if let range = text.range(of: #"anchor\d+"#, options: .regularExpression) {
+                    let word = String(text[range])
+                    try? await Task.sleep(for: .milliseconds(250))
+                    guard (try? await server.snapshot(id).activeRunID) != nil else { return }
+                    let replyID = await server.makeMessageID()
+                    await server.update(id) { session in
+                        session.activeRunID = nil
+                        session.activity = nil
+                        session.messages.append(TranscriptMessage(id: replyID, role: "assistant", text: word, tools: []))
+                    }
+                    return
+                }
+                if let range = text.range(of: #"end\d+"#, options: .regularExpression) {
+                    let word = String(text[range])
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard (try? await server.snapshot(id).activeRunID) != nil else { return }
+                    let body = "- 1\n- 2\n- 3\n- 4\n- 5\n\n\(word)"
+                    let replyID = await server.makeMessageID()
+                    await server.update(id) { session in
+                        session.activeRunID = nil
+                        session.activity = nil
+                        session.messages.append(TranscriptMessage(id: replyID, role: "assistant", text: body, tools: []))
+                    }
+                    return
+                }
+                let replyID = await server.makeMessageID()
+                await server.update(id) { session in
+                    session.activeRunID = nil
+                    session.activity = nil
+                    session.messages.append(TranscriptMessage(id: replyID, role: "assistant", text: "Done.", tools: []))
+                }
+            }
+        )
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
+    }
+
+    // MARK: Commands
+
+    /// A session in `/Users/demo/project` with a `review` prompt command so
+    /// command search, chip editing, model picker, reload, and cd all run.
+    private static func commandsScenario() -> UITestScenario {
+        let now = Date()
+        let session = SessionExcerpt(
+            id: "sess_commands",
+            title: "Commands flow",
+            sourceTitle: "Kit server",
+            model: "stub/fast",
+            thinking: "off",
+            workspace: "project",
+            cwd: "/Users/demo/project",
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-30)),
+            messages: [
+                TranscriptMessage(id: "cmd1", role: "assistant", text: "Ready for commands.", tools: []),
+            ],
+            promptCommands: [
+                PromptCommand(
+                    name: "review",
+                    description: "Review the working tree",
+                    source: "project",
+                    location: "/Users/demo/project/.kit/commands/review.md"
+                ),
+            ],
+            configurationRevision: 1
+        )
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: StubServer(sessions: [session])))
+    }
+
+    // MARK: New session
+
+    /// Existing sessions seed recent folder suggestions while `/Users/demo/kit-ios-no-such-folder`
+    /// is rejected with HTTP 400.
+    private static func newSessionScenario() -> UITestScenario {
+        let now = Date()
+        let existing = SessionExcerpt(
+            id: "sess_seed",
+            title: "Seed session",
+            sourceTitle: "Kit server",
+            model: "stub/fast",
+            thinking: "off",
+            workspace: "project",
+            cwd: "/Users/demo/project",
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-30)),
+            messages: [
+                TranscriptMessage(id: "ns1", role: "assistant", text: "Existing workspace.", tools: []),
+            ],
+            configurationRevision: 1
+        )
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: StubServer(sessions: [existing])))
+    }
+
+    // MARK: Session menu
+
+    /// A session with two configurable models and thinking levels for Details,
+    /// rename, model/thinking changes, fork, and delete.
+    private static func sessionMenuScenario() -> UITestScenario {
+        let now = Date()
+        let session = SessionExcerpt(
+            id: "sess_menu",
+            title: "Menu flow",
+            sourceTitle: "Kit server",
+            model: "stub/fast",
+            thinking: "off",
+            workspace: "kit",
+            cwd: "/Users/demo/kit",
+            contextTokens: 12_400,
+            contextWindow: 128_000,
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-30)),
+            messages: [
+                TranscriptMessage(id: "sm1", role: "user", text: "Check the session details.", tools: []),
+                TranscriptMessage(id: "sm2", role: "assistant", text: "Everything is ready.", tools: []),
+            ],
+            configurationRevision: 1
+        )
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: StubServer(sessions: [session])))
+    }
+
+    // MARK: Session deleted
+
+    /// Deletes the session shortly after its stream is opened so the app's
+    /// deletion watch closes the open screen and removes its row (ADR 0089).
+    private static func sessionDeletedScenario() -> UITestScenario {
+        let now = Date()
+        let session = SessionExcerpt(
+            id: "sess_deleted",
+            title: "Deleted elsewhere",
+            sourceTitle: "Kit server",
+            model: "stub/fast",
+            thinking: "off",
+            workspace: "kit",
+            cwd: "/Users/demo/kit",
+            date: timestamp(now.addingTimeInterval(-600)),
+            lastActivity: timestamp(now.addingTimeInterval(-30)),
+            messages: [
+                TranscriptMessage(id: "sd1", role: "assistant", text: "Open this session to observe deletion.", tools: []),
+            ],
+            configurationRevision: 1
+        )
+        let server = StubServer(
+            sessions: [session],
+            onWatch: { server, id in
+                guard id == session.id else { return }
+                try? await Task.sleep(for: .seconds(2))
+                try? await server.delete(id)
+            }
+        )
+        return UITestScenario(servers: [defaultServer], network: StubNetwork(server: server))
     }
 
     private static func hashTag(in text: String) -> String {

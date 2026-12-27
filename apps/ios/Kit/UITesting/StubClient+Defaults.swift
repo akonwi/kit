@@ -7,28 +7,7 @@ import KitClient
 /// defaults and long-lived watches stay open until cancelled; unimplemented
 /// mutations throw `StubError.unimplemented`.
 extension StubClient {
-    // MARK: Composer & models
-
-    func models() async throws -> [WireModelCapability] {
-        [
-            WireModelCapability(
-                id: "stub/model",
-                name: "Stub Model",
-                provider: "stub",
-                api: "stub",
-                contextWindow: 128_000,
-                maxInputTokens: nil,
-                maxOutputTokens: nil,
-                thinkingLevels: nil,
-                inputs: nil,
-                available: true
-            ),
-        ]
-    }
-
-    func configure(_ session: String, input: WireConfigureSessionInput) async throws -> WireConfigureSessionResult {
-        throw StubError.unimplemented("configure")
-    }
+    // MARK: Composer & files
 
     func fileIndex(_ session: String, refresh: Bool) async throws -> FileIndex {
         FileIndex(paths: [])
@@ -51,14 +30,6 @@ extension StubClient {
 
     // MARK: Session mutations & commands
 
-    func restoreFollowUps(_ session: String) async throws -> WireRestoreFollowUpsResult {
-        WireRestoreFollowUpsResult(messages: [], queue: WireFollowUpQueue(count: 0, previews: nil, annotationIds: nil))
-    }
-
-    func promoteFollowUps(_ session: String) async throws -> WirePromoteFollowUpsResult {
-        WirePromoteFollowUpsResult(promoted: 0, queue: WireFollowUpQueue(count: 0, previews: nil, annotationIds: nil))
-    }
-
     func submitPromptCommand(_ id: String, input: WirePromptCommandInput) async throws -> WirePromptSubmission {
         throw StubError.unimplemented("submitPromptCommand")
     }
@@ -71,20 +42,8 @@ extension StubClient {
         throw StubError.unimplemented("compactSession")
     }
 
-    func forkSession(_ id: String, input: WireForkSessionInput) async throws -> ForkedSession {
-        throw StubError.unimplemented("forkSession")
-    }
-
     func disposeSession(_ id: String) async throws {
         try await deleteSession(id)
-    }
-
-    func reloadSession(_ id: String) async throws -> WireReloadSessionResult {
-        throw StubError.unimplemented("reloadSession")
-    }
-
-    func changeDirectory(_ session: String, input: WireChangeCWDInput) async throws -> SessionExcerpt {
-        throw StubError.unimplemented("changeDirectory")
     }
 
     // MARK: Annotations
@@ -116,25 +75,10 @@ extension StubClient {
         throw StubError.unimplemented("dismissSubagent")
     }
 
-    // MARK: VCS, pull requests & deletions watch
-
-    func vcs(_ session: String) async throws -> WireSessionVCSStatus {
-        let cwd = (try? await snapshot(session).cwd) ?? "/Users/demo/project"
-        return WireSessionVCSStatus(sessionId: session, cwd: cwd, status: nil)
-    }
-
-    func watchVCS(_ session: String, receive: @escaping @Sendable (WireSessionVCSStatus) async -> Void) async throws {
-        await receive(try await vcs(session))
-        try await holdUntilCancelled()
-    }
+    // MARK: Pull requests
 
     func watchPullRequest(_ session: String, receive: @escaping @Sendable (SessionPullRequestUpdate) async -> Void) async throws {
         throw PullRequestStreamNotServed()
-    }
-
-    func watchSessionDeletions(known: @escaping @Sendable () async -> [String],
-                               deleted: @escaping @Sendable ([String]) async -> Void) async throws {
-        try await holdUntilCancelled()
     }
 
     // MARK: Scratchpad
@@ -199,26 +143,6 @@ extension StubClient {
 
     func readBackgroundTaskLog(session: String, id: String, offset: Int64) async throws -> BackgroundTaskLogChunk {
         throw StubError.unimplemented("readBackgroundTaskLog")
-    }
-
-    // MARK: New session creation
-
-    func serverSettings() async throws -> ServerSettings {
-        throw StubError.unimplemented("serverSettings")
-    }
-
-    func home() async throws -> String { "/Users/demo" }
-
-    func createSession(_ input: WireCreateSessionInput) async throws -> SessionExcerpt {
-        throw StubError.unimplemented("createSession")
-    }
-
-    // MARK: Stream helper
-
-    private func holdUntilCancelled() async throws {
-        while !Task.isCancelled {
-            try await Task.sleep(for: .seconds(3600))
-        }
     }
 }
 #endif
