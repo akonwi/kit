@@ -35,7 +35,7 @@ import Testing
     }
 
     func settle() async throws {
-        for _ in 0..<8 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        try await settleLayout(host)
     }
 
     /// The pages in the window, in the order their tabs were opened.

@@ -272,8 +272,7 @@ private actor ChecksClient: SessionVCSClient, SessionPullRequestClient {
         defer { replica.detach() }
         await client.showPullRequest(ChecksClient.pullRequest)
         try await eventually { await client.pullRequestOpens == 1 }
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(replica.snapshot?.pullRequestNumber == 42)
+        try await eventually { replica.snapshot?.pullRequestNumber == 42 }
         #expect(PullRequestChecksPresentation.make(replica.snapshot) == nil)
         await client.report(failing, number: 7)
         try await Task.sleep(for: .milliseconds(100))
@@ -302,8 +301,7 @@ private actor ChecksClient: SessionVCSClient, SessionPullRequestClient {
         // Further repository updates don't retry the stream this attachment.
         await client.showPullRequest(WireGitHubPullRequest(number: 43, url: "https://github.com/a/b/pull/43"))
         try await eventually { replica.snapshot?.pullRequestNumber == 43 }
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(await client.pullRequestOpens == 1)
+        try await eventually { await client.pullRequestOpens == 1 }
         #expect(PullRequestChecksPresentation.make(replica.snapshot) == nil)
         #expect(WorkspaceLocation.pullRequestNumber(replica.snapshot) == 43)
     }

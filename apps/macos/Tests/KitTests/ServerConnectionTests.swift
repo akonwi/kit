@@ -249,8 +249,7 @@ import Testing
         try await Task.sleep(for: .milliseconds(50))
         gate.continuation.yield()
         try await eventually { server.status.isConnected }
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(await calls.count == 2)
+        try await eventually { await calls.count == 2 }
     }
 
     @Test func aRetiredConnectionStaysDown() async throws {
@@ -263,8 +262,7 @@ import Testing
         signal.fire()
         server.checkNow()
         server.start()
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(await script.calls == 1)
+        try await eventually { await script.calls == 1 }
     }
 
     @Test func aServerOfAnotherProtocolIsIncompatible() async throws {

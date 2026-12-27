@@ -47,7 +47,7 @@ import WebKit
         let tab = workspace.openBrowser(pages[0])
         let theme = ThemeConfiguration.decode("").theme(dark: true)
         host.rootView = AnyView(WorkspaceLayout(state: store).environment(\.mica, theme))
-        for _ in 0..<8 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        try await settleLayout(host)
         try await settled(tab)
         for page in pages.dropFirst() {
             tab.load(page)

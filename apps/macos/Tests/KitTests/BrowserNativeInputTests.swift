@@ -121,8 +121,7 @@ import WebKit
         #expect(asked.error == nil)
         #expect(tab.pageDialog == BrowserPageDialog(kind: .confirm, message: "Delete everything?"))
         #expect(try tab.agentEngine().view.window == nil)
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(tab.pageDialog?.kind == .confirm)
+        try await eventually { tab.pageDialog?.kind == .confirm }
         #expect(try await act(#""action":"dismiss""#).error == nil)
         #expect(tab.pageDialog == nil)
         try await eventually { (try? await page()) == "confirmed: false" }

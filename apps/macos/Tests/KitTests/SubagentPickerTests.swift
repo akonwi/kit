@@ -216,7 +216,7 @@ private actor PickerSessionStub: SubagentDismissalClient {
         let window = NSWindow(testContentRect: NSRect(x: 0, y: 0, width: 800, height: 600))
         window.contentView = host
         window.orderFront(nil)
-        for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(30)) }
+        try await settleLayout(host)
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         host.layoutSubtreeIfNeeded()
         if let directory = ProcessInfo.processInfo.environment["KIT_SNAPSHOT_DIR"] {

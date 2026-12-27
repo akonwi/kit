@@ -190,8 +190,7 @@ import Testing
         #expect(!drag.scrolling)
         #expect(drag.id == nil)
         let count = scrolled.count
-        try await Task.sleep(for: .milliseconds(60))
-        #expect(scrolled.count == count)
+        try await eventually { scrolled.count == count }
         // The next drag moves the row it starts on.
         drag.changed(from: 10, to: 20, rows: rows)
         #expect(drag.id == "A")

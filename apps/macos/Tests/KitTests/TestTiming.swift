@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Synchronization
 import Testing
@@ -89,5 +90,19 @@ final class ManualSleeper: Sendable {
             return Array(state.sleeping.values)
         }
         sleeping.forEach { $0.resume() }
+    }
+}
+
+/// Lets SwiftUI finish laying `view` out before it is read or drawn: turns
+/// the run loop until the layout has been stable for a few passes, up to
+/// `limit`. A fixed sleep loop waits too long on an idle Mac and too little on
+/// a loaded one.
+@MainActor func settleLayout(_ view: NSView, stable passes: Int = 3, limit: Duration = .seconds(5)) async throws {
+    var still = 0
+    let deadline = ContinuousClock.now + limit
+    while still < passes, ContinuousClock.now < deadline {
+        view.layoutSubtreeIfNeeded()
+        still = view.needsLayout ? 0 : still + 1
+        try await Task.sleep(for: .milliseconds(10))
     }
 }

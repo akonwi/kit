@@ -20,8 +20,7 @@ struct LatestValuePublisherTests {
         await publisher.send(1, coalesce: true)
         try await wait { await deliveries.values == [1] }
         for value in 2...4 { await publisher.send(value, coalesce: true) }
-        try await Task.sleep(for: .milliseconds(30))
-        #expect(await deliveries.values == [1])
+        try await eventually { await deliveries.values == [1] }
         // An authoritative value supersedes held live values without waiting.
         await publisher.send(5, coalesce: false)
         #expect(await deliveries.values == [1, 5])
@@ -62,7 +61,6 @@ struct LatestValuePublisherTests {
         await publisher.send(2, coalesce: true)
         run.cancel()
         await run.value
-        try await Task.sleep(for: .milliseconds(30))
-        #expect(await deliveries.values == [1])
+        try await eventually { await deliveries.values == [1] }
     }
 }

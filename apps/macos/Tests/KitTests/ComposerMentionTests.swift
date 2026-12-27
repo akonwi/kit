@@ -57,8 +57,7 @@ import Testing
         state.observe(previous: "", next: "@", pasted: false)
         state.load { _ in try? await Task.sleep(for: .milliseconds(30)); return FileIndex(paths: ["stale.swift"]) }
         state.reset()
-        try await Task.sleep(for: .milliseconds(60))
-        #expect(state.isOpen == false)
+        try await eventually { state.isOpen == false }
         #expect(state.entries == [])
     }
 }

@@ -41,7 +41,7 @@ import Testing
         window.orderFront(nil)
         defer { window.close() }
         func settle() async throws {
-            for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+            try await settleLayout(host)
         }
         func views<View: NSView>(_ type: View.Type, in view: NSView) -> [View] {
             view.subviews.flatMap { (($0 as? View).map { [$0] } ?? []) + views(type, in: $0) }

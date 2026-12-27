@@ -282,7 +282,7 @@ private actor IdleClient: SessionClient {
         model.tabHints.modifiersChanged([])
         model.tabHints.modifiersChanged(.command)
         model.tabHints.liveModifiers = { [] }
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(100))
         #expect(numbered(model, .side, hints: true) == [])
     }
 
@@ -338,8 +338,7 @@ private actor IdleClient: SessionClient {
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
-        for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
-        try #require(host.bounds.size == size)
+        try await eventually { host.layoutSubtreeIfNeeded(); return host.bounds.size == size }
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         return (bitmap, CGFloat(bitmap.pixelsWide) / size.width)

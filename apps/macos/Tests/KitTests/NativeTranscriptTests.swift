@@ -96,8 +96,7 @@ import Testing
         try await Task.sleep(for: .milliseconds(50))
         #expect(releases.count == 0)
         adapter.receive(input(active: false))
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(releases.count == 1)
+        try await eventually { releases.count == 1 }
     }
 
     @Test func transcriptColumnRemainsCenteredAcrossResizes() async throws {
@@ -338,8 +337,7 @@ import Testing
         rows.append(TranscriptMessage(id: "second", role: "assistant", text: rows[1].text, tools: []))
         active = false
         adapter.receive(input(resume: 1))
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(adapter.anchor()?.id == before.id)
+        try await eventually { adapter.anchor()?.id == before.id }
         #expect(abs((adapter.anchor()?.inset ?? 0) - before.inset) < 1)
 
         // Opening a snapshot containing the same long answer starts at Latest.

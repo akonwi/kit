@@ -114,7 +114,7 @@ private actor TabMenuClient: SessionNamingClient, SessionDeletionClient, Session
         window.contentView = host
         window.orderFront(nil)
         self.host = host
-        for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        try await settleLayout(host)
     }
 
     /// The context menu a right-click at `point`, from the top left, opens.

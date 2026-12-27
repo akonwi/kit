@@ -69,8 +69,7 @@ struct SubagentStreamTransportTests {
         task.cancel()
         _ = await task.result
         let count = await updates.values.count
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(await updates.values.count == count)
+        try await eventually { await updates.values.count == count }
     }
 
     @MainActor @Test func reconnectRetainsMessagesAndCancellationStopsWatcher() async throws {

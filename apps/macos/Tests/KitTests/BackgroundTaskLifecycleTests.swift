@@ -168,8 +168,7 @@ private func chunk(_ text: String, at offset: Int64, size: Int64? = nil, settled
         store.touchTaskTab("dev")
         await server.emit(session([task("task_1", "completed")]))
         try await eventually { store.selected?.latestTask(key: "dev")?.running == false }
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(store.ui.workspace.panes == [.conversation, .task("dev")])
+        try await eventually { store.ui.workspace.panes == [.conversation, .task("dev")] }
     }
 
     @Test func stoppingATaskTheServerRefusesEndsItsStopping() async throws {

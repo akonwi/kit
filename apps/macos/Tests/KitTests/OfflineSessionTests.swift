@@ -228,7 +228,7 @@ private struct OpenSessionClient: SessionClient {
         #expect(SessionTabContent.shown(tab) == .session(serverState: false))
         let (window, host) = host(model)
         defer { window.close() }
-        func settle() async throws { for _ in 0..<5 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) } }
+        func settle() async throws { try await settleLayout(host) }
         try await eventually { host.layoutSubtreeIfNeeded(); return !editors(in: host).isEmpty }
         let transcript = try #require(views(NSTableView.self, in: host).first)
         let scratchpad = try #require(views(TextView.self, in: host).first)

@@ -243,8 +243,7 @@ private final class TranscriptPageResponse: URLProtocol, @unchecked Sendable {
         state.releaseLoadedHistory()
         #expect(state.historyLoading == false)
         await client.finish(TranscriptHistoryPage(sessionID: "s", messages: snapshot(1..<5).messages, previousCursor: nil))
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(state.messages.map(\.id) == (20..<40).map { "m\($0)" })
+        try await eventually { state.messages.map(\.id) == (20..<40).map { "m\($0)" } }
         #expect(state.selected?.historyCursor == "20")
     }
 
@@ -281,8 +280,7 @@ private final class TranscriptPageResponse: URLProtocol, @unchecked Sendable {
         try await wait { await client.waiting() }
         await client.finish(TranscriptHistoryPage(sessionID: "s", messages: snapshot(1..<20).messages, previousCursor: nil))
         try await wait { state.messages.count == 39 }
-        try await Task.sleep(for: .milliseconds(400))
-        #expect(state.hasLoadedHistory)
+        try await eventually { state.hasLoadedHistory }
         #expect(state.messages.map(\.id) == (1..<40).map { "m\($0)" })
     }
 }

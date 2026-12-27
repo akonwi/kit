@@ -22,7 +22,7 @@ import Testing
     }
 
     func settle() async throws {
-        for _ in 0..<10 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+        try await settleLayout(host)
     }
 
     func close() { window.close() }

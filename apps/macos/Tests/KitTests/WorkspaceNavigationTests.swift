@@ -116,9 +116,8 @@ import Testing
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
-        for _ in 0..<15 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(30)) }
-
         func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+        try await eventually { host.layoutSubtreeIfNeeded(); return descendants(host).compactMap { $0 as? TileDivider.Handle }.count == 1 }
         let handles = descendants(host).compactMap { $0 as? TileDivider.Handle }
         #expect(handles.count == 1)
         let handle = try #require(handles.first)
@@ -133,12 +132,12 @@ import Testing
         workspace.move(.scratchpad, to: workspace.root.tiles[0], edge: .center)
         workspace.split(.scratchpad, .bottom)
         workspace.toggleZoom()
-        for _ in 0..<5 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(30)) }
+        try await settleLayout(host)
         let retained = Set(descendants(host).map(ObjectIdentifier.init))
         #expect(editors.allSatisfy { retained.contains(ObjectIdentifier($0)) })
 
         workspace.toggleZoom()
-        for _ in 0..<5 { host.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(30)) }
+        try await settleLayout(host)
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try #require(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: "/tmp/kit-workspace-tiles.png"))
