@@ -1,4 +1,5 @@
 import AppKit
+import KitClient
 import Observation
 
 /// Something a terminal tab asks of the workspace holding it.
@@ -33,6 +34,10 @@ final class TerminalTab: Identifiable {
     /// Why the terminal couldn't start.
     private(set) var failure: String?
     @ObservationIgnored private var terminalView: InteractiveTerminalView?
+    /// Server-authoritative terminal ID when backed by `RemotePtyTransport`.
+    private(set) var remoteTerminalID: String?
+    @ObservationIgnored private var remoteClient: (any TerminalClient)?
+    @ObservationIgnored private var remoteSessionID: String?
     @ObservationIgnored var onRequest: (@MainActor (TerminalTabRequest) -> Void)?
     /// Typed into the shell when it starts, such as a command to run. It is
     /// not restored with the tab.
@@ -77,11 +82,68 @@ final class TerminalTab: Identifiable {
     /// The window showing the terminal, if it's on screen.
     var window: NSWindow? { terminalView?.window }
 
-    /// Ends the shell.
+    /// Attaches this tab to a server-authoritative terminal via `client`,
+    /// creating one when `remoteTerminalID` is nil. When `client` is present
+    /// but `sessionID` is not yet populated, returns `nil` so the pane waits
+    /// instead of silently spawning a local PTY. Falls back to `view(theme:)`
+    /// only when `client` is nil (offline/fixture connections).
+    func open(client: (any TerminalClient)?, sessionID: String?, theme: MicaTheme) async -> NSView? {
+        if let terminalView { return terminalView }
+        guard failure == nil else { return nil }
+        guard let client else {
+            return view(theme: theme)
+        }
+        guard let sessionID, !sessionID.isEmpty else {
+            return nil
+        }
+        do {
+            let termID: String
+            if let existing = remoteTerminalID {
+                termID = existing
+            } else {
+                let cwd = directory.isEmpty ? nil : directory
+                let created = try await client.createTerminal(
+                    session: sessionID,
+                    directory: cwd,
+                    command: nil,
+                    columns: 80,
+                    lines: 24
+                )
+                termID = created.id
+                remoteTerminalID = termID
+            }
+            remoteClient = client
+            remoteSessionID = sessionID
+            let attachRequest = try await client.terminalAttachRequest(session: sessionID, terminalID: termID)
+            let transport = RemotePtyTransport(request: attachRequest)
+            let interactive = try InteractiveTerminalView(theme: theme, transport: transport)
+            interactive.owner = self
+            try interactive.start()
+            terminalView = interactive
+            if let initialInput, !initialInput.isEmpty {
+                interactive.sendText(initialInput)
+            }
+            return interactive
+        } catch {
+            failure = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Ends the shell (and deletes the server-side terminal when remote-backed).
     func close() {
+        let client = remoteClient
+        let sessionID = remoteSessionID
+        let termID = remoteTerminalID
+        remoteClient = nil
+        remoteSessionID = nil
+        remoteTerminalID = nil
         terminalView?.close()
         terminalView = nil
         onRequest = nil
+        if let client, let sessionID, let termID {
+            Task { try? await client.deleteTerminal(session: sessionID, terminalID: termID) }
+        }
     }
 
     /// `path` if it is a directory on this Mac, else the home directory.

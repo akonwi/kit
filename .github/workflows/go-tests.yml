@@ -64,6 +64,8 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - uses: ./.github/actions/setup-libghostty-vt
+
       # TypeScript plugin fixtures run under Bun; keep the version in step
       # with .github/workflows/plugin-sdk.yml.
       - uses: oven-sh/setup-bun@v2
@@ -121,6 +123,8 @@ jobs:
             apps/cli/go.sum
 
       - uses: ./.github/actions/setup-ard
+
+      - uses: ./.github/actions/setup-libghostty-vt
 
       - name: Isolate Kit test state
         run: echo "KIT_HOME=$(mktemp -d "$RUNNER_TEMP/kit-test-home.XXXXXX")" >> "$GITHUB_ENV"

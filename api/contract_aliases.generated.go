@@ -65,6 +65,7 @@ type (
 	ContextContent                    = contract.ContextContent
 	CreateAnnotationInput             = contract.CreateAnnotationInput
 	CreateSessionInput                = contract.CreateSessionInput
+	CreateTerminalInput               = contract.CreateTerminalInput
 	CredentialSource                  = contract.CredentialSource
 	DeleteAnnotationInput             = contract.DeleteAnnotationInput
 	DeviceInfo                        = contract.DeviceInfo
@@ -245,6 +246,12 @@ type (
 	TaskCompletedEvent                = contract.TaskCompletedEvent
 	TaskResultDetails                 = contract.TaskResultDetails
 	TaskStartedEvent                  = contract.TaskStartedEvent
+	TerminalClientMessage             = contract.TerminalClientMessage
+	TerminalClientMessageType         = contract.TerminalClientMessageType
+	TerminalInfo                      = contract.TerminalInfo
+	TerminalList                      = contract.TerminalList
+	TerminalServerMessage             = contract.TerminalServerMessage
+	TerminalServerMessageType         = contract.TerminalServerMessageType
 	TextContent                       = contract.TextContent
 	ThinkingContent                   = contract.ThinkingContent
 	ThinkingDeltaEvent                = contract.ThinkingDeltaEvent
@@ -585,6 +592,14 @@ const (
 	SubagentStart                           = contract.SubagentStart
 	SubagentWait                            = contract.SubagentWait
 	TaskResultBoundaryKind                  = contract.TaskResultBoundaryKind
+	TerminalClientInput                     = contract.TerminalClientInput
+	TerminalClientResize                    = contract.TerminalClientResize
+	TerminalClientSnapshot                  = contract.TerminalClientSnapshot
+	TerminalServerExit                      = contract.TerminalServerExit
+	TerminalServerMetadata                  = contract.TerminalServerMetadata
+	TerminalServerOutput                    = contract.TerminalServerOutput
+	TerminalServerResync                    = contract.TerminalServerResync
+	TerminalServerSnapshot                  = contract.TerminalServerSnapshot
 	ThinkingHigh                            = contract.ThinkingHigh
 	ThinkingLow                             = contract.ThinkingLow
 	ThinkingMax                             = contract.ThinkingMax

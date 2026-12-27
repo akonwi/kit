@@ -1,0 +1,32 @@
+name: Set up libghostty-vt (static)
+description: >-
+  Restores the Go server module's pinned static libghostty-vt archive and
+  pkg-config metadata from cache, or builds it with Zig. Exports
+  PKG_CONFIG_PATH to subsequent workflow steps.
+
+runs:
+  using: composite
+  steps:
+    - name: Restore static libghostty-vt
+      id: vt
+      uses: actions/cache@v6
+      with:
+        path: .build/libghostty-vt
+        key: libghostty-vt-static-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_libghostty_vt.sh') }}
+    - name: Read pinned Zig version
+      if: steps.vt.outputs.cache-hit != 'true'
+      id: zig
+      shell: bash
+      run: echo "version=$(sed -n 's/^ZIG_VERSION=//p' scripts/build_libghostty_vt.sh)" >> "$GITHUB_OUTPUT"
+    - name: Install Zig
+      if: steps.vt.outputs.cache-hit != 'true'
+      uses: mlugg/setup-zig@v2
+      with:
+        version: ${{ steps.zig.outputs.version }}
+    - name: Build static libghostty-vt
+      if: steps.vt.outputs.cache-hit != 'true'
+      shell: bash
+      run: scripts/build_libghostty_vt.sh
+    - name: Export PKG_CONFIG_PATH
+      shell: bash
+      run: echo "PKG_CONFIG_PATH=$GITHUB_WORKSPACE/.build/libghostty-vt/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"

@@ -120,6 +120,26 @@ import Foundation
         transport.onOutput = { [weak vtView] bytes in
             vtView?.appendDisplayBytes(bytes)
         }
+        if let remote = transport as? RemotePtyTransport {
+            remote.onSnapshot = { [weak self] bytes, _ in
+                guard let self else { return }
+                self.grid.reset()
+                if !bytes.isEmpty {
+                    self.vtView.appendDisplayBytes(bytes)
+                } else {
+                    self.vtView.refresh()
+                }
+            }
+            remote.onMetadata = { [weak self] meta in
+                guard let self else { return }
+                if let title = meta.title, !title.isEmpty {
+                    self.owner?.interactiveTerminal(self, titleChanged: title)
+                }
+                if let dir = meta.directory, !dir.isEmpty {
+                    self.owner?.interactiveTerminal(self, directoryChanged: dir)
+                }
+            }
+        }
         transport.onExit = { [weak self] code in
             guard let self else { return }
             self.owner?.interactiveTerminal(self, exitedWithStatus: code)

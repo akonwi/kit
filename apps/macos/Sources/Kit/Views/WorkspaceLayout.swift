@@ -128,7 +128,14 @@ struct WorkspaceLayout: View {
                             attachScreenshot: state.attachBrowserScreenshot)
             }
         case .terminal:
-            if let tab = state.ui.workspace.terminal(pane) { TerminalPane(workspace: state.ui.workspace, tab: tab) }
+            if let tab = state.ui.workspace.terminal(pane) {
+                TerminalPane(
+                    workspace: state.ui.workspace,
+                    tab: tab,
+                    client: state.catalogClient as? any TerminalClient,
+                    sessionID: state.selectedID
+                )
+            }
         case .diagram:
             if let source = state.ui.workspace.diagram(pane) {
                 DiagramPane(workspace: state.ui.workspace, pane: pane, source: source)

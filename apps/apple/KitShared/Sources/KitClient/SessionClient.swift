@@ -257,7 +257,7 @@ public final class ServerAddress: Sendable {
 
 /// A client for one server, named by `serverID`. It resolves the server
 /// through its address for each operation, including after a restart.
-public struct ServerClient: ScratchpadClient, TranscriptPagingClient, SubagentStreamingClient {
+public struct ServerClient: ScratchpadClient, TerminalClient, TranscriptPagingClient, SubagentStreamingClient {
     public let serverID: String
     public let address: ServerAddress
     public let isDemo = false
@@ -325,6 +325,24 @@ public struct ServerClient: ScratchpadClient, TranscriptPagingClient, SubagentSt
         return result
     }
 
+    public func listTerminals(session id: String) async throws -> [RemoteTerminalRecord] {
+        try await resolve().listTerminals(session: id)
+    }
+    public func createTerminal(
+        session id: String,
+        directory: String?,
+        command: [String]?,
+        columns: UInt16?,
+        lines: UInt16?
+    ) async throws -> RemoteTerminalRecord {
+        try await resolve().createTerminal(session: id, directory: directory, command: command, columns: columns, lines: lines)
+    }
+    public func deleteTerminal(session id: String, terminalID: String) async throws {
+        try await resolve().deleteTerminal(session: id, terminalID: terminalID)
+    }
+    public func terminalAttachRequest(session id: String, terminalID: String) async throws -> URLRequest {
+        try await resolve().terminalAttachRequest(session: id, terminalID: terminalID)
+    }
     public func scratchpad(session: String) async throws -> ScratchpadRecord {
         try await resolve().scratchpad(session: session)
     }

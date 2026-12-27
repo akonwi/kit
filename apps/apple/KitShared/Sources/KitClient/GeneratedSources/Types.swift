@@ -212,6 +212,18 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/sessions/{sessionID}/subagents/{conversationID}/transcript`.
     /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/subagents/{conversationID}/transcript/get(getSubagentTranscript)`.
     func getSubagentTranscript(_ input: Operations.GetSubagentTranscript.Input) async throws -> Operations.GetSubagentTranscript.Output
+    /// - Remark: HTTP `GET /v1/sessions/{sessionID}/terminals`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/get(listTerminals)`.
+    func listTerminals(_ input: Operations.ListTerminals.Input) async throws -> Operations.ListTerminals.Output
+    /// - Remark: HTTP `POST /v1/sessions/{sessionID}/terminals`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/post(createTerminal)`.
+    func createTerminal(_ input: Operations.CreateTerminal.Input) async throws -> Operations.CreateTerminal.Output
+    /// - Remark: HTTP `DELETE /v1/sessions/{sessionID}/terminals/{terminalID}`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/{terminalID}/delete(deleteTerminal)`.
+    func deleteTerminal(_ input: Operations.DeleteTerminal.Input) async throws -> Operations.DeleteTerminal.Output
+    /// - Remark: HTTP `GET /v1/sessions/{sessionID}/terminals/{terminalID}/attach`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/{terminalID}/attach/get(attachTerminal)`.
+    func attachTerminal(_ input: Operations.AttachTerminal.Input) async throws -> Operations.AttachTerminal.Output
     /// - Remark: HTTP `GET /v1/sessions/{sessionID}/transcript`.
     /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/transcript/get(getTranscriptPage)`.
     func getTranscriptPage(_ input: Operations.GetTranscriptPage.Input) async throws -> Operations.GetTranscriptPage.Output
@@ -1042,6 +1054,52 @@ extension APIProtocol {
         try await getSubagentTranscript(Operations.GetSubagentTranscript.Input(
             path: path,
             query: query,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `GET /v1/sessions/{sessionID}/terminals`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/get(listTerminals)`.
+    public func listTerminals(
+        path: Operations.ListTerminals.Input.Path,
+        headers: Operations.ListTerminals.Input.Headers
+    ) async throws -> Operations.ListTerminals.Output {
+        try await listTerminals(Operations.ListTerminals.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `POST /v1/sessions/{sessionID}/terminals`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/post(createTerminal)`.
+    public func createTerminal(
+        path: Operations.CreateTerminal.Input.Path,
+        headers: Operations.CreateTerminal.Input.Headers,
+        body: Operations.CreateTerminal.Input.Body
+    ) async throws -> Operations.CreateTerminal.Output {
+        try await createTerminal(Operations.CreateTerminal.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// - Remark: HTTP `DELETE /v1/sessions/{sessionID}/terminals/{terminalID}`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/{terminalID}/delete(deleteTerminal)`.
+    public func deleteTerminal(
+        path: Operations.DeleteTerminal.Input.Path,
+        headers: Operations.DeleteTerminal.Input.Headers
+    ) async throws -> Operations.DeleteTerminal.Output {
+        try await deleteTerminal(Operations.DeleteTerminal.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `GET /v1/sessions/{sessionID}/terminals/{terminalID}/attach`.
+    /// - Remark: Generated from `#/paths//v1/sessions/{sessionID}/terminals/{terminalID}/attach/get(attachTerminal)`.
+    public func attachTerminal(
+        path: Operations.AttachTerminal.Input.Path,
+        headers: Operations.AttachTerminal.Input.Headers
+    ) async throws -> Operations.AttachTerminal.Output {
+        try await attachTerminal(Operations.AttachTerminal.Input(
+            path: path,
             headers: headers
         ))
     }

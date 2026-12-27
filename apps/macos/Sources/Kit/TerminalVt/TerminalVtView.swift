@@ -47,7 +47,7 @@ import SwiftUI
     private var boldFont: CTFont
     private var italicFont: CTFont
     private var boldItalicFont: CTFont
-    private var cellSize: CGSize = CGSize(width: 7.2, height: 16)
+    private(set) var cellSize: CGSize = CGSize(width: 7.2, height: 16)
     private var ascent: CGFloat = 12
     private var descent: CGFloat = 4
 
