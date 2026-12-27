@@ -261,18 +261,3 @@ func TestCloneRuntimeBundleSharesTheMCPManager(t *testing.T) {
 		t.Fatal("clone produced a different manager reference")
 	}
 }
-
-func TestRuntimeBundleOmitsCodeModeWhenNamespaceTakesItsName(t *testing.T) {
-	cwd := mcpProject(t, `{"mcpServers":{"codemode":{"command":"docs-server"}}}`)
-	bundle := buildMCPBundleWith(t, cwd, func() bool { return true })
-	if bundle.MCPRun != nil {
-		t.Fatal("code mode offered alongside a namespace with its name")
-	}
-	seen := map[string]bool{}
-	for _, tool := range bundle.Tools {
-		if seen[tool.Name()] {
-			t.Fatalf("duplicate tool name %q", tool.Name())
-		}
-		seen[tool.Name()] = true
-	}
-}

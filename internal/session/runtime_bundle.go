@@ -333,17 +333,8 @@ func (b *defaultRuntimeBundleBuilder) Build(ctx context.Context, record SessionR
 	if manager != nil {
 		tools = append(tools, manager.Tools()...)
 		if b.mcpCodeMode != nil && b.mcpCodeMode() {
-			if candidate := codemode.New(manager, codemode.DefaultLimits()); candidate != nil {
-				if toolNamed(tools, candidate.Name()) {
-					diagnostics = append(diagnostics, systemprompt.Diagnostic{
-						Severity: systemprompt.DiagnosticWarning,
-						Code:     "mcp.codemode_name_conflict",
-						Message:  fmt.Sprintf("An MCP server tool is named %q, so code mode is not offered", candidate.Name()),
-					})
-				} else {
-					mcpRun = candidate
-					tools = append(tools, mcpRun)
-				}
+			if mcpRun = codemode.New(manager, codemode.DefaultLimits()); mcpRun != nil {
+				tools = append(tools, mcpRun)
 			}
 		}
 	}
@@ -516,14 +507,4 @@ func nilRuntimeBundleBuilder(builder RuntimeBundleBuilder) bool {
 	default:
 		return false
 	}
-}
-
-// toolNamed reports whether tools already contains one named name.
-func toolNamed(tools []droids.AnyTool, name string) bool {
-	for _, tool := range tools {
-		if tool.Name() == name {
-			return true
-		}
-	}
-	return false
 }
