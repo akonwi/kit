@@ -578,32 +578,21 @@ import Testing
         #expect(abs(frame.midY - host.bounds.midY) < 20)
 
         // The match is filled with the accent, and the rest of the row isn't.
-        let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: image)
-        let scale = CGFloat(image.pixelsWide) / host.bounds.width
-        // Displays blend in their own colour space, so the fill reads near
-        // the accent rather than exactly it: strongly blue, little red.
-        func accentShare(_ rect: NSRect) -> Double {
-            var hits = 0, total = 0
-            for x in stride(from: rect.minX, to: rect.maxX, by: 1) {
-                for y in stride(from: rect.minY, to: rect.maxY, by: 1) {
-                    let row = host.isFlipped ? y : host.bounds.height - y
-                    guard let color = image.colorAt(x: Int(x * scale), y: Int(row * scale))?.usingColorSpace(.sRGB) else { continue }
-                    total += 1
-                    if color.blueComponent > 0.8, color.redComponent < 0.4, color.greenComponent < 0.6 { hits += 1 }
-                }
-            }
-            return total == 0 ? 0 : Double(hits) / Double(total)
-        }
-        // Measured with the field's own text, from where its cell draws it:
-        // the field spans the row, so the text doesn't end at its trailing edge.
+        // The fill is a background colour on the text, so read it there
+        // instead of sampling the drawn pixels.
         let shown = field.attributedStringValue
-        let before = shown.attributedSubstring(from: NSRange(location: 0, length: 21)).size().width
-        let needle = shown.attributedSubstring(from: NSRange(location: 21, length: 6)).size().width
-        let left = field.convert(field.cell?.drawingRect(forBounds: field.bounds).origin ?? .zero, to: host).x
-        let match = NSRect(x: left + before + 2, y: frame.midY - 4, width: needle - 4, height: 8)
-        let start = NSRect(x: left + 2, y: frame.midY - 4, width: before - 8, height: 8)
-        #expect(accentShare(match) > 0.4)
-        #expect(accentShare(start) < 0.05)
+        func background(at location: Int) -> NSColor? {
+            shown.attribute(.backgroundColor, at: location, effectiveRange: nil) as? NSColor
+        }
+        let accent = try #require(NSColor(theme.accent).usingColorSpace(.sRGB))
+        for location in 21..<27 {
+            let color = try #require(background(at: location)?.usingColorSpace(.sRGB), "no fill at \(location)")
+            #expect(abs(color.redComponent - accent.redComponent) < 0.04, "\(color) at \(location)")
+            #expect(abs(color.greenComponent - accent.greenComponent) < 0.04, "\(color) at \(location)")
+            #expect(abs(color.blueComponent - accent.blueComponent) < 0.04, "\(color) at \(location)")
+        }
+        for location in 0..<21 {
+            #expect(background(at: location) == nil, "unexpected fill at \(location)")
+        }
     }
 }
