@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
@@ -404,7 +405,8 @@ func (p *anthropicProvider) run(ctx context.Context, model Model, req Request, s
 		params.Temperature = param.NewOpt(*req.Temperature)
 	}
 	requestOptions := []option.RequestOption{}
-	if beta := anthropicBetaFeatures(oauth, model, len(req.Tools) > 0); beta != "" {
+	beta := anthropicBetaFeatures(oauth, model, len(req.Tools) > 0)
+	if beta != "" {
 		requestOptions = append(requestOptions, option.WithHeader("anthropic-beta", beta))
 	}
 	// Managed-effort models hold a stable high baseline across a conversation.
@@ -482,6 +484,24 @@ func (p *anthropicProvider) run(ctx context.Context, model Model, req Request, s
 			attachProviderResponse(&final, status, code, detail)
 			if final.Error != nil {
 				final.Error.RequestID = boundedDiagnostic(apiErr.RequestID)
+			}
+			if kind == ProviderUsageLimit || kind == ProviderRateLimit {
+				var header http.Header
+				if apiErr.Response != nil {
+					header = apiErr.Response.Header
+				}
+				toolBytes, requestBytes := 0, 0
+				if raw, err := json.Marshal(params.Tools); err == nil {
+					toolBytes = len(raw)
+				}
+				if raw, err := json.Marshal(params); err == nil {
+					requestBytes = len(raw)
+				}
+				slog.Warn("anthropic request limited",
+					"provider", model.Provider, "model", model.ID, "status", status,
+					"max_tokens", maxTokens, "tools", len(req.Tools), "tool_bytes", toolBytes, "request_bytes", requestBytes,
+					"messages", len(req.Messages), "system_bytes", len(req.SystemPrompt), "oauth", oauth, "betas", beta,
+					"ratelimit", anthropicRateLimitSummary(header))
 			}
 		}
 		s.final = final
@@ -635,6 +655,39 @@ func (p *anthropicProvider) clientForRequest(ctx context.Context) (*anthropic.Cl
 	options = append(options, p.options...)
 	client := anthropic.NewClient(options...)
 	return &client, false, nil
+}
+
+// anthropicRateLimitHeaders are the response headers describing the
+// account's rate-limit state. They carry no request or response content.
+var anthropicRateLimitHeaders = []string{
+	"anthropic-ratelimit-unified-status",
+	"anthropic-ratelimit-unified-representative-claim",
+	"anthropic-ratelimit-unified-reset",
+	"anthropic-ratelimit-unified-overage-status",
+	"anthropic-ratelimit-unified-overage-disabled-reason",
+	"anthropic-ratelimit-unified-5h-status",
+	"anthropic-ratelimit-unified-5h-utilization",
+	"anthropic-ratelimit-unified-7d-status",
+	"anthropic-ratelimit-unified-7d-utilization",
+	"anthropic-ratelimit-unified-usage-scopes",
+	"retry-after",
+}
+
+// anthropicRateLimitSummary reports header's rate-limit state as one bounded
+// line for diagnostics. It reads only header fields, never request content.
+func anthropicRateLimitSummary(header http.Header) string {
+	if header == nil {
+		return ""
+	}
+	parts := make([]string, 0, len(anthropicRateLimitHeaders))
+	for _, name := range anthropicRateLimitHeaders {
+		value := header.Get(name)
+		if value == "" {
+			continue
+		}
+		parts = append(parts, strings.TrimPrefix(name, "anthropic-ratelimit-")+"="+value)
+	}
+	return boundedDiagnostic(strings.Join(parts, " "))
 }
 
 func anthropicBetaFeatures(oauth bool, model Model, hasTools bool) string {
